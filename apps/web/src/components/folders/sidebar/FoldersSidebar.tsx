@@ -25,6 +25,7 @@ import { Input } from '@ui/primitives/input';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { Text } from '@ui/typography/text';
 import { ChevronRight, Folder, Pencil, Plus } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { type FormEvent, memo, useMemo, useState } from 'react';
 import type { FoldersSidebarProps } from '@/props/content/folders-sidebar.props';
 import { buildFolderTree, getFolderAncestorIds } from './folder-tree.util';
@@ -45,6 +46,7 @@ function FoldersSidebar({
   isLoading = false,
   variant = 'panel',
 }: FoldersSidebarProps) {
+  const translate = useTranslations('ui.foldersSidebar');
   const [renameTarget, setRenameTarget] = useState<IFolder | null>(null);
   const [renameLabel, setRenameLabel] = useState('');
   const [isRenaming, setIsRenaming] = useState(false);
@@ -139,7 +141,7 @@ function FoldersSidebar({
               isSelected && 'font-semibold',
             )}
           >
-            {folder ? folder.label : 'All assets'}
+            {folder ? folder.label : translate('allAssets')}
           </span>
         </div>
       </DropZoneFolder>
@@ -160,7 +162,11 @@ function FoldersSidebar({
           {hasChildren ? (
             <Button
               aria-expanded={isOpen}
-              ariaLabel={`${isOpen ? 'Collapse' : 'Expand'} ${folder.label}`}
+              ariaLabel={
+                isOpen
+                  ? translate('collapse', { label: folder.label })
+                  : translate('expand', { label: folder.label })
+              }
               className="absolute top-1.5 z-10 size-5 shrink-0 p-0 hover:bg-foreground/5"
               onClick={() => toggleFolder(folder.id)}
               size={ButtonSize.ICON}
@@ -189,14 +195,14 @@ function FoldersSidebar({
                 {
                   icon: <Pencil className="size-4" />,
                   id: 'rename',
-                  label: 'Rename',
+                  label: translate('rename'),
                   onSelect: () => {
                     setRenameLabel(folder.label);
                     setRenameTarget(folder);
                   },
                 },
               ]}
-              overflowLabel={`Actions for ${folder.label}`}
+              overflowLabel={translate('actionsFor', { label: folder.label })}
             />
           ) : null}
         </div>
@@ -210,17 +216,17 @@ function FoldersSidebar({
     return (
       <div className="mt-3">
         <div className="mb-1 flex items-center justify-between gap-1 px-1">
-          <Text variant="eyebrow">Folders</Text>
+          <Text variant="eyebrow">{translate('title')}</Text>
           {onCreateFolder ? (
             <Button
-              ariaLabel="New folder"
+              ariaLabel={translate('newFolder')}
               className="shrink-0"
               onClick={onCreateFolder}
               size={ButtonSize.MICRO}
               textTransform="none"
               // Right — sidebar is a left rail; bottom dumps the tooltip onto
               // the folder list and collides with "All assets".
-              tooltip="New folder"
+              tooltip={translate('newFolder')}
               tooltipPosition="right"
               variant={ButtonVariant.GHOST}
               withWrapper={false}
@@ -255,16 +261,16 @@ function FoldersSidebar({
         >
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>Rename folder</DialogTitle>
+              <DialogTitle>{translate('renameFolder')}</DialogTitle>
             </DialogHeader>
             <Form
               className="min-h-0 flex-1"
               onSubmit={(event) => void handleRenameSubmit(event)}
             >
               <DialogBody className="flex flex-col gap-4">
-                <Field label="Folder name">
+                <Field label={translate('folderName')}>
                   <Input
-                    aria-label="Folder name"
+                    aria-label={translate('folderName')}
                     autoFocus
                     disabled={isRenaming}
                     maxLength={120}
@@ -281,7 +287,7 @@ function FoldersSidebar({
                   variant={ButtonVariant.GHOST}
                   withWrapper={false}
                 >
-                  Cancel
+                  {translate('cancel')}
                 </Button>
                 <Button
                   isDisabled={!canSaveRename}
@@ -290,7 +296,7 @@ function FoldersSidebar({
                   type="submit"
                   withWrapper={false}
                 >
-                  Save
+                  {translate('save')}
                 </Button>
               </DialogFooter>
             </Form>
@@ -305,10 +311,10 @@ function FoldersSidebar({
       <div className="px-1">
         <div>
           <Text as="div" variant="eyebrow">
-            Folders
+            {translate('title')}
           </Text>
           <div className="mt-1 text-sm font-medium text-foreground">
-            Organize reusable assets
+            {translate('organizeReusableAssets')}
           </div>
         </div>
       </div>
@@ -322,7 +328,7 @@ function FoldersSidebar({
           withWrapper={false}
         >
           <Plus className="size-4 shrink-0" aria-hidden />
-          New folder
+          {translate('newFolder')}
         </Button>
       )}
 

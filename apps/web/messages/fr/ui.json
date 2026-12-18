@@ -1419,6 +1419,20 @@
     "label": "Libellé",
     "labelPlaceholder": "Saisir le nom du dossier"
   },
+  "foldersSidebar": {
+    "actionsFor": "Actions pour {label}",
+    "allAssets": "Tous les assets",
+    "cancel": "Annuler",
+    "collapse": "Replier {label}",
+    "expand": "Déplier {label}",
+    "folderName": "Nom du dossier",
+    "newFolder": "Nouveau dossier",
+    "organizeReusableAssets": "Organiser les assets réutilisables",
+    "rename": "Renommer",
+    "renameFolder": "Renommer le dossier",
+    "save": "Enregistrer",
+    "title": "Dossiers"
+  },
   "createModal": {
     "cancel": "Annuler",
     "folder": "Créer un dossier",

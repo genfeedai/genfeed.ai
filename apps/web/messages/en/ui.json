@@ -1419,6 +1419,20 @@
     "label": "Label",
     "labelPlaceholder": "Enter folder name"
   },
+  "foldersSidebar": {
+    "actionsFor": "Actions for {label}",
+    "allAssets": "All assets",
+    "cancel": "Cancel",
+    "collapse": "Collapse {label}",
+    "expand": "Expand {label}",
+    "folderName": "Folder name",
+    "newFolder": "New folder",
+    "organizeReusableAssets": "Organize reusable assets",
+    "rename": "Rename",
+    "renameFolder": "Rename folder",
+    "save": "Save",
+    "title": "Folders"
+  },
   "createModal": {
     "cancel": "Cancel",
     "folder": "Create Folder",

@@ -1419,6 +1419,20 @@
     "label": "Bezeichnung",
     "labelPlaceholder": "Ordnernamen eingeben"
   },
+  "foldersSidebar": {
+    "actionsFor": "Aktionen für {label}",
+    "allAssets": "Alle Assets",
+    "cancel": "Abbrechen",
+    "collapse": "{label} einklappen",
+    "expand": "{label} ausklappen",
+    "folderName": "Ordnername",
+    "newFolder": "Neuer Ordner",
+    "organizeReusableAssets": "Wiederverwendbare Assets organisieren",
+    "rename": "Umbenennen",
+    "renameFolder": "Ordner umbenennen",
+    "save": "Speichern",
+    "title": "Ordner"
+  },
   "createModal": {
     "cancel": "Abbrechen",
     "folder": "Ordner erstellen",

@@ -109,8 +109,10 @@ export default function LibraryBrowser({
   });
   const selectedFolder = useMemo(
     () =>
-      folderId ? folders.find((folder) => folder.id === folderId) : undefined,
-    [folderId, folders],
+      !isAdminScope && folderId
+        ? folders.find((folder) => folder.id === folderId)
+        : undefined,
+    [folderId, folders, isAdminScope],
   );
   const characterOptions = useLibraryCharacterOptions({
     brandId,
