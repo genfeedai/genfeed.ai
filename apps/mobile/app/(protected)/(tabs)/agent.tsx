@@ -158,6 +158,7 @@ export default function Agent() {
             color: c.textPrimary,
             fontSize: 17,
             paddingHorizontal: 12,
+            minHeight: draft ? 72 : 40,
             maxHeight: 130,
           }}
         />

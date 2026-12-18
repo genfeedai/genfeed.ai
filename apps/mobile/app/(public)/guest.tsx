@@ -93,12 +93,14 @@ export default function Guest() {
               value={agentDraft}
               onChangeText={setAgentDraft}
             />
-            <ActionButton label="Sign in to chat" onPress={login} />
-            <ActionButton
-              variant="secondary"
-              label={busy ? 'View generation' : 'Explore image presets'}
-              onPress={() => setTab('Create')}
-            />
+            <View style={{ gap: 12 }}>
+              <ActionButton label="Sign in to chat" onPress={login} />
+              <ActionButton
+                variant="secondary"
+                label={busy ? 'View generation' : 'Explore image presets'}
+                onPress={() => setTab('Create')}
+              />
+            </View>
           </View>
         ) : (
           <>
