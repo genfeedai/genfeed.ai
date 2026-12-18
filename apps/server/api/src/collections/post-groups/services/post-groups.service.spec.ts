@@ -192,11 +192,12 @@ describe('PostGroupsService', () => {
         findMany: vi.fn().mockResolvedValue([]),
       },
       post: {
-        create: vi
-          .fn()
-          .mockImplementation(({ data }) =>
-            Promise.resolve(makeTarget({ ...data, id: 'target-1' })),
+        create: vi.fn().mockImplementation(({ data }) =>
+          // Prisma answers with the linked rows, not the nested write.
+          Promise.resolve(
+            makeTarget({ ...data, id: 'target-1', ingredientLinks: [] }),
           ),
+        ),
         findFirst: vi.fn(),
         findMany: vi.fn().mockResolvedValue([]),
         groupBy: vi.fn().mockResolvedValue([]),

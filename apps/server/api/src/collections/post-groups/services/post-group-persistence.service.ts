@@ -135,6 +135,11 @@ const SCHEDULER_POST_TARGET_SELECT = {
   externalShortcode: true,
   groupId: true,
   id: true,
+  ingredientLinks: {
+    select: {
+      ingredient: { select: { generationSource: true, status: true } },
+    },
+  },
   isDeleted: true,
   label: true,
   lastAttemptAt: true,

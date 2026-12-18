@@ -82,6 +82,9 @@ export type SchedulerPostTarget = {
   id: string;
   isDeleted: boolean;
   description?: string;
+  ingredientLinks?: {
+    ingredient: Pick<Ingredient, 'generationSource' | 'status'>;
+  }[];
   ingredients?: Pick<Ingredient, 'id' | 'category'>[];
   label?: string | null;
   lastAttemptAt: Date | null;

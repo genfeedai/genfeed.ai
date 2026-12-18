@@ -1,7 +1,7 @@
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  bindScheduledPublishApproval,
+  bindScheduledPublishApprovals,
   isScheduledPublishDueNow,
   needsScheduledPublishApproval,
 } from './post-schedule-approval.util';
@@ -14,6 +14,8 @@ describe('post-schedule-approval.util', () => {
   const scheduledPostWorkflowQueue = {
     enqueue: vi.fn(),
   };
+  const logger = { error: vi.fn() };
+  const postLifecycleService = { transition: vi.fn() };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -49,23 +51,31 @@ describe('post-schedule-approval.util', () => {
   });
 
   it('skips thread children and drafts', async () => {
-    await bindScheduledPublishApproval({
-      post: {
-        id: 'child-1',
-        organizationId: 'org-1',
-        parentId: 'root-1',
-        targetExecutionState: TargetExecutionState.SCHEDULED,
-        userId: 'user-1',
-      },
+    await bindScheduledPublishApprovals({
+      logger,
+      postLifecycleService,
+      posts: [
+        {
+          id: 'child-1',
+          organizationId: 'org-1',
+          parentId: 'root-1',
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+          userId: 'user-1',
+        },
+      ],
       publishApprovalsService,
     });
-    await bindScheduledPublishApproval({
-      post: {
-        id: 'draft-1',
-        organizationId: 'org-1',
-        targetExecutionState: TargetExecutionState.DRAFT,
-        userId: 'user-1',
-      },
+    await bindScheduledPublishApprovals({
+      logger,
+      postLifecycleService,
+      posts: [
+        {
+          id: 'draft-1',
+          organizationId: 'org-1',
+          targetExecutionState: TargetExecutionState.DRAFT,
+          userId: 'user-1',
+        },
+      ],
       publishApprovalsService,
     });
     expect(publishApprovalsService.createForCurrentPost).not.toHaveBeenCalled();
@@ -73,36 +83,48 @@ describe('post-schedule-approval.util', () => {
 
   it('fails closed without an approval service or actor', async () => {
     await expect(
-      bindScheduledPublishApproval({
-        post: {
-          id: 'post-1',
-          organizationId: 'org-1',
-          targetExecutionState: TargetExecutionState.SCHEDULED,
-          userId: 'user-1',
-        },
+      bindScheduledPublishApprovals({
+        logger,
+        postLifecycleService,
+        posts: [
+          {
+            id: 'post-1',
+            organizationId: 'org-1',
+            targetExecutionState: TargetExecutionState.SCHEDULED,
+            userId: 'user-1',
+          },
+        ],
       }),
     ).rejects.toThrow('publish approval service');
     await expect(
-      bindScheduledPublishApproval({
-        post: {
-          id: 'post-1',
-          organizationId: 'org-1',
-          targetExecutionState: TargetExecutionState.SCHEDULED,
-        },
+      bindScheduledPublishApprovals({
+        logger,
+        postLifecycleService,
+        posts: [
+          {
+            id: 'post-1',
+            organizationId: 'org-1',
+            targetExecutionState: TargetExecutionState.SCHEDULED,
+          },
+        ],
         publishApprovalsService,
       }),
     ).rejects.toThrow('actor user id');
   });
 
   it('mints a future approval without enqueueing', async () => {
-    await bindScheduledPublishApproval({
-      post: {
-        id: 'post-1',
-        organizationId: 'org-1',
-        scheduledDate: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-        targetExecutionState: TargetExecutionState.SCHEDULED,
-        userId: 'user-1',
-      },
+    await bindScheduledPublishApprovals({
+      logger,
+      postLifecycleService,
+      posts: [
+        {
+          id: 'post-1',
+          organizationId: 'org-1',
+          scheduledDate: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+          userId: 'user-1',
+        },
+      ],
       scheduledPostWorkflowQueue,
       publishApprovalsService,
     });
@@ -118,14 +140,18 @@ describe('post-schedule-approval.util', () => {
   });
 
   it('mints and enqueues due-now scheduled posts', async () => {
-    await bindScheduledPublishApproval({
+    await bindScheduledPublishApprovals({
       actorUserId: 'actor-1',
-      post: {
-        id: 'post-1',
-        organizationId: 'org-1',
-        scheduledDate: new Date().toISOString(),
-        targetExecutionState: TargetExecutionState.SCHEDULED,
-      },
+      logger,
+      postLifecycleService,
+      posts: [
+        {
+          id: 'post-1',
+          organizationId: 'org-1',
+          scheduledDate: new Date().toISOString(),
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+        },
+      ],
       scheduledPostWorkflowQueue,
       provenanceSurface: 'persona-publisher',
       publishApprovalsService,
@@ -148,5 +174,74 @@ describe('post-schedule-approval.util', () => {
       userId: 'actor-1',
       versionPinId: 'pin-1',
     });
+  });
+
+  it('pauses only the refused post, approves the rest and reports the refusal', async () => {
+    const refusal = new Error('The video is over the channel limit');
+    publishApprovalsService.createForCurrentPost.mockImplementation(
+      async ({ postId }: { postId: string }) => {
+        if (postId === 'refused') throw refusal;
+        return {
+          artifactVersionPinId: 'pin-1',
+          id: 'approval-1',
+          operationId: 'op-1',
+        };
+      },
+    );
+
+    await expect(
+      bindScheduledPublishApprovals({
+        actorUserId: 'actor-1',
+        logger,
+        postLifecycleService,
+        posts: ['refused', 'accepted'].map((id) => ({
+          id,
+          organizationId: 'org-1',
+          scheduledDate: new Date().toISOString(),
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+        })),
+        publishApprovalsService,
+        scheduledPostWorkflowQueue,
+      }),
+    ).rejects.toBe(refusal);
+
+    expect(postLifecycleService.transition).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        guard: { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
+        nextState: TargetExecutionState.PAUSED,
+        organizationId: 'org-1',
+        postId: 'refused',
+        reason: 'Scheduling was refused: The video is over the channel limit',
+      }),
+    );
+    expect(scheduledPostWorkflowQueue.enqueue).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ postId: 'accepted' }),
+    );
+  });
+
+  it('reports the refusal when pausing fails too', async () => {
+    const refusal = new Error('refused');
+    publishApprovalsService.createForCurrentPost.mockRejectedValue(refusal);
+    postLifecycleService.transition.mockRejectedValueOnce(new Error('db down'));
+
+    await expect(
+      bindScheduledPublishApprovals({
+        actorUserId: 'actor-1',
+        logger,
+        postLifecycleService,
+        posts: [
+          {
+            id: 'post-1',
+            organizationId: 'org-1',
+            targetExecutionState: TargetExecutionState.SCHEDULED,
+          },
+        ],
+        publishApprovalsService,
+      }),
+    ).rejects.toBe(refusal);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ error: 'db down', postId: 'post-1' }),
+    );
   });
 });

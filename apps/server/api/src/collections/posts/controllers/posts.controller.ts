@@ -101,6 +101,7 @@ const POST_LIST_INCLUDE = {
       select: {
         brandId: true,
         category: true,
+        generationSource: true,
         id: true,
         isDeleted: true,
         organizationId: true,

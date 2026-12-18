@@ -1873,6 +1873,7 @@
     "autoNote": "Se creará una copia para este canal cuando programes la publicación. El original no cambia.",
     "notConvertible": "La conversión no puede corregir esto sin cambiar el contenido. Elige o exporta otra versión.",
     "unavailable": "Todavía no se pueden convertir vídeos para este canal. Elige o exporta otra versión.",
+    "convertingBadge": "Convirtiendo vídeo",
     "processingTitle": "Convirtiendo el vídeo para {channel}",
     "processing": "Puedes seguir trabajando. La publicación no saldrá hasta que la copia esté lista.",
     "readyTitle": "La copia para {channel} está lista",

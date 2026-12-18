@@ -98,3 +98,13 @@ export interface RecordedActivity {
   activity: ActivityDocument;
   commit: RecordingCommit;
 }
+
+/** The post fields an owner-facing activity is built from. */
+export interface ActivityPostSubject {
+  brandId?: string | null;
+  description?: string | null;
+  id: string;
+  organizationId?: string | null;
+  platform?: string | null;
+  userId?: string | null;
+}

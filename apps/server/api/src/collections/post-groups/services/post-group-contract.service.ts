@@ -44,6 +44,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { getSchedulerAnalyticsCapability } from '@genfeedai/contracts/api-types/contracts/scheduler-analytics-collection.contract';
 import { buildReleaseAnalyticsComparison } from '@genfeedai/contracts/api-types/contracts/scheduler-analytics-comparison.contract';
+import { isConvertingChannelVideo } from '@genfeedai/contracts/constants/channel-video.constant';
 import type {
   IChannelTarget,
   IChannelTargetAnalyticsCollection,
@@ -710,6 +711,10 @@ export class PostGroupContractService {
       externalShortcode: target.externalShortcode,
       id: target.id,
       idempotencyKey: target.targetIdempotencyKey,
+      isConvertingVideo: isConvertingChannelVideo(
+        target.targetExecutionState,
+        (target.ingredientLinks ?? []).map((link) => link.ingredient),
+      ),
       isDeleted: target.isDeleted,
       isInboxDelivery: isTikTokInboxDelivered(target),
       lastAttemptAt: this.toIso(target.lastAttemptAt),

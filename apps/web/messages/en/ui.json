@@ -1873,6 +1873,7 @@
     "autoNote": "A copy for this channel will be made when you schedule the post. Your original stays the same.",
     "notConvertible": "Converting cannot fix this without changing the content. Choose or export another version.",
     "unavailable": "Videos cannot be converted for this channel yet. Choose or export another version.",
+    "convertingBadge": "Converting video",
     "processingTitle": "Converting the video for {channel}",
     "processing": "You can keep working. The post will not go out until the copy is ready.",
     "readyTitle": "The copy for {channel} is ready",

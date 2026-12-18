@@ -3,10 +3,8 @@ import {
   INGREDIENT_UNUSABLE_STATUSES,
   IngredientStatus,
 } from '@genfeedai/contracts';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@genfeedai/contracts/constants/channel-video.constant';
 import type { IMediaReadinessConversion } from '@genfeedai/contracts/interfaces';
-
-/** Marks an ingredient as a copy converted to fit one channel. */
-export const CHANNEL_VIDEO_GENERATION_SOURCE = 'channel-video-conversion';
 
 export function channelVideoActionId(
   platform: CredentialPlatform,

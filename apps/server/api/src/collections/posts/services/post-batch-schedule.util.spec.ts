@@ -46,7 +46,7 @@ describe('batchSchedulePosts channel target validation (#5193)', () => {
     const context: PostBatchScheduleContext = {
       actorUserId: 'user-1',
       cacheTags: [],
-      logger: { log: vi.fn() },
+      logger: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
       normalizeData: (data) => data as Record<string, unknown>,
       normalizeDocument: (document) => document as never,
       prisma: {

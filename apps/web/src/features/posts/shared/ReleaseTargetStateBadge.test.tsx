@@ -22,6 +22,18 @@ describe('ReleaseTargetStateBadge', () => {
     expect(screen.queryByText(/^published$/i)).not.toBeInTheDocument();
   });
 
+  it('reads Converting video instead of scheduled while the copy is made', () => {
+    render(
+      <ReleaseTargetStateBadge
+        executionState={TargetExecutionState.SCHEDULED}
+        isConvertingVideo
+      />,
+    );
+
+    expect(screen.getByText('Converting video')).toBeInTheDocument();
+    expect(screen.queryByText(/^scheduled$/i)).not.toBeInTheDocument();
+  });
+
   it('keeps the execution-state label for a post that is live', () => {
     render(
       <ReleaseTargetStateBadge
