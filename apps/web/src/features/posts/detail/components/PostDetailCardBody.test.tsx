@@ -66,7 +66,7 @@ describe('PostDetailCardBody', () => {
           {
             ...props.post,
             totalViews: 0,
-            totalLikes: 0,
+            totalLikes: 6,
             totalComments: 0,
             analytics: { linkedInMemberStatistics },
           } as IPost
@@ -83,6 +83,7 @@ describe('PostDetailCardBody', () => {
     rerender(card({ isAvailable: false, reason: 'Reconnect LinkedIn.' }));
     expect(screen.getByText('Reconnect LinkedIn.')).toBeInTheDocument();
     expect(screen.queryByText('0')).not.toBeInTheDocument();
+    expect(screen.getByText('6')).toBeInTheDocument();
   });
 
   it('edits X posts in the rich text editor instead of exposing raw HTML', () => {

@@ -72,6 +72,12 @@ export default function PostDetailCardBody({
 }: PostDetailCardBodyProps) {
   const member = post.analytics?.linkedInMemberStatistics;
   const ratio = post.analytics?.redditUpvoteRatio;
+  // A legacy LinkedIn read can still provide counts when member statistics are missing.
+  const showCount = (value?: number) => value != null && (!member || value > 0);
+  const hasCounts =
+    showCount(post.totalViews) ||
+    showCount(post.totalLikes) ||
+    showCount(post.totalComments);
   const translateText = useTranslations('pages.posts.detail.cardBody');
 
   const translate = useTranslations('pages.posts.detail');
@@ -211,26 +217,27 @@ export default function PostDetailCardBody({
             {translateText('upvoteRatio')} {Math.round(ratio * 100)}%
           </p>
         )}
-        {hasAnalytics && !member && (
+        {hasAnalytics && !member?.isAvailable && hasCounts && (
           <div className="flex flex-wrap items-center gap-4 border-t border-border pt-3">
-            {ratio == null ? (
+            {ratio == null && showCount(post.totalViews) ? (
               <div className="flex items-center gap-1.5 text-xs text-foreground/60">
                 <Eye className="size-3.5" />
                 <span>{formatCompactNumber(post.totalViews ?? 0)}</span>
               </div>
             ) : null}
-            {post.totalLikes !== undefined && (
+            {post.totalLikes !== undefined && showCount(post.totalLikes) && (
               <div className="flex items-center gap-1.5 text-xs text-foreground/60">
                 <Heart className="size-3.5 text-muted-foreground" />
                 <span>{formatCompactNumber(post.totalLikes)}</span>
               </div>
             )}
-            {post.totalComments !== undefined && (
-              <div className="flex items-center gap-1.5 text-xs text-foreground/60">
-                <MessageSquare className="size-3.5 text-muted-foreground" />
-                <span>{formatCompactNumber(post.totalComments)}</span>
-              </div>
-            )}
+            {post.totalComments !== undefined &&
+              showCount(post.totalComments) && (
+                <div className="flex items-center gap-1.5 text-xs text-foreground/60">
+                  <MessageSquare className="size-3.5 text-muted-foreground" />
+                  <span>{formatCompactNumber(post.totalComments)}</span>
+                </div>
+              )}
           </div>
         )}
 
