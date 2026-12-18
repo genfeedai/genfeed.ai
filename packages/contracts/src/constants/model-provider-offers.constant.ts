@@ -30,6 +30,10 @@ export const MODEL_PROVIDER_ASSOCIATIONS = [
     provider: 'beatapi',
     endpoint: 'minimax-h3',
   },
+  // Seedance on Fliq, reviewed against letsfliq.com/docs and
+  // letsfliq.com/models. These offers compete on price once the Fliq routing
+  // switch is on. The input adapter declines what Fliq cannot serve at the
+  // reviewed rates: reference video and a seed.
   {
     modelKey: 'bytedance/seedance-2.5',
     executionModelKey: 'fliq/seedance-2-5',
@@ -108,6 +112,8 @@ export const MODEL_PROVIDER_ASSOCIATIONS = [
     provider: 'fal',
     endpoint: 'fal-ai/pixverse/v6/text-to-video',
   },
+  // Seedream 5.5 on Fliq, text-to-image only. References and a seed stay on
+  // fal, as do ratios and sizes outside Fliq's 1K, 1.5K and 2K tiers.
   {
     modelKey: 'fal-ai/seedream-5.5',
     executionModelKey: 'fliq/seedream-5-5',

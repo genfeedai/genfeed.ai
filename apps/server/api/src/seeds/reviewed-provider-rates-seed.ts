@@ -343,7 +343,8 @@ async function seedEntry(
     entry.provider === 'beatapi'
       ? BEATAPI_SCHEMA_FIXTURES[entry.endpoint]
       : SCHEMA_FIXTURES[entry.endpoint];
-  // Fliq 的接口定义随价格表一起维护，更新合约时同步对应的输入字段。
+  // Fliq input schemas ship with the rate sheet, so a refresh replaces the
+  // stored schema instead of keeping it.
   const hasSchema = !isEmptySchema(model.providerInputSchema) && !refreshFliq;
   // A contract is never promoted without an output schema: take it from the
   // shipped fixture, else from the latest provider contract observed for this

@@ -123,6 +123,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     ],
   },
   {
+    // Per second without video input, at the pay-as-you-go list price.
     provider: 'fliq',
     endpoint: 'dreamina-seedance-2-5-260628',
     sourceUrl: 'https://letsfliq.com/models/seedance-2.5',
@@ -164,8 +165,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     // per-second prices are estimates because billing follows the tokens the
     // API reports; the generation margin covers that gap. Reference video is
     // billed at a different "with video input" price, so the offer adapter
-    // refuses it. 4K is not priced because it is not offered: fliq's docs do
-    // not spell the 4K resolution value.
+    // refuses it. 4K is neither priced nor offered for 2.0.
     provider: 'fliq',
     endpoint: 'dreamina-seedance-2-0-260128',
     sourceUrl: 'https://letsfliq.com/models/seedance-2.0',
@@ -986,6 +986,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-11-21T09:00:00.000Z',
   },
   {
+    // Per image by size tier. The offer adapter picks the tier it sends.
     endpoint: 'dola-seedream-5-5-261028',
     provider: 'fliq',
     rates: [

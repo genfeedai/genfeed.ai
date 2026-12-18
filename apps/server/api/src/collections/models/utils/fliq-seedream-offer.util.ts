@@ -16,6 +16,11 @@ const RATIOS: readonly (readonly [number, number])[] = [
 ];
 const RATIO_TOLERANCE = 0.02;
 
+/**
+ * Fliq's size tiers and the largest request each one serves. Fliq charges $0.02
+ * at 1K and 1.5K and $0.035 at 2K; fal charges $0.03 up to 2.61 megapixels and
+ * $0.0405 above, so Fliq is cheaper in every tier.
+ */
 const TIERS = [
   { resolution: '1K', side: 1024, maxPixels: 1_200_000 },
   { resolution: '1.5K', side: 1536, maxPixels: 2_610_000 },
@@ -67,6 +72,7 @@ function requestedDimensions(
   return width && height ? { height, width } : undefined;
 }
 
+/** `WxH` for a tier at the listed ratio nearest the request. */
 function tierSize(
   width: number,
   height: number,
@@ -84,7 +90,16 @@ function tierSize(
   return `${fitWidth}x${fitHeight}`;
 }
 
-// 使用同一档位计算报价和实际发送的尺寸。
+/**
+ * Translate a fal `fal-ai/seedream-5.5` request for Fliq's Seedream 5.5.
+ *
+ * Returns `undefined` when the endpoint is not the Fliq Seedream offer (the
+ * generic mapper applies), `null` when Fliq should not serve the request, and
+ * the adapted request otherwise. One tier sets both the quoted `resolution` and
+ * the `size` sent, so the price always matches the image. It declines
+ * references (billed per image), a seed (none), an unlisted ratio and a size
+ * outside the tiers.
+ */
 export function adaptFliqSeedreamRequest(
   endpoint: string | null | undefined,
   request: ModelCreditQuoteInput,

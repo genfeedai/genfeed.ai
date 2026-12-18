@@ -98,6 +98,7 @@ describe.skipIf(!connectionString)(
         state: await seedanceRegistration(db),
       }));
 
+      // Two switches, five BeatAPI models, five Fliq models and seven fal models.
       expect(result).toEqual({
         first: 19,
         second: 0,
@@ -256,7 +257,8 @@ describe.skipIf(!connectionString)(
           await db.model.findUnique({ where: { key: 'fliq/seedance-2-0' } }),
         ).toMatchObject({ providerInputSchema: schema, isActive: false });
 
-        // 合约已更新，模型仍保留旧字段。
+        // An interrupted sync: the contract is updated, the model still has the
+        // old fields.
         const where = { provider: 'fliq', endpoint };
         await db.model.update({
           where: { key: 'fliq/seedance-2-0' },
@@ -302,6 +304,8 @@ describe.skipIf(!connectionString)(
         };
       });
 
+      // The BeatAPI switch and models, four Fliq models and seven fal models are new; the
+      // operator's Fliq switch and Seedance 2.0 model state survive.
       expect(result).toEqual({
         written: 17,
         state: [

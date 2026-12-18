@@ -13,7 +13,12 @@ export function hasFliqCredentialBinding(request: {
   return request.apiKeyOverride === undefined && !request.byokProvider;
 }
 
-// 查询过期任务无需生成媒体。仅接受文档列出的 ResourceNotFound。
+/**
+ * Fliq documents no account or balance endpoint, so a key is checked by reading
+ * a task id that expired long ago, which generates nothing. Per
+ * letsfliq.com/docs (read 2026-12-18) a working key gets 404 ResourceNotFound
+ * and a bad one 401 AuthenticationError, so only the first counts as valid.
+ */
 const expiredTask = z.object({
   error: z.object({ code: z.literal('ResourceNotFound') }),
 });

@@ -114,7 +114,7 @@ export const BYOK_PROVIDER_LABELS: Record<
     label: 'Runway',
   },
   [ByokProvider.FLIQ]: {
-    description: 'Seedance video and Seedream image generation',
+    description: '',
     docsUrl: 'https://letsfliq.com/docs',
     label: 'Fliq',
   },

@@ -36,14 +36,15 @@ const imageResult = z.object({
   data: z.array(z.object({ url: z.string().optional() })).min(1),
 });
 
+/** Fliq refused the submission, so no task exists and nothing is billed. */
+export class FliqSubmissionRejectedError extends ServiceUnavailableException {}
+
 /**
  * Fliq video API (`/contents/generations/tasks`), read from letsfliq.com/docs
  * on 2026-12-07. Fliq resells ByteDance's Seedance behind the official
  * request fields. Result links expire after 24 hours; the caller downloads the
  * output right away, as it does for every remote-output provider.
  */
-export class FliqSubmissionRejectedError extends ServiceUnavailableException {}
-
 @Traced()
 @Injectable()
 export class FliqService {

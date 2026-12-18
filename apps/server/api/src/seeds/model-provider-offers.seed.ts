@@ -6,6 +6,12 @@ import { toPrismaJson } from '@genfeedai/prisma';
 
 const mediaUrl = { type: 'string', format: 'uri', pattern: '^https://' };
 
+/**
+ * Fliq's Seedance input in Genfeed's field names; `buildFliqVideoBody` maps the
+ * media fields to Fliq's content roles. Fliq names the aspect ratio `ratio`.
+ * The defaults match Replicate's, so an omitted field is quoted as Replicate
+ * would. Reference video is left out because Fliq prices it separately.
+ */
 function fliqSeedanceInputSchema(
   id: string,
   resolutions: readonly string[],
@@ -52,6 +58,10 @@ function fliqSeedanceInputSchema(
   };
 }
 
+/**
+ * Fliq's Seedream 5.5 input. The prompt is sent separately, `size` is the `WxH`
+ * Fliq receives, and `resolution` only selects the price tier.
+ */
 export const FLIQ_SEEDREAM_INPUT_SCHEMA = {
   $id: 'fliq-seedream-5-5',
   type: 'object',

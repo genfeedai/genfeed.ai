@@ -8,6 +8,7 @@ const FLIQ_SEEDANCE_ENDPOINTS = [
   'dreamina-seedance-2-0-mini-260615',
 ] as const;
 
+/** Accepted names per media input; the first is the one the offer sends on. */
 const MEDIA_FIELDS = [
   ['image', 'image_url', 'start_image', 'start_image_url', 'first_frame_image'],
   ['last_frame', 'last_frame_image', 'end_image', 'end_image_url', 'end_frame'],
@@ -24,6 +25,18 @@ function isEmpty(value: unknown): boolean {
   );
 }
 
+/**
+ * Translate a Replicate `bytedance/seedance-2.*` request for Fliq's Seedance
+ * endpoints.
+ *
+ * Returns `undefined` when the endpoint is not a Fliq Seedance offer (the
+ * generic mapper applies), `null` when Fliq cannot serve the request, and the
+ * adapted request otherwise. It declines reference video, which Fliq bills at a
+ * different rate, and a seed, which Fliq does not take, so a seeded request
+ * stays reproducible elsewhere. Frames and reference media are separate modes,
+ * and a first frame needs the `adaptive` ratio. Only 2.5 takes audio references
+ * without an image.
+ */
 export function adaptFliqSeedanceRequest(
   endpoint: string | null | undefined,
   request: ModelCreditQuoteInput,
