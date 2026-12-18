@@ -117,7 +117,9 @@ export default function BrandTopPostsTable({
           {
             header: translate('published'),
             key: 'publishedAt',
-            render: (post) => <TableDateCell value={post.publishedAt} />,
+            render: (post) => (
+              <TableDateCell hasTime={false} value={post.publishedAt} />
+            ),
           },
           {
             header: (
@@ -125,6 +127,7 @@ export default function BrandTopPostsTable({
                 {translate('views')}
               </AnalyticsMetricLabel>
             ),
+            className: 'text-right tabular-nums',
             key: 'totalViews',
             render: (post) => {
               const postWithAnalytics = post as PostWithAnalytics;
@@ -143,6 +146,7 @@ export default function BrandTopPostsTable({
                 {translate('likes')}
               </AnalyticsMetricLabel>
             ),
+            className: 'text-right tabular-nums',
             key: 'totalLikes',
             render: (post) => {
               const postWithAnalytics = post as PostWithAnalytics;
@@ -161,6 +165,7 @@ export default function BrandTopPostsTable({
                 {translate('comments')}
               </AnalyticsMetricLabel>
             ),
+            className: 'text-right tabular-nums',
             key: 'totalComments',
             render: (post) => {
               const postWithAnalytics = post as PostWithAnalytics;
@@ -179,6 +184,7 @@ export default function BrandTopPostsTable({
                 {translate('engRate')}
               </AnalyticsMetricLabel>
             ),
+            className: 'text-right tabular-nums',
             key: 'engagementRate',
             render: (post) => {
               const postWithAnalytics = post as PostWithAnalytics;

@@ -134,7 +134,7 @@ export default function AnalyticsOutliers({
         render: (post) => <PlatformBadge platform={post.platform} />,
       },
       {
-        className: 'min-w-24',
+        className: 'text-right tabular-nums min-w-24',
         header: (
           <AnalyticsMetricLabel metric="views">
             {translate('views')}
@@ -145,7 +145,7 @@ export default function AnalyticsOutliers({
           post.views == null ? '-' : formatCompactNumber(post.views),
       },
       {
-        className: 'min-w-28',
+        className: 'text-right tabular-nums min-w-28',
         header: translate('baseline'),
         key: 'medianViews',
         render: (post) =>
@@ -154,7 +154,7 @@ export default function AnalyticsOutliers({
             : `${formatCompactNumber(post.medianViews)} (${post.sampleSize ?? 0})`,
       },
       {
-        className: 'min-w-24',
+        className: 'text-right tabular-nums min-w-24',
         header: translate('ratio'),
         key: 'outlierRatio',
         render: (post) => (

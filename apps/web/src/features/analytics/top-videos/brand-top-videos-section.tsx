@@ -142,7 +142,7 @@ export default function BrandTopVideosSection() {
             render: (video) => <PlatformBadge platform={video.platform} />,
           },
           {
-            className: 'min-w-24',
+            className: 'text-right tabular-nums min-w-24',
             header: (
               <AnalyticsMetricLabel metric="views">
                 {translateTopVideos('columns.views')}
@@ -158,7 +158,7 @@ export default function BrandTopVideosSection() {
             ),
           },
           {
-            className: 'min-w-32',
+            className: 'text-right tabular-nums min-w-32',
             header: (
               <AnalyticsMetricLabel metric="engagementRate">
                 {metricLabels('engagementRate')}
@@ -225,7 +225,10 @@ export default function BrandTopVideosSection() {
                 </div>
               ) : (
                 <Text as="p" size="sm" color="subtle-60">
-                  {translate('noPersuasionAnalysis')}
+                  <span aria-hidden="true">—</span>
+                  <span className="sr-only">
+                    {translate('noPersuasionAnalysis')}
+                  </span>
                 </Text>
               ),
           },
