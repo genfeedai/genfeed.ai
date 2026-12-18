@@ -1151,6 +1151,7 @@
     "generating": "Ihre Illustration wird erzeugt…"
   },
   "libraryPicker": {
+    "choosePortrait": "Porträt auswählen",
     "sources": "Bibliotheksquellen"
   },
   "filtersButton": {

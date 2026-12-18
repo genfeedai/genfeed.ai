@@ -1,4 +1,20 @@
 {
+  "avatarScenes": {
+    "change": "Szene wechseln",
+    "title": "Szenen der Person",
+    "original": "Originalporträt",
+    "error": "Die Szenen konnten nicht aktualisiert werden. Versuche es erneut.",
+    "empty": "Füge ein generiertes oder hochgeladenes Porträt aus der Bibliothek hinzu.",
+    "loading": "Szenen werden geladen…",
+    "selected": "Ausgewählt",
+    "unavailable": "Nicht verfügbar",
+    "remove": "Szene entfernen",
+    "cancel": "Abbrechen",
+    "add": "Aus Bibliothek hinzufügen",
+    "generate": "Szene in Studio erstellen",
+    "guidance": "Füge für die erste Szene ein Referenzbild der Person hinzu. Studio verwendet für spätere Änderungen ein gespeichertes Porträt. Füge das fertige Bild aus der Bibliothek hinzu.",
+    "prompt": "Erstelle ein Frontalporträt der Person in einer neuen Umgebung. Verwende das angehängte Referenzbild und behalte das Gesicht bei."
+  },
   "draftFeedback": {
     "older": "Ältere Links anzeigen",
     "title": "Gastfeedback",

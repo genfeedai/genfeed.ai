@@ -62,3 +62,18 @@ export function mergeDefinedKeys(
 
   return merged;
 }
+
+export function mergeBrandAgentConfig(
+  current: Record<string, unknown>,
+  patch: Record<string, unknown>,
+): Record<string, unknown> {
+  const updatedConfig = { ...current };
+  for (const [key, value] of Object.entries(omitUndefinedFields(patch))) {
+    const previous = current[key];
+    updatedConfig[key] =
+      MERGEABLE_AGENT_CONFIG_KEYS.has(key) && isMergeableRecord(value)
+        ? mergeDefinedKeys(isMergeableRecord(previous) ? previous : {}, value)
+        : value;
+  }
+  return updatedConfig;
+}

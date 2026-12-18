@@ -112,7 +112,7 @@ export default function LibraryPickerOverlay({
     <div className="flex min-h-0 flex-col">
       <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
         {imagesOnly ? (
-          <span>Choose a portrait</span>
+          <span>{translate('choosePortrait')}</span>
         ) : (
           <SegmentedControl
             ariaLabel="Library media type"

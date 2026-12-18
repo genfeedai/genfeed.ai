@@ -15,6 +15,7 @@ import {
   PopoverTrigger,
 } from '@ui/primitives/popover';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import LibraryPickerOverlay from '@/features/library-remix/LibraryPickerOverlay';
 import LibrarySourcePreview, {
@@ -36,6 +37,7 @@ interface AvatarScenesProps {
 }
 
 export default function AvatarScenes(props: AvatarScenesProps) {
+  const t = useTranslations('common.avatarScenes');
   const [open, setOpen] = useState(false);
   if (!props.onSelect) return <SceneList {...props} />;
   return (
@@ -45,7 +47,7 @@ export default function AvatarScenes(props: AvatarScenesProps) {
           size={ButtonSize.SM}
           variant={ButtonVariant.SECONDARY}
           isDisabled={props.isDisabled}
-          label="Change scene"
+          label={t('change')}
         />
       </PopoverTrigger>
       <PopoverPanelContent className="max-h-[65vh] w-80 overflow-y-auto">
@@ -70,6 +72,7 @@ function SceneList({
   onRefresh,
   playgroundHref,
 }: AvatarScenesProps) {
+  const t = useTranslations('common.avatarScenes');
   const { refreshBrands } = useBrand();
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -120,26 +123,22 @@ function SceneList({
   }
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm font-medium">Presenter scenes</p>
+      <p className="text-sm font-medium">{t('title')}</p>
       {onSelect ? (
         <Button
-          label="Original portrait"
+          label={t('original')}
           size={ButtonSize.SM}
           variant={ButtonVariant.GHOST}
           onClick={() => onSelect()}
         />
       ) : null}
       {failed || query.isError ? (
-        <InlineMessage tone="error">
-          Could not update scenes. Please try again.
-        </InlineMessage>
+        <InlineMessage tone="error">{t('error')}</InlineMessage>
       ) : null}
       {!ids.length ? (
-        <InlineMessage tone="muted">
-          Add a generated or uploaded portrait from the Library.
-        </InlineMessage>
+        <InlineMessage tone="muted">{t('empty')}</InlineMessage>
       ) : null}
-      {ids.length && query.isLoading ? <p>Loading scenes…</p> : null}
+      {ids.length && query.isLoading ? <p>{t('loading')}</p> : null}
       <div className="grid grid-cols-2 gap-2">
         {ids.map((id) => {
           const image = query.data?.find((item) => item.id === id);
@@ -156,10 +155,10 @@ function SceneList({
                   onSelect
                     ? image && url
                       ? selected === url
-                        ? 'Selected'
+                        ? t('selected')
                         : getLibrarySourceLabel(image)
-                      : 'Unavailable'
-                    : 'Remove scene'
+                      : t('unavailable')
+                    : t('remove')
                 }
                 onClick={() =>
                   onSelect ? onSelect(url) : void change(id, 'remove')
@@ -173,7 +172,7 @@ function SceneList({
         size={ButtonSize.SM}
         variant={ButtonVariant.SECONDARY}
         isDisabled={saving}
-        label={picking ? 'Cancel' : 'Add from Library'}
+        label={picking ? t('cancel') : t('add')}
         onClick={() => setPicking(!picking)}
       />
       {picking ? (
@@ -193,21 +192,17 @@ function SceneList({
                 !query.data?.[0]
                   ? buildStudioPromptEntryHref(playgroundHref, {
                       type: 'image',
-                      text: 'Create a front-facing presenter portrait in a new setting. Use the attached presenter reference and preserve the face.',
+                      text: t('prompt'),
                     })
                   : playgroundHref +
                     '?editImage=' +
                     encodeURIComponent(query.data[0].id)
               }
             >
-              Generate scene in Studio
+              {t('generate')}
             </Link>
           </Button>
-          <InlineMessage tone="muted">
-            Attach a presenter reference for the first scene. Studio uses a
-            saved portrait for later edits. Add the finished image from the
-            Library.
-          </InlineMessage>
+          <InlineMessage tone="muted">{t('guidance')}</InlineMessage>
         </>
       ) : null}
     </div>
