@@ -149,10 +149,55 @@ describe('planChannelVideoConversion', () => {
     expect(plan({})).toEqual({ blockers: [], target: null });
   });
 
+  it.each<[string, CredentialPlatform, Partial<MediaProbe>, object]>([
+    [
+      'Threads bitrate',
+      CredentialPlatform.THREADS,
+      { videoBitrate: 120_000_000 },
+      { maxVideoBitrate: 80_000_000, maxWidth: 1920 },
+    ],
+    [
+      'TikTok height',
+      CredentialPlatform.TIKTOK,
+      { height: 7680, width: 4320 },
+      { maxHeight: 4096, maxWidth: 4096 },
+    ],
+    [
+      'LinkedIn height',
+      CredentialPlatform.LINKEDIN,
+      { height: 3840, width: 2160 },
+      { maxHeight: 2304, maxVideoBitrate: 24_000_000, maxWidth: 4096 },
+    ],
+    [
+      'LinkedIn container',
+      CredentialPlatform.LINKEDIN,
+      { container: 'matroska,webm' },
+      { maxHeight: 2304 },
+    ],
+  ])('converts for %s', (_name, platform, overrides, expected) => {
+    expect(plan(overrides, platform).target).toMatchObject(expected);
+  });
+
+  it('only warns above the LinkedIn bitrate, which its API page does not state', () => {
+    expect(
+      plan({ videoBitrate: 43_700_000 }, CredentialPlatform.LINKEDIN),
+    ).toEqual({ blockers: [], target: null });
+  });
+
+  it('refuses a shape that shrinking would push under the minimum', () => {
+    const { blockers, target } = plan(
+      { height: 400, width: 5000 },
+      CredentialPlatform.TIKTOK,
+    );
+
+    expect(blockers.map(({ property }) => property)).toEqual(['width']);
+    expect(target).toBeNull();
+  });
+
   it('converts nothing for a channel that is not enabled yet', () => {
     const { blockers, target } = plan(
       { videoCodec: 'vp9' },
-      CredentialPlatform.LINKEDIN,
+      CredentialPlatform.TWITTER,
     );
 
     expect(blockers.length).toBeGreaterThan(0);
