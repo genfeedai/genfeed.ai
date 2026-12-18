@@ -9,6 +9,9 @@ import {
 import type { HeyGenAvatarMotion } from '@genfeedai/contracts/interfaces';
 import { BadRequestException } from '@nestjs/common';
 
+export const HEYGEN_AVATAR_FITS = ['cover', 'contain'] as const;
+export type HeyGenAvatarFit = (typeof HEYGEN_AVATAR_FITS)[number];
+
 /** The engine-specific fields of a native `/v3/videos` avatar request. */
 export interface HeyGenAvatarEngineFields {
   engine?: {

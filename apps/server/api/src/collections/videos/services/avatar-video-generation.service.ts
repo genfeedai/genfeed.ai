@@ -340,6 +340,7 @@ export class AvatarVideoGenerationService {
           funding.engine,
           funding.resolution,
           params.motion,
+          params.fit,
         )
       : this.heygenService.generatePhotoAvatarVideo(
           ingredientId,
@@ -352,6 +353,7 @@ export class AvatarVideoGenerationService {
           funding.engine ?? 'avatar_iv',
           funding.resolution,
           params.motion,
+          params.fit,
         );
   }
 

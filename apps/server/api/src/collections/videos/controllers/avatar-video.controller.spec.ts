@@ -57,13 +57,17 @@ describe('AvatarVideoController', () => {
 
       const result = await controller.createAvatarVideo(mockRequest, mockUser, {
         audioUrl: 'https://example.com/audio.mp3',
+        fit: 'contain',
         photoUrl: 'https://example.com/photo.jpg',
         text: 'Hello world',
       });
 
       expect(
         mockAvatarVideoGenerationService.generateAvatarVideo,
-      ).toHaveBeenCalled();
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({ fit: 'contain' }),
+        expect.any(Object),
+      );
       expect(mockVideosService.findOne).toHaveBeenCalledWith({
         id: 'ingredient-123',
         organizationId,
