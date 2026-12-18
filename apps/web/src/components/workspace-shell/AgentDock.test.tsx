@@ -224,6 +224,67 @@ describe('AgentDock', () => {
     }
   });
 
+  it('releases the field it was opened from while the composer is still loading', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.focus();
+    try {
+      const view = render(renderStateful(buildDock(), false));
+      act(() => {
+        vi.advanceTimersToNextFrame();
+      });
+
+      // The composer focuses itself on mount only when no field holds focus.
+      expect(document.activeElement).toBe(document.body);
+
+      view.rerender(renderStateful(buildDock({ isOpen: false }), false));
+      expect(document.activeElement).toBe(field);
+    } finally {
+      field.remove();
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves focus in a field entered after opening while the composer is still loading', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
+    const opener = document.createElement('input');
+    const nextField = document.createElement('input');
+    document.body.append(opener, nextField);
+    opener.focus();
+    try {
+      render(renderStateful(buildDock(), false));
+      nextField.focus();
+      act(() => {
+        vi.advanceTimersToNextFrame();
+      });
+
+      expect(document.activeElement).toBe(nextField);
+    } finally {
+      opener.remove();
+      nextField.remove();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps focus on the button it was opened from while the composer is still loading', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    try {
+      render(renderStateful(buildDock(), false));
+      act(() => {
+        vi.advanceTimersToNextFrame();
+      });
+
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      opener.remove();
+      vi.useRealTimers();
+    }
+  });
+
   it('renders the unified header in the bottom sheet on phones', async () => {
     const dock = buildDock();
     const { onOpenFullPage } = renderDock(dock, { isCompact: true });

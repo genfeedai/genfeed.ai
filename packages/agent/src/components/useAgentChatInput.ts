@@ -50,6 +50,7 @@ import {
 } from '@genfeedai/agent/stores/conversation-composer-draft.store';
 import type { ContentMentionItem } from '@genfeedai/agent/types/mention.types';
 import { applyComposerDocument } from '@genfeedai/agent/utils/apply-composer-document.util';
+import { isTypingOutside } from '@genfeedai/agent/utils/is-typing-outside.util';
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import {
   AgentGenerationMode,
@@ -550,9 +551,10 @@ export function useAgentChatInput({
     );
 
     // Autofocus on every mount and scope change (new conversation, thread
-    // switch) — typing should never require clicking the composer first.
+    // switch) — typing should never require clicking the composer first. The
+    // composer can mount long after the page, so a field in use keeps focus.
     const focusFrame = window.requestAnimationFrame(() => {
-      if (!editor.isDestroyed) {
+      if (!editor.isDestroyed && !isTypingOutside(editor.view.dom)) {
         editor.commands.focus('end');
       }
     });
