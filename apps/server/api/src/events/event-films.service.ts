@@ -22,7 +22,8 @@ import {
   isEventSlug,
 } from '@genfeedai/contracts/constants';
 import { WORKFLOW_CATALOG_SOURCE } from '@genfeedai/contracts/constants/workflow-catalog.generated';
-import { toPrismaJson } from '@genfeedai/prisma';
+import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
+import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -31,6 +32,12 @@ import {
   HttpStatus,
   Injectable,
 } from '@nestjs/common';
+
+/**
+ * Free previews for all visitors together in any 24 hours. Each one pays for an
+ * image, so this bounds what rotating addresses and emails can cost.
+ */
+export const FREE_PREVIEWS_PER_DAY = 100;
 
 @Traced()
 @Injectable()
@@ -41,6 +48,7 @@ export class EventFilmsService {
     private readonly links: EventOrderLinkService,
     private readonly files: FilesClientService,
     private readonly worker: EventFilmFulfilmentService,
+    private readonly logger: LoggerService,
   ) {}
 
   async preview(dto: FilmPreviewDto) {
@@ -102,6 +110,7 @@ export class EventFilmsService {
           'Preview limit reached',
           HttpStatus.TOO_MANY_REQUESTS,
         );
+      if (!source) await this.assertDailyCap(tx);
       const suppressed = await tx.eventFilm.findFirst({
         where: { order: { is: { email } }, unsubscribedAt: { not: null } },
         select: { unsubscribedAt: true },
@@ -142,6 +151,28 @@ export class EventFilmsService {
     });
     this.worker.start(id);
     return { token: this.links.tokenFor(id) };
+  }
+
+  /** Counts under one shared lock, held until the new order is committed. */
+  private async assertDailyCap(tx: Prisma.TransactionClient): Promise<void> {
+    // sql-risk-audit: ignore raw-sql-review -- One constant transaction lock, no rows scanned.
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('film-previews'))`;
+    // tenant-scope-ignore: anonymous previews are capped across every visitor.
+    const previews = await tx.eventOrder.count({
+      where: {
+        film: { isNot: null },
+        paidAt: null,
+        createdAt: { gt: new Date(Date.now() - 86400_000) },
+      },
+    });
+    if (previews < FREE_PREVIEWS_PER_DAY) return;
+    this.logger.error('Free film previews reached the daily cap', {
+      cap: FREE_PREVIEWS_PER_DAY,
+    });
+    throw new HttpException(
+      'Preview limit reached',
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 
   private async find(token: string) {

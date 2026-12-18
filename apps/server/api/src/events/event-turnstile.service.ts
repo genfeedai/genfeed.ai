@@ -1,8 +1,13 @@
+import { isProductionCloudFromReader } from '@genfeedai/config/deployment';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
 const TURNSTILE_VERIFY_URL =
@@ -13,8 +18,9 @@ interface TurnstileVerifyResponse {
 }
 
 /**
- * Cloudflare Turnstile for the public event routes. With no secret configured
- * the check is skipped, the same as the sign-up captcha.
+ * Cloudflare Turnstile for the public event routes. With no secret configured,
+ * development and self-hosted installs skip the check, and hosted production
+ * refuses: these routes spend money for anonymous visitors.
  */
 @Traced()
 @Injectable()
@@ -31,7 +37,13 @@ export class EventTurnstileService {
   ): Promise<void> {
     const secret = this.configService.get('TURNSTILE_SECRET_KEY')?.trim();
     if (!secret) {
-      return;
+      if (!isProductionCloudFromReader((key) => this.configService.get(key))) {
+        return;
+      }
+      this.loggerService.error(
+        'Event requests refused: TURNSTILE_SECRET_KEY is missing',
+      );
+      throw new ServiceUnavailableException('Verification is unavailable.');
     }
     if (!token) {
       throw new BadRequestException('Verification is required.');

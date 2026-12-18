@@ -12,7 +12,10 @@ import {
   EventFilmRemindersService,
   nextFilmReminder,
 } from '@api/events/event-film-reminders.service';
-import { EventFilmsService } from '@api/events/event-films.service';
+import {
+  EventFilmsService,
+  FREE_PREVIEWS_PER_DAY,
+} from '@api/events/event-films.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
@@ -30,7 +33,7 @@ import { PrismaClient } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import sharp from 'sharp';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 const mediaStore = new Map<string, Buffer>();
 vi.mock('@libs/security/bounded-download', async (importOriginal) => ({
@@ -85,12 +88,14 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     getPresignedDownloadUrlForObjectKey: async (key: string) =>
       `https://test.invalid/${key}`,
   };
+  const logError = vi.fn();
   const service = new EventFilmsService(
     db,
     {} as never,
     links,
     files as never,
     { start: vi.fn() } as never,
+    { error: logError } as never,
   );
   const dto = {
     slug: 'christmas',
@@ -135,6 +140,90 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         .filter((r) => r.status === 'rejected')
         .map((r) => r.reason.status),
     ).toEqual([429, 429]);
+  });
+  it('caps free previews across all visitors, without counting or blocking paid buyers', async () => {
+    const suffix = `cap${email}`;
+    // Later specs sweep every order in the table.
+    onTestFinished(async () => {
+      await prisma.eventOrder.deleteMany({
+        where: { email: { endsWith: suffix } },
+      });
+    });
+    const seed = (count: number, over: object = {}) => {
+      const ids = Array.from({ length: count }, () => randomUUID());
+      return prisma.$transaction([
+        prisma.eventOrder.createMany({
+          data: ids.map((id) => ({
+            id,
+            email: `${id}${suffix}`,
+            expiresAt: new Date(Date.now() + 86_400_000),
+            slug: 'christmas',
+            sourceKey: '',
+            tokenHash: id,
+            ...over,
+          })),
+        }),
+        prisma.eventFilm.createMany({
+          data: ids.map((orderId) => ({
+            answers: {},
+            catalogCommit: 'test',
+            filmType: 'kids',
+            names: ['Lou'],
+            orderId,
+            recipient: 'kids',
+            sourceKeys: [],
+            tier: 'classic',
+          })),
+        }),
+      ]);
+    };
+    const used = await prisma.eventOrder.count({
+      where: {
+        createdAt: { gt: new Date(Date.now() - 86_400_000) },
+        film: { isNot: null },
+        paidAt: null,
+      },
+    });
+    await seed(FREE_PREVIEWS_PER_DAY - used - 1);
+    await seed(5, { paidAt: new Date() });
+    await seed(5, { createdAt: new Date(Date.now() - 90_000_000) });
+
+    const attempts = await Promise.allSettled(
+      ['a', 'b', 'c', 'd'].map((name) => preview(`${name}${suffix}`)),
+    );
+    expect(attempts.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(
+      attempts
+        .filter((r) => r.status === 'rejected')
+        .map((r) => r.reason.status),
+    ).toEqual([429, 429, 429]);
+    expect(logError).toHaveBeenCalledWith(
+      expect.stringContaining('daily cap'),
+      expect.anything(),
+    );
+
+    const photoOrderId = randomUUID();
+    await prisma.eventOrder.create({
+      data: {
+        id: photoOrderId,
+        email: `buyer${suffix}`,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        paidAt: new Date(),
+        slug: 'christmas',
+        sourceKey: 'images/paid',
+        tokenHash: links.tokenHashFor(photoOrderId),
+      },
+    });
+    await expect(
+      service.preview({
+        ...dto,
+        answers: [...dto.answers],
+        descriptions: undefined,
+        email: undefined,
+        names: [...dto.names],
+        photoOrderToken: links.tokenFor(photoOrderId),
+      }),
+    ).resolves.toHaveProperty('token');
   });
   it("orders a Valentine's film under its own link and refuses what it does not sell", async () => {
     const valentines = (over: object = {}) =>
