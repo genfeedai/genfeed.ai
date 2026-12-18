@@ -5,6 +5,7 @@ import {
   stripHtmlToSingleLine,
 } from '@genfeedai/helpers/security/strip-html.helper';
 import { useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
   Linking,
@@ -19,6 +20,7 @@ import { InlineNotice } from '@/components/InlineNotice';
 import { MonthGrid } from '@/components/MonthGrid';
 import { ErrorScreen, LoadingScreen } from '@/components/ScreenStates';
 import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles';
+import { useMobileTheme } from '@/contexts/theme-context';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import {
   RECENT_DAYS,
@@ -139,7 +141,17 @@ function ScheduleSection({ emptyMessage, posts, title }: ScheduleSectionProps) {
   );
 }
 
-function Agenda() {
+function Agenda({
+  day,
+  select,
+  filtered,
+  reset,
+}: {
+  day: Date;
+  select: (date: Date) => void;
+  filtered: boolean;
+  reset: () => void;
+}) {
   const styles = useThemedStyles(createWorkflowScreenStyles);
   const { error, isLoading, isRefreshing, recent, refresh, upcoming } =
     useSchedule();
@@ -174,17 +186,41 @@ function Agenda() {
           tone="error"
         />
       ) : null}
-      <Text style={styles.meta}>Times are in your phone’s time zone.</Text>
-      <ScheduleSection
-        emptyMessage={`Nothing is scheduled in the next ${UPCOMING_DAYS} days.`}
-        posts={upcoming}
-        title="Upcoming"
+      <MonthGrid
+        week
+        day={day}
+        select={select}
+        posts={[...recent, ...upcoming]}
       />
-      <ScheduleSection
-        emptyMessage={`Nothing went out in the last ${RECENT_DAYS} days.`}
-        posts={recent}
-        title={`Last ${RECENT_DAYS} days`}
-      />
+      {filtered ? (
+        <View style={styles.section}>
+          <Pressable onPress={reset} accessibilityRole="button">
+            <Text style={styles.link}>Show all upcoming posts</Text>
+          </Pressable>
+          <ScheduleSection
+            title="Selected day"
+            emptyMessage="No posts this day."
+            posts={[...recent, ...upcoming].filter(
+              (p) =>
+                p.scheduledDate &&
+                new Date(p.scheduledDate).toDateString() === day.toDateString(),
+            )}
+          />
+        </View>
+      ) : (
+        <>
+          <ScheduleSection
+            emptyMessage={`Nothing is scheduled in the next ${UPCOMING_DAYS} days.`}
+            posts={upcoming}
+            title="Upcoming"
+          />
+          <ScheduleSection
+            emptyMessage={`Nothing went out in the last ${RECENT_DAYS} days.`}
+            posts={recent}
+            title={`Last ${RECENT_DAYS} days`}
+          />
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -231,7 +267,14 @@ export default function Schedule() {
   const styles = useThemedStyles(createWorkflowScreenStyles);
   const router = useRouter();
   const [day, select] = useState(new Date());
+  const { colors } = useMobileTheme();
+  const [filtered, filter] = useState(false);
   const [monthly, toggle] = useState(false);
+  function reset() {
+    select(new Date());
+    filter(false);
+    toggle(false);
+  }
   const shift = (by: number) =>
     select(new Date(day.getFullYear(), day.getMonth() + by, 1));
   return (
@@ -257,7 +300,7 @@ export default function Schedule() {
           accessibilityRole="header"
           style={[styles.sectionTitle, { flex: 1 }]}
         >
-          {(monthly ? day : new Date()).toLocaleDateString(undefined, {
+          {day.toLocaleDateString(undefined, {
             month: 'short',
             year: 'numeric',
           })}
@@ -271,15 +314,25 @@ export default function Schedule() {
             <Text style={styles.title}>›</Text>
           </Pressable>
         )}
-        <Pressable accessibilityRole="button" onPress={() => toggle(!monthly)}>
-          <Text style={styles.link}>{monthly ? 'Agenda' : 'Month'}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={monthly ? 'Show current week' : 'Show month'}
+          hitSlop={8}
+          style={{ padding: 8 }}
+          onPress={() => (monthly ? reset() : toggle(true))}
+        >
+          <SymbolView
+            name={monthly ? 'calendar.day.timeline.left' : 'calendar'}
+            size={22}
+            tintColor={colors.primary}
+          />
         </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={() =>
             router.push({
               pathname: '/compose',
-              params: { day: String((monthly ? day : new Date()).getTime()) },
+              params: { day: String(day.getTime()) },
             })
           }
         >
@@ -293,7 +346,15 @@ export default function Schedule() {
           select={select}
         />
       ) : (
-        <Agenda />
+        <Agenda
+          day={day}
+          filtered={filtered}
+          reset={reset}
+          select={(date) => {
+            select(date);
+            filter(true);
+          }}
+        />
       )}
     </SafeAreaView>
   );

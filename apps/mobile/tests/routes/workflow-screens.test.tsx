@@ -280,7 +280,13 @@ describe('ProtectedLayout', () => {
 it('loads the month in local time and starts a post for the selected date', async () => {
   findScheduled.mockResolvedValue({ data: [] });
   render(<Schedule />);
-  fireEvent.click(screen.getByText('Month'));
+  await screen.findByText('Upcoming');
+  expect(screen.getAllByLabelText(/, 0 posts$/)).toHaveLength(7);
+  fireEvent.click(screen.getByLabelText('Show month'));
+  fireEvent.click(screen.getByLabelText('Show current week'));
+  await screen.findByText('Upcoming');
+  expect(screen.getAllByLabelText(/, 0 posts$/)).toHaveLength(7);
+  fireEvent.click(screen.getByLabelText('Show month'));
   fireEvent.click(screen.getByLabelText('Next month'));
   const now = new Date();
   const first = new Date(now.getFullYear(), now.getMonth() + 1, 1);

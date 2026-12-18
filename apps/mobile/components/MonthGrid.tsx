@@ -12,17 +12,31 @@ export function monthDays(date: Date) {
   );
 }
 
+export function weekDays(day: Date) {
+  return Array.from(
+    { length: 7 },
+    (_, i) =>
+      new Date(
+        day.getFullYear(),
+        day.getMonth(),
+        day.getDate() - day.getDay() + i,
+      ),
+  );
+}
+
 export function MonthGrid({
+  week = false,
   day,
   select,
   posts,
 }: {
+  week?: boolean;
   day: Date;
   select: (date: Date) => void;
   posts: SchedulePost[];
 }) {
   const { colors: c } = useMobileTheme();
-  const days = monthDays(day);
+  const days = week ? weekDays(day) : monthDays(day);
   const counts = new Map<string, number>();
   for (const post of posts) {
     if (!post.scheduledDate) continue;
