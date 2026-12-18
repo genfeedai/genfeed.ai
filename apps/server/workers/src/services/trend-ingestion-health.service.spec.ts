@@ -343,6 +343,34 @@ describe('TrendIngestionHealthService', () => {
     expect(huge.description).toMatch(/…and \d+ more/);
   });
 
+  it('builds a copyable agent prompt for actionable incidents and omits it for pure recoveries', () => {
+    const { service } = setup();
+    const missed: PendingIngestionAlert = {
+      brief:
+        'youtube trends: no successful refresh for one connected tenant scope.',
+      description: 'youtube trends missed two windows',
+      isRecovery: false,
+      key: 'missed-1',
+      sourceId: 'youtube/trends/scope-abc',
+      title: 'Trend ingestion missed two scheduled windows',
+    };
+    const recovered: PendingIngestionAlert = {
+      brief: 'twitter trends completed a refresh.',
+      description: 'twitter trends completed a refresh.',
+      isRecovery: true,
+      key: 'recovered-1',
+      sourceId: 'twitter/trends',
+      title: 'Trend ingestion recovered',
+    };
+    // biome-ignore lint/complexity/useLiteralKeys: Exercise prompt generation directly.
+    const prompt = service['buildDigestPrompt']([missed, recovered]);
+    expect(prompt).toContain('# Fix trend ingestion health');
+    expect(prompt).toContain('[youtube/trends/scope-abc]');
+    expect(prompt).toContain('Read first, prepare second.');
+    // biome-ignore lint/complexity/useLiteralKeys: Exercise prompt generation directly.
+    expect(service['buildDigestPrompt']([recovered])).toBeUndefined();
+  });
+
   it.each([
     'native_empty',
     'fallback_empty',

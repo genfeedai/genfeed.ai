@@ -9,6 +9,7 @@ import {
   buildModelScanCard,
   modelScanFixPromptInput,
 } from '@notifications/services/discord/model-scan-card.util';
+import { buildOperatorCard } from '@notifications/services/discord/operator-card.util';
 
 const emptyReport: ModelScanReport = {
   dataErrors: [],
@@ -209,7 +210,7 @@ describe('buildModelScanCard', () => {
     expect(lines[4]).toBe('and 19 more models');
   });
 
-  it('carries the fix prompt in a code block and one admin button', () => {
+  it('carries the fix prompt for the shared code-block card and one admin button', () => {
     const card = build(
       {
         ...emptyReport,
@@ -222,11 +223,18 @@ describe('buildModelScanCard', () => {
       label: 'Open models in admin',
       url: 'https://app.genfeed.ai/admin/automation/models',
     });
-    expect(card?.summary).toMatch(
-      /```\n# Fix the models the Replicate scan flagged/,
+    expect(card?.summary).toBe('1 price change');
+    expect(card?.prompt).toMatch(
+      /^# Fix the models the Replicate scan flagged/,
     );
-    expect(card?.summary).toContain('black-forest-labs/flux-3-image');
-    expect(card?.summary?.endsWith('```')).toBe(true);
+    expect(card?.prompt).toContain('black-forest-labs/flux-3-image');
+    const rendered = card ? buildOperatorCard(card).embeds?.[0] : undefined;
+    const description =
+      rendered && 'description' in rendered ? rendered.description : undefined;
+    expect(description).toMatch(
+      /^1 price change\n```\n# Fix the models the Replicate scan flagged/,
+    );
+    expect(description?.endsWith('```')).toBe(true);
   });
 
   it('has no button when the app origin is unknown', () => {
@@ -274,18 +282,26 @@ describe('buildModelScanCard', () => {
       'https://app.genfeed.ai/admin/automation/models',
     );
 
-    const fieldLengths = (card?.fields ?? []).map(
+    expect(card).not.toBeNull();
+    if (!card) return;
+    const embed = buildOperatorCard(card).embeds?.[0] as {
+      description?: string;
+      fields?: Array<{ name: string; value: string }>;
+      footer?: { text: string };
+      title?: string;
+    };
+    const fieldLengths = (embed.fields ?? []).map(
       (field) => field.name.length + field.value.length,
     );
     const total =
-      (card?.title.length ?? 0) +
-      (card?.summary?.length ?? 0) +
-      (card?.footer?.length ?? 0) +
+      (embed.title?.length ?? 0) +
+      (embed.description?.length ?? 0) +
+      (embed.footer?.text.length ?? 0) +
       fieldLengths.reduce((sum, length) => sum + length, 0);
-    expect(card?.fields).toHaveLength(6);
-    expect(card?.summary?.length).toBeLessThanOrEqual(4096);
+    expect(embed.fields).toHaveLength(6);
+    expect(embed.description?.length).toBeLessThanOrEqual(4096);
     expect(total).toBeLessThanOrEqual(6000);
-    expect(card?.fields?.every((field) => field.value.length <= 1024)).toBe(
+    expect(embed.fields?.every((field) => field.value.length <= 1024)).toBe(
       true,
     );
   });

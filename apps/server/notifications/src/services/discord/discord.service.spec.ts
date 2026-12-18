@@ -630,11 +630,54 @@ describe('DiscordService', () => {
 
       const embed = lastSendPayload().embeds?.[0] as {
         color: number;
+        description: string;
         title: string;
       };
       expect(embed.title).toBe('Trend ingestion missed two scheduled windows');
       expect(embed.color).toBe(0xef4444);
+      expect(embed.description).toContain(
+        'twitter trends has no successful refresh',
+      );
+      expect(embed.description).toContain(
+        '```\n# Investigate: Trend ingestion missed two scheduled windows',
+      );
+      expect(embed.description.endsWith('```')).toBe(true);
       expect(mockDiscordBotService.getPostsWebhook).not.toHaveBeenCalled();
+    });
+
+    it('uses a caller-supplied prompt verbatim inside the code block', async () => {
+      mockDiscordBotService.getAlertsWebhook.mockResolvedValue(
+        mockWebhookClient,
+      );
+      const { service } = await createService();
+
+      await service.sendAlertNotification({
+        description: '2 missed windows',
+        prompt: '# Fix trend ingestion health\n\nCheck youtube/trends.',
+        title: 'Trend ingestion: 2 missed two scheduled windows',
+      });
+
+      const embed = lastSendPayload().embeds?.[0] as { description: string };
+      expect(embed.description).toBe(
+        '2 missed windows\n```\n# Fix trend ingestion health\n\nCheck youtube/trends.\n```',
+      );
+    });
+
+    it('omits the copyable prompt on green recovery alerts', async () => {
+      mockDiscordBotService.getAlertsWebhook.mockResolvedValue(
+        mockWebhookClient,
+      );
+      const { service } = await createService();
+
+      await service.sendAlertNotification({
+        color: 0x22c55e,
+        description: 'youtube trends completed a refresh.',
+        title: 'Trend ingestion recovered',
+      });
+
+      const embed = lastSendPayload().embeds?.[0] as { description: string };
+      expect(embed.description).toBe('youtube trends completed a refresh.');
+      expect(embed.description).not.toContain('```');
     });
 
     it('skips the alert when no alerts channel is set', async () => {
@@ -993,6 +1036,24 @@ describe('DiscordService', () => {
       });
     });
 
+    it('includes a copyable agent prompt when credits are depleted', async () => {
+      const { service } = await createService();
+
+      await service.sendLowCreditsAlert({
+        balance: 0,
+        organizationId: 'o-1',
+        organizationLabel: 'Katya Studio',
+      });
+
+      const card = lastCard();
+      expect(card.color).toBe(0xff0000);
+      expect(card.title).toBe('Credits Depleted');
+      expect(card.description).toMatch(
+        /^Katya Studio has run out of credits\.\n```\n# Investigate depleted credits for Katya Studio/,
+      );
+      expect(card.description?.endsWith('```')).toBe(true);
+    });
+
     it('falls back to the organization id when no name is known', async () => {
       const { service } = await createService();
 
@@ -1039,7 +1100,10 @@ describe('DiscordService', () => {
       const card = lastCard();
       expect(card.color).toBe(0xff0000);
       expect(card.title).toBe('Credits Depleted');
-      expect(card.description).toBe('Acme has run out of credits.');
+      expect(card.description).toMatch(
+        /^Acme has run out of credits\.\n```\n# Investigate depleted credits for Acme/,
+      );
+      expect(card.description?.endsWith('```')).toBe(true);
     });
 
     it('should log error when webhook send fails', async () => {
@@ -1378,12 +1442,24 @@ describe('DiscordService', () => {
         organizationLabel: 'Katya Studio',
       });
 
-      expect(lastCard()).toMatchObject({
+      const card = lastCard();
+      expect(card).toMatchObject({
         color: scenario.color,
-        description: scenario.description,
         fields: scenario.fields,
         title: scenario.title,
       });
+      if (
+        scenario.event.kind === 'payment_failed' ||
+        scenario.event.kind === 'dispute'
+      ) {
+        expect(
+          card.description?.startsWith(`${scenario.description}\n\`\`\`\n`),
+        ).toBe(true);
+        expect(card.description?.endsWith('```')).toBe(true);
+      } else {
+        expect(card.description).toBe(scenario.description);
+        expect(card.description).not.toContain('```');
+      }
     });
 
     it('names the organization by id when no name is known', async () => {
