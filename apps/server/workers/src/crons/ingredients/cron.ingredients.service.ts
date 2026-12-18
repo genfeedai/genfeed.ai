@@ -27,10 +27,16 @@ import {
   VOYAGER_POLL_MAX_ATTEMPTS,
 } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
+import { PrismaService } from '@libs/prisma/prisma.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Injectable } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { ConfigService } from '@workers/config/config.service';
+import {
+  type IngredientDispatch,
+  readIngredientDispatches,
+  type TimedOutIngredientDoc,
+} from '@workers/crons/ingredients/timed-out-ingredient-dispatch.util';
 
 const PREDICTION_ID_WITH_INDEX_PATTERN = /^(.+)_(\d+)$/;
 
@@ -85,19 +91,6 @@ interface TimedOutPredictionDoc {
   id: unknown;
   metadata: { externalId?: string | null } | null;
   organizationId?: string | null;
-}
-
-/** What the alert needs to tell a lost webhook from a stall or a crash. */
-interface TimedOutIngredientDoc {
-  category?: string | null;
-  generationStage?: string | null;
-  id: unknown;
-  metadata?: {
-    externalId?: string | null;
-    externalProvider?: string | null;
-    model?: string | null;
-  } | null;
-  modelUsed?: string | null;
 }
 
 const UNKNOWN_CAUSE_TAG = 'unknown';
@@ -164,6 +157,7 @@ export class CronIngredientsService {
     private readonly higgsfieldPollQueue: HiggsFieldPollQueueService,
     private readonly videoProviderPollQueue: VideoProviderPollQueueService,
     private readonly voyagerPollQueue: VoyagerPollQueueService,
+    private readonly prisma: PrismaService,
   ) {}
 
   /**
@@ -225,7 +219,7 @@ export class CronIngredientsService {
         },
       );
 
-      this.reportTimedOutIngredients(
+      await this.reportTimedOutIngredients(
         timedOut as unknown as TimedOutIngredientDoc[],
         result.modifiedCount,
         context,
@@ -558,23 +552,39 @@ export class CronIngredientsService {
    * hold is not released here; the hold recovery sweep owns that decision
    * because the provider may still have produced output.
    */
-  private reportTimedOutIngredients(
+  private async reportTimedOutIngredients(
     docs: TimedOutIngredientDoc[],
     modifiedCount: number,
     context: string,
-  ): void {
+  ): Promise<void> {
     if (modifiedCount === 0) {
       return;
     }
+
+    let dispatches = new Map<string, IngredientDispatch>();
+    try {
+      dispatches = await readIngredientDispatches(this.prisma, docs);
+    } catch (error: unknown) {
+      // The alert and the activity updates must not depend on this detail.
+      this.logger.error(
+        'Reading timed-out generation dispatch state failed',
+        error,
+        context,
+      );
+    }
+    const providerOf = (ingredient: TimedOutIngredientDoc) =>
+      ingredient.metadata?.externalProvider ??
+      dispatches.get(String(ingredient.id))?.provider ??
+      UNKNOWN_CAUSE_TAG;
 
     // One event per provider and model, so the cause (a provider that stalls,
     // a webhook that never arrived, a job that never left the worker) reads
     // from the tags. Ids and prompts stay out of the tags.
     const groups = new Map<string, TimedOutIngredientDoc[]>();
     for (const ingredient of docs) {
-      const provider = ingredient.metadata?.externalProvider;
+      const provider = providerOf(ingredient);
       const model = ingredient.modelUsed ?? ingredient.metadata?.model;
-      const key = `${provider ?? UNKNOWN_CAUSE_TAG}\u0000${model ?? UNKNOWN_CAUSE_TAG}\u0000${ingredient.category ?? UNKNOWN_CAUSE_TAG}`;
+      const key = `${provider}\u0000${model ?? UNKNOWN_CAUSE_TAG}\u0000${ingredient.category ?? UNKNOWN_CAUSE_TAG}`;
       const group = groups.get(key);
       if (group) {
         group.push(ingredient);
@@ -589,14 +599,19 @@ export class CronIngredientsService {
         .slice(0, MAX_REPORTED_IDS)
         .map((ingredient) => String(ingredient.id));
 
+      const dispatchStates: Record<string, number> = {};
+      for (const ingredient of group) {
+        const state =
+          dispatches.get(String(ingredient.id))?.state ?? UNKNOWN_CAUSE_TAG;
+        dispatchStates[state] = (dispatchStates[state] ?? 0) + 1;
+      }
+
       Sentry.captureMessage('Studio generations timed out while processing', {
         extra: {
           count: group.length,
-          // No provider id means the job never reached the provider (dispatch
-          // or worker fault); one means a lost callback or a provider stall.
-          dispatchedToProvider: group.filter(
-            (ingredient) => ingredient.metadata?.externalId,
-          ).length,
+          // A missing provider id does not prove that the provider never got
+          // the request, so count the last step each one is known to reach.
+          dispatchStates,
           ingredientIds,
           lastStages: [
             ...new Set(
@@ -612,7 +627,7 @@ export class CronIngredientsService {
           category: first.category ?? UNKNOWN_CAUSE_TAG,
           cron: 'ingredient-processing-timeout',
           model: first.modelUsed ?? first.metadata?.model ?? UNKNOWN_CAUSE_TAG,
-          provider: first.metadata?.externalProvider ?? UNKNOWN_CAUSE_TAG,
+          provider: providerOf(first),
         },
       });
     }

@@ -150,6 +150,7 @@ async function recoveryHarness(
       pollQueue,
       { recover: async () => undefined } as never,
       { schedule: async () => undefined } as never,
+      {} as never,
     );
   }
   async function submit() {
