@@ -3,7 +3,7 @@
 Select a brand, open **Analytics → Posts**, and choose **Track a post**.
 Paste the publication's HTTPS link and select **Import post**.
 
-![Import an existing publication](assets/track-post-link.png)
+![Import an existing publication](https://cdn.genfeed.ai/assets/docs/track-post-link.png)
 
 X and YouTube imports read the original text or title, publication date and
 author through the platform API. If exactly one connected account matches the

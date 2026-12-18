@@ -1,3 +1,4 @@
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import type { AgentClientVisualProps } from '@props/agent-client.props';
 import { WindowFrame } from '@ui/primitives/window-frame';
 import { Text } from '@ui/typography/text';
@@ -35,7 +36,7 @@ export default function AgentClientVisual({
           fill
           preload
           sizes="(min-width: 1024px) 55vw, 100vw"
-          src="/products/agent.webp"
+          src={cdnAsset('/assets/site/products/agent.webp')}
         />
       </div>
       <div className="grid grid-cols-3 gap-3 border-t border-border px-5 py-4 text-xs leading-5 text-muted-foreground">

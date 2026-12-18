@@ -1,8 +1,7 @@
 # Agent application marks
 
 These assets are unmodified copies from first-party application sites, retrieved
-on 2026-10-02. Serve them locally so setup cards do not depend on third-party
-image requests. Application names remain the accessible link labels; the marks
+on 2026-10-02. Serve them from https://cdn.genfeed.ai/assets/branding/agent-logos/. Application names remain the accessible link labels; the marks
 are decorative.
 
 | Asset | Official source | Used for |

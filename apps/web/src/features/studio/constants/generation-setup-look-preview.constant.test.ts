@@ -24,7 +24,7 @@ describe('curated Look previews', () => {
       tiles.map((tile) => (tile ? tile.row * 4 + tile.column : -1)),
     ).toEqual(Array.from({ length: 29 }, (_, index) => index));
     expect(tiles[0]).toEqual({
-      atlasUrl: '/assets/look-previews/preview-atlas.png',
+      atlasUrl: 'https://cdn.genfeed.ai/assets/look-previews/preview-atlas.png',
       column: 0,
       columns: 4,
       row: 0,

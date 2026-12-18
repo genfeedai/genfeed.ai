@@ -1,7 +1,7 @@
 /**
  * Official client marks, shown on the MCP setup page tabs (served from the MCP
  * origin at `/assets/clients/<id>.svg`) and on the in-app client picker, so both
- * draw the same marks without third-party image requests. The SVGs are unmodified copies of the first-party marks vendored in
+ * draw the same marks without third-party image requests. The SVGs are unmodified copies of the first-party marks documented in
  * `apps/marketing/public/agent-logos` (see its SOURCES.md for the source URLs and
  * retrieval date). Grok uses the same two paths as its official `grok.svg`,
  * cropped to the mark. Trademarks remain the property of their owners.

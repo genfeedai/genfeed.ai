@@ -113,7 +113,7 @@ describe('WorkflowTemplateCardPreview', () => {
     vi.unstubAllGlobals();
   });
 
-  it('uses a bundled illustration for an editorial template and falls back to the graph if it fails', () => {
+  it('uses a CDN illustration for an editorial template and falls back to the graph if it fails', () => {
     render(
       <WorkflowTemplateCardPreview
         name="Editorial"
@@ -126,7 +126,7 @@ describe('WorkflowTemplateCardPreview', () => {
     const cover = screen.getByRole('img', { name: 'Preview of Editorial' });
     expect(cover).toHaveAttribute(
       'src',
-      '/assets/look-previews/preview-atlas.png',
+      'https://cdn.genfeed.ai/assets/look-previews/preview-atlas.png',
     );
     expect(screen.getByText('Illustrative example')).toBeVisible();
     fireEvent.error(cover);

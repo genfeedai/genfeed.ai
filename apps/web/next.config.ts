@@ -214,6 +214,12 @@ const config = createAppNextConfig({
     ...selfHostedOrgRewrites,
   ],
   redirects: async () => [
+    // Email already delivered still references the original app URLs.
+    {
+      source: '/assets/email/platforms/:file',
+      destination: 'https://cdn.genfeed.ai/assets/email/platforms/:file',
+      permanent: true,
+    },
     ...[
       [
         APP_ROUTES.PUBLISHING.NEWSLETTER_SETTINGS,

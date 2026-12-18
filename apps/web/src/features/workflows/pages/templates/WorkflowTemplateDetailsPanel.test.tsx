@@ -82,11 +82,11 @@ describe('WorkflowTemplateDetailsPanel', () => {
       sourceLabel: 'Available',
       title: 'Keyframe Contact Sheet',
     });
-    expect(
-      screen.getByRole('img', { name: 'Preview of Keyframe Contact Sheet' }),
-    ).toHaveAttribute(
-      'src',
-      expect.stringContaining('/workflow-previews/keyframes.webp'),
+    const preview = screen.getByRole('img', {
+      name: 'Preview of Keyframe Contact Sheet',
+    });
+    expect(decodeURIComponent(preview.getAttribute('src') ?? '')).toContain(
+      'https://cdn.genfeed.ai/assets/workflow-previews/keyframes.webp',
     );
     expect(screen.getByText('Illustrative example')).toBeVisible();
     expect(

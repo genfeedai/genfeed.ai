@@ -137,10 +137,10 @@ describe('buildTrendDigestHtml', () => {
     });
 
     expect(html).toContain(
-      'src="https://app.genfeed.ai/assets/email/platforms/tiktok.png"',
+      'src="https://cdn.genfeed.ai/assets/email/platforms/tiktok.png"',
     );
     expect(html).toContain(
-      'src="https://app.genfeed.ai/assets/email/platforms/x.png"',
+      'src="https://cdn.genfeed.ai/assets/email/platforms/x.png"',
     );
     expect(html).toContain('border-top:3px solid #EDEDED');
   });

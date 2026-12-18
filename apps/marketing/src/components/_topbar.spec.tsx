@@ -141,9 +141,12 @@ describe('WebsiteTopbar', () => {
 
     expect(imageOf(/^Claude/)).toHaveAttribute(
       'src',
-      '/agent-logos/claude.svg',
+      'https://cdn.genfeed.ai/assets/branding/agent-logos/claude.svg',
     );
-    expect(imageOf(/^Codex/)).toHaveAttribute('src', '/agent-logos/openai.svg');
+    expect(imageOf(/^Codex/)).toHaveAttribute(
+      'src',
+      'https://cdn.genfeed.ai/assets/branding/agent-logos/openai.svg',
+    );
     expect(imageOf(/^MCP server/)?.getAttribute('src')).toMatch(
       /\/assets\/site\/menu\/mcpServer\.webp$/,
     );

@@ -1,3 +1,4 @@
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 // Each scene is text-free. The renderer sets the headline and brand mark.
 export const EDITORIAL_OG_ARTWORKS = {
   claude: {
@@ -748,4 +749,10 @@ export function getEditorialArticleCoverUrl(slug: string, source?: string) {
   cover.search = card.url.search;
   cover.searchParams.set('v', 'giants-1');
   return cover.toString();
+}
+
+export function editorialSceneUrl(
+  scene: (typeof EDITORIAL_OG_ARTWORKS)[keyof typeof EDITORIAL_OG_ARTWORKS]['artwork'],
+) {
+  return cdnAsset(`/assets/og/giants/${scene}.jpg`);
 }

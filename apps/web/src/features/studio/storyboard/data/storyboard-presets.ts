@@ -1,4 +1,5 @@
 import { STORYBOARD_STARTER_PRESETS } from '@genfeedai/contracts/constants/storyboard-presets.constant';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import { Layers, Rocket, UserRound } from 'lucide-react';
 import type {
   StoryboardPreset,
@@ -22,5 +23,5 @@ export const STORYBOARD_PRESETS: readonly StoryboardPreset[] =
   STORYBOARD_STARTER_PRESETS.map((preset) => ({
     ...preset,
     icon: ICONS[preset.id],
-    thumbnailSrc: `/storyboard-presets/${preset.id}.webp`,
+    thumbnailSrc: cdnAsset(`/assets/storyboard-presets/${preset.id}.webp`),
   }));

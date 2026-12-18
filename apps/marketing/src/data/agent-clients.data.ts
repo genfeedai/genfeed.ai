@@ -14,6 +14,7 @@ import {
   buildGenfeedAgentSetupPrompt,
   GENFEED_SKILLS_INSTALL_COMMAND,
 } from '@genfeedai/helpers/integrations/connect-genfeed.helper';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import {
   AGENT_CLIENT_SLUGS,
   type AgentClientSlug,
@@ -106,18 +107,18 @@ const HELPER_CLIENT: Record<AgentClientSlug, ConnectGenfeedClient> = {
 };
 
 const CLIENT_LOGOS = {
-  chatgpt: '/agent-logos/openai.svg',
-  claude: '/agent-logos/claude.svg',
-  'claude-code': '/agent-logos/claude.svg',
-  'claude-cowork': '/agent-logos/claude.svg',
-  codex: '/agent-logos/openai.svg',
-  cursor: '/agent-logos/cursor-mark.svg',
-  gemini: '/agent-logos/gemini.png',
-  grok: '/agent-logos/grok-mark.svg',
-  'grok-bot': '/agent-logos/grok-mark.svg',
-  muse: '/agent-logos/meta.svg',
-  openclaw: '/agent-logos/openclaw.svg',
-  hermes: '/agent-logos/hermes.png',
+  chatgpt: cdnAsset('/assets/branding/agent-logos/openai.svg'),
+  claude: cdnAsset('/assets/branding/agent-logos/claude.svg'),
+  'claude-code': cdnAsset('/assets/branding/agent-logos/claude.svg'),
+  'claude-cowork': cdnAsset('/assets/branding/agent-logos/claude.svg'),
+  codex: cdnAsset('/assets/branding/agent-logos/openai.svg'),
+  cursor: cdnAsset('/assets/branding/agent-logos/cursor-mark.svg'),
+  gemini: cdnAsset('/assets/branding/agent-logos/gemini.png'),
+  grok: cdnAsset('/assets/branding/agent-logos/grok-mark.svg'),
+  'grok-bot': cdnAsset('/assets/branding/agent-logos/grok-mark.svg'),
+  muse: cdnAsset('/assets/branding/agent-logos/meta.svg'),
+  openclaw: cdnAsset('/assets/branding/agent-logos/openclaw.svg'),
+  hermes: cdnAsset('/assets/branding/agent-logos/hermes.png'),
 } as const satisfies Record<AgentClientSlug, string>;
 
 interface AgentClientBase {

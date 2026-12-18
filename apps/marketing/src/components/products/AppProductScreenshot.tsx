@@ -10,7 +10,7 @@ interface AppProductScreenshotProps {
 
 const FILE_EXTENSION_PATTERN = /\.[^.]+$/;
 
-/** `/products/agent.webp` -> `app.genfeed.ai / agent`. */
+/** https://cdn.genfeed.ai/assets/site/products/agent.webp -> `app.genfeed.ai / agent`. */
 function getWindowLabel(src: string): string {
   const fileName = src.split('/').pop() ?? '';
   const route = fileName.replace(FILE_EXTENSION_PATTERN, '');

@@ -1,5 +1,6 @@
 import {
   EDITORIAL_OG_ARTWORKS,
+  editorialSceneUrl,
   getEditorialArticleCard,
 } from '@data/editorial-og.data';
 import Image from 'next/image';
@@ -44,7 +45,7 @@ export default function ArticleCover({
     const card = getEditorialArticleCard(seed, coverImageUrl);
     const src = card
       ? isCompact
-        ? `/giants/${EDITORIAL_OG_ARTWORKS[card].artwork}.jpg`
+        ? editorialSceneUrl(EDITORIAL_OG_ARTWORKS[card].artwork)
         : `/og/${card}`
       : coverImageUrl;
     return (

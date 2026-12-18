@@ -1,5 +1,6 @@
 import { MediaType } from '@genfeedai/contracts';
 import type { WorkflowTemplateExampleOutput } from '@genfeedai/contracts/interfaces';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import {
   type GenerationSetupLookPreviewTile,
   getGenerationSetupLookPreviewTile,
@@ -15,15 +16,15 @@ const SYSTEM_PREFIX = /^system-/;
 const covers = [
   [
     /^template-(virtual-staging|floor-plan|ad-remix|model-comparison)/,
-    '/storyboard-presets/beforeAfter.webp',
+    cdnAsset('/assets/storyboard-presets/beforeAfter.webp'),
   ],
   [
     /^template-(launch-|ugc-|scripted-|single-video|image-to-video|full-pipeline)/,
-    '/storyboard-presets/productLaunch.webp',
+    cdnAsset('/assets/storyboard-presets/productLaunch.webp'),
   ],
   [
     /^template-(founder-x|research-|provider-|weekly-article)/,
-    '/storyboard-presets/founderStory.webp',
+    cdnAsset('/assets/storyboard-presets/founderStory.webp'),
   ],
 ] as const;
 
@@ -61,7 +62,7 @@ const shots = [
   [/^template-.*trend/, 'lighting', 'golden-hour'],
 ] as const;
 
-// Pick a stable crop from bundled artwork for workflows without a poster.
+// Pick a stable crop from CDN artwork for workflows without a poster.
 function coverTile(id: string) {
   const match = shots.find(([pattern]) => pattern.test(id));
   if (match) return getGenerationSetupLookPreviewTile(match[1], match[2], true);
@@ -78,18 +79,18 @@ export function templateIllustration(id?: string): Illustration | undefined {
       mediaType: MediaType.VIDEO,
       posterUrl:
         key === 'template-camera-motion-test'
-          ? '/workflow-previews/editorial.webp'
-          : '/workflow-previews/fashion-camera-loop.webp',
+          ? cdnAsset('/assets/workflow-previews/editorial.webp')
+          : cdnAsset('/assets/workflow-previews/fashion-camera-loop.webp'),
       url:
         key === 'template-camera-motion-test'
-          ? '/workflow-previews/camera-motion-test.mp4'
-          : '/workflow-previews/fashion-camera-loop.mp4',
+          ? cdnAsset('/assets/workflow-previews/camera-motion-test.mp4')
+          : cdnAsset('/assets/workflow-previews/fashion-camera-loop.mp4'),
     };
   }
   if (key === 'template-keyframe-contact-sheet')
     return {
       mediaType: MediaType.IMAGE,
-      url: '/workflow-previews/keyframes.webp',
+      url: cdnAsset('/assets/workflow-previews/keyframes.webp'),
     };
   const url = covers.find(([pattern]) => pattern.test(key))?.[1];
   if (url) return { mediaType: MediaType.IMAGE, url };

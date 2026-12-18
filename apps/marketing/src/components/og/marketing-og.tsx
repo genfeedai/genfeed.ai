@@ -1,18 +1,33 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { editorialSceneUrl } from '@data/editorial-og.data';
 import { MARKETING_OG_CARDS, MARKETING_OG_SIZE } from '@data/marketing-og.data';
 import { loadMarketingSatoriFonts } from '@genfeedai/fonts/og';
 import { BrandMark } from '@web-components/og/brand-mark';
 import { ImageResponse } from 'next/og';
+
+async function loadScene(url: string) {
+  try {
+    const response = await fetch(url, {
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (
+      !response.ok ||
+      response.headers.get('content-type')?.split(';')[0] !== 'image/jpeg'
+    )
+      return null;
+    const data = Buffer.from(await response.arrayBuffer());
+    return data[0] === 255 && data[1] === 216 ? data : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function renderMarketingOg(
   kind: keyof typeof MARKETING_OG_CARDS,
 ): Promise<ImageResponse> {
   const { artwork, headline } = MARKETING_OG_CARDS[kind];
   const [image, fonts] = await Promise.all([
-    readFile(join(process.cwd(), 'public', 'giants', `${artwork}.jpg`)).catch(
-      () => null,
-    ),
+    loadScene(editorialSceneUrl(artwork)),
     loadMarketingSatoriFonts(),
   ]);
   const longest = Math.max(...headline.map((line) => line.length));
@@ -80,7 +95,9 @@ export async function renderMarketingOg(
       ...MARKETING_OG_SIZE,
       fonts,
       headers: {
-        'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400',
+        'Cache-Control': image
+          ? 'public, max-age=3600, stale-while-revalidate=86400'
+          : 'no-store',
       },
     },
   );

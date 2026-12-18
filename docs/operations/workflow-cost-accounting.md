@@ -2,7 +2,7 @@
 
 Execution details and Cost & Usage show immutable estimates, recorded credits, provider USD, and variance. Estimates do not charge the customer. The historical engine creditsUsed counter is not a billing receipt.
 
-![Workflow execution accounting](../assets/workflow-accounting.png)
+![Workflow execution accounting](https://cdn.genfeed.ai/assets/docs/workflow-accounting.png)
 
 ## Deployment
 
