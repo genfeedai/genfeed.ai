@@ -1,5 +1,5 @@
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
-import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@api/services/channel-video/channel-video.constants';
+import { readChannelVideoPlatform } from '@api/services/channel-video/channel-video.constants';
 import { resolveVisionGateMode } from '@api/services/media-assessment/media-gate.settings';
 import { MAX_VISION_ATTEMPTS } from '@api/services/media-assessment/media-vision-evaluation.service';
 import {
@@ -394,6 +394,7 @@ export class MediaAssessmentService implements IMediaPublishGate {
         generationSource: true,
         id: true,
         parentId: true,
+        sourceActionId: true,
       },
       where: scopedWhere(organizationId, { id: { in: [...assetIds] } }),
     });
@@ -428,9 +429,7 @@ export class MediaAssessmentService implements IMediaPublishGate {
         rows
           .filter((row) => resolveMediaKind(row.category) !== null)
           .map((row) =>
-            row.generationSource === CHANNEL_VIDEO_GENERATION_SOURCE
-              ? (row.parentId ?? row.id)
-              : row.id,
+            readChannelVideoPlatform(row) ? (row.parentId ?? row.id) : row.id,
           ),
       ),
     ];

@@ -6,7 +6,10 @@ import {
 } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
-import { readChannelVideoPlatform } from '@api/services/channel-video/channel-video.constants';
+import {
+  readChannelVideoConversion,
+  readChannelVideoPlatform,
+} from '@api/services/channel-video/channel-video.constants';
 import type { IChannelVideoCompletion } from '@api/services/channel-video/channel-video.types';
 import {
   formatMediaReadinessBlockers,
@@ -66,17 +69,18 @@ export class ChannelVideoCompletionService {
 
     if (event.status === Status.FAILED) {
       await this.fail(event);
-      return true;
-    }
-    // The shared variant counts a redelivered event as settled, so a check
-    // that was cut short runs again.
-    const isSettled = await settleSharedIngredientGeneration(
-      this.ingredientsService,
-      { id: ingredientId, organizationId, to: IngredientStatus.GENERATED },
-    );
-    if (isSettled) {
+    } else if (
+      // The shared variant counts a redelivered event as settled, so a check
+      // that was cut short runs again.
+      await settleSharedIngredientGeneration(this.ingredientsService, {
+        id: ingredientId,
+        organizationId,
+        to: IngredientStatus.GENERATED,
+      })
+    ) {
       await this.verify(event, platform, copy.metadataId);
     }
+    await this.pausePostsOfFailedCopy(organizationId, ingredientId);
     return true;
   }
 
@@ -86,20 +90,32 @@ export class ChannelVideoCompletionService {
       copyId: ingredientId,
       organizationId,
     });
-    const isSettled = await settleIngredientGeneration(
-      this.ingredientsService,
-      {
-        data: { generationError: ENCODE_FAILURE_REASON },
-        id: ingredientId,
-        organizationId,
-        to: IngredientStatus.FAILED,
-      },
-    );
-    if (isSettled) {
+    await settleIngredientGeneration(this.ingredientsService, {
+      data: { generationError: ENCODE_FAILURE_REASON },
+      id: ingredientId,
+      organizationId,
+      to: IngredientStatus.FAILED,
+    });
+  }
+
+  /**
+   * Reads the stored outcome rather than this event's, so a redelivered event
+   * pauses the posts an interrupted one left scheduled.
+   */
+  private async pausePostsOfFailedCopy(
+    organizationId: string,
+    copyId: string,
+  ): Promise<void> {
+    const copy = await this.prisma.ingredient.findFirst({
+      select: { generationError: true, generationSource: true, status: true },
+      where: scopedWhere(organizationId, { id: copyId }),
+    });
+    const conversion = copy && readChannelVideoConversion(copy);
+    if (conversion?.state === 'failed') {
       await this.pausePosts(
         organizationId,
-        ingredientId,
-        ENCODE_FAILURE_REASON,
+        copyId,
+        conversion.reason ?? ENCODE_FAILURE_REASON,
       );
     }
   }
@@ -131,7 +147,6 @@ export class ChannelVideoCompletionService {
       organizationId,
       to: IngredientStatus.REJECTED,
     });
-    await this.pausePosts(organizationId, ingredientId, reason);
   }
 
   private async saveMeasurements(

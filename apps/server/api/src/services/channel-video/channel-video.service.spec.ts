@@ -130,7 +130,32 @@ function makeHarness(
       return { count: found.length };
     };
   const post = makePostClient();
+  // Each transaction holds the advisory lock it asks for until it ends.
+  const locks = new Map<string, Promise<unknown>>();
+  const $transaction = async (
+    run: (tx: {
+      $queryRaw: (sql: TemplateStringsArray, key: string) => Promise<void>;
+    }) => Promise<unknown>,
+  ) => {
+    let release: () => void = () => undefined;
+    const ended = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      return await run({
+        $queryRaw: async (_sql, key) => {
+          const holder = locks.get(key);
+          locks.set(key, ended);
+          await holder;
+        },
+      });
+    } finally {
+      release();
+    }
+  };
+  const ingredientUpdateMany = vi.fn(updateMany(rows));
   const prisma = asPrismaService({
+    $transaction,
     credential: {
       findFirst: async ({ where }: { where: Where }) =>
         credentials.find((item) => matches(item, where)) ?? null,
@@ -142,7 +167,7 @@ function makeHarness(
         [...rows].reverse().find((item) => matches(item, where)) ?? null,
       findMany: async ({ where }: { where: Where }) =>
         rows.filter((item) => matches(item, where)),
-      updateMany: updateMany(rows),
+      updateMany: ingredientUpdateMany,
     },
     post,
   });
@@ -158,28 +183,37 @@ function makeHarness(
     rows.push(copy);
     return { ingredientData: { id: copy.id } };
   });
-  const service = new ChannelVideoService(
-    prisma,
-    {
-      evaluatePublishReadiness: async (request: {
-        assetIds: string[];
-        platforms: CredentialPlatform[];
-      }) =>
-        evaluateMediaReadiness({
-          assets: rows
-            .filter(({ id }) => request.assetIds.includes(id))
-            .map(({ id, mediaProbe }) => ({
-              assetId: id,
-              kind: 'video' as const,
-              probe: mediaProbe as MediaProbe,
-            })),
+  const measure = vi.fn(
+    async (request: {
+      assetIds: string[];
+      platforms: CredentialPlatform[];
+    }) => {
+      const assets = rows
+        .filter(({ id }) => request.assetIds.includes(id))
+        .map(({ id, mediaProbe }) => ({
+          assetId: id,
+          kind: 'video' as const,
+          probe: mediaProbe as MediaProbe,
+        }));
+      return {
+        probes: new Map(assets.map(({ assetId, probe }) => [assetId, probe])),
+        report: evaluateMediaReadiness({
+          assets,
           platforms: request.platforms,
         }),
-    } as unknown as MediaReadinessService,
-    { createMediaDocumentsInternal } as unknown as SharedService,
-    { processVideo } as unknown as FileQueueService,
-    createMockLogger(),
+      };
+    },
   );
+  /** One API process; every process shares the rows above. */
+  const makeService = () =>
+    new ChannelVideoService(
+      prisma,
+      { measure } as unknown as MediaReadinessService,
+      { createMediaDocumentsInternal } as unknown as SharedService,
+      { processVideo } as unknown as FileQueueService,
+      createMockLogger(),
+    );
+  const service = makeService();
   const copies = () => rows.filter(({ parentId }) => parentId === SOURCE);
   const prepare = (
     platform: CredentialPlatform = CredentialPlatform.INSTAGRAM,
@@ -200,7 +234,10 @@ function makeHarness(
     });
   return {
     copies,
+    ingredientUpdateMany,
     makePostClient,
+    makeService,
+    measure,
     post,
     postMedia,
     prepare,
@@ -265,6 +302,40 @@ describe('ChannelVideoService', () => {
     });
   });
 
+  describe('a key limited to some brands', () => {
+    const allowed = { allowedBrandIds: ['brand-1'] };
+    const other = { allowedBrandIds: ['brand-2'] };
+
+    it('reaches only the accounts and videos of its brands', async () => {
+      const { copies, rows, service } = makeHarness();
+
+      await expect(
+        service.getSetting(ORG, 'instagram-1', other),
+      ).rejects.toThrow();
+      await expect(
+        service.updateSetting(ORG, 'instagram-1', true, other),
+      ).rejects.toThrow();
+      await expect(
+        service.getStatus({ ...REQUEST, ...other }),
+      ).rejects.toThrow();
+      await expect(service.convert({ ...REQUEST, ...other })).rejects.toThrow();
+      await expect(
+        service.getSetting(ORG, 'instagram-1', allowed),
+      ).resolves.toMatchObject({ isAutoConvertEnabled: false });
+
+      // Its own account, but another brand's video.
+      rows[0].brandId = 'brand-2';
+      await expect(
+        service.convert({ ...REQUEST, ...allowed }),
+      ).rejects.toThrow();
+      expect(copies()).toEqual([]);
+
+      rows[0].brandId = 'brand-1';
+      await service.convert({ ...REQUEST, ...allowed });
+      expect(copies()).toHaveLength(1);
+    });
+  });
+
   describe('convert', () => {
     it('names the measured value and limit, then makes one copy', async () => {
       const { copies, processVideo, rows, service } = makeHarness();
@@ -310,6 +381,51 @@ describe('ChannelVideoService', () => {
         'cannot be converted',
       );
       expect(copies()).toEqual([]);
+    });
+
+    it('makes one copy when two API processes are asked at once', async () => {
+      const { copies, makeService, processVideo } = makeHarness();
+
+      const results = await Promise.all([
+        makeService().convert(REQUEST),
+        makeService().convert(REQUEST),
+      ]);
+
+      expect(copies()).toHaveLength(1);
+      expect(processVideo).toHaveBeenCalledTimes(1);
+      expect(results.map(({ conversion }) => conversion?.copyId)).toEqual([
+        copies()[0].id,
+        copies()[0].id,
+      ]);
+    });
+
+    it('converts from a measurement that could not be stored', async () => {
+      const { copies, measure, rows, service } = makeHarness();
+      const measured = await measure({
+        assetIds: [SOURCE],
+        platforms: [CredentialPlatform.INSTAGRAM],
+      });
+      rows[0].mediaProbe = null;
+      measure.mockResolvedValue(measured);
+
+      await service.convert(REQUEST);
+
+      expect(copies()).toHaveLength(1);
+    });
+
+    it('fails a copy whose file location could not be saved', async () => {
+      const { copies, ingredientUpdateMany, processVideo, service } =
+        makeHarness();
+      ingredientUpdateMany.mockRejectedValueOnce(new Error('database down'));
+
+      const failed = await service.convert(REQUEST);
+
+      expect(failed.conversion).toMatchObject({
+        reason: 'The conversion could not be started.',
+        state: 'failed',
+      });
+      expect(copies()[0].status).toBe(IngredientStatus.FAILED);
+      expect(processVideo).not.toHaveBeenCalled();
     });
 
     it('reports a conversion that could not start, and can try again', async () => {

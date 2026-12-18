@@ -224,6 +224,7 @@ export class CredentialsPublishingController {
     return this.channelVideoService.getSetting(
       resolveTenantReadScope(user).organizationId,
       credentialId,
+      user,
     );
   }
 
@@ -244,6 +245,7 @@ export class CredentialsPublishingController {
       user.organizationId,
       credentialId,
       dto.isAutoConvertEnabled,
+      user,
     );
   }
 
@@ -262,6 +264,7 @@ export class CredentialsPublishingController {
     @CurrentUser() user: User,
   ): Promise<ChannelVideoStatus> {
     return this.channelVideoService.getStatus({
+      allowedBrandIds: user.allowedBrandIds,
       assetId,
       credentialId,
       organizationId: user.organizationId,
@@ -282,6 +285,7 @@ export class CredentialsPublishingController {
     @CurrentUser() user: User,
   ): Promise<ChannelVideoStatus> {
     return this.channelVideoService.convert({
+      allowedBrandIds: user.allowedBrandIds,
       assetId,
       credentialId,
       organizationId: user.organizationId,

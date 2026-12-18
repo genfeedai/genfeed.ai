@@ -49,6 +49,12 @@ type LoadedAssets = {
   unresolvedAssetIds: string[];
 };
 
+type MeasuredReadiness = {
+  /** What was measured, even when it could not be stored on the asset. */
+  probes: ReadonlyMap<string, MediaProbe>;
+  report: MediaReadinessReport;
+};
+
 type ProbeOutcome = Pick<IMediaReadinessAsset, 'probe' | 'probeFailure'>;
 
 type ProbeableAsset = {
@@ -95,6 +101,11 @@ export class MediaReadinessService implements IMediaReadinessGate {
   async evaluatePublishReadiness(
     request: IMediaReadinessRequest,
   ): Promise<MediaReadinessReport> {
+    return (await this.measure(request)).report;
+  }
+
+  /** The readiness report together with the measurements behind it. */
+  async measure(request: IMediaReadinessRequest): Promise<MeasuredReadiness> {
     const platforms = request.platforms.filter((platform) =>
       hasPlatformMediaSpecs(platform),
     );
@@ -102,11 +113,15 @@ export class MediaReadinessService implements IMediaReadinessGate {
       (assetId) => assetId.length > 0,
     );
     if (platforms.length === 0 || assetIds.length === 0) {
-      return { ...EMPTY_REPORT, checkedAt: new Date().toISOString() };
+      return {
+        probes: new Map(),
+        report: { ...EMPTY_REPORT, checkedAt: new Date().toISOString() },
+      };
     }
 
     const loaded = await this.loadAssets(request.organizationId, assetIds);
     const assets: IMediaReadinessAsset[] = [];
+    const probes = new Map<string, MediaProbe>();
     for (const candidate of loaded.candidates) {
       const { assetId, conversion, kind } = candidate;
       // A copy without a file yet must not be probed: the outcome would read
@@ -116,13 +131,19 @@ export class MediaReadinessService implements IMediaReadinessGate {
           ? { probe: null }
           : await this.resolveProbe(request.organizationId, candidate);
       assets.push({ assetId, conversion, kind, ...outcome });
+      if (outcome.probe) {
+        probes.set(assetId, outcome.probe);
+      }
     }
 
-    return evaluateMediaReadiness({
-      assets,
-      platforms,
-      unresolvedAssetIds: loaded.unresolvedAssetIds,
-    });
+    return {
+      probes,
+      report: evaluateMediaReadiness({
+        assets,
+        platforms,
+        unresolvedAssetIds: loaded.unresolvedAssetIds,
+      }),
+    };
   }
 
   private async loadAssets(

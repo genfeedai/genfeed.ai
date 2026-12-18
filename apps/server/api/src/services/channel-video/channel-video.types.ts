@@ -1,8 +1,9 @@
+import type { BrandRestrictedCaller } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import type { CredentialPlatform, Status } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 
 /** One video and the connected account it is meant for. */
-export interface IChannelVideoRequest {
+export interface IChannelVideoRequest extends BrandRestrictedCaller {
   assetId: string;
   credentialId: string;
   organizationId: string;

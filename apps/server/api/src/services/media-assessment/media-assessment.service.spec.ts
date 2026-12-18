@@ -85,6 +85,7 @@ function makeHarness(options: {
       generationHarness?: unknown;
       generationSource?: string;
       parentId?: string | null;
+      sourceActionId?: string;
     }
   >;
   categories?: Record<string, string>;
@@ -144,6 +145,7 @@ function makeHarness(options: {
                   generationSource: explicit?.generationSource ?? null,
                   id,
                   parentId: explicit?.parentId ?? null,
+                  sourceActionId: explicit?.sourceActionId ?? null,
                 },
               ];
             }),
@@ -207,11 +209,14 @@ describe('MediaAssessmentService', () => {
   );
 
   it('covers a channel copy with the assessment of its original', async () => {
-    const assess = async (generationSource?: string) => {
+    const assess = async (
+      generationSource?: string,
+      sourceActionId?: string,
+    ) => {
       const { service } = makeHarness({
         config: { OPENAI_API_KEY: 'key' },
         ingredientRows: {
-          'asset-1': { generationSource, parentId: 'original' },
+          'asset-1': { generationSource, parentId: 'original', sourceActionId },
           original: {},
         },
         moderations: [moderationRow('original', 0)],
@@ -222,9 +227,20 @@ describe('MediaAssessmentService', () => {
     };
 
     // The copy has no assessment of its own; any other derived asset needs one.
-    expect(await assess(CHANNEL_VIDEO_GENERATION_SOURCE)).not.toContain(
-      'asset-1',
-    );
+    expect(
+      await assess(
+        CHANNEL_VIDEO_GENERATION_SOURCE,
+        'channel-video:instagram:original',
+      ),
+    ).not.toContain('asset-1');
+    // Naming the source alone, or another video's copy, is not enough.
+    expect(await assess(CHANNEL_VIDEO_GENERATION_SOURCE)).toContain('asset-1');
+    expect(
+      await assess(
+        CHANNEL_VIDEO_GENERATION_SOURCE,
+        'channel-video:instagram:other',
+      ),
+    ).toContain('asset-1');
     expect(await assess()).toContain('asset-1');
   });
 
