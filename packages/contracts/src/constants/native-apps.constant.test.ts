@@ -59,6 +59,12 @@ describe('native apps catalog (#5502)', () => {
     expect(isCoreAppId(appId)).toBe(expected);
   });
 
+  it('accepts Ads as an installed app and keeps the member order', () => {
+    expect(
+      normalizeInstalledAppIds(['ads', 'editor', 'ads', 'messages']),
+    ).toEqual(['ads', 'editor']);
+  });
+
   it('names every secondary app with one word', () => {
     for (const appId of NATIVE_SECONDARY_APP_IDS) {
       expect(NATIVE_SECONDARY_APPS[appId].label).toMatch(/^[A-Z][a-z]+$/);
