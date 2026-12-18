@@ -11,6 +11,7 @@ import {
   cancelAndClearAllServiceInstances,
   setProvisionalRequestOrganization,
   setRequestOrganizationId,
+  subscribeToRequestOrganizationRefusals,
 } from '@genfeedai/services/core/interceptor.service';
 import { OrganizationsService } from '@genfeedai/services/organization/organizations.service';
 import { useQueryClient } from '@tanstack/react-query';
@@ -36,10 +37,8 @@ import {
 import { emitSanitizedMismatch } from './organization-mismatch-report';
 import type { RoutedOrganizationProviderProps } from './organization-provider.props';
 
-export {
-  ROUTE_CONFIRMATION_TIMEOUT_MS,
-  type RoutedOrganizationSummary,
-} from './organization-controller';
+export { ROUTE_CONFIRMATION_TIMEOUT_MS } from './organization-controller';
+export type { RoutedOrganizationSummary } from './organization-membership-reads';
 
 export interface RoutedOrganizationContextValue
   extends RoutedOrganizationState {
@@ -182,14 +181,20 @@ export function RoutedOrganizationProvider({
     controller.restart(reconciliation);
   }, [controller, reconciliation]);
 
-  // use-effect-audit: ignore subscribes to browser events
+  // use-effect-audit: ignore subscribes to browser events and to the API refusing this tab's organization
   useEffect(() => {
     const handleStorage = (event: StorageEvent): void => {
       controller.handleStorageChange(event);
     };
 
     window.addEventListener('storage', handleStorage);
+    const unsubscribeRefusals = subscribeToRequestOrganizationRefusals(
+      (organizationId) => {
+        controller.handleRequestOrganizationRefused(organizationId);
+      },
+    );
     return () => {
+      unsubscribeRefusals();
       window.removeEventListener('storage', handleStorage);
       controller.release();
     };
