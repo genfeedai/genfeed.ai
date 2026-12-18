@@ -1,4 +1,7 @@
-import { isObjectLike } from '@genfeedai/utils/data/extract.util';
+import {
+  isObjectLike,
+  readNonEmptyString,
+} from '@genfeedai/utils/data/extract.util';
 
 function readProviderStatus(error: unknown): unknown {
   if (!isObjectLike(error)) {
@@ -8,10 +11,6 @@ function readProviderStatus(error: unknown): unknown {
     ? error.response.status
     : undefined;
   return error.status ?? error.code ?? error.statusCode ?? responseStatus;
-}
-
-function readNonEmptyString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
 /**
