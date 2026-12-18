@@ -1,3 +1,4 @@
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import type { Prisma } from '@genfeedai/prisma';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 
@@ -13,9 +14,17 @@ import { isRecord } from '@genfeedai/utils/data/extract.util';
 // and re-running it is safe. Other P2028 variants (commit timeout, closed
 // transaction) can leave the outcome unknown and are not retried. Pool
 // pressure clears over seconds rather than milliseconds, so it backs off longer.
-const MAX_SERIALIZABLE_ATTEMPTS = 5;
-const SERIALIZABLE_BACKOFF_MS = 25;
+const MAX_TRANSACTION_START_ATTEMPTS = 5;
 const TRANSACTION_START_BACKOFF_MS = 500;
+
+// PostgreSQL tracks Serializable reads by index page, so transactions on
+// unrelated rows conflict whenever their keys share a page, which executions
+// created together on the hour always do. About one transaction commits per
+// overlap, so a short fixed delay keeps the burst overlapping until the
+// attempts run out. The window doubles instead, until the burst fits in it.
+export const MAX_SERIALIZABLE_CONFLICT_ATTEMPTS = 10;
+const SERIALIZABLE_CONFLICT_BACKOFF_MS = 25;
+const MAX_SERIALIZABLE_CONFLICT_WINDOW_MS = 4_000;
 
 type SerializableClient = {
   $transaction<T>(
@@ -47,6 +56,15 @@ function isRawQuerySerializationFailure(error: unknown): boolean {
     isRecord(adapterError.cause) &&
     adapterError.cause.originalCode === '40001'
   );
+}
+
+/** Waits for a random moment in a window that doubles with every conflict. */
+export function waitForConflictBackoff(attempt: number): Promise<void> {
+  const window = Math.min(
+    SERIALIZABLE_CONFLICT_BACKOFF_MS * 2 ** (attempt + 1),
+    MAX_SERIALIZABLE_CONFLICT_WINDOW_MS,
+  );
+  return sleep(SERIALIZABLE_CONFLICT_BACKOFF_MS + window * Math.random());
 }
 
 export function isTransactionStartFailure(error: unknown): boolean {
@@ -89,29 +107,26 @@ async function retryTransaction<T>(
   run: () => Promise<T>,
   policy: 'start-only' | 'start-or-abort',
 ): Promise<T> {
-  for (let attempt = 1; ; attempt += 1) {
+  let startFailures = 0;
+  let conflicts = 0;
+  for (;;) {
     try {
       return await run();
     } catch (error: unknown) {
-      const isStartFailure = isTransactionStartFailure(error);
-      if (
-        (!isStartFailure &&
-          (policy === 'start-only' || !isSerializationFailure(error))) ||
-        attempt >= MAX_SERIALIZABLE_ATTEMPTS
-      ) {
+      if (isTransactionStartFailure(error)) {
+        startFailures += 1;
+        if (startFailures >= MAX_TRANSACTION_START_ATTEMPTS) throw error;
+        await sleep(
+          TRANSACTION_START_BACKOFF_MS * startFailures * (1 + Math.random()),
+        );
+        continue;
+      }
+      if (policy === 'start-only' || !isSerializationFailure(error)) {
         throw error;
       }
-      // Jitter so the aborted runs do not collide again on the same tick.
-      await new Promise((resolve) =>
-        setTimeout(
-          resolve,
-          (isStartFailure
-            ? TRANSACTION_START_BACKOFF_MS
-            : SERIALIZABLE_BACKOFF_MS) *
-            attempt *
-            (1 + Math.random()),
-        ),
-      );
+      conflicts += 1;
+      if (conflicts >= MAX_SERIALIZABLE_CONFLICT_ATTEMPTS) throw error;
+      await waitForConflictBackoff(conflicts);
     }
   }
 }

@@ -11,6 +11,7 @@ import {
 } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import type { WorkflowExecutionGenerationBilling } from '@genfeedai/contracts/interfaces/billing';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -144,7 +145,7 @@ describe.skipIf(!connectionString)(
       );
       await pool.query(`CREATE TABLE "${schema}"."workflow_executions" (
       "id" text PRIMARY KEY, "organizationId" text NOT NULL, "isDeleted" boolean NOT NULL DEFAULT false,
-      "userId" text NOT NULL, "workflowVersionId" text NOT NULL, "status" text NOT NULL, "generationAdmissionSource" jsonb, "generationBilling" jsonb, "updatedAt" timestamp(3) NOT NULL DEFAULT now()
+      "userId" text NOT NULL, "workflowVersionId" text NOT NULL, "status" text NOT NULL, "generationAdmissionSource" jsonb, "generationBilling" jsonb, "result" jsonb, "updatedAt" timestamp(3) NOT NULL DEFAULT now()
     )`);
       await pool.query(`CREATE TABLE "${schema}"."workflow_node_claims" (
         "id" text PRIMARY KEY, "executionId" text NOT NULL REFERENCES "${schema}"."workflow_executions" ("id") ON DELETE CASCADE,
@@ -243,6 +244,73 @@ describe.skipIf(!connectionString)(
       );
       expect(leases.size).toBe(plan.manifest.allocations.length);
     });
+
+    it('funds every execution of an hourly burst although their transactions conflict', async () => {
+      const plans = Array.from({ length: 40 }, (_, index) =>
+        workflowFundingFixture(`burst-${String(index).padStart(3, '0')}`),
+      );
+      // Real rows carry kilobytes, so their heap pages are full and each update
+      // writes the primary-key index page that the whole burst has read.
+      await pool.query(
+        `INSERT INTO "${schema}"."workflow_executions"
+        ("id", "organizationId", "userId", "workflowVersionId", "status", "result")
+        SELECT unnest($1::text[]), 'org-a', 'user-a', 'version-a', 'RUNNING', to_jsonb(repeat('x', 1500))`,
+        [plans.map((plan) => plan.manifest.executionId)],
+      );
+      const url = new URL(connectionString ?? '');
+      url.searchParams.set('options', `-c search_path=${schema}`);
+      const burstClient = new PrismaClient({
+        adapter: new PrismaPg(
+          { connectionString: url.toString(), max: 20 },
+          { schema },
+        ),
+      });
+      // A networked database keeps each transaction open longer than loopback.
+      const networkedClient = burstClient.$extends({
+        query: {
+          workflowExecution: {
+            async updateMany({ args, query }) {
+              await sleep(50);
+              return query(args);
+            },
+          },
+        },
+      });
+      // The wallet hold comes after the funding row commits and is not under test.
+      const reachedWallet = new Error('funding row committed');
+      const service = new WorkflowGenerationBillingService(
+        asPrismaService(networkedClient),
+        {
+          findReservationForWorkload: async () => {
+            throw reachedWallet;
+          },
+        } as unknown as CreditsUtilsService,
+        createMockLogger(),
+      );
+      try {
+        const outcomes = await Promise.allSettled(
+          plans.map((plan) => service.prepareFunding(plan.manifest)),
+        );
+        expect(
+          outcomes.filter(
+            (outcome) =>
+              outcome.status !== 'rejected' || outcome.reason !== reachedWallet,
+          ),
+        ).toEqual([]);
+        const { rows } = await pool.query(
+          `SELECT "id", "generationBilling"->'manifest'->>'executionId' AS "fundedId"
+          FROM "${schema}"."workflow_executions" WHERE "id" LIKE 'burst-%' ORDER BY "id"`,
+        );
+        expect(rows).toEqual(
+          plans.map(({ manifest: { executionId } }) => ({
+            id: executionId,
+            fundedId: executionId,
+          })),
+        );
+      } finally {
+        await burstClient.$disconnect();
+      }
+    }, 60_000);
 
     it('persists a motion control allocation with its reference evidence and fences it like any media node', async () => {
       const executionId = 'motion-control';
