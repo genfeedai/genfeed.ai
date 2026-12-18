@@ -14,6 +14,7 @@ import { FilesClientService } from '@api/services/files-microservice/client/file
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { REPLICATE_POLL_MAX_ATTEMPTS } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
+import { PrismaService } from '@libs/prisma/prisma.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as Sentry from '@sentry/nestjs';
 import { ConfigService } from '@workers/config/config.service';
@@ -38,6 +39,10 @@ describe('CronIngredientsService', () => {
   let configService: Mocked<ConfigService>;
   let cacheService: Mocked<CacheService>;
   let loggerService: Mocked<LoggerService>;
+  const prisma = {
+    mediaGenerationDispatch: { findMany: vi.fn() },
+    workflowNodeContinuation: { findMany: vi.fn() },
+  };
   let replicatePollQueue: { recover: ReturnType<typeof vi.fn> };
 
   const mockStuckIngredients = {
@@ -73,9 +78,12 @@ describe('CronIngredientsService', () => {
   };
 
   beforeEach(async () => {
+    prisma.mediaGenerationDispatch.findMany.mockReset().mockResolvedValue([]);
+    prisma.workflowNodeContinuation.findMany.mockReset().mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CronIngredientsService,
+        { provide: PrismaService, useValue: prisma },
         {
           provide: VideoProviderPollQueueService,
           useValue: { recover: vi.fn() },
@@ -413,7 +421,7 @@ describe('CronIngredientsService', () => {
         {
           extra: {
             count: 2,
-            dispatchedToProvider: 1,
+            dispatchStates: { accepted: 1, unrecorded: 1 },
             ingredientIds: ['ingredient-id-1', 'ingredient-id-2'],
             lastStages: ['queued'],
             modifiedCount: 3,
@@ -432,7 +440,7 @@ describe('CronIngredientsService', () => {
         expect.objectContaining({
           extra: expect.objectContaining({
             count: 1,
-            dispatchedToProvider: 0,
+            dispatchStates: { unrecorded: 1 },
             ingredientIds: ['ingredient-id-3'],
           }),
           tags: {
@@ -443,6 +451,140 @@ describe('CronIngredientsService', () => {
           },
         }),
       );
+    });
+
+    describe('how far a timed-out generation got', () => {
+      const image = (id: string, sourceActionId?: string) => ({
+        category: IngredientCategory.IMAGE,
+        id,
+        metadata: { externalId: null, model: 'google/nano-banana-pro' },
+        organizationId: 'org-test',
+        sourceActionId,
+        status: IngredientStatus.PROCESSING,
+      });
+      const claim = (
+        ingredientId: string,
+        sourceActionId: string,
+        ingredientIds: string[],
+        submission: string,
+        state = 'active',
+      ) => ({
+        category: IngredientCategory.IMAGE,
+        ingredientId,
+        ingredientIds,
+        organizationId: 'org-test',
+        sourceActionId,
+        state,
+        submission,
+      });
+      const timeOut = async (docs: ReturnType<typeof image>[]) => {
+        vi.mocked(Sentry.captureMessage).mockClear();
+        ingredientsService.findAll.mockResolvedValue({
+          docs,
+        } as unknown as AggregatePaginateResult<IngredientEntity>);
+        ingredientsService.patchAll.mockResolvedValue({
+          modifiedCount: docs.length,
+          modifiedIds: docs.map((doc) => doc.id),
+        });
+        await service.checkStuckProcessingIngredients();
+        return vi.mocked(Sentry.captureMessage).mock.calls.map(
+          ([, details]) =>
+            details as {
+              extra: { dispatchStates: Record<string, number> };
+              tags: { provider: string };
+            },
+        );
+      };
+
+      it('separates claimed, queued, submitted and failed requests', async () => {
+        prisma.mediaGenerationDispatch.findMany.mockResolvedValue([
+          claim('claimed', 'action-1', ['claimed'], 'pending'),
+          claim(
+            'queued',
+            'action-2',
+            ['queued', 'queued', 'queued-2'],
+            'pending',
+          ),
+          claim('sent', 'action-3', ['sent', 'sent'], 'started'),
+          claim(
+            'failed',
+            'action-4',
+            ['failed', 'failed'],
+            'started',
+            'failed',
+          ),
+        ]);
+
+        const reports = await timeOut([
+          image('claimed', 'action-1'),
+          image('queued', 'action-2'),
+          image('queued-2', 'action-2'),
+          image('sent', 'action-3'),
+          image('failed', 'action-4'),
+          image('no-record'),
+        ]);
+
+        expect(reports.map((report) => report.extra.dispatchStates)).toEqual([
+          {
+            claimed: 1,
+            failed: 1,
+            'outcome-unknown': 1,
+            queued: 2,
+            unrecorded: 1,
+          },
+        ]);
+      });
+
+      it('names the provider of a workflow output with no receipt', async () => {
+        const continuation = {
+          externalId: null,
+          ingredientId: 'image-1',
+          organizationId: 'org-test',
+          provider: 'replicate',
+          status: 'PENDING_SUBMISSION',
+        };
+        prisma.workflowNodeContinuation.findMany.mockResolvedValue([
+          continuation,
+          {
+            ...continuation,
+            externalId: 'prediction-2',
+            ingredientId: 'image-2',
+            status: 'WAITING_PROVIDER',
+          },
+        ]);
+
+        const reports = await timeOut([image('image-1'), image('image-2')]);
+
+        expect(reports).toHaveLength(1);
+        expect(reports[0]?.tags.provider).toBe('replicate');
+        expect(reports[0]?.extra.dispatchStates).toEqual({
+          accepted: 1,
+          'outcome-unknown': 1,
+        });
+      });
+
+      it("ignores another organization's claim on the same action", async () => {
+        prisma.mediaGenerationDispatch.findMany.mockResolvedValue([
+          {
+            ...claim('image-1', 'action-1', ['image-1'], 'started'),
+            organizationId: 'org-other',
+          },
+        ]);
+
+        const [report] = await timeOut([image('image-1', 'action-1')]);
+
+        expect(report?.extra.dispatchStates).toEqual({ unrecorded: 1 });
+      });
+
+      it('still reports when the dispatch state cannot be read', async () => {
+        prisma.workflowNodeContinuation.findMany.mockRejectedValue(
+          new Error('database unavailable'),
+        );
+
+        const [report] = await timeOut([image('image-1')]);
+
+        expect(report?.extra.dispatchStates).toEqual({ unknown: 1 });
+      });
     });
 
     it('does not report to Sentry when nothing timed out', async () => {
