@@ -54,12 +54,18 @@ describe('ChannelMessageDispatcherService', () => {
       dispatcher.dispatch(
         request({
           action: 'ingestion_health',
-          payload: { card },
+          payload: {
+            card,
+            prompt: '# Fix trend ingestion health\n\nCheck youtube/trends.',
+          },
           type: 'discord',
         }),
       ),
     ).resolves.toEqual({ messageId: 'delivery/key', status: 'delivered' });
-    expect(discord.sendAlertNotification).toHaveBeenCalledWith(card);
+    expect(discord.sendAlertNotification).toHaveBeenCalledWith({
+      ...card,
+      prompt: '# Fix trend ingestion health\n\nCheck youtube/trends.',
+    });
   });
 
   it('delivers a published-post card to the posts channel service', async () => {

@@ -13,20 +13,62 @@ import {
 } from 'discord.js';
 
 // Discord rejects the whole message when one part passes its limit.
+const MESSAGE_LIMIT = 6000;
 const TITLE_LIMIT = 256;
 const SUMMARY_LIMIT = 4096;
+const SUMMARY_WITH_PROMPT_LIMIT = 1500;
 const FIELD_NAME_LIMIT = 256;
 const FIELD_VALUE_LIMIT = 1024;
 const MAX_FIELDS = 25;
+const MESSAGE_MARGIN = 400;
+const CODE_FENCE = '```';
 
 function fit(value: string, limit: number): string {
   return value.length > limit ? `${value.slice(0, limit - 3)}...` : value;
 }
 
+/** The prompt in a Discord fenced code block, cut to fit `limit` characters in all. */
+export function promptCodeBlock(prompt: string, limit: number): string {
+  const safe = prompt.replaceAll(CODE_FENCE, "'''").trim();
+  const room = Math.max(limit - CODE_FENCE.length * 2 - 2, 0);
+  const body =
+    safe.length > room ? `${safe.slice(0, Math.max(room - 3, 0))}...` : safe;
+  return `${CODE_FENCE}\n${body}\n${CODE_FENCE}`;
+}
+
 /**
- * Builds an operator Discord card: a title, one summary line, labelled fields
- * and one link button. Every card the notifications service posts goes through
- * here so they all share the same structure.
+ * Remaining character budget for a fenced prompt code block inside an operator
+ * card without passing Discord's 6,000-character embed total or 4,096-character
+ * description cap.
+ */
+export function promptCodeBlockRoom(
+  input: Pick<IOperatorCardInput, 'fields' | 'footer' | 'summary' | 'title'>,
+): number {
+  const summary = input.summary
+    ? fit(input.summary, SUMMARY_WITH_PROMPT_LIMIT)
+    : '';
+  const fieldLength = (input.fields ?? []).reduce(
+    (total, field) => total + field.name.length + field.value.length,
+    0,
+  );
+  const used =
+    Math.min(input.title.length, TITLE_LIMIT) +
+    summary.length +
+    (input.footer?.length ?? 0) +
+    fieldLength +
+    MESSAGE_MARGIN;
+  const separator = summary ? 1 : 0;
+  return Math.max(
+    Math.min(MESSAGE_LIMIT - used, SUMMARY_LIMIT - summary.length - separator),
+    0,
+  );
+}
+
+/**
+ * Builds an operator Discord card: a title, one summary line, an optional
+ * copyable agent prompt code block, labelled fields and one link button. Every
+ * card the notifications service posts goes through here so they all share the
+ * same structure.
  */
 export function buildOperatorCard(
   input: IOperatorCardInput,
@@ -36,7 +78,6 @@ export function buildOperatorCard(
     timestamp: new Date().toISOString(),
     title: fit(input.title, TITLE_LIMIT),
   };
-  if (input.summary) embed.description = fit(input.summary, SUMMARY_LIMIT);
   const fields = (input.fields ?? [])
     .filter((field) => field.value.trim().length > 0)
     .slice(0, MAX_FIELDS)
@@ -45,6 +86,25 @@ export function buildOperatorCard(
       name: fit(field.name, FIELD_NAME_LIMIT),
       value: fit(field.value, FIELD_VALUE_LIMIT),
     }));
+  const trimmedPrompt = input.prompt?.trim();
+  if (trimmedPrompt) {
+    const summary = input.summary
+      ? fit(input.summary, SUMMARY_WITH_PROMPT_LIMIT)
+      : '';
+    const room = promptCodeBlockRoom({
+      fields,
+      footer: input.footer,
+      summary,
+      title: input.title,
+    });
+    const block = promptCodeBlock(trimmedPrompt, room);
+    embed.description = fit(
+      summary ? `${summary}\n${block}` : block,
+      SUMMARY_LIMIT,
+    );
+  } else if (input.summary) {
+    embed.description = fit(input.summary, SUMMARY_LIMIT);
+  }
   if (fields.length > 0) embed.fields = fields;
   if (input.action) embed.url = input.action.url;
   if (input.footer) embed.footer = { text: input.footer };

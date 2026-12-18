@@ -158,6 +158,8 @@ export interface IReviewGatePendingEmailPayload {
 
 export interface IDiscordCardPayload {
   card: IDiscordEmbed;
+  /** Copyable prompt for an operator's coding agent, shown in a code block. */
+  prompt?: string;
 }
 
 /** Operator streak card: names the organization and user it is about. */
@@ -195,6 +197,12 @@ export interface IOperatorCardInput {
   fields?: IDiscordEmbedField[];
   /** The single link button under the card, and the title link. */
   action?: { label: string; url: string };
+  /**
+   * Copyable prompt for an operator's coding agent, rendered as a fenced code
+   * block in the card description so Discord shows its native one-click copy
+   * icon.
+   */
+  prompt?: string;
   footer?: string;
   thumbnailUrl?: string;
   imageUrl?: string;

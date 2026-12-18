@@ -37,6 +37,11 @@ import {
   modelScanFixPromptInput,
 } from '@notifications/services/discord/model-scan-card.util';
 import {
+  buildBillingFailurePrompt,
+  buildCreditsDepletedPrompt,
+  buildGenericAlertPrompt,
+} from '@notifications/services/discord/operator-alert-prompt.util';
+import {
   adminOrganizationUrl,
   adminUserUrl,
   buildOperatorCard,
@@ -388,20 +393,33 @@ export class DiscordService {
   /**
    * Operator alerts (trend ingestion health, provider budget). They post only
    * to the alerts channel: with none set they are skipped rather than landing
-   * in the posts channel.
+   * in the posts channel. Non-recovery alerts always carry a copyable agent
+   * prompt in a code block (either caller-supplied or a default fallback).
    */
   async sendAlertNotification(input: {
     title: string;
     description: string;
     color?: number;
+    prompt?: string;
   }): Promise<boolean> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     return this.withWebhook(
       await this.discordBotService.getAlertsWebhook(),
       url,
       async (webhookClient) => {
+        const color = input.color ?? 0xef4444;
+        const isRecovery = color === 0x22c55e;
+        const prompt =
+          input.prompt ??
+          (isRecovery
+            ? undefined
+            : buildGenericAlertPrompt({
+                description: input.description,
+                title: input.title,
+              }));
         await this.sendOperatorCard(webhookClient, {
-          color: input.color ?? 0xef4444,
+          color,
+          prompt,
           summary: input.description,
           title: input.title,
         });
@@ -563,6 +581,14 @@ export class DiscordService {
             { name: 'Organization', value: organization },
             { name: 'Balance', value: `${balance} credits` },
           ],
+          prompt: isCritical
+            ? buildCreditsDepletedPrompt({
+                adminUrl: organizationUrl,
+                balance,
+                organization,
+                organizationId: payload.organizationId,
+              })
+            : undefined,
           summary: isCritical
             ? `${organization} has run out of credits.`
             : `${organization} is running low on credits (**${balance}** remaining).`,
@@ -782,6 +808,19 @@ export class DiscordService {
           organization,
         });
 
+        const prompt =
+          event.kind === 'payment_failed' || event.kind === 'dispute'
+            ? buildBillingFailurePrompt({
+                adminUrl: organizationUrl,
+                amount,
+                attemptCount: event.attemptCount,
+                kind: event.kind,
+                organization,
+                organizationId: event.organizationId,
+                planLabel: event.planLabel,
+              })
+            : undefined;
+
         await this.sendOperatorCard(webhookClient, {
           action: organizationUrl
             ? { label: 'View in Admin', url: organizationUrl }
@@ -796,6 +835,7 @@ export class DiscordService {
               value: event.attemptCount ? String(event.attemptCount) : '',
             },
           ],
+          prompt,
           summary,
           title,
         });
