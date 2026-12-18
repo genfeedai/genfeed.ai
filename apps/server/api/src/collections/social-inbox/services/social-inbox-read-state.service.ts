@@ -85,7 +85,7 @@ export class SocialInboxReadStateService {
     const brandId = filter.allBrands
       ? undefined
       : (filter.brandId ?? scope.brandId);
-    const where = scopedWhere(scope.organizationId, {
+    const unreadFilter = {
       ...(brandId ? { OR: [{ brandId }, { brandId: null }] } : {}),
       ...(filter.platform ? { platform: filter.platform } : {}),
       ...(filter.conversationType
@@ -93,7 +93,7 @@ export class SocialInboxReadStateService {
         : {}),
       ...(filter.credentialId ? { credentialId: filter.credentialId } : {}),
       unreadCount: { gt: 0 },
-    });
+    };
 
     // Walk by id so every unread thread is visited exactly once, however many
     // there are and whatever arrives meanwhile.
@@ -111,9 +111,10 @@ export class SocialInboxReadStateService {
           },
           orderBy: { id: 'asc' },
           take: MARK_ALL_READ_BATCH_SIZE,
-          where: lastClearedId
-            ? { ...where, id: { gt: lastClearedId } }
-            : where,
+          where: scopedWhere(scope.organizationId, {
+            ...unreadFilter,
+            ...(lastClearedId ? { id: { gt: lastClearedId } } : {}),
+          }),
         },
       );
 
