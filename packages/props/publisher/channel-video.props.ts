@@ -1,6 +1,6 @@
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 
-export interface ChannelVideoChannel {
+interface ChannelVideoChannel {
   credentialId: string;
   platform: string;
   /** The account's name, shown when two accounts share a platform. */
