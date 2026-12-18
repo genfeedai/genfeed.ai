@@ -1,5 +1,6 @@
 'use client';
 
+import { isTypingOutside } from '@genfeedai/agent/utils/is-typing-outside.util';
 import type {
   AgentDockBodyOutletProps,
   AgentDockProps,
@@ -23,7 +24,10 @@ import { createPortal } from 'react-dom';
 
 const BODY_CLASS_NAME = 'flex min-h-0 flex-1 flex-col';
 
-function focusComposer(container: HTMLElement | null): void {
+function focusComposer(
+  container: HTMLElement | null,
+  opener: HTMLElement | null,
+): void {
   const composer = container?.querySelector<HTMLElement>(
     '[contenteditable="true"]',
   );
@@ -32,14 +36,15 @@ function focusComposer(container: HTMLElement | null): void {
     return;
   }
 
-  // Still loading: the composer focuses itself on mount unless a field outside
-  // it has focus, so release the one the dock was opened from.
-  const { activeElement } = document;
+  // Still loading: the composer focuses itself on mount unless a text field
+  // outside it has focus, so release the one the dock was opened from. A field
+  // focused since then is in use and keeps focus.
   if (
-    activeElement instanceof HTMLElement &&
-    !container?.contains(activeElement)
+    container &&
+    opener === document.activeElement &&
+    isTypingOutside(container)
   ) {
-    activeElement.blur();
+    opener?.blur();
   }
 }
 
@@ -159,7 +164,7 @@ export default function AgentDock({
       returnFocusRef.current = activeElement;
     }
     const frame = window.requestAnimationFrame(() => {
-      focusComposer(bodyNode);
+      focusComposer(bodyNode, returnFocusRef.current);
     });
 
     return () => window.cancelAnimationFrame(frame);
