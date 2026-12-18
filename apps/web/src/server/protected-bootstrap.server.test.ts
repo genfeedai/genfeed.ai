@@ -449,6 +449,11 @@ describe('isReportableTokenExchangeFailure', () => {
       { attempt: 1, isFinal: true, reason: 'prerender-ended' },
       false,
     ],
+    [
+      'a server instance suspended mid-request',
+      { attempt: 1, code: 'ETIMEDOUT', isFinal: true, reason: 'suspended' },
+      false,
+    ],
   ] as const)(
     'decides whether to report %s',
     async (_case, failure, expected) => {
