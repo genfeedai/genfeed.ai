@@ -3242,7 +3242,10 @@
       "needsReview": "Requiere revisión",
       "needsReviewCompact": "Requiere revisión",
       "readOnly": "Solo lectura",
-      "review": "Revisar"
+      "review": "Revisar",
+      "openExternal": "Abrir",
+      "readSynced": "Lectura sincronizada",
+      "replyingToPost": "Respondiendo a la publicación"
     },
     "dmReconnect": {
       "action": "Reconectar X",
@@ -3252,7 +3255,8 @@
     },
     "empty": {
       "chooseBrandToConnect": "Elige una marca en los filtros de conversaciones antes de conectar una cuenta.",
-      "noMessages": "Aún no hay mensajes en este hilo."
+      "noMessages": "Aún no hay mensajes en este hilo.",
+      "connectAccountsBody": "Los comentarios y mensajes directos de tus canales conectados aparecerán en la lista de conversaciones."
     },
     "pagination": {
       "conversationPage": "Página {page} de {pages}",
@@ -3280,7 +3284,8 @@
         "linkedin": "LinkedIn",
         "tiktok": "TikTok",
         "twitter": "X / Twitter",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "threads": "Threads"
       },
       "previousPage": "Página anterior de conversaciones",
       "searchAria": "Buscar conversaciones sociales",
@@ -3302,10 +3307,21 @@
         "resolved": "Resueltas",
         "review": "Revisión",
         "unread": "No leídas"
-      }
+      },
+      "markAllRead": "Marcar todo como leído",
+      "syncIssuesAria": "Ver errores de sincronización",
+      "syncIssuesTooltip": "Errores de sincronización",
+      "syncStatusAria": "Ver estado de sincronización",
+      "syncStatusTooltip": "Estado de sincronización"
     },
     "title": "Mensajes",
-    "unreadBadge": "{count, plural, one {# conversación sin leer} other {# conversaciones sin leer}}"
+    "unreadBadge": "{count, plural, one {# conversación sin leer} other {# conversaciones sin leer}}",
+    "syncHealth": {
+      "description": "Último estado de sincronización de tus canales conectados.",
+      "done": "Listo",
+      "syncNow": "Sincronizar",
+      "title": "Estado de sincronización de canales"
+    }
   },
   "modelProviderContract": {
     "discoveredAtLabel": "Descubierto:",

@@ -36,6 +36,7 @@ export type MessagesBusyAction =
   | 'suggested-reply'
   | 'draft'
   | 'dm'
+  | 'mark-all-read'
   | 'reply'
   | 'status'
   | 'sync'
@@ -191,7 +192,7 @@ export function getMessagesSyncFeedback(params: {
   };
 }
 
-const SYNC_PLATFORM_LABELS: Record<string, string> = {
+export const SYNC_PLATFORM_LABELS: Record<string, string> = {
   facebook: 'Facebook',
   instagram: 'Instagram',
   linkedin: 'LinkedIn',
@@ -204,7 +205,9 @@ function pluralize(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
-function describeSyncResult(event: SocialInboxSyncRealtimeEvent): string {
+export function describeSyncResult(
+  event: SocialInboxSyncRealtimeEvent,
+): string {
   const label = SYNC_PLATFORM_LABELS[event.platform] ?? event.platform;
   const surface =
     event.conversationType === 'dm' ? 'direct messages' : 'comments';
@@ -235,9 +238,11 @@ export function getMessagesSyncResultFeedback(
   const failed = events.filter((event) => event.kind === 'sync-failed');
   const completed = events.filter((event) => event.kind === 'sync-completed');
   return {
-    error: failed.length > 0 ? failed.map(describeSyncResult).join(' ') : null,
+    error: failed.length > 0 ? failed.map(describeSyncResult).join('\n') : null,
     notice:
-      completed.length > 0 ? completed.map(describeSyncResult).join(' ') : null,
+      completed.length > 0
+        ? completed.map(describeSyncResult).join('\n')
+        : null,
   };
 }
 

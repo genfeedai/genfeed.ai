@@ -2,8 +2,8 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import PromptBarContainer from '@ui/layout/prompt-bar-container/PromptBarContainer';
-import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
 import PromptBarToolbar from '@ui/prompt-bars/components/toolbar/PromptBarToolbar';
@@ -14,8 +14,8 @@ import type { MessagesReplyComposerProps } from '@/features/messages/props/messa
 
 /**
  * Reply / DM composer for the selected conversation, built from the shared
- * prompt-bar pieces. Status and failures live inside the bar; the actions are
- * icon-only with a tooltip.
+ * prompt-bar pieces. Sync alerts never appear here; only the outcome of the
+ * last action renders, as a quiet inline message below the bar.
  */
 export default function MessagesReplyComposer({
   availability,
@@ -43,22 +43,6 @@ export default function MessagesReplyComposer({
     }
   };
 
-  const banner =
-    error || notice ? (
-      <div className="flex flex-col">
-        {error ? (
-          <Alert size="sm" variant="destructive">
-            {error}
-          </Alert>
-        ) : null}
-        {notice ? (
-          <Alert size="sm" variant="success">
-            {notice}
-          </Alert>
-        ) : null}
-      </div>
-    ) : undefined;
-
   return (
     <PromptBarContainer
       className="shrink-0 p-4"
@@ -66,7 +50,6 @@ export default function MessagesReplyComposer({
       maxWidth="full"
     >
       <PromptBarComposer
-        banner={banner}
         data-testid="messages-reply-composer"
         density="compact"
       >
@@ -129,6 +112,15 @@ export default function MessagesReplyComposer({
           }
         />
       </PromptBarComposer>
+      {error ? (
+        <InlineMessage className="mt-2" role="alert" size="xs" tone="error">
+          {error}
+        </InlineMessage>
+      ) : notice ? (
+        <InlineMessage className="mt-2" size="xs">
+          {notice}
+        </InlineMessage>
+      ) : null}
     </PromptBarContainer>
   );
 }

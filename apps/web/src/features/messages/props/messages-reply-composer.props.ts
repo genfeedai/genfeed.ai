@@ -7,9 +7,9 @@ export interface MessagesReplyComposerProps {
   /** The action currently running, if any (`draft`, `reply`, `dm`, `suggested-reply`, ...). */
   readonly busyAction: string | null;
   readonly draft: string;
-  /** Failure from the last action; shown inside the bar. */
+  /** Failure from the last action; shown below the bar. */
   readonly error?: string | null;
-  /** Success note from the last action; shown inside the bar. */
+  /** Success note from the last action; shown below the bar. */
   readonly notice?: string | null;
   readonly onAction: (action: MessagesReplyComposerAction) => void;
   readonly onDraftChange: (value: string) => void;

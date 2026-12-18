@@ -240,7 +240,7 @@ describe('InstagramService', () => {
           params: {
             access_token: 'tok',
             fields:
-              'id,updated_time,participants{id,username,name},messages.limit(10){id,message,created_time,from{id,username,name}}',
+              'id,updated_time,unread_count,participants{id,username,name},messages.limit(10){id,message,created_time,from{id,username,name}}',
             limit: 10,
             platform: 'instagram',
           },
