@@ -431,6 +431,16 @@ async function seedEntry(
     ...(invariantSelectors.length ? { invariantSelectors } : {}),
   } as unknown as Prisma.InputJsonValue;
 
+  const identity = { endpoint, provider: entry.provider, version };
+  const refreshed = {
+    ...(refreshFliq && fliqSchema
+      ? { inputSchema, openapi: fliqSchema.openapi }
+      : {}),
+    pricing,
+    reviewStatus: 'approved',
+    reviewedAt,
+    reviewedBy: options.reviewedBy ?? RATE_SHEET_REVIEWER,
+  };
   await prisma.modelProviderContract.upsert({
     create: {
       billingUnit: entry.rates[0]?.unit ?? null,
@@ -469,26 +479,26 @@ async function seedEntry(
     },
     // Re-applying the sheet also repairs a contract whose stored invariants
     // went stale because the provider schema gained a toggle after seeding.
-    update:
-      isForced || refreshFliq
-        ? {
-            ...(refreshFliq && fliqSchema
-              ? { inputSchema, openapi: fliqSchema.openapi }
-              : {}),
-            pricing,
-            reviewStatus: 'approved',
-            reviewedAt,
-            reviewedBy: options.reviewedBy ?? RATE_SHEET_REVIEWER,
-          }
-        : {},
-    where: {
-      provider_endpoint_version: {
-        endpoint,
-        provider: entry.provider,
-        version,
-      },
-    },
+    update: isForced ? refreshed : {},
+    where: { provider_endpoint_version: identity },
   });
+  // The reviewer is matched in the write itself: an operator may have approved
+  // this contract since it was read, and a schema refresh never replaces that.
+  if (refreshFliq && !isForced) {
+    const updated = await prisma.modelProviderContract.updateMany({
+      data: refreshed,
+      where: {
+        ...identity,
+        OR: [{ reviewedBy: null }, { reviewedBy: RATE_SHEET_REVIEWER }],
+      },
+    });
+    if (updated.count !== 1) {
+      logger?.warn(
+        `Rate sheet entry ${entry.endpoint} skipped: an operator reviewed the contract`,
+      );
+      return false;
+    }
+  }
   // Compare-and-set on the pointer we read: if an operator approved something
   // since, the sheet does not overwrite it.
   const promoted = await prisma.model.updateMany({

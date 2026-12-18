@@ -281,6 +281,70 @@ describe.skipIf(!connectionString)(
       });
     });
 
+    it('keeps an operator review recorded while a schema refresh is running', async () => {
+      await inRolledBackDatabase(async (db, seed) => {
+        await seedProviderOfferRegistrations(seed);
+        const where = {
+          endpoint: 'dreamina-seedance-2-0-260128',
+          provider: 'fliq',
+        };
+        const rates = REVIEWED_RATE_SHEET_ENTRIES.filter(
+          (entry) =>
+            entry.endpoint === where.endpoint && entry.provider === 'fliq',
+        );
+        await seedReviewedProviderRates(seed, rates);
+        const { prompt, duration } = FLIQ_SEEDANCE_INPUT_SCHEMA.properties;
+        const oldSchema = {
+          ...FLIQ_SEEDANCE_INPUT_SCHEMA,
+          properties: { prompt, duration },
+        };
+        await db.modelProviderContract.updateMany({
+          data: { inputSchema: oldSchema },
+          where,
+        });
+        await db.model.update({
+          data: { providerInputSchema: oldSchema },
+          where: { key: 'fliq/seedance-2-0' },
+        });
+
+        const operatorReview = {
+          pricing: { note: 'operator pricing' },
+          reviewedAt: new Date('2030-01-01T00:00:00.000Z'),
+          reviewedBy: 'operator',
+          reviewStatus: 'approved',
+        };
+        // The operator approves right after the sync has read the contract.
+        const contracts = new Proxy(db.modelProviderContract, {
+          get: (target, property, receiver) =>
+            property === 'findUnique'
+              ? async (
+                  args: Prisma.ModelProviderContractFindUniqueArgs,
+                ): Promise<unknown> => {
+                  const read = await target.findUnique(args);
+                  await target.updateMany({ data: operatorReview, where });
+                  return read;
+                }
+              : Reflect.get(target, property, receiver),
+        });
+        const racing = asPrismaService(
+          new Proxy(db, {
+            get: (target, property, receiver) =>
+              property === 'modelProviderContract'
+                ? contracts
+                : Reflect.get(target, property, receiver),
+          }),
+        );
+
+        expect(await seedReviewedProviderRates(racing, rates)).toBe(0);
+        expect(
+          await db.modelProviderContract.findFirst({ where }),
+        ).toMatchObject({ ...operatorReview, inputSchema: oldSchema });
+        expect(
+          await db.model.findUnique({ where: { key: 'fliq/seedance-2-0' } }),
+        ).toMatchObject({ providerInputSchema: oldSchema });
+      });
+    });
+
     it('keeps the switches an operator already set', async () => {
       const result = await inRolledBackDatabase(async (db, seed) => {
         await db.providerRoutingSetting.create({
