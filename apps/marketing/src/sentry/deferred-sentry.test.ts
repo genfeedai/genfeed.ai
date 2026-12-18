@@ -75,20 +75,48 @@ describe('initDeferredSentry', () => {
     expect(sentry.captureException).not.toHaveBeenCalled();
   });
 
-  it('ignores early errors injected by in-app browser scripts such as browser_declutter', async () => {
-    initDeferredSentry({});
+  // Sentry shows this script as `app://browser_declutter`, but only after the
+  // SDK has rewritten the in-app browser's own scheme.
+  it.each(['app', 'iabjs', 'fb-iab'])(
+    'ignores early errors from the in-app browser script at %s://browser_declutter',
+    async (scheme) => {
+      initDeferredSentry({});
 
-    window.dispatchEvent(
-      new ErrorEvent('error', {
-        error: new SyntaxError('Unexpected end of input'),
-        filename: 'app://browser_declutter',
-      }),
-    );
+      window.dispatchEvent(
+        new ErrorEvent('error', {
+          error: new SyntaxError('Unexpected end of input'),
+          filename: `${scheme}://browser_declutter`,
+        }),
+      );
 
-    runIdle();
-    await vi.waitFor(() => expect(sentry.init).toHaveBeenCalled());
-    expect(sentry.captureException).not.toHaveBeenCalled();
-  });
+      runIdle();
+      await vi.waitFor(() => expect(sentry.init).toHaveBeenCalled());
+      expect(sentry.captureException).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    'https://site.test/_next/static/chunks/browser_declutter.js',
+    'iabjs://another_script',
+  ])(
+    'reports the same early error from %s with its location',
+    async (filename) => {
+      initDeferredSentry({});
+      const error = new SyntaxError('Unexpected end of input');
+
+      window.dispatchEvent(
+        new ErrorEvent('error', { colno: 40, error, filename, lineno: 37 }),
+      );
+
+      runIdle();
+      await vi.waitFor(() =>
+        expect(sentry.captureException).toHaveBeenCalledWith(error, {
+          contexts: { early_error: { colno: 40, filename, lineno: 37 } },
+          tags: { captured_before_sdk: 'true' },
+        }),
+      );
+    },
+  );
 
   // A render error caught by a boundary never reaches the window listeners; the
   // logger holds it until the SDK has a client.

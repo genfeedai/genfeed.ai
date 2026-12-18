@@ -6,6 +6,16 @@ import { isNonBrowserRuntimeFilename } from './drop-non-browser-runtime-event';
 /** Enough to see what broke during boot without flooding a crash loop. */
 const MAX_EARLY_ERRORS = 10;
 
+interface EarlyError {
+  readonly error: unknown;
+  /** Where the browser says it was thrown; a syntax error has no stack. */
+  readonly location?: {
+    readonly colno: number;
+    readonly filename: string;
+    readonly lineno: number;
+  };
+}
+
 /**
  * Start browser error reporting without putting the Sentry SDK on the critical
  * path.
@@ -17,12 +27,12 @@ const MAX_EARLY_ERRORS = 10;
  * are sent as soon as the SDK is up.
  */
 export function initDeferredSentry(options: BrowserOptions): void {
-  const earlyErrors: unknown[] = [];
+  const earlyErrors: EarlyError[] = [];
   const earlyListeners = new AbortController();
 
-  const hold = (error: unknown) => {
+  const hold = (early: EarlyError) => {
     if (earlyErrors.length < MAX_EARLY_ERRORS) {
-      earlyErrors.push(error);
+      earlyErrors.push(early);
     }
   };
 
@@ -35,14 +45,22 @@ export function initDeferredSentry(options: BrowserOptions): void {
         if (isNonBrowserRuntimeFilename(event.filename)) {
           return;
         }
-        hold(event.error ?? new Error(event.message));
+        const { colno, filename, lineno } = event;
+        hold({
+          error: event.error ?? new Error(event.message),
+          ...(filename && { location: { colno, filename, lineno } }),
+        });
       }
     },
     { signal: earlyListeners.signal },
   );
-  window.addEventListener('unhandledrejection', (event) => hold(event.reason), {
-    signal: earlyListeners.signal,
-  });
+  window.addEventListener(
+    'unhandledrejection',
+    (event) => hold({ error: event.reason }),
+    {
+      signal: earlyListeners.signal,
+    },
+  );
 
   runWhenIdle(() => {
     void import('@sentry/nextjs')
@@ -50,8 +68,9 @@ export function initDeferredSentry(options: BrowserOptions): void {
         Sentry.init(options);
         earlyListeners.abort();
 
-        for (const error of earlyErrors.splice(0)) {
+        for (const { error, location } of earlyErrors.splice(0)) {
           Sentry.captureException(error, {
+            ...(location && { contexts: { early_error: location } }),
             tags: { captured_before_sdk: 'true' },
           });
         }
