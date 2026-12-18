@@ -20,7 +20,7 @@ import type {
 
 /**
  * Product apps on the rail, in rail order: Agent first (the default home),
- * then the dashboard (Workspace, Trends, Library, Publishing, Analytics, Ads),
+ * then the dashboard (Workspace, Trends, Library, Publishing, Analytics),
  * then Messages and the secondary apps a member opens from the launcher.
  */
 export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
