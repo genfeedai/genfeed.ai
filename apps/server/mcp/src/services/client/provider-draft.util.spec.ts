@@ -20,7 +20,7 @@ describe('withProviderDraftTargets', () => {
     } as unknown as IReleaseGroup;
 
     expect(
-      withProviderDraftTargets(release).targets.map((target) => [
+      withProviderDraftTargets(release).targets?.map((target) => [
         target.id,
         target.executionState,
         target.url,
