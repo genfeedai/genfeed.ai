@@ -174,6 +174,7 @@ describe('brand-scoped Breakouts read page', () => {
     expect(
       await screen.findByText('No follow-up outputs have been reserved.'),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/original-brand-a/)).toBeNull();
     expect(
       screen.getByText(
         '90 more impressions than the median across 5 comparable posts.',

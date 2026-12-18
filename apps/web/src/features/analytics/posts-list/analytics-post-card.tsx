@@ -19,7 +19,7 @@ import { Text } from '@ui/typography/text';
 import { Play } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { memo } from 'react';
 import type { AnalyticsPostCardProps } from '@/features/analytics/props/analytics-posts-grid.props';
 import { resolveCapturedAudience } from '@/features/posts/list/captured-post.helpers';
@@ -68,6 +68,7 @@ function AnalyticsPostCard({
   hasAudience,
   onSelectPost,
 }: AnalyticsPostCardProps) {
+  const locale = useLocale();
   const translate = useTranslations('pages.analytics.postCard');
   const reporting = useTranslations('pages.analytics.reporting');
   const translateTrack = useTranslations('pages.analytics.trackPost');
@@ -191,7 +192,7 @@ function AnalyticsPostCard({
               ? ` ${reporting('impressions', { count: formatCompactNumber(item.totalImpressions) })}`
               : ''}
             {item.measuredAt
-              ? ` ${reporting('lastObservation', { date: new Date(item.measuredAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) })}`
+              ? ` ${reporting('lastObservation', { date: new Date(item.measuredAt).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) })}`
               : ''}
           </p>
         ) : null}

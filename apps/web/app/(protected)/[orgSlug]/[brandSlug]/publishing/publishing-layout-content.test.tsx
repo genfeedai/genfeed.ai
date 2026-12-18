@@ -137,6 +137,14 @@ describe('PublishingLayoutContent', () => {
     );
   });
 
+  it('keeps the Approvals heading when reviewing a specific item', () => {
+    sidebarNavigation.pageLabel = 'Item';
+    usePathnameMock.mockReturnValue('/acme/main/publishing/approvals/run/item');
+    render(<PublishingLayoutContent>Review</PublishingLayoutContent>);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Approvals' }),
+    ).toBeVisible();
+  });
   it('puts existing search left and the "..." menu, refresh and filters on the right', () => {
     render(
       <PublishingLayoutContent>

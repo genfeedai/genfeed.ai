@@ -4,6 +4,14 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AnalyticsLayout from './layout-client';
 
+const route = vi.hoisted(() => ({ path: '/analytics/overview' }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  usePathname: () => route.path,
+}));
+vi.mock('@ui/primitives/date-range-picker', () => ({
+  default: () => <button type="button">Reporting period</button>,
+}));
 const sidebarNavigation = vi.hoisted(() => ({ pageLabel: '' }));
 
 vi.mock(
@@ -52,7 +60,19 @@ vi.mock('next-intl', async () => {
 describe('AnalyticsLayout', () => {
   beforeEach(() => {
     sidebarNavigation.pageLabel = '';
+    route.path = '/analytics/overview';
   });
+
+  it.each(['streaks', 'breakouts', 'insights'])(
+    'removes the period control when navigating from overview to %s',
+    (page) => {
+      const view = render(<AnalyticsLayout>Content</AnalyticsLayout>);
+      expect(screen.getByText('Reporting period')).toBeVisible();
+      route.path = `/analytics/${page}`;
+      view.rerender(<AnalyticsLayout>Content</AnalyticsLayout>);
+      expect(screen.queryByText('Reporting period')).toBeNull();
+    },
+  );
 
   it.each([
     ['Hooks', 'Hooks'],

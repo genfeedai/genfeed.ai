@@ -190,6 +190,8 @@ describe('AnalyticsPostsList', () => {
           brandName: 'Acme',
           engagementRate: 1,
           label: 'Private capture',
+          measuredAt: '2026-12-17T23:59:00Z',
+          measurementBasis: 'period-gain',
           platform: 'twitter',
           postId: 'post-private',
           totalEngagement: 3,
@@ -221,6 +223,7 @@ describe('AnalyticsPostsList', () => {
     ).toHaveAttribute('data-selected', 'true');
     expect(screen.getAllByText('Audience')).toHaveLength(2);
     expect(screen.getByText('Private')).toBeInTheDocument();
+    expect(screen.getByText(/17 déc\. 2026/)).toBeVisible();
     expect(screen.getByText('Audience unavailable')).toBeInTheDocument();
   });
 
@@ -541,5 +544,5 @@ describe('AnalyticsPostsList', () => {
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'fr-FR', useTranslations: translateFromCatalog };
 });

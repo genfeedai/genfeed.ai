@@ -22,6 +22,7 @@ import {
   HandHeart,
   IdCard,
   Link,
+  LockKeyhole,
   Palette,
   Settings,
   Smile,
@@ -188,8 +189,8 @@ function buildOrganizationMenuItems(
       href: APP_ROUTES.SETTINGS.AGENTS,
       hrefScope: 'organization',
       label: 'Agent policies',
-      outline: Bot,
-      solid: Bot,
+      outline: LockKeyhole,
+      solid: LockKeyhole,
     },
     ...(isEnterprise
       ? [

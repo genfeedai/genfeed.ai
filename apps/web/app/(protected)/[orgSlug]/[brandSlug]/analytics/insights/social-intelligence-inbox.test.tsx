@@ -155,10 +155,11 @@ describe('SocialIntelligenceInbox', () => {
 
   it('renders nothing for an empty inbox so the page empty state speaks once', () => {
     mockInbox({ items: [], state: 'empty' });
-    render(
+    const { container } = render(
       <SocialIntelligenceInbox organizationId="org-1" brandId="brand-1" />,
     );
 
+    expect(container).toBeEmptyDOMElement();
     expect(screen.queryByText('No listening themes yet')).toBeNull();
   });
 

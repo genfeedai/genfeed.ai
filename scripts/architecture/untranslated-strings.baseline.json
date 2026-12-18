@@ -141,7 +141,7 @@
     "apps/web/src/features/library-remix/LibraryPickerOverlay.tsx": 8,
     "apps/web/src/features/library-remix/LibrarySourcePreview.tsx": 1,
     "apps/web/src/features/research/ads/AdsResearchWatchlistPanel.tsx": 5,
-    "apps/web/src/features/streaks/streaks-page.tsx": 8,
+    "apps/web/src/features/streaks/streaks-page.tsx": 7,
     "apps/web/src/features/studio/components/articles/x-article/XArticleAssetsBar.tsx": 6,
     "apps/web/src/features/studio/components/dropdowns/generation-setup/GenerationSetupSavePresetRow.tsx": 2,
     "apps/web/src/features/studio/playground/components/StudioIdentityFields.tsx": 1,
