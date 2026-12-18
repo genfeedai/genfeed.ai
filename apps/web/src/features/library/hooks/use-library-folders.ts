@@ -20,7 +20,11 @@ export const LIBRARY_FOLDERS_QUERY_KEY = 'library-sidebar-folders';
  * organization-wide ones, or the organization's on the all-brands view. The
  * sidebar and the bulk Move action read the same cached list.
  */
-export function useLibraryFolders() {
+export function useLibraryFolders({
+  isEnabled = true,
+}: {
+  isEnabled?: boolean;
+} = {}) {
   const { brandId, organizationId } = useCollectionScope();
   const folderScope: PageScope = getLibraryFolderScope(brandId);
   const folderOwnerId = getLibraryFolderOwnerId(
@@ -33,7 +37,7 @@ export function useLibraryFolders() {
   );
 
   const { data: folders = [], ...query } = useQuery<IFolder[]>({
-    enabled: Boolean(folderOwnerId),
+    enabled: isEnabled && Boolean(folderOwnerId),
     queryFn: async () => {
       const service = await getFoldersService();
       const params: IQueryParams = createLibraryFolderQuery(

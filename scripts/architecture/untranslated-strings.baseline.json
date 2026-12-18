@@ -79,7 +79,6 @@
     "apps/web/src/components/content/filters-button/filters-button-options.constants.tsx": 10,
     "apps/web/src/components/editors/RichTextEditorToolbar.tsx": 15,
     "apps/web/src/components/evaluation/card/EvaluationCard.tsx": 15,
-    "apps/web/src/components/folders/sidebar/FoldersSidebar.tsx": 6,
     "apps/web/src/components/guards/feature/FeatureGate.tsx": 5,
     "apps/web/src/components/ingredients/inspector/IngredientInspectorRail.tsx": 1,
     "apps/web/src/components/layouts/app/AppLayout.tsx": 2,

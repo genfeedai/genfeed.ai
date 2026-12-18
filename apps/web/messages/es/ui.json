@@ -1419,6 +1419,20 @@
     "label": "Etiqueta",
     "labelPlaceholder": "Introduce el nombre de la carpeta"
   },
+  "foldersSidebar": {
+    "actionsFor": "Acciones para {label}",
+    "allAssets": "Todos los recursos",
+    "cancel": "Cancelar",
+    "collapse": "Contraer {label}",
+    "expand": "Expandir {label}",
+    "folderName": "Nombre de la carpeta",
+    "newFolder": "Nueva carpeta",
+    "organizeReusableAssets": "Organiza recursos reutilizables",
+    "rename": "Renombrar",
+    "renameFolder": "Renombrar carpeta",
+    "save": "Guardar",
+    "title": "Carpetas"
+  },
   "createModal": {
     "cancel": "Cancelar",
     "folder": "Crear carpeta",

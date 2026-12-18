@@ -17,6 +17,7 @@ import { Library } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import { useLibraryTags } from '@/components/tags/library-tag-picker/use-library-tags';
+import { useLibraryFolders } from '@/features/library/hooks/use-library-folders';
 import { useLibrarySummary } from '@/features/library/hooks/use-library-summary';
 import type { LibraryBrowserProps } from '@/features/library/props/library-browser.props';
 import {
@@ -57,6 +58,7 @@ export default function LibraryBrowser({
     categories,
     characters,
     contextValue,
+    folderId,
     handleCategoriesChange,
     handleCharactersChange,
     handleClearAllFilters,
@@ -102,6 +104,16 @@ export default function LibraryBrowser({
         )
       : undefined;
   const { summary } = useLibrarySummary({ isEnabled: !isAdminScope });
+  const { folders } = useLibraryFolders({
+    isEnabled: !isAdminScope && Boolean(folderId),
+  });
+  const selectedFolder = useMemo(
+    () =>
+      !isAdminScope && folderId
+        ? folders.find((folder) => folder.id === folderId)
+        : undefined,
+    [folderId, folders, isAdminScope],
+  );
   const characterOptions = useLibraryCharacterOptions({
     brandId,
     isEnabled: scope === PageScope.BRAND,
@@ -124,6 +136,10 @@ export default function LibraryBrowser({
       return { label: LIBRARY_SHELF_LABELS[shelf] };
     }
 
+    if (selectedFolder) {
+      return { label: selectedFolder.label };
+    }
+
     if (preset) {
       return { label: preset.label };
     }
@@ -136,7 +152,7 @@ export default function LibraryBrowser({
     }
 
     return { label: LIBRARY_PLACE_COPY[place ?? LibraryPlace.ASSETS].label };
-  }, [contextValue.activeTypeLabel, place, preset, shelf]);
+  }, [contextValue.activeTypeLabel, place, preset, selectedFolder, shelf]);
 
   // Stable identities — an inline object here re-renders (and remounts) the
   // whole list on every parent pass.
