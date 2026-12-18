@@ -7,6 +7,10 @@ import {
   placedAtOrBeforePublish,
   releasePlacement,
 } from '@api/collections/post-groups/services/post-group-release-placement.util';
+import {
+  releasePublishedAt,
+  summarizeReleaseTargets,
+} from '@api/collections/post-groups/services/post-group-release-projection.util';
 import { assertTargetScheduleUnlocked } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import { toValidationMediaFromIngredients } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
@@ -52,7 +56,6 @@ import type {
   IReleaseAttachment,
   IReleaseGroup,
   IReleaseMediaReference,
-  IReleaseTargetSummary,
   IScheduleStatusTransition,
   PostGroupCreateProvenance,
 } from '@genfeedai/contracts/interfaces';
@@ -316,7 +319,7 @@ export class PostGroupContractService {
       organizationId: group.organizationId,
       ownerId: group.ownerId,
       postingSetId: group.postingSetId,
-      publishedAt: this.releasePublishedAt(group, targets),
+      publishedAt: this.toIso(releasePublishedAt(group, targets)),
       rssFeedItemId: group.rssFeedItemId,
       rssSourceId: group.rssSourceId,
       recurrence: this.asJsonObject<IReleaseGroup['recurrence']>(
@@ -325,7 +328,7 @@ export class PostGroupContractService {
       scheduledAt: this.toIso(releasePlacement(targets)),
       status,
       statusTransitions: this.asTransitions(group.statusTransitions),
-      targetSummary: this.summarizeTargets(targets),
+      targetSummary: summarizeReleaseTargets(targets),
       targets: releaseTargets,
       timezone: group.timezone,
       title: group.title,
@@ -885,34 +888,6 @@ export class PostGroupContractService {
           message: record.message,
         }
       : null;
-  }
-
-  private summarizeTargets(
-    targets: readonly SchedulerPostTarget[],
-  ): IReleaseTargetSummary {
-    const summary: IReleaseTargetSummary = { total: targets.length };
-    for (const target of targets) {
-      const state = releaseRollupTargetState(target) as TargetExecutionState;
-      summary[state] = (summary[state] ?? 0) + 1;
-    }
-    return summary;
-  }
-
-  /**
-   * A release whose only finished targets are provider drafts has nothing live,
-   * whatever time an earlier rollup stamped on it.
-   */
-  private releasePublishedAt(
-    group: SchedulerPostGroup,
-    targets: readonly SchedulerPostTarget[],
-  ): string | null {
-    const isHeldAsDraft =
-      targets.some(isProviderDraftDelivered) &&
-      !targets.some(
-        (target) =>
-          releaseRollupTargetState(target) === TargetExecutionState.PUBLISHED,
-      );
-    return isHeldAsDraft ? null : this.toIso(group.publishedAt);
   }
 
   private toIso(value: Date | null): string | null {

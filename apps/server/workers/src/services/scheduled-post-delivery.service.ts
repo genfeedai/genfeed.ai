@@ -695,13 +695,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
 
     const children = (post.children || []) as unknown as PostDocument[];
     if (isProviderDraft) {
-      // Nothing is live to reply to, so the thread waits with its parent.
-      if (children.length > 0) {
-        this.logger.warn(`${url} held thread replies behind a provider draft`, {
-          childrenCount: children.length,
-          postId: post.id.toString(),
-        });
-      }
+      this.followUps.holdThreadChildren(post, children, url);
     } else if (prepared) {
       await this.followUps.deliverThreadChildren(
         post,
