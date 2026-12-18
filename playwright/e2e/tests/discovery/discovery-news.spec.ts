@@ -10,6 +10,7 @@ function story(
 ): INewsItem {
   return {
     id,
+    imageUrl: id === 'harvest' ? 'https://news.example/harvest.svg' : undefined,
     matchedTerms,
     origin,
     publishedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
@@ -38,6 +39,12 @@ test('Discovery news drafts a post from a story and links to its approval', asyn
   authenticatedPage: page,
 }) => {
   const drafted: unknown[] = [];
+  await page.route('https://news.example/harvest.svg', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="green"/></svg>',
+    }),
+  );
   await page.route('**/v1/news?**', (route) => route.fulfill({ json: RADAR }));
   await page.route('**/v1/news/draft-posts', (route) => {
     drafted.push(route.request().postDataJSON());
@@ -48,9 +55,24 @@ test('Discovery news drafts a post from a story and links to its approval', asyn
 
   await page.goto(brandPath('/discovery/news'));
 
-  const cards = page.getByRole('main').getByRole('article');
+  const wall = page
+    .getByRole('main')
+    .locator('[data-masonry-layout="ordered"]');
+  const cards = wall.getByRole('article');
   await expect(cards).toHaveCount(3);
   await expect(cards.first()).toContainText('Arabica prices fall');
+
+  const thumbnail = cards
+    .first()
+    .getByRole('link', { name: /Arabica prices/ })
+    .locator('img');
+  await expect(thumbnail).toBeVisible();
+  await expect
+    .poll(() =>
+      thumbnail.evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await expect(cards.nth(1).locator('img')).toHaveCount(0);
 
   await cards.first().getByRole('button', { name: 'Draft post' }).click();
 

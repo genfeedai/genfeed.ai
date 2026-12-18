@@ -12,11 +12,11 @@ import type { SourceCaptureRequest } from '~models/imported-source.model';
 import type { CaptureMode } from '~models/knowledge-capture.model';
 import { AgentToolsService } from '~services/agent-tools.service';
 import { authService } from '~services/auth.service';
+import { notifyAuthTabUpdate } from '~services/auth-tab-update';
 // Source of truth: environment.service.ts (PLASMO_PUBLIC_* config boundary)
 import {
   apiEndpoint,
   ingredientsEndpoint,
-  isGenfeedAuthUrl,
 } from '~services/environment.service';
 import { initializeErrorTracking } from '~services/error-tracking.service';
 import { waitForGeneratedImage } from '~services/generated-image-polling';
@@ -82,9 +82,9 @@ const API_ORIGIN = URL.canParse(API_BASE) ? new URL(API_BASE).origin : null;
 initializeErrorTracking('background');
 initializePublicationCapture();
 
-// Open side panel on action click
+// Keep the toolbar popup reachable, including after upgrading from direct panel access.
 chrome.sidePanel
-  .setPanelBehavior({ openPanelOnActionClick: true })
+  .setPanelBehavior({ openPanelOnActionClick: false })
   .catch((err) => logger.error('Failed to set side panel behavior', err));
 
 const CONTEXT_MENU_REMIX = 'genfeed-remix';
@@ -1672,11 +1672,4 @@ async function handleRelayToContent(
   }
 }
 
-// Listen for tab updates to sync authentication state
-chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
-  if (changeInfo.status === 'complete' && tab.url) {
-    if (isGenfeedAuthUrl(tab.url)) {
-      chrome.runtime.sendMessage({ event: 'checkAuth' });
-    }
-  }
-});
+chrome.tabs.onUpdated.addListener(notifyAuthTabUpdate);

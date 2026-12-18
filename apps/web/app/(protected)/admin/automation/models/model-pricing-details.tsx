@@ -391,9 +391,9 @@ export default function ModelPricingDetails({
       <MetaLine
         as="p"
         items={[
-          report?.isConversionPolicyConfigured
+          row.marginMultiplier != null
             ? t('policyLoaded', {
-                margin: report.marginMultiplierGeneration ?? t('unresolved'),
+                margin: row.marginMultiplier,
               })
             : t('policyUnresolved'),
           <>

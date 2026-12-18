@@ -19,7 +19,6 @@
     "apps/extension/src/hooks/use-platform-detection.ts": 1,
     "apps/extension/src/hooks/use-publication-insights.ts": 1,
     "apps/extension/src/hooks/use-workspace.ts": 2,
-    "apps/extension/src/popup.tsx": 1,
     "apps/extension/src/sidepanel.tsx": 2,
     "apps/marketing/app/(public)/brand-os/brand-os-funnel.tsx": 1,
     "apps/marketing/app/(public)/skills/terminal-demo.tsx": 1,

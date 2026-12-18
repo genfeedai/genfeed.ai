@@ -175,6 +175,32 @@ describe('shared provider billable dimension normalization', () => {
     expect(result).not.toHaveProperty('height');
     expect(result).not.toHaveProperty('duration');
   });
+  it.each([
+    ['720p', '16:9', 1280, 720],
+    ['1080p', '9:16', 1080, 1920],
+    ['4k', '16:9', 3840, 2160],
+    // No published size: quoted at the largest one so it never undercharges.
+    ['720p', 'auto', 1112, 834],
+    ['1080p', 'auto', 2206, 946],
+    ['4k', '1:1', 4412, 1892],
+  ])('sizes Seedance 2.6 %s %s output', (resolution, aspect, width, height) => {
+    const profile = nativeProfile();
+    if (!profile.reviewedPricing) throw new Error('Missing reviewed pricing');
+    profile.reviewedPricing.sourceUrl =
+      'https://fal.ai/models/bytedance/seedance-2.6/image-to-video';
+
+    expect(
+      normalizeModelProviderQuoteRequest(profile, 'test/model', {
+        providerInput: { aspect_ratio: aspect, duration: '30', resolution },
+      }),
+    ).toMatchObject({
+      duration: 30,
+      framesPerSecond: 24,
+      height,
+      inputDuration: 0,
+      width,
+    });
+  });
   it('requires resolved input video duration when the prepared dispatch contains reference videos', () => {
     const request = {
       providerInput: {

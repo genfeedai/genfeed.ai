@@ -22,10 +22,7 @@ import {
 } from '@api/collections/social-inbox/services/social-inbox.service';
 import { SocialInboxSuggestedReplyService } from '@api/collections/social-inbox/services/social-inbox-suggested-reply.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import {
-  AnyMemberWrite,
-  RolesDecorator,
-} from '@api/helpers/decorators/roles/roles.decorator';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -104,8 +101,12 @@ export class SocialInboxController {
     return serializeSingle(request, SocialInboxUnreadCountSerializer, data);
   }
 
-  @AnyMemberWrite()
-  @OrganizationModule('messages', 'read')
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   @Patch('read-all')
   @RequiredScopes(
     ApiKeyScope.POSTS_DRAFT,
@@ -173,8 +174,12 @@ export class SocialInboxController {
     return serializeCollection(request, SocialMessageSerializer, data);
   }
 
-  @AnyMemberWrite()
-  @OrganizationModule('messages', 'read')
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   @Patch(':conversationId/read')
   @RequiredScopes(
     ApiKeyScope.POSTS_DRAFT,
@@ -183,7 +188,7 @@ export class SocialInboxController {
     ApiKeyScope.ADMIN,
   )
   @ApiOperation({
-    summary: 'Mark a social conversation read for the current user',
+    summary: 'Mark a shared social conversation read',
   })
   async markConversationRead(
     @Req() request: Request,

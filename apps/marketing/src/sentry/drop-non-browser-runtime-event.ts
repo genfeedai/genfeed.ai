@@ -20,11 +20,15 @@ interface DroppableSentryEvent {
 /**
  * Frames that only exist in headless scraping runtimes (Deno-core based
  * crawlers such as Obscura), in-app browser injected scripts (Facebook
- * Android `app://browser_declutter`) or the page script a wallet extension
+ * Android `browser_declutter`) or the page script a wallet extension
  * such as MetaMask injects (`scripts/inpage.js`), never in our site bundle.
+ *
+ * Match the original URL as well as Sentry's: the SDK rewrites the origin to
+ * `app://`, and Android WebView treats `custom-scheme://` as the origin, but
+ * errors held before the SDK loads still carry the browser's own URL.
  */
 const NON_BROWSER_RUNTIME_FRAME =
-  /^(ext:core\/|<obscura:|app:\/\/browser_declutter\b|(?:app:\/\/|[a-z-]+-extension:\/\/[^/]+)\/scripts\/inpage\.js$)/;
+  /^(ext:core\/|<obscura:|[a-z][a-z\d+.-]*:\/\/browser_declutter\b|(?:app:\/\/|[a-z-]+-extension:\/\/[^/]+)\/scripts\/inpage\.js$)/;
 
 /**
  * Third-party ad/tracker network failures (e.g. `ad.doubleclick.net` blocked

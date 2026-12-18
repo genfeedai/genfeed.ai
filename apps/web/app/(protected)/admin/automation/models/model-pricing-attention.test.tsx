@@ -81,6 +81,7 @@ function row(overrides: Partial<AdminModelPricingRow>): AdminModelPricingRow {
     configuredMinCost: null,
     configuredProviderCostUsd: null,
     dimensions: {},
+    marginMultiplier: 3.33,
     effectiveSampleCredits: 64,
     effectiveUnitCredits: null,
     id: 'clean',
@@ -194,6 +195,24 @@ beforeEach(() => {
 });
 
 describe('model pricing attention (#6196)', () => {
+  it('shows the billing multiplier from the selected row even when generation differs', async () => {
+    fixture.getReport.mockResolvedValue(
+      report([
+        red,
+        row({
+          id: 'chat',
+          category: 'text',
+          provider: 'openrouter',
+          marginMultiplier: 2.5,
+        }),
+      ]),
+    );
+    show('chat');
+    expect(
+      await screen.findByText(/Configured conversion margin: 2.5×/),
+    ).toBeInTheDocument();
+  });
+
   it('lists red then orange models with their reasons and badges the table rows', async () => {
     show();
 

@@ -257,7 +257,7 @@ test.describe('Analytics Deep Pages', () => {
         authenticatedPage.getByRole('region', {
           name: 'Social intelligence inbox',
         }),
-      ).toHaveCount(1);
+      ).toHaveCount(0);
       await expect(analyticsPage.sectionHeading('AI Insights')).toHaveCount(0);
       await assertNoErrorBoundaryFallback(authenticatedPage, route);
     });
@@ -399,7 +399,7 @@ test.describe('Analytics Deep Pages', () => {
       await expect(statCard('Posts Analyzed')).toContainText('1');
       await expect(statCard('Hook Patterns')).toContainText('1');
       await expect(statCard('Best Hook Avg Engagement')).toContainText('887');
-      await expect(statCard('Top Platform')).toContainText('TIKTOK');
+      await expect(statCard('Top Platform')).toContainText('TikTok');
       await expect(
         main.getByText(LAUNCH_HOOK.toLowerCase(), { exact: true }),
       ).toHaveCount(2);

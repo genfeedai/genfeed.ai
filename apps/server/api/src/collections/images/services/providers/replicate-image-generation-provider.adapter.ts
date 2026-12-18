@@ -1,18 +1,13 @@
 import type {
   ImageGenerationProviderAdapter,
-  ImageGenerationProviderRequest,
   PreparedImageGenerationProvider,
+  ReplicateImageGenerationRequest,
 } from '@api/collections/images/services/image-generation.types';
 import {
-  interpretReplicatePredictionStatus,
   replicateImageOutputStrategy,
-  replicatePredictionFailureMessage,
-  replicatePredictionTimeoutMessage,
-  requireReplicateOutputUrls,
   shouldPollReplicatePrediction,
 } from '@api/collections/images/services/providers/replicate-image-generation.helpers';
-import { GenerationCancelledError } from '@api/collections/ingredients/errors/generation-cancelled.error';
-import { ProviderGenerationFailedError } from '@api/collections/ingredients/errors/provider-generation-failed.error';
+import { waitForReplicatePrediction } from '@api/collections/images/services/providers/replicate-prediction-waiter.util';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import {
   canReceiveProviderWebhooks,
@@ -27,14 +22,7 @@ import {
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
-const LOCAL_PREDICTION_POLL_INTERVAL_MS = 2_000;
 const LOCAL_PREDICTION_TIMEOUT_MS = 180_000;
-
-type ReplicatePrediction = {
-  error?: string;
-  output?: unknown;
-  status?: string;
-};
 
 @Traced()
 @Injectable()
@@ -45,112 +33,8 @@ export class ReplicateImageGenerationProviderAdapter
 
   constructor(private readonly replicateService: ReplicateService) {}
 
-  private async waitForLocalPrediction(
-    predictionId: string,
-    signal?: AbortSignal,
-    apiKeyOverride?: string,
-    onProviderOutput?: (output: unknown) => Promise<void>,
-  ): Promise<string[]> {
-    const deadline = Date.now() + LOCAL_PREDICTION_TIMEOUT_MS;
-
-    while (Date.now() < deadline) {
-      await this.cancelIfPredictionAborted(
-        predictionId,
-        signal,
-        apiKeyOverride,
-      );
-      const prediction = (await this.replicateService.getPrediction(
-        predictionId,
-        apiKeyOverride,
-      )) as ReplicatePrediction;
-      await this.cancelIfPredictionAborted(
-        predictionId,
-        signal,
-        apiKeyOverride,
-      );
-      if (prediction.status === 'succeeded') {
-        await onProviderOutput?.(prediction.output);
-      }
-      const outputUrls = this.resolveLocalPredictionResult(
-        prediction,
-        predictionId,
-      );
-      if (outputUrls) {
-        return outputUrls;
-      }
-      await this.sleep(LOCAL_PREDICTION_POLL_INTERVAL_MS, signal);
-    }
-
-    throw new Error(
-      replicatePredictionTimeoutMessage(
-        predictionId,
-        LOCAL_PREDICTION_TIMEOUT_MS,
-      ),
-    );
-  }
-
-  private async cancelIfPredictionAborted(
-    predictionId: string,
-    signal?: AbortSignal,
-    apiKeyOverride?: string,
-  ): Promise<void> {
-    if (!signal?.aborted) {
-      return;
-    }
-    await this.replicateService.cancelPrediction(predictionId, apiKeyOverride);
-    throw new GenerationCancelledError();
-  }
-
-  private resolveLocalPredictionResult(
-    prediction: ReplicatePrediction,
-    predictionId: string,
-  ): string[] | null {
-    const status = interpretReplicatePredictionStatus(prediction.status);
-    if (status === 'succeeded') {
-      return requireReplicateOutputUrls(prediction.output, predictionId);
-    }
-    if (status === 'canceled') {
-      throw new ProviderGenerationFailedError(
-        predictionId,
-        `Replicate prediction ${predictionId} was canceled`,
-      );
-    }
-    if (status === 'failed') {
-      throw new ProviderGenerationFailedError(
-        predictionId,
-        replicatePredictionFailureMessage(
-          predictionId,
-          prediction.status,
-          prediction.error,
-        ),
-      );
-    }
-    return null;
-  }
-
-  private sleep(ms: number, signal?: AbortSignal): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      if (signal?.aborted) {
-        reject(new GenerationCancelledError());
-        return;
-      }
-
-      const onAbort = () => {
-        clearTimeout(timer);
-        reject(new GenerationCancelledError());
-      };
-
-      const timer = setTimeout(() => {
-        signal?.removeEventListener('abort', onAbort);
-        resolve();
-      }, ms);
-
-      signal?.addEventListener('abort', onAbort, { once: true });
-    });
-  }
-
   async prepare(
-    request: ImageGenerationProviderRequest,
+    request: ReplicateImageGenerationRequest,
   ): Promise<PreparedImageGenerationProvider> {
     const isBatchSupported =
       MODEL_OUTPUT_CAPABILITIES[request.model]?.isBatchSupported ?? false;
@@ -185,24 +69,25 @@ export class ReplicateImageGenerationProviderAdapter
       completionKind: 'poll-multiple',
       failureLabel: 'ReplicateService generateImage',
       generate: async () => {
-        const generationId = request.isRoutedOffer
-          ? await this.replicateService.generateTextToImage(
-              resolveFlux3ReplicateEndpoint(
-                request.modelEndpoint ?? request.model,
-              ),
-              input,
-              request.apiKeyOverride,
-              request.onProviderSubmissionStarted,
-              false,
-            )
-          : await this.replicateService.generateTextToImage(
-              resolveFlux3ReplicateEndpoint(
-                request.modelEndpoint ?? request.model,
-              ),
-              input,
-              request.apiKeyOverride,
-              request.onProviderSubmissionStarted,
-            );
+        const generationId =
+          request.isRoutedOffer || request.isCompletionAwaitedByCaller
+            ? await this.replicateService.generateTextToImage(
+                resolveFlux3ReplicateEndpoint(
+                  request.modelEndpoint ?? request.model,
+                ),
+                input,
+                request.apiKeyOverride,
+                request.onProviderSubmissionStarted,
+                false,
+              )
+            : await this.replicateService.generateTextToImage(
+                resolveFlux3ReplicateEndpoint(
+                  request.modelEndpoint ?? request.model,
+                ),
+                input,
+                request.apiKeyOverride,
+                request.onProviderSubmissionStarted,
+              );
         if (!generationId) {
           throw new Error('No generation ID returned from Replicate');
         }
@@ -214,19 +99,21 @@ export class ReplicateImageGenerationProviderAdapter
         // output URLs for immediate finalize/upload. BYOK predictions never
         // register the platform webhook, so they always poll with the org key.
         const shouldPollForOutput =
-          Boolean(request.isRoutedOffer) ||
-          Boolean(request.apiKeyOverride) ||
-          shouldPollReplicatePrediction(
-            isCloudDeployment(),
-            canReceiveProviderWebhooks(),
-          );
+          !request.isCompletionAwaitedByCaller &&
+          (Boolean(request.isRoutedOffer) ||
+            Boolean(request.apiKeyOverride) ||
+            shouldPollReplicatePrediction(
+              isCloudDeployment(),
+              canReceiveProviderWebhooks(),
+            ));
         const outputUrls = shouldPollForOutput
-          ? await this.waitForLocalPrediction(
-              generationId,
-              request.abortSignal,
-              request.apiKeyOverride,
-              request.onProviderOutput,
-            )
+          ? await waitForReplicatePrediction(this.replicateService, {
+              apiKeyOverride: request.apiKeyOverride,
+              onProviderOutput: request.onProviderOutput,
+              predictionId: generationId,
+              signal: request.abortSignal,
+              timeoutMs: LOCAL_PREDICTION_TIMEOUT_MS,
+            })
           : undefined;
 
         return {

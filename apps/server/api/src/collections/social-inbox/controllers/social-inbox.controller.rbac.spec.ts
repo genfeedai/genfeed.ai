@@ -1,7 +1,12 @@
+import type { MembersService } from '@api/collections/members/services/members.service';
 import { SocialInboxController } from '@api/collections/social-inbox/controllers/social-inbox.controller';
 import { SocialInboxSyncController } from '@api/collections/social-inbox/controllers/social-inbox-sync.controller';
 import { API_KEY_SCOPES_KEY } from '@api/helpers/guards/api-key/api-key.guard';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ApiKeyScope } from '@genfeedai/contracts';
+import { testId } from '@helpers/testing/test-id.helper';
+import type { ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 
 describe('SocialInboxController RBAC', () => {
   it('should require owner, admin, or creator role for syncYoutubeComments', () => {
@@ -69,26 +74,48 @@ describe('SocialInboxController RBAC', () => {
     ).toEqual(['owner', 'admin', 'creator']);
   });
 
-  it('lets every member read unread state', () => {
-    expect(
-      Reflect.getMetadata(
-        'roles',
-        SocialInboxController.prototype.countUnreadConversations,
-      ),
-    ).toBeUndefined();
-    expect(
-      Reflect.getMetadata(
-        'roles',
-        SocialInboxController.prototype.markConversationRead,
-      ),
-    ).toBeUndefined();
-    expect(
-      Reflect.getMetadata(
-        'roles',
-        SocialInboxController.prototype.markAllConversationsRead,
-      ),
-    ).toBeUndefined();
-  });
+  it.each(['markConversationRead', 'markAllConversationsRead'] as const)(
+    'restricts %s to members who can write shared state',
+    async (action) => {
+      for (const key of [
+        'analytics',
+        'support',
+        'user',
+        'creator',
+        'admin',
+        'owner',
+      ]) {
+        const guard = new RolesGuard(new Reflector(), {
+          findOne: async () => ({ role: { key } }),
+        } as unknown as MembersService);
+        const context = (handler: object) =>
+          ({
+            getHandler: () => handler,
+            switchToHttp: () => ({
+              getRequest: () => ({
+                user: {
+                  userId: testId('member'),
+                  organizationId: testId('org'),
+                },
+              }),
+            }),
+          }) as unknown as ExecutionContext;
+        const activation = guard.canActivate(
+          context(SocialInboxController.prototype[action]),
+        );
+        if (key === 'analytics' || key === 'support') {
+          await expect(activation).rejects.toMatchObject({ status: 403 });
+        } else {
+          await expect(activation).resolves.toBe(true);
+        }
+        await expect(
+          guard.canActivate(
+            context(SocialInboxController.prototype.countUnreadConversations),
+          ),
+        ).resolves.toBe(true);
+      }
+    },
+  );
 
   it('should require owner, admin, or creator role for createDraft', () => {
     const metadata = Reflect.getMetadata(

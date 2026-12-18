@@ -116,12 +116,13 @@ const usd = (value: number): string =>
 /**
  * Urgent when the provider's new cost is above our current sell price for a
  * variant: every run at the new rate loses money until an operator approves it.
- * The sell price is the approved rate through the live generation margin.
+ * The sell price is the approved rate through the applicable billing margin.
  */
 export function assessRateChangeUrgency(
   changes: readonly ModelPricingRateChange[],
+  marginMultiplier?: number,
 ): RateChangeUrgency {
-  const losses = findRateChangesAboveSellPrice(changes);
+  const losses = findRateChangesAboveSellPrice(changes, marginMultiplier);
   const [first] = losses;
   if (!first) return { isUrgent: false, urgentReason: null };
   const { change, sellPriceUsd } = first;

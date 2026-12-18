@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  notify: vi.fn(),
   store: new Map<string, unknown>(),
   identity: vi.fn(),
   refresh: vi.fn(),
@@ -10,6 +11,7 @@ vi.mock('@plasmohq/storage', () => ({
   Storage: class {
     get = async (key: string) => mocks.store.get(key);
     set = async (key: string, value: unknown) => {
+      if (key === 'extension_workspace_changed') await mocks.notify();
       mocks.store.set(key, value);
     };
     remove = async (key: string) => {
@@ -55,6 +57,7 @@ let currentOrganizations = organizations();
 beforeEach(async () => {
   vi.resetModules();
   mocks.store.clear();
+  mocks.notify.mockReset();
   mocks.identity.mockReset().mockResolvedValue(identity());
   mocks.refresh.mockReset().mockResolvedValue('renewed');
   currentBootstrap = bootstrap();
@@ -197,12 +200,79 @@ describe('verified extension workspace', () => {
     });
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
+  it('refreshes a warm background workspace after a confirmed panel switch', async () => {
+    await service.loadWorkspace({});
+    vi.resetModules();
+    const background = await import('~services/workspace.service');
+    const original = await background.loadWorkspace({});
+    mocks.identity.mockResolvedValue(identity('org-2'));
+    currentOrganizations = organizations('org-2');
+    currentBootstrap = bootstrap(
+      'org-2',
+      'user-1',
+      [brand('brand-2', 'org-2')],
+      'brand-2',
+    );
+    await service.activateWorkspace('org-2');
+    if (mocks.store.has('extension_workspace_changed')) {
+      await background.loadWorkspace({
+        forceRefresh: true,
+        isStoredSelectionPreferred: true,
+      });
+    }
+    expect(await background.requireWorkspace()).toMatchObject({
+      organizationId: 'org-2',
+      brandId: 'brand-2',
+    });
+    expect(() => background.assertWorkspace(original)).toThrow(
+      'workspace changed',
+    );
+  });
+  it('retries a missed activation notification after verifying the committed switch', async () => {
+    await service.loadWorkspace({});
+    mocks.identity.mockResolvedValue(identity('org-2'));
+    currentOrganizations = organizations('org-2');
+    currentBootstrap = bootstrap(
+      'org-2',
+      'user-1',
+      [brand('brand-2', 'org-2')],
+      'brand-2',
+    );
+    mocks.notify.mockRejectedValueOnce(new Error('storage unavailable'));
+    await expect(service.activateWorkspace('org-2')).rejects.toThrow(
+      'synchronization',
+    );
+    expect(service.getWorkspaceState().status).toBe('blocked');
+    expect(mocks.store.has('extension_workspace_changed')).toBe(false);
+    expect(
+      (await service.loadWorkspace({ forceRefresh: true })).organizationId,
+    ).toBe('org-2');
+    expect(mocks.store.has('extension_workspace_changed')).toBe(true);
+  });
+
+  it('reverifies a failed storage refresh before serving the new brand', async () => {
+    currentBootstrap = bootstrap('org-1', 'user-1', [brand(), brand('two')]);
+    const old = await service.loadWorkspace({});
+    mocks.store.set('extension_workspace:user-1:org-1', 'two');
+    mocks.refresh.mockRejectedValueOnce(new Error('HTTP 503'));
+    await expect(
+      service.loadWorkspace({
+        forceRefresh: true,
+        isStoredSelectionPreferred: true,
+      }),
+    ).rejects.toThrow('503');
+    expect(() => service.assertWorkspace(old)).toThrow('workspace changed');
+    expect((await service.requireWorkspace()).brandId).toBe('two');
+    expect(mocks.store.has('extension_workspace_changed')).toBe(false);
+  });
+
   it('blocks unconfirmed activation rather than restoring old ready data', async () => {
     await service.loadWorkspace({});
     await expect(service.activateWorkspace('org-2')).rejects.toThrow(
       'not confirmed',
     );
     expect(service.getWorkspaceState().status).toBe('blocked');
+    expect(mocks.store.has('extension_workspace_changed')).toBe(false);
   });
   it('pins API keys and rejects activation without contacting the activation endpoint', async () => {
     mocks.identity.mockResolvedValue(identity('org-1', 'user-1', true));

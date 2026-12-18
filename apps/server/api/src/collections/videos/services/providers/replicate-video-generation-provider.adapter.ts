@@ -1,5 +1,5 @@
 import type {
-  DispatchVideoGenerationParams,
+  ReplicateVideoGenerationParams,
   VideoGenerationProviderAdapter,
   VideoGenerationProviderResult,
 } from '@api/collections/videos/services/video-generation.types';
@@ -34,7 +34,7 @@ export class ReplicateVideoGenerationProviderAdapter
    * prematurely cancels long-running video models such as HappyWan.
    */
   async generate(
-    params: DispatchVideoGenerationParams,
+    params: ReplicateVideoGenerationParams,
   ): Promise<VideoGenerationProviderResult> {
     this.assertHailuoFirstFrame(params);
     const externalId = await this.replicateService.generateTextToVideo(
@@ -42,6 +42,7 @@ export class ReplicateVideoGenerationProviderAdapter
       params.promptParams,
       params.apiKeyOverride,
       params.onProviderSubmissionStarted,
+      ...(params.isCompletionAwaitedByCaller ? [false] : []),
     );
     return {
       completion: 'polling',
@@ -50,7 +51,7 @@ export class ReplicateVideoGenerationProviderAdapter
     };
   }
 
-  private assertHailuoFirstFrame(params: DispatchVideoGenerationParams): void {
+  private assertHailuoFirstFrame(params: ReplicateVideoGenerationParams): void {
     if (
       !this.isHailuo23Fast(params.model) &&
       !this.isHailuo23Fast(params.modelEndpoint ?? '')

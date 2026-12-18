@@ -1,4 +1,5 @@
 import { waitRealTime } from '@e2e/utils/real-time';
+import { createPublishingApprovalsRoute } from '@genfeedai/contracts/constants';
 import type { Page, Route, TestInfo } from '@playwright/test';
 import { createPlaywrightApiRoutePattern } from '../../config/environment';
 import {
@@ -7,6 +8,7 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { DashboardPage } from '../../pages/dashboard.page';
+import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 /** Workspace attention, activity, error isolation and cached reads. API calls are mocked. */
@@ -23,12 +25,22 @@ async function expectSeededAttention(
   await expect(dashboardPage.attentionSection).toContainText(
     'Thumbnail direction generated',
   );
+  // Workspace opens the decision page; it has no one-click approval.
+  await expect(
+    dashboardPage.attentionSection.getByRole('link', {
+      name: 'Ready to review',
+      exact: true,
+    }),
+  ).toHaveAttribute(
+    'href',
+    brandPath(createPublishingApprovalsRoute({ item: 'recent-output-2' })),
+  );
   await expect(
     dashboardPage.attentionSection.getByRole('button', {
       name: 'Approve',
       exact: true,
     }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(dashboardPage.attentionSection).not.toContainText(
     'Launch caption approved',
   );

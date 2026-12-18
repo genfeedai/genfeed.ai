@@ -29,6 +29,7 @@ import {
   quoteModelBillablePricing,
   REVIEWED_RATE_SHEET_ENTRIES,
   type ReviewedRateSheetEntry,
+  resolveAgentChatMarginMultiplier,
   selectorNumber,
   UNPRICED_MODELS,
 } from '@genfeedai/pricing';
@@ -477,6 +478,7 @@ export function projectAdminModelPricing(
     outputCostPerMillionTokens: model.outputCostPerMillionTokens,
     effectiveUnitCredits:
       unitQuote.status === 'priced' ? unitQuote.snapshot.credits : null,
+    marginMultiplier: margin,
     effectiveSampleCredits:
       sampleQuote.status === 'priced' ? sampleQuote.snapshot.credits : null,
     sampleDuration: model.defaultDuration,
@@ -519,9 +521,20 @@ function isSyncProvider(provider: string): boolean {
   return Object.hasOwn(PROVIDER_PRICE_SYNC_TASKS, provider);
 }
 
+const marginSelect = {
+  marginMultiplierGeneration: true,
+  marginMultiplierAgentChat: true,
+} as const;
+
 function configuredMargin(
-  setting: { marginMultiplierGeneration: number | null } | null,
+  setting: {
+    marginMultiplierGeneration: number | null;
+    marginMultiplierAgentChat: number | null;
+  } | null,
+  model?: Pick<PricingModel, 'category' | 'provider'>,
 ): number | null {
+  if (model?.category === 'text' && model.provider === 'openrouter')
+    return resolveAgentChatMarginMultiplier(setting?.marginMultiplierAgentChat);
   const value = setting?.marginMultiplierGeneration;
   return typeof value === 'number' && Number.isFinite(value) && value > 0
     ? value
@@ -549,7 +562,7 @@ export class AdminModelPricingService {
           ),
           transaction.platformSetting.findFirst({
             where: { key: 'platform', isDeleted: false },
-            select: { marginMultiplierGeneration: true },
+            select: marginSelect,
           }),
         ]);
         const margin = configuredMargin(setting);
@@ -563,7 +576,7 @@ export class AdminModelPricingService {
             projectAdminModelPricing(
               model,
               model.providerContracts,
-              margin,
+              configuredMargin(setting, model),
               retrievedAt,
             ),
           ),
@@ -657,14 +670,14 @@ export class AdminModelPricingService {
         }),
         transaction.platformSetting.findFirst({
           where: { key: 'platform', isDeleted: false },
-          select: { marginMultiplierGeneration: true },
+          select: marginSelect,
         }),
       ]);
       if (!model) throw new NotFoundException('Model', modelId);
       // The operator approves the exact rates they saw, never a newer refresh.
       if (model.pendingProviderContractVersion !== expectedPendingVersion)
         throw new ConflictException(RATES_CHANGED);
-      const margin = configuredMargin(setting);
+      const margin = configuredMargin(setting, model);
       const before = projectAdminModelPricing(
         model,
         model.providerContracts,

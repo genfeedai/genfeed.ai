@@ -106,6 +106,32 @@ describe('DiscoveryNews', () => {
     expect(mocks.draft).not.toHaveBeenCalled();
   });
 
+  it('renders the publisher thumbnail in the shared masonry grid and drops a broken image', async () => {
+    const imageUrl = 'https://news.test/beans.jpg';
+    mocks.getRadar.mockResolvedValue(
+      radar({ items: [{ ...STORY, imageUrl }] }),
+    );
+    renderNews();
+    const link = await screen.findByRole('link', { name: STORY.title });
+    expect(link.closest('[data-masonry-layout="ordered"]')).toBeInTheDocument();
+    const image = within(link).getByRole('presentation');
+    expect(image).toHaveAttribute('src', imageUrl);
+    fireEvent.error(image);
+    expect(image).not.toBeInTheDocument();
+    expect(link).toHaveAttribute('href', STORY.url);
+    expect(screen.getByRole('button', { name: 'Draft post' })).toBeEnabled();
+  });
+
+  it('leaves unsafe image URLs out of a readable story', async () => {
+    mocks.getRadar.mockResolvedValue(
+      radar({ items: [{ ...STORY, imageUrl: 'javascript:alert(1)' }] }),
+    );
+    renderNews();
+    const story = await screen.findByRole('article');
+    expect(story.querySelector('img')).toBeNull();
+    expect(story).toHaveTextContent(STORY.title);
+  });
+
   it('shows an unsafe story link as plain text', async () => {
     mocks.getRadar.mockResolvedValue(
       radar({ items: [{ ...STORY, url: 'javascript:alert(1)' }] }),
