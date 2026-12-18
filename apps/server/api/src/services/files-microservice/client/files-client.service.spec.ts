@@ -1793,6 +1793,19 @@ describe('FilesClientService retries and timeouts', () => {
     );
   });
 
+  it('gives a media probe time to download the whole asset', async () => {
+    const { post, service } = createHarness();
+    post.mockReturnValue(of({ data: { format: {}, streams: [] } }));
+
+    await service.probeMediaFromUrl('https://cdn.test/clip.mp4', 'video');
+
+    expect(post).toHaveBeenCalledWith(
+      `${BASE}/v1/files/metadata`,
+      { url: 'https://cdn.test/clip.mp4' },
+      expect.objectContaining({ timeout: FILES_REQUEST_TIMEOUT_MS.PROCESSING }),
+    );
+  });
+
   it('gives a download the download timeout', async () => {
     const { get, service } = createHarness();
     get.mockReturnValue(of({ data: Readable.from([]) }));
