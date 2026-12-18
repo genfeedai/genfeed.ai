@@ -70,13 +70,13 @@ export const BRAND_RASTER_SPECS: Record<BrandRasterId, BrandRasterSpec> = {
     background: TRANSPARENT,
     canvas: 1024,
     fill: '#ffffff',
-    markSize: 640,
+    markSize: 560,
   },
   mobileAppIcon: {
     background: OPAQUE_BLACK,
     canvas: 1024,
     fill: '#ffffff',
-    markSize: 768,
+    markSize: 624,
   },
   mobileFavicon: {
     background: TRANSPARENT,
@@ -94,13 +94,13 @@ export const BRAND_RASTER_SPECS: Record<BrandRasterId, BrandRasterSpec> = {
     background: TRANSPARENT,
     canvas: 512,
     fill: '#ffffff',
-    markSize: 400,
+    markSize: 320,
   },
   mobileSplashLight: {
     background: TRANSPARENT,
     canvas: 512,
     fill: '#000000',
-    markSize: 400,
+    markSize: 320,
   },
   pwaMaskable192: {
     background: OPAQUE_BLACK,

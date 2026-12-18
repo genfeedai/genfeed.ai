@@ -1,6 +1,12 @@
 # Genfeed Mobile (`@genfeedai/mobile`)
 
-The Expo app opens Agent after sign-in. Library shows generated assets and Calendar groups upcoming and recent posts by day. Apps contains Create, Review, Analytics, links to web tools, appearance and sign-out. Web links open in the device browser.
+Guests can draft prompts and use bundled presets. On iPhone the native DeviceCheck module requests a trial image from the public API. The preview and prompt stay in memory across login and are cleared at sign-out. No paid request is replayed. Returning accounts open Agent or resume their guest prompt in Create. New accounts can scan a public brand website, generate first drafts using credits, or skip setup. Apps contains Create, Review, Analytics, appearance and sign-out.
+
+## iPhone image trial
+
+The API requires its existing fal credentials and a read-only server secret mounted at `/run/secrets/genfeed-devicecheck.json` with `teamId`, `keyId` and the DeviceCheck signing key in PEM format as `privateKey`. Keep the key out of the app, source control and logs. Before enabling the trial, confirm that DeviceCheck bit 0 is reserved for this promotion across the Apple developer team. The API preserves bit 1. This uses Apple's production DeviceCheck service for TestFlight. The simulator cannot redeem a trial.
+
+The launch limits are five requests per IP per hour and 100 requests per day globally. A nonblocking Redis lock serializes the Apple check, single-image render and redemption across replicas because Apple tokens rotate. Busy or unconfigured servers decline the request. A failed render does not mark the device. A dropped connection after Apple accepts the update can consume the trial without delivering the preview.
 
 Google sign-in uses the hosted login and a PKCE exchange. Better Auth session cookies are stored with Expo Secure Store. On a physical device the app requests notification permission and attempts to register the Expo push token.
 
