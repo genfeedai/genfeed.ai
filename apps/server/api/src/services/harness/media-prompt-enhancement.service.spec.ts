@@ -938,6 +938,38 @@ describe('MediaPromptEnhancementService', () => {
     expect(voiceReceipt.structuredPrompt?.assetType).toBe('voice');
   });
 
+  it('applies the same visual rules to Studio and MCP image requests', async () => {
+    const { service, harness } = setup();
+    harness.resolveBrief.mockResolvedValue({
+      appliedPacks: [],
+      systemDirectives: ['Prompt guidelines: Prefer active verbs. Be concise.'],
+      styleDirectives: [],
+      visualDirections: ['Write the mark into the scene.'],
+      palette: [{ hex: '#ff0000', usage: 'Primary' }],
+      guardrails: [],
+      sources: [],
+      metadata: { contentType: 'image' },
+    });
+
+    const studio = await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+      service.enhance(input),
+    );
+    const mcp = await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+      service.enhance({ ...input, isApiKey: true, apiKeyId: 'key' }),
+    );
+
+    expect(studio.enhancedPrompt).toContain(
+      'Brand palette: red. Brand look: Write the mark into the scene.',
+    );
+    expect(studio.enhancerBrief).toContain(
+      'Look:\n- Write the mark into the scene.',
+    );
+    expect(studio.enhancedPrompt).not.toContain('Prefer active verbs');
+    expect(studio.enhancerBrief).not.toContain('Prefer active verbs');
+    expect(mcp.enhancedPrompt).toBe(studio.enhancedPrompt);
+    expect(mcp.enhancerBrief).toBe(studio.enhancerBrief);
+  });
+
   it('keeps voice and copy rules out of the brief sent to the enhancer', async () => {
     const { service, harness, promptEnhancement } = setup();
     harness.resolveBrief.mockResolvedValue({
