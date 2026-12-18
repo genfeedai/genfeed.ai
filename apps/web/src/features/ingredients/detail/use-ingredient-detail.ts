@@ -1,11 +1,11 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { usePostModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
-import { IngredientCategory } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createAdminIngredientRoute,
 } from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
+import { isVideoIngredient } from '@genfeedai/helpers/media/ingredient-type.helper';
 import { createCacheKey } from '@helpers/data/cache/cache.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -252,7 +252,7 @@ export function useIngredientDetail({ type, id }: IngredientDetailProps) {
   };
 
   const handleTrimConfirm = async (startTime: number, endTime: number) => {
-    if (!ingredient || ingredient.category !== IngredientCategory.VIDEO) {
+    if (!ingredient || !isVideoIngredient(ingredient)) {
       return notificationsService.error('Can only trim videos');
     }
 

@@ -41,6 +41,7 @@ function toAvatarVideoGenerationParams(
 ): AvatarVideoGenerationParams {
   return {
     aspectRatio: dto.aspectRatio,
+    fit: dto.fit,
     audioUrl: dto.audioUrl,
     autoSelectModel: dto.autoSelectModel,
     avatarId: dto.avatarId,

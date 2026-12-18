@@ -5,6 +5,7 @@ import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen
 import {
   buildAvatar6Fields,
   buildHeyGenAvatarEngineFields,
+  type HeyGenAvatarFit,
 } from '@api/services/integrations/heygen/helpers/heygen-avatar-engine';
 import {
   catalogPageSchema,
@@ -222,6 +223,7 @@ export class HeyGenService {
     engine: HeyGenAvatarEngine = 'avatar_iv',
     resolution?: HeyGenAvatar6Resolution,
     motion?: HeyGenAvatarMotion,
+    fit?: HeyGenAvatarFit,
   ): Promise<string> {
     const speech =
       typeof voiceInput === 'string' ? { audioUrl: voiceInput } : voiceInput;
@@ -249,6 +251,7 @@ export class HeyGenService {
         ? { audio_url: speech.audioUrl }
         : { script: speech.inputText, voice_id: speech.voiceId }),
       aspect_ratio: aspectRatio,
+      fit: fit ?? 'cover',
       resolution: aspectRatio === '1:1' ? '1080p' : '720p',
       // An engine that fixes the resolution (Avatar 6) overrides the default.
       ...engineFields,
@@ -268,6 +271,7 @@ export class HeyGenService {
     engine: HeyGenAvatarEngine = 'avatar_iv',
     resolution: HeyGenAvatar6Resolution = '1080p',
     motion?: HeyGenAvatarMotion,
+    fit?: HeyGenAvatarFit,
   ): Promise<string> {
     const speech =
       typeof voiceInput === 'string' ? { audioUrl: voiceInput } : voiceInput;
@@ -289,6 +293,7 @@ export class HeyGenService {
         ? { audio_url: audioUrl }
         : { script: speech.inputText, voice_id: speech.voiceId }),
       aspect_ratio: aspectRatio,
+      fit: fit ?? 'cover',
       ...(isHeyGenAvatar6Engine(engine)
         ? buildAvatar6Fields(engine, resolution, motion)
         : {

@@ -1,7 +1,7 @@
 'use client';
 
-import { IngredientCategory } from '@genfeedai/contracts';
 import type { ICredential, IIngredient } from '@genfeedai/contracts/interfaces';
+import { isVideoIngredient } from '@genfeedai/helpers/media/ingredient-type.helper';
 import { EnvironmentService } from '@services/core/environment.service';
 import { LazyModalTrim } from '@/components/lazy/modal/LazyModal';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
@@ -74,7 +74,7 @@ export default function IngredientDetailBody({
   return (
     <>
       <div className="grid h-full grid-cols-1 items-start gap-6 p-6 xl:grid-cols-2">
-        {ingredient.category === IngredientCategory.VIDEO ? (
+        {isVideoIngredient(ingredient) ? (
           <IngredientDetailVideo
             video={ingredient}
             childIngredients={childIngredients}
@@ -144,7 +144,7 @@ export default function IngredientDetailBody({
         )}
       </div>
 
-      {isTrimModalOpen && ingredient.category === IngredientCategory.VIDEO && (
+      {isTrimModalOpen && isVideoIngredient(ingredient) && (
         <LazyModalTrim
           videoUrl={`${EnvironmentService.ingredientsEndpoint}/ingredients/${ingredient.id}`}
           videoId={ingredient.id}

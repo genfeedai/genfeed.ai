@@ -19,7 +19,7 @@ export interface McpApprovalResource {
   result?: Record<string, unknown> | null;
   resolvedAt?: string | null;
   createdAt?: string;
-  generationQuote?: AgentGenerationQuote;
+  generationQuote?: AgentGenerationQuote & { pricingSummary?: string };
   /** Slug of the approval's organization, for its web link. */
   organizationSlug?: string | null;
   /** Slug of the brand the call named; null for an organization-level call. */

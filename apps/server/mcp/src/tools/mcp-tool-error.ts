@@ -296,26 +296,15 @@ export function mcpJsonRpcError(
 function approvalCostNote(estimate?: McpApprovalCostEstimate): string {
   if (!estimate) return '';
   if (estimate.estimatedCredits !== null) {
-    return ` Estimated cost: ${estimate.estimatedCredits} credits.`;
+    return ` Estimated cost: ${estimate.estimatedCredits} credits.${estimate.pricingSummary ? ` ${estimate.pricingSummary}` : ''}`;
   }
   return estimate.pricingSummary ? ` ${estimate.pricingSummary}` : '';
 }
 
-/**
- * Cost line for a pending `generate` approval: the frozen quote for image and
- * video, the per-second price for an avatar render (billed by rendered length,
- * so it has no per-request quote).
- */
 export function generateApprovalCostEstimate(
   approval: McpApprovalResource,
   args: Record<string, unknown>,
 ): McpApprovalCostEstimate {
-  if (args.type === 'avatar') {
-    return {
-      estimatedCredits: null,
-      pricingSummary: describeAvatarVideoPricing(),
-    };
-  }
   const quote = approval.generationQuote;
   const estimatedCredits =
     quote?.isAvailable === true &&
@@ -326,6 +315,11 @@ export function generateApprovalCostEstimate(
     quote.modelKey.trim()
       ? quote.credits
       : null;
+  if (args.type === 'avatar')
+    return {
+      estimatedCredits,
+      pricingSummary: quote?.pricingSummary ?? describeAvatarVideoPricing(),
+    };
   return {
     estimatedCredits,
     pricingSummary:
@@ -480,7 +474,10 @@ export function approvalPendingToolResult(
     ...(estimate?.estimatedCredits !== null &&
     estimate?.estimatedCredits !== undefined
       ? { estimatedCredits: estimate.estimatedCredits }
-      : { pricingSummary: estimate?.pricingSummary }),
+      : {}),
+    ...(estimate?.pricingSummary
+      ? { pricingSummary: estimate.pricingSummary }
+      : {}),
     message: batch
       ? batchPendingMessage(batch)
       : `This action requires approval before it runs. ` +

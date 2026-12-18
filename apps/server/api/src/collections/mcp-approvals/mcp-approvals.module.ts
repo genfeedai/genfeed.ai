@@ -1,3 +1,4 @@
+import { VideoGenerationModule } from '@api/collections/videos/video-generation.module';
 /**
  * MCP Approvals Module
  * Deferred human-approval queue for mutating MCP tool calls.
@@ -37,6 +38,7 @@ import { Module } from '@nestjs/common';
     BrandAccessModule,
     RouterModule,
     ByokModule,
+    VideoGenerationModule,
   ],
   providers: [
     McpApprovalCardSessionsService,

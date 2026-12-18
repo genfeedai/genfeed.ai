@@ -225,6 +225,10 @@ describe('HeyGen v3 contracts', () => {
         { inputText: 'Hello', voiceId: 'voice' },
         'platform-key',
         '16:9',
+        undefined,
+        undefined,
+        undefined,
+        'contain',
       ),
     ).resolves.toBe('vid_abc');
     expect(http.post).toHaveBeenCalledWith(
@@ -235,6 +239,7 @@ describe('HeyGen v3 contracts', () => {
         script: 'Hello',
         voice_id: 'voice',
         aspect_ratio: '16:9',
+        fit: 'contain',
         resolution: '720p',
         callback_id: 'meta',
       },
@@ -264,6 +269,7 @@ describe('HeyGen v3 contracts', () => {
       engine: { type: 'heygen-avatar-6-turbo' },
       resolution: '1080p',
       aspect_ratio: '16:9',
+      fit: 'cover',
       audio_url: 'https://cdn/audio.mp3',
     });
   });
@@ -282,6 +288,10 @@ describe('HeyGen v3 contracts', () => {
         undefined,
         'pinned-key',
         '1:1',
+        undefined,
+        undefined,
+        undefined,
+        'contain',
       ),
     ).resolves.toBe('vid_abc');
     expect(http.post).toHaveBeenCalledWith(
@@ -292,6 +302,7 @@ describe('HeyGen v3 contracts', () => {
         engine: { type: 'avatar_iv' },
         audio_url: 'https://cdn/audio.mp3',
         aspect_ratio: '1:1',
+        fit: 'contain',
         resolution: '1080p',
         callback_id: 'meta',
       },
@@ -314,6 +325,7 @@ describe('HeyGen v3 contracts', () => {
       script: 'Hello',
       voice_id: 'voice',
       aspect_ratio: '9:16',
+      fit: 'cover',
       resolution: '720p',
       callback_id: 'meta',
     });
@@ -755,6 +767,23 @@ describe('HeyGen v3 contracts', () => {
     supportedEngines: string[] = ['avatar_iv', 'avatar_v'],
   ) => ({ avatarType, lookId: 'look', supportedEngines });
 
+  it('fills a portrait canvas with a Turbo twin by default', async () => {
+    await service.generateNativeAvatarVideo(
+      'meta',
+      nativeLook('digital_twin', ['heygen-avatar-6-turbo']),
+      { inputText: 'Hello', voiceId: 'voice' },
+      'tenant-key',
+      '9:16',
+      'heygen-avatar-6-turbo',
+    );
+    expect(http.post.mock.calls[0][1]).toMatchObject({
+      type: 'avatar',
+      aspect_ratio: '9:16',
+      fit: 'cover',
+      engine: { type: 'heygen-avatar-6-turbo' },
+    });
+  });
+
   it('renders a native look with audio without converting its preview to an image', async () => {
     await service.generateNativeAvatarVideo(
       'meta',
@@ -767,6 +796,7 @@ describe('HeyGen v3 contracts', () => {
       avatar_id: 'look',
       audio_url: 'https://cdn/narration.mp3',
       aspect_ratio: '9:16',
+      fit: 'cover',
       resolution: '720p',
       callback_id: 'meta',
     });
@@ -806,6 +836,7 @@ describe('HeyGen v3 contracts', () => {
         voice_id: 'voice',
         engine: { type: engine },
         aspect_ratio: '16:9',
+        fit: 'cover',
         resolution: '1080p',
         callback_id: 'meta',
       });

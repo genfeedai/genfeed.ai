@@ -46,7 +46,9 @@ const STYLES: readonly AvatarFinishStyle[] = [
   'original',
   'clean',
   'hook',
+  'split',
   'punch',
+  'showcase',
 ];
 const MAX_HOOK_LENGTH = 80;
 
@@ -72,7 +74,7 @@ export default function EditorFinishVideo({ avatarId }: { avatarId: string }) {
   const { href } = useOrgUrl();
   const router = useRouter();
   const { selectedBrand } = useBrand();
-  const { hasLoadFailed, retrySpeech, speech, video, words } =
+  const { hasLoadFailed, retrySpeech, speech, shots, video, words } =
     useAvatarFinish(avatarId);
   const getEditorService = useAuthedService((token: string) =>
     EditorProjectsService.getInstance(token),
@@ -88,7 +90,18 @@ export default function EditorFinishVideo({ avatarId }: { avatarId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const hasWords = speech === 'ready';
-  const style = hasWords ? chosenStyle : 'original';
+  const [offset, setOffset] = useState(0);
+  const selectedShots = useMemo(
+    () => [...shots.slice(offset), ...shots.slice(0, offset)].slice(0, 3),
+    [shots, offset],
+  );
+  const needsShots = (option: AvatarFinishStyle) =>
+    option === 'split' || option === 'showcase';
+  const style = !hasWords
+    ? 'original'
+    : needsShots(chosenStyle) && !shots.length
+      ? 'clean'
+      : chosenStyle;
   const hooks = useMemo(() => buildAvatarHookOptions(words), [words]);
   const hook = editedHook ?? hooks[0] ?? '';
 
@@ -98,6 +111,7 @@ export default function EditorFinishVideo({ avatarId }: { avatarId: string }) {
       buildAvatarFinishProject({
         brand: selectedBrand,
         hook,
+        shots: selectedShots,
         style: option,
         video,
         words,
@@ -107,8 +121,10 @@ export default function EditorFinishVideo({ avatarId }: { avatarId: string }) {
       hook: build('hook'),
       original: build('original'),
       punch: build('punch'),
+      split: build('split'),
+      showcase: build('showcase'),
     };
-  }, [hook, selectedBrand, video, words]);
+  }, [hook, selectedBrand, selectedShots, video, words]);
   const project = projects?.[style];
 
   async function run(action: 'export' | 'open') {
@@ -119,7 +135,9 @@ export default function EditorFinishVideo({ avatarId }: { avatarId: string }) {
     try {
       const service = await getEditorService();
       // Exporting and then opening the same version is one project, not two.
-      const content = style === 'hook' ? `${style}:${hook}` : style;
+      const content = JSON.stringify(project, (key, value) =>
+        key === 'ingredientUrl' ? undefined : value,
+      );
       if (savedRef.current?.content !== content) {
         const { id } = await service.create({
           name: t('projectName'),
@@ -221,19 +239,23 @@ export default function EditorFinishVideo({ avatarId }: { avatarId: string }) {
 
         <OptionTileGroup<AvatarFinishStyle>
           ariaLabel={t('styles')}
-          columns={2}
+          columns={3}
           onValueChange={setChosenStyle}
           value={style}
         >
           {STYLES.map((option) => {
-            const isUnavailable = option !== 'original' && !hasWords;
+            const missingShots = needsShots(option) && !shots.length;
+            const isUnavailable =
+              option !== 'original' && (!hasWords || missingShots);
             const still = isUnavailable ? undefined : projects?.[option];
             return (
               <OptionTile
                 description={
-                  isUnavailable
-                    ? t(speech === 'loading' ? 'loadingWords' : 'noWords')
-                    : t(`styleOptions.${option}.description`)
+                  missingShots && hasWords
+                    ? t('noShots')
+                    : isUnavailable
+                      ? t(speech === 'loading' ? 'loadingWords' : 'noWords')
+                      : t(`styleOptions.${option}.description`)
                 }
                 isBusy={isUnavailable && speech === 'loading'}
                 isUnavailable={isUnavailable}
@@ -264,6 +286,28 @@ export default function EditorFinishVideo({ avatarId }: { avatarId: string }) {
           })}
         </OptionTileGroup>
 
+        {needsShots(style) ? (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm">
+              {t('shots', {
+                count: new Set(
+                  project?.tracks
+                    .find((track) => track.id === 'b-roll')
+                    ?.clips.map((clip) => clip.ingredientId),
+                ).size,
+              })}
+            </span>
+            {shots.length > 1 ? (
+              <Button
+                label={t('swap')}
+                onClick={() => setOffset((offset + 1) % shots.length)}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+                withWrapper={false}
+              />
+            ) : null}
+          </div>
+        ) : null}
         {style === 'hook' ? (
           <div className="flex flex-col items-start gap-2">
             <Field

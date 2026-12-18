@@ -46,11 +46,17 @@ export class AvatarVideoReferenceService {
   }
 
   async resolvePhotoUrl(
-    _params: AvatarVideoGenerationParams,
+    params: AvatarVideoGenerationParams,
     context: AvatarVideoGenerationContext,
     resolvedPhotoIngredientId?: string,
     resolvedPhotoUrl?: string,
   ): Promise<string> {
+    if (params.photoIngredientId && resolvedPhotoUrl) {
+      throw new HttpException(
+        'Choose only one portrait source.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
     if (
       resolvedPhotoUrl &&
       !(
@@ -68,11 +74,33 @@ export class AvatarVideoReferenceService {
           context.organizationId,
         );
 
-      if (!avatarIngredient) {
+      // Only a per-render selection can opt into ordinary Library images.
+      // Saved defaults still require an admitted avatar.
+      const photo =
+        avatarIngredient ??
+        (context.brandId &&
+        params.photoIngredientId === resolvedPhotoIngredientId
+          ? await this.ingredientsService.findOne({
+              id: resolvedPhotoIngredientId,
+              organizationId: context.organizationId,
+              brandId: context.brandId,
+              category: IngredientCategory.IMAGE,
+              isDeleted: false,
+            })
+          : null);
+      if (
+        !photo ||
+        (!avatarIngredient &&
+          ![
+            IngredientStatus.UPLOADED,
+            IngredientStatus.GENERATED,
+            IngredientStatus.VALIDATED,
+          ].includes(photo.status as IngredientStatus))
+      ) {
         throw new HttpException(
           {
             detail:
-              'Configured default avatar must reference an avatar image ingredient in this organization',
+              'Choose an available avatar or a completed Library image for this brand.',
             title: 'Validation failed',
           },
           HttpStatus.BAD_REQUEST,
@@ -82,21 +110,24 @@ export class AvatarVideoReferenceService {
       const avatarUrl = this.configService.isAuthorizedMediaDeliveryEnabled
         ? (
             await this.mediaIssuer.issueServerPublish(context.organizationId, [
-              avatarIngredient.id,
+              photo.id,
             ])
-          ).get(avatarIngredient.id)
-        : readIngredientMediaUrl(avatarIngredient);
+          ).get(photo.id)
+        : readIngredientMediaUrl(photo);
       if (avatarUrl) {
         return avatarUrl;
       }
 
-      if (this.configService.isAuthorizedMediaDeliveryEnabled) {
+      if (
+        !avatarIngredient ||
+        this.configService.isAuthorizedMediaDeliveryEnabled
+      ) {
         throw new HttpException(
           'Avatar media is unavailable',
           HttpStatus.BAD_REQUEST,
         );
       }
-      return `${this.configService.ingredientsEndpoint}/avatars/${avatarIngredient.id}`;
+      return `${this.configService.ingredientsEndpoint}/avatars/${photo.id}`;
     }
 
     throw new HttpException(

@@ -43,8 +43,7 @@ import {
 } from '@api/collections/brands/utils/brand-bootstrap-credentials.util';
 import {
   isMergeableRecord,
-  MERGEABLE_AGENT_CONFIG_KEYS,
-  mergeDefinedKeys,
+  mergeBrandAgentConfig,
   omitUndefinedFields,
 } from '@api/collections/brands/utils/brand-config-merge.util';
 import type { CuratedBrandPatch } from '@api/collections/brands/utils/brand-curation-fields.util';
@@ -99,6 +98,7 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
+import { applyAvatarSceneChange } from '../utils/avatar-scene.util';
 
 export type {
   BrandRelocationActingUser,
@@ -674,7 +674,20 @@ export class BrandsService extends BaseService<
 
     const storedConfig = (existing as Record<string, unknown>).agentConfig;
     const currentConfig = isMergeableRecord(storedConfig) ? storedConfig : {};
-    const updatedConfig = { ...currentConfig };
+    delete normalizedConfig.avatarSceneChange;
+    const updatedConfig = mergeBrandAgentConfig(
+      currentConfig,
+      normalizedConfig,
+    );
+    if (agentConfig.avatarSceneChange) {
+      updatedConfig.avatarScenes = await applyAvatarSceneChange(
+        this.prisma,
+        orgId,
+        brandId,
+        currentConfig.avatarScenes,
+        agentConfig.avatarSceneChange,
+      );
+    }
     const incomingSchedule = isMergeableRecord(agentConfig.schedule)
       ? agentConfig.schedule
       : null;
@@ -684,24 +697,6 @@ export class BrandsService extends BaseService<
           (key) => incomingSchedule[key] !== undefined,
         ),
     );
-
-    for (const [key, value] of Object.entries(normalizedConfig)) {
-      if (value === undefined) {
-        continue;
-      }
-
-      const current = updatedConfig[key];
-
-      if (MERGEABLE_AGENT_CONFIG_KEYS.has(key) && isMergeableRecord(value)) {
-        updatedConfig[key] = mergeDefinedKeys(
-          isMergeableRecord(current) ? current : {},
-          value,
-        );
-        continue;
-      }
-
-      updatedConfig[key] = value;
-    }
 
     assertValidMergedAgentSchedule(updatedConfig, hasScheduleUpdate);
 

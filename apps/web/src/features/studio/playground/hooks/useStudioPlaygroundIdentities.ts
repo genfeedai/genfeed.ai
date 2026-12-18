@@ -39,6 +39,7 @@ export interface StudioIdentityOption {
   /** Provider-stated gender; voices of the other gender are hidden for an avatar. */
   gender?: HeyGenGender | null;
   preview?: string;
+  ingredientId?: string;
   avatarRef?: HeyGenAvatarRef;
   voiceRef?: DefaultVoiceRef;
   disabled?: boolean;
@@ -143,6 +144,7 @@ export function useStudioPlaygroundIdentities({
       ...avatars
         .map((avatar) => ({
           ...toIdentityLabel(getIngredientDisplayLabel(avatar), 'Photo'),
+          ingredientId: avatar.id,
           value: resolveStudioAssetUrl(avatar) ?? '',
           preview: resolveStudioAssetUrl(avatar),
         }))

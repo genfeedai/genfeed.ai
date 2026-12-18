@@ -63,6 +63,7 @@ describe('resolveStudioGalleryCategories', () => {
       IngredientCategory.IMAGE,
       IngredientCategory.VIDEO,
       IngredientCategory.MUSIC,
+      IngredientCategory.AVATAR,
       IngredientCategory.VOICE,
       IngredientCategory.GIF,
     ]);
@@ -82,7 +83,7 @@ describe('resolveStudioGalleryCategories', () => {
       IngredientCategory.VOICE,
     ]);
     expect(resolveStudioGalleryCategories('avatar')).toEqual([
-      IngredientCategory.VIDEO,
+      IngredientCategory.AVATAR,
     ]);
   });
 });

@@ -31,7 +31,7 @@ describe('buildIdentityAvatarVideoBody', () => {
     expect(
       buildIdentityAvatarVideoBody(
         'hi',
-        { aspectRatio: '4:5' },
+        {},
         { generationSettings: { aspectRatio: '16:9' } as never },
       ).aspectRatio,
     ).toBe('16:9');

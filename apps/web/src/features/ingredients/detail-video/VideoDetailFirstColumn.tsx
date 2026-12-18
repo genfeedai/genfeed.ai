@@ -10,6 +10,7 @@ import {
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IIngredient, IVideo } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { isAvatarVideoIngredient } from '@genfeedai/helpers/media/ingredient-type.helper';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import ExpiredVideoNotice from '@ui/masonry/shared/ExpiredVideoNotice';
@@ -99,6 +100,7 @@ export default function VideoDetailFirstColumn({
   const { href } = useOrgUrl();
   const isEditorAvailable = useIsAppAvailable('editor');
   const isClipperAvailable = useIsAppAvailable('clipper');
+  const isAvatar = isAvatarVideoIngredient(currentVideo);
   const translate = useTranslations('pages.library.videoDetail');
 
   return (
@@ -215,12 +217,12 @@ export default function VideoDetailFirstColumn({
           {isEditorAvailable ? (
             <Link
               href={href(
-                `${APP_ROUTES.STUDIO.EDITOR}?video=${currentVideo.id}`,
+                `${APP_ROUTES.STUDIO.EDITOR}?${isAvatar ? 'avatar' : 'video'}=${currentVideo.id}`,
               )}
               className="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary/10 text-primary hover:bg-primary/20 transition-colors text-sm font-medium"
             >
               <Film className="size-4" />
-              {translate('editInStudio')}
+              {translate(isAvatar ? 'finishVideo' : 'editInStudio')}
             </Link>
           ) : null}
           {isClipperAvailable ? (

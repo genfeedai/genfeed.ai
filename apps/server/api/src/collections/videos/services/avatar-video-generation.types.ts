@@ -3,6 +3,7 @@ import type { GenerationBillingRequest } from '@api/collections/credits/services
 import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { VoiceDocument } from '@api/collections/voices/schemas/voice.schema';
 import type { SpeechWordTiming } from '@api/services/integrations/elevenlabs/elevenlabs-word-timings.util';
+import type { HeyGenAvatarFit } from '@api/services/integrations/heygen/helpers/heygen-avatar-engine';
 import type {
   HeyGenAvatarCandidate,
   ResolvedHeyGenConnection,
@@ -54,6 +55,7 @@ export interface AvatarVideoGenerationParams {
   audioIngredientId?: string;
   voiceProvider?: string;
   aspectRatio?: AvatarVideoAspectRatio;
+  fit?: HeyGenAvatarFit;
   /** Avatar 6 output resolution; omitted renders at HeyGen's 1080p default. */
   resolution?: HeyGenAvatar6Resolution;
   /** Avatar 6 motion direction; routes to an Avatar 6 engine when set. */

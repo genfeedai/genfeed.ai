@@ -245,14 +245,17 @@ export function useStudioComposerPricing({
   // Admission refuses these outright, so Generate waits instead of failing after submit.
   // ERROR, loading, Auto and Crun never block.
   const isEstimateBlocking =
-    estimate.status === 'unavailable' &&
-    selectedModel?.provider !== 'crun' &&
-    (estimate.unavailableReason ===
-      AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED ||
-      estimate.unavailableReason ===
-        AgentGenerationQuoteUnavailableReason.MODEL_UNAVAILABLE ||
-      estimate.unavailableReason ===
-        AgentGenerationQuoteUnavailableReason.MISSING_SETTING);
+    (type === 'avatar' &&
+      Boolean(settings.avatarSceneUrl) &&
+      (estimate.status !== 'estimated' || estimate.credits === null)) ||
+    (estimate.status === 'unavailable' &&
+      selectedModel?.provider !== 'crun' &&
+      (estimate.unavailableReason ===
+        AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED ||
+        estimate.unavailableReason ===
+          AgentGenerationQuoteUnavailableReason.MODEL_UNAVAILABLE ||
+        estimate.unavailableReason ===
+          AgentGenerationQuoteUnavailableReason.MISSING_SETTING));
   // How Generate is priced before it submits: the server quote for a model
   // Studio can price, the quote a Crun or avatar render already holds, and
   // nothing for a type with no tariff (voice).

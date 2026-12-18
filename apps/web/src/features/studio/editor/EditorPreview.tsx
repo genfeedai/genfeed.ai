@@ -173,7 +173,9 @@ function EditorComposition({
                     src={clip.ingredientUrl}
                     style={{
                       height: '100%',
-                      objectFit: 'contain',
+                      objectFit: clip.placement ? 'cover' : 'contain',
+                      objectPosition:
+                        clip.placement === 'bottom' ? 'center 25%' : 'center',
                       width: '100%',
                     }}
                     trimAfter={clip.sourceEndFrame}

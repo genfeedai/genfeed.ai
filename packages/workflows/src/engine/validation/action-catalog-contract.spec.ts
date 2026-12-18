@@ -33,6 +33,40 @@ describe('published action catalog', () => {
     expect(failures).toEqual([]);
   });
 
+  it('accepts a portrait and saved narration without a prompt only for avatars', () => {
+    const action = getActionDefinition('generate');
+    const contract = compileActionContract('generate', {
+      inputSchema: action?.inputSchema as ActionContractJsonSchema,
+      outputSchema: action?.outputSchema as ActionContractJsonSchema,
+    });
+    const provenance = {
+      nodeId: 'generate',
+      runId: 'run',
+      workflowId: 'workflow',
+      workflowVersionId: 'version',
+    };
+    const input = {
+      type: 'avatar',
+      brandId: 'brand',
+      photoIngredientId: 'portrait',
+      audioIngredientId: 'speech',
+      aspectRatio: '9:16',
+      model: 'heygen/heygen-avatar-6',
+      motion: { expressiveness: 'less' },
+    };
+    expect(() => contract.validateInput(input, provenance)).not.toThrow();
+    for (const invalid of [
+      { type: 'image' },
+      { prompt: 'new speech' },
+      { voiceId: 'voice' },
+      { extra: true },
+    ]) {
+      expect(() =>
+        contract.validateInput({ ...input, ...invalid }, provenance),
+      ).toThrow();
+    }
+  });
+
   it('accepts an in-flight generate image result without a CDN url', () => {
     const action = getActionDefinition('generate');
     expect(action).toBeDefined();

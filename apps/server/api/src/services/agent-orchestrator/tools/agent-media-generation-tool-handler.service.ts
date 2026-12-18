@@ -1,5 +1,6 @@
 import { AgentCodedMotionAvailabilityService } from '@api/services/agent-orchestrator/agent-coded-motion-availability.service';
 import { codeRenderedMotionVideoError } from '@api/services/agent-orchestrator/tools/agent-code-rendered-motion-guard.util';
+import { avatarRenderOptions } from '@api/services/agent-orchestrator/tools/agent-identity-avatar-body.util';
 import { AgentMediaAssetGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-asset-generation.service';
 import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-text-generation.service';
 import { AgentMediaTransformService } from '@api/services/agent-orchestrator/tools/agent-media-transform.service';
@@ -108,7 +109,10 @@ export class AgentMediaGenerationToolHandler {
       };
     }
     const prompt = typeof rest.prompt === 'string' ? rest.prompt.trim() : '';
-    if (!prompt) {
+    if (
+      !prompt &&
+      !(type === 'avatar' && rest.audioIngredientId !== undefined)
+    ) {
       return { creditsUsed: 0, error: 'prompt is required', success: false };
     }
 
@@ -168,6 +172,8 @@ export class AgentMediaGenerationToolHandler {
         );
       }
       case 'avatar': {
+        if (rest.audioIngredientId !== undefined)
+          return this.generateAsIdentity(rest, ctx);
         const { isVerbatim, prompt: _prompt, ...avatar } = rest;
         return this.generateAsIdentity(
           {
@@ -211,6 +217,30 @@ export class AgentMediaGenerationToolHandler {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
+    const options = avatarRenderOptions.safeParse(params);
+    if (!options.success) {
+      const issue = options.error.issues[0];
+      return {
+        creditsUsed: 0,
+        error: `Invalid avatar ${issue.path.join('.')}: ${issue.message}`,
+        success: false,
+      };
+    }
+    if (options.data.audioIngredientId) {
+      if (
+        ['voiceId', 'isVerbatim', 'prompt', 'topic', 'text'].some(
+          (key) => params[key] !== undefined,
+        )
+      ) {
+        return {
+          creditsUsed: 0,
+          error:
+            'Use audioIngredientId without voiceId, prompt, isVerbatim, text or topic.',
+          success: false,
+        };
+      }
+      return this.assetGeneration.generateAsIdentity(params, ctx);
+    }
     const topic = typeof params.topic === 'string' ? params.topic.trim() : '';
     if (typeof params.text === 'string' && params.text.trim()) {
       return this.assetGeneration.generateAsIdentity(params, ctx);

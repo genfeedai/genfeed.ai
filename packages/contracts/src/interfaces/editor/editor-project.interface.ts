@@ -24,6 +24,12 @@ export interface IEditorTransition {
 }
 
 export interface IEditorRenderStyle {
+  height?: string;
+  width?: string;
+  left?: string;
+  top?: string;
+  overflow?: 'hidden';
+  borderRadius?: string;
   clipPath?: string;
   filter: string;
   opacity?: number;
@@ -104,6 +110,7 @@ export interface IEditorClip {
 
   /** Constant zoom on the clip: 1 is the full frame. */
   zoom?: number;
+  placement?: 'top' | 'bottom' | 'corner' | 'fill';
 
   // Volume for audio/video
   volume?: number; // 0-100

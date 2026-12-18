@@ -79,7 +79,18 @@
     "retry": "Réessayer",
     "loadFailed": "Impossible de charger cette vidéo d’avatar.",
     "projectName": "Vidéo d’avatar",
+    "swap": "Changer les plans",
+    "shots": "Plans de coupe · {count, plural, one {# plan de la bibliothèque} other {# plans de la bibliothèque}}",
+    "noShots": "Ajoutez une vidéo ou une image à la bibliothèque",
     "styleOptions": {
+      "split": {
+        "title": "Écran partagé",
+        "description": "Plans de la bibliothèque au-dessus de votre avatar"
+      },
+      "showcase": {
+        "title": "Vitrine",
+        "description": "Plans en plein écran avec votre avatar dans un coin"
+      },
       "original": {
         "title": "Original",
         "description": "Votre vidéo telle quelle"

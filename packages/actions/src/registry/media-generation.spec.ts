@@ -248,8 +248,23 @@ describe('inapplicable media generation parameters', () => {
 describe('generate tool schema', () => {
   const tool = getToolByName('generate');
 
-  it('requires type and prompt', () => {
-    expect(tool?.parameters.required).toEqual(['type', 'prompt']);
+  it('allows saved avatar narration instead of a prompt', () => {
+    expect(tool?.parameters.required).toEqual(['type']);
+    expect(tool?.parameters.oneOf).toHaveLength(2);
+    const media = getToolsForSurface('mcp').find(
+      (tool) => tool.name === 'generate_media',
+    );
+    expect(media?.parameters.properties.input).toMatchObject({
+      anyOf: expect.arrayContaining([
+        expect.objectContaining({
+          properties: expect.objectContaining({
+            photoIngredientId: expect.objectContaining({ type: 'string' }),
+            audioIngredientId: expect.objectContaining({ type: 'string' }),
+            motion: expect.objectContaining({ type: 'object' }),
+          }),
+        }),
+      ]),
+    });
     expect(tool?.parameters.properties.type).toMatchObject({
       enum: [...MEDIA_GENERATION_TYPES],
     });

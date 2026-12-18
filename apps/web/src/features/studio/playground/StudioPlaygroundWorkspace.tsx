@@ -204,9 +204,14 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
       filterStudioPlaygroundModels(
         type,
         catalogModels,
-        storedSettings.avatarRef,
+        storedSettings.avatarSceneUrl ? undefined : storedSettings.avatarRef,
       ),
-    [catalogModels, storedSettings.avatarRef, type],
+    [
+      catalogModels,
+      storedSettings.avatarRef,
+      storedSettings.avatarSceneUrl,
+      type,
+    ],
   );
   const { isAudioAccepted, resolveSavedModel } = useStudioSavedModel({
     brand: selectedBrand,

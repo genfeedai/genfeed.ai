@@ -56,12 +56,13 @@ export function resolveStudioAvatarAudio(
  * there. Auto keeps a plain photo on Avatar IV.
  */
 export function hasStudioAvatar6Controls(
-  settings: Pick<StudioPlaygroundSettings, 'avatarRef'>,
+  settings: Pick<StudioPlaygroundSettings, 'avatarRef' | 'avatarSceneUrl'>,
   modelKey: string,
 ): boolean {
-  const lookEngines = settings.avatarRef
-    ? getEligibleHeyGenAvatarEngines(settings.avatarRef)
-    : undefined;
+  const lookEngines =
+    !settings.avatarSceneUrl && settings.avatarRef
+      ? getEligibleHeyGenAvatarEngines(settings.avatarRef)
+      : undefined;
   if (!modelKey) return lookEngines?.some(isHeyGenAvatar6Engine) ?? false;
 
   const engine = getHeyGenAvatarEngine(modelKey);
@@ -98,8 +99,10 @@ export function buildStudioAvatarRequest(
     ...(motion ? { motion } : {}),
     // `avatarId` on this endpoint means a HeyGen catalog id. Genfeed
     // portraits are our own ingredients, so they travel as `photoUrl`.
-    photoUrl: settings.avatarRef ? undefined : settings.avatarPhotoUrl,
-    avatarRef: settings.avatarRef,
+    photoUrl:
+      settings.avatarSceneUrl ??
+      (settings.avatarRef ? undefined : settings.avatarPhotoUrl),
+    avatarRef: settings.avatarSceneUrl ? undefined : settings.avatarRef,
     useIdentity: true,
     text: script,
     // The API takes saved audio or a voice, never both.

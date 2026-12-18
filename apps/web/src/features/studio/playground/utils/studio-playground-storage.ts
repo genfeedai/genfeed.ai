@@ -189,7 +189,21 @@ export function sanitizeStudioPlaygroundSettings(
       getStudioAspectRatios(type, resolvedModelKey),
       defaults.aspectRatio,
     ),
+    avatarAudio:
+      isRecord(value.avatarAudio) &&
+      typeof value.avatarAudio.ingredientId === 'string' &&
+      typeof value.avatarAudio.script === 'string' &&
+      typeof value.avatarAudio.url === 'string' &&
+      typeof value.avatarAudio.voiceId === 'string'
+        ? {
+            ingredientId: value.avatarAudio.ingredientId,
+            script: value.avatarAudio.script,
+            url: value.avatarAudio.url,
+            voiceId: value.avatarAudio.voiceId,
+          }
+        : undefined,
     avatarPhotoUrl: optionalText(avatarPhotoUrl),
+    avatarSceneUrl: optionalText(value.avatarSceneUrl),
     avatarRef:
       isRecord(value.avatarRef) &&
       value.avatarRef.source === 'heygen-look' &&

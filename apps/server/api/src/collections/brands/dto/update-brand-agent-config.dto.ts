@@ -22,6 +22,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+const PRESENTER_PATTERN = /^[a-zA-Z0-9_:-]+$/;
 const NON_WHITESPACE_CHAR_PATTERN = /\S/u;
 
 /**
@@ -424,7 +425,26 @@ export class UpdateBrandAgentPlatformOverrideDto {
   persona?: string;
 }
 
+class AvatarSceneChangeDto {
+  @IsString()
+  @Matches(PRESENTER_PATTERN)
+  @MaxLength(256)
+  presenter!: string;
+
+  @IsEntityId()
+  ingredientId!: string;
+
+  @IsIn(['add', 'remove'])
+  action!: 'add' | 'remove';
+}
+
 export class UpdateBrandAgentConfigDto {
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => AvatarSceneChangeDto)
+  avatarSceneChange?: AvatarSceneChangeDto;
+
   @ValidateNested()
   @Type(() => UpdateBrandAgentVoiceDto)
   @IsOptional()

@@ -10,8 +10,46 @@ import { OVERLAP_NEWSLETTER_TOOLS } from './overlap-newsletter.tools';
 import { OVERLAP_PUBLISHING_TOOLS } from './overlap-publishing.tools';
 import { OVERLAP_QUERY_TOOLS } from './overlap-query.tools';
 import { OVERLAP_WORKFLOW_TOOLS } from './overlap-workflow.tools';
+import {
+  AVATAR_INPUTS,
+  AVATAR_MODEL_DESCRIPTION,
+} from './schemas/avatar-inputs.schema';
 import { PUBLISH_TARGET_SCHEMA } from './schemas/publish-target.schema';
 import { WORKFLOW_CONTROL_TOOLS } from './workflow-control.tools';
+
+// The workflow compiler validates each object branch independently. Keep the
+// prompt branch in sync with the advertised fields without accepting narration.
+function generationParameters(
+  schema: SourceTool['parameters'],
+): SourceTool['parameters'] {
+  const { audioIngredientId, ...promptFields } = schema.properties;
+  return {
+    ...schema,
+    required: ['type'],
+    oneOf: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: promptFields,
+        required: ['type', 'prompt'],
+      },
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          type: { type: 'string', const: 'avatar' },
+          brandId: schema.properties.brandId,
+          aspectRatio: schema.properties.aspectRatio,
+          model: schema.properties.model,
+          photoIngredientId: schema.properties.photoIngredientId,
+          motion: schema.properties.motion,
+          audioIngredientId,
+        },
+        required: ['type', 'audioIngredientId'],
+      },
+    ],
+  };
+}
 
 export const OVERLAP_TOOLS: SourceTool[] = [
   {
@@ -155,11 +193,11 @@ export const OVERLAP_TOOLS: SourceTool[] = [
     // endpoint bills the real amount (issue #482).
     creditCost: Math.min(...Object.values(MEDIA_GENERATION_CREDIT_FLOORS)),
     description:
-      "Generate an image, video, voice (text-to-speech) or music track. Set type; a parameter marked for another type is rejected. For model, pass a key from get_generation_options models, or omit it so the router picks. Image, video, music and voice results include generationHarness with structuredPrompt and the exact submitted prompt: show that prompt with the result instead of reconstructing it. Pass optional structuredPrompt slots to lock specific categories (subject, scene, camera, lighting, genre, tempo, delivery, etc.) without losing them during enhancement. Image and video require a resolved model-specific quote and confirmation. In the Agent a video starts as a draft (a fast, short, low-resolution render the user reviews first) and the full clip renders only when the user approves the draft; pass isDraft false only when the user asked for the full render directly. The endpoint bills the prepared request; an unresolved quote never means free generation. Type avatar renders a talking-head video of the brand's saved identity (default avatar plus voice): prompt is the topic Genfeed writes a spoken script for, or the exact words when isVerbatim is true. It needs a saved default avatar and voice and is billed per second of the rendered clip, not from a frozen quote; get_job_status polls it with the returned id.",
+      'Generate an image, video, avatar, voice (text-to-speech) or music track. Set type; a parameter marked for another type is rejected. For model, pass a key from get_generation_options models, or omit it so the router picks. Image, video, music and voice results include generationHarness with structuredPrompt and the exact submitted prompt: show that prompt with the result instead of reconstructing it. Pass optional structuredPrompt slots to lock specific categories (subject, scene, camera, lighting, genre, tempo, delivery, etc.) without losing them during enhancement. Image and video require a resolved model-specific quote and confirmation. In the Agent a video starts as a draft (a fast, short, low-resolution render the user reviews first) and the full clip renders only when the user approves the draft; pass isDraft false only when the user asked for the full render directly. The endpoint bills the prepared request; an unresolved quote never means free generation. Type avatar uses saved defaults unless photoIngredientId or voiceId overrides them. Supply a topic in prompt, exact words with isVerbatim true, or audioIngredientId alone for saved narration.',
     mcpDescription:
-      "Generate image, video, voice (TTS) or music. Rejects fields for other types. Use model keys from get_generation_options or omit for routing. Results include generationHarness exact submitted prompt and structuredPrompt; do not reconstruct. Optional structuredPrompt locks specific slots per type. Requires resolved model-specific quote and confirmation for image/video; bills the prepared request. Video runs exactly the model, duration and resolution passed; for a cheaper first look, send draft-sized settings (a fast model, lowest resolution, shortest length) with isDraft true, then the full settings once the draft is approved. Unresolved quotes never mean free generation. Type avatar renders a talking-head video of the brand's saved identity (default avatar plus voice): prompt is the topic Genfeed writes a spoken script for, or the exact words when isVerbatim is true. It needs a saved default avatar and voice and is billed per second of the rendered clip, not from a frozen quote; get_job_status polls it with the returned id.",
+      'Generate image, video, avatar, voice (TTS) or music. Rejects fields for other types. Use model keys from get_generation_options or omit for routing. Results include generationHarness exact submitted prompt and structuredPrompt; do not reconstruct. Optional structuredPrompt locks specific slots per type. Requires resolved model-specific quote and confirmation for image/video; bills the prepared request. Video runs exactly the model, duration and resolution passed; for a cheaper first look, send draft-sized settings (a fast model, lowest resolution, shortest length) with isDraft true, then the full settings once the draft is approved. Unresolved quotes never mean free generation. Type avatar uses saved defaults unless photoIngredientId or voiceId overrides them. Supply a topic in prompt, exact words with isVerbatim true, or audioIngredientId alone for saved narration.',
     name: 'generate',
-    parameters: {
+    parameters: generationParameters({
       properties: {
         type: {
           description: 'Asset to generate.',
@@ -168,12 +206,11 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         prompt: {
           description:
-            'What to generate. For voice, the exact text to speak. For music, the style, mood, instruments and genre. For avatar, the topic of the video, or the exact words to speak when isVerbatim is true.',
+            'Required unless reusing avatar audioIngredientId. For voice, the exact text to speak. For music, the style, mood, instruments and genre. For avatar, the topic of the video, or the exact words to speak when isVerbatim is true.',
           type: 'string',
         },
         model: {
-          description:
-            'Image, video or music only. Exact models[].key from get_generation_options for that type. Omit for the router. Do not invent aliases; an unknown key is rejected.',
+          description: `Image, video or music use the exact models[].key from get_generation_options. Omit for routing. ${AVATAR_MODEL_DESCRIPTION}`,
           type: 'string',
         },
         brandId: {
@@ -250,6 +287,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
           maxItems: 10,
           type: 'array',
         },
+        ...AVATAR_INPUTS,
         voiceId: {
           description:
             'Voice or avatar only. Saved voice id from get_assets type voice, or a catalog voice id for voice. For avatar, omit to use the brand default voice.',
@@ -387,9 +425,8 @@ export const OVERLAP_TOOLS: SourceTool[] = [
           type: 'object',
         },
       },
-      required: ['type', 'prompt'],
       type: 'object',
-    },
+    }),
     requiredRole: 'user',
   },
   ...OVERLAP_QUERY_TOOLS,

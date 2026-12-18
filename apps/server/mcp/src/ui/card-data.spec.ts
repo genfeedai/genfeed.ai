@@ -793,6 +793,25 @@ describe('MCP Apps card contract', () => {
     );
   });
 
+  it('shows the avatar rate alongside the approval total', () => {
+    const pricingSummary =
+      'About 30 seconds at roughly 13 credits per second of avatar video.';
+    const result = withApprovalCard({
+      isError: true,
+      structuredContent: {
+        approvalId: 'apr-1',
+        code: 'approval_pending',
+        estimatedCredits: 392,
+        pricingSummary,
+        toolName: 'generate',
+      },
+    });
+    expect(result.structuredContent?.genfeedCards?.cards[0]).toMatchObject({
+      description: pricingSummary,
+      facts: [{ label: 'Estimated cost', value: '392 credits' }],
+    });
+  });
+
   it('turns a queued write into an approval card that declines in place and approves in the inbox', () => {
     const result = withApprovalCard({
       content: [{ text: 'needs approval', type: 'text' }],

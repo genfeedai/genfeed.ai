@@ -79,7 +79,18 @@
     "retry": "Try again",
     "loadFailed": "This avatar video could not be loaded.",
     "projectName": "Avatar video",
+    "swap": "Swap shots",
+    "shots": "B-roll · {count, plural, one {# Library shot} other {# Library shots}}",
+    "noShots": "Needs a Library video or image",
     "styleOptions": {
+      "split": {
+        "title": "Split",
+        "description": "Library shots above your presenter"
+      },
+      "showcase": {
+        "title": "Showcase",
+        "description": "Full-screen shots with you in the corner"
+      },
       "original": {
         "title": "Original",
         "description": "Your video as it is"

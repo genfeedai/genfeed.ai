@@ -161,7 +161,11 @@ describe('buildValidatedEditorExportContract', () => {
       layout: 'caption',
       wordStartFrames: [0, 12],
     };
-    Object.assign(styled[0].clips[0], { stillMotion: 'cover', zoom: 1.25 });
+    Object.assign(styled[0].clips[0], {
+      placement: 'corner',
+      stillMotion: 'cover',
+      zoom: 1.25,
+    });
     Object.assign(styled[1].clips[0], { textOverlay: overlay });
 
     const { snapshot } = buildValidatedEditorExportContract({
@@ -170,6 +174,7 @@ describe('buildValidatedEditorExportContract', () => {
     });
 
     expect(snapshot.tracks[0].clips[0]).toMatchObject({
+      placement: 'corner',
       stillMotion: 'cover',
       zoom: 1.25,
     });
