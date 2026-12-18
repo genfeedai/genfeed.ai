@@ -1,6 +1,7 @@
 import type { ToolAnnotations } from '@genfeedai/mcp-kit';
 import {
   appendCreditPricingDescription,
+  describeCreditPricing,
   fixedCreditPricing,
 } from '@genfeedai/mcp-kit';
 import type {
@@ -123,7 +124,13 @@ export function toMcpTool(tool: CanonicalToolDefinition): McpToolOutput {
   const parameters = withMcpOrganizationArgument(
     requiresBrand ? withRequiredMcpBrandId(projected) : projected,
   );
-  const description = tool.mcpDescription ?? tool.description;
+  const summary = tool.mcpDescription ?? tool.description;
+  const description =
+    creditPricing.mode === 'fixed' &&
+    creditPricing.amount === 0 &&
+    isMcpListedToolName(tool.name)
+      ? `${summary} ${describeCreditPricing(creditPricing)}`
+      : summary;
   return {
     _meta: {
       [MCP_CREDIT_COST_META_KEY]: tool.creditCost,

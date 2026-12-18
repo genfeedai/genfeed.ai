@@ -294,7 +294,7 @@ export class AuthService {
    * Anything unrecognised — including an empty string, which whoami returns when
    * the caller has no active membership (a removed member, or self-hosted
    * single-tenant where memberships aren't modelled) — maps to the `user` tier.
-   * This is deliberate deny-by-default for the 14 admin-gated tools while still
+   * This is deliberate deny-by-default for admin-gated tools while still
    * permitting user-tier tools; the API independently re-enforces membership on
    * the actual calls, so a no-membership caller cannot mutate another org.
    */

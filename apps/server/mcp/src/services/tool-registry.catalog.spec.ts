@@ -1,4 +1,4 @@
-import { type McpToolOutput } from '@genfeedai/actions';
+import { CURATED_ACTION_CATALOG, type McpToolOutput } from '@genfeedai/actions';
 import { MCP_TOOL_CAP } from '@genfeedai/mcp-kit';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 /** The real catalog: every connection lists every tool, so there is nothing to select. */
 
+const MIN_DESCRIPTION_LENGTH = 80;
 const logger = createMockLogger();
 
 function build(
@@ -26,6 +27,31 @@ const names = (tools: McpToolOutput[]): string[] =>
   tools.map((tool) => tool.name).sort();
 
 describe('ToolRegistryService real catalog listing', () => {
+  it.each(['standard', 'claude', 'admin'] as const)(
+    'describes costs and references only available tools on %s',
+    (mode) => {
+      const known = new Set<string>(
+        CURATED_ACTION_CATALOG.map(({ name }) => name),
+      );
+      for (const role of ['user', 'admin', 'superadmin'] as const) {
+        const tools = build(role, mode).getTools();
+        const available = new Set(names(tools));
+        for (const { name, description } of tools) {
+          const label = `${mode}/${role}/${name}`;
+          expect(description.trim().length, label).toBeGreaterThanOrEqual(
+            MIN_DESCRIPTION_LENGTH,
+          );
+          for (const word of description.match(
+            /\b[a-z][a-z0-9_]*_[a-z0-9_]+\b/g,
+          ) ?? []) {
+            if (known.has(word)) expect(available, label).toContain(word);
+          }
+          expect.soft(description, label).toMatch(/Costs? |Variable cost: /);
+        }
+      }
+    },
+  );
+
   it('lists the same 30 tools to every role on the standard endpoint, inside the cap', () => {
     const user = names(build('user').getTools());
     expect(user).toHaveLength(30);
