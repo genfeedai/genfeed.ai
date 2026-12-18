@@ -19,9 +19,12 @@ import {
   createPublishFailedActivity,
   createPublishUnverifiedActivity,
   isOwnerActionablePublishCode,
+  readPublishCauseCategory,
 } from '@workers/crons/posts/post-publish-error.util';
 import { readPostString } from '@workers/services/scheduled-post.utils';
 import { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
+
+const PUBLISH_RETRIES_EXHAUSTED_CODE = 'publish_retries_exhausted';
 
 /**
  * Owner-facing side effects of a terminal delivery failure (#5187):
@@ -110,11 +113,24 @@ export class ScheduledPostFailureService {
     ) {
       return;
     }
-    const fingerprint = ['scheduled-post-publish-failed', errorCode];
+    // Spent retries say nothing by themselves, so the report names their cause
+    // and groups by it. The owner's message can quote the provider; this cannot.
+    const cause =
+      errorCode === PUBLISH_RETRIES_EXHAUSTED_CODE
+        ? readPublishCauseCategory(post)
+        : undefined;
+    const fingerprint = [
+      'scheduled-post-publish-failed',
+      errorCode,
+      ...(cause ? [cause] : []),
+    ];
     if (!this.sentryThrottle.shouldReport(fingerprint, Date.now())) {
       return;
     }
-    Sentry.captureException(new Error(errorMessage), {
+    const reportMessage = cause
+      ? `Provider publish retries exhausted (${cause})`
+      : errorMessage;
+    Sentry.captureException(new Error(reportMessage), {
       extra: {
         organizationId: readPostString(post, ['organizationId']),
         postId: post.id.toString(),
@@ -123,6 +139,7 @@ export class ScheduledPostFailureService {
       fingerprint,
       level: 'error',
       tags: {
+        ...(cause ? { 'publish.cause': cause } : {}),
         'publish.error_code': errorCode,
         'publish.platform': readPostString(post, ['platform']) ?? 'unknown',
       },
