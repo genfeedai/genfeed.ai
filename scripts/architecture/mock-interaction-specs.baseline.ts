@@ -109,7 +109,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/images/services/providers/crun-image-generation-provider.adapter.spec.ts',
   'apps/server/api/src/collections/ingredients/controllers/ingredients-operations.controller.spec.ts',
   'apps/server/api/src/collections/ingredients/services/ingredients.service.spec.ts',
-  'apps/server/api/src/collections/insights/services/insights.service.spec.ts',
   'apps/server/api/src/collections/listening-topics/services/listening-topic-collector.service.spec.ts',
   'apps/server/api/src/collections/listening-topics/services/listening-topics.service.spec.ts',
   'apps/server/api/src/collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',

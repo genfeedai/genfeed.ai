@@ -9,13 +9,14 @@ import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type MockInsightDelegate = {
   count: ReturnType<typeof vi.fn>;
-  create: ReturnType<typeof vi.fn>;
+  createMany: ReturnType<typeof vi.fn>;
   findMany: ReturnType<typeof vi.fn>;
   findFirst: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
 };
 
 type WorkflowActionHandler = (context: {
+  provenance?: { executionId: string };
   input: Record<string, unknown>;
 }) => Promise<unknown> | unknown;
 
@@ -44,14 +45,7 @@ describe('InsightsService', () => {
     queueSystemWorkflow = vi.fn();
     delegate = {
       count: vi.fn().mockResolvedValue(0),
-      create: vi.fn().mockImplementation(({ data }) => ({
-        createdAt: new Date('2026-07-15T00:00:00.000Z'),
-        id: 'generated-insight',
-        isDeleted: false,
-        isDismissed: false,
-        isRead: false,
-        ...data,
-      })),
+      createMany: vi.fn().mockResolvedValue({ count: 1 }),
       findMany: vi.fn().mockResolvedValue([]),
       findFirst: vi.fn().mockResolvedValue(existing),
       update: vi.fn().mockImplementation(({ data }) => ({
@@ -216,35 +210,74 @@ describe('InsightsService', () => {
       );
     });
 
-    it('persists drafts and returns identifiers instead of Prisma rows', async () => {
+    const plan = {
+      existingIds: ['insight-1'],
+      missingCount: 2,
+      organizationId: 'org-1',
+    };
+
+    it('rejects a malformed batch before saving any draft', async () => {
       const persist = workflowActions.get(
         INSIGHT_GENERATION_ACTION_IDS.PERSIST,
       );
-
+      const generate = workflowActions.get(
+        INSIGHT_GENERATION_ACTION_IDS.GENERATE,
+      );
+      const generated = (await generate?.({ input: { plan } })) as {
+        drafts: unknown[];
+      };
       await expect(
         persist?.({
           input: {
-            generated: {
-              drafts: [{ category: 'opportunity', title: 'Keep shipping' }],
-            },
-            plan: {
-              existingIds: ['insight-1'],
-              missingCount: 1,
-              organizationId: 'org-1',
-            },
+            plan,
+            generated: { drafts: [...generated.drafts, { category: 'tip' }] },
           },
+          provenance: { executionId: 'run-1' },
         }),
-      ).resolves.toEqual({
-        insightIds: ['insight-1', 'generated-insight'],
+      ).rejects.toBeInstanceOf(LlmStructuredOutputError);
+      expect(delegate.createMany).not.toHaveBeenCalled();
+    });
+
+    it('keeps stable insight ids on replay and separates executions', async () => {
+      const persist = workflowActions.get(
+        INSIGHT_GENERATION_ACTION_IDS.PERSIST,
+      );
+      const generate = workflowActions.get(
+        INSIGHT_GENERATION_ACTION_IDS.GENERATE,
+      );
+      const generated = await generate?.({ input: { plan } });
+      const stored = new Set<string>();
+      delegate.createMany.mockImplementation(({ data, skipDuplicates }) => {
+        const before = stored.size;
+        for (const row of data) {
+          expect(row).toMatchObject({
+            organizationId: 'org-1',
+            isDismissed: false,
+            isRead: false,
+          });
+          if (!skipDuplicates && stored.has(row.id))
+            throw new Error('duplicate');
+          stored.add(row.id);
+        }
+        return { count: stored.size - before };
+      });
+      const save = (executionId: string) =>
+        persist?.({
+          input: { plan, generated },
+          provenance: { executionId },
+        });
+      const first = await save('run-1');
+      expect(first).toEqual({
+        insightIds: ['insight-1', ...stored],
         persisted: 1,
       });
-      expect(delegate.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          isDismissed: false,
-          isRead: false,
-          organizationId: 'org-1',
-        }),
+      expect(await save('run-1')).toEqual({
+        insightIds: ['insight-1', ...stored],
+        persisted: 0,
       });
+      expect(stored.size).toBe(1);
+      await save('run-2');
+      expect(stored.size).toBe(2);
     });
   });
 
