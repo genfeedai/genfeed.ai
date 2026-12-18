@@ -56,6 +56,15 @@ export const videoModelResolutions: VideoModelResolution[] = [
     ],
   },
   {
+    default: '720p',
+    model: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
+    resolutions: [
+      { label: '720p', value: '720p' },
+      { label: '1080p', value: '1080p' },
+      { label: '4K', value: '4k' },
+    ],
+  },
+  {
     default: '1080p',
     model: MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
     resolutions: [

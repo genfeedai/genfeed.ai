@@ -1959,6 +1959,25 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       maxReferences: 9,
       maxVideoReferences: 3,
     },
+    /**
+     * Seedance 2.6 through fal: text, first and last frames, or up to 30
+     * reference images. 720p, 1080p and 4K with native audio.
+     */
+    [MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6]: {
+      aspectRatios: ASPECT_RATIOS.SEEDANCE,
+      category: ModelCategory.VIDEO,
+      defaultAspectRatio: '16:9',
+      defaultDuration: 5,
+      durations: Array.from({ length: 27 }, (_, index) => index + 4),
+      hasDurationEditing: true,
+      hasEndFrame: true,
+      hasInterpolation: true,
+      hasResolutionOptions: true,
+      hasSpeech: true,
+      isBatchSupported: false,
+      maxOutputs: 1,
+      maxReferences: 30,
+    },
     [MODEL_KEYS.FAL_KLING_V4_5_PREVIEW]: {
       aspectRatios: ASPECT_RATIOS.KLING_4_5,
       category: ModelCategory.VIDEO,

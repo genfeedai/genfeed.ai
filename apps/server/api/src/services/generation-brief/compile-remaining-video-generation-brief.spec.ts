@@ -1234,6 +1234,66 @@ describe('compileRemainingVideoGenerationBrief', () => {
     expect(() => compileWith(21)).toThrow('at most 20 image references');
   });
 
+  it('compiles Seedance 2.6 frames or references, never both', () => {
+    const compileWith = (
+      references: Array<{
+        assetId: string;
+        role: 'first_frame' | 'last_frame' | 'style';
+      }>,
+    ) =>
+      compileRemainingVideoGenerationBrief({
+        brief: videoGenerationBriefSchema.parse({
+          constraints: [],
+          fidelityMode: 'guided',
+          intent: { objective: 'a whale passes a train window' },
+          mediaKind: 'video',
+          output: { aspectRatio: '9:16', durationSeconds: 30 },
+          references,
+          version: 1,
+        }),
+        family: familyFor(MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6),
+        modelKey: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
+      });
+    const styles = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        assetId: `ref-${index}`,
+        role: 'style' as const,
+      }));
+
+    expect(
+      compileWith([
+        { assetId: 'start', role: 'first_frame' },
+        { assetId: 'end', role: 'last_frame' },
+      ]).dispatch,
+    ).toEqual({
+      aspect_ratio: '9:16',
+      duration: 30,
+      end_image_url: 'end',
+      image_url: 'start',
+      prompt: 'a whale passes a train window',
+      resolution: '720p',
+    });
+
+    const folded = compileWith([
+      { assetId: 'start', role: 'first_frame' },
+      ...styles(1),
+    ]).dispatch;
+    expect(folded).toMatchObject({ image_urls: ['start', 'ref-0'] });
+    expect(folded).not.toHaveProperty('image_url');
+
+    expect(() =>
+      compileWith([
+        { assetId: 'start', role: 'first_frame' },
+        { assetId: 'end', role: 'last_frame' },
+        ...styles(1),
+      ]),
+    ).toThrow('cannot combine first or last frames');
+    expect(compileWith(styles(30)).dispatch.image_urls).toHaveLength(30);
+    expect(() => compileWith(styles(31))).toThrow(
+      'at most 30 image references',
+    );
+  });
+
   it('compiles Genjutsu motion transfer without aspect ratio or duration', () => {
     const family = familyFor(MODEL_KEYS.HIGGSFIELD_GENJUTSU);
     const profile = family.profiles.find(

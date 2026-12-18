@@ -25,6 +25,31 @@ const KNOWN_BELOW_REVIEWED_RATES: Readonly<Record<string, string>> = {
 /** Voice rows are configured per call but the reviewed rate is per character. */
 const PER_CHARACTER_UNIT = 'character';
 
+/**
+ * Token-billed video: tokens are width x height x seconds x fps / 1024. Curated
+ * rows are configured per second, so a token rate is compared as the price of
+ * one 16:9 second at its resolution.
+ */
+const VIDEO_TOKEN_UNIT = 'video-token';
+const PIXELS_16_9: Readonly<Record<string, number>> = {
+  '720p': 1280 * 720,
+  '1080p': 1920 * 1080,
+  '4k': 3840 * 2160,
+};
+
+function comparablePriceUsd(rate: {
+  unit: string;
+  unitPriceUsd: number;
+  when?: Readonly<Record<string, unknown>>;
+}): number {
+  if (rate.unit !== VIDEO_TOKEN_UNIT) return rate.unitPriceUsd;
+  const pixels = PIXELS_16_9[String(rate.when?.resolution)];
+  const framesPerSecond = Number(rate.when?.framesPerSecond);
+  if (!pixels || !framesPerSecond)
+    throw new Error('A token rate needs a known resolution and frame rate');
+  return (rate.unitPriceUsd * pixels * framesPerSecond) / 1024;
+}
+
 const rows = (CURATED_MEDIA_MODELS as readonly CuratedRateRow[]).filter(
   (row) => typeof row.providerCostUsd === 'number',
 );
@@ -52,7 +77,7 @@ describe('curated provider rates against the reviewed rate sheet (#7991)', () =>
         (rate) => rate.unit !== PER_CHARACTER_UNIT,
       );
       if (comparable.length === 0) continue;
-      const prices = comparable.map((rate) => rate.unitPriceUsd);
+      const prices = comparable.map(comparablePriceUsd);
       const isInRange =
         row.providerCostUsd >= Math.min(...prices) - 1e-9 &&
         row.providerCostUsd <= Math.max(...prices) + 1e-9;

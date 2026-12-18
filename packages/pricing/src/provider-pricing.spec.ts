@@ -189,6 +189,26 @@ describe('PRICING constants', () => {
     expect(quote('480p')).toBe(Math.ceil(45 * 66 * (0.049 / 0.197)));
   });
 
+  it('quotes Seedance 2.6 above its 720p seed for 1080p and 4K', () => {
+    const quote = (resolution?: string) =>
+      quoteVideoGenerationCredits({
+        cost: 814,
+        costPerUnit: 163,
+        duration: 30,
+        modelKey: 'fal/bytedance/seedance-2.6/text-to-video',
+        pricingType: 'per-second',
+        resolution,
+      });
+
+    expect(quote('720p')).toBe(30 * 163);
+    expect(quote()).toBe(quote('720p'));
+    // fal: 1920x1080x30x24/1024 tokens at $0.0248/1k, 3840x2160 at $0.01/1k.
+    expect(quote('1080p') * 0.003).toBeCloseTo(36.16, 0);
+    expect(quote('4K') * 0.003).toBeCloseTo(58.32, 0);
+    expect(quote('1080p') * 0.003).toBeGreaterThanOrEqual(36.15);
+    expect(quote('4K') * 0.003).toBeGreaterThanOrEqual(58.32);
+  });
+
   it('quotes MiniMax H3 Max 1080P above its published 768P band', () => {
     const quote = (resolution: string) =>
       quoteVideoGenerationCredits({
