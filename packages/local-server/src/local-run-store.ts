@@ -132,17 +132,33 @@ export class LocalRunStore {
     reason = 'Local control plane restarted before turn finished.',
   ): number {
     const timestamp = this.now().toISOString();
-    const stmt = this.db.prepare(`
-      UPDATE local_runs
-      SET status = 'failed',
-          error_code = 'process-interrupted',
-          error_message = ?,
-          completed_at = COALESCE(completed_at, ?),
-          updated_at = ?
-      WHERE status = 'running'
-    `);
-    const info = stmt.run(reason, timestamp, timestamp);
-    return Number(info.changes);
+    const errorCode = 'process-interrupted';
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db
+        .prepare(`
+          INSERT INTO local_run_events (turn_id, thread_id, kind, payload_json, created_at)
+          SELECT turn_id, thread_id, 'run.failed', ?, COALESCE(completed_at, ?)
+          FROM local_runs WHERE status = 'running'
+        `)
+        .run(JSON.stringify({ errorCode, errorMessage: reason }), timestamp);
+      const info = this.db
+        .prepare(`
+          UPDATE local_runs
+          SET status = 'failed',
+              error_code = ?,
+              error_message = ?,
+              completed_at = COALESCE(completed_at, ?),
+              updated_at = ?
+          WHERE status = 'running'
+        `)
+        .run(errorCode, reason, timestamp, timestamp);
+      this.db.exec('COMMIT');
+      return Number(info.changes);
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   recordRunStart(input: RecordRunStartInput): LocalRunRecord {
