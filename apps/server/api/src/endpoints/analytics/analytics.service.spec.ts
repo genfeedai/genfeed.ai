@@ -934,7 +934,7 @@ describe('AnalyticsService', () => {
       expect(capturedQueries[0].values).not.toContain('instagram');
     });
 
-    it('should parameterize brand, organization, and date filters in both raw queries', async () => {
+    it('scopes both hook queries to active posts owned by the snapshot tenant', async () => {
       const capturedQueries = captureQueryRawCalls([[], []]);
       const brandId = "brand-filter-'1";
       const organizationId = "org-filter-'1";
@@ -948,6 +948,16 @@ describe('AnalyticsService', () => {
 
       expect(capturedQueries).toHaveLength(2);
       for (const query of capturedQueries) {
+        expect(query.sql).toContain(
+          'INNER JOIN "posts" p ON p.id = pa."postId"',
+        );
+        expect(query.sql).toContain(
+          'p."organizationId" IS NOT DISTINCT FROM pa."organizationId"',
+        );
+        expect(query.sql).toContain(
+          'p."brandId" IS NOT DISTINCT FROM pa."brandId"',
+        );
+        expect(query.sql).toContain('p."isDeleted" = false');
         expect(query.sql).toContain('pa."date" >= ?');
         expect(query.sql).toContain('pa."date" <= ?');
         expect(query.sql).toContain('AND pa."brandId" = ?');
