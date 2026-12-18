@@ -7,6 +7,7 @@ import {
 import { FFmpegCoreService } from '@files/services/ffmpeg/services/ffmpeg-core.service';
 import { FFmpegProgress } from '@files/shared/interfaces/ffmpeg.interfaces';
 import { REPOST_VARIANT_LIMITS } from '@genfeedai/contracts/constants';
+import type { IChannelVideoTarget } from '@genfeedai/contracts/interfaces';
 import { Injectable } from '@nestjs/common';
 
 /**
@@ -215,6 +216,71 @@ export class FFmpegTransformService {
     args.push('-c:a', 'aac', '-b:a', audioBitrate, '-y', outputPath);
 
     await this.core.executeFFmpeg(args, onProgress);
+    return outputPath;
+  }
+
+  /**
+   * Re-encode a video to a channel's limits: H.264 and AAC in an MP4.
+   *
+   * The picture is only ever scaled down, keeping its shape, and the length is
+   * untouched. `maxVideoBitrate` caps the rate, so a quiet video stays smaller
+   * than the cap instead of being padded up to it.
+   */
+  async convertForChannel(
+    inputPath: string,
+    outputPath: string,
+    target: IChannelVideoTarget,
+    onProgress?: (progress: FFmpegProgress) => void,
+  ): Promise<string> {
+    const width = target.maxWidth ? `'min(iw,${target.maxWidth})'` : 'iw';
+    const height = target.maxHeight ? `'min(ih,${target.maxHeight})'` : 'ih';
+    const filters = [
+      `scale=w=${width}:h=${height}:force_original_aspect_ratio=decrease:force_divisible_by=2`,
+      ...(target.frameRate ? [`fps=${target.frameRate}`] : []),
+    ];
+    const rateControl = target.maxVideoBitrate
+      ? [
+          '-maxrate',
+          target.maxVideoBitrate.toString(),
+          '-bufsize',
+          Math.round(target.maxVideoBitrate / 2).toString(),
+        ]
+      : [];
+
+    await this.core.executeFFmpeg(
+      [
+        '-i',
+        inputPath,
+        '-map',
+        '0:v:0',
+        '-map',
+        '0:a:0?',
+        '-vf',
+        filters.join(','),
+        '-c:v',
+        'libx264',
+        '-preset',
+        'medium',
+        '-crf',
+        '18',
+        ...rateControl,
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'aac',
+        '-b:a',
+        target.audioBitrate.toString(),
+        '-ar',
+        '48000',
+        '-ac',
+        '2',
+        '-movflags',
+        '+faststart',
+        '-y',
+        outputPath,
+      ],
+      onProgress,
+    );
     return outputPath;
   }
 

@@ -14,9 +14,20 @@ import type {
  * (the publish-approvals factory) and trivially fakeable in specs.
  */
 
+/**
+ * Set when the asset is a copy converted to fit one channel. The copy row
+ * exists before its file does, so its state decides what can be checked.
+ */
+export interface IMediaReadinessConversion {
+  /** Why the conversion failed, when it did. */
+  reason?: string;
+  state: 'failed' | 'processing' | 'ready';
+}
+
 /** One attached asset paired with whatever probe metadata it already carries. */
 export interface IMediaReadinessAsset {
   assetId: string;
+  conversion?: IMediaReadinessConversion;
   kind: MediaReadinessKind;
   probe: MediaProbe | null;
   /** Why `probe` is null; an omitted reason reads as `unavailable`. */

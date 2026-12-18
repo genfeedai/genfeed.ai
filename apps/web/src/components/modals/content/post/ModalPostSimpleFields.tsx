@@ -23,6 +23,7 @@ import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import BrandRuleProposals from '@/components/brand-rules/BrandRuleProposals';
+import ChannelVideoAlerts from '@/components/channel-video/ChannelVideoAlerts';
 import LazyRichTextEditor from '@/components/editors/LazyRichTextEditor';
 import ModalPostDestinations from '@/components/modals/content/post/ModalPostDestinations';
 import ModalPostMedia from '@/components/modals/content/post/ModalPostMedia';
@@ -91,6 +92,17 @@ export default function ModalPostSimpleFields({
     );
   }
 
+  const selectedCredentialIds: readonly string[] = composer
+    ? composer.selectedCredentialIds
+    : [form.watch('credentialId') ?? ''];
+  const videoChannels = (composer?.credentials ?? credentials)
+    .filter((account) => selectedCredentialIds.includes(account.id))
+    .map((account) => ({
+      credentialId: account.id,
+      name: getConnectedAccountText(toConnectedAccount(account)).primary,
+      platform: account.platform,
+    }));
+
   return (
     <FieldsScrollRegion>
       <div className="space-y-4">
@@ -113,7 +125,12 @@ export default function ModalPostSimpleFields({
             />
           </>
         ) : null}
-        {media ? <ModalPostMedia {...media} /> : null}
+        {media ? (
+          <>
+            <ModalPostMedia {...media} />
+            <ChannelVideoAlerts channels={videoChannels} media={media.items} />
+          </>
+        ) : null}
         {!isEditMode && !composer && (
           <FormControl label={translate('platform')}>
             <SelectField

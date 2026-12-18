@@ -2329,6 +2329,9 @@ contentLearningPolicyVersions ContentLearningPolicyVersion[]
   /// Import the account's existing posts after it connects. Chosen at
   /// connect; null means no choice was made, which imports.
   isHistoryImportRequested        Boolean?
+  /// Convert a video that breaks this channel's limits when its post is
+  /// scheduled, instead of blocking the post (#13626).
+  isVideoAutoConvertEnabled       Boolean            @default(false)
   isConnected                     Boolean            @default(false)
   isDeleted                       Boolean            @default(false)
   createdAt                       DateTime           @default(now())

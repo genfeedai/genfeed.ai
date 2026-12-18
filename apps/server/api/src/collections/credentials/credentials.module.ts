@@ -11,6 +11,7 @@ import { CredentialsCoreModule } from '@api/collections/credentials/credentials-
 import { CredentialPublishingOperationsService } from '@api/collections/credentials/services/credential-publishing-operations.service';
 import { OrganizationsModule } from '@api/collections/organizations/organizations.module';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { ChannelVideoModule } from '@api/services/channel-video/channel-video.module';
 import { FacebookModule } from '@api/services/integrations/facebook/facebook.module';
 import { GoogleAdsModule } from '@api/services/integrations/google-ads/google-ads.module';
 import { GoogleSearchConsoleModule } from '@api/services/integrations/google-search-console/google-search-console.module';
@@ -33,6 +34,7 @@ import { Module } from '@nestjs/common';
   exports: [CredentialsCoreModule],
   imports: [
     BrandsModule,
+    ChannelVideoModule,
     CredentialsCoreModule,
     FacebookModule,
     GoogleAdsModule,

@@ -4,6 +4,7 @@ import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredient
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { CacheService } from '@api/services/cache/cache.service';
+import { ChannelVideoCompletionService } from '@api/services/channel-video/channel-video-completion.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import {
@@ -39,6 +40,9 @@ describe('VideoCompletionService', () => {
   let notificationsPublisher: {
     publishMediaFailed: ReturnType<typeof vi.fn>;
     publishVideoComplete: ReturnType<typeof vi.fn>;
+  };
+  let channelVideoCompletionService: {
+    handleCompletion: ReturnType<typeof vi.fn>;
   };
   let rawCutClipCompletionService: {
     handleCompletion: ReturnType<typeof vi.fn>;
@@ -84,6 +88,9 @@ describe('VideoCompletionService', () => {
     notificationsPublisher = {
       publishMediaFailed: vi.fn().mockResolvedValue(undefined),
       publishVideoComplete: vi.fn().mockResolvedValue(undefined),
+    };
+    channelVideoCompletionService = {
+      handleCompletion: vi.fn().mockResolvedValue(false),
     };
     rawCutClipCompletionService = {
       handleCompletion: vi.fn().mockResolvedValue(false),
@@ -134,6 +141,10 @@ describe('VideoCompletionService', () => {
         {
           provide: NotificationsPublisherService,
           useValue: notificationsPublisher,
+        },
+        {
+          provide: ChannelVideoCompletionService,
+          useValue: channelVideoCompletionService,
         },
         {
           provide: RawCutClipCompletionService,
@@ -593,6 +604,23 @@ describe('VideoCompletionService', () => {
     expect(
       rawCutClipCompletionService.reconcileActiveClips,
     ).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a channel copy to its own completion handler', async () => {
+    channelVideoCompletionService.handleCompletion.mockResolvedValue(true);
+
+    await service.handleVideoCompletion({
+      ingredientId: 'copy-1',
+      organizationId: mockOrganizationId,
+      result: { s3Key: 'ingredients/videos/copy-1' },
+      status: Status.COMPLETED,
+      timestamp: new Date().toISOString(),
+      userId: 'user-1',
+    });
+
+    expect(ingredientsService.patch).not.toHaveBeenCalled();
+    expect(ingredientsService.patchAll).not.toHaveBeenCalled();
+    expect(metadataService.patch).not.toHaveBeenCalled();
   });
 
   it('cancels and terminally classifies a stale active render', async () => {

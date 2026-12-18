@@ -28,7 +28,21 @@ export interface IFileProcessingJob {
   s3Bucket?: string;
 }
 
+/** What one channel accepts, as the settings of a video re-encode. */
+export interface IChannelVideoTarget {
+  /** Bits per second. */
+  audioBitrate: number;
+  /** Set only when the source frame rate is outside the channel's range. */
+  frameRate?: number;
+  maxHeight?: number;
+  /** Bits per second. */
+  maxVideoBitrate?: number;
+  maxWidth?: number;
+}
+
 export interface IFileProcessingParams {
+  /** convert-for-channel: the limits the copy has to meet. */
+  channelVideoTarget?: IChannelVideoTarget;
   /** Canonical scoped key from an internal producer; workers mint fresh access. */
   sourceStorageKey?: string;
   inputPath?: string;

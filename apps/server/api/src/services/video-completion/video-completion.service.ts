@@ -8,6 +8,7 @@ import {
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { CacheService } from '@api/services/cache/cache.service';
+import { ChannelVideoCompletionService } from '@api/services/channel-video/channel-video-completion.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { GenerationEventWebhookService } from '@api/services/webhook-client/generation-event-webhook.service';
@@ -74,6 +75,7 @@ export class VideoCompletionService {
     private readonly metadataService: MetadataService,
     private readonly notificationsPublisher: NotificationsPublisherService,
     private readonly rawCutClipCompletionService: RawCutClipCompletionService,
+    private readonly channelVideoCompletionService: ChannelVideoCompletionService,
     private readonly cacheService: CacheService,
     private readonly logger: LoggerService,
   ) {}
@@ -97,6 +99,10 @@ export class VideoCompletionService {
 
       if (this.isRawCutCompletion(data)) {
         await this.rawCutClipCompletionService.handleCompletion(data);
+        return;
+      }
+
+      if (await this.channelVideoCompletionService.handleCompletion(data)) {
         return;
       }
 

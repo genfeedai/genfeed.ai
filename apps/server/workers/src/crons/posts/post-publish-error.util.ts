@@ -23,6 +23,7 @@ import {
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
+import { PUBLISH_MEDIA_CONVERTING_CODE } from '@workers/services/scheduled-post.constants';
 import { readPostString } from '@workers/services/scheduled-post.utils';
 
 const NON_ALPHANUMERIC_RUNS_PATTERN = /[^a-z0-9]+/g;
@@ -111,6 +112,12 @@ export function getPublishErrorCode(error: unknown): string {
       if (error.providerCode === REPLY_RESTRICTED_PROVIDER_CODE) {
         return REPLY_RESTRICTED_PROVIDER_CODE;
       }
+    }
+    if (
+      isRecord(error) &&
+      error.providerCode === PUBLISH_MEDIA_CONVERTING_CODE
+    ) {
+      return PUBLISH_MEDIA_CONVERTING_CODE;
     }
     return codeForKind(kind);
   }

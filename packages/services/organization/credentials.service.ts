@@ -1,3 +1,7 @@
+import type {
+  ChannelVideoSetting,
+  ChannelVideoStatus,
+} from '@genfeedai/contracts/api-types/contracts';
 import type { InstagramAudioTrack } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
@@ -115,6 +119,53 @@ export class CredentialsService extends BaseService<Credential> {
     const response = await this.instance.post<AccountHealthSummary>(
       `/${credentialId}/account-health/assess`,
       data,
+    );
+    return response.data;
+  }
+
+  /** Whether this account converts over-limit videos on its own. */
+  public async getVideoConversionSetting(
+    credentialId: string,
+    signal?: AbortSignal,
+  ): Promise<ChannelVideoSetting> {
+    const response = await this.instance.get<ChannelVideoSetting>(
+      `/${credentialId}/video-conversion`,
+      { signal },
+    );
+    return response.data;
+  }
+
+  public async updateVideoConversionSetting(
+    credentialId: string,
+    isAutoConvertEnabled: boolean,
+  ): Promise<ChannelVideoSetting> {
+    const response = await this.instance.put<ChannelVideoSetting>(
+      `/${credentialId}/video-conversion`,
+      { isAutoConvertEnabled },
+    );
+    return response.data;
+  }
+
+  /** How one video measures up to this account's limits, and its copy if any. */
+  public async getVideoConversion(
+    credentialId: string,
+    assetId: string,
+    signal?: AbortSignal,
+  ): Promise<ChannelVideoStatus> {
+    const response = await this.instance.get<ChannelVideoStatus>(
+      `/${credentialId}/video-conversion/${assetId}`,
+      { signal },
+    );
+    return response.data;
+  }
+
+  /** Makes a copy of the video that fits this account's limits. */
+  public async convertVideo(
+    credentialId: string,
+    assetId: string,
+  ): Promise<ChannelVideoStatus> {
+    const response = await this.instance.post<ChannelVideoStatus>(
+      `/${credentialId}/video-conversion/${assetId}`,
     );
     return response.data;
   }

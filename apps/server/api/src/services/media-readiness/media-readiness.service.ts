@@ -1,3 +1,4 @@
+import { readChannelVideoConversion } from '@api/services/channel-video/channel-video.constants';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { resolveMediaKind } from '@api/services/media-readiness/media-kind.util';
 import {
@@ -15,6 +16,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts';
 import type {
   IMediaReadinessAsset,
+  IMediaReadinessConversion,
   IMediaReadinessGate,
   IMediaReadinessRequest,
 } from '@genfeedai/contracts/interfaces';
@@ -47,10 +49,17 @@ type LoadedAssets = {
   unresolvedAssetIds: string[];
 };
 
+type MeasuredReadiness = {
+  /** What was measured, even when it could not be stored on the asset. */
+  probes: ReadonlyMap<string, MediaProbe>;
+  report: MediaReadinessReport;
+};
+
 type ProbeOutcome = Pick<IMediaReadinessAsset, 'probe' | 'probeFailure'>;
 
 type ProbeableAsset = {
   assetId: string;
+  conversion?: IMediaReadinessConversion;
   fileSize: number | null;
   kind: MediaReadinessKind;
   persistedProbe: MediaProbe | null;
@@ -92,6 +101,11 @@ export class MediaReadinessService implements IMediaReadinessGate {
   async evaluatePublishReadiness(
     request: IMediaReadinessRequest,
   ): Promise<MediaReadinessReport> {
+    return (await this.measure(request)).report;
+  }
+
+  /** The readiness report together with the measurements behind it. */
+  async measure(request: IMediaReadinessRequest): Promise<MeasuredReadiness> {
     const platforms = request.platforms.filter((platform) =>
       hasPlatformMediaSpecs(platform),
     );
@@ -99,24 +113,37 @@ export class MediaReadinessService implements IMediaReadinessGate {
       (assetId) => assetId.length > 0,
     );
     if (platforms.length === 0 || assetIds.length === 0) {
-      return { ...EMPTY_REPORT, checkedAt: new Date().toISOString() };
+      return {
+        probes: new Map(),
+        report: { ...EMPTY_REPORT, checkedAt: new Date().toISOString() },
+      };
     }
 
     const loaded = await this.loadAssets(request.organizationId, assetIds);
     const assets: IMediaReadinessAsset[] = [];
+    const probes = new Map<string, MediaProbe>();
     for (const candidate of loaded.candidates) {
-      assets.push({
-        assetId: candidate.assetId,
-        kind: candidate.kind,
-        ...(await this.resolveProbe(request.organizationId, candidate)),
-      });
+      const { assetId, conversion, kind } = candidate;
+      // A copy without a file yet must not be probed: the outcome would read
+      // as an outage rather than as a conversion that is still running.
+      const outcome =
+        conversion && conversion.state !== 'ready'
+          ? { probe: null }
+          : await this.resolveProbe(request.organizationId, candidate);
+      assets.push({ assetId, conversion, kind, ...outcome });
+      if (outcome.probe) {
+        probes.set(assetId, outcome.probe);
+      }
     }
 
-    return evaluateMediaReadiness({
-      assets,
-      platforms,
-      unresolvedAssetIds: loaded.unresolvedAssetIds,
-    });
+    return {
+      probes,
+      report: evaluateMediaReadiness({
+        assets,
+        platforms,
+        unresolvedAssetIds: loaded.unresolvedAssetIds,
+      }),
+    };
   }
 
   private async loadAssets(
@@ -128,8 +155,11 @@ export class MediaReadinessService implements IMediaReadinessGate {
         category: true,
         cdnUrl: true,
         fileSize: true,
+        generationError: true,
+        generationSource: true,
         id: true,
         mediaProbe: true,
+        status: true,
       },
       where: scopedWhere(organizationId, { id: { in: [...assetIds] } }),
     });
@@ -147,6 +177,7 @@ export class MediaReadinessService implements IMediaReadinessGate {
       return [
         {
           assetId: row.id,
+          conversion: readChannelVideoConversion(row),
           fileSize: row.fileSize ?? null,
           kind,
           persistedProbe: this.parsePersistedProbe(row.id, row.mediaProbe),

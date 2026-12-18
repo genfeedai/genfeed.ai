@@ -5,6 +5,8 @@ import type { AccountPublishingContextService } from '@api/collections/credentia
 import type { CredentialPostingTimesService } from '@api/collections/credentials/services/credential-posting-times.service';
 import type { CredentialPublishingOperationsService } from '@api/collections/credentials/services/credential-publishing-operations.service';
 import type { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
+import type { BrandRestrictedCaller } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
+import type { ChannelVideoService } from '@api/services/channel-video/channel-video.service';
 import { testId } from '@helpers/testing/test-id.helper';
 
 interface PostingTime {
@@ -67,6 +69,52 @@ describe('CredentialsPublishingController', () => {
     const accountPublishingContextService = {
       resolve: async (input: Record<string, unknown>) => input,
     };
+    // The stored setting, as the service keeps it per organization and account.
+    const autoConvert = new Set<string>();
+    const readSetting = (organization: string, credential: string) => ({
+      isAutoConvertEnabled: autoConvert.has(`${organization}:${credential}`),
+      isAvailable: true,
+    });
+    const requireBrand = (caller?: BrandRestrictedCaller) => {
+      if (caller?.allowedBrandIds?.includes(brandId) === false) {
+        throw new Error('Credential not found');
+      }
+    };
+    const channelVideoService = {
+      convert: async (input: BrandRestrictedCaller) => {
+        requireBrand(input);
+        return { converted: input };
+      },
+      getSetting: async (
+        organization: string,
+        credential: string,
+        caller?: BrandRestrictedCaller,
+      ) => {
+        requireBrand(caller);
+        return readSetting(organization, credential);
+      },
+      getStatus: async (
+        input: BrandRestrictedCaller & {
+          credentialId: string;
+          organizationId: string;
+        },
+      ) => {
+        requireBrand(input);
+        return readSetting(input.organizationId, input.credentialId);
+      },
+      updateSetting: async (
+        organization: string,
+        credential: string,
+        isEnabled: boolean,
+        caller?: BrandRestrictedCaller,
+      ) => {
+        requireBrand(caller);
+        const key = `${organization}:${credential}`;
+        if (isEnabled) autoConvert.add(key);
+        else autoConvert.delete(key);
+        return readSetting(organization, credential);
+      },
+    };
     const credentialPostingTimesService = {
       add: async (
         organization: string,
@@ -127,6 +175,7 @@ describe('CredentialsPublishingController', () => {
     controller = new CredentialsPublishingController(
       accountHealthService as unknown as AccountHealthService,
       accountPublishingContextService as unknown as AccountPublishingContextService,
+      channelVideoService as unknown as ChannelVideoService,
       credentialPostingTimesService as unknown as CredentialPostingTimesService,
       credentialPublishingOperationsService as unknown as CredentialPublishingOperationsService,
       credentialPublishingReadinessService as unknown as CredentialPublishingReadinessService,
@@ -258,6 +307,64 @@ describe('CredentialsPublishingController', () => {
         attributes: { organizationId },
         id: credentialId,
         type: 'quota-status',
+      },
+    });
+  });
+
+  it('shows the composer and the settings page one stored convert setting', async () => {
+    await controller.updateVideoConversionSetting(
+      credentialId,
+      { isAutoConvertEnabled: true },
+      user,
+    );
+
+    await expect(
+      controller.getVideoConversionSetting(credentialId, user),
+    ).resolves.toMatchObject({ isAutoConvertEnabled: true });
+    await expect(
+      controller.getVideoConversion(credentialId, 'video-1', user),
+    ).resolves.toMatchObject({ isAutoConvertEnabled: true });
+    await expect(
+      controller.getVideoConversionSetting(
+        credentialId,
+        sessionUser(otherOrganizationId),
+      ),
+    ).resolves.toMatchObject({ isAutoConvertEnabled: false });
+  });
+
+  it('holds a key limited to other brands out of every conversion route', async () => {
+    const restricted = {
+      ...user,
+      allowedBrandIds: [testId('other-brand')],
+    } as unknown as User;
+
+    await expect(
+      controller.getVideoConversionSetting(credentialId, restricted),
+    ).rejects.toThrow('not found');
+    await expect(
+      controller.updateVideoConversionSetting(
+        credentialId,
+        { isAutoConvertEnabled: true },
+        restricted,
+      ),
+    ).rejects.toThrow('not found');
+    await expect(
+      controller.getVideoConversion(credentialId, 'video-1', restricted),
+    ).rejects.toThrow('not found');
+    await expect(
+      controller.convertVideo(credentialId, 'video-1', restricted),
+    ).rejects.toThrow('not found');
+  });
+
+  it('converts a video for the caller organization and user', async () => {
+    await expect(
+      controller.convertVideo(credentialId, 'video-1', user),
+    ).resolves.toEqual({
+      converted: {
+        assetId: 'video-1',
+        credentialId,
+        organizationId,
+        userId,
       },
     });
   });

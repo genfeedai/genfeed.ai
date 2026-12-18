@@ -1,3 +1,4 @@
+import type { ChannelVideoService } from '@api/services/channel-video/channel-video.service';
 import {
   formatMediaReadinessBlockers,
   readBlockingDiagnostics,
@@ -27,22 +28,71 @@ export type AgentPublishMediaGate = {
   cardData: { mediaDiagnostics?: MediaReadinessDiagnostic[] };
 };
 
+type PublishTarget = { credentialId: string; platform: string };
+
+/**
+ * The blockers scheduling will resolve by itself: every target account on the
+ * platform uses a converted copy of the video.
+ */
+async function readConvertedBlockers(params: {
+  blockers: readonly MediaReadinessDiagnostic[];
+  converter: Pick<ChannelVideoService, 'usesConvertedCopy'> | undefined;
+  organizationId: string;
+  targets: readonly PublishTarget[];
+}): Promise<Set<MediaReadinessDiagnostic>> {
+  const { blockers, converter, organizationId, targets } = params;
+  const converted = new Set<MediaReadinessDiagnostic>();
+  if (!converter) {
+    return converted;
+  }
+  const answers = new Map<string, boolean>();
+  for (const blocker of blockers) {
+    const key = `${blocker.platform}:${blocker.assetId}`;
+    let isConverted = answers.get(key);
+    if (isConverted === undefined) {
+      const accounts = targets.filter(
+        (target) => parsePlatform(target.platform) === blocker.platform,
+      );
+      const results = await Promise.all(
+        accounts.map((target) =>
+          converter.usesConvertedCopy({
+            assetId: blocker.assetId,
+            credentialId: target.credentialId,
+            organizationId,
+          }),
+        ),
+      );
+      isConverted = results.length > 0 && results.every(Boolean);
+      answers.set(key, isConverted);
+    }
+    if (isConverted) {
+      converted.add(blocker);
+    }
+  }
+  return converted;
+}
+
 /**
  * Evaluate the attached media and translate the report into what the publish
  * tool needs: a refusal, or the warnings to show on the card.
  */
 export async function resolveAgentPublishMediaGate(params: {
   contentId: string;
+  converter?: Pick<ChannelVideoService, 'usesConvertedCopy'>;
   gate: IMediaReadinessGate | undefined;
   media: readonly AgentPublishTargetMedia[];
   organizationId: string;
-  platforms: readonly string[];
+  targets: readonly PublishTarget[];
 }): Promise<AgentPublishMediaGate> {
   const assetIds = params.media.flatMap((item) => (item.id ? [item.id] : []));
-  const platforms = params.platforms.flatMap((platform) => {
-    const parsed = parsePlatform(platform);
-    return parsed ? [parsed] : [];
-  });
+  const platforms = [
+    ...new Set(
+      params.targets.flatMap(({ platform }) => {
+        const parsed = parsePlatform(platform);
+        return parsed ? [parsed] : [];
+      }),
+    ),
+  ];
   if (!params.gate || assetIds.length === 0 || platforms.length === 0) {
     return { assetIds, blockedResult: null, cardData: {} };
   }
@@ -52,7 +102,14 @@ export async function resolveAgentPublishMediaGate(params: {
     organizationId: params.organizationId,
     platforms,
   });
-  const blockers = readBlockingDiagnostics(report);
+  const found = readBlockingDiagnostics(report);
+  const converted = await readConvertedBlockers({
+    blockers: found,
+    converter: params.converter,
+    organizationId: params.organizationId,
+    targets: params.targets,
+  });
+  const blockers = found.filter((diagnostic) => !converted.has(diagnostic));
   if (blockers.length > 0) {
     return {
       assetIds,
@@ -66,7 +123,16 @@ export async function resolveAgentPublishMediaGate(params: {
     };
   }
 
-  const warnings = readWarningDiagnostics(report);
+  const warnings = [
+    ...[...converted].map(
+      (diagnostic): MediaReadinessDiagnostic => ({
+        ...diagnostic,
+        message: `${diagnostic.message} A converted copy will be used.`,
+        severity: 'warning',
+      }),
+    ),
+    ...readWarningDiagnostics(report),
+  ];
   return {
     assetIds,
     blockedResult: null,

@@ -58,6 +58,11 @@ const VIDEO_JOB_CONFIGS: Partial<Record<JobType, JobConfig>> = {
     defaultPriority: JOB_PRIORITY.NORMAL,
     delay: 2000,
   },
+  [JOB_TYPES.CONVERT_FOR_CHANNEL]: {
+    attempts: 2,
+    defaultPriority: JOB_PRIORITY.NORMAL,
+    delay: 3000,
+  },
   [JOB_TYPES.CONVERT_TO_PORTRAIT]: {
     attempts: 3,
     defaultPriority: JOB_PRIORITY.NORMAL,
@@ -124,6 +129,12 @@ export class VideoQueueService extends BaseQueueService<VideoJobData> {
 
   async addResizeJob(data: VideoJobData): Promise<Job<VideoJobData>> {
     return this.addJob(JOB_TYPES.RESIZE_VIDEO, data, 'resize');
+  }
+
+  async addChannelConversionJob(
+    data: VideoJobData,
+  ): Promise<Job<VideoJobData>> {
+    return this.addJob(JOB_TYPES.CONVERT_FOR_CHANNEL, data, 'channel video');
   }
 
   async addMergeJob(data: VideoJobData): Promise<Job<VideoJobData>> {

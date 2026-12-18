@@ -42,6 +42,7 @@ import PostingSignaturePicker from '@ui/publisher/PostingSignaturePicker';
 import { resolvePlatformCharLimit } from '@ui-constants/platform-char-limit.constant';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ChannelVideoAlerts from '@/components/channel-video/ChannelVideoAlerts';
 import { countCaptionCharacters } from '@/components/posts/character-usage/post-character-usage.util';
 import ModalPostChannelList, {
   isChannelSelectable,
@@ -431,6 +432,16 @@ export default function ModalPostPlatformsTab({
         onConnect={onConnect}
         isConnecting={isConnecting}
         renderEditor={renderChannelEditor}
+      />
+      <ChannelVideoAlerts
+        channels={platformConfigs
+          .filter((config) => config.enabled)
+          .map((config) => ({
+            credentialId: config.credentialId,
+            name: config.handle,
+            platform: config.platform,
+          }))}
+        media={media}
       />
       {platformConfigs.every((config) => !config.enabled) ? (
         <EmptyState description={translate('empty')} size={CardEmptySize.SM} />

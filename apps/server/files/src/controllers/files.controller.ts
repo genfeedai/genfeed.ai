@@ -79,6 +79,9 @@ export class FilesController {
         case JOB_TYPES.RESIZE_VIDEO:
           job = await this.videoQueueService.addResizeJob(jobData);
           break;
+        case JOB_TYPES.CONVERT_FOR_CHANNEL:
+          job = await this.videoQueueService.addChannelConversionJob(jobData);
+          break;
         case JOB_TYPES.MERGE_VIDEOS:
           job = await this.videoQueueService.addMergeJob(jobData);
           break;

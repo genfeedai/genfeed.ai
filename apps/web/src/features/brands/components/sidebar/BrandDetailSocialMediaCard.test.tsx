@@ -531,6 +531,7 @@ describe('BrandDetailSocialMediaCard', () => {
         connectedPlatformsCount={1}
         variant="page"
       />,
+      { wrapper: queryClientWrapper() },
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -560,6 +561,7 @@ describe('BrandDetailSocialMediaCard', () => {
         connectedPlatformsCount={1}
         variant="page"
       />,
+      { wrapper: queryClientWrapper() },
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -943,6 +945,7 @@ describe('BrandDetailSocialMediaCard', () => {
         onRefresh={onRefresh}
         variant="page"
       />,
+      { wrapper: queryClientWrapper() },
     );
 
     fireEvent.click(
@@ -1000,6 +1003,7 @@ describe('BrandDetailSocialMediaCard', () => {
         connectedPlatformsCount={2}
         variant="page"
       />,
+      { wrapper: queryClientWrapper() },
     );
 
     fireEvent.click(

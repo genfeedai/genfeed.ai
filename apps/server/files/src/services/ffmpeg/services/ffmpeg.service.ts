@@ -9,6 +9,7 @@ import {
   FFprobeData,
 } from '@files/shared/interfaces/ffmpeg.interfaces';
 import { VideoEaseCurve } from '@genfeedai/contracts';
+import type { IChannelVideoTarget } from '@genfeedai/contracts/interfaces';
 import { Injectable } from '@nestjs/common';
 
 const END_FRAME_COMPARE_SIZE = 128;
@@ -275,6 +276,20 @@ export class FFmpegService {
       inputPath,
       outputPath,
       options,
+      onProgress,
+    );
+  }
+
+  async convertForChannel(
+    inputPath: string,
+    outputPath: string,
+    target: IChannelVideoTarget,
+    onProgress?: (progress: FFmpegProgress) => void,
+  ): Promise<string> {
+    return this.transform.convertForChannel(
+      inputPath,
+      outputPath,
+      target,
       onProgress,
     );
   }

@@ -247,6 +247,53 @@ describe('FFmpegTransformService', () => {
     });
   });
 
+  describe('convertForChannel', () => {
+    const readArgs = (): string[] => mockCore.executeFFmpeg.mock.calls[0][0];
+    const readOption = (name: string): string | undefined => {
+      const args = readArgs();
+      return args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
+    };
+
+    it('caps the bitrate and only ever scales down', async () => {
+      await service.convertForChannel('/in/video.mov', '/out/copy.mp4', {
+        audioBitrate: 128_000,
+        maxVideoBitrate: 20_000_000,
+        maxWidth: 1920,
+      });
+
+      expect(readOption('-maxrate')).toBe('20000000');
+      expect(readOption('-bufsize')).toBe('10000000');
+      expect(readOption('-c:v')).toBe('libx264');
+      expect(readOption('-c:a')).toBe('aac');
+      expect(readOption('-b:a')).toBe('128000');
+      expect(readOption('-vf')).toBe(
+        "scale=w='min(iw,1920)':h=ih:force_original_aspect_ratio=decrease:force_divisible_by=2",
+      );
+    });
+
+    it('never trims or crops the content', async () => {
+      await service.convertForChannel('/in/video.mov', '/out/copy.mp4', {
+        audioBitrate: 128_000,
+        maxHeight: 1024,
+        maxWidth: 1280,
+      });
+
+      expect(readArgs()).not.toContain('-t');
+      expect(readArgs()).not.toContain('-ss');
+      expect(readOption('-vf')).not.toContain('crop');
+      expect(readArgs()).not.toContain('-maxrate');
+    });
+
+    it('changes the frame rate only when asked to', async () => {
+      await service.convertForChannel('/in/video.mov', '/out/copy.mp4', {
+        audioBitrate: 128_000,
+        frameRate: 60,
+      });
+
+      expect(readOption('-vf')).toContain('fps=60');
+    });
+  });
+
   describe('convertToPortrait', () => {
     it('should use default 1080x1920 when dimensions not provided', async () => {
       await service.convertToPortrait('/in/video.mp4', '/out/portrait.mp4');

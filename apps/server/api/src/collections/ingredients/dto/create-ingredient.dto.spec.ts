@@ -13,6 +13,22 @@ describe('CreateIngredientDto', () => {
       expect(dto).toBeInstanceOf(CreateIngredientDto);
     });
 
+    it.each([
+      ['channel-video-conversion', true],
+      ['fal', false],
+    ])(
+      'for generation source %s, refuses it: %s',
+      async (generationSource, isRefused) => {
+        const errors = await validate(
+          plainToInstance(CreateIngredientDto, { generationSource }),
+        );
+
+        expect(
+          errors.some((error) => error.property === 'generationSource'),
+        ).toBe(isRefused);
+      },
+    );
+
     it('rejects an unbounded agent source action identity', async () => {
       const dto = plainToInstance(CreateIngredientDto, {
         sourceActionId: 'a'.repeat(129),

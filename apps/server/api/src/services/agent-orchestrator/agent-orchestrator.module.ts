@@ -184,6 +184,7 @@ import { AutonomousPublishingModule } from '@api/services/autonomous-publishing/
 import { BrandCopyCheckModule } from '@api/services/brand-copy-check/brand-copy-check.module';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { CacheService } from '@api/services/cache/cache.service';
+import { ChannelVideoModule } from '@api/services/channel-video/channel-video.module';
 import { CollaborationAlertsModule } from '@api/services/collaboration-alerts/collaboration-alerts.module';
 import { ContentQualityModule } from '@api/services/content-quality/content-quality.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
@@ -291,6 +292,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     MarketplaceIntegrationModule,
     McpApprovalsModule,
     MetadataModule,
+    ChannelVideoModule,
     MediaReadinessModule,
     MediaUrlsModule,
     NewsletterAnalyticsModule,

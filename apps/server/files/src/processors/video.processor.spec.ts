@@ -1,6 +1,8 @@
 import os from 'node:os';
 import path from 'node:path';
 import { VideoProcessor } from '@files/processors/video.processor';
+import { ChannelVideoJobService } from '@files/services/channel-video/channel-video-job.service';
+import { VideoCompletionPublisherService } from '@files/services/video-completion/video-completion-publisher.service';
 import { VideoMergeJobService } from '@files/services/video-merge/video-merge-job.service';
 import type { VideoJobData } from '@files/shared/interfaces/job.interface';
 import { VideoTransition } from '@genfeedai/contracts';
@@ -48,6 +50,7 @@ class MockFFmpegService {
   addWatermark = vi.fn();
   trimVideo = vi.fn().mockResolvedValue(undefined);
   compressVideo = vi.fn();
+  convertForChannel = vi.fn().mockResolvedValue('output.mp4');
   adjustVolume = vi.fn();
   addSubtitle = vi.fn();
   generatePreview = vi.fn();
@@ -227,17 +230,32 @@ describe('VideoProcessor', () => {
 
     // VideoProcessor constructor order: FFmpegService, HookRemixService,
     // VideoMergeJobService, S3Service, WebSocketService,
-    // VideoCompletionPublisherService, LoggerService, reference extraction, YtDlpService
+    // VideoCompletionPublisherService, LoggerService, reference extraction, YtDlpService,
+    // ChannelVideoJobService
+    const publisher = Object.assign(
+      new VideoCompletionPublisherService(
+        {} as never,
+        loggerService as unknown as never,
+      ),
+      completionPublisher,
+    );
     processor = new VideoProcessor(
       ffmpegService as unknown as never,
       hookRemixService as unknown as never,
       videoMergeJobService,
       s3Service as unknown as never,
       webSocketService as unknown as never,
-      completionPublisher as never,
+      publisher,
       loggerService as unknown as never,
       clipperReferenceFrameExtractionService as never,
       ytDlpService as never,
+      new ChannelVideoJobService(
+        ffmpegService as unknown as never,
+        s3Service as unknown as never,
+        webSocketService as unknown as never,
+        publisher,
+        loggerService as unknown as never,
+      ),
     );
   });
 
@@ -528,6 +546,50 @@ describe('VideoProcessor', () => {
         1920,
         expect.any(Function),
       );
+    });
+  });
+
+  // ==========================================================================
+  // channel conversion
+  // ==========================================================================
+  describe('channel conversion', () => {
+    const channelVideoTarget = {
+      audioBitrate: 128_000,
+      maxVideoBitrate: 20_000_000,
+      maxWidth: 1920,
+    };
+
+    it('encodes to the requested limits and stores the copy', async () => {
+      const data = createMockJobData({
+        params: { channelVideoTarget, s3Key: 'ingredients/videos/source' },
+      });
+
+      const result = await processor.process(
+        createMockJob(JOB_TYPES.CONVERT_FOR_CHANNEL, data),
+      );
+
+      expect(ffmpegService.convertForChannel).toHaveBeenCalledWith(
+        expect.stringContaining('input.mp4'),
+        expect.stringContaining('output.mp4'),
+        channelVideoTarget,
+        expect.any(Function),
+      );
+      expect(result).toMatchObject({ success: true });
+      expect(s3Service.uploadFile).toHaveBeenCalled();
+    });
+
+    it('fails without storing anything when the encode fails', async () => {
+      ffmpegService.convertForChannel.mockRejectedValueOnce(
+        new Error('encode failed'),
+      );
+      const data = createMockJobData({
+        params: { channelVideoTarget, s3Key: 'ingredients/videos/source' },
+      });
+
+      await expect(
+        processor.process(createMockJob(JOB_TYPES.CONVERT_FOR_CHANNEL, data)),
+      ).rejects.toThrow('encode failed');
+      expect(s3Service.uploadFile).not.toHaveBeenCalled();
     });
   });
 

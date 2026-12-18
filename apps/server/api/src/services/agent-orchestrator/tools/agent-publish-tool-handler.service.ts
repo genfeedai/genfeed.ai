@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { AgentPublishAuditsService } from '@api/collections/agent-publish-audits/services/agent-publish-audits.service';
-import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
@@ -54,6 +53,7 @@ import { AgentTranslatePostToolHandler } from '@api/services/agent-orchestrator/
 import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
 import { BrandCopyCheckService } from '@api/services/brand-copy-check/brand-copy-check.service';
 import { CacheService } from '@api/services/cache/cache.service';
+import { ChannelVideoService } from '@api/services/channel-video/channel-video.service';
 import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import {
@@ -108,8 +108,6 @@ export class AgentPublishToolHandler {
     @Optional()
     private readonly repurposeHandler?: AgentRepurposeToolHandler,
     @Optional()
-    _agentStrategiesService?: AgentStrategiesService,
-    @Optional()
     private readonly agentPublishAuditsService?: AgentPublishAuditsService,
     @Optional()
     @Inject(CacheService)
@@ -125,6 +123,8 @@ export class AgentPublishToolHandler {
     private readonly brandCopyCheckService?: BrandCopyCheckService,
     @Optional()
     private readonly translatePostHandler?: AgentTranslatePostToolHandler,
+    @Optional()
+    private readonly channelVideoService?: ChannelVideoService,
   ) {}
 
   async recordExternalPublication(
@@ -246,10 +246,11 @@ export class AgentPublishToolHandler {
 
     const mediaGate = await resolveAgentPublishMediaGate({
       contentId,
+      converter: this.channelVideoService,
       gate: this.mediaReadinessService,
       media,
       organizationId: ctx.organizationId,
-      platforms: createdPlatforms,
+      targets: resolvedTargets.targets,
     });
     if (mediaGate.blockedResult) {
       return mediaGate.blockedResult;
@@ -367,7 +368,6 @@ export class AgentPublishToolHandler {
       idempotencyKey,
       ingredientBrandId,
       mediaGate,
-      missingPlatforms,
       postGroupsService: this.postGroupsService,
       postingSetId,
       publishPolicy,
