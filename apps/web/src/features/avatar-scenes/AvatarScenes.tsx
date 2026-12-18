@@ -14,16 +14,20 @@ import {
   PopoverPanelContent,
   PopoverTrigger,
 } from '@ui/primitives/popover';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import LibraryPickerOverlay from '@/features/library-remix/LibraryPickerOverlay';
 import LibrarySourcePreview, {
   getLibrarySourceLabel,
 } from '@/features/library-remix/LibrarySourcePreview';
 import { readRelationshipId } from '@/features/library-remix/library-remix-reference';
 import { resolveStudioAssetUrl } from '@/features/studio/playground/utils/studio-playground-asset';
 import { buildStudioPromptEntryHref } from '@/features/studio/playground/utils/studio-prompt-entry';
+
+const LibraryPickerOverlay = dynamic(
+  () => import('@/features/library-remix/LibraryPickerOverlay'),
+);
 
 interface AvatarScenesProps {
   brandId: string;

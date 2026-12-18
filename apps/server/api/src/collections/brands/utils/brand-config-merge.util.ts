@@ -12,7 +12,7 @@
  * patch target: the agent profile card rebuilds it from form state and omits
  * overrides the user cleared, so merging would resurrect deleted overrides.
  */
-export const MERGEABLE_AGENT_CONFIG_KEYS: ReadonlySet<string> = new Set([
+const MERGEABLE_AGENT_CONFIG_KEYS: ReadonlySet<string> = new Set([
   'autoPublish',
   'prompting',
   'schedule',
@@ -48,7 +48,7 @@ export function omitUndefinedFields(
  * top level: spreading a class instance would write `undefined` over each
  * stored value the caller never mentioned.
  */
-export function mergeDefinedKeys(
+function mergeDefinedKeys(
   current: Record<string, unknown>,
   incoming: Record<string, unknown>,
 ): Record<string, unknown> {
