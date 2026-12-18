@@ -91,6 +91,9 @@ describe('content script text actions for the side panel', () => {
   });
 
   afterEach(() => {
+    // Unload the page so the content script drops its observer and any pending
+    // batch timer before the jsdom window is gone.
+    window.dispatchEvent(new Event('pagehide'));
     for (const id of pollIntervals.splice(0)) {
       window.clearInterval(id);
     }

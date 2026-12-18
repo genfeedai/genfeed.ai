@@ -30,12 +30,16 @@ export const MODEL_PROVIDER_ASSOCIATIONS = [
     provider: 'beatapi',
     endpoint: 'minimax-h3',
   },
-  // Seedance 2.0, 2.0 Fast and 2.0 Mini on Fliq, reviewed against
-  // letsfliq.com/docs and letsfliq.com/models (2026-12-07). Fliq's list prices
-  // are 12 to 20% under Replicate's, so the cheapest-offer rule routes every
-  // matching request there once the Fliq routing switch is on. The input
-  // adapter offers text-to-video only: frames and reference media (billed per
-  // second of input video), a seed (Fliq has none) and 4K stay on Replicate.
+  // Seedance on Fliq, reviewed against letsfliq.com/docs and
+  // letsfliq.com/models. These offers compete on price once the Fliq routing
+  // switch is on. The input adapter declines what Fliq cannot serve at the
+  // reviewed rates: reference video and a seed.
+  {
+    modelKey: 'bytedance/seedance-2.5',
+    executionModelKey: 'fliq/seedance-2-5',
+    provider: 'fliq',
+    endpoint: 'dreamina-seedance-2-5-260628',
+  },
   {
     modelKey: 'bytedance/seedance-2.0',
     executionModelKey: 'fliq/seedance-2-0',
@@ -108,12 +112,8 @@ export const MODEL_PROVIDER_ASSOCIATIONS = [
     provider: 'fal',
     endpoint: 'fal-ai/pixverse/v6/text-to-video',
   },
-  // Seedream 5.5 on Fliq, reviewed against letsfliq.com/models/seedream-5.5
-  // (2026-12-07), built from the docs with no live call yet. Fliq's 2K tier is
-  // $0.035 against fal's $0.0405 above 2.61 megapixels, so the input adapter
-  // offers only 2.61 to 4.5 megapixel requests at a listed ratio, always at
-  // the 2K tier, and declines references and a seed. Smaller requests stay on
-  // fal, where $0.03 is cheaper.
+  // Seedream 5.5 on Fliq, text-to-image only. References and a seed stay on
+  // fal, as do ratios and sizes outside Fliq's 1K, 1.5K and 2K tiers.
   {
     modelKey: 'fal-ai/seedream-5.5',
     executionModelKey: 'fliq/seedream-5-5',

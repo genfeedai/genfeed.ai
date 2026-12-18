@@ -1,10 +1,10 @@
+import { FLIQ_API_URL } from '@api/services/integrations/fliq/fliq-key-validation';
 import type { VideoProviderRequestState } from '@genfeedai/contracts/queue';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { z } from 'zod';
 
-const FLIQ_API_URL = 'https://api.letsfliq.com/api/v3';
 const REQUEST_TIMEOUT_MS = 30_000;
 const IMAGE_TIMEOUT_MS = 120_000;
 
@@ -36,14 +36,15 @@ const imageResult = z.object({
   data: z.array(z.object({ url: z.string().optional() })).min(1),
 });
 
+/** Fliq refused the submission, so no task exists and nothing is billed. */
+export class FliqSubmissionRejectedError extends ServiceUnavailableException {}
+
 /**
  * Fliq video API (`/contents/generations/tasks`), read from letsfliq.com/docs
  * on 2026-12-07. Fliq resells ByteDance's Seedance behind the official
  * request fields. Result links expire after 24 hours; the caller downloads the
  * output right away, as it does for every remote-output provider.
  */
-export class FliqSubmissionRejectedError extends ServiceUnavailableException {}
-
 @Traced()
 @Injectable()
 export class FliqService {
@@ -53,8 +54,9 @@ export class FliqService {
     model: string,
     input: Record<string, unknown>,
     onStarted?: () => unknown,
+    apiKeyOverride?: string,
   ): Promise<string> {
-    const apiKey = this.config.get<string>('FLIQ_API_KEY');
+    const apiKey = apiKeyOverride ?? this.config.get<string>('FLIQ_API_KEY');
     if (!apiKey)
       throw new ServiceUnavailableException('Fliq is not configured');
     await onStarted?.();
@@ -64,7 +66,7 @@ export class FliqService {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(this.createBody(model, input)),
+      body: JSON.stringify(buildFliqVideoBody(model, input)),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       redirect: 'error',
     });
@@ -78,8 +80,11 @@ export class FliqService {
     return task.id ?? task.task_id ?? '';
   }
 
-  async readVideoRequest(id: string): Promise<VideoProviderRequestState> {
-    const apiKey = this.config.get<string>('FLIQ_API_KEY');
+  async readVideoRequest(
+    id: string,
+    apiKeyOverride?: string,
+  ): Promise<VideoProviderRequestState> {
+    const apiKey = apiKeyOverride ?? this.config.get<string>('FLIQ_API_KEY');
     if (!apiKey)
       throw new ServiceUnavailableException('Fliq is not configured');
     const response = await fetch(
@@ -116,18 +121,20 @@ export class FliqService {
     input: Record<string, unknown>,
     onStarted?: () => unknown,
     signal?: AbortSignal,
+    apiKeyOverride?: string,
   ): Promise<string> {
-    const apiKey = this.config.get<string>('FLIQ_API_KEY');
+    const apiKey = apiKeyOverride ?? this.config.get<string>('FLIQ_API_KEY');
     if (!apiKey)
       throw new ServiceUnavailableException('Fliq is not configured');
     await onStarted?.();
     const response = await fetch(`${FLIQ_API_URL}/images/generations`, {
-      body: JSON.stringify({ model, ...input }),
+      body: JSON.stringify({ model, ...input, response_format: 'url' }),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
       method: 'POST',
+      redirect: 'error',
       signal: AbortSignal.any([
         AbortSignal.timeout(IMAGE_TIMEOUT_MS),
         ...(signal ? [signal] : []),
@@ -144,16 +151,33 @@ export class FliqService {
       );
     return output;
   }
+}
 
-  private createBody(
-    model: string,
-    input: Record<string, unknown>,
-  ): Record<string, unknown> {
-    const { prompt, ...settings } = input;
-    return {
-      content: [{ text: prompt, type: 'text' }],
-      model,
-      ...settings,
-    };
-  }
+export function buildFliqVideoBody(
+  model: string,
+  input: Record<string, unknown>,
+) {
+  const {
+    prompt,
+    image,
+    last_frame,
+    reference_images,
+    reference_audios,
+    ...settings
+  } = input;
+  const content: Record<string, unknown>[] = [{ text: prompt, type: 'text' }];
+  const addImage = (url: unknown, role: string) =>
+    content.push({ type: 'image_url', image_url: { url }, role });
+  if (image) addImage(image, 'first_frame');
+  if (last_frame) addImage(last_frame, 'last_frame');
+  if (Array.isArray(reference_images))
+    for (const url of reference_images) addImage(url, 'reference_image');
+  if (Array.isArray(reference_audios))
+    for (const url of reference_audios)
+      content.push({
+        type: 'audio_url',
+        audio_url: { url },
+        role: 'reference_audio',
+      });
+  return { ...settings, model, content };
 }

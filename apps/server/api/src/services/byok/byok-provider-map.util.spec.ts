@@ -27,6 +27,9 @@ describe('byok-provider-map.util', () => {
   );
 
   it.each([
+    ['fal-ai/seedream-5.5', ModelProvider.FLIQ, ByokProvider.FLIQ],
+    ['bytedance/seedance-2.5', ModelProvider.FLIQ, ByokProvider.FLIQ],
+    ['fal-ai/seedream-5.5', ModelProvider.FAL, ByokProvider.FAL],
     ['google/nano-banana-pro', ModelProvider.REPLICATE, ByokProvider.REPLICATE],
     ['openai/gpt-image-2', ModelProvider.REPLICATE, ByokProvider.REPLICATE],
     [

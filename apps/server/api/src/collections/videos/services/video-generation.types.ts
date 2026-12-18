@@ -58,6 +58,7 @@ export interface DispatchVideoGenerationParams {
    * cannot honor it always charge credits (see `resolveModelByokProvider`).
    */
   apiKeyOverride?: string;
+  byokProvider?: string;
   model: string;
   modelEndpoint?: string;
   modelInputSchema?: Record<string, unknown>;

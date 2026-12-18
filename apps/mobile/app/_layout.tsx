@@ -8,18 +8,20 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo } from 'react';
+import { Platform } from 'react-native';
 import { MobileAuthProvider, useMobileAuth } from '@/contexts/auth-context';
 import { GuestProvider } from '@/contexts/guest-context';
 import { MobileThemeProvider, useMobileTheme } from '@/contexts/theme-context';
+import { fetchUpcoming } from '@/hooks/use-schedule';
 import { notificationsService } from '@/services/notifications.service';
+import { syncWidget } from '@/services/schedule-widget';
 import { sentryService } from '@/services/sentry.service';
 
 sentryService.init();
 void SplashScreen.preventAutoHideAsync();
 
 function AppInitializer() {
-  const { getToken, isSignedIn, user } = useMobileAuth();
-
+  const { getToken, isSignedIn, user, isLoaded } = useMobileAuth();
   // use-effect-audit: ignore syncs the signed-in user to Sentry
   useEffect(() => {
     if (isSignedIn && user) {
@@ -33,14 +35,25 @@ function AppInitializer() {
     }
   }, [isSignedIn, user]);
 
-  // use-effect-audit: ignore abortable push token registration
+  // use-effect-audit: ignore sync device services with the signed-in session
   useEffect(() => {
-    if (!isSignedIn) {
+    if (!isLoaded) return;
+    if (!isSignedIn || !user?.id) {
+      if (Platform.OS === 'ios') syncWidget();
       return;
     }
 
     const abortController = new AbortController();
 
+    if (Platform.OS === 'ios') {
+      void getToken()
+        .then((token) =>
+          token && !abortController.signal.aborted
+            ? fetchUpcoming(token, undefined, abortController.signal)
+            : undefined,
+        )
+        .catch(() => {});
+    }
     const initNotifications = async () => {
       try {
         const pushToken =
@@ -67,7 +80,7 @@ function AppInitializer() {
     return () => {
       abortController.abort();
     };
-  }, [isSignedIn, getToken]);
+  }, [isLoaded, isSignedIn, user?.id, getToken]);
 
   return null;
 }

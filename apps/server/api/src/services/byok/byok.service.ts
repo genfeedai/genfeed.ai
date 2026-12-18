@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { OrganizationPaidAccessService } from '@api/common/subscriptions/organization-paid-access.service';
-import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { encodeJwtToken } from '@api/helpers/utils/jwt/jwt.util';
+import { byokCredentialId } from '@api/services/byok/byok-credential-id.util';
 import type { ResolvedByokCredential } from '@api/services/byok/byok-credential-identity.interface';
+import { BYOK_PROVIDER_LABELS } from '@api/services/byok/byok-provider-labels.constant';
 import { assertTierIncludesByok } from '@api/services/byok/byok-tier-entitlement.util';
 import { CacheService } from '@api/services/cache/cache.service';
 import { parseCrunEstimate } from '@api/services/integrations/crun/crun-response.schema';
@@ -11,6 +12,7 @@ import { BflDirectClient } from '@api/services/integrations/direct-media/bfl/bfl
 import { GoogleDirectClient } from '@api/services/integrations/direct-media/google/google-direct.client';
 import { RunwayDirectClient } from '@api/services/integrations/direct-media/runway/runway-direct.client';
 import { XaiDirectClient } from '@api/services/integrations/direct-media/xai/xai-direct.client';
+import { validateFliqKey } from '@api/services/integrations/fliq/fliq-key-validation';
 import {
   HIGGSFIELD_API_BASE,
   HIGGSFIELD_CREDENTIAL_PROBE_PATH,
@@ -43,10 +45,6 @@ import {
 } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
-/**
- * Provider chrome only — no model catalogs. Model lists go stale and must not
- * live in this map; the UI shows name + logo + connection status.
- */
 function readOpenRouterValidationError(error: unknown): {
   message?: string;
   status?: number;
@@ -101,122 +99,6 @@ function describeOpenRouterValidationError(error: unknown): string {
 
   return 'OpenRouter key validation failed';
 }
-
-const BYOK_PROVIDER_LABELS: Record<
-  ByokProvider,
-  {
-    label: string;
-    /** Kept empty on purpose — do not list models here. */
-    description: string;
-    docsUrl: string;
-    requiresSecret?: boolean;
-    supportsOAuth?: boolean;
-  }
-> = {
-  [ByokProvider.ANTHROPIC]: {
-    description: '',
-    docsUrl: 'https://console.anthropic.com/settings/keys',
-    label: 'Anthropic',
-  },
-  [ByokProvider.OPENAI]: {
-    description: '',
-    docsUrl: 'https://platform.openai.com/api-keys',
-    label: 'OpenAI',
-    supportsOAuth: true,
-  },
-  [ByokProvider.OPENROUTER]: {
-    description: '',
-    docsUrl: 'https://openrouter.ai/keys',
-    label: 'OpenRouter',
-  },
-  [ByokProvider.ELEVENLABS]: {
-    description: '',
-    docsUrl: 'https://elevenlabs.io/app/settings/api-keys',
-    label: 'ElevenLabs',
-  },
-  [ByokProvider.REPLICATE]: {
-    description: '',
-    docsUrl: 'https://replicate.com/account/api-tokens',
-    label: 'Replicate',
-  },
-  [ByokProvider.CRUN]: {
-    description: '',
-    docsUrl: 'https://crun.ai/user-api-key',
-    label: 'Crun',
-  },
-  [ByokProvider.FAL]: {
-    description: '',
-    docsUrl: 'https://fal.ai/dashboard/keys',
-    label: 'fal.ai',
-  },
-  [ByokProvider.ARGIL]: {
-    description: '',
-    docsUrl: 'https://app.argil.ai',
-    label: 'Argil',
-  },
-  [ByokProvider.HEYGEN]: {
-    description: '',
-    docsUrl: 'https://app.heygen.com/settings',
-    label: 'HeyGen',
-  },
-  [ByokProvider.HEDRA]: {
-    description: '',
-    docsUrl: 'https://www.hedra.com/settings',
-    label: 'Hedra',
-  },
-  [ByokProvider.KLINGAI]: {
-    description: '',
-    docsUrl: 'https://klingai.com',
-    label: 'Kling AI',
-    requiresSecret: true,
-  },
-  [ByokProvider.LEONARDOAI]: {
-    description: '',
-    docsUrl: 'https://app.leonardo.ai/api-access',
-    label: 'Leonardo.AI',
-  },
-  [ByokProvider.HIGGSFIELD]: {
-    description: '',
-    docsUrl: 'https://docs.higgsfield.ai',
-    label: 'Higgsfield',
-    requiresSecret: true,
-  },
-  [ByokProvider.APIFY]: {
-    description: '',
-    docsUrl: 'https://console.apify.com/account/integrations',
-    label: 'Apify',
-  },
-  [ByokProvider.VEXQO]: {
-    description: '',
-    docsUrl: 'https://vexqo.dev/meta-ad-library-api/',
-    label: 'Vexqo',
-  },
-  [ByokProvider.GOOGLE]: {
-    description: '',
-    docsUrl: 'https://aistudio.google.com/apikey',
-    label: 'Google Gemini API',
-  },
-  [ByokProvider.XAI]: {
-    description: '',
-    docsUrl: 'https://console.x.ai',
-    label: 'xAI',
-  },
-  [ByokProvider.BFL]: {
-    description: '',
-    docsUrl: 'https://api.bfl.ai',
-    label: 'Black Forest Labs',
-  },
-  [ByokProvider.RUNWAY]: {
-    description: '',
-    docsUrl: 'https://dev.runwayml.com',
-    label: 'Runway',
-  },
-  [ByokProvider.VOYAGER]: {
-    description: '',
-    docsUrl: 'https://api.voyager.so/v1/openapi.json',
-    label: 'Voyager',
-  },
-};
 
 /**
  * Organization-owned provider keys (BYOK). On deployments with organization
@@ -288,6 +170,26 @@ export class ByokService {
     return { apiKey: EncryptionUtil.decrypt(entry.apiKey) };
   }
 
+  /**
+   * Reads accepted Fliq videos only, so it skips the plan and enabled checks.
+   * New submissions still use the strict lookup. Read failures throw;
+   * `undefined` means the key is gone.
+   */
+  async lookupRetainedFliqCredential(
+    orgId: string,
+  ): Promise<ResolvedByokCredential | undefined> {
+    const settings = await this.organizationSettingsService.findOne({
+      organizationId: orgId,
+    });
+    if (!settings) return undefined;
+    const entry = this.getByokKeys(settings)[ByokProvider.FLIQ];
+    if (!entry?.apiKey) return undefined;
+    return {
+      credentialId: byokCredentialId(orgId, ByokProvider.FLIQ, entry),
+      apiKey: EncryptionUtil.decrypt(entry.apiKey),
+    };
+  }
+
   /** Strict lookup whose identity changes only with the encrypted credential version. */
   async lookupApiKeyWithIdentity(
     orgId: string,
@@ -318,13 +220,7 @@ export class ByokService {
     }
 
     return {
-      credentialId: quoteSnapshotHash({
-        version: 1,
-        organizationId: orgId,
-        provider,
-        encryptedApiKey: entry.apiKey,
-        encryptedApiSecret: entry.apiSecret,
-      }),
+      credentialId: byokCredentialId(orgId, provider, entry),
       apiKey: EncryptionUtil.decrypt(entry.apiKey),
       apiSecret: entry.apiSecret
         ? EncryptionUtil.decrypt(entry.apiSecret)
@@ -621,6 +517,8 @@ export class ByokService {
           return await new BflDirectClient().validateCredential({ apiKey });
         case ByokProvider.RUNWAY:
           return await new RunwayDirectClient().validateCredential({ apiKey });
+        case ByokProvider.FLIQ:
+          return await validateFliqKey(apiKey);
         case ByokProvider.VOYAGER:
           return await validateVoyagerKey(this.httpService, apiKey);
         case ByokProvider.ANTHROPIC:

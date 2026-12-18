@@ -359,3 +359,4 @@ vi.mock('react-native', () => {
     useColorScheme: vi.fn(() => 'dark'),
   };
 });
+vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'div' }));

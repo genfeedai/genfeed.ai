@@ -1,6 +1,7 @@
 export enum ModelProvider {
   REPLICATE = 'replicate',
   FAL = 'fal',
+  FLIQ = 'fliq',
   CRUN = 'crun',
   OPENROUTER = 'openrouter',
   GENFEED_AI = 'genfeed-ai',

@@ -1,4 +1,5 @@
 import {
+  FLIQ_SEEDANCE_25_INPUT_SCHEMA,
   FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
   FLIQ_SEEDANCE_INPUT_SCHEMA,
   FLIQ_SEEDANCE_MINI_INPUT_SCHEMA,
@@ -63,6 +64,10 @@ function fliqFixture(
 }
 
 export const FLIQ_SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
+  'dreamina-seedance-2-5-260628': fliqFixture(
+    FLIQ_SEEDANCE_25_INPUT_SCHEMA,
+    VIDEO_TASK_OUTPUT,
+  ),
   'dreamina-seedance-2-0-260128': fliqFixture(
     FLIQ_SEEDANCE_INPUT_SCHEMA,
     VIDEO_TASK_OUTPUT,

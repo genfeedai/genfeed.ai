@@ -35,6 +35,7 @@ credits: generations run on your organization key (or the fallback key in your
 | `xai` | xAI | Prepared direct image/video contracts and credential validation | No direct runtime fallback wired | [Console](https://console.x.ai) |
 | `bfl` | Black Forest Labs | Prepared direct image contracts and credential validation | No direct runtime fallback wired | [API dashboard](https://api.bfl.ai) |
 | `runway` | Runway | Prepared direct image/video contracts and credential validation | No direct runtime fallback wired | [Developer dashboard](https://dev.runwayml.com) |
+| `fliq` | Fliq | Seedance video and Seedream images | `FLIQ_API_KEY` | [API docs](https://letsfliq.com/docs) |
 | `voyager` | Voyager | Video generation on your own Voyager account; no credits are charged | Organization key only | [API keys](https://docs.voyager.so/api/authentication) |
 | `apify`      | Apify       | Social trend and monitored-account ingestion | `APIFY_API_TOKEN`                              | [Integrations](https://console.apify.com/account/integrations) |
 | `vexqo` | Vexqo | Meta competitor ad research | Organization key only | [Meta Ad Library API](https://vexqo.dev/meta-ad-library-api/) |
@@ -43,6 +44,32 @@ The keys in the first column are stable organization BYOK identifiers. The
 deployed model registry remains the source of truth for model availability. The
 configuration and execution steps below apply to deployed provider cards and
 routes; prepared direct media entries are not a launch or activation guide.
+
+### Fliq for Seedance and Seedream
+
+In **Connectors → Providers**, choose **Fliq → Add key** and **Validate & Save**.
+Genfeed checks the key by looking up an expired task ID. This creates no media.
+The usual BYOK plan requirements apply. When a quote selects Fliq, an enabled
+organization key pays for the generation on Fliq. Check the quoted provider
+before starting a job. Saving the key leaves provider selection unchanged.
+You can replace or remove the key at any time. Genfeed can only collect a video
+with the key that started it, so changing the key ends videos still in progress.
+Fliq may still charge for them. If your plan lapses, videos already started
+still finish.
+
+Operators can run `bun run seed:reference-data` from `apps/server/api` and enable
+Fliq in admin. Existing provider switches and model pins stay in effect. Set
+`FLIQ_API_KEY` for platform-funded jobs. The sync refreshes input fields on
+existing Seedance 2.0 offers managed by the rate sheet.
+
+- Seedance 2.5 accepts 4–30 seconds. Seedance 2.0, Fast and Mini accept 4–15
+  seconds. Use HTTPS URLs for media. Set the ratio to adaptive for an opening
+  frame and optional closing frame. Reference images and audio use a separate
+  mode. Only 2.5 accepts audio alone. Video references require separate pricing
+  and are excluded from these offers.
+- Seedream 5.5 generates images from text at 1K, 1.5K and 2K. Genfeed maps the
+  requested dimensions to a supported aspect ratio and quotes the corresponding
+  size tier. The provider returns one image per request.
 
 ### Vexqo for Meta competitor research
 
@@ -89,7 +116,6 @@ models are active, and an operator turns on its provider routing switch in admin
 | Provider | Used for                          | Environment variables                   |
 | -------- | --------------------------------- | --------------------------------------- |
 | BeatAPI | Seedance 2.0, Fast, Mini, 2.5 and MiniMax H3 video | `BEATAPI_API_KEY` |
-| Fliq     | Seedance 2.0 video models         | `FLIQ_API_KEY`                          |
 | Mureka   | Music generation (`mureka-9`)     | `MUREKA_API_KEY`, `MUREKA_API_BASE_URL` |
 
 `MUREKA_API_BASE_URL` defaults to `https://api.mureka.ai`.

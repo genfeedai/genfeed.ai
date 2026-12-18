@@ -36,6 +36,11 @@ export const BYOK_MODEL_ROUTES: readonly ByokModelRoute[] = [
     modelProvider: ModelProvider.FAL,
   },
   {
+    byokProvider: ByokProvider.FLIQ,
+    modelKeyPrefixes: ['fliq/'],
+    modelProvider: ModelProvider.FLIQ,
+  },
+  {
     byokProvider: ByokProvider.CRUN,
     modelKeyPrefixes: ['crun/'],
     modelProvider: ModelProvider.CRUN,

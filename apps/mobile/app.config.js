@@ -44,7 +44,7 @@ export default {
 
     ios: {
       associatedDomains: ['applinks:genfeed.ai'],
-      buildNumber: '3',
+      buildNumber: '4',
       bundleIdentifier: 'ai.genfeed.mobile',
       infoPlist: {
         // HTTPS only, which Apple exempts from export-compliance paperwork.
@@ -64,6 +64,22 @@ export default {
 
     plugins: [
       'expo-router',
+      [
+        'expo-widgets',
+        {
+          groupIdentifier: 'group.ai.genfeed.mobile',
+          bundleIdentifier: 'ai.genfeed.mobile.ExpoWidgetsTarget',
+          widgets: [
+            {
+              name: 'GenfeedSchedule',
+              displayName: 'Upcoming posts',
+              description:
+                'See the next three posts scheduled over seven days.',
+              ios: { supportedFamilies: ['systemMedium'] },
+            },
+          ],
+        },
+      ],
       [
         'expo-splash-screen',
         {

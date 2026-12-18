@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   deriveRequiredSelectorKeys,
   parseContractReviewedPricing,
@@ -281,7 +282,22 @@ async function seedEntry(
   const endpoint = model.endpoint || entry.endpoint;
   const version = hashReviewedRateSheetEntry(entry);
   const isForced = options.reviewedBy !== undefined;
-  if (model.reviewedProviderContractVersion === version && !isForced)
+  const fliqSchema =
+    entry.provider === 'fliq' ? FLIQ_SCHEMA_FIXTURES[endpoint] : undefined;
+  const refreshFliq = Boolean(
+    fliqSchema &&
+      isRecord(model.providerInputSchema) &&
+      model.providerInputSchema.$id === fliqSchema.schemaFamily &&
+      !isDeepStrictEqual(
+        model.providerInputSchema,
+        fliqSchema.openapi.components.schemas.Input,
+      ),
+  );
+  if (
+    model.reviewedProviderContractVersion === version &&
+    !isForced &&
+    !refreshFliq
+  )
     return false;
 
   if (model.reviewedProviderContractVersion && !isForced) {
@@ -301,7 +317,18 @@ async function seedEntry(
         )
       : null;
     // The reviewed contract already charges these rates.
-    if (parsed && hashReviewedRateSheetEntry(parsed) === version) return false;
+    if (parsed && hashReviewedRateSheetEntry(parsed) === version) {
+      if (
+        !refreshFliq ||
+        reviewed?.reviewedBy !== RATE_SHEET_REVIEWER ||
+        (!isDeepStrictEqual(reviewed.inputSchema, model.providerInputSchema) &&
+          !isDeepStrictEqual(
+            reviewed.inputSchema,
+            fliqSchema?.openapi.components.schemas.Input,
+          ))
+      )
+        return false;
+    }
     // An operator approved something at or after the sheet's date.
     if (
       reviewed?.reviewedBy &&
@@ -316,7 +343,9 @@ async function seedEntry(
     entry.provider === 'beatapi'
       ? BEATAPI_SCHEMA_FIXTURES[entry.endpoint]
       : SCHEMA_FIXTURES[entry.endpoint];
-  const hasSchema = !isEmptySchema(model.providerInputSchema);
+  // Fliq input schemas ship with the rate sheet, so a refresh replaces the
+  // stored schema instead of keeping it.
+  const hasSchema = !isEmptySchema(model.providerInputSchema) && !refreshFliq;
   // A contract is never promoted without an output schema: take it from the
   // shipped fixture, else from the latest provider contract observed for this
   // endpoint. With neither the model stays red.
@@ -402,6 +431,16 @@ async function seedEntry(
     ...(invariantSelectors.length ? { invariantSelectors } : {}),
   } as unknown as Prisma.InputJsonValue;
 
+  const identity = { endpoint, provider: entry.provider, version };
+  const refreshed = {
+    ...(refreshFliq && fliqSchema
+      ? { inputSchema, openapi: fliqSchema.openapi }
+      : {}),
+    pricing,
+    reviewStatus: 'approved',
+    reviewedAt,
+    reviewedBy: options.reviewedBy ?? RATE_SHEET_REVIEWER,
+  };
   await prisma.modelProviderContract.upsert({
     create: {
       billingUnit: entry.rates[0]?.unit ?? null,
@@ -440,22 +479,27 @@ async function seedEntry(
     },
     // Re-applying the sheet also repairs a contract whose stored invariants
     // went stale because the provider schema gained a toggle after seeding.
-    update: isForced
-      ? {
-          pricing,
-          reviewStatus: 'approved',
-          reviewedAt,
-          reviewedBy: options.reviewedBy,
-        }
-      : {},
-    where: {
-      provider_endpoint_version: {
-        endpoint,
-        provider: entry.provider,
-        version,
-      },
-    },
+    update: isForced ? refreshed : {},
+    where: { provider_endpoint_version: identity },
   });
+  // The reviewer is matched in the write itself: an operator may have approved
+  // this contract since it was read, and a schema refresh never replaces that.
+  if (refreshFliq && !isForced) {
+    // sql-risk-audit: ignore bulk-write-tenant-review -- ModelProviderContract is platform catalog data with no tenant column; the unique provider/endpoint/version key bounds this compare-and-set to one row.
+    const updated = await prisma.modelProviderContract.updateMany({
+      data: refreshed,
+      where: {
+        ...identity,
+        OR: [{ reviewedBy: null }, { reviewedBy: RATE_SHEET_REVIEWER }],
+      },
+    });
+    if (updated.count !== 1) {
+      logger?.warn(
+        `Rate sheet entry ${entry.endpoint} skipped: an operator reviewed the contract`,
+      );
+      return false;
+    }
+  }
   // Compare-and-set on the pointer we read: if an operator approved something
   // since, the sheet does not overwrite it.
   const promoted = await prisma.model.updateMany({

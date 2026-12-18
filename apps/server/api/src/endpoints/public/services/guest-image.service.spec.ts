@@ -1,3 +1,5 @@
+import type { CacheService } from '@api/services/cache/cache.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   readDeviceCheckKey,
@@ -6,12 +8,15 @@ import {
 } from './guest-image.service';
 
 const send = vi.hoisted(() => vi.fn());
-vi.mock('@aws-sdk/client-ssm', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@aws-sdk/client-ssm')>()),
-  SSMClient: class {
-    send = send;
-  },
-}));
+const ssmWithFakeSend = vi.hoisted(
+  () => async (importOriginal: <T>() => Promise<T>) => ({
+    ...(await importOriginal<typeof import('@aws-sdk/client-ssm')>()),
+    SSMClient: class {
+      send = send;
+    },
+  }),
+);
+vi.mock('@aws-sdk/client-ssm', ssmWithFakeSend);
 
 afterEach(() => {
   send.mockReset();
@@ -46,6 +51,38 @@ it.each([undefined, { Type: 'String', Value: '{}' }])(
     );
   },
 );
+
+it('refuses the trial when the key client cannot load, and tries the load again', async () => {
+  vi.stubEnv('GENFEED_CLOUD', 'true');
+  const request = vi.fn();
+  vi.stubGlobal('fetch', request);
+  vi.resetModules();
+  vi.doMock('@aws-sdk/client-ssm', () => {
+    throw new Error('client failed to load');
+  });
+  const { GuestImageService } = await import('./guest-image.service');
+  const withLock = vi.fn();
+  const service = new GuestImageService(
+    { withLock } as unknown as CacheService,
+    asConfigService({ get: () => 'fake' }),
+  );
+  const unavailable = 'The free image is unavailable right now.';
+  await expect(service.generate('device', 'flowers')).rejects.toThrow(
+    unavailable,
+  );
+  expect(send).not.toHaveBeenCalled();
+
+  vi.doMock('@aws-sdk/client-ssm', ssmWithFakeSend);
+  send.mockResolvedValue({ Parameter: undefined });
+  await expect(service.generate('device', 'flowers')).rejects.toThrow(
+    unavailable,
+  );
+  expect(send).toHaveBeenCalledTimes(1);
+
+  // Neither Apple nor the paid provider was called, and no trial was redeemed.
+  expect(request).not.toHaveBeenCalled();
+  expect(withLock).not.toHaveBeenCalled();
+});
 
 it('refuses repeat redemption without submitting a paid request', async () => {
   const render = vi.fn();

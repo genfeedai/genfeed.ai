@@ -68,16 +68,16 @@ describe('useImageGeneration', () => {
       .mockRejectedValueOnce(new TypeError('Network request failed'))
       .mockResolvedValue(image(IngredientStatus.GENERATED));
     const { result } = await startGeneration();
-    expect(result.current.state.phase).toBe('generating');
+    expect(result.current.jobs[0].state.phase).toBe('generating');
 
     await advancePolls(2);
-    expect(result.current.state.phase).toBe('generating');
+    expect(result.current.jobs[0].state.phase).toBe('generating');
     await advancePolls(1);
-    expect(result.current.state).toMatchObject({
+    expect(result.current.jobs[0].state).toMatchObject({
       imageId: 'img-1',
       phase: 'ready',
     });
-    expect(result.current.isBusy).toBe(false);
+    expect(result.current.jobs[0].state.phase).not.toBe('generating');
   });
 
   it('pays for one image when the button is pressed twice', async () => {
@@ -95,7 +95,7 @@ describe('useImageGeneration', () => {
     const { result } = await startGeneration();
     await advancePolls(1);
 
-    expect(result.current.state.phase).toBe('failed');
+    expect(result.current.jobs[0].state.phase).toBe('failed');
   });
 
   it('shows why the server refused to start', async () => {
@@ -104,7 +104,7 @@ describe('useImageGeneration', () => {
     );
     const { result } = await startGeneration();
 
-    expect(result.current.state).toEqual({
+    expect(result.current.jobs[0].state).toEqual({
       message: 'Not enough credits',
       phase: 'failed',
     });
@@ -117,18 +117,32 @@ describe('useImageGeneration', () => {
     createImage.mockRejectedValue(error);
     const { result } = await startGeneration();
 
-    expect(result.current.state.phase).toBe('unconfirmed');
+    expect(result.current.jobs[0].state.phase).toBe('unconfirmed');
   });
 
   it('stops checking and points to the Library after the limit', async () => {
     findOne.mockResolvedValue(image(IngredientStatus.PROCESSING));
     const { result } = await startGeneration();
     await advancePolls(IMAGE_POLL_ATTEMPTS);
-    expect(result.current.state.phase).toBe('delayed');
+    expect(result.current.jobs[0].state.phase).toBe('delayed');
 
     const calls = findOne.mock.calls.length;
     await advancePolls(5);
     expect(findOne.mock.calls.length).toBe(calls);
+  });
+
+  it('retires the shared session and stops pending work on unmount', async () => {
+    const { result, unmount } = await startGeneration();
+    const session = result.current.getSession();
+    await act(async () => {
+      result.current.generate({ ...input, text: 'Blue bike' });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(session.aborted).toBe(false);
+    unmount();
+    expect(session.aborted).toBe(true);
+    await advancePolls(2);
+    expect(findOne).not.toHaveBeenCalled();
   });
 
   it('stops checking once the user signs out', async () => {
@@ -136,10 +150,40 @@ describe('useImageGeneration', () => {
     const { result } = await startGeneration();
     getToken.mockResolvedValue(null);
     await advancePolls(1);
-    expect(result.current.isBusy).toBe(false);
+    expect(result.current.jobs[0].state.phase).not.toBe('generating');
 
     getToken.mockResolvedValue('another-session');
     await advancePolls(3);
     expect(findOne).not.toHaveBeenCalled();
   });
+});
+
+it('keeps distinct jobs when the second image completes first', async () => {
+  vi.useFakeTimers();
+  try {
+    getToken.mockResolvedValue('token');
+    createImage
+      .mockReset()
+      .mockResolvedValueOnce('a')
+      .mockResolvedValueOnce('b');
+    findOne
+      .mockReset()
+      .mockImplementation(async (_t, _s, id) =>
+        image(
+          id === 'a' ? IngredientStatus.PROCESSING : IngredientStatus.GENERATED,
+        ),
+      );
+    const { result } = await startGeneration();
+    await act(async () => {
+      result.current.generate({ ...input, text: 'Blue bike' });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await advancePolls(1);
+    expect(result.current.jobs.map((j) => j.state.phase)).toEqual([
+      'ready',
+      'generating',
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

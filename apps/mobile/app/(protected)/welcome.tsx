@@ -17,7 +17,6 @@ import { ActionButton } from '@/components/ActionButton';
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles';
 import { useMobileAuth } from '@/contexts/auth-context';
-import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { useAsyncItem } from '@/hooks/use-async-data';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
@@ -38,7 +37,6 @@ export default function Welcome() {
 }
 function AccountSetup() {
   const { getToken, signOut } = useMobileAuth();
-  const { preview } = useGuest();
   const { colors } = useMobileTheme();
   const styles = useThemedStyles(createWorkflowScreenStyles);
   const {
@@ -57,7 +55,7 @@ function AccountSetup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
-  const destination = preview.prompt.trim() ? '/generate' : '/agent';
+  const destination = '/agent';
   if (data && !setup) return <Redirect href={destination} />;
   async function run(action: (token: string) => Promise<void>) {
     if (busy) return;

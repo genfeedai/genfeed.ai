@@ -904,4 +904,88 @@ describe('AgentChatInput', () => {
 
     expect(field).toHaveFocus();
   });
+
+  it.each([0, 1, 2, 3])(
+    'leaves focus in a field entered %i frames after it mounts',
+    (framesBeforeFocus) => {
+      vi.useFakeTimers({
+        toFake: ['requestAnimationFrame', 'cancelAnimationFrame'],
+      });
+      const advanceFrames = (count: number) => {
+        for (let frame = 0; frame < count; frame += 1) {
+          act(() => {
+            vi.advanceTimersToNextFrame();
+          });
+        }
+      };
+      try {
+        render(
+          <>
+            <input aria-label="Clip title" />
+            <AgentChatInput onSend={vi.fn()} />
+          </>,
+        );
+        expect(screen.getAllByRole('textbox')).toHaveLength(2);
+        const field = screen.getByLabelText('Clip title');
+
+        advanceFrames(framesBeforeFocus);
+        field.focus();
+        advanceFrames(4);
+
+        expect(field).toHaveFocus();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it.each([0, 1, 2, 3])(
+    'keeps the context menu open when it is opened %i frames after it mounts',
+    async (framesBeforeOpen) => {
+      // The editor loads on demand, so load it before controlling the frames.
+      const preload = render(<AgentChatInput onSend={vi.fn()} />);
+      await screen.findByRole('textbox');
+      preload.unmount();
+
+      vi.useFakeTimers({
+        toFake: ['requestAnimationFrame', 'cancelAnimationFrame'],
+      });
+      const advanceFrames = (count: number) => {
+        for (let frame = 0; frame < count; frame += 1) {
+          act(() => {
+            vi.advanceTimersToNextFrame();
+          });
+        }
+      };
+      try {
+        render(<AgentChatInput onSend={vi.fn()} />);
+        expect(screen.getByRole('textbox')).toBeInTheDocument();
+
+        advanceFrames(framesBeforeOpen);
+        fireEvent.pointerDown(screen.getByLabelText('Add context'));
+        advanceFrames(4);
+
+        fireEvent.click(
+          screen.getByRole('menuitem', { name: 'Reference library content' }),
+        );
+        expect(
+          screen.getByRole('button', { name: 'Reference Launch post' }),
+        ).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('takes focus when it mounts inside the dialog that has focus', async () => {
+    render(
+      <div data-state="open" role="dialog" tabIndex={-1}>
+        <button type="button">Open conversation</button>
+        <AgentChatInput onSend={vi.fn()} />
+      </div>,
+    );
+    screen.getByRole('button', { name: 'Open conversation' }).focus();
+
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
+  });
 });

@@ -1173,3 +1173,27 @@ export function OpenRouterIcon(props: SVGProps<SVGSVGElement>) {
     }),
   );
 }
+
+export function FliqIcon(props: SVGProps<SVGSVGElement>) {
+  return createElement(
+    'svg',
+    {
+      viewBox: '0 0 16 16',
+      'aria-hidden': true,
+      focusable: false,
+      ...props,
+    },
+    createElement('rect', {
+      width: '16',
+      height: '16',
+      rx: '3.5',
+      fill: '#0b0b0c',
+    }),
+    createElement(
+      'g',
+      { fill: '#f2f1ee' },
+      createElement('path', { d: 'M2.11 7A4.6 4.6 0 0 1 11.09 7Z' }),
+      createElement('path', { d: 'M13.89 9A4.6 4.6 0 0 1 4.91 9Z' }),
+    ),
+  );
+}

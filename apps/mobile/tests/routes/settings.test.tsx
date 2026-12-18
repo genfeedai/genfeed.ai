@@ -26,16 +26,16 @@ describe('mobile Settings', () => {
     });
   });
 
-  it('only offers the three finished native apps alongside settings', () => {
+  it('keeps native apps and social account settings together', () => {
     const push = vi.fn();
     vi.mocked(useRouter).mockReturnValue({ ...useRouter(), push });
     render(<Settings />);
     expect(screen.queryAllByRole('link')).toHaveLength(0);
     expect(
       screen.getAllByRole('button').map((button) => button.textContent),
-    ).toEqual(['Create', 'Review', 'Analytics', 'Sign out']);
+    ).toEqual(['Review', 'Analytics', 'Social accounts', 'Sign out']);
     for (const [label, route] of [
-      ['Create', '/generate'],
+      ['Social accounts', '/connections'],
       ['Review', '/review'],
       ['Analytics', '/analytics'],
     ] as const) {

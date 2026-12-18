@@ -7,6 +7,7 @@ import { ByokService } from '@api/services/byok/byok.service';
 import { BeatApiService } from '@api/services/integrations/beatapi/beatapi.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { FliqService } from '@api/services/integrations/fliq/fliq.service';
+import { fliqPollingKey } from '@api/services/integrations/fliq/fliq-video-credential';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { KlingAIService } from '@api/services/integrations/klingai/services/klingai.service';
 import {
@@ -55,7 +56,12 @@ export class VideoProviderPollProcessor extends WorkerHost {
         organizationId: data.organizationId,
         isDeleted: false,
       },
-      { status: true, generationError: true, modelUsed: true },
+      {
+        status: true,
+        generationError: true,
+        modelUsed: true,
+        generationProvider: true,
+      },
     );
     if (
       !ingredient ||
@@ -68,7 +74,7 @@ export class VideoProviderPollProcessor extends WorkerHost {
       return;
     let result: VideoProviderRequestState;
     try {
-      result = await this.read(data);
+      result = await this.read(data, ingredient.generationProvider);
     } catch (error: unknown) {
       this.logger.warn('Accepted video status read failed; retain funding', {
         error,
@@ -120,9 +126,21 @@ export class VideoProviderPollProcessor extends WorkerHost {
 
   private async read(
     data: VideoProviderPollJobData,
+    binding: unknown,
   ): Promise<VideoProviderRequestState> {
     let apiKey: string | undefined;
-    if (data.isByok) {
+    if (data.isByok && data.provider === 'fliq') {
+      const credential = await this.byok.lookupRetainedFliqCredential(
+        data.organizationId,
+      );
+      apiKey = fliqPollingKey(binding, credential);
+      // Only the submitting key can read the task, so waiting cannot recover it.
+      if (!apiKey)
+        return {
+          state: 'failed',
+          reason: 'The Fliq key that started this video is no longer available',
+        };
+    } else if (data.isByok) {
       if (data.provider !== 'fal' && data.provider !== 'heygen')
         throw new Error('Unsupported BYOK video provider');
       apiKey = (
@@ -139,7 +157,7 @@ export class VideoProviderPollProcessor extends WorkerHost {
       case 'heygen':
         return this.heygen.readVideoRequest(data.externalId, apiKey);
       case 'fliq':
-        return this.fliq.readVideoRequest(data.externalId);
+        return this.fliq.readVideoRequest(data.externalId, apiKey);
       case 'beatapi':
         return this.beatapi.readVideoRequest(data.externalId);
       case 'klingai':
