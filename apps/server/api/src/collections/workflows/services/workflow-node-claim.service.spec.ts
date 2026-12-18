@@ -105,6 +105,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
   it.each([
     [{ code: 'P2010', meta: { code: '40P01' } }, 3],
     [{ code: 'P2010', meta: { code: '23514' } }, 1],
+    [{ code: 'P2010', meta: { code: '25P02' } }, 1],
     [{ code: 'P1017', message: 'Connection closed during commit' }, 1],
     [{ code: 'P2028', message: 'Transaction already closed' }, 1],
   ] as const)(
@@ -130,6 +131,11 @@ describe('WorkflowNodeClaimService (#2359)', () => {
         ),
       ).rejects.toBe(failure);
       expect(leases.size).toBe(attempts);
+      expect(logger.error).toHaveBeenCalledWith(
+        'Workflow node claim failed',
+        failure,
+        { executionId: 'exec-1', nodeId: 'publish', organizationId: 'org-1' },
+      );
     },
   );
 

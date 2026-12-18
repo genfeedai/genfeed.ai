@@ -85,7 +85,7 @@ describe('WorkflowExecutorService', () => {
       findFirst: vi.fn(),
       updateMany: vi.fn(),
     },
-    workflowExecution: { count: vi.fn() },
+    workflowExecution: { count: vi.fn(), updateMany: vi.fn() },
   };
   const logger = {
     debug: vi.fn(),
@@ -1260,6 +1260,63 @@ describe('WorkflowExecutorService', () => {
       type: 'mention',
       userId: 'user-1',
     };
+
+    it.each([
+      ['both outputs', 2, 1, WorkflowExecutionStatus.COMPLETED],
+      ['missing second output', 1, 0, WorkflowExecutionStatus.FAILED],
+      ['changed claim evidence', 2, 0, WorkflowExecutionStatus.FAILED],
+    ] as const)(
+      'settles a claim abort without replaying the graph: %s',
+      async (_, count, won, status) => {
+        const nodes = ['landscape', 'portrait'].map((id) => ({
+          id,
+          type: 'aiAvatarVideo',
+          data: {},
+        }));
+        const error =
+          'prisma.workflowNodeClaim.findFirst(): 25P02 current transaction is aborted';
+        const nodeResults = nodes.slice(0, count).map((node) => ({
+          nodeId: node.id,
+          nodeType: node.type,
+          status: WorkflowExecutionStatus.COMPLETED,
+          output: { video: { id: node.id } },
+        }));
+        executionsService.findOne.mockResolvedValue({
+          id: 'exec-abort',
+          organizationId: 'org-1',
+          status: WorkflowExecutionStatus.FAILED,
+          error,
+          userId: 'user-1',
+          workflowId: 'workflow-1',
+          workflowVersionId: WORKFLOW_VERSION_ID,
+          totalNodes: 2,
+          updatedAt: new Date(),
+          nodeResults,
+        });
+        prisma.workflowVersion.findFirst.mockResolvedValue(
+          pinnedVersion({ id: 'workflow-1', label: 'Avatar', nodes }),
+        );
+        prisma.workflowExecution.updateMany.mockResolvedValue({ count: won });
+        const result = await service.continueProviderCallbackExecution({
+          executionId: 'exec-abort',
+          organizationId: 'org-1',
+          workflowVersionId: WORKFLOW_VERSION_ID,
+        });
+        expect(result).toMatchObject({
+          status,
+          error: won ? undefined : error,
+          nodeResults: expect.arrayContaining([
+            expect.objectContaining({ output: nodeResults[0].output }),
+          ]),
+        });
+        if (count === 1)
+          expect(prisma.workflowExecution.updateMany).not.toHaveBeenCalled();
+        expect(
+          engineAdapter.convertToExecutableWorkflow,
+        ).not.toHaveBeenCalled();
+        expect(prisma.workflowNodeClaim.createMany).not.toHaveBeenCalled();
+      },
+    );
 
     it.each(['manual', 'provider'] as const)(
       'uses the recorded actor in actual node context on %s continuation',
