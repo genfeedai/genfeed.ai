@@ -85,20 +85,29 @@ export class WorkflowNodeClaimService {
     params: WorkflowNodeClaimOptions,
     onClaimed?: DurableNodeClaimedHandler,
   ): Promise<DurableNodeClaimOutcome> {
-    if (!onClaimed) {
-      return this.tryClaimWithClient(this.prisma, params);
+    try {
+      if (!onClaimed) {
+        return await this.tryClaimWithClient(this.prisma, params);
+      }
+      return await retryOnCreditConflict(() =>
+        retryTransactionStart(() =>
+          this.prisma.$transaction(async (tx) => {
+            const outcome = await this.tryClaimWithClient(tx, params);
+            if (outcome.action === 'claimed') {
+              await onClaimed(tx, outcome.lease);
+            }
+            return outcome;
+          }),
+        ),
+      );
+    } catch (error: unknown) {
+      this.logger.error('Workflow node claim failed', error, {
+        executionId: params.executionId,
+        nodeId: params.nodeId,
+        organizationId: params.organizationId,
+      });
+      throw error;
     }
-    return retryOnCreditConflict(() =>
-      retryTransactionStart(() =>
-        this.prisma.$transaction(async (tx) => {
-          const outcome = await this.tryClaimWithClient(tx, params);
-          if (outcome.action === 'claimed') {
-            await onClaimed(tx, outcome.lease);
-          }
-          return outcome;
-        }),
-      ),
-    );
   }
 
   private async tryClaimWithClient(

@@ -1,5 +1,6 @@
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
+import type { WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import {
   type PendingReviewGateExecution,
   WorkflowExecutionsService,
@@ -59,6 +60,10 @@ import { toAgentScopeMetadata } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import {
+  isAvatarClaimAbort,
+  reconcileAvatarClaimAbort,
+} from './workflow-claim-reconciliation.util';
 
 export {
   EXECUTABLE_WORKFLOW_SELECT,
@@ -304,29 +309,7 @@ export class WorkflowExecutorService {
       status === WorkflowExecutionStatus.COMPLETED ||
       status === WorkflowExecutionStatus.CANCELLED
     ) {
-      return {
-        completedAt: execution.completedAt ?? new Date(),
-        error: undefined,
-        executionId,
-        nodeResults: execution.nodeResults.map((nodeResult) => ({
-          completedAt: nodeResult.completedAt ?? undefined,
-          creditsUsed: nodeResult.creditsUsed ?? 0,
-          error: nodeResult.error ?? undefined,
-          nodeId: nodeResult.nodeId,
-          nodeType: nodeResult.nodeType,
-          output: nodeResult.output,
-          retryCount: nodeResult.retryCount ?? 0,
-          startedAt: nodeResult.startedAt ?? undefined,
-          status: nodeResult.status,
-        })),
-        startedAt: execution.startedAt ?? new Date(),
-        status:
-          status === WorkflowExecutionStatus.CANCELLED
-            ? WorkflowExecutionStatus.CANCELLED
-            : WorkflowExecutionStatus.COMPLETED,
-        totalCreditsUsed: execution.creditsUsed ?? 0,
-        workflowId,
-      };
+      return this.storedExecutionResult(execution, status);
     }
 
     const actorUserId = requireRecordedWorkflowActor(
@@ -381,6 +364,20 @@ export class WorkflowExecutorService {
       });
     }
 
+    if (isAvatarClaimAbort(execution)) {
+      const completed = await reconcileAvatarClaimAbort(
+        this.prisma,
+        execution,
+        normalizedWorkflow.nodes,
+      );
+      return this.storedExecutionResult(
+        completed ? { ...execution, completedAt: new Date() } : execution,
+        completed
+          ? WorkflowExecutionStatus.COMPLETED
+          : WorkflowExecutionStatus.FAILED,
+      );
+    }
+
     // A continuation cannot change the branches admitted on the run.
     if (
       normalizedWorkflow.nodes.some(
@@ -403,6 +400,35 @@ export class WorkflowExecutorService {
       },
       executionId,
     );
+  }
+
+  private storedExecutionResult(
+    execution: WorkflowExecutionDocument,
+    status: WorkflowExecutionStatus,
+  ): WorkflowExecutionResult {
+    return {
+      completedAt: execution.completedAt ?? new Date(),
+      error:
+        status === WorkflowExecutionStatus.FAILED
+          ? (execution.error ?? undefined)
+          : undefined,
+      executionId: execution.id,
+      nodeResults: execution.nodeResults.map((nodeResult) => ({
+        completedAt: nodeResult.completedAt ?? undefined,
+        creditsUsed: nodeResult.creditsUsed ?? 0,
+        error: nodeResult.error ?? undefined,
+        nodeId: nodeResult.nodeId,
+        nodeType: nodeResult.nodeType,
+        output: nodeResult.output,
+        retryCount: nodeResult.retryCount ?? 0,
+        startedAt: nodeResult.startedAt ?? undefined,
+        status: nodeResult.status,
+      })),
+      startedAt: execution.startedAt ?? new Date(),
+      status,
+      totalCreditsUsed: execution.creditsUsed ?? 0,
+      workflowId: execution.workflowId,
+    };
   }
 
   async continueProviderCallbackExecution(input: {

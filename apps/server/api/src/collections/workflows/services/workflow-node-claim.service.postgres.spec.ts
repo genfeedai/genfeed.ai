@@ -8,11 +8,13 @@ import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.uti
 import { workflowGenerationOperationId } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import { lockWorkflowFundingRecoveryExecution } from '@api/helpers/utils/credits/workflow-generation-recovery.util';
+import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { reconcileAvatarClaimAbort } from './workflow-claim-reconciliation.util';
 
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
@@ -58,6 +60,93 @@ describe.skipIf(!connectionString)(
       await prisma.$executeRaw`DELETE FROM organizations WHERE id = ${id}`;
       await prisma.$executeRaw`DELETE FROM users WHERE id = ${id}`;
       await prisma.$disconnect();
+    });
+
+    it('requires both matching durable outputs and settles the failed execution only once', async () => {
+      const executionId = randomUUID();
+      const nodes = ['wide', 'tall'].map((nodeId) => ({
+        id: nodeId,
+        type: 'aiAvatarVideo',
+      }));
+      const nodeResults = nodes.map((node) => ({
+        nodeId: node.id,
+        nodeType: node.type,
+        status: WorkflowExecutionStatus.COMPLETED,
+        output: { video: { id: node.id } },
+      }));
+      const row = await prisma.workflowExecution.create({
+        data: {
+          id: executionId,
+          organizationId: id,
+          workflowVersionId: id,
+          workflowId: id,
+          userId: id,
+          status: 'FAILED',
+          error: 'workflowNodeClaim.findFirst 25P02',
+          progress: 44,
+          creditsUsed: 7,
+          nodeResults: {
+            create: nodeResults.map((result) => ({
+              ...result,
+              organizationId: id,
+            })),
+          },
+        },
+      });
+      try {
+        const run = {
+          ...row,
+          durationMs: row.durationMs ?? undefined,
+          nodeResults,
+          result: null,
+        };
+        const settle = () =>
+          reconcileAvatarClaimAbort(asPrismaService(prisma), run, nodes);
+        for (const result of nodeResults) {
+          expect(await settle()).toBe(false);
+          await prisma.workflowNodeClaim.create({
+            data: {
+              executionId,
+              organizationId: id,
+              status: 'completed',
+              nodeId: result.nodeId,
+              output: result.output,
+            },
+          });
+        }
+        const wrongOutput = {
+          ...run,
+          nodeResults: nodeResults.map((result) => ({
+            ...result,
+            output: { video: { id: 'other' } },
+          })),
+        };
+        expect(
+          await reconcileAvatarClaimAbort(
+            asPrismaService(prisma),
+            wrongOutput,
+            nodes,
+          ),
+        ).toBe(false);
+        expect((await Promise.all([settle(), settle()])).sort()).toEqual([
+          false,
+          true,
+        ]);
+        expect(
+          await prisma.workflowExecution.findFirstOrThrow({
+            where: { id: executionId, organizationId: id },
+          }),
+        ).toMatchObject({
+          status: 'COMPLETED',
+          progress: 100,
+          creditsUsed: 7,
+          error: null,
+        });
+      } finally {
+        await prisma.workflowExecution.deleteMany({
+          where: { id: executionId, organizationId: id },
+        });
+      }
     });
 
     it('locks recovery evidence alongside a sibling claim foreign key', async () => {
