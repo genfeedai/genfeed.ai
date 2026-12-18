@@ -82,14 +82,17 @@ export async function resolveAgentPublishMediaGate(params: {
   gate: IMediaReadinessGate | undefined;
   media: readonly AgentPublishTargetMedia[];
   organizationId: string;
-  platforms: readonly string[];
   targets: readonly PublishTarget[];
 }): Promise<AgentPublishMediaGate> {
   const assetIds = params.media.flatMap((item) => (item.id ? [item.id] : []));
-  const platforms = params.platforms.flatMap((platform) => {
-    const parsed = parsePlatform(platform);
-    return parsed ? [parsed] : [];
-  });
+  const platforms = [
+    ...new Set(
+      params.targets.flatMap(({ platform }) => {
+        const parsed = parsePlatform(platform);
+        return parsed ? [parsed] : [];
+      }),
+    ),
+  ];
   if (!params.gate || assetIds.length === 0 || platforms.length === 0) {
     return { assetIds, blockedResult: null, cardData: {} };
   }

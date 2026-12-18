@@ -28,7 +28,10 @@ describe('VideoCompletionPublisherService', () => {
   it('stores the event with retries, so it survives a consumer that is not running', async () => {
     const queue = createQueue();
 
-    await new VideoCompletionPublisherService(queue as never).publish(event);
+    await new VideoCompletionPublisherService(
+      queue as never,
+      {} as never,
+    ).publish(event);
 
     expect(queue.stored).toEqual([
       {
@@ -41,11 +44,14 @@ describe('VideoCompletionPublisherService', () => {
   });
 
   it('rejects when the event was not stored, so the caller can fail its job', async () => {
-    const publisher = new VideoCompletionPublisherService({
-      add: async () => {
-        throw new Error('Redis is down');
-      },
-    } as never);
+    const publisher = new VideoCompletionPublisherService(
+      {
+        add: async () => {
+          throw new Error('Redis is down');
+        },
+      } as never,
+      {} as never,
+    );
 
     await expect(publisher.publish(event)).rejects.toThrow('Redis is down');
   });

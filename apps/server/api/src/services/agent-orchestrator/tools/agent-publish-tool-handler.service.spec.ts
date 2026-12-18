@@ -199,7 +199,6 @@ function createHandler(
       undefined,
       sourcePostLibraryService as never,
     ),
-    agentStrategiesService as never,
     agentPublishAuditsService as never,
     cacheService as never,
     mediaReadinessService as never,

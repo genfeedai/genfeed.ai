@@ -139,6 +139,25 @@ describe('ChannelVideoCompletionService', () => {
     );
   });
 
+  it('pauses every waiting post when there is more than one page', async () => {
+    const { complete, findPosts, transition } = makeHarness();
+    const ids = Array.from(
+      { length: 130 },
+      (_, index) => `post-${String(index).padStart(3, '0')}`,
+    );
+    findPosts.mockImplementation(
+      async (query: { take: number; where: { id?: { gt: string } } }) =>
+        ids
+          .filter((id) => id > (query.where.id?.gt ?? ''))
+          .slice(0, query.take)
+          .map((id) => ({ id })),
+    );
+
+    await complete(Status.FAILED);
+
+    expect(transition.mock.calls.map(([input]) => input.postId)).toEqual(ids);
+  });
+
   it('refuses a finished copy that still breaks the limits', async () => {
     const { complete, copy, transition } = makeHarness({
       probe: { ...PROBE, videoBitrate: 30_000_000 },

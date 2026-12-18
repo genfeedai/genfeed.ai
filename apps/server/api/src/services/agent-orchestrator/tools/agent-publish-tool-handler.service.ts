@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { AgentPublishAuditsService } from '@api/collections/agent-publish-audits/services/agent-publish-audits.service';
-import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
@@ -108,8 +107,6 @@ export class AgentPublishToolHandler {
     private readonly agentScopeContextService?: AgentScopeContextService,
     @Optional()
     private readonly repurposeHandler?: AgentRepurposeToolHandler,
-    @Optional()
-    _agentStrategiesService?: AgentStrategiesService,
     @Optional()
     private readonly agentPublishAuditsService?: AgentPublishAuditsService,
     @Optional()
@@ -253,7 +250,6 @@ export class AgentPublishToolHandler {
       gate: this.mediaReadinessService,
       media,
       organizationId: ctx.organizationId,
-      platforms: createdPlatforms,
       targets: resolvedTargets.targets,
     });
     if (mediaGate.blockedResult) {
@@ -372,7 +368,6 @@ export class AgentPublishToolHandler {
       idempotencyKey,
       ingredientBrandId,
       mediaGate,
-      missingPlatforms,
       postGroupsService: this.postGroupsService,
       postingSetId,
       publishPolicy,

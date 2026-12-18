@@ -16,6 +16,7 @@ import {
 } from '@api/index';
 import { digestPublishApprovalValue } from '@api/publish-approvals/publish-approval-integrity';
 import { BrandPublishPolicyService } from '@api/services/brand-publish-policy/brand-publish-policy.service';
+import { ChannelVideoService } from '@api/services/channel-video/channel-video.service';
 import { MediaAssessmentService } from '@api/services/media-assessment/media-assessment.service';
 import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
 import {
@@ -186,6 +187,16 @@ describe('CronPostsModule publish approvals provider', () => {
       // The readiness-only gate the worker used to inject: no assessPublishMedia.
       [MediaReadinessService, readiness],
       [AgentArtifactReferenceService, artifacts],
+      [
+        ChannelVideoService,
+        new ChannelVideoService(
+          prisma as never,
+          readiness as never,
+          {} as never,
+          {} as never,
+          {} as never,
+        ),
+      ],
       // No brand Policy facts for the post, so only the media gate can hold it.
       [
         BrandPublishPolicyService,

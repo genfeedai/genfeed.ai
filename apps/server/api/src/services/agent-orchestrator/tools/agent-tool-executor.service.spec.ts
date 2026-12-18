@@ -958,13 +958,6 @@ describe('AgentToolExecutorService', () => {
       assertResourceBrand: vi.fn(),
     };
     const postRepurposeService = { repurpose: vi.fn() };
-    const agentStrategiesService = {
-      findOne: vi.fn().mockResolvedValue({
-        autonomyMode: 'AUTO_PUBLISH',
-        publishPolicy: { autoPublishEnabled: true },
-      }),
-      findOneSelect: delegateFindOneSelect(),
-    };
     const agentPublishAuditsService = {
       createAudit: vi.fn().mockResolvedValue({ id: 'audit-1' }),
     };
@@ -988,7 +981,6 @@ describe('AgentToolExecutorService', () => {
         postRepurposeService as never,
         creditsUtilsService as never,
       ),
-      agentStrategiesService as never,
       agentPublishAuditsService as never,
       publishCacheService as never,
     );

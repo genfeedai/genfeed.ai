@@ -777,7 +777,6 @@ export async function finishConfirmedPublish(input: {
       ReturnType<typeof resolveAgentPublishMediaGate>
     >['cardData'];
   };
-  missingPlatforms: string[];
   postGroupsService: PostGroupsService;
   postingSetId?: string;
   publishPolicy: {
@@ -798,7 +797,6 @@ export async function finishConfirmedPublish(input: {
     idempotencyKey,
     ingredientBrandId,
     mediaGate,
-    missingPlatforms,
     postingSetId,
     publishPolicy,
     release,
@@ -875,7 +873,6 @@ export async function finishConfirmedPublish(input: {
             mediaAssessmentReasons: publishPolicy.result.mediaAssessmentReasons,
           }
         : {}),
-      missingPlatforms,
       ...(postingSetId ? { postingSetId } : {}),
       postIds,
       ...(requiresApproval ? { requiredAction: 'approval' } : {}),

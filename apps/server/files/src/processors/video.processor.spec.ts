@@ -1,6 +1,8 @@
 import os from 'node:os';
 import path from 'node:path';
 import { VideoProcessor } from '@files/processors/video.processor';
+import { ChannelVideoJobService } from '@files/services/channel-video/channel-video-job.service';
+import { VideoCompletionPublisherService } from '@files/services/video-completion/video-completion-publisher.service';
 import { VideoMergeJobService } from '@files/services/video-merge/video-merge-job.service';
 import type { VideoJobData } from '@files/shared/interfaces/job.interface';
 import { VideoTransition } from '@genfeedai/contracts';
@@ -228,17 +230,32 @@ describe('VideoProcessor', () => {
 
     // VideoProcessor constructor order: FFmpegService, HookRemixService,
     // VideoMergeJobService, S3Service, WebSocketService,
-    // VideoCompletionPublisherService, LoggerService, reference extraction, YtDlpService
+    // VideoCompletionPublisherService, LoggerService, reference extraction, YtDlpService,
+    // ChannelVideoJobService
+    const publisher = Object.assign(
+      new VideoCompletionPublisherService(
+        {} as never,
+        loggerService as unknown as never,
+      ),
+      completionPublisher,
+    );
     processor = new VideoProcessor(
       ffmpegService as unknown as never,
       hookRemixService as unknown as never,
       videoMergeJobService,
       s3Service as unknown as never,
       webSocketService as unknown as never,
-      completionPublisher as never,
+      publisher,
       loggerService as unknown as never,
       clipperReferenceFrameExtractionService as never,
       ytDlpService as never,
+      new ChannelVideoJobService(
+        ffmpegService as unknown as never,
+        s3Service as unknown as never,
+        webSocketService as unknown as never,
+        publisher,
+        loggerService as unknown as never,
+      ),
     );
   });
 
@@ -533,9 +550,9 @@ describe('VideoProcessor', () => {
   });
 
   // ==========================================================================
-  // handleChannelConversion
+  // channel conversion
   // ==========================================================================
-  describe('handleChannelConversion', () => {
+  describe('channel conversion', () => {
     const channelVideoTarget = {
       audioBitrate: 128_000,
       maxVideoBitrate: 20_000_000,
