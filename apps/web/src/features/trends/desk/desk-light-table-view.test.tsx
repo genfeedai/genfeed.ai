@@ -252,6 +252,91 @@ describe('DeskLightTableView', () => {
     expect(card.getByText('Brand board')).toBeInTheDocument();
   });
 
+  it('is only the thumbnail: every detail sits on the media, none below it', () => {
+    renderView({
+      items: [
+        buildItem({
+          contentType: 'image',
+          key: 'trend:image',
+          metrics: { likes: 4321 },
+          thumbnailUrl: 'https://cdn.example.com/board.jpg',
+          title: 'Brand board',
+        }),
+      ],
+    });
+
+    const tile = screen.getByTestId('desk-light-card-trend:image');
+    const target = within(tile).getByRole('button', { name: /Brand board/ });
+    expect(target).toHaveTextContent(/4\.3k likes/);
+    for (const text of ['Brand board', '@builderx']) {
+      for (const node of within(tile).getAllByText(text)) {
+        expect(target).toContainElement(node);
+      }
+    }
+    expect(within(tile).getAllByText(/likes/)).toHaveLength(1);
+  });
+
+  it.each([
+    ['youtube', null],
+    ['tiktok', null],
+    ['instagram', 'Reel'],
+    ['twitter', 'Video'],
+  ])('labels a %s video with %s', (platform, label) => {
+    renderView({
+      items: [
+        buildItem({
+          contentType: 'video',
+          key: 'trend:clip',
+          platform,
+          thumbnailUrl: 'https://cdn.example.com/clip.jpg',
+          title: 'A clip',
+        }),
+      ],
+    });
+
+    const card = within(screen.getByTestId('desk-light-card-trend:clip'));
+    for (const badge of ['Reel', 'Video']) {
+      expect(card.queryAllByText(badge)).toHaveLength(badge === label ? 1 : 0);
+    }
+  });
+
+  it('shows a multi-image post as a carousel with its controls beside the card button', () => {
+    // Embla reads a media query on mount and jsdom has none.
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        addEventListener: vi.fn(),
+        matches: false,
+        removeEventListener: vi.fn(),
+      })),
+    );
+    renderView({
+      items: [
+        buildItem({
+          contentType: 'image',
+          key: 'trend:slides',
+          mediaUrls: [1, 2, 3].map((n) => `https://cdn.example.com/${n}.jpg`),
+          thumbnailUrl: 'https://cdn.example.com/1.jpg',
+          title: 'Three boards',
+        }),
+      ],
+    });
+
+    const tile = screen.getByTestId('desk-light-card-trend:slides');
+    const carousel = within(tile).getByRole('region', {
+      name: 'Images in Three boards',
+    });
+    expect(
+      [...carousel.querySelectorAll('img')].map((img) =>
+        img.getAttribute('src'),
+      ),
+    ).toEqual([1, 2, 3].map((n) => `https://cdn.example.com/${n}.jpg`));
+    for (const name of ['Previous image', 'Next image']) {
+      const arrow = within(carousel).getByRole('button', { name });
+      expect(arrow.parentElement?.closest('button')).toBeNull();
+    }
+  });
+
   it('falls back to a text tile when an image post fails to load', () => {
     renderView({
       items: [

@@ -3495,15 +3495,16 @@
       "readOn": "Leído",
       "versions": "{count} versiones",
       "videoBadge": "Vídeo",
+      "reelBadge": "Reel",
+      "carousel": "Imágenes de {title}",
+      "previousSlide": "Imagen anterior",
+      "nextSlide": "Imagen siguiente",
       "followingReason": "De una fuente que sigues",
       "savedReason": "Referencia guardada",
       "topicReason": "Tema de marca: {topic}",
       "brandReason": "Investigación relevante para la marca",
       "published": "Publicado",
-      "observed": "Observado",
-      "dateUnavailable": "fecha no disponible",
-      "timeUnavailable": "hora no disponible",
-      "metricsUnavailable": "Mediciones no disponibles"
+      "observed": "Observado"
     },
     "desk": {
       "filters": {

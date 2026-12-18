@@ -9,6 +9,8 @@ import {
 import { hydrateVideo } from '@data/public-media-transport';
 import { IngredientStatus } from '@genfeedai/contracts';
 import type { IVideo } from '@genfeedai/contracts/interfaces';
+import { getMediaMasonrySpan } from '@genfeedai/hooks/ui/use-masonry-grid/masonry-windowing.util';
+import { resolveIngredientAspectRatio } from '@genfeedai/utils/media/ingredient-aspect-ratio.util';
 import type { ProfileVideosProps } from '@props/content/profile.props';
 import Masonry from '@ui/display/masonry/Masonry';
 import { LazyMasonryVideo } from '@ui/lazy/masonry/LazyMasonry';
@@ -45,7 +47,15 @@ export default function ProfileVideos({
           const modelKey = mediaModelKey(video);
           const brandId = mediaBrandId(video);
           return (
-            <div data-gallery-id={video.id} key={video.id} ref={observe}>
+            <div
+              data-gallery-id={video.id}
+              data-masonry-span={getMediaMasonrySpan(
+                true,
+                resolveIngredientAspectRatio(video),
+              )}
+              key={video.id}
+              ref={observe}
+            >
               <LazyMasonryVideo
                 video={video}
                 isActionsEnabled={false}

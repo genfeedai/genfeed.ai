@@ -3014,15 +3014,16 @@
       "readOn": "Read",
       "versions": "{count} versions",
       "videoBadge": "Video",
+      "reelBadge": "Reel",
+      "carousel": "Images in {title}",
+      "previousSlide": "Previous image",
+      "nextSlide": "Next image",
       "followingReason": "From a source you follow",
       "savedReason": "Saved reference",
       "topicReason": "Brand topic: {topic}",
       "brandReason": "Brand-relevant research",
       "published": "Published",
-      "observed": "Observed",
-      "dateUnavailable": "date unavailable",
-      "timeUnavailable": "time unavailable",
-      "metricsUnavailable": "Measurements unavailable"
+      "observed": "Observed"
     },
     "desk": {
       "filters": {

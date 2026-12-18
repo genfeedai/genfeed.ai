@@ -17,6 +17,12 @@ import Masonry from '@ui/display/masonry/Masonry';
 import { MASONRY_MEDIA_HOVER_CLASS } from '@ui/masonry/shared/masonry-hover-motion';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import {
+  Carousel,
+  CarouselCounter,
+  CarouselNext,
+  CarouselPrevious,
+} from '@ui/primitives/carousel';
 import { Checkbox } from '@ui/primitives/checkbox';
 import {
   Dialog,
@@ -41,6 +47,7 @@ import SocialMediaPlayer from '@/components/analytics/trends/social-media-player
 import AdsMediaTile from '@/features/research/ads/AdsMediaTile';
 import { formatLongevity } from '@/features/research/ads/ads-metric.helpers';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
+import DeskCarouselSlides from '@/features/trends/desk/desk-carousel-slides';
 import DeskMediaPreview from '@/features/trends/desk/desk-media-preview';
 import { hasDeskMedia } from '@/features/trends/desk/desk-media-source';
 import type {
@@ -49,6 +56,9 @@ import type {
   DiscoveryDeskItem,
 } from '@/features/trends/props/discovery-desk.props';
 import { getSafeExternalUrl } from '@/features/trends/shared/safe-external-url';
+
+/** Every signal on these platforms is a video, so saying so adds nothing. */
+const VIDEO_ONLY_PLATFORMS = new Set(['tiktok', 'youtube']);
 
 function DeskPaidAdCard({
   isCursored,
@@ -306,7 +316,132 @@ function DeskLightCard({
     shares: translateCard('metrics.shares'),
   };
   const isMediaTile = hasDeskMedia(item) && !hasMediaFailed;
+  const slideUrls = item.mediaUrls ?? [];
+  const isCarousel = isMediaTile && slideUrls.length > 1;
+  const formatLabel =
+    !isVideo || VIDEO_ONLY_PLATFORMS.has(item.platform)
+      ? null
+      : item.platform === 'instagram'
+        ? translateCard('reelBadge')
+        : translateCard('videoBadge');
+  const details = [
+    reason,
+    item.publishedAt ? (
+      <>
+        {translateCard('published')} <DateText value={item.publishedAt} />
+      </>
+    ) : item.observedAt ? (
+      <>
+        {translateCard('observed')} <DateText value={item.observedAt} />
+      </>
+    ) : null,
+    ...Object.entries(item.metrics).flatMap(([unit, value]) =>
+      value === undefined
+        ? []
+        : [
+            `${formatCompactNumber(value)} ${metricLabels[unit as keyof typeof metricLabels]}`,
+          ],
+    ),
+  ];
 
+  const preview = (
+    <DeskMediaPreview
+      className="rounded-none"
+      isActive={isPreviewActive}
+      isNativeAspect
+      item={item}
+      mediaClassName={MASONRY_MEDIA_HOVER_CLASS}
+      onThumbnailError={isVideo ? undefined : () => setHasMediaFailed(true)}
+    />
+  );
+
+  const cursorTarget = (
+    <Button
+      aria-current={isCursored || undefined}
+      className="block w-full text-left"
+      onClick={() => {
+        onCursor(item.key);
+        if (isVideo) onOpenVideo(item);
+      }}
+      onPointerEnter={() => onPreviewChange(item.key)}
+      onPointerLeave={() => onPreviewChange(null)}
+      onFocus={() => onPreviewChange(item.key)}
+      onBlur={() => onPreviewChange(null)}
+      textTransform="none"
+      variant={ButtonVariant.UNSTYLED}
+      withWrapper={false}
+    >
+      {isMediaTile ? (
+        <span className="relative block">
+          {isCarousel ? (
+            <DeskCarouselSlides urls={slideUrls}>{preview}</DeskCarouselSlides>
+          ) : (
+            preview
+          )}
+          {/* The wrappers own position and the hover hand-off, so each Badge keeps its own look. */}
+          <span
+            className={cn(
+              'pointer-events-none absolute top-2 left-2',
+              hoverConcealClassName(),
+            )}
+          >
+            <Badge
+              icon={getPlatformIcon(item.platform, 'size-3.5')}
+              shape="pill"
+              variant="overlay"
+            >
+              {formatLabel}
+            </Badge>
+          </span>
+          <span
+            className={cn(
+              'pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-3 pt-10 pb-14 text-white transition-opacity duration-200' /* design-system-allow-content-color -- media overlay */,
+              hoverRevealClassName({ isInteractive: false }),
+            )}
+          >
+            <span className="line-clamp-2 text-sm font-medium">{label}</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-xs">
+              {author}
+              <span className="truncate font-medium">{handle}</span>
+              <Text
+                variant="eyebrow"
+                className={
+                  'ml-auto text-white/70' /* design-system-allow-content-color -- media overlay */
+                }
+              >
+                {item.source}
+              </Text>
+            </span>
+            {/* Touch shows this overlay at rest, so it keeps to the title there. */}
+            <MetaLine
+              className="line-clamp-2 [@media(hover:none)]:hidden"
+              color="inherit"
+              items={details}
+            />
+          </span>
+        </span>
+      ) : (
+        <span className="flex flex-col gap-2.5 p-3.5 [@media(hover:none)]:pb-14">
+          <span className="flex min-w-0 items-center gap-2 pr-7 text-sm text-foreground/80">
+            {author}
+            <span className="truncate">{handle}</span>
+          </span>
+          {item.title && item.text && item.title !== item.text ? (
+            <span className="text-sm font-semibold leading-snug text-foreground">
+              {item.title}
+            </span>
+          ) : null}
+          <span className="line-clamp-8 whitespace-pre-line text-sm leading-relaxed text-foreground">
+            {item.text || label}
+          </span>
+          <span className="flex items-end justify-between gap-2">
+            <MetaLine items={details} />
+            <Badge variant="secondary">{item.source}</Badge>
+          </span>
+        </span>
+      )}
+    </Button>
+  );
   return (
     <Card
       padding={CardPadding.NONE}
@@ -320,131 +455,24 @@ function DeskLightCard({
       data-motion={isSelected ? 'allow' : undefined}
       data-testid={`desk-light-card-${item.key}`}
     >
-      {/* The cursor target, the checkbox and the actions are siblings, never nested. */}
-      <Button
-        aria-current={isCursored || undefined}
-        className="block w-full text-left"
-        onClick={() => {
-          onCursor(item.key);
-          if (isVideo) onOpenVideo(item);
-        }}
-        onPointerEnter={() => onPreviewChange(item.key)}
-        onPointerLeave={() => onPreviewChange(null)}
-        onFocus={() => onPreviewChange(item.key)}
-        onBlur={() => onPreviewChange(null)}
-        textTransform="none"
-        variant={ButtonVariant.UNSTYLED}
-        withWrapper={false}
-      >
-        {isMediaTile ? (
-          <span className="relative block">
-            <DeskMediaPreview
-              className="rounded-none"
-              isActive={isPreviewActive}
-              isNativeAspect
-              item={item}
-              mediaClassName={MASONRY_MEDIA_HOVER_CLASS}
-              onThumbnailError={
-                isVideo ? undefined : () => setHasMediaFailed(true)
-              }
-            />
-            {/* The wrappers own position and the hover hand-off, so each Badge keeps its own look. */}
-            <span
-              className={cn(
-                'pointer-events-none absolute top-2 left-2',
-                hoverConcealClassName(),
-              )}
-            >
-              <Badge
-                icon={getPlatformIcon(item.platform, 'size-3.5')}
-                shape="pill"
-                variant="overlay"
-              >
-                {isVideo ? translateCard('videoBadge') : null}
-              </Badge>
-            </span>
-            <span
-              className={cn(
-                'pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-3 pt-14 pb-14 text-white transition-opacity duration-200' /* design-system-allow-content-color -- media overlay */,
-                hoverRevealClassName({ isInteractive: false }),
-              )}
-            >
-              <span className="flex min-w-0 items-center gap-1.5 text-xs">
-                {author}
-                <span className="truncate font-medium">{handle}</span>
-                <Text
-                  variant="eyebrow"
-                  className={
-                    'ml-auto text-white/70' /* design-system-allow-content-color -- media overlay */
-                  }
-                >
-                  {item.source}
-                </Text>
-              </span>
-            </span>
-          </span>
-        ) : (
-          <span className="flex flex-col gap-2.5 p-3.5 [@media(hover:none)]:pb-14">
-            <span className="flex min-w-0 items-center gap-2 pr-7 text-sm text-foreground/80">
-              {author}
-              <span className="truncate">{handle}</span>
-            </span>
-            {item.title && item.text && item.title !== item.text ? (
-              <span className="text-sm font-semibold leading-snug text-foreground">
-                {item.title}
-              </span>
-            ) : null}
-            <span className="line-clamp-8 whitespace-pre-line text-sm leading-relaxed text-foreground">
-              {item.text || label}
-            </span>
-            <span className="flex flex-wrap items-center gap-2 text-foreground/60">
-              <Badge className="ml-auto" variant="secondary">
-                {item.source}
-              </Badge>
-            </span>
-          </span>
-        )}
-      </Button>
+      {/* The cursor target, the arrows, the checkbox and the actions are siblings, never nested. */}
+      {isCarousel ? (
+        <Carousel label={translateCard('carousel', { title: label })}>
+          {cursorTarget}
+          <CarouselCounter className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2" />
+          <CarouselPrevious
+            className={cn('z-10', hoverRevealClassName({ focus: 'within' }))}
+            label={translateCard('previousSlide')}
+          />
+          <CarouselNext
+            className={cn('z-10', hoverRevealClassName({ focus: 'within' }))}
+            label={translateCard('nextSlide')}
+          />
+        </Carousel>
+      ) : (
+        cursorTarget
+      )}
 
-      <div className="space-y-1 px-3 pt-2 pb-14 text-sm">
-        {isMediaTile ? (
-          <p className="line-clamp-2 font-medium">{label}</p>
-        ) : null}
-        <MetaLine as="p" items={[handle, reason]} />
-        <MetaLine
-          as="p"
-          items={[
-            <>
-              {translateCard('published')}{' '}
-              <DateText
-                value={item.publishedAt}
-                emptyLabel={translateCard('dateUnavailable')}
-              />
-            </>,
-            <>
-              {translateCard('observed')}{' '}
-              <DateText
-                value={item.observedAt}
-                emptyLabel={translateCard('timeUnavailable')}
-              />
-            </>,
-          ]}
-        />
-        <MetaLine
-          as="p"
-          items={
-            Object.keys(item.metrics).length
-              ? Object.entries(item.metrics).flatMap(([unit, value]) =>
-                  value === undefined
-                    ? []
-                    : [
-                        `${formatCompactNumber(value)} ${metricLabels[unit as keyof typeof metricLabels]}`,
-                      ],
-                )
-              : [translateCard('metricsUnavailable')]
-          }
-        />
-      </div>
       <div
         className={cn(
           'absolute top-2 right-2 z-20 transition-opacity duration-200',
