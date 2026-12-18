@@ -1,5 +1,6 @@
 import { UploadStatus } from '@genfeedai/contracts';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -864,5 +865,43 @@ describe('AgentChatInput', () => {
       ).toBeTruthy();
     });
     expect(screen.queryByText('Drop files here')).not.toBeInTheDocument();
+  });
+
+  it('takes focus when it mounts and nothing else is being typed in', async () => {
+    render(
+      <>
+        <button type="button">Open conversation</button>
+        <AgentChatInput onSend={vi.fn()} />
+      </>,
+    );
+    screen.getByRole('button', { name: 'Open conversation' }).focus();
+
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
+  });
+
+  it('leaves focus in the field being typed in when it mounts late', async () => {
+    const renderPage = (hasComposer: boolean) => (
+      <>
+        <input aria-label="Avatar ID" />
+        {hasComposer ? <AgentChatInput onSend={vi.fn()} /> : null}
+      </>
+    );
+    const view = render(renderPage(false));
+    const field = screen.getByLabelText('Avatar ID');
+    field.focus();
+
+    view.rerender(renderPage(true));
+    await waitFor(() => expect(screen.getAllByRole('textbox')).toHaveLength(2));
+    // The composer schedules its focus for a later frame, and so does the editor.
+    for (let frame = 0; frame < 3; frame += 1) {
+      await act(
+        () =>
+          new Promise<void>((resolve) => {
+            window.requestAnimationFrame(() => resolve());
+          }),
+      );
+    }
+
+    expect(field).toHaveFocus();
   });
 });

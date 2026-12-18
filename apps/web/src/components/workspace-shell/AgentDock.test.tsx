@@ -224,6 +224,28 @@ describe('AgentDock', () => {
     }
   });
 
+  it('releases the field it was opened from while the composer is still loading', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.focus();
+    try {
+      const view = render(renderStateful(buildDock(), false));
+      act(() => {
+        vi.advanceTimersToNextFrame();
+      });
+
+      // The composer focuses itself on mount only when no field holds focus.
+      expect(document.activeElement).toBe(document.body);
+
+      view.rerender(renderStateful(buildDock({ isOpen: false }), false));
+      expect(document.activeElement).toBe(field);
+    } finally {
+      field.remove();
+      vi.useRealTimers();
+    }
+  });
+
   it('renders the unified header in the bottom sheet on phones', async () => {
     const dock = buildDock();
     const { onOpenFullPage } = renderDock(dock, { isCompact: true });

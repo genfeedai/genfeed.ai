@@ -24,9 +24,23 @@ import { createPortal } from 'react-dom';
 const BODY_CLASS_NAME = 'flex min-h-0 flex-1 flex-col';
 
 function focusComposer(container: HTMLElement | null): void {
-  container
-    ?.querySelector<HTMLElement>('[contenteditable="true"]')
-    ?.focus({ preventScroll: true });
+  const composer = container?.querySelector<HTMLElement>(
+    '[contenteditable="true"]',
+  );
+  if (composer) {
+    composer.focus({ preventScroll: true });
+    return;
+  }
+
+  // Still loading: the composer focuses itself on mount unless a field outside
+  // it has focus, so release the one the dock was opened from.
+  const { activeElement } = document;
+  if (
+    activeElement instanceof HTMLElement &&
+    !container?.contains(activeElement)
+  ) {
+    activeElement.blur();
+  }
 }
 
 function isPersistedReturnFocus(
