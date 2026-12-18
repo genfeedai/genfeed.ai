@@ -45,8 +45,7 @@ const navigation = vi.hoisted(() => ({
   pathname: '/acme/~/agent/thread-1',
   searchParams: new URLSearchParams(),
 }));
-// Organization settings the shell reads to decide whether the Agent app is
-// released; a cloud organization without release preview has not got it.
+// Organization settings the shell reads; cloud with release preview by default.
 const organization = vi.hoisted(() => ({
   settings: {
     hasOrganizationBilling: true,
@@ -2189,7 +2188,7 @@ describe('UniversalWorkspaceShell', () => {
       );
     });
 
-    it('keeps the dock and hides Open full page while the Agent app is not released', async () => {
+    it('offers Open full page to a cloud organization with nothing released', async () => {
       organization.settings = {
         hasOrganizationBilling: true,
         isReleasePreviewEnabled: false,
@@ -2201,8 +2200,8 @@ describe('UniversalWorkspaceShell', () => {
 
       expect(screen.getByRole('button', { name: 'New thread' })).toBeVisible();
       expect(
-        screen.queryByRole('button', { name: 'Open full page' }),
-      ).toBeNull();
+        screen.getByRole('button', { name: 'Open full page' }),
+      ).toBeVisible();
     });
 
     it('attaches a record to the dock draft with its brand and opens the dock', async () => {

@@ -942,10 +942,6 @@
       "unavailable": "Los ajustes de los módulos no están disponibles. Recarga antes de hacer cambios.",
       "retry": "Reintentar la carga",
       "modules": {
-        "agent": {
-          "label": "Agente",
-          "description": "Chatea con tu agente en una página completa."
-        },
         "playground": {
           "label": "Playground",
           "description": "Genera y refina imágenes, vídeos, audio y texto con créditos."

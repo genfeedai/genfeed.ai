@@ -27,8 +27,7 @@ export function useBootRecordWriter(
   const isLoaded =
     rail.installedAppIds !== undefined &&
     rail.moduleAccess != null &&
-    rail.modulePreferences != null &&
-    rail.releaseVisibility != null;
+    rail.modulePreferences != null;
   const serialized = JSON.stringify(rail);
 
   // use-effect-audit: ignore writes to browser storage, an outside system

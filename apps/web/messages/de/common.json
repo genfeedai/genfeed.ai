@@ -942,10 +942,6 @@
       "unavailable": "Die Moduleinstellungen sind nicht verfügbar. Laden Sie neu, bevor Sie Änderungen vornehmen.",
       "retry": "Laden erneut versuchen",
       "modules": {
-        "agent": {
-          "label": "Agent",
-          "description": "Chatten Sie mit Ihrem Agenten auf einer ganzen Seite."
-        },
         "playground": {
           "label": "Playground",
           "description": "Generieren und verfeinern Sie Bilder, Videos, Audio und Text mit Credits."

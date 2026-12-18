@@ -9,7 +9,6 @@ import {
   createBrandAppRoute,
   createPublishingPostsFilterRoute,
   isPlatformFlagOn,
-  isReleaseItemVisible,
 } from '@genfeedai/contracts/constants';
 import type { IBrand } from '@genfeedai/contracts/interfaces';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
@@ -26,8 +25,8 @@ import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util
 
 /**
  * Where a finished onboarding lands in the brand workspace: its drafts when
- * the onboarding made some, else the Agent homepage (or Workspace when Agent
- * is unavailable for the organization).
+ * the onboarding made some, else the Agent homepage (or Workspace while the
+ * platform has Agent switched off).
  */
 export function resolveOnboardingExitHref(
   brand: IBrand | null | undefined,
@@ -77,15 +76,11 @@ export function useCompleteOnboarding(): (
 ) => Promise<void> {
   const { getToken } = useAuthIdentity();
   const { user } = useAuthUser();
-  const { selectedBrand, settings } = useBrand();
+  const { selectedBrand } = useBrand();
   const { flags } = useFeatureFlagContext();
   const { currentUser } = useCurrentUser();
   const isReplay = currentUser?.isOnboardingCompleted === true;
-  const isAgentAvailable =
-    isPlatformFlagOn(flags, 'agent') &&
-    (typeof settings?.hasOrganizationBilling === 'boolean'
-      ? isReleaseItemVisible('agent', settings, flags)
-      : true);
+  const isAgentAvailable = isPlatformFlagOn(flags, 'agent');
 
   return useCallback(
     async (options: CompleteOnboardingOptions = {}) => {

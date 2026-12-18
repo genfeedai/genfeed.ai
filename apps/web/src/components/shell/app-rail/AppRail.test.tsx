@@ -1107,21 +1107,20 @@ describe('AppRail', () => {
     expect(screen.getByRole('link', { name: 'Ads' })).toBeInTheDocument();
   });
 
-  it('hides the Agent app until it is released, and shows it once it is', () => {
+  it('keeps the Agent app on the rail while settings load and for a customer with nothing released', () => {
     const { rerender } = render(
-      <AppRail orgSlug="acme" releaseVisibility={{ agent: false }} />,
+      <AppRail orgSlug="acme" moduleAccess={null} modulePreferences={null} />,
     );
-    expect(
-      screen.queryByRole('link', { name: 'Agent' }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Workspace' })).toBeInTheDocument();
-    rerender(<AppRail orgSlug="acme" releaseVisibility={null} />);
-    expect(
-      screen.queryByRole('link', { name: 'Agent' }),
-    ).not.toBeInTheDocument();
-    rerender(<AppRail orgSlug="acme" releaseVisibility={{ agent: true }} />);
     expect(screen.getByRole('link', { name: 'Agent' })).toBeInTheDocument();
-    rerender(<AppRail orgSlug="acme" />);
+    rerender(
+      <AppRail
+        orgSlug="acme"
+        modulePreferences={resolveOrganizationModulePreferences(
+          { hasOrganizationBilling: true, moduleOverrides: {} },
+          {},
+        )}
+      />,
+    );
     expect(screen.getByRole('link', { name: 'Agent' })).toBeInTheDocument();
   });
 
