@@ -1,0 +1,67 @@
+name: Mobile production - TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Build and upload iOS to TestFlight. Confirm any enabled guest trial was verified.'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-production-testflight
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.run_attempt == '1' && inputs.publish
+    environment: mobile-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-bun-env
+
+      - name: Validate Expo project and production API
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          REMOTE_BUILD: 'true'
+        run: |
+          node scripts/ci/delivery-readiness.mjs mobile
+          node scripts/ci/mobile-production.mjs
+
+      - name: Verify mobile
+        run: |
+          bunx turbo run build --filter=@genfeedai/mobile^...
+          bun run --cwd apps/mobile lint
+          bun run --cwd apps/mobile type-check
+          bun run --cwd apps/mobile test
+
+      - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: 28.5.0
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build signed iOS app
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          eas build --platform ios --profile production --non-interactive --wait --json > "$RUNNER_TEMP/ios-build.json"
+
+      - name: Recheck production and upload this build to TestFlight
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          build_id=$(node ../../scripts/ci/mobile-production.mjs "$RUNNER_TEMP/ios-build.json")
+          eas submit --platform ios --profile production --id "$build_id" --non-interactive --wait

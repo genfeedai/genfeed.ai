@@ -148,17 +148,23 @@ if (
       if (!root) throw new Error('Pass the unpacked store package directory.');
       auditBrowserStoreBundle(root);
     } else if (process.argv[2] === 'mobile') {
-      const file = 'apps/mobile.json';
+      const { default: config } = await import(
+        '../../apps/mobile/app.config.js'
+      );
       const build = process.env.REMOTE_BUILD === 'true';
-      const config = prepareMobileConfig({
-        config: readJson(file),
+      prepareMobileConfig({
+        config,
         version: readJson('apps/mobile/package.json').version,
         ref: process.env.GITHUB_REF,
         build,
         token: process.env.EXPO_TOKEN,
         projectId: process.env.EXPO_PROJECT_ID,
       });
-      if (build) writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+      if (
+        build &&
+        config.expo.extra?.eas?.projectId !== process.env.EXPO_PROJECT_ID
+      )
+        throw new Error('Expo app config must use EXPO_PROJECT_ID.');
     } else throw new Error('Select browser or mobile delivery validation.');
   } catch (error) {
     console.error(error.message);

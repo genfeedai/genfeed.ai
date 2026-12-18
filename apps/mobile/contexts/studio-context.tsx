@@ -3,7 +3,7 @@ import { createContext, type ReactNode, useContext, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
-import { useImageGeneration } from '@/hooks/use-image-generation';
+import { useMediaGeneration } from '@/hooks/use-media-generation';
 
 type StudioPage = 'gallery' | 'queue' | 'post' | number;
 function useStudioState() {
@@ -11,7 +11,7 @@ function useStudioState() {
   const [caption, setCaption] = useState('');
   const [prompt, setPrompt] = useState(preview.prompt);
   const [page, setPage] = useState<StudioPage>('gallery');
-  const queue = useImageGeneration();
+  const queue = useMediaGeneration();
   return {
     ...queue,
     caption,
@@ -64,7 +64,7 @@ export function JobStrip() {
         }}
       >
         <Text style={{ fontWeight: '600', color: c.textPrimary }}>
-          {active.length ? `${active.length} generating` : 'Recent images'}
+          {active.length ? `${active.length} generating` : 'Recent creations'}
         </Text>
         <Text numberOfLines={1} style={{ flex: 1, color: c.textMuted }}>
           {(active[0] ?? jobs[0]).input.text}

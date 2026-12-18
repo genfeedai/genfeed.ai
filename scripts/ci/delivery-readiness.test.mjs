@@ -214,3 +214,59 @@ for (const [file, content] of [
     );
   });
 }
+
+test('TestFlight rejects unhealthy or incomplete production deployments without generating an image', async () => {
+  const { verifyProductionApi } = await import('./mobile-production.mjs');
+  const ready = { service: 'api', status: 'ready' };
+  const post = { post: { responses: { 201: {} } } };
+  const published = {
+    paths: {
+      '/v1/auth/bootstrap': { get: { responses: { 200: {} } } },
+      '/v1/agent/threads/turns': post,
+      '/v1/images': post,
+      '/v1/videos': post,
+      '/v1/posts': post,
+    },
+  };
+  const api = (health, spec) => async (url, options) => {
+    assert.equal(options.method, undefined);
+    return Response.json(url.endsWith('/health/ready') ? health : spec);
+  };
+  await assert.rejects(verifyProductionApi(api({}, published)), /not ready/);
+  await assert.rejects(verifyProductionApi(api(ready, {})), /missing/);
+  await verifyProductionApi(api(ready, published), false);
+  await assert.rejects(
+    verifyProductionApi(api(ready, published), true),
+    /guest-images/,
+  );
+  published.paths['/v1/public/guest-images'] = post;
+  await verifyProductionApi(api(ready, published), true);
+  delete published.paths['/v1/videos'];
+  await assert.rejects(
+    verifyProductionApi(api(ready, published), false),
+    /videos/,
+  );
+});
+
+test('only the single matching finished iOS store build can be submitted', async () => {
+  const { submissionId } = await import('./mobile-production.mjs');
+  const build = {
+    id: '12345678-1234-4123-8123-123456789abc',
+    status: 'FINISHED',
+    platform: 'IOS',
+    distribution: 'STORE',
+    buildProfile: 'production',
+    appIdentifier: 'ai.genfeed.mobile',
+    app: { id: 'project' },
+    gitCommitHash: 'commit',
+  };
+  const select = (builds) => submissionId(builds, 'project', 'commit');
+  assert.equal(select([build]), build.id);
+  for (const invalid of [
+    [],
+    [build, build],
+    [null],
+    ...Object.keys(build).map((key) => [{ ...build, [key]: 'wrong' }]),
+  ])
+    assert.throws(() => select(invalid), /Expected exactly one/);
+});

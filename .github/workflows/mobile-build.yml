@@ -67,6 +67,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     needs: [test]
+    env:
+      EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
     defaults:
       run:
         working-directory: apps/mobile
@@ -83,7 +85,6 @@ jobs:
         env:
           REMOTE_BUILD: 'true'
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
         run: node scripts/ci/delivery-readiness.mjs mobile
 
       - name: Setup EAS

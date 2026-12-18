@@ -360,3 +360,8 @@ vi.mock('react-native', () => {
   };
 });
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'div' }));
+
+vi.mock('expo-video', () => ({
+  VideoView: MockDiv,
+  useVideoPlayer: () => ({ pause: vi.fn() }),
+}));

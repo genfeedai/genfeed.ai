@@ -30,7 +30,8 @@ export interface IngredientsQueryOptions {
   page?: number;
 }
 
-export interface CreateImageInput {
+export interface CreateMediaInput {
+  category: LibraryCategory;
   format: IngredientFormat;
   text: string;
 }
@@ -120,16 +121,19 @@ class IngredientsService {
   }
 
   /** Starts a generation and returns the id of the image being made. */
-  async createImage(
+  async createMedia(
     token: string,
     scope: RequestScope,
-    input: CreateImageInput,
+    input: CreateMediaInput,
   ): Promise<string> {
     const response = await apiRequest<
       JsonApiSingleResponse<Partial<IIngredient>>
-    >(token, LIST_ENDPOINTS.image, {
+    >(token, LIST_ENDPOINTS[input.category], {
       body: {
         brandId: scope.brandId,
+        ...(input.category === 'video'
+          ? { category: 'VIDEO', order: 0, version: 1, duration: 5 }
+          : {}),
         format: input.format,
         organizationId: scope.organizationId,
         text: input.text,
@@ -137,7 +141,7 @@ class IngredientsService {
       method: 'POST',
     });
     if (!response.data?.id) {
-      throw new Error('The new image was not returned.');
+      throw new Error('The new media ID was not returned.');
     }
 
     return response.data.id;

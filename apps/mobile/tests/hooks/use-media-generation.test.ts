@@ -15,20 +15,24 @@ vi.mock('@/services/api/request-scope', () => ({
     .mockResolvedValue({ brandId: 'brand-1', organizationId: 'org-1' }),
 }));
 vi.mock('@/services/api/ingredients.service', () => ({
-  ingredientsService: { createImage: vi.fn(), findOne: vi.fn() },
+  ingredientsService: { createMedia: vi.fn(), findOne: vi.fn() },
 }));
 
 import {
-  IMAGE_POLL_ATTEMPTS,
-  IMAGE_POLL_INTERVAL_MS,
-  useImageGeneration,
-} from '@/hooks/use-image-generation';
+  MEDIA_POLL_ATTEMPTS,
+  MEDIA_POLL_INTERVAL_MS,
+  useMediaGeneration,
+} from '@/hooks/use-media-generation';
 import { ApiRequestError } from '@/services/api/base-http.service';
 import { ingredientsService } from '@/services/api/ingredients.service';
 
-const createImage = vi.mocked(ingredientsService.createImage);
+const createMedia = vi.mocked(ingredientsService.createMedia);
 const findOne = vi.mocked(ingredientsService.findOne);
-const input = { format: IngredientFormat.SQUARE, text: 'A red bike' };
+const input = {
+  category: 'image' as const,
+  format: IngredientFormat.SQUARE,
+  text: 'A red bike',
+};
 
 function image(status: IngredientStatus) {
   return {
@@ -37,7 +41,7 @@ function image(status: IngredientStatus) {
 }
 
 async function startGeneration() {
-  const hook = renderHook(() => useImageGeneration());
+  const hook = renderHook(() => useMediaGeneration());
   await act(async () => {
     void hook.result.current.generate(input);
     await vi.advanceTimersByTimeAsync(0);
@@ -47,15 +51,15 @@ async function startGeneration() {
 
 async function advancePolls(count: number) {
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(IMAGE_POLL_INTERVAL_MS * count);
+    await vi.advanceTimersByTimeAsync(MEDIA_POLL_INTERVAL_MS * count);
   });
 }
 
-describe('useImageGeneration', () => {
+describe('useMediaGeneration', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     getToken.mockReset().mockResolvedValue('test-token');
-    createImage.mockReset().mockResolvedValue('img-1');
+    createMedia.mockReset().mockResolvedValue('img-1');
     findOne.mockReset();
   });
   afterEach(() => {
@@ -74,7 +78,7 @@ describe('useImageGeneration', () => {
     expect(result.current.jobs[0].state.phase).toBe('generating');
     await advancePolls(1);
     expect(result.current.jobs[0].state).toMatchObject({
-      imageId: 'img-1',
+      mediaId: 'img-1',
       phase: 'ready',
     });
     expect(result.current.jobs[0].state.phase).not.toBe('generating');
@@ -87,9 +91,31 @@ describe('useImageGeneration', () => {
       await result.current.generate(input);
     });
 
-    expect(createImage).toHaveBeenCalledTimes(1);
+    expect(createMedia).toHaveBeenCalledTimes(1);
   });
 
+  it('tracks a video independently from an image with the same prompt', async () => {
+    const { result } = await startGeneration();
+    createMedia.mockResolvedValue('vid-1');
+    findOne.mockResolvedValue(image(IngredientStatus.GENERATED));
+    await act(async () => {
+      result.current.generate({ ...input, category: 'video' });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await advancePolls(1);
+    expect(
+      result.current.jobs.map((j) => [j.input.category, j.state.phase]),
+    ).toEqual([
+      ['video', 'ready'],
+      ['image', 'ready'],
+    ]);
+    expect(findOne).toHaveBeenCalledWith(
+      'test-token',
+      expect.anything(),
+      'vid-1',
+      'video',
+    );
+  });
   it('reports a failed image', async () => {
     findOne.mockResolvedValue(image(IngredientStatus.FAILED));
     const { result } = await startGeneration();
@@ -99,7 +125,7 @@ describe('useImageGeneration', () => {
   });
 
   it('shows why the server refused to start', async () => {
-    createImage.mockRejectedValue(
+    createMedia.mockRejectedValue(
       new ApiRequestError(402, 'Not enough credits'),
     );
     const { result } = await startGeneration();
@@ -114,7 +140,7 @@ describe('useImageGeneration', () => {
     new TypeError('Network request failed'),
     new ApiRequestError(502, 'Bad gateway'),
   ])('does not call a lost answer a failure: %s', async (error) => {
-    createImage.mockRejectedValue(error);
+    createMedia.mockRejectedValue(error);
     const { result } = await startGeneration();
 
     expect(result.current.jobs[0].state.phase).toBe('unconfirmed');
@@ -123,7 +149,7 @@ describe('useImageGeneration', () => {
   it('stops checking and points to the Library after the limit', async () => {
     findOne.mockResolvedValue(image(IngredientStatus.PROCESSING));
     const { result } = await startGeneration();
-    await advancePolls(IMAGE_POLL_ATTEMPTS);
+    await advancePolls(MEDIA_POLL_ATTEMPTS);
     expect(result.current.jobs[0].state.phase).toBe('delayed');
 
     const calls = findOne.mock.calls.length;
@@ -162,7 +188,7 @@ it('keeps distinct jobs when the second image completes first', async () => {
   vi.useFakeTimers();
   try {
     getToken.mockResolvedValue('token');
-    createImage
+    createMedia
       .mockReset()
       .mockResolvedValueOnce('a')
       .mockResolvedValueOnce('b');

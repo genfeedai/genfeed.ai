@@ -1,6 +1,6 @@
 # Genfeed Mobile (`@genfeedai/mobile`)
 
-Guests can draft prompts and use bundled presets. On iPhone the native DeviceCheck module requests a trial image from the public API. The preview and prompt stay in memory across login and are cleared at sign-out. No paid request is replayed. Returning accounts open Agent or resume their guest prompt in Create. New accounts can scan a public brand website, generate first drafts using credits, or skip setup. Apps contains Create, Review, Analytics, appearance and sign-out.
+Guests can draft prompts and use bundled presets. Signed-in users can generate images or five-second videos with credits and switch tabs while jobs run. The free guest trial is disabled in app.config.js. When enabled on iPhone the native DeviceCheck module requests a trial image from the public API. The preview and prompt stay in memory across login and are cleared at sign-out. No paid request is replayed. Returning accounts open Agent or resume their guest prompt in Create. New accounts can scan a public brand website, generate first drafts using credits, or skip setup. Apps contains Create, Review, Analytics, appearance and sign-out.
 
 ## iPhone image trial
 
@@ -17,3 +17,11 @@ Run `bun install` at the repository root. See [environment configuration](ENV.md
 From `apps/mobile`, run `bun run start` for the Expo dev server, `bun run ios` for the iOS simulator or `bun run android` for Android. Use `bun run test` for Vitest and `bun run lint` for Expo lint.
 
 Routes live in [app](app). The [API modules](services/api) load organization and brand scope and fetch Library, analytics and settings data.
+
+## Release iOS to TestFlight
+
+Use **Actions → Mobile production - TestFlight → Run workflow** on `master`. If enabling the trial, verify DeviceCheck in production before dispatch. The workflow checks API health, signed-in routes and (when enabled) the published guest image route before building and before submitting. These read-only checks cannot establish whether the Apple key works or the trial bit is available.
+
+Before the first dispatch, restrict the GitHub `mobile-production` environment to the `master` branch. Set its `EXPO_TOKEN` secret and `EXPO_PROJECT_ID` variable for the linked Expo project. In EAS, configure iOS distribution signing and App Store Connect submission credentials for `ai.genfeed.mobile` (app ID `6848722952`). Configure the same public project ID in the EAS production environment. Initialize the remote iOS build number with `eas build:version:set --platform ios` to at least the highest uploaded or reserved build number before enabling builds.
+
+Only the finished iOS store build from that run can be submitted. Re-running an old job skips release. Check App Store Connect for an existing upload before dispatching again. The general mobile build workflow never submits to TestFlight. App Store review and tester invitations are separate.

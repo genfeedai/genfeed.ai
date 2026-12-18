@@ -7,6 +7,13 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { useMobileTheme } from '@/contexts/theme-context';
 
+const videoPresets = STUDIO_SYSTEM_PRESET_DATA.filter(
+  (p) => p.type === 'video',
+).map((p) => ({
+  title: p.label,
+  prompt: p.prompt,
+  image: PRESET_COVER_DATA[p.key],
+}));
 const presets = [
   ...STUDIO_SYSTEM_PRESET_DATA.filter((p) => p.type === 'image').map((p) => ({
     title: p.label,
@@ -34,16 +41,18 @@ const presets = [
   },
 ] as const;
 export function ImagePresets({
+  kind = 'image',
   onPick,
   disabled,
 }: {
+  kind?: 'image' | 'video';
   onPick: (prompt: string) => void;
   disabled: boolean;
 }) {
   const { colors } = useMobileTheme();
   const [search, setSearch] = useState('');
   const [filtering, setFiltering] = useState(false);
-  const filtered = presets.filter((p) =>
+  const filtered = (kind === 'video' ? videoPresets : presets).filter((p) =>
     p.title.toLowerCase().includes(search.trim().toLowerCase()),
   );
   return (
@@ -58,7 +67,7 @@ export function ImagePresets({
         <Text
           style={{ fontSize: 19, fontWeight: '600', color: colors.textPrimary }}
         >
-          Image presets
+          {kind === 'video' ? 'Video presets' : 'Image presets'}
         </Text>
         <Pressable
           accessibilityRole="button"
