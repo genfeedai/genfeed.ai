@@ -1,23 +1,18 @@
-import {
-  APP_ROUTES,
-  NATIVE_SECONDARY_APPS,
-} from '@genfeedai/contracts/constants';
 import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import {
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppearanceSelector } from '@/components/AppearanceSelector';
 import { borderRadius } from '@/constants';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
+
+const pinnedApps = [
+  ['Create', 'wand.and.stars', '/generate'],
+  ['Review', 'checkmark.circle', '/review'],
+  ['Analytics', 'chart.bar', '/analytics'],
+] as const;
 
 export default function Settings() {
   const router = useRouter();
@@ -29,84 +24,17 @@ export default function Settings() {
     <ScrollView contentContainerStyle={styles.content} style={styles.container}>
       <Text style={styles.title}>Pinned apps</Text>
       <View style={styles.grid}>
-        {(
-          [
-            ['Create', 'wand.and.stars', '/generate'],
-            ['Review', 'checkmark.circle', '/review'],
-            ['Analytics', 'chart.bar', '/analytics'],
-            ['Workspace', 'square.stack', APP_ROUTES.WORKSPACE.ROOT],
-            ['Discovery', 'safari', APP_ROUTES.DISCOVERY.ROOT],
-            ['Ads', 'megaphone', APP_ROUTES.ADS.ROOT],
-            [
-              'Messages',
-              'bubble.left.and.bubble.right',
-              APP_ROUTES.MESSAGES.ROOT,
-            ],
-            [
-              NATIVE_SECONDARY_APPS.playground.label,
-              'paintpalette',
-              APP_ROUTES.STUDIO.PLAYGROUND,
-            ],
-            [
-              NATIVE_SECONDARY_APPS.newsletter.label,
-              'envelope',
-              APP_ROUTES.NEWSLETTER.ROOT,
-            ],
-            [
-              NATIVE_SECONDARY_APPS.storyboard.label,
-              'rectangle.split.3x1',
-              APP_ROUTES.STUDIO.STORYBOARD,
-            ],
-            [
-              NATIVE_SECONDARY_APPS.turbo.label,
-              'bolt',
-              APP_ROUTES.STUDIO.TURBO,
-            ],
-            [
-              NATIVE_SECONDARY_APPS.motion.label,
-              'move.3d',
-              APP_ROUTES.STUDIO.MOTION,
-            ],
-            [
-              NATIVE_SECONDARY_APPS.clipper.label,
-              'scissors',
-              APP_ROUTES.STUDIO.CLIPPER,
-            ],
-            [
-              NATIVE_SECONDARY_APPS.editor.label,
-              'film',
-              APP_ROUTES.STUDIO.EDITOR,
-            ],
-            [
-              NATIVE_SECONDARY_APPS.automation.label,
-              'point.3.connected.trianglepath.dotted',
-              APP_ROUTES.AUTOMATION.ROOT,
-            ],
-            ['Publishing', 'paperplane', APP_ROUTES.PUBLISHING.ROOT],
-            ['All apps', 'square.grid.3x3', APP_ROUTES.APPS.ROOT],
-          ] as const
-        ).map(([label, icon, path]) => {
-          const native =
-            path === '/generate' || path === '/review' || path === '/analytics';
-          return (
-            <Pressable
-              key={path}
-              accessibilityRole={native ? 'button' : 'link'}
-              style={styles.tile}
-              onPress={() =>
-                native
-                  ? router.push(path)
-                  : Linking.openURL(`https://app.genfeed.ai${path}`)
-              }
-            >
-              <SymbolView name={icon} size={23} tintColor={colors.primary} />
-              <Text style={styles.label}>
-                {label}
-                {native ? '' : ' ↗'}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {pinnedApps.map(([label, icon, path]) => (
+          <Pressable
+            key={path}
+            accessibilityRole="button"
+            style={styles.tile}
+            onPress={() => router.push(path)}
+          >
+            <SymbolView name={icon} size={23} tintColor={colors.primary} />
+            <Text style={styles.label}>{label}</Text>
+          </Pressable>
+        ))}
       </View>
       <View style={styles.header}>
         <Text style={styles.title}>Settings</Text>
