@@ -43,7 +43,7 @@ const mocks = vi.hoisted(() => ({
     organizationId?: string;
   } | null,
   activityRefresh: vi.fn(async () => undefined),
-  turboRunItemAction: vi.fn(async () => ({})),
+
   cancelExecution: vi.fn(async () => undefined),
   superAdmin: false,
   resolveFailure: vi.fn(),
@@ -143,12 +143,6 @@ vi.mock('@/hooks/auth/use-is-super-admin/use-is-super-admin', () => ({
 vi.mock('@services/automation/workflow-executions.service', () => ({
   WorkflowExecutionsService: {
     getInstance: () => ({ setAdminFailureResolved: mocks.resolveFailure }),
-  },
-}));
-
-vi.mock('@services/turbo/turbo-runs.service', () => ({
-  TurboRunsService: {
-    getInstance: () => ({ itemAction: mocks.turboRunItemAction }),
   },
 }));
 
@@ -800,12 +794,12 @@ describe('OperationalHomeContent', () => {
     expect(
       within(needsYou).getByTestId('operational-home-needs-you-alert'),
     ).toHaveClass('text-warning');
-    // The review status sits on the right, beside the approve action.
     const [firstRow] = within(needsYou).getAllByTestId(
       'operational-home-needs-you-row',
     );
-    const approve = within(firstRow).getByRole('button', { name: 'Approve' });
-    expect(approve.parentElement).toHaveTextContent('Ready to review');
+    expect(
+      within(firstRow).getByRole('link', { name: 'Ready to review' }),
+    ).toBeVisible();
   });
 
   it('marks failed runs and lost accounts as blocking in red', () => {
@@ -881,7 +875,9 @@ describe('OperationalHomeContent', () => {
     expect(needsYou).toHaveTextContent('13 items need attention');
     const queue = within(needsYou);
     fireEvent.click(queue.getByRole('button', { name: 'Show 2 more' }));
-    expect(queue.getAllByRole('button', { name: 'Approve' })).toHaveLength(6);
+    expect(
+      queue.getAllByRole('link', { name: 'Ready to review' }),
+    ).toHaveLength(6);
     expect(
       queue.getByRole('link', { name: 'View all reviews' }),
     ).toHaveAttribute('href', '/acme/moonrise/publishing/approvals');
@@ -915,7 +911,7 @@ describe('OperationalHomeContent', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('opens a post from its title and uses a compact approve control', () => {
+  it('opens a post from its title and opens review without mutating the item', () => {
     mocks.reviewInboxRecentItems = [buildReviewItem('item_1')];
     render(<OperationalHomeContent />);
     const queue = within(screen.getByTestId('operational-home-needs-you'));
@@ -925,8 +921,12 @@ describe('OperationalHomeContent', () => {
       'href',
       '/acme/moonrise/publishing/approvals/turbo_run_1/item_1',
     );
-    expect(queue.getByRole('button', { name: 'Approve' })).toHaveClass(
-      'size-8',
+    expect(queue.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(
+      queue.getByRole('link', { name: 'Ready to review' }),
+    ).toHaveAttribute(
+      'href',
+      '/acme/moonrise/publishing/approvals/turbo_run_1/item_1',
     );
     expect(queue.queryByText('Open')).not.toBeInTheDocument();
   });
@@ -1097,75 +1097,6 @@ describe('OperationalHomeContent', () => {
     expect(row.querySelector('img')).toBeNull();
   });
 
-  it('approves a review item and refreshes the overview on success', async () => {
-    mocks.reviewInboxRecentItems = [
-      {
-        turboRunId: 'turbo_run_1',
-        createdAt: '2026-08-08T12:00:00.000Z',
-        format: 'image',
-        id: 'item_1',
-        platform: 'instagram',
-        postId: 'post_1',
-        reviewDecision: 'unset',
-        status: 'ready',
-        summary: 'Product hero shot',
-      },
-    ];
-
-    render(<OperationalHomeContent />);
-
-    fireEvent.click(
-      within(screen.getByTestId('operational-home-needs-you')).getByRole(
-        'button',
-        { name: 'Approve' },
-      ),
-    );
-
-    await waitFor(() =>
-      expect(mocks.turboRunItemAction).toHaveBeenCalledWith('turbo_run_1', {
-        action: 'approve',
-        itemIds: ['item_1'],
-      }),
-    );
-    expect(mocks.overviewRefresh).toHaveBeenCalled();
-    expect(mocks.notificationsError).not.toHaveBeenCalled();
-  });
-
-  it('surfaces a notification when approving a review item fails', async () => {
-    mocks.reviewInboxRecentItems = [
-      {
-        turboRunId: 'turbo_run_1',
-        createdAt: '2026-08-08T12:00:00.000Z',
-        format: 'image',
-        id: 'item_1',
-        platform: 'instagram',
-        postId: 'post_1',
-        reviewDecision: 'unset',
-        status: 'ready',
-        summary: 'Product hero shot',
-      },
-    ];
-    mocks.turboRunItemAction.mockRejectedValueOnce(new Error('approve failed'));
-
-    render(<OperationalHomeContent />);
-
-    fireEvent.click(
-      within(screen.getByTestId('operational-home-needs-you')).getByRole(
-        'button',
-        { name: 'Approve' },
-      ),
-    );
-
-    await waitFor(() =>
-      expect(mocks.notificationsError).toHaveBeenCalledWith(
-        'Failed to approve the item',
-      ),
-    );
-    expect(mocks.loggerError).toHaveBeenCalledWith(
-      'Approve review item failed',
-      expect.any(Error),
-    );
-  });
   it('excludes credentials belonging to another brand from both account and attention surfaces', () => {
     mocks.brandState.credentials = [
       {

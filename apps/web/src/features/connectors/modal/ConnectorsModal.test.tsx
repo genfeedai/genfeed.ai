@@ -177,10 +177,9 @@ describe('ConnectorsModal', () => {
 
     const menu = screen.getByTestId('connectors-modal-menu');
     expect(menu).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Agents' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Agent connections' }),
+    ).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Socials' })).not.toHaveAttribute(
       'aria-current',
     );
@@ -192,9 +191,12 @@ describe('ConnectorsModal', () => {
   it('says when the search matches no section', () => {
     render(<ConnectorsModal />);
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search settings' }), {
-      target: { value: 'zzz' },
-    });
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Search connectors' }),
+      {
+        target: { value: 'zzz' },
+      },
+    );
 
     expect(
       within(screen.getByTestId('connectors-modal-menu')).getByTestId(
@@ -209,7 +211,9 @@ describe('ConnectorsModal', () => {
     render(<ConnectorsModal />);
 
     expect(screen.queryByRole('button', { name: 'Socials' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Agents' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Agent connections' }),
+    ).toBeInTheDocument();
   });
 
   it('opens a Socials link on Agents when no brand is in scope', () => {
@@ -217,10 +221,9 @@ describe('ConnectorsModal', () => {
     modal.section = 'socials';
     render(<ConnectorsModal />);
 
-    expect(screen.getByRole('button', { name: 'Agents' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Agent connections' }),
+    ).toHaveAttribute('aria-current', 'page');
   });
 
   it("puts a section's controls in the page, right of the title, never in the modal bar", () => {
@@ -291,13 +294,18 @@ describe('ConnectorsModal', () => {
   it('filters the menu with the search field', () => {
     render(<ConnectorsModal />);
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search settings' }), {
-      target: { value: 'web' },
-    });
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Search connectors' }),
+      {
+        target: { value: 'web' },
+      },
+    );
 
     const menu = within(screen.getByTestId('connectors-modal-menu'));
     expect(menu.getByRole('button', { name: 'Webhooks' })).toBeInTheDocument();
-    expect(menu.queryByRole('button', { name: 'Agents' })).toBeNull();
+    expect(
+      menu.queryByRole('button', { name: 'Agent connections' }),
+    ).toBeNull();
   });
 
   it('offers All organizations only to members of several organizations', () => {

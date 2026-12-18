@@ -130,6 +130,7 @@ export default function AnalyticsWinnersTable({
   return (
     <div className="flex flex-col gap-4">
       <Table<IWinnerPost>
+        isPaginated
         label={translate('tableLabel')}
         items={pagination.pageItems}
         isLoading={isLoading}

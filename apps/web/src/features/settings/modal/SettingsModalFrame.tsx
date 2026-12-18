@@ -251,10 +251,18 @@ export default function SettingsModalFrame({
           <div className="flex flex-col gap-2 p-2">
             <ModalContext {...context} />
             <SearchField
-              ariaLabel={translate('searchSettings')}
+              ariaLabel={translate(
+                testId === 'connectors-modal'
+                  ? 'searchConnectors'
+                  : 'searchSettings',
+              )}
               className="w-full"
               onChange={(event) => onQueryChange(event.target.value)}
-              placeholder={translate('searchSettings')}
+              placeholder={translate(
+                testId === 'connectors-modal'
+                  ? 'searchConnectors'
+                  : 'searchSettings',
+              )}
               value={query}
             />
           </div>

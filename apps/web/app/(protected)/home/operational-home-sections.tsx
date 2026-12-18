@@ -32,7 +32,7 @@ import { WorkflowExecutionsService } from '@services/automation/workflow-executi
 import { ReleaseGroupsService } from '@services/content/release-groups.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
-import { TurboRunsService } from '@services/turbo/turbo-runs.service';
+
 import { MetricSummary } from '@ui/card/metric-card/MetricCard';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
@@ -45,7 +45,7 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
 import { Text } from '@ui/typography/text';
-import { ArrowRight, Check, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowRight, RefreshCw, TriangleAlert } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -155,7 +155,7 @@ function NeedsYouSurface({
   failedExecutions,
   isError,
   isLoading,
-  onApprove,
+
   onResolve,
   onRetry,
   orgSlug,
@@ -166,7 +166,7 @@ function NeedsYouSurface({
   failedExecutions: IWorkflowExecution[];
   isError: boolean;
   isLoading: boolean;
-  onApprove: (item: ReviewInboxItem) => Promise<void>;
+
   onResolve?: (id: string) => Promise<void>;
   onRetry: () => Promise<void>;
   orgSlug: string;
@@ -175,7 +175,7 @@ function NeedsYouSurface({
   const translate = useTranslations('common');
   const [expanded, setExpanded] = useState(false);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
-  const [approvingItemId, setApprovingItemId] = useState<string | null>(null);
+
   const brandSetupHref = createOrganizationAppRoute(
     orgSlug,
     APP_ROUTES.SETTINGS.BRANDS,
@@ -218,15 +218,6 @@ function NeedsYouSurface({
   const visibleItems = expanded
     ? needsYouItems
     : needsYouItems.slice(0, NEEDS_YOU_LIMIT);
-  const handleApprove = async (item: ReviewInboxItem) => {
-    setApprovingItemId(item.id);
-    try {
-      await onApprove(item);
-    } finally {
-      setApprovingItemId(null);
-    }
-  };
-
   return (
     <WorkspaceSurface
       data-testid="operational-home-needs-you"
@@ -248,9 +239,13 @@ function NeedsYouSurface({
               data-testid="operational-home-needs-you-alert"
             />
           ) : null}
-          <SurfaceTitleLink href={reviewHref}>
-            {translate('home.approvals.title')}
-          </SurfaceTitleLink>
+          {hasBlockingItem ? (
+            translate('home.approvals.title')
+          ) : (
+            <SurfaceTitleLink href={reviewHref}>
+              {translate('home.approvals.title')}
+            </SurfaceTitleLink>
+          )}
           {hasAttention ? (
             <>
               <Badge
@@ -287,7 +282,6 @@ function NeedsYouSurface({
           {visibleItems.map((needsYouItem) => {
             if (needsYouItem.type === 'review') {
               const { item } = needsYouItem;
-              const isApproving = approvingItemId === item.id;
 
               return (
                 <PublishingPostHoverPreview
@@ -369,26 +363,12 @@ function NeedsYouSurface({
                       </Link>
                     }
                     trailing={
-                      <div className="flex items-center gap-2">
-                        <Badge casing="normal" variant="secondary">
-                          {translate('home.approvals.readyToReview')}
-                        </Badge>
-                        <Button
-                          ariaLabel={translate('home.approvals.approve')}
-                          className="size-8"
-                          disabled={isApproving}
-                          isLoading={isApproving}
-                          onClick={() => {
-                            void handleApprove(item);
-                          }}
-                          size={ButtonSize.ICON}
-                          tooltip={translate('home.approvals.approvePost')}
-                          variant={ButtonVariant.GHOST}
-                          withWrapper={false}
-                        >
-                          <Check aria-hidden="true" className="size-4" />
-                        </Button>
-                      </div>
+                      <Link
+                        href={reviewItemHref(item)}
+                        className="text-sm font-medium hover:underline"
+                      >
+                        {translate('home.approvals.readyToReview')}
+                      </Link>
                     }
                   />
                 </PublishingPostHoverPreview>
@@ -857,9 +837,6 @@ export default function OperationalHomeSections({
   const areExecutionsLoading = Boolean(brandId) && isWorkflowExecutionsLoading;
   const publishing = useHomePublications(organizationId, brandId);
   const notifications = useMemo(() => NotificationsService.getInstance(), []);
-  const getTurboRunsService = useAuthedService((token: string) =>
-    TurboRunsService.getInstance(token),
-  );
   const isSuperAdmin = useIsSuperAdmin();
   const getExecutionsService = useAuthedService((token: string) =>
     WorkflowExecutionsService.getInstance(token),
@@ -891,22 +868,6 @@ export default function OperationalHomeSections({
   const refreshOperationalState = useCallback(async () => {
     await Promise.all([refresh(), refreshExecutions(), refreshBrands()]);
   }, [refresh, refreshExecutions, refreshBrands]);
-  const handleApproveReviewItem = useCallback(
-    async (item: ReviewInboxItem) => {
-      try {
-        const service = await getTurboRunsService();
-        await service.itemAction(item.turboRunId, {
-          action: 'approve',
-          itemIds: [item.id],
-        });
-        await refresh();
-      } catch (error) {
-        logger.error('Approve review item failed', error);
-        notifications.error(translate('home.approvals.approveError'));
-      }
-    },
-    [getTurboRunsService, notifications, refresh, translate],
-  );
   // Workspace Activity is the operator surface for this feed.
   const activityHref = brandSlug
     ? createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.WORKSPACE.ACTIVITY)
@@ -926,7 +887,6 @@ export default function OperationalHomeSections({
         }
         isLoading={isLoading || areExecutionsLoading || credentialsLoading}
         key={brandId}
-        onApprove={handleApproveReviewItem}
         onResolve={isSuperAdmin ? handleResolve : undefined}
         onRetry={refreshOperationalState}
         orgSlug={orgSlug}

@@ -78,7 +78,7 @@ describe('buildSettingsMenuItems', () => {
         'Members',
         'Brands',
         'Models',
-        'Agents',
+        'Agent policies',
         'Credits',
         'Usage',
       ]);
@@ -96,7 +96,7 @@ describe('buildSettingsMenuItems', () => {
         'Members',
         'Brands',
         'Models',
-        'Agents',
+        'Agent policies',
         'Memory',
         'Credits',
         'Subscription',
@@ -117,7 +117,7 @@ describe('buildSettingsMenuItems', () => {
         ['Members', 'Organization'],
         ['Brands', 'Organization'],
         ['Models', 'Organization'],
-        ['Agents', 'Organization'],
+        ['Agent policies', 'Organization'],
         ['Credits', 'Billing'],
         ['Usage', 'Billing'],
       ]);
@@ -171,11 +171,11 @@ describe('buildSettingsMenuItems', () => {
       expect(models?.isExactMatch).toBeUndefined();
     });
 
-    it('points Agents at /settings/agents so the slug matches the label', () => {
+    it('points Agents at /settings/agents without changing its route', () => {
       const items = buildSettingsMenuItems({
         scope: SettingsSurface.ORGANIZATION,
       });
-      expect(items.find((i) => i.label === 'Agents')?.href).toBe(
+      expect(items.find((i) => i.label === 'Agent policies')?.href).toBe(
         APP_ROUTES.SETTINGS.AGENTS,
       );
       expect(APP_ROUTES.SETTINGS.AGENTS).toBe('/settings/agents');

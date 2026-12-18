@@ -419,6 +419,7 @@ export default function TrendsOutliers({
     >
       <p className="text-sm text-muted-foreground">{translate('intro')}</p>
       <Table<OutlierLibraryPostResponse>
+        isPaginated
         activeRowId={openId}
         ariaLabel={translate('tableLabel')}
         columns={columns}

@@ -13,6 +13,7 @@ import { Badge } from '@ui/primitives/badge';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
+import { analyticsPostLabel } from '@/features/analytics/components/analytics-post-label';
 import PostBreakdown from '@/features/analytics/components/PostBreakdown';
 import type { OutlierBaselinePanelProps } from '@/features/analytics/props/analytics-outliers.props';
 
@@ -175,7 +176,7 @@ export default function OutlierBaselinePanel({
                       <MetaLine
                         isInline
                         items={[
-                          post.logicalPostId,
+                          analyticsPostLabel(post),
                           <>
                             {post.views == null
                               ? '—'
@@ -204,7 +205,7 @@ export default function OutlierBaselinePanel({
                       <MetaLine
                         isInline
                         items={[
-                          post.logicalPostId,
+                          analyticsPostLabel(post),
                           post.exclusionReasons.join(', '),
                         ]}
                       />
@@ -228,7 +229,7 @@ export default function OutlierBaselinePanel({
                       <MetaLine
                         isInline
                         items={[
-                          post.logicalPostId,
+                          analyticsPostLabel(post),
                           post.isPinnedUnknown
                             ? translate('pinnedUnknown')
                             : null,

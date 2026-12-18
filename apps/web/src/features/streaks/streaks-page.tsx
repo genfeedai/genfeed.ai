@@ -1,55 +1,22 @@
 'use client';
 
-import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
-import {
-  ButtonVariant,
-  CardPadding,
-  CardTone,
-  CardVariant,
-} from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { CardPadding, CardTone, CardVariant } from '@genfeedai/contracts';
 import { STREAK_CELEBRATION_EVENT } from '@services/engagement/streak-events';
 import Card from '@ui/card/Card';
 import MetricCard from '@ui/card/metric-card/MetricCard';
 import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
 import { Badge } from '@ui/primitives/badge';
-import { Button } from '@ui/primitives/button';
 import { Skeleton } from '@ui/primitives/skeleton';
-import { Flame, Gift, ShieldCheck, Sparkles } from 'lucide-react';
-import Link from 'next/link';
+import { Flame, Gift, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import CreationHeatmap from '@/components/analytics/creation-heatmap/CreationHeatmap';
-import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import StreakCelebrationBurst from '@/features/streaks/components/feedback/streak-celebration/StreakCelebrationBurst';
 import { rewardLabel } from '@/features/streaks/reward-label';
 import { useStreak } from '@/hooks/data/streaks/use-streak/use-streak';
 
 export default function StreaksPage() {
-  const { href } = useOrgUrl();
   const { calendar, isLoading, streak } = useStreak();
-  const { setToolbarNode } = useAnalyticsContext();
   const [isCelebrating, setIsCelebrating] = useState(false);
-  const isAgentAvailable = useIsAppAvailable('agent');
-  const createHref = href(APP_ROUTES.AGENT.NEW);
-
-  // use-effect-audit: ignore registers the toolbar with the page shell
-  useEffect(() => {
-    if (!isAgentAvailable) {
-      return;
-    }
-    setToolbarNode(
-      <Button asChild variant={ButtonVariant.DEFAULT}>
-        {/* One-off generation is Agent-first. */}
-        <Link href={createHref}>
-          <Sparkles className="size-4" />
-          Create content now
-        </Link>
-      </Button>,
-    );
-    return () => setToolbarNode(null);
-  }, [createHref, isAgentAvailable, setToolbarNode]);
-
   // use-effect-audit: ignore subscribes to browser events
   useEffect(() => {
     const handleCelebration = (_event: Event) => {
@@ -121,7 +88,7 @@ export default function StreaksPage() {
         </MetricCardGrid>
       </Card>
 
-      <section className="grid gap-4 lg:grid-cols-[1.4fr_0.9fr]">
+      <section className="grid items-start gap-4 lg:grid-cols-[1.4fr_0.9fr]">
         <Card
           padding={CardPadding.LG}
           aria-label="Creation heatmap, last 90 days"

@@ -205,7 +205,10 @@ export function getCredentialBadge(credential: ICredential): {
     return { status: 'disconnected' };
   }
 
-  if (credential.accountHealth?.riskLevel === 'high') {
+  if (
+    credential.accountHealth?.reconnect?.isAvailable === true ||
+    credential.accountHealth?.riskLevel === 'high'
+  ) {
     return { status: 'needs_attention' };
   }
 
@@ -225,7 +228,10 @@ export function needsAttentionCredential(credential: ICredential): boolean {
     return true;
   }
 
-  return credential.accountHealth?.riskLevel === 'high';
+  return (
+    credential.accountHealth?.reconnect?.isAvailable === true ||
+    credential.accountHealth?.riskLevel === 'high'
+  );
 }
 
 /**
@@ -295,7 +301,10 @@ export function summarizeCredentialHealth(
         return summary;
       }
 
-      if (credential.accountHealth?.riskLevel === 'high') {
+      if (
+        credential.accountHealth?.reconnect?.isAvailable === true ||
+        credential.accountHealth?.riskLevel === 'high'
+      ) {
         summary.attention += 1;
       } else if (
         credential.accountHealth?.state === 'healthy' ||

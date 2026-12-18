@@ -103,7 +103,7 @@ test.describe('Discovery — deep interactions', () => {
       authenticatedPage.getByText('Creator collab teaser'),
     ).toBeVisible();
 
-    const search = authenticatedPage.getByPlaceholder('Search the Desk');
+    const search = authenticatedPage.getByPlaceholder('Search signals');
     await expect(search).toBeVisible();
     await search.fill('workflow');
 

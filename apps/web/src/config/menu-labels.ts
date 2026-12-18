@@ -33,6 +33,8 @@ const MENU_LABEL_KEYS: Readonly<Record<string, string>> = {
   Streaks: 'streaks',
   Intelligence: 'intelligence',
   Agents: 'agents',
+  'Agent policies': 'agentPolicies',
+  'Agent connections': 'agentConnections',
   Agent: 'agent',
   Programs: 'programs',
   Runs: 'runs',

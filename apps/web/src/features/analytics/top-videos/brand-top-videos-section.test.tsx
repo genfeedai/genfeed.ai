@@ -117,7 +117,7 @@ vi.mock('@ui/display/table/Table', () => ({
     emptyLabel,
     getRowKey,
     items,
-    onRowClick,
+    actions,
   }: {
     columns: Array<{
       key: string;
@@ -126,7 +126,10 @@ vi.mock('@ui/display/table/Table', () => ({
     emptyLabel?: string;
     getRowKey: (item: Record<string, unknown>) => string;
     items: Array<Record<string, unknown>>;
-    onRowClick?: (item: Record<string, unknown>) => void;
+    actions: {
+      tooltip: string;
+      onClick: (item: Record<string, unknown>) => void;
+    }[];
   }) =>
     items.length === 0 ? (
       <p>{emptyLabel}</p>
@@ -139,11 +142,15 @@ vi.mock('@ui/display/table/Table', () => ({
                 {column.render ? column.render(item) : String(item[column.key])}
               </div>
             ))}
-            {onRowClick && (
-              <button type="button" onClick={() => onRowClick(item)}>
-                Select {String(item.title)}
+            {actions.map((action) => (
+              <button
+                type="button"
+                key={action.tooltip}
+                onClick={() => action.onClick(item)}
+              >
+                {action.tooltip}
               </button>
-            )}
+            ))}
           </li>
         ))}
       </ul>
@@ -197,7 +204,7 @@ describe('BrandTopVideosSection', () => {
     return { ...rendered, queryClient };
   }
 
-  it("reads the brand's own recent videos and opens remix on a row", async () => {
+  it("reads the brand's own recent videos and opens remix only through its named action", async () => {
     renderSection();
 
     expect(await screen.findByText('Launch hook')).toBeInTheDocument();
@@ -211,10 +218,21 @@ describe('BrandTopVideosSection', () => {
       expect.any(AbortSignal),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select Launch hook' }));
+    fireEvent.click(screen.getByRole('button', { name: /Remix Video/i }));
     expect(screen.getByTestId('remix-modal')).toHaveTextContent('Launch hook');
   });
 
+  it('uses the video prompt when the only metadata is a placeholder', () => {
+    expect(
+      normalizeBrandVideo(
+        makeVideo({
+          metadataLabel: undefined,
+          metadataDescription: 'Default Description',
+          promptText: 'Sunset over the court',
+        }) as never,
+      ).title,
+    ).toBe('Sunset over the court');
+  });
   it('normalizes videos with missing analytics data into a safe empty-metric row', () => {
     expect(
       normalizeBrandVideo(
@@ -231,9 +249,9 @@ describe('BrandTopVideosSection', () => {
       creatorHandle: 'Your brand',
       engagementRate: 0,
       platform: 'genfeed',
-      title: 'video-wi',
+      title: 'Untitled video',
       viralScore: 0,
-      views: 0,
+      views: undefined,
     });
   });
 

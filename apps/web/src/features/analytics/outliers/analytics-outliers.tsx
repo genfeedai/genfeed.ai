@@ -31,6 +31,7 @@ import { Badge } from '@ui/primitives/badge';
 import { Repeat2, ScanSearch, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import { analyticsPostLabel } from '@/features/analytics/components/analytics-post-label';
 import { useOutlierRepurpose } from '@/features/analytics/hooks/use-outlier-repurpose/use-outlier-repurpose';
 import type { AnalyticsOutliersProps } from '@/features/analytics/props/analytics-outliers.props';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
@@ -107,7 +108,7 @@ export default function AnalyticsOutliers({
     () => ({
       getId: (post) => post.id,
       getSubtitle: (post) => post.platform,
-      getTitle: (post) => post.logicalPostId,
+      getTitle: (post) => analyticsPostLabel(post),
       kind: 'outlier',
       render: (post) => (
         <OutlierBaselinePanel openHref={getPostHref(post)} post={post} />
@@ -123,7 +124,7 @@ export default function AnalyticsOutliers({
         header: translate('post'),
         key: 'logicalPostId',
         render: (post) => (
-          <span className="font-semibold">{post.logicalPostId}</span>
+          <span className="font-semibold">{analyticsPostLabel(post)}</span>
         ),
       },
       {
@@ -189,7 +190,11 @@ export default function AnalyticsOutliers({
         return;
       }
       openPostRepurposeModal(
-        { id: sourceId, label: post.logicalPostId, platform: post.platform },
+        {
+          id: sourceId,
+          label: analyticsPostLabel(post),
+          platform: post.platform,
+        },
         (platform, mode) =>
           submitRepurpose(
             {
@@ -252,6 +257,7 @@ export default function AnalyticsOutliers({
   return (
     <div className="space-y-4 pb-12">
       <Table<OutlierPerformanceResponse>
+        isPaginated
         label={translate('postsLabel')}
         items={posts ?? []}
         isLoading={isLoading}
@@ -270,7 +276,7 @@ export default function AnalyticsOutliers({
         getRowLink={(post) => {
           const postHref = getPostHref(post);
           return postHref
-            ? { href: postHref, label: post.logicalPostId }
+            ? { href: postHref, label: analyticsPostLabel(post) }
             : undefined;
         }}
         rowSidebar={rowSidebar}

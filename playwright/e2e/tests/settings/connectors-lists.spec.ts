@@ -50,7 +50,7 @@ test.describe('Connectors lists', () => {
 
     await authenticatedPage
       .getByTestId('connectors-modal-trail')
-      .getByRole('button', { name: 'Agents' })
+      .getByRole('button', { name: 'Agent connections' })
       .click();
     await expect(
       authenticatedPage.getByTestId('connectors-agent-list'),

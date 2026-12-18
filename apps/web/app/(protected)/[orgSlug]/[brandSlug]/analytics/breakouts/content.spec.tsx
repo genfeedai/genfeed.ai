@@ -92,7 +92,7 @@ function response(
       id: 'native',
       externalId: `original-${brandId}`,
       logicalPostId: 'logical',
-      format: 'text',
+      format: brandId === 'brand-b' ? 'video' : 'text',
       publishedAt: '2026-10-09T09:00:00Z',
       status: 'current',
     },
@@ -169,7 +169,7 @@ describe('brand-scoped Breakouts read page', () => {
       await screen.findByText('10× the comparable median'),
     ).toBeInTheDocument();
     await user.click(
-      screen.getByRole('button', { name: 'Inspect breakout original-brand-a' }),
+      screen.getByRole('button', { name: /^Inspect breakout X · Text · / }),
     );
     expect(
       await screen.findByText('No follow-up outputs have been reserved.'),
@@ -200,7 +200,7 @@ describe('brand-scoped Breakouts read page', () => {
     );
     await user.click(
       await screen.findByRole('button', {
-        name: 'Inspect breakout original-brand-a',
+        name: /^Inspect breakout X · Text · /,
       }),
     );
     await screen.findByText('No follow-up outputs have been reserved.');
@@ -222,16 +222,16 @@ describe('brand-scoped Breakouts read page', () => {
   it('clears rendered list and detail immediately when the selected brand changes', async () => {
     const user = userEvent.setup();
     const view = render(<BreakoutsContent />);
-    await screen.findByText('Original post: original-brand-a');
+    await screen.findByText(/^Original post: X · Text · /);
     await user.click(
-      screen.getByRole('button', { name: 'Inspect breakout original-brand-a' }),
+      screen.getByRole('button', { name: /^Inspect breakout X · Text · / }),
     );
     await screen.findByText('Response details');
     mocks.scope = { ...mocks.scope, brandId: 'brand-b' };
     mocks.list.mockReturnValue(new Promise<BreakoutResponsePage>(() => {}));
     view.rerender(<BreakoutsContent />);
     expect(
-      screen.queryByText('Original post: original-brand-a'),
+      screen.queryByText(/^Original post: X · Text · /),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Response details')).not.toBeInTheDocument();
     expect(
@@ -241,15 +241,13 @@ describe('brand-scoped Breakouts read page', () => {
 
   it('paints the cached responses at once when the page is opened again', async () => {
     const firstVisit = render(<BreakoutsContent />);
-    await screen.findByText('Original post: original-brand-a');
+    await screen.findByText(/^Original post: X · Text · /);
     firstVisit.unmount();
 
     mocks.list.mockReturnValue(new Promise<BreakoutResponsePage>(() => {}));
     render(<BreakoutsContent />);
 
-    expect(
-      screen.getByText('Original post: original-brand-a'),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/^Original post: X · Text · /)).toBeInTheDocument();
     expect(
       screen.queryByRole('status', { name: 'Loading breakout responses…' }),
     ).not.toBeInTheDocument();
@@ -287,21 +285,21 @@ describe('brand-scoped Breakouts read page', () => {
       page([{ ...response('brand-b', 'response-b'), organizationId: 'org-b' }]),
     );
     view.rerender(<BreakoutsContent />);
-    await screen.findByText('Original post: original-brand-b');
+    await screen.findByText(/^Original post: X · Video · /);
     await act(async () => {
       resolveOld?.(page([response()]));
     });
     expect(
-      screen.queryByText('Original post: original-brand-a'),
+      screen.queryByText(/^Original post: X · Text · /),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByText('Original post: original-brand-b'),
+      screen.getByText(/^Original post: X · Video · /),
     ).toBeInTheDocument();
   });
 
   it('clears old data on session replacement even when the brand is unchanged', async () => {
     const view = render(<BreakoutsContent />);
-    await screen.findByText('Original post: original-brand-a');
+    await screen.findByText(/^Original post: X · Text · /);
     mocks.identity = {
       ...mocks.identity,
       sessionId: 'session-b',
@@ -310,7 +308,7 @@ describe('brand-scoped Breakouts read page', () => {
     mocks.list.mockReturnValue(new Promise<BreakoutResponsePage>(() => {}));
     view.rerender(<BreakoutsContent />);
     expect(
-      screen.queryByText('Original post: original-brand-a'),
+      screen.queryByText(/^Original post: X · Text · /),
     ).not.toBeInTheDocument();
   });
 
@@ -324,16 +322,16 @@ describe('brand-scoped Breakouts read page', () => {
         }),
     );
     const view = render(<BreakoutsContent />);
-    await screen.findByText('Original post: original-brand-a');
+    await screen.findByText(/^Original post: X · Text · /);
     await user.click(
-      screen.getByRole('button', { name: 'Inspect breakout original-brand-a' }),
+      screen.getByRole('button', { name: /^Inspect breakout X · Text · / }),
     );
     await waitFor(() => expect(mocks.detail).toHaveBeenCalledTimes(1));
     const signal = mocks.detail.mock.calls[0]?.[3] as AbortSignal;
     mocks.scope = { ...mocks.scope, brandId: 'brand-b' };
     mocks.list.mockResolvedValue(page([response('brand-b', 'response-b')]));
     view.rerender(<BreakoutsContent />);
-    await screen.findByText('Original post: original-brand-b');
+    await screen.findByText(/^Original post: X · Video · /);
     await act(async () => {
       resolveDetail?.({
         ...response(),
@@ -364,7 +362,7 @@ describe('brand-scoped Breakouts read page', () => {
       screen.getByRole('link', { name: /previous page/i }),
     ).toHaveAttribute('aria-disabled', 'true');
     await user.click(
-      screen.getByRole('button', { name: 'Inspect breakout original-brand-a' }),
+      screen.getByRole('button', { name: /^Inspect breakout X · Text · / }),
     );
     await screen.findByText('Response details');
     await user.click(screen.getByRole('link', { name: /next page/i }));
@@ -387,9 +385,9 @@ describe('brand-scoped Breakouts read page', () => {
     });
     const user = userEvent.setup();
     render(<BreakoutsContent />);
-    await screen.findByText('Original post: original-brand-a');
+    await screen.findByText(/^Original post: X · Text · /);
     await user.click(
-      screen.getByRole('button', { name: 'Inspect breakout original-brand-a' }),
+      screen.getByRole('button', { name: /^Inspect breakout X · Text · / }),
     );
     expect(
       await screen.findByText(
@@ -408,9 +406,9 @@ describe('brand-scoped Breakouts read page', () => {
     const user = userEvent.setup();
     mocks.detail.mockRejectedValue(new Error('Forbidden'));
     render(<BreakoutsContent />);
-    await screen.findByText('Original post: original-brand-a');
+    await screen.findByText(/^Original post: X · Text · /);
     await user.click(
-      screen.getByRole('button', { name: 'Inspect breakout original-brand-a' }),
+      screen.getByRole('button', { name: /^Inspect breakout X · Text · / }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Unable to load this response',
@@ -438,7 +436,7 @@ describe('brand-scoped Breakouts read page', () => {
     render(<BreakoutsContent />);
     await screen.findByRole('alert');
     expect(
-      screen.queryByText('Original post: original-foreign-brand'),
+      screen.queryByText(/^Original post: X · Text · /),
     ).not.toBeInTheDocument();
   });
 

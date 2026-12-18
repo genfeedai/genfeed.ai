@@ -72,7 +72,7 @@ function BriefCard({
   }
   return (
     <Card>
-      <section className="space-y-4 p-5">
+      <section className="space-y-3">
         <h2 className="font-semibold">{t('title')}</h2>
         {brief ? (
           <dl className="grid gap-4 md:grid-cols-3">

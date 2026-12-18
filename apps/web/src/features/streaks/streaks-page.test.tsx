@@ -53,11 +53,7 @@ describe('StreaksPage', () => {
     render(<StreaksPage />);
 
     const toolbar = mockSetToolbarNode.mock.calls.at(-1)?.[0];
-    expect(toolbar).toBeTruthy();
-    render(toolbar);
-    expect(
-      screen.getByRole('link', { name: 'Create content now' }),
-    ).toHaveAttribute('href', '/acme/brand-x/agent/new');
+    expect(toolbar).toBeFalsy();
     expect(screen.getByText('Current streak')).toBeInTheDocument();
     expect(screen.getByText('Longest streak')).toBeInTheDocument();
     expect(screen.getByText('Freezes')).toBeInTheDocument();

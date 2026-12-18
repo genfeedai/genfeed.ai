@@ -17,6 +17,7 @@ import {
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
 import { Text } from '@ui/typography/text';
+import { Repeat2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import HookRemixModal from '@/features/trends/list/components/HookRemixModal';
@@ -32,6 +33,8 @@ const PAGE_SIZE = 10;
  */
 export default function BrandTopVideosSection() {
   const translate = useTranslations('ui.analyticsTrends');
+  const metricLabels = useTranslations('pages.analytics.postCard');
+  const quickActions = useTranslations('ui.quickActions');
   const translateCommon = useTranslations('common.errors');
   const translateTopVideos = useTranslations('pages.analytics.topVideos');
   const {
@@ -81,14 +84,30 @@ export default function BrandTopVideosSection() {
       )}
 
       <Table<ITrendVideo>
+        isPaginated
         label={translateTopVideos('title')}
         items={pageItems}
         isLoading={isLoading}
         emptyLabel={translateTopVideos('empty')}
-        onRowClick={(video) => {
-          if (video.id) {
-            setRemixVideo(video);
-          }
+        actions={[
+          {
+            icon: <Repeat2 className="size-4" />,
+            tooltip: quickActions('remixThisVideo'),
+            isVisible: (video) => Boolean(video.id),
+            onClick: setRemixVideo,
+          },
+        ]}
+        rowSidebar={{
+          kind: 'post',
+          getId: (video) => video.id,
+          getTitle: (video) => video.title || video.hook || 'Untitled video',
+          render: (video) => (
+            <div className="space-y-3">
+              <PlatformBadge platform={video.platform} />
+              <p>{video.description || video.hook || video.title}</p>
+              {video.publishedAt && <TableDateCell value={video.publishedAt} />}
+            </div>
+          ),
         }}
         columns={[
           {
@@ -132,7 +151,9 @@ export default function BrandTopVideosSection() {
             key: 'views',
             render: (video) => (
               <span className="font-semibold text-foreground">
-                {formatCompactNumber(video.views || video.viewCount || 0)}
+                {video.views == null && video.viewCount == null
+                  ? '—'
+                  : formatCompactNumber(video.views ?? video.viewCount ?? 0)}
               </span>
             ),
           },
@@ -140,13 +161,16 @@ export default function BrandTopVideosSection() {
             className: 'min-w-32',
             header: (
               <AnalyticsMetricLabel metric="engagementRate">
-                {translateTopVideos('columns.engagement')}
+                {metricLabels('engagementRate')}
               </AnalyticsMetricLabel>
             ),
             key: 'engagementRate',
             render: (video) => (
               <span className="font-semibold text-foreground">
-                {(video.engagementRate || 0).toFixed(1)}%
+                {!Number.isFinite(video.engagementRate) ||
+                (video.views == null && video.engagementRate === 0)
+                  ? '—'
+                  : `${video.engagementRate.toFixed(2)}%`}
               </span>
             ),
           },

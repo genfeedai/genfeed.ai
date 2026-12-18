@@ -27,7 +27,7 @@ export const CONNECTORS_MENU_ITEMS: ConnectorsMenuItem[] = [
   },
   {
     group: '',
-    label: 'Agents',
+    label: 'Agent connections',
     outline: Bot,
     section: 'agents',
     solid: Bot,

@@ -108,6 +108,7 @@
   "manage": "Verwalten",
   "needsReconnect": "Erneutes Verbinden nötig",
   "reconnectReason": {
+    "partialScopes": "Berechtigungen fehlen. Erneut verbinden.",
     "disconnected": "Verbindung verloren. Klicken Sie, um sich erneut zu verbinden.",
     "expired": "Zugriff abgelaufen. Klicken Sie, um sich erneut zu verbinden.",
     "noIdentity": "Die Anmeldung wurde nicht abgeschlossen. Klicken Sie, um sich erneut zu verbinden."

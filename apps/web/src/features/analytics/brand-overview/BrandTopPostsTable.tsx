@@ -130,7 +130,9 @@ export default function BrandTopPostsTable({
               const postWithAnalytics = post as PostWithAnalytics;
               return (
                 <span className="font-mono font-semibold">
-                  {formatCompactNumberIntl(postWithAnalytics.totalViews || 0)}
+                  {postWithAnalytics.totalViews == null
+                    ? '—'
+                    : formatCompactNumberIntl(postWithAnalytics.totalViews)}
                 </span>
               );
             },
@@ -146,7 +148,9 @@ export default function BrandTopPostsTable({
               const postWithAnalytics = post as PostWithAnalytics;
               return (
                 <span className="font-mono">
-                  {formatCompactNumberIntl(postWithAnalytics.totalLikes || 0)}
+                  {postWithAnalytics.totalLikes == null
+                    ? '—'
+                    : formatCompactNumberIntl(postWithAnalytics.totalLikes)}
                 </span>
               );
             },
@@ -162,9 +166,9 @@ export default function BrandTopPostsTable({
               const postWithAnalytics = post as PostWithAnalytics;
               return (
                 <span className="font-mono">
-                  {formatCompactNumberIntl(
-                    postWithAnalytics.totalComments || 0,
-                  )}
+                  {postWithAnalytics.totalComments == null
+                    ? '—'
+                    : formatCompactNumberIntl(postWithAnalytics.totalComments)}
                 </span>
               );
             },
@@ -180,10 +184,12 @@ export default function BrandTopPostsTable({
               const postWithAnalytics = post as PostWithAnalytics;
               return (
                 <span className="font-mono">
-                  {formatPercentageSimple(
-                    postWithAnalytics.engagementRate || 0,
-                    2,
-                  )}
+                  {postWithAnalytics.engagementRate == null
+                    ? '—'
+                    : formatPercentageSimple(
+                        postWithAnalytics.engagementRate,
+                        2,
+                      )}
                 </span>
               );
             },

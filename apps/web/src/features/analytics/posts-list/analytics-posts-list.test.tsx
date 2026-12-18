@@ -39,9 +39,10 @@ function renderPostsList(restoredFilters?: AnalyticsQueryFilters) {
   );
 }
 
-vi.mock('@/features/analytics/components/AnalyticsReportingFilters', () => ({
-  default: () => null,
-}));
+vi.mock(
+  '@/features/analytics/components/AnalyticsReportingFilters',
+  async () => import('@ui/navigation/filter-menu/FilterMenu'),
+);
 
 vi.mock('@/hooks/data/analytics/use-top-posts/use-top-posts', () => ({
   useTopPosts: (...args: unknown[]) => useTopPostsMock(...args),
@@ -368,7 +369,7 @@ describe('AnalyticsPostsList', () => {
 
     renderPostsList();
 
-    fireEvent.click(screen.getByText('X'));
+    fireEvent.click(screen.getByTestId('analytics-post-card'));
 
     expect(screen.getByTestId('post-detail-overlay')).toHaveTextContent(
       'post-3',
@@ -430,7 +431,7 @@ describe('AnalyticsPostsList', () => {
     });
     renderPostsList();
 
-    fireEvent.click(screen.getByText('X'));
+    fireEvent.click(screen.getByTestId('analytics-post-card'));
 
     expect(
       screen.queryByText(/Focused on a single post/),
@@ -456,6 +457,7 @@ describe('AnalyticsPostsList', () => {
           brandName: 'Acme',
           engagementRate: 1,
           label: 'Text only',
+          description: '<p>Actual social copy</p>',
           platform: 'twitter',
           postId: 'post-2',
           totalEngagement: 3,
@@ -473,7 +475,11 @@ describe('AnalyticsPostsList', () => {
     expect(within(cards[0]).getByText('#1')).toBeInTheDocument();
     expect(within(cards[0]).getByText('Launch reel')).toBeInTheDocument();
     expect(within(cards[0]).getByText('Acme')).toBeInTheDocument();
-    expect(within(cards[0]).getByText('Instagram')).toBeInTheDocument();
+    expect(
+      within(cards[0]).getByText('Instagram', {
+        selector: 'span:not(.sr-only)',
+      }),
+    ).toBeInTheDocument();
     expect(within(cards[0]).getByText('Views')).toBeInTheDocument();
     expect(within(cards[0]).getByText('1.2M')).toBeInTheDocument();
     expect(within(cards[0]).getByText('Engagement')).toBeInTheDocument();
@@ -484,7 +490,9 @@ describe('AnalyticsPostsList', () => {
       within(cards[0]).queryByTestId('analytics-post-media-fallback'),
     ).not.toBeInTheDocument();
 
-    // No media: the platform tile stands in for the thumbnail.
+    expect(
+      within(cards[1]).getByText('Actual social copy'),
+    ).toBeInTheDocument();
     expect(within(cards[1]).getByText('#2')).toBeInTheDocument();
     expect(
       within(cards[1]).getByTestId('analytics-post-media-fallback'),

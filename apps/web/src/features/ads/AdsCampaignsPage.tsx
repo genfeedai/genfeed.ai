@@ -265,89 +265,97 @@ export default function AdsCampaignsPage() {
       icon={Megaphone}
       label={translate('title')}
       leading={
-        <SearchField
-          ariaLabel={translate('search')}
-          onSearch={setSearch}
-          placeholder={translate('search')}
-          value={search}
-        >
-          <FilterMenu
-            facets={[
-              ...(login && logins.length > 1
-                ? [
-                    {
-                      isCounted: false,
-                      key: 'credential',
-                      label: translate('filters.login'),
-                      onChange: (value: string) => choose('credential', value),
-                      options: logins.map((item) =>
-                        accountFilterOption(toConnectedAccount(item), item.id),
-                      ),
-                      selection: 'single' as const,
-                      value: login.id,
-                    },
-                  ]
-                : []),
-              ...(account
-                ? [
-                    {
-                      isCounted: false,
-                      key: 'account',
-                      label: translate('filters.account'),
-                      onChange: (value: string) => choose('account', value),
-                      options: (accounts.data ?? []).map((item) => ({
-                        isLiteral: true,
-                        label: item.name || item.id,
-                        value: item.id,
-                      })),
-                      selection: 'single' as const,
-                      value: account.id,
-                    },
-                  ]
-                : []),
-              {
-                defaultValue: DEFAULT_ADS_DATE_RANGE,
-                key: 'range',
-                label: translate('filters.range'),
-                onChange: (value) =>
-                  choose(
-                    'range',
-                    value === DEFAULT_ADS_DATE_RANGE ? undefined : value,
-                  ),
-                options: ADS_DATE_RANGES.map((range) => ({
-                  label: translate(`ranges.${range}`),
-                  value: range,
-                })),
-                selection: 'single',
-                value: datePreset,
-              },
-              {
-                defaultValue: 'all',
-                key: 'status',
-                label: translate('filters.status'),
-                onChange: (value) =>
-                  choose('status', value === 'all' ? undefined : value),
-                options: ADS_STATUS_FILTERS.map((filter) => ({
-                  label: translate(`statuses.${filter}`),
-                  value: filter,
-                })),
-                selection: 'single',
-                value: status,
-              },
-            ]}
-            isAttached
-            onClear={clearFilters}
-          />
-        </SearchField>
+        login && (
+          <SearchField
+            ariaLabel={translate('search')}
+            onSearch={setSearch}
+            placeholder={translate('search')}
+            value={search}
+          >
+            <FilterMenu
+              facets={[
+                ...(login && logins.length > 1
+                  ? [
+                      {
+                        isCounted: false,
+                        key: 'credential',
+                        label: translate('filters.login'),
+                        onChange: (value: string) =>
+                          choose('credential', value),
+                        options: logins.map((item) =>
+                          accountFilterOption(
+                            toConnectedAccount(item),
+                            item.id,
+                          ),
+                        ),
+                        selection: 'single' as const,
+                        value: login.id,
+                      },
+                    ]
+                  : []),
+                ...(account
+                  ? [
+                      {
+                        isCounted: false,
+                        key: 'account',
+                        label: translate('filters.account'),
+                        onChange: (value: string) => choose('account', value),
+                        options: (accounts.data ?? []).map((item) => ({
+                          isLiteral: true,
+                          label: item.name || item.id,
+                          value: item.id,
+                        })),
+                        selection: 'single' as const,
+                        value: account.id,
+                      },
+                    ]
+                  : []),
+                {
+                  defaultValue: DEFAULT_ADS_DATE_RANGE,
+                  key: 'range',
+                  label: translate('filters.range'),
+                  onChange: (value) =>
+                    choose(
+                      'range',
+                      value === DEFAULT_ADS_DATE_RANGE ? undefined : value,
+                    ),
+                  options: ADS_DATE_RANGES.map((range) => ({
+                    label: translate(`ranges.${range}`),
+                    value: range,
+                  })),
+                  selection: 'single',
+                  value: datePreset,
+                },
+                {
+                  defaultValue: 'all',
+                  key: 'status',
+                  label: translate('filters.status'),
+                  onChange: (value) =>
+                    choose('status', value === 'all' ? undefined : value),
+                  options: ADS_STATUS_FILTERS.map((filter) => ({
+                    label: translate(`statuses.${filter}`),
+                    value: filter,
+                  })),
+                  selection: 'single',
+                  value: status,
+                },
+              ]}
+              isAttached
+              onClear={clearFilters}
+            />
+          </SearchField>
+        )
       }
       refresh={
-        <ButtonRefresh
-          isDisabled={!login || login.adsCapability === 'reconnect'}
-          isRefreshing={
-            accounts.isFetching || list.isFetching || results.isFetching
-          }
-          onClick={refresh}
-        />
+        login && (
+          <ButtonRefresh
+            isDisabled={!login || login.adsCapability === 'reconnect'}
+            isRefreshing={
+              accounts.isFetching || list.isFetching || results.isFetching
+            }
+            onClick={refresh}
+          />
+        )
       }
       titleVisibility="sr-only"
     >

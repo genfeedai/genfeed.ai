@@ -7,6 +7,8 @@ export interface AnalyticsPostGridItem {
   /** 1-based position in the ranked (sorted, filtered) list. */
   rank: number;
   label: string;
+  content?: string;
+  avatarUrl?: string;
   platform: string;
   brandName: string;
   totalViews: number | null;

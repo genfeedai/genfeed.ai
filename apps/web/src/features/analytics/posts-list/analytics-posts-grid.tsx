@@ -53,7 +53,7 @@ export default function AnalyticsPostsGrid({
   }
 
   if (items.length === 0) {
-    return <EmptyState surface="card" title={emptyLabel} />;
+    return <EmptyState preview="tiles" surface="card" title={emptyLabel} />;
   }
 
   return (

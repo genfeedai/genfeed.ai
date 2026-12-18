@@ -359,7 +359,7 @@ describe('AnalyticsHooks', () => {
     // Stat cards
     expect(screen.getByText('Posts Analyzed')).toBeVisible();
     expect(screen.getByText('Hook Patterns')).toBeVisible();
-    expect(screen.getByText('TIKTOK')).toBeVisible();
+    expect(screen.getAllByText('TikTok')[0]).toBeVisible();
 
     // Platform overview comes from `analysis.topPlatforms`
     expect(screen.getByText('Total Views: 9600')).toBeVisible();
