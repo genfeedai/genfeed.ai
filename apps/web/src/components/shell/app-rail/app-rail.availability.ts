@@ -41,7 +41,7 @@ function isLauncherAppAvailable(
 
 interface ResolveAvailableRailAppsInput
   extends LauncherAvailabilityInput,
-    Pick<AppRailProps, 'modulePreferences' | 'releaseVisibility'> {
+    Pick<AppRailProps, 'modulePreferences'> {
   flags: Readonly<Record<string, unknown>>;
 }
 
@@ -56,18 +56,9 @@ export function resolveAvailableRailApps({
   installedAppIds,
   moduleAccess,
   modulePreferences,
-  releaseVisibility,
 }: ResolveAvailableRailAppsInput): AppRailItemConfig[] {
   return APP_RAIL_REGISTRY.filter((app) => {
     if (!isAppRailItemEnabled(app, flags)) {
-      return false;
-    }
-    // The organization must have release access to release-gated core apps.
-    if (
-      app.releaseItemId &&
-      releaseVisibility !== undefined &&
-      releaseVisibility?.[app.releaseItemId] !== true
-    ) {
       return false;
     }
     if (app.group === 'app') {
@@ -79,9 +70,6 @@ export function resolveAvailableRailApps({
     }
     if (!app.organizationModule) {
       return true;
-    }
-    if (app.releaseItemId && moduleAccess !== undefined) {
-      return moduleAccess?.[app.organizationModule]?.isAllowed === true;
     }
     return (
       modulePreferences === undefined ||
@@ -99,7 +87,6 @@ export function resolveOrganizationApps({
   flags,
   moduleAccess,
   modulePreferences,
-  releaseVisibility,
 }: Omit<
   ResolveAvailableRailAppsInput,
   'installedAppIds'
@@ -109,7 +96,6 @@ export function resolveOrganizationApps({
     installedAppIds: NATIVE_SECONDARY_APP_IDS,
     moduleAccess,
     modulePreferences,
-    releaseVisibility,
   });
 }
 

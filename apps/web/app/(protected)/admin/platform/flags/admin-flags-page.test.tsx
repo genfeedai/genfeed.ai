@@ -336,7 +336,10 @@ describe('AdminFlagsPage (#5468)', () => {
       }),
     ).toBeChecked();
     expect(
-      within(accessOf('Agent')).getByRole('radio', { name: 'Preview' }),
+      within(accessOf('Agent')).getByRole('radio', { name: 'Released' }),
+    ).toBeChecked();
+    expect(
+      within(accessOf('Motion')).getByRole('radio', { name: 'Preview' }),
     ).toBeChecked();
   });
 

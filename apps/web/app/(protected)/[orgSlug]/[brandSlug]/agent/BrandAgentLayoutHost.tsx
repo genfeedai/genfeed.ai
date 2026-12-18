@@ -3,7 +3,6 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import OrganizationModulePreferenceGate from '@/components/guards/organization-module/OrganizationModulePreferenceGate';
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 import AgentConversationRouteHost from '../../~/agent/AgentConversationRouteHost';
 
@@ -24,13 +23,9 @@ export default function BrandAgentLayoutHost({
     pathname === APP_ROUTES.AGENT.SCHEDULED ||
     pathname.startsWith(`${APP_ROUTES.AGENT.SCHEDULED}/`);
 
-  return (
-    <OrganizationModulePreferenceGate moduleId="agent">
-      {isScheduledRoute ? (
-        children
-      ) : (
-        <AgentConversationRouteHost>{children}</AgentConversationRouteHost>
-      )}
-    </OrganizationModulePreferenceGate>
+  return isScheduledRoute ? (
+    children
+  ) : (
+    <AgentConversationRouteHost>{children}</AgentConversationRouteHost>
   );
 }

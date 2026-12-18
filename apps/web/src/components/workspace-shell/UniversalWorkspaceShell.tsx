@@ -1218,9 +1218,7 @@ function UniversalWorkspaceShellContent({
           apiService={agentApiService}
           getThreadHref={getFullThreadHref}
           isLoading={dockThreads.isThreadListLoading}
-          onOpenFullThread={
-            openFullConversation ? openFullThreadFromPage : undefined
-          }
+          onOpenFullThread={openFullThreadFromPage}
           threads={threads}
         />
       ),

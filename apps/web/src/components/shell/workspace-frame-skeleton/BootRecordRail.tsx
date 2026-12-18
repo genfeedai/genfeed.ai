@@ -31,7 +31,6 @@ export default function BootRecordRail({ record }: { record: BootRecord }) {
         orgSlug={record.organizationSlug}
         pinnedAppIds={rail.pinnedAppIds}
         railAppOrder={rail.railAppOrder}
-        releaseVisibility={rail.releaseVisibility}
         showAdmin={rail.showAdmin}
         surface="desktop"
       />

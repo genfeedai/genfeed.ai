@@ -108,7 +108,7 @@ describe('useCompleteOnboarding', () => {
     expect(assign).toHaveBeenCalledWith('/acme/main/agent');
     vi.unstubAllGlobals();
   });
-  it('falls back to Workspace when Agent is not released for the organization', async () => {
+  it('lands on Agent for a cloud organization with nothing released', async () => {
     mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
     mocks.settings = {
       hasOrganizationBilling: true,
@@ -119,7 +119,7 @@ describe('useCompleteOnboarding', () => {
     vi.stubGlobal('location', { ...window.location, assign });
     const { result } = renderHook(() => useCompleteOnboarding());
     await result.current();
-    expect(assign).toHaveBeenCalledWith('/acme/main/workspace/overview');
+    expect(assign).toHaveBeenCalledWith('/acme/main/agent');
     vi.unstubAllGlobals();
   });
   it('falls back to Workspace when the platform agent flag is off', async () => {

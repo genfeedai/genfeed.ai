@@ -317,7 +317,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   // keep: The logger's output is the behaviour: what reaches the console and Sentry, with which tags and fingerprint.
   'packages/services/core/logger.service.test.ts',
   'packages/storage/src/local-storage.provider.spec.ts',
-  'apps/web/src/components/guards/organization-module/OrganizationModulePreferenceGate.test.tsx',
   'apps/web/src/components/modals/content/post/PostDraftGenerator.test.tsx',
   // keep: Renders nothing; the behaviour is when it subscribes to live balance events and refreshes the balances.
   'apps/web/src/components/topbars/credits-bar/CreditsLiveSync.test.tsx',

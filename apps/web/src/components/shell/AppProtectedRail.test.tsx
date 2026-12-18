@@ -360,7 +360,6 @@ describe('AppProtectedRail', () => {
       expect.objectContaining({
         surface: 'drawer',
         pinnedAppIds: ['playground'],
-        releaseVisibility: expect.objectContaining({ agent: false }),
         modulePreferences: expect.objectContaining({
           playground: false,
           storyboard: false,
@@ -414,10 +413,6 @@ describe('AppProtectedRail', () => {
     render(<AppProtectedRail orgSlug="acme" />);
     expect(appRailSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        releaseVisibility: expect.objectContaining({
-          agent: true,
-          storyboard: true,
-        }),
         moduleAccess: expect.objectContaining({
           clipper: { isAllowed: true, reason: null },
         }),

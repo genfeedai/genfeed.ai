@@ -942,10 +942,6 @@
       "unavailable": "Les paramètres des modules sont indisponibles. Rechargez avant d'effectuer des modifications.",
       "retry": "Réessayer le chargement",
       "modules": {
-        "agent": {
-          "label": "Agent",
-          "description": "Discutez avec votre agent sur une page entière."
-        },
         "playground": {
           "label": "Playground",
           "description": "Générez et affinez des images, vidéos, audios et textes avec des crédits."

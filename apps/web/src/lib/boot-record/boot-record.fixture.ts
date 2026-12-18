@@ -17,7 +17,6 @@ function createBootRailSnapshot(
     modulePreferences: resolveOrganizationModulePreferences(null, {}),
     pinnedAppIds: [],
     railAppOrder: [],
-    releaseVisibility: {},
     showAdmin: false,
     ...overrides,
   };

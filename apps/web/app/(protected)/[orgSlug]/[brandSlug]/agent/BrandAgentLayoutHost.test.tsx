@@ -11,19 +11,6 @@ vi.mock('next/navigation', () => ({
   usePathname: () => state.pathname,
 }));
 
-vi.mock(
-  '@/components/guards/organization-module/OrganizationModulePreferenceGate',
-  () => ({
-    default: ({
-      children,
-      moduleId,
-    }: {
-      children: ReactNode;
-      moduleId: string;
-    }) => <div data-gate={moduleId}>{children}</div>,
-  }),
-);
-
 vi.mock('../../~/agent/AgentConversationRouteHost', () => ({
   default: ({ children }: { children: ReactNode }) => (
     <div data-testid="conversation-host">{children}</div>
