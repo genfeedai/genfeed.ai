@@ -52,8 +52,9 @@ export const avatarRenderOptions = z
   .refine(
     (value) =>
       !value.motion ||
-      !value.model ||
-      isHeyGenAvatar6Engine(getHeyGenAvatarEngine(value.model)),
+      (value.model
+        ? isHeyGenAvatar6Engine(getHeyGenAvatarEngine(value.model))
+        : !value.photoIngredientId),
     { path: ['motion'], message: 'Motion requires Avatar 6 or Avatar 6 Turbo' },
   );
 

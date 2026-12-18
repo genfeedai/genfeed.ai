@@ -351,6 +351,38 @@ describe('AgentMediaGenerationToolHandler generateAsIdentity script', () => {
     return { assetGeneration, handler, textGeneration };
   }
 
+  it('rejects portrait motion without a compatible model before writing a script', async () => {
+    const { handler, textGeneration, assetGeneration } =
+      createIdentityHandler();
+    const result = await handler.generateAsIdentity(
+      {
+        photoIngredientId: 'portrait',
+        motion: { prompt: 'nod' },
+        topic: 'Launch week',
+      },
+      context,
+    );
+    expect(result).toMatchObject({
+      success: false,
+      creditsUsed: 0,
+      error: expect.stringContaining('Motion requires'),
+    });
+    expect(textGeneration.generateContent).not.toHaveBeenCalled();
+    expect(assetGeneration.generateAsIdentity).not.toHaveBeenCalled();
+  });
+
+  it('keeps automatic engine selection for a trained look with motion', async () => {
+    const { handler, assetGeneration } = createIdentityHandler();
+    const params = { text: 'Welcome', motion: { prompt: 'nod' } };
+    expect(await handler.generateAsIdentity(params, context)).toMatchObject({
+      success: true,
+    });
+    expect(assetGeneration.generateAsIdentity).toHaveBeenCalledWith(
+      params,
+      context,
+    );
+  });
+
   it('speaks user-written text verbatim without writing a script', async () => {
     const { assetGeneration, handler, textGeneration } =
       createIdentityHandler();
