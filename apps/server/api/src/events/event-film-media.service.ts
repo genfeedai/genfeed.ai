@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
   fitScore,
-  generateSong,
   radioMix,
 } from '@api/collections/workflows/utils/story-audio';
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
@@ -19,20 +18,18 @@ import {
 } from '@api/events/event-film-story';
 import {
   EVENT_IMAGE_COST_CENTS,
-  EventImageGeneratorService,
-} from '@api/events/event-image-generator.service';
-import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
+  eventImageInput,
+} from '@api/events/event-look-generation';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
-import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
-import { FalService } from '@api/services/integrations/fal/services/fal.service';
+import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import {
   buildStructuredResponseFormat,
   runStructuredCompletion,
   toStructuredJsonSchema,
 } from '@api/services/integrations/llm/structured-output.util';
-import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
-import { ApiKeyCategory, FileInputType } from '@genfeedai/contracts';
+import { MediaGenerationService } from '@api/services/media-generation/media-generation.service';
+import { FileInputType } from '@genfeedai/contracts';
 import {
   calculateAgentProviderCostUsd,
   filmSceneCount,
@@ -68,14 +65,11 @@ export interface FilmResult {
 export class EventFilmMediaService {
   constructor(
     private readonly checkpoints: EventFilmCheckpointService,
-    private readonly generator: EventImageGeneratorService,
+    private readonly media: MediaGenerationService,
     private readonly files: FilesClientService,
-    private readonly llm: OpenRouterService,
-    private readonly speech: ElevenLabsService,
-    private readonly keys: ApiKeyHelperService,
+    private readonly llm: LlmDispatcherService,
     private readonly queue: FileQueueService,
     private readonly config: ConfigService,
-    private readonly fal: FalService,
   ) {}
 
   async reference(order: FilmOrder) {
@@ -201,13 +195,16 @@ export class EventFilmMediaService {
         const raw = await checkpoint(
           scene ? 'still' : 'cover',
           async (item, onSubmitted) => {
-            const result = await this.generator.generate({
+            const data = await this.media.generateImage({
+              input: eventImageInput({
+                isPortrait: true,
+                prompt: z.string().min(1).parse(input.prompt),
+                sourceUrl: await this.reference(order),
+              }),
               model,
-              portrait: true,
-              prompt: z.string().min(1).parse(input.prompt),
-              sourceUrl: await this.reference(order),
-              resumePredictionId: item.predictionId,
               onSubmitted,
+              requestId: order.id,
+              resumeExternalId: item.predictionId,
             });
             return {
               ...scene,
@@ -215,12 +212,7 @@ export class EventFilmMediaService {
                 model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO
                   ? 15
                   : EVENT_IMAGE_COST_CENTS,
-              storageKey: await this.store(
-                result.data,
-                'images',
-                'image/jpeg',
-                'jpg',
-              ),
+              storageKey: await this.store(data, 'images', 'image/jpeg', 'jpg'),
             };
           },
         );
@@ -289,15 +281,19 @@ export class EventFilmMediaService {
               .min(1)
               .max(10)
               .parse(input.duration);
-            const data = await this.generator.animate({
-              seconds,
-              sourceUrl: await this.url(still),
-              prompt: filmMotionPrompt(
-                film.answers,
-                z.string().min(1).parse(input.prompt),
-              ),
-              resumePredictionId: item.predictionId,
+            const data = await this.media.generateVideo({
+              input: {
+                duration: seconds,
+                prompt: filmMotionPrompt(
+                  film.answers,
+                  z.string().min(1).parse(input.prompt),
+                ),
+                start_image: await this.url(still),
+              },
+              model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
               onSubmitted,
+              requestId: order.id,
+              resumeExternalId: item.predictionId,
             });
             return {
               durationMs: seconds * 1000,
@@ -321,21 +317,14 @@ export class EventFilmMediaService {
         const speech = await checkpoint(
           step.runId.includes('/story-radio-play/') ? 'radio-speech' : 'speech',
           async () => {
-            const response = await this.speech.textToSpeech(
-              voiceId,
+            const bytes = await this.media.generateSpeech({
+              languageCode: eventEmailLocale(locale),
+              model: String(input.model).replace(PROVIDER, ''),
+              speed: z.number().optional().parse(input.speed),
               text,
-              undefined,
-              undefined,
-              this.keys.getApiKey(ApiKeyCategory.ELEVENLABS),
-              {
-                languageCode: eventEmailLocale(locale),
-                speed: z.number().optional().parse(input.speed),
-                modelId: String(input.model).replace(PROVIDER, ''),
-              },
-            );
-            const bytes = Buffer.from(response.audioBase64, 'base64');
-            if (!bytes.length) throw new Error('Empty speech');
-            // textToSpeech delivers constant bitrate MP3 at 128 kb/s, including trailing silence.
+              voiceId,
+            });
+            // The speech is constant bitrate MP3 at 128 kb/s, including trailing silence.
             return {
               durationMs: Math.ceil(bytes.length / 16),
               costCents: Math.ceil(text.length * 0.008),
@@ -411,7 +400,7 @@ export class EventFilmMediaService {
         durationMs: 30000,
         costCents: 60,
         storageKey: await this.store(
-          await generateSong(this.fal, step.input),
+          await this.media.generateSong(step.input),
           'musics',
           'audio/mpeg',
           'mp3',

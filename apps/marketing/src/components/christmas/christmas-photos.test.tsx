@@ -16,6 +16,10 @@ vi.mock('./christmas-api', async (importOriginal) => ({
   regenerateEventPhoto: (...args: unknown[]) => regenerateEventPhoto(...args),
 }));
 
+vi.mock('./film-start', () => ({
+  FilmStart: () => <div data-testid="film-start" />,
+}));
+
 vi.mock('@ui/layouts/lightbox/ImageLightbox', () => ({
   default: ({
     index,
@@ -178,6 +182,33 @@ describe('Christmas photos page', () => {
       expect(regenerateEventPhoto).toHaveBeenCalledWith('tok_123', 'img-1'),
     );
   });
+
+  it.each([
+    { hasFilmOffer: true, images: [image(1), image(2)] },
+    { hasFilmOffer: false, images: [] },
+  ])(
+    'offers a film from a failed order only when it has photos: $hasFilmOffer',
+    async ({ hasFilmOffer, images }) => {
+      getEventOrder.mockResolvedValue({
+        ...ready,
+        looks: [
+          {
+            ...ready.looks[0],
+            failed: [{ canRegenerate: true, id: 'img-9', kind: 'unknown' }],
+            images,
+          },
+        ],
+        photoCount: images.length,
+        status: 'failed',
+      });
+      const copy = renderPage();
+
+      await screen.findByRole('button', { name: copy.photos.retry });
+      expect(screen.queryAllByTestId('film-start')).toHaveLength(
+        hasFilmOffer ? 1 : 0,
+      );
+    },
+  );
 
   it('has no Genfeed account card, and ends with Privacy and Terms links', async () => {
     const copy = renderPage();

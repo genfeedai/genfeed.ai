@@ -87,6 +87,22 @@ describe('Christmas thanks page', () => {
     expect(trackChristmasPurchase).not.toHaveBeenCalled();
   });
 
+  it('shows and reports a partly failed order without calling it ready', async () => {
+    const copy = renderThanks({
+      emailMasked: 'b***@example.com',
+      photos: [photo(0, 'ready'), photo(1, 'failed'), photo(2, 'ready')],
+      status: 'failed',
+    });
+
+    expect(await screen.findByText(copy.thanks.failed)).toBeVisible();
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+    expect(screen.getByText('2 of 3 photos ready')).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: copy.thanks.readyHeading }),
+    ).not.toBeInTheDocument();
+    expect(trackChristmasPurchase).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the photos appearing: finished ones as pictures, the rest as placeholders', async () => {
     const copy = renderThanks({
       emailMasked: 'b***@example.com',

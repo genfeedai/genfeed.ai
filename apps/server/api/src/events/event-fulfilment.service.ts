@@ -1,11 +1,12 @@
+import { ProviderGenerationFailedError } from '@api/collections/ingredients/errors/provider-generation-failed.error';
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
 import { classifyEventFailure } from '@api/events/event-failure-kind.util';
+import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import {
   EVENT_IMAGE_COST_CENTS,
-  EventImageGeneratorService,
-} from '@api/events/event-image-generator.service';
-import { EventLibraryImportService } from '@api/events/event-library-import.service';
-import { findEventLookGeneration } from '@api/events/event-look-generation';
+  eventImageInput,
+  findEventLookGeneration,
+} from '@api/events/event-look-generation';
 import { readMetaConsent } from '@api/events/event-meta-consent';
 import { EventPurchaseQueueService } from '@api/events/event-purchase-queue.service';
 import {
@@ -14,11 +15,11 @@ import {
 } from '@api/events/event-ready-email.template';
 import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import type {
   StripeCharge,
   StripeCheckoutSession,
 } from '@api/services/integrations/stripe/services/stripe.service';
+import { MediaGenerationService } from '@api/services/media-generation/media-generation.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { FileInputType } from '@genfeedai/contracts';
 import {
@@ -27,53 +28,77 @@ import {
   isEventSlug,
   splitEventPhotos,
 } from '@genfeedai/contracts/constants';
-import type { EventOrderImage } from '@genfeedai/prisma';
+import type { EventOrderImage, Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 
 const MAX_ATTEMPTS = 2;
 const STALE_RUNNING_MS = 8 * 60_000;
-const CONCURRENCY = 3;
+const RECOVERY_INTERVAL_MS = 30_000;
+const RECOVERY_BATCH = 10;
 const DAY_MS = 24 * 60 * 60_000;
-/**
- * Replicate answers 429 to an account with a low balance after one request
- * (see `replicate-provider.error.ts`), so photos of one order throttle each
- * other. A throttled photo waits and goes again; the waits do not count as
- * attempts, up to this many.
- */
-const MAX_THROTTLE_WAITS = 10;
 const EMAIL_PHOTO_TTL_SECONDS = 6 * 24 * 60 * 60;
-
-function isThrottled(error: unknown): boolean {
-  return error instanceof ReplicateProviderError && error.isRetryable;
-}
 
 /**
  * Turns a paid event checkout into photos. State lives in the database
  * (order and image rows), so any request can pick the work up again after a
- * restart: the paid webhook starts it, and the order and checkout-session
- * reads restart it when photos are still missing.
+ * restart: the paid webhook starts it, and a timer plus the order and
+ * checkout-session reads restart it when photos are still missing.
  */
 @Traced()
 @Injectable()
-export class EventFulfilmentService {
-  /** Seconds-long in production; a spec shortens it. */
-  static throttleWaitMs = 15_000;
-
+export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
+  private recoveryTimer?: ReturnType<typeof setInterval>;
   private readonly generationInFlight = new Set<string>();
   private readonly readyEmailsInFlight = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly filesClient: FilesClientService,
-    private readonly generator: EventImageGeneratorService,
+    private readonly media: MediaGenerationService,
     private readonly deliveryEmail: EventDeliveryEmailService,
     private readonly library: EventLibraryImportService,
     private readonly funnel: ServerFunnelCaptureService,
     private readonly loggerService: LoggerService,
     private readonly purchases: EventPurchaseQueueService,
   ) {}
+
+  onModuleInit(): void {
+    this.recoveryTimer = setInterval(() => {
+      void this.resumeUnfinishedOrders().catch((error: unknown) => {
+        this.loggerService.error('Event order recovery failed', error);
+      });
+    }, RECOVERY_INTERVAL_MS);
+    this.recoveryTimer.unref();
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.recoveryTimer);
+  }
+
+  /** Picks up paid photo orders whose worker stopped, without a buyer visit. */
+  async resumeUnfinishedOrders(): Promise<void> {
+    // tenant-scope-ignore: event orders belong to no organization; this finds unfinished paid orders of every guest.
+    const orders = await this.prisma.eventOrder.findMany({
+      orderBy: { updatedAt: 'asc' },
+      select: { id: true },
+      take: RECOVERY_BATCH,
+      where: {
+        film: null,
+        id: { notIn: [...this.generationInFlight] },
+        isDeleted: false,
+        status: { in: ['paid', 'generating'] },
+      },
+    });
+    for (const { id } of orders) {
+      this.advanceInBackground(id);
+    }
+  }
 
   /** `checkout.session.completed` with `metadata.type = 'event-pack'`. */
   async handleCheckoutCompleted(session: StripeCheckoutSession): Promise<void> {
@@ -213,14 +238,16 @@ export class EventFulfilmentService {
     }
 
     await this.failExhaustedImages(orderId);
-    const claimed = await this.claimImages(orderId);
-    for (let start = 0; start < claimed.length; start += CONCURRENCY) {
-      await Promise.all(
-        claimed
-          .slice(start, start + CONCURRENCY)
-          .map((image) => this.generateImage(order, image)),
-      );
-    }
+    const lanes = await this.parallelPhotos(order);
+    await Promise.all(
+      Array.from({ length: lanes }, async () => {
+        let image = await this.claimNextImage(orderId, lanes);
+        while (image) {
+          await this.generateImage(order, image);
+          image = await this.claimNextImage(orderId, lanes);
+        }
+      }),
+    );
     await this.finalize(orderId);
   }
 
@@ -361,7 +388,31 @@ export class EventFulfilmentService {
     });
   }
 
-  /** A photo that ran out of attempts, or timed out on its last one, is failed. */
+  /** The order's slowest model decides how many of its photos run at once. */
+  private async parallelPhotos(order: {
+    id: string;
+    slug: string;
+  }): Promise<number> {
+    // sql-risk-audit: ignore unbounded-read -- Bounded by the looks of one order.
+    const looks = await this.prisma.eventOrderImage.findMany({
+      distinct: ['lookKey'],
+      select: { lookKey: true },
+      where: { orderId: order.id },
+    });
+    const limits = looks.map(({ lookKey }) => {
+      const generation = isEventSlug(order.slug)
+        ? findEventLookGeneration(order.slug, lookKey)
+        : undefined;
+      return generation ? this.media.maxParallelOutputs(generation.model) : 1;
+    });
+    return Math.max(1, Math.min(...limits));
+  }
+
+  /**
+   * A photo whose last attempt stopped before it reached the provider is
+   * failed. One that holds a prediction id is claimed again instead: it is
+   * already paid for, and reading it costs nothing.
+   */
   private async failExhaustedImages(orderId: string): Promise<void> {
     const cutoff = new Date(Date.now() - STALE_RUNNING_MS);
     // sql-risk-audit: ignore bulk-write-tenant-review -- Fails this order's own stale `running` images by order id; event orders have no organization.
@@ -374,6 +425,7 @@ export class EventFulfilmentService {
       where: {
         attempts: { gte: MAX_ATTEMPTS },
         orderId,
+        predictionId: null,
         startedAt: { lt: cutoff },
         status: 'running',
       },
@@ -381,92 +433,110 @@ export class EventFulfilmentService {
   }
 
   /**
-   * Takes ownership of every photo that still needs generating. The status
-   * flip is the lock: only one caller moves a given row out of `pending`
-   * (or out of a `running` that went stale).
+   * Takes ownership of the next photo, unless `lanes` photos of the order are
+   * already running here or in another process. The order row is the lock.
    */
-  private async claimImages(orderId: string): Promise<EventOrderImage[]> {
-    const cutoff = new Date(Date.now() - STALE_RUNNING_MS);
-    // sql-risk-audit: ignore unbounded-read -- Bounded by one order's images: a few looks times three photos.
-    const open = await this.prisma.eventOrderImage.findMany({
-      orderBy: [{ lookKey: 'asc' }, { position: 'asc' }],
-      where: {
-        OR: [
-          { status: 'pending' },
-          { startedAt: { lt: cutoff }, status: 'running' },
-        ],
-        orderId,
-      },
-    });
-
-    const claimed: EventOrderImage[] = [];
-    for (const image of open) {
-      // sql-risk-audit: ignore bulk-write-tenant-review -- Atomic claim of one image row by its own id and `pending` status; event orders have no organization.
-      const result = await this.prisma.eventOrderImage.updateMany({
-        data: {
-          attempts: { increment: 1 },
-          startedAt: new Date(),
-          status: 'running',
-        },
+  private claimNextImage(
+    orderId: string,
+    lanes: number,
+  ): Promise<EventOrderImage | null> {
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await this.lockOpenOrder(tx, orderId))) {
+        return null;
+      }
+      const cutoff = new Date(Date.now() - STALE_RUNNING_MS);
+      const running = await tx.eventOrderImage.count({
+        where: { orderId, startedAt: { gte: cutoff }, status: 'running' },
+      });
+      if (running >= lanes) {
+        return null;
+      }
+      const next = await tx.eventOrderImage.findFirst({
+        orderBy: [{ lookKey: 'asc' }, { position: 'asc' }],
         where: {
           OR: [
             { status: 'pending' },
             { startedAt: { lt: cutoff }, status: 'running' },
           ],
-          id: image.id,
+          orderId,
         },
       });
-      if (result.count === 1) {
-        claimed.push({ ...image, attempts: image.attempts + 1 });
+      if (!next) {
+        return null;
       }
-    }
-    return claimed;
+      return tx.eventOrderImage.update({
+        data: {
+          attempts: { increment: 1 },
+          startedAt: new Date(),
+          status: 'running',
+        },
+        where: { id: next.id },
+      });
+    });
+  }
+
+  /** Locks an unfinished order until the transaction ends. */
+  private async lockOpenOrder(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+  ): Promise<boolean> {
+    // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
+    // sql-risk-audit: ignore bulk-write-tenant-review -- Locks one order by its own id; event orders have no organization.
+    const locked = await tx.eventOrder.updateMany({
+      data: { status: 'generating' },
+      where: {
+        id: orderId,
+        isDeleted: false,
+        status: { in: ['paid', 'generating'] },
+      },
+    });
+    return locked.count === 1;
   }
 
   private async generateImage(
     order: { id: string; slug: string; sourceKey: string },
     image: EventOrderImage,
   ): Promise<void> {
-    let attempts = image.attempts;
-    let resumePredictionId = image.predictionId;
-    let throttleWaits = 0;
+    let { attempts, predictionId } = image;
 
     while (true) {
       try {
-        await this.generateOnce(order, image, resumePredictionId);
+        await this.generateOnce(order, image, predictionId, async (id) => {
+          predictionId = id;
+          await this.prisma.eventOrderImage.update({
+            data: { predictionId: id, startedAt: new Date() },
+            where: { id: image.id },
+          });
+        });
         return;
       } catch (error: unknown) {
-        if (isThrottled(error) && throttleWaits < MAX_THROTTLE_WAITS) {
-          throttleWaits += 1;
-          await new Promise((resolve) =>
-            setTimeout(resolve, EventFulfilmentService.throttleWaitMs),
-          );
-          continue;
-        }
         const message = error instanceof Error ? error.message : String(error);
         this.loggerService.warn('Event photo attempt failed', {
           attempts,
           imageId: image.id,
           message,
         });
-        if (attempts >= MAX_ATTEMPTS) {
-          await this.prisma.eventOrderImage.update({
-            data: {
-              error: message.slice(0, 500),
-              failureKind: classifyEventFailure(message),
-              status: 'failed',
-            },
-            where: { id: image.id },
-          });
+        // Only a prediction that ended without a photo is started again.
+        if (error instanceof ProviderGenerationFailedError) {
+          predictionId = null;
+        }
+        const isExhausted = attempts >= MAX_ATTEMPTS;
+        attempts += 1;
+        // sql-risk-audit: ignore bulk-write-tenant-review -- Updates one image by its own id while it is still running; event orders have no organization.
+        const updated = await this.prisma.eventOrderImage.updateMany({
+          data: isExhausted
+            ? {
+                error: message.slice(0, 500),
+                failureKind: classifyEventFailure(message),
+                predictionId,
+                status: 'failed',
+              }
+            : { attempts, predictionId, startedAt: new Date() },
+          where: { id: image.id, status: 'running' },
+        });
+        if (isExhausted || updated.count === 0) {
           return;
         }
-        attempts += 1;
-        // A failed prediction is not resumed; the retry starts a new one.
-        resumePredictionId = null;
-        await this.prisma.eventOrderImage.update({
-          data: { attempts, predictionId: null, startedAt: new Date() },
-          where: { id: image.id },
-        });
       }
     }
   }
@@ -474,7 +544,8 @@ export class EventFulfilmentService {
   private async generateOnce(
     order: { id: string; slug: string; sourceKey: string },
     image: EventOrderImage,
-    resumePredictionId: string | null,
+    predictionId: string | null,
+    onSubmitted: (predictionId: string) => Promise<void>,
   ): Promise<void> {
     if (!isEventSlug(order.slug)) {
       throw new Error(`Unknown event ${order.slug}`);
@@ -488,29 +559,24 @@ export class EventFulfilmentService {
       await this.filesClient.getPresignedDownloadUrlForObjectKey(
         order.sourceKey,
       );
-    const result = await this.generator.generate({
+    const data = await this.media.generateImage({
+      input: eventImageInput({ ...generation, sourceUrl }),
       model: generation.model,
-      negativePrompt: generation.negativePrompt,
-      onSubmitted: async (predictionId) => {
-        await this.prisma.eventOrderImage.update({
-          data: { predictionId },
-          where: { id: image.id },
-        });
-      },
-      prompt: generation.prompt,
-      resumePredictionId,
-      sourceUrl,
+      onSubmitted,
+      requestId: order.id,
+      resumeExternalId: predictionId,
     });
 
-    const fileName = `event-${order.id}-${image.lookKey}-${image.position}.${result.extension}`;
+    const fileName = `event-${order.id}-${image.lookKey}-${image.position}.jpg`;
     const stored = await this.filesClient.uploadToS3(fileName, 'images', {
       contentType: 'image/jpeg',
-      data: result.data,
+      data,
       type: FileInputType.BUFFER,
     });
 
-    await this.prisma.$transaction([
-      this.prisma.eventOrderImage.update({
+    await this.prisma.$transaction(async (tx) => {
+      // sql-risk-audit: ignore bulk-write-tenant-review -- Completes one image by its own id once; event orders have no organization.
+      const completed = await tx.eventOrderImage.updateMany({
         data: {
           costCents: EVENT_IMAGE_COST_CENTS,
           error: null,
@@ -519,59 +585,62 @@ export class EventFulfilmentService {
           storageKey: stored.s3Key ?? `ingredients/images/${fileName}`,
           width: typeof stored.width === 'number' ? stored.width : null,
         },
-        where: { id: image.id },
-      }),
+        where: { id: image.id, status: 'running' },
+      });
+      if (completed.count === 0) {
+        return;
+      }
       // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
-      this.prisma.eventOrder.update({
+      await tx.eventOrder.update({
         data: { costCents: { increment: EVENT_IMAGE_COST_CENTS } },
         where: { id: order.id },
-      }),
-    ]);
+      });
+    });
   }
 
   /**
-   * When no photo is pending or running, the order is ready (or failed when
-   * nothing came out). Only the call that flips the status sends the email.
+   * When no photo is pending or running, the order is ready if every photo
+   * came out and failed otherwise. Only the call that flips the status sends
+   * the email. A failed order keeps its finished photos; the buyer's free
+   * retry opens it again.
    */
   private async finalize(orderId: string): Promise<void> {
-    const open = await this.prisma.eventOrderImage.count({
-      where: { orderId, status: { in: ['pending', 'running'] } },
-    });
-    if (open > 0) {
-      return;
-    }
-    const ready = await this.prisma.eventOrderImage.count({
-      where: { orderId, status: 'ready' },
-    });
-    const status = ready > 0 ? 'ready' : 'failed';
-
-    // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
-    // sql-risk-audit: ignore bulk-write-tenant-review -- Atomic status flip of one order by its own id from `generating`; event orders have no organization.
-    const flipped = await this.prisma.eventOrder.updateMany({
-      data: { readyAt: new Date(), status },
-      where: {
-        id: orderId,
-        status: { in: ['paid', 'generating'] },
-      },
-    });
-    if (flipped.count === 0) {
-      return;
-    }
-
-    if (status === 'failed') {
-      this.loggerService.error('Event order produced no photos', { orderId });
-      return;
-    }
-    const failed = await this.prisma.eventOrderImage.count({
-      where: { orderId, status: 'failed' },
-    });
-    if (failed > 0) {
-      // The buyer paid for every photo: this needs a retry or a refund.
-      this.loggerService.error('Event order is ready with failed photos', {
-        failed,
-        orderId,
-        ready,
+    const status = await this.prisma.$transaction(async (tx) => {
+      if (!(await this.lockOpenOrder(tx, orderId))) {
+        return null;
+      }
+      const open = await tx.eventOrderImage.count({
+        where: { orderId, status: { in: ['pending', 'running'] } },
       });
+      if (open > 0) {
+        return null;
+      }
+      const ready = await tx.eventOrderImage.count({
+        where: { orderId, status: 'ready' },
+      });
+      const failed = await tx.eventOrderImage.count({
+        where: { orderId, status: 'failed' },
+      });
+      const isComplete = ready > 0 && failed === 0;
+      // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
+      await tx.eventOrder.update({
+        data: isComplete
+          ? { readyAt: new Date(), status: 'ready' }
+          : { status: 'failed' },
+        where: { id: orderId },
+      });
+      if (!isComplete) {
+        // The buyer paid for every photo: this needs a retry or a refund.
+        this.loggerService.error('Event order is missing paid photos', {
+          failed,
+          orderId,
+          ready,
+        });
+      }
+      return isComplete ? 'ready' : 'failed';
+    });
+    if (status !== 'ready') {
+      return;
     }
     await this.sendReadyEmail(orderId, 'initial');
     await this.attachToExistingAccount(orderId);
@@ -671,16 +740,12 @@ export class EventFulfilmentService {
     const paidCheckouts = await this.prisma.eventOrderCheckout.count({
       where: { orderId, status: 'paid' },
     });
-    const failedPhotos = await this.prisma.eventOrderImage.count({
-      where: { orderId, status: 'failed' },
-    });
     try {
       await this.deliveryEmail.send(
         'ready',
         order,
         `events/ready/${orderId}/${paidCheckouts}`,
         await this.emailPhotos(order),
-        failedPhotos > 0,
       );
       // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
       await this.prisma.eventOrder.update({

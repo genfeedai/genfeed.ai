@@ -5,8 +5,12 @@ import { EventCheckoutService } from '@api/events/event-checkout.service';
 import { EventClaimService } from '@api/events/event-claim.service';
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
-import type { EventImageGeneratorService } from '@api/events/event-image-generator.service';
 import { EventLibraryImportService } from '@api/events/event-library-import.service';
+import {
+  EVENT_IMAGE_COST_CENTS,
+  EVENT_IMAGE_MODEL,
+  findEventLookGeneration,
+} from '@api/events/event-look-generation';
 import type { EventMetaConsent } from '@api/events/event-meta-consent';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { EventOrdersService } from '@api/events/event-orders.service';
@@ -19,8 +23,16 @@ import type {
   StripeCheckoutSession,
   StripeService,
 } from '@api/services/integrations/stripe/services/stripe.service';
+import { MediaGenerationService } from '@api/services/media-generation/media-generation.service';
+import { createMediaGenerationService } from '@api/services/media-generation/media-generation.testing';
+import { createReplicateServiceMock } from '@api/services/media-generation/replicate-service.testing';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
 import { AgentFailureReason } from '@genfeedai/contracts';
+import {
+  EVENT_PAGES,
+  EVENT_SLUGS,
+  type EventSlug,
+} from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -38,6 +50,9 @@ import {
 
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
+vi.mock('@libs/security/bounded-download', () => ({
+  downloadBounded: async () => ({ data: Buffer.from('jpeg-bytes') }),
+}));
 
 // Explicit opt-in only: CI provisions this fully migrated, disposable database for the
 // *.postgres.spec.ts suites. Never DATABASE_URL, never a shared server.
@@ -127,29 +142,26 @@ describe.skipIf(!connectionString)(
       })),
     } as unknown as FilesClientService;
 
-    let generatorShouldFail = false;
-    let generatorThrottles = 0;
-    const generator = {
-      generate: vi.fn(
-        async (request: {
-          onSubmitted: (predictionId: string) => Promise<void>;
-        }) => {
-          await request.onSubmitted(`pred-${randomUUID()}`);
-          if (generatorShouldFail) {
-            throw new Error('provider refused the photo');
-          }
-          if (generatorThrottles > 0) {
-            generatorThrottles -= 1;
-            throw new ReplicateProviderError(
-              AgentFailureReason.RATE_LIMITED,
-              'Replicate throttled the request (rate limit or low credit).',
-              { isRetryable: true, statusCode: 429 },
-            );
-          }
-          return { data: Buffer.from('jpeg-bytes'), extension: 'jpg' };
-        },
-      ),
-    } as unknown as EventImageGeneratorService;
+    const replicate = createReplicateServiceMock();
+    const media = createMediaGenerationService(replicate.service);
+    const throttled = () =>
+      new ReplicateProviderError(
+        AgentFailureReason.RATE_LIMITED,
+        'Replicate throttled the request (rate limit or low credit).',
+        { isRetryable: true, statusCode: 429 },
+      );
+    const refuseEveryPhoto = () => {
+      replicate.state.failWith = () => 'provider refused the photo';
+    };
+    /** Every photo of one look fails; the other looks come out. */
+    const refuseLook = (lookKey: string) => {
+      const prompt = findEventLookGeneration('christmas', lookKey)?.prompt;
+      if (!prompt) throw new Error(`Unknown look ${lookKey}`);
+      replicate.state.failWith = ({ input }) =>
+        String(input.prompt).startsWith(prompt)
+          ? 'provider refused the photo'
+          : null;
+    };
 
     const sentEmails: Array<{
       html?: string;
@@ -218,7 +230,7 @@ describe.skipIf(!connectionString)(
     const fulfilment = new EventFulfilmentService(
       db,
       files,
-      generator,
+      media,
       deliveryEmail,
       library,
       funnel,
@@ -261,10 +273,11 @@ describe.skipIf(!connectionString)(
       photos = 3,
       locale?: 'de' | 'en' | 'es' | 'fr',
       consent?: EventMetaConsent,
+      slug: EventSlug = 'christmas',
     ) {
       sessionsCreate.mockClear();
       await checkout.createCheckout(
-        'christmas',
+        slug,
         {
           attribution: { utmCampaign: 'xmas', utmSource: 'meta' },
           email,
@@ -305,8 +318,15 @@ describe.skipIf(!connectionString)(
       lookKeys: string[],
       photos = 3,
       locale?: 'de' | 'en' | 'es' | 'fr',
+      slug: EventSlug = 'christmas',
     ) {
-      const { params, session } = await startCheckout(lookKeys, photos, locale);
+      const { params, session } = await startCheckout(
+        lookKeys,
+        photos,
+        locale,
+        undefined,
+        slug,
+      );
       await fulfilment.handleCheckoutCompleted(
         paidSession(
           session.id,
@@ -397,8 +417,7 @@ describe.skipIf(!connectionString)(
       redisOffline = false;
       captured.length = 0;
       magicLinks.length = 0;
-      generatorShouldFail = false;
-      generatorThrottles = 0;
+      replicate.reset();
     });
 
     afterAll(async () => {
@@ -863,7 +882,7 @@ describe.skipIf(!connectionString)(
     });
 
     it('fails an order whose photos all fail, after two attempts, and sends no email', async () => {
-      generatorShouldFail = true;
+      refuseEveryPhoto();
       const { orderId } = await payFor([LOOK_A]);
       await settle(orderId);
 
@@ -880,8 +899,181 @@ describe.skipIf(!connectionString)(
       expect(sentEmails).toHaveLength(0);
     });
 
+    it.each(EVENT_SLUGS.filter((slug) => EVENT_PAGES[slug].looks.length > 0))(
+      'makes %s photos through the shared generation service',
+      async (slug) => {
+        const [{ key }] = EVENT_PAGES[slug].looks;
+        const { orderId } = await payFor([key], 3, 'en', slug);
+        await settle(orderId);
+
+        const order = await prisma.eventOrder.findUniqueOrThrow({
+          include: { images: true },
+          where: { id: orderId },
+        });
+        expect(order).toMatchObject({ slug, status: 'ready' });
+        expect(
+          order.images.map(({ predictionId }) => predictionId).sort(),
+        ).toEqual(
+          replicate.state.submissions
+            .map(({ predictionId }) => predictionId)
+            .sort(),
+        );
+        const look = findEventLookGeneration(slug, key);
+        for (const { input, model } of replicate.state.submissions) {
+          expect(model).toBe(look?.model);
+          expect(input.prompt).toContain(look?.prompt);
+        }
+      },
+    );
+
+    it('never has two photos of one order at a provider whose model takes one at a time', async () => {
+      const { orderId } = await payFor([LOOK_A, LOOK_B], 10);
+      await settle(orderId);
+
+      const order = await prisma.eventOrder.findUniqueOrThrow({
+        include: { images: true },
+        where: { id: orderId },
+      });
+      expect(order.status).toBe('ready');
+      expect(order.images).toHaveLength(10);
+      expect(replicate.state.submissions).toHaveLength(10);
+      expect(replicate.state.peakInFlight).toEqual({ [EVENT_IMAGE_MODEL]: 1 });
+    });
+
+    it('does not call an order with a failed photo ready, and sends no ready email', async () => {
+      refuseLook(LOOK_B);
+      const { orderId } = await payFor([LOOK_A, LOOK_B]);
+      await settle(orderId);
+
+      const order = await prisma.eventOrder.findUniqueOrThrow({
+        include: { images: true },
+        where: { id: orderId },
+      });
+      expect(
+        new Set(
+          order.images.map((image) => `${image.lookKey}:${image.status}`),
+        ),
+      ).toEqual(new Set([`${LOOK_A}:ready`, `${LOOK_B}:failed`]));
+      expect(order).toMatchObject({
+        deliveryEmailSentAt: null,
+        readyAt: null,
+        status: 'failed',
+      });
+      expect(sentEmails).toHaveLength(0);
+    });
+
+    it('sends the ready email once a free retry completes the order', async () => {
+      refuseLook(LOOK_B);
+      const { orderId } = await payFor([LOOK_A, LOOK_B]);
+      await settle(orderId);
+      expect(sentEmails).toHaveLength(0);
+
+      replicate.state.failWith = () => null;
+      const token = links.tokenFor(orderId);
+      const missing = (await orders.view(token)).looks.flatMap(
+        (look) => look.failed,
+      );
+      for (const photo of missing) {
+        await orders.regenerate(token, photo.id);
+      }
+      await vi.waitFor(
+        async () => {
+          expect((await orders.view(token)).status).toBe('ready');
+          expect(sentEmails).toHaveLength(1);
+        },
+        { interval: 25, timeout: 10_000 },
+      );
+      const order = await prisma.eventOrder.findUniqueOrThrow({
+        include: { images: true },
+        where: { id: orderId },
+      });
+      expect(order.readyAt).not.toBeNull();
+      // Every photo is paid for once: refused submissions cost nothing.
+      expect(order.costCents).toBe(
+        order.images.length * EVENT_IMAGE_COST_CENTS,
+      );
+    });
+
+    it('finishes an order a restart left behind, without paying again for a submitted photo', async () => {
+      const { params } = await startCheckout([LOOK_A]);
+      const { orderId } = params.metadata;
+      const lost = new Date(Date.now() - 60 * 60_000);
+      await prisma.eventOrder.update({
+        data: { paidAt: lost, status: 'generating' },
+        where: { id: orderId },
+      });
+      await prisma.eventOrderImage.createMany({
+        data: [
+          {
+            attempts: 1,
+            lookKey: LOOK_A,
+            orderId,
+            position: 0,
+            predictionId: 'pred-before-restart',
+            startedAt: lost,
+            status: 'running',
+          },
+          { lookKey: LOOK_A, orderId, position: 1 },
+          { lookKey: LOOK_A, orderId, position: 2 },
+        ],
+      });
+
+      await fulfilment.resumeUnfinishedOrders();
+      await settle(orderId);
+
+      const order = await prisma.eventOrder.findUniqueOrThrow({
+        include: { images: true },
+        where: { id: orderId },
+      });
+      expect(order.status).toBe('ready');
+      expect(order.images.every((image) => image.status === 'ready')).toBe(
+        true,
+      );
+      expect(replicate.state.polled).toContain('pred-before-restart');
+      expect(replicate.state.submissions).toHaveLength(order.images.length - 1);
+      expect(order.costCents).toBe(
+        order.images.length * EVENT_IMAGE_COST_CENTS,
+      );
+      expect(sentEmails).toHaveLength(1);
+    });
+
+    it('generates each photo once when Stripe repeats a webhook', async () => {
+      const { params, session } = await startCheckout([LOOK_A, LOOK_B]);
+      const paid = paidSession(
+        session.id,
+        params.metadata,
+        params.line_items[0].price_data.unit_amount,
+      );
+      await Promise.all([
+        fulfilment.handleCheckoutCompleted(paid),
+        fulfilment.handleCheckoutCompleted(paid),
+      ]);
+      await settle(params.metadata.orderId);
+      await fulfilment.handleCheckoutCompleted(paid);
+      await settle(params.metadata.orderId);
+
+      expect(replicate.state.submissions).toHaveLength(3);
+      expect(sentEmails).toHaveLength(1);
+    });
+
+    it('charges no credits for a guest order, whether it succeeds or fails', async () => {
+      const ledger = () =>
+        Promise.all([
+          prisma.creditTransaction.count(),
+          prisma.creditBalance.count(),
+        ]);
+      const before = await ledger();
+      const succeeded = await payFor([LOOK_A]);
+      await settle(succeeded.orderId);
+      refuseEveryPhoto();
+      const refused = await payFor([LOOK_A]);
+      await settle(refused.orderId);
+
+      expect(await ledger()).toEqual(before);
+    });
+
     it('lets the buyer retry a failed photo for free, up to twice, and never when the picture itself was refused', async () => {
-      generatorShouldFail = true;
+      refuseEveryPhoto();
       const { orderId } = await payFor([LOOK_A]);
       await settle(orderId);
       const token = links.tokenFor(orderId);
@@ -892,23 +1084,20 @@ describe.skipIf(!connectionString)(
       expect(failed.every((photo) => photo.canRegenerate)).toBe(true);
       expect(failed[0].kind).toBe('unknown');
 
-      generatorShouldFail = false;
+      replicate.state.failWith = () => null;
       await orders.regenerate(token, failed[0].id);
       await settle(orderId);
 
       const afterOne = await orders.view(token);
-      expect(afterOne.status).toBe('ready');
+      // Two paid photos are still missing, so the order is not ready.
+      expect(afterOne.status).toBe('failed');
       expect(afterOne.looks[0].images).toHaveLength(1);
       expect(afterOne.looks[0].failed).toHaveLength(2);
       const retried = await prisma.eventOrderImage.findUniqueOrThrow({
         where: { id: failed[0].id },
       });
       expect(retried).toMatchObject({ regenerations: 1, status: 'ready' });
-      // The first ready email tells the buyer the other photos can be retried.
-      const mail = sentEmails.find((message) =>
-        message.html?.includes('Try again'),
-      );
-      expect(mail).toBeDefined();
+      expect(sentEmails).toHaveLength(0);
 
       // A photo the provider refused is not offered, and the server refuses it too.
       await prisma.eventOrderImage.update({
@@ -932,8 +1121,8 @@ describe.skipIf(!connectionString)(
     });
 
     it('waits and goes again when Replicate throttles a photo, so a low balance does not leave the order short', async () => {
-      EventFulfilmentService.throttleWaitMs = 5;
-      generatorThrottles = 2;
+      MediaGenerationService.throttleWaitMs = 5;
+      replicate.state.submitErrors = [throttled(), throttled()];
       const { orderId } = await payFor([LOOK_A]);
       await settle(orderId);
 
@@ -945,7 +1134,7 @@ describe.skipIf(!connectionString)(
       expect(order.images.every((image) => image.status === 'ready')).toBe(
         true,
       );
-      EventFulfilmentService.throttleWaitMs = 15_000;
+      MediaGenerationService.throttleWaitMs = 15_000;
     });
 
     it('adds a further pack to a paid order, continuing each look after its photos, and emails again when they are ready', async () => {
