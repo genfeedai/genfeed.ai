@@ -1,5 +1,8 @@
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
+import {
+  BRAND_CONTEXT_CHARACTER_BUDGET,
+  brandContextBudgetForModel,
+} from '@api/services/agent-context-assembly/brand-context-budget.util';
 import { StudioProposalsService } from '@api/services/content-engine/studio-proposals.service';
 import {
   formatHarnessBrief,
@@ -16,6 +19,9 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** The proposals model reads 1,000,000 tokens. */
+const BRIEF_CHARACTER_BUDGET = brandContextBudgetForModel(1_000_000);
 
 describe('StudioProposalsService', () => {
   const assembleContext = vi.fn();
@@ -216,6 +222,38 @@ describe('StudioProposalsService', () => {
     }
   });
 
+  it('drafts for a brand whose required rules are longer than the shared 6,000 characters', async () => {
+    const brief: ContentHarnessBrief = {
+      appliedPacks: [],
+      evaluationCriteria: [],
+      guardrails: Array.from(
+        { length: 80 },
+        (_, index) =>
+          `Rule ${index + 1}: never promise a result the product cannot show, and say who it is for.`,
+      ),
+      metadata: { contentType: 'post', objective: 'engagement' },
+      packs: [],
+      providerHints: [],
+      sources: [],
+      styleDirectives: [],
+      systemDirectives: ['Write as Acme.'],
+    };
+    const required = formatHarnessBrief(brief);
+    expect(required.length).toBeGreaterThan(BRAND_CONTEXT_CHARACTER_BUDGET);
+    resolveTextBrief.mockResolvedValue(brief);
+    formatBriefWithinBudget.mockImplementationOnce(
+      formatHarnessBriefWithinBudget,
+    );
+    completeStructured.mockResolvedValue({ proposals: [] });
+
+    await expect(service.propose(request)).resolves.toMatchObject({
+      isBrandApproved: true,
+    });
+
+    const [params] = completeStructured.mock.calls[0];
+    expect(params.messages[0].content).toContain(required);
+  });
+
   it('keeps required rules at the exact limit and removes only optional references that overflow it', async () => {
     const brief: ContentHarnessBrief = {
       appliedPacks: [],
@@ -228,11 +266,10 @@ describe('StudioProposalsService', () => {
       styleDirectives: [],
       systemDirectives: ['Write as Acme.'],
     };
-    const remaining =
-      BRAND_CONTEXT_CHARACTER_BUDGET - formatHarnessBrief(brief).length;
+    const remaining = BRIEF_CHARACTER_BUDGET - formatHarnessBrief(brief).length;
     brief.systemDirectives[0] += 'x'.repeat(remaining);
     const required = formatHarnessBrief(brief);
-    expect(required).toHaveLength(BRAND_CONTEXT_CHARACTER_BUDGET);
+    expect(required).toHaveLength(BRIEF_CHARACTER_BUDGET);
     const withReference = {
       ...brief,
       sources: [
@@ -245,7 +282,7 @@ describe('StudioProposalsService', () => {
       ],
     };
     expect(formatHarnessBrief(withReference).length).toBeGreaterThan(
-      BRAND_CONTEXT_CHARACTER_BUDGET,
+      BRIEF_CHARACTER_BUDGET,
     );
     resolveTextBrief.mockResolvedValue(withReference);
     formatBriefWithinBudget.mockImplementationOnce(
@@ -267,7 +304,7 @@ describe('StudioProposalsService', () => {
     [
       'an over-budget brief',
       { id: 'brief-1' },
-      'x'.repeat(BRAND_CONTEXT_CHARACTER_BUDGET + 1),
+      'x'.repeat(BRIEF_CHARACTER_BUDGET + 1),
       'brief_over_budget',
     ],
   ])(
