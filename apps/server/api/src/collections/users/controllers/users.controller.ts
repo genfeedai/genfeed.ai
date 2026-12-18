@@ -264,10 +264,8 @@ export class UsersController {
     @CurrentUser() user: User,
     @Body() updateUserDto: UpdateUserDto,
   ) {
-    const hasSelectedBrandPatch = Object.hasOwn(
-      updateUserDto,
-      'selectedBrandId',
-    );
+    // Fields the request left out still arrive as own `undefined` properties.
+    const hasSelectedBrandPatch = updateUserDto.selectedBrandId !== undefined;
     const { selectedBrandId, ...userPatchDto } = updateUserDto;
 
     // Completing onboarding is a cascade, not a plain field write: it records
@@ -291,7 +289,9 @@ export class UsersController {
       await this.setBrandSelectionForUser(user, selectedBrandId);
     }
 
-    const hasUserPatch = Object.keys(userPatchDto).length > 0;
+    const hasUserPatch = Object.values(userPatchDto).some(
+      (value) => value !== undefined,
+    );
     const data = hasUserPatch
       ? await this.usersService.patch(user.userId ?? user.id, userPatchDto)
       : await this.usersService.findOne({
