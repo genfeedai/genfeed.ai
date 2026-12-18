@@ -1,4 +1,5 @@
 import type { McpAccessMode, McpRole } from '@genfeedai/mcp-kit';
+import type { McpPermissions } from '@mcp/services/mcp-permissions';
 import type { Request } from 'express';
 
 /**
@@ -7,6 +8,7 @@ import type { Request } from 'express';
  * discovery request (`isPublicMcpRequest`).
  */
 export interface McpAuthContext {
+  permissions?: McpPermissions;
   accessMode?: McpAccessMode;
   /** The API key behind the token, when the caller authenticated with one. */
   apiKeyId?: string;

@@ -98,6 +98,9 @@ export class McpController {
         this.toolRegistry.getToolsForRole(
           role,
           request.authContext?.accessMode ?? 'standard',
+          ...(request.authContext?.permissions
+            ? [request.authContext.permissions]
+            : []),
         ),
         request.authContext?.hasBrandKitEditAccess,
       ),

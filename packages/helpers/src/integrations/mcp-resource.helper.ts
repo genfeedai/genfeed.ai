@@ -2,6 +2,7 @@ import { ApiKeyScope } from '@genfeedai/contracts';
 import {
   API_KEY_SCOPE_PRESETS,
   MCP_CLAUDE_SCOPE_CEILING,
+  MCP_MODULE_SCOPES,
 } from '@genfeedai/contracts/constants';
 import type { McpResourceIdentifierResolution } from '@genfeedai/contracts/interfaces';
 
@@ -81,6 +82,7 @@ export const MCP_STANDARD_OPT_IN_SCOPES: readonly string[] = [
   ApiKeyScope.ORGANIZATION_SETTINGS_WRITE,
   ApiKeyScope.BRAND_SETTINGS_WRITE,
   ApiKeyScope.ADS_READ,
+  ...MCP_MODULE_SCOPES,
 ];
 
 export function getMcpSupportedScopes(

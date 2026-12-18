@@ -174,6 +174,11 @@ import {
 } from '@mcp/ui/card-data';
 import { dataToolResult } from '@mcp/ui/card-text';
 import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
+import {
+  type McpPermissions,
+  permissionDenial,
+  visibleTools,
+} from './mcp-permissions';
 
 interface ToolCallParams {
   name: string;
@@ -237,6 +242,7 @@ export class ToolRegistryService implements OnModuleInit {
     // Tickets for the card to answer over HTTPS instead of a host tool call
     // (#13248); absent unless the flag is on and the caller used an API key.
     @Optional() private readonly cardDirectAnswers?: CardDirectAnswers,
+    @Optional() private readonly permissions?: McpPermissions,
   ) {}
 
   /** What a call awaiting the person's yes reads. A getter: es2022 field initialisers run before parameter properties. */
@@ -258,20 +264,21 @@ export class ToolRegistryService implements OnModuleInit {
   }
 
   /**
-   * Every tool a role may invoke on an endpoint. Every connection lists the
-   * whole catalog, so this is what `tools/list` and the REST mirror advertise.
+   * Every tool a role may invoke on an endpoint. Narrow the catalog to the request grant on both transports.
    * `handleToolCall` still gates each call by role.
    */
   getToolsForRole(
     role: McpRole,
     accessMode: McpAccessMode = this.requestAccessMode,
+    permissions = this.permissions,
   ): McpToolOutput[] {
-    return filterToolsByRole(
+    const tools = filterToolsByRole(
       toMcpTools(getToolsForSurface('mcp'))
         .filter((tool) => isToolAllowedInMcpAccessMode(accessMode, tool.name))
         .map(withCardMetadata),
       role,
     );
+    return permissions ? visibleTools(tools, permissions, accessMode) : tools;
   }
 
   /** The tools this connection lists. */
@@ -344,6 +351,10 @@ export class ToolRegistryService implements OnModuleInit {
         args = catalogCall.arguments;
       }
 
+      if (this.permissions) {
+        const denial = permissionDenial(name, this.permissions);
+        if (denial) return mcpToolErrorResult(denial);
+      }
       // The resolver runs the deferred action; it must not be gated as a write.
       if (name === 'resolve_approval') {
         return await this.approvals.resolve(args ?? {});

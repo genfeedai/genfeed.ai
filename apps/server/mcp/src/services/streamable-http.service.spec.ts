@@ -1,5 +1,6 @@
 import { LoggerService } from '@libs/logger/logger.service';
 import { ConfigService } from '@mcp/config/config.service';
+import { AuthService } from '@mcp/services/auth.service';
 import { PostHogAnalyticsService } from '@mcp/services/posthog-analytics.service';
 import { StreamableHttpService } from '@mcp/services/streamable-http.service';
 import { HttpService } from '@nestjs/axios';
@@ -114,6 +115,7 @@ describe('StreamableHttpService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         StreamableHttpService,
+        { provide: AuthService, useValue: {} },
         {
           provide: LoggerService,
           useValue: {

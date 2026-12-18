@@ -16,6 +16,8 @@ import {
 import { parseAuthorizationHeader } from '@libs/auth/authorization-header';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ConfigService } from '@mcp/config/config.service';
+import type { McpPermissions } from '@mcp/services/mcp-permissions';
+import type { McpAuthContext } from '@mcp/shared/interfaces/mcp-request.interface';
 import { resolveApiBaseUrl } from '@mcp/shared/utils/api-url.util';
 import { createMcpOriginProof } from '@mcp/shared/utils/mcp-origin-proof.util';
 import { HttpService } from '@nestjs/axios';
@@ -23,6 +25,7 @@ import { Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
 export interface AuthResult {
+  permissions?: McpPermissions;
   valid: boolean;
   accessMode?: McpAccessMode;
   /** The API key row behind the bearer, when it is a key. */
@@ -74,6 +77,65 @@ export class AuthService {
     private readonly logger: LoggerService,
   ) {}
 
+  // One identity read per minute per connected credential, even across tabs.
+  private readonly watchers = new Map<
+    string,
+    { listeners: Set<(identity: AuthResult) => void>; timer: NodeJS.Timeout }
+  >();
+  watchPermissions(
+    token: string,
+    initial: McpAuthContext,
+    changed: () => void,
+    revoked: () => void,
+  ) {
+    const snapshot = (identity: McpAuthContext) =>
+      JSON.stringify([
+        identity.organizationId,
+        identity.userId,
+        identity.role,
+        identity.accessMode,
+        identity.canSwitchOrganizations,
+        identity.permissions,
+      ]);
+    let previous = snapshot(initial);
+    const listener = (identity: AuthResult) => {
+      if (identity.isUnavailable || identity.isRateLimited) return;
+      if (
+        !identity.valid ||
+        identity.userId !== initial.userId ||
+        identity.organizationId !== initial.organizationId ||
+        identity.accessMode !== initial.accessMode
+      ) {
+        revoked();
+        return;
+      }
+      const current = snapshot(identity);
+      if (current !== previous) {
+        previous = current;
+        changed();
+      }
+    };
+    const key = createHash('sha256').update(token).digest('hex');
+    let watcher = this.watchers.get(key);
+    if (!watcher) {
+      const listeners = new Set<(identity: AuthResult) => void>();
+      const timer = setInterval(async () => {
+        const identity = await this.authenticateRequest(token);
+        for (const notify of listeners) notify(identity);
+      }, WHOAMI_CACHE_TTL_MS);
+      timer.unref();
+      watcher = { listeners, timer };
+      this.watchers.set(key, watcher);
+    }
+    watcher.listeners.add(listener);
+    return () => {
+      watcher.listeners.delete(listener);
+      if (watcher.listeners.size === 0 && this.watchers.get(key) === watcher) {
+        clearInterval(watcher.timer);
+        this.watchers.delete(key);
+      }
+    };
+  }
   private cacheGet(key: string): AuthResult | null {
     const entry = this.whoamiCache.get(key);
     if (!entry) return null;
@@ -203,6 +265,14 @@ export class AuthService {
         const isApiKey = data.isApiKey === true || isUserIssuedApiKey;
         const scopes: string[] = Array.isArray(data.scopes) ? data.scopes : [];
         const result: AuthResult = {
+          permissions: {
+            scopes: isApiKey ? scopes : undefined,
+            unavailableModules: Array.isArray(data.unavailableModules)
+              ? data.unavailableModules
+              : [],
+            canManageSettings: data.canManageSettings === true,
+            canReadAds: data.canReadAds === true,
+          },
           accessMode: parseMcpAccessMode(data.mcpAccessMode),
           ...(typeof data.apiKeyId === 'string' && data.apiKeyId
             ? { apiKeyId: data.apiKeyId }

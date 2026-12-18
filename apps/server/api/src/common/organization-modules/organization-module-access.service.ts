@@ -6,6 +6,7 @@ import { hasOrganizationBilling } from '@genfeedai/config';
 import {
   isOrganizationModuleSwitchedOff,
   isReleaseItemVisible,
+  ORGANIZATION_MODULE_IDS,
   ORGANIZATION_MODULES,
   type OrganizationModuleAccessInput,
   type OrganizationModuleAdmission,
@@ -142,6 +143,34 @@ export class OrganizationModuleAccessService {
     if (!access.isAllowed) this.reject(moduleId, access.reason);
   }
 
+  /** Read platform flags once for discovery. Paid modules use the execution check. */
+  async unavailableModules(organizationId: string, isSuperAdmin: boolean) {
+    const state = await this.platformSettings
+      .getFeatureSettingsState()
+      .catch(() => null);
+    if (!state || (hasOrganizationBilling() && !state.isResolved))
+      return ORGANIZATION_MODULE_IDS;
+    const denied = await Promise.all(
+      ORGANIZATION_MODULE_IDS.map(async (moduleId) => {
+        if (
+          !isSuperAdmin &&
+          isOrganizationModuleSwitchedOff(moduleId, state.settings.flags)
+        )
+          return moduleId;
+        if (ORGANIZATION_MODULES[moduleId].requiresSubscription) {
+          try {
+            await this.assertAccess(organizationId, moduleId, 'write', {
+              isSuperAdmin,
+            });
+          } catch {
+            return moduleId;
+          }
+        }
+        return null;
+      }),
+    );
+    return denied.filter((id) => id !== null);
+  }
   private async readPlatformState(
     moduleId: OrganizationModuleAccessInput['moduleId'],
   ): Promise<IPlatformFeatureSettingsState> {

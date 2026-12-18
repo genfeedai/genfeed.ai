@@ -1,6 +1,7 @@
 import { AuthWhoamiController } from '@api/auth/controllers/auth-whoami.controller';
 import type { AuthenticatedUser as PolicyUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { MembersService } from '@api/collections/members/services/members.service';
+import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
 import { getTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
@@ -107,6 +108,10 @@ describe('AuthWhoamiController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthWhoamiController],
       providers: [
+        {
+          provide: OrganizationModuleAccessService,
+          useValue: { unavailableModules: async () => [] },
+        },
         { provide: MembersService, useValue: mockMembersService },
         { provide: LoggerService, useValue: mockLogger },
       ],
@@ -143,6 +148,9 @@ describe('AuthWhoamiController', () => {
 
       expect(result).toEqual({
         data: {
+          canManageSettings: true,
+          canReadAds: true,
+          unavailableModules: [],
           canSwitchOrganizations: false,
           isApiKey: false,
           organization: {

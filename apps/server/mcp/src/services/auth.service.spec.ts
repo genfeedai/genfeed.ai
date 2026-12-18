@@ -57,6 +57,43 @@ describe('AuthService (MCP)', () => {
     vi.clearAllMocks();
   });
 
+  it('refreshes only subscribed credentials and closes revoked streams', async () => {
+    vi.useFakeTimers();
+    const initial: AuthResult = {
+      valid: true,
+      role: 'user',
+      userId: 'member',
+      organizationId: 'org',
+      permissions: { scopes: ['posts:draft'] },
+    };
+    const changed = vi.fn();
+    const revoked = vi.fn();
+    const read = vi
+      .spyOn(service, 'authenticateRequest')
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce({ ...initial, permissions: { scopes: [] } })
+      .mockResolvedValueOnce({ ...initial, role: 'admin' })
+      .mockResolvedValueOnce({
+        ...initial,
+        permissions: { unavailableModules: ['ads'] },
+      })
+      .mockResolvedValue({ valid: false });
+    const stop = service.watchPermissions('fixture', initial, changed, revoked);
+    try {
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(changed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(180000);
+      expect(changed).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(revoked).toHaveBeenCalled();
+      stop();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      stop();
+      read.mockRestore();
+      vi.useRealTimers();
+    }
+  });
   it('should be defined', () => {
     expect(service).toBeDefined();
   });

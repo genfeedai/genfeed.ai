@@ -10,10 +10,10 @@ import { MCP_BRAND_ICON_FILES } from './brand-icons';
 export const MCP_SERVER_NAME = 'genfeed-mcp-server';
 const MCP_SERVER_TITLE = 'Genfeed';
 const MCP_SERVER_VERSION = '1.0.0';
-// The stateless transport has no subscription channel for change notifications.
+// Modern clients subscribe over subscriptions/listen.
 export const MCP_SERVER_CAPABILITIES = {
   resources: { listChanged: false },
-  tools: { listChanged: false },
+  tools: { listChanged: true },
 };
 export const MCP_SERVER_DESCRIPTION =
   'Create, review, schedule, and publish on-brand posts, images, videos, and articles with Genfeed.';

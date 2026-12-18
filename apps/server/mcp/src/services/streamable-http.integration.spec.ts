@@ -1,5 +1,6 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { setTimeout } from 'node:timers';
 import {
   getMcpCatalogOperations,
   getToolsForSurface,
@@ -63,6 +64,16 @@ describe('StreamableHttpService (real SDK integration)', () => {
       httpService,
       configService,
       analyticsService,
+      {
+        watchPermissions: (
+          _token: string,
+          _initial: unknown,
+          changed: () => void,
+        ) => {
+          const timer = setTimeout(changed, 100);
+          return () => clearTimeout(timer);
+        },
+      } as never,
     );
 
     const app = express();
@@ -99,6 +110,15 @@ describe('StreamableHttpService (real SDK integration)', () => {
           token,
           role: 'user',
           organizationId: token,
+          ...(token === 'limited'
+            ? {
+                permissions: {
+                  scopes: ['posts:draft'],
+                  unavailableModules: ['analytics'],
+                  canManageSettings: false,
+                },
+              }
+            : {}),
           hasBrandKitEditAccess: true,
         };
       req.routeAccessMode = req.path.endsWith('/claude')
@@ -483,6 +503,64 @@ describe('StreamableHttpService (real SDK integration)', () => {
     return { response, body: await response.json() };
   }
 
+  it('enforces the same key on discovery and direct calls', async () => {
+    await withServer(async (baseUrl) => {
+      const headers = { Authorization: 'Bearer limited' };
+      const listing = await postModern(baseUrl, 'tools/list', {}, headers);
+      const names = listing.body.result.tools.map(
+        (tool: { name: string }) => tool.name,
+      );
+      expect(names).toContain('save_post');
+      expect(names).not.toContain('get_insights');
+      expect(names).not.toContain('manage_workflow');
+      for (const [name, action, code] of [
+        ['get_insights', 'linkedin', 'plan_required'],
+        ['manage_workflow', 'create', 'insufficient_scope'],
+        ['save_post', 'article', 'insufficient_scope'],
+      ]) {
+        const call = await postModern(
+          baseUrl,
+          'tools/call',
+          { name, arguments: { action, input: {} } },
+          headers,
+        );
+        expect(call.body.result.structuredContent.code).toBe(code);
+      }
+    });
+  });
+  it('delivers tool changes on the authenticated subscription stream', async () => {
+    await withServer(async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/mcp`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(3000),
+        headers: {
+          Accept: 'application/json, text/event-stream',
+          Authorization: 'Bearer fixture-auth',
+          'Content-Type': 'application/json',
+          'MCP-Protocol-Version': '2026-07-28',
+          'Mcp-Method': 'subscriptions/listen',
+        },
+        body: JSON.stringify(
+          modernBody('subscriptions/listen', {
+            notifications: { toolsListChanged: true },
+          }),
+        ),
+      });
+      const reader = response.body?.getReader();
+      if (!reader) throw Error('Missing stream');
+      let data = '';
+      try {
+        while (!data.includes('notifications/tools/list_changed')) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          data += new TextDecoder().decode(chunk.value);
+        }
+        expect(data).toContain('notifications/tools/list_changed');
+      } finally {
+        await reader.cancel();
+      }
+    });
+  });
   it('serves modern discovery and tool listing without initialize or a session', async () => {
     await withServer(async (baseUrl) => {
       const discovery = await postModern(baseUrl, 'server/discover');
