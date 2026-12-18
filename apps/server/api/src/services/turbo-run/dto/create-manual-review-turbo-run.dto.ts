@@ -13,6 +13,8 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -198,6 +200,15 @@ class ManualReviewTurboRunItemDto {
   @IsOptional()
   @IsIn(['trend', 'event', 'evergreen'])
   opportunitySourceType?: 'trend' | 'event' | 'evergreen';
+
+  @ApiProperty({
+    description: 'Link to the story or page the review item was drafted from',
+    required: false,
+  })
+  @IsOptional()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+  @MaxLength(2000)
+  opportunitySourceUrl?: string;
 
   @ApiProperty({
     description: 'Overall publish gate score used for review handoff',

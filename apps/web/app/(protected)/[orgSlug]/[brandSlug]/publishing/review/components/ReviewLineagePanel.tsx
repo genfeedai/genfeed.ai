@@ -87,6 +87,23 @@ export default function ReviewLineagePanel({ item }: ReviewLineagePanelProps) {
         </div>
       </DefinitionList>
 
+      {item.opportunitySourceUrl ? (
+        <Button
+          asChild
+          size={ButtonSize.INLINE}
+          variant={ButtonVariant.LINK}
+          withWrapper={false}
+        >
+          <a
+            href={item.opportunitySourceUrl}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            {translate('openSourceStory')}
+          </a>
+        </Button>
+      ) : null}
+
       {item.workflowExecutionId && isAutomationAvailable ? (
         <Button
           asChild
