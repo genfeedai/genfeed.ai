@@ -14,6 +14,7 @@ import type {
   IReplyBotDmResult,
   IReplyBotReplyResult,
 } from '@genfeedai/contracts/interfaces';
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -101,21 +102,22 @@ export class BotActionExecutorService {
       );
     }
 
+    const cleanText = cleanYouTubeLinksInText(text);
     const client = this.createTwitterClient(credential);
     if (options?.inReplyToTweetId) {
-      const result = await client.v2.tweet(text, {
+      const result = await client.v2.tweet(cleanText, {
         reply: { in_reply_to_tweet_id: options.inReplyToTweetId },
       });
       return result.data.id;
     }
     if (options?.quoteTweetId) {
-      const result = await client.v2.tweet(text, {
+      const result = await client.v2.tweet(cleanText, {
         quote_tweet_id: options.quoteTweetId,
       });
       return result.data.id;
     }
 
-    const result = await client.v2.tweet(text);
+    const result = await client.v2.tweet(cleanText);
     return result.data.id;
   }
 
@@ -455,7 +457,7 @@ export class BotActionExecutorService {
       const client = this.createTwitterClient(credential);
 
       await client.v2.sendDmToParticipant(recipientUserId, {
-        text: message,
+        text: cleanYouTubeLinksInText(message),
       });
 
       this.loggerService.log(`${url} success`, {

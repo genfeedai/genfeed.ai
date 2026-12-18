@@ -59,6 +59,7 @@ export const organizationSettingsAttributes = createEntityAttributes([
   'isBreakoutAutoPublishEnabled',
   'isBreakoutRepurposeDraftsEnabled',
   'isBrandVisionChecksEnabled',
+  'isLinkTrackingEnabled',
   'isMcpApprovalRequired',
   'subscriptionTier',
   'hasOrganizationBilling',

@@ -99,6 +99,10 @@
     "title": "Accroches",
     "body": "La performance des premières lignes. Comparez les styles d’accroche pour savoir ce qui arrête le défilement de votre audience."
   },
+  "analyticsLinks": {
+    "title": "Liens courts",
+    "body": "Les liens courts de vos publications et ceux que vous créez, avec les clics par jour, plateforme, référent, publication et campagne."
+  },
   "analyticsOutliers": {
     "title": "Cas atypiques",
     "body": "Les publications classées selon l’écart avec la référence de leur propre compte, avec la médiane et la taille de l’échantillon à côté des vues brutes."

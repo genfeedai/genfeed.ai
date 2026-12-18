@@ -99,6 +99,10 @@
     "title": "Ganchos",
     "body": "Cómo rinden las frases de apertura. Compara estilos de gancho para saber qué detiene el scroll de tu audiencia."
   },
+  "analyticsLinks": {
+    "title": "Enlaces cortos",
+    "body": "Enlaces cortos de tus publicaciones y los que creas, con clics por día, plataforma, fuente, publicación y campaña."
+  },
   "analyticsOutliers": {
     "title": "Valores atípicos",
     "body": "Publicaciones clasificadas por cuánto superan la línea base de su propia cuenta, con la mediana y el tamaño de la muestra junto a las visualizaciones brutas."

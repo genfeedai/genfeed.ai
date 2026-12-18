@@ -402,6 +402,7 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
       isGenerateImagesEnabled: true,
       isGenerateMusicEnabled: true,
       isGenerateVideosEnabled: true,
+      isLinkTrackingEnabled: true,
       isMcpApprovalRequired: false,
       isNotificationsDiscordEnabled: false,
       isNotificationsEmailEnabled: true,

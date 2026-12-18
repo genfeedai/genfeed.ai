@@ -1,9 +1,17 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CreateTrackedLinkDto } from '@api/collections/tracked-links/dto/create-tracked-link.dto';
+import { LinkResultsQueryDto } from '@api/collections/tracked-links/dto/link-results-query.dto';
 import { TrackClickDto } from '@api/collections/tracked-links/dto/track-click.dto';
 import { TrackedLinksQueryDto } from '@api/collections/tracked-links/dto/tracked-links-query.dto';
 import { UpdateTrackedLinkDto } from '@api/collections/tracked-links/dto/update-tracked-link.dto';
+import { LinkCardService } from '@api/collections/tracked-links/services/link-card.service';
+import { LinkResultsService } from '@api/collections/tracked-links/services/link-results.service';
 import { TrackedLinksService } from '@api/collections/tracked-links/services/tracked-links.service';
+import {
+  isCardCrawler,
+  renderLinkCardPage,
+} from '@api/collections/tracked-links/utils/link-card-page.util';
+import { isCountableVisitor } from '@api/endpoints/public/services/public-views.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -15,6 +23,7 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import { ApiKeyScope } from '@genfeedai/contracts';
+import type { LinkResults } from '@genfeedai/contracts/interfaces';
 import { TrackedLinkSerializer } from '@genfeedai/serializers';
 import { Public } from '@libs/decorators/public.decorator';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -40,7 +49,11 @@ import type {
 @ApiTags('Tracking')
 @Controller('tracking')
 export class TrackedLinksController {
-  constructor(private readonly trackedLinksService: TrackedLinksService) {}
+  constructor(
+    private readonly trackedLinksService: TrackedLinksService,
+    private readonly linkCardService: LinkCardService,
+    private readonly linkResultsService: LinkResultsService,
+  ) {}
 
   /**
    * Generate tracking link
@@ -58,6 +71,8 @@ export class TrackedLinksController {
       dto,
       organization,
     );
+    // Ready before the first crawler asks; the caller does not wait for it.
+    void this.linkCardService.getCard(data);
     return serializeSingle(req, TrackedLinkSerializer, data);
   }
 
@@ -102,6 +117,7 @@ export class TrackedLinksController {
       : await this.trackedLinksService.listOrganizationLinks(
           organization,
           {
+            brandId: query.brandId,
             campaignName: query.campaignName,
             platform: query.platform,
             postId: query.postId,
@@ -109,6 +125,21 @@ export class TrackedLinksController {
           paging,
         );
     return serializeCollection(req, TrackedLinkSerializer, result);
+  }
+
+  /**
+   * Clicks over a period: totals, timeline, referrers, platforms, posts and
+   * campaigns
+   */
+  @TenantReadPolicy('selected')
+  @Get('results')
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  async getResults(
+    @Query() query: LinkResultsQueryDto,
+    @CurrentUser() user: User,
+  ): Promise<LinkResults> {
+    const { organizationId } = resolveTenantReadScope(user);
+    return await this.linkResultsService.getResults(organizationId, query);
   }
 
   /**
@@ -204,11 +235,14 @@ export class TrackedLinksController {
 export class RedirectController {
   constructor(
     private readonly trackedLinksService: TrackedLinksService,
+    private readonly linkCardService: LinkCardService,
     private readonly logger: LoggerService,
   ) {}
 
   /**
-   * Redirect short link (PUBLIC - no auth required)
+   * Redirect short link (PUBLIC - no auth required). People are counted and
+   * redirected; a social card crawler gets the destination's card; any other
+   * bot and a HEAD probe are redirected without being counted.
    */
   @Public()
   @Get(':shortCode')
@@ -228,25 +262,55 @@ export class RedirectController {
       return res.status(410).send('Link expired');
     }
 
+    const userAgent = req.get('user-agent');
+
+    if (isCardCrawler(userAgent)) {
+      const card = await this.linkCardService.getCard(link);
+      if (card) {
+        return res
+          .status(200)
+          .set({
+            'Cache-Control': 'no-store',
+            'Content-Type': 'text/html; charset=utf-8',
+            Vary: 'User-Agent',
+          })
+          .send(
+            renderLinkCardPage(
+              { ...card, title: link.title || card.title },
+              link,
+            ),
+          );
+      }
+    } else if (
+      req.method !== 'HEAD' &&
+      isCountableVisitor({ ip: req.ip ?? '', userAgent: userAgent ?? '' })
+    ) {
+      this.recordClick(link.id, shortCode, req);
+    }
+
+    return res.redirect(302, link.originalUrl);
+  }
+
+  /** The visitor is redirected at once; a failed count only reaches the log. */
+  private recordClick(
+    linkId: string,
+    shortCode: string,
+    req: ExpressRequest,
+  ): void {
     this.trackedLinksService
       .trackClick(
         {
           gaClientId: req.get('x-ga-client-id'),
-          linkId: link.id,
+          linkId,
           sessionId: req.get('x-session-id'),
         },
-        {
-          headers: req.headers,
-          ip: req.ip,
-        },
+        { headers: req.headers, ip: req.ip },
       )
       .catch((error) => {
         this.logger.error('Click tracking failed', error, {
-          linkId: link.id,
+          linkId,
           shortCode,
         });
       });
-
-    return res.redirect(302, link.originalUrl);
   }
 }

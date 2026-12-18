@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import { CreateTrackedLinkDto } from '@api/collections/tracked-links/dto/create-tracked-link.dto';
 import { TrackClickDto } from '@api/collections/tracked-links/dto/track-click.dto';
+import { isBlockedRedirectHost } from '@api/collections/tracked-links/utils/redirect-host.util';
 import { getShortLinkBaseUrl } from '@api/collections/tracked-links/utils/short-link-base-url.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { buildPaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
@@ -9,6 +11,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import { Prisma, type TrackedLink, toPrismaJson } from '@genfeedai/prisma';
+import { cleanYouTubeUrl, isYouTubeUrl } from '@helpers/utm/youtube-url.helper';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -20,8 +23,6 @@ import {
 } from '@nestjs/common';
 import { nanoid } from 'nanoid';
 
-const EDGE_BRACKETS_PATTERN = /^\[|\]$/g;
-const IPV4_SUFFIX_PATTERN = /(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/;
 const TABLET_USER_AGENT_PATTERN =
   /(tablet|ipad|playbook|silk)|(android(?!.*mobile))/i;
 const MOBILE_USER_AGENT_PATTERN =
@@ -32,6 +33,13 @@ type TrackedLinkUpdatePayload = {
   isActive?: boolean;
   originalUrl?: string;
   title?: string;
+};
+
+/** What a post's links inherit from it, and whether its links are tracked. */
+export type PostLinkContext = {
+  brandId?: string;
+  campaignName?: string;
+  isEnabled: boolean;
 };
 
 type LinkPageOptions = { limit: number; page: number };
@@ -175,13 +183,14 @@ export class TrackedLinksService {
       throw new Error('Failed to generate unique short code');
     }
 
-    const utmUrl = this.buildUTMUrl(dto.url, {
+    const utm = {
       campaign: dto.campaignName || dto.utm?.campaign,
       content: dto.contentId || dto.utm?.content,
       medium: dto.utm?.medium || 'social',
       source: dto.platform || dto.utm?.source || 'genfeed',
       term: dto.utm?.term,
-    });
+    };
+    const destinationUrl = this.buildUTMUrl(dto.url, utm);
 
     // Generate short URL
     const shortUrl = `${getShortLinkBaseUrl()}/${shortCode}`;
@@ -196,7 +205,7 @@ export class TrackedLinksService {
         isActive: true,
         isDeleted: false,
         organizationId,
-        originalUrl: utmUrl,
+        originalUrl: destinationUrl,
         platform: dto.platform,
         postId,
         shortCode,
@@ -205,13 +214,7 @@ export class TrackedLinksService {
           totalClicks: 0,
           uniqueClicks: 0,
         }),
-        utm: toPrismaJson({
-          campaign: dto.campaignName || dto.utm?.campaign,
-          content: dto.contentId || dto.utm?.content,
-          medium: dto.utm?.medium || 'social',
-          source: dto.platform || dto.utm?.source || 'genfeed',
-          term: dto.utm?.term,
-        }),
+        ...(isYouTubeUrl(destinationUrl) ? {} : { utm: toPrismaJson(utm) }),
       },
     });
 
@@ -232,11 +235,13 @@ export class TrackedLinksService {
     organizationId: string,
     url: string,
     platform: string | undefined,
+    campaignName?: string,
   ): Promise<TrackedLink | null> {
     return this.prisma.trackedLink.findFirst({
       where: scopedWhere(organizationId, {
         isActive: true,
         originalUrl: this.buildUTMUrl(url, {
+          campaign: campaignName,
           medium: 'social',
           source: platform || 'genfeed',
         }),
@@ -246,13 +251,55 @@ export class TrackedLinksService {
   }
 
   /**
-   * Build URL with UTM parameters
+   * The brand and campaign a post's links belong to, and whether they are
+   * tracked: the post's own choice, then its thread's, then the organization's.
+   */
+  async getPostLinkContext(
+    postId: string,
+    organizationId: string,
+  ): Promise<PostLinkContext> {
+    const post = await this.prisma.post.findFirst({
+      select: {
+        brandId: true,
+        campaign: { select: { name: true } },
+        isLinkTrackingEnabled: true,
+        organization: {
+          select: { settings: { select: { isLinkTrackingEnabled: true } } },
+        },
+        parent: {
+          select: {
+            campaign: { select: { name: true } },
+            isLinkTrackingEnabled: true,
+          },
+        },
+      },
+      where: scopedWhere(organizationId, { id: postId }),
+    });
+
+    return {
+      brandId: post?.brandId ?? undefined,
+      campaignName:
+        post?.campaign?.name ?? post?.parent?.campaign?.name ?? undefined,
+      isEnabled:
+        post?.isLinkTrackingEnabled ??
+        post?.parent?.isLinkTrackingEnabled ??
+        post?.organization?.settings?.isLinkTrackingEnabled ??
+        true,
+    };
+  }
+
+  /**
+   * Build URL with UTM parameters. YouTube ignores them and they break its
+   * link previews, so a YouTube destination is only cleaned.
    */
   private buildUTMUrl(
     url: string,
     utm: Record<string, string | undefined>,
   ): string {
     const urlObj = this.parseRedirectUrl(url);
+    if (isYouTubeUrl(urlObj.toString())) {
+      return cleanYouTubeUrl(urlObj.toString());
+    }
 
     // UTM parameters the destination already carries are the sender's own
     // campaign tagging; keep them instead of overwriting.
@@ -279,118 +326,11 @@ export class TrackedLinksService {
       throw new BadRequestException('Tracked link URL must use HTTPS');
     }
 
-    if (this.isBlockedRedirectHost(urlObj.hostname)) {
+    if (isBlockedRedirectHost(urlObj.hostname)) {
       throw new BadRequestException('Tracked link URL host is not allowed');
     }
 
     return urlObj;
-  }
-
-  private isBlockedRedirectHost(hostname: string): boolean {
-    // Strip IPv6 brackets and any zone id before classifying the host.
-    const host = hostname
-      .toLowerCase()
-      .replace(EDGE_BRACKETS_PATTERN, '')
-      .split('%')[0];
-
-    if (
-      host === 'localhost' ||
-      host.endsWith('.localhost') ||
-      host.endsWith('.local')
-    ) {
-      return true;
-    }
-
-    if (isIP(host) === 4) {
-      return this.isBlockedIPv4(host);
-    }
-
-    if (isIP(host) === 6) {
-      // IPv4-mapped IPv6 in dotted form (e.g. ::ffff:127.0.0.1) — re-check the
-      // embedded IPv4 so loopback/private targets cannot slip through.
-      const dottedV4 = host.match(IPV4_SUFFIX_PATTERN);
-      if (dottedV4?.[1]) {
-        return this.isBlockedIPv4(dottedV4[1]);
-      }
-
-      const groups = this.expandIPv6(host);
-
-      // IPv4-mapped IPv6 in hex form (e.g. ::ffff:7f00:1).
-      if (
-        groups.slice(0, 5).every((group) => group === '0000') &&
-        groups[5] === 'ffff'
-      ) {
-        const octets = [
-          Number.parseInt(groups[6].slice(0, 2), 16),
-          Number.parseInt(groups[6].slice(2), 16),
-          Number.parseInt(groups[7].slice(0, 2), 16),
-          Number.parseInt(groups[7].slice(2), 16),
-        ];
-        return this.isBlockedIPv4(octets.join('.'));
-      }
-
-      // Unspecified (::) and loopback (::1, including fully expanded forms).
-      if (groups.every((group) => group === '0000')) {
-        return true;
-      }
-      if (
-        groups.slice(0, 7).every((group) => group === '0000') &&
-        groups[7] === '0001'
-      ) {
-        return true;
-      }
-
-      // Unique-local fc00::/7 and link-local fe80::/10.
-      const firstGroup = Number.parseInt(groups[0], 16);
-      if (firstGroup >= 0xfc00 && firstGroup <= 0xfdff) {
-        return true;
-      }
-      if (firstGroup >= 0xfe80 && firstGroup <= 0xfebf) {
-        return true;
-      }
-
-      return false;
-    }
-
-    return false;
-  }
-
-  private isBlockedIPv4(host: string): boolean {
-    const [a = 0, b = 0] = host.split('.').map((part) => Number(part));
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      a === 169 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 198 && b >= 18 && b <= 19)
-    );
-  }
-
-  /**
-   * Expand an IPv6 literal (without an embedded dotted IPv4 tail) into eight
-   * zero-padded hextets so loopback/link-local/unique-local forms can be
-   * compared regardless of `::` compression.
-   */
-  private expandIPv6(host: string): string[] {
-    const [head, tail] = host.split('::');
-    const headGroups = head ? head.split(':') : [];
-    const tailGroups = tail === undefined ? null : tail ? tail.split(':') : [];
-
-    const groups =
-      tailGroups === null
-        ? headGroups
-        : [
-            ...headGroups,
-            ...Array<string>(
-              Math.max(0, 8 - headGroups.length - tailGroups.length),
-            ).fill('0'),
-            ...tailGroups,
-          ];
-
-    return groups.map((group) => group.padStart(4, '0'));
   }
 
   /**
@@ -452,6 +392,7 @@ export class TrackedLinksService {
   listOrganizationLinks(
     organizationId: string,
     filters: {
+      brandId?: string;
       platform?: string;
       campaignName?: string;
       isActive?: boolean;
@@ -462,6 +403,7 @@ export class TrackedLinksService {
     return this.findLinkPage(
       organizationId,
       {
+        ...(filters.brandId ? { brandId: filters.brandId } : {}),
         ...(filters.campaignName ? { campaignName: filters.campaignName } : {}),
         ...(filters.isActive !== undefined
           ? { isActive: filters.isActive }
@@ -518,11 +460,13 @@ export class TrackedLinksService {
     const country = await this.getCountryFromIP(req?.ip);
 
     let isUnique = false;
-    const sessionId = dto.sessionId || `anon:${nanoid()}`;
+    const visitorId =
+      dto.sessionId || this.getVisitorKey(dto.linkId, req?.ip, userAgent);
+    const sessionId = visitorId || `anon:${nanoid()}`;
 
     await this.prisma.$transaction(
       async (tx) => {
-        isUnique = dto.sessionId
+        isUnique = visitorId
           ? !(await tx.linkClick.findFirst({
               where: { linkId: dto.linkId, sessionId },
               select: { id: true },
@@ -553,6 +497,23 @@ export class TrackedLinksService {
       device,
       isUnique,
     });
+  }
+
+  /**
+   * One visitor per link per day, from a hash of their address and browser, so
+   * unique clicks need no cookie and no stored address.
+   */
+  private getVisitorKey(
+    linkId: string,
+    ip: string | undefined,
+    userAgent: string | undefined,
+  ): string | undefined {
+    if (!ip || !userAgent) return undefined;
+    const day = new Date().toISOString().slice(0, 10);
+    const digest = createHash('sha256')
+      .update(`${linkId}|${ip}|${userAgent}|${day}`)
+      .digest('hex');
+    return `visitor:${digest}`;
   }
 
   private getHeader(
@@ -833,12 +794,15 @@ export class TrackedLinksService {
   ): Promise<TrackedLink | null> {
     // Allowlist: only safe, user-editable fields are forwarded to the DB.
     // shortCode, organizationId, stats, etc. must never be mutated via this path.
-    const safeData: TrackedLinkUpdatePayload = {};
+    const safeData: Prisma.TrackedLinkUpdateManyMutationInput = {};
     if (updates.isActive !== undefined) safeData.isActive = updates.isActive;
-    if (updates.originalUrl !== undefined)
-      safeData.originalUrl = this.parseRedirectUrl(
-        updates.originalUrl,
-      ).toString();
+    if (updates.originalUrl !== undefined) {
+      safeData.originalUrl = cleanYouTubeUrl(
+        this.parseRedirectUrl(updates.originalUrl).toString(),
+      );
+      // The stored card describes the old destination.
+      safeData.card = Prisma.DbNull;
+    }
     if (updates.title !== undefined) safeData.title = updates.title;
 
     // Wrap the update and the subsequent read in a single transaction so the
@@ -918,7 +882,7 @@ export class TrackedLinksService {
     if (!normalizedIp || isIP(normalizedIp) === 0) {
       return undefined;
     }
-    if (this.isBlockedRedirectHost(normalizedIp)) {
+    if (isBlockedRedirectHost(normalizedIp)) {
       return undefined;
     }
 

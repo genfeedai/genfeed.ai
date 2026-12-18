@@ -49,6 +49,36 @@ describe('resolveLinkPreview', () => {
     });
   });
 
+  it.each([
+    [true, 'https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg'],
+    [false, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'],
+  ])(
+    'reads a YouTube video from oEmbed (full-size image: %s)',
+    async (hasFullSize, imageUrl) => {
+      vi.mocked(safeFetch).mockImplementation((input) =>
+        Promise.resolve(
+          String(input).includes('/oembed')
+            ? Response.json({
+                author_name: 'Genfeed',
+                thumbnail_url:
+                  'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+                title: 'Episode 12',
+              })
+            : new Response(null, { status: hasFullSize ? 200 : 404 }),
+        ),
+      );
+
+      await expect(
+        resolveLinkPreview('https://youtu.be/dQw4w9WgXcQ'),
+      ).resolves.toEqual({
+        description: 'Genfeed on YouTube',
+        imageUrl,
+        title: 'Episode 12',
+        url: 'https://youtu.be/dQw4w9WgXcQ',
+      });
+    },
+  );
+
   it('falls back to the title tag and the meta description', async () => {
     vi.mocked(safeFetch).mockResolvedValue(
       html(

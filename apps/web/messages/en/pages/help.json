@@ -99,6 +99,10 @@
     "title": "Hooks",
     "body": "How opening lines perform. Compare hook styles to learn what stops the scroll for your audience."
   },
+  "analyticsLinks": {
+    "title": "Short links",
+    "body": "Short links from your posts and the ones you create, with clicks by day, platform, referrer, post and campaign."
+  },
   "analyticsOutliers": {
     "title": "Outliers",
     "body": "Posts ranked by how far they beat their own account baseline, with the median and sample size beside raw views."

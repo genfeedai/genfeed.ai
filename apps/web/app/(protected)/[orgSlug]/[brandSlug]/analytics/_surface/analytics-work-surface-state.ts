@@ -123,6 +123,16 @@ function resolveDescriptor(route: string): AnalyticsSurfaceDescriptor {
       source: 'genfeed-analytics-api',
     };
   }
+  if (route === APP_ROUTES.ANALYTICS.LINKS) {
+    return {
+      cacheMinutes: 15,
+      filterKeys: ['platform'],
+      label: 'Short links',
+      maxVisibleResults: 20,
+      metrics: [],
+      source: 'genfeed-analytics-api',
+    };
+  }
   if (route === APP_ROUTES.ANALYTICS.OUTLIERS) {
     return {
       cacheMinutes: 15,

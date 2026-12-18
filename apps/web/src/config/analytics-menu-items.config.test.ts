@@ -103,17 +103,18 @@ describe('ANALYTICS_MENU_ITEMS', () => {
     expect(labelsInGroup('')).toEqual([
       'Overview',
       'Posts',
+      'Short links',
       'Brands',
       'Streaks',
     ]);
   });
 
-  it('always lists Overview and Posts; the rest waits for its release', () => {
+  it('always lists Overview, Posts and Short links; the rest waits for its release', () => {
     expect(
       ANALYTICS_MENU_ITEMS.filter((item) => !item.releaseItemId).map(
         (item) => item.label,
       ),
-    ).toEqual(['Overview', 'Posts']);
+    ).toEqual(['Overview', 'Posts', 'Short links']);
   });
 
   it('puts derived analysis destinations under Intelligence', () => {
@@ -177,6 +178,7 @@ describe('ANALYTICS_MENU_ITEMS', () => {
     const orgItems = getAnalyticsMenuItemsForScope('~');
     expect(orgItems.map((item) => item.label)).toEqual([
       'Overview',
+      'Short links',
       'Outliers',
     ]);
     expect(orgItems.some((item) => item.href === '/analytics/posts')).toBe(

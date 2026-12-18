@@ -21,6 +21,14 @@ vi.mock('@/features/posts/detail/components/PublishedPostPerformance', () => ({
   ),
 }));
 
+vi.mock('./PostSidebarLinks', () => ({
+  default: ({ isPublished }: { isPublished: boolean }) => (
+    <section aria-label="Links">
+      {isPublished ? 'Link clicks' : 'Link tracking'}
+    </section>
+  ),
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
 

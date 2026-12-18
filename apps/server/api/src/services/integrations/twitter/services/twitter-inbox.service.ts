@@ -1,3 +1,4 @@
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -385,7 +386,7 @@ export class TwitterInboxService {
         requireString(credential.accessToken, 'accessToken'),
       );
       await new TwitterApi(accessToken).v2.sendDmInConversation(recipientId, {
-        text: message,
+        text: cleanYouTubeLinksInText(message),
       });
       this.loggerService.log(`${url} success`, { recipientId });
     } catch (error: unknown) {

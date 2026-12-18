@@ -111,6 +111,7 @@ describe('GENFEED_AGENT_IDENTITY', () => {
       'Never expose internal details to the user',
       "Ground content in the selected brand's context",
       'Never invent claims, testimonials, prices or results.',
+      'Never add utm_* parameters to YouTube links.',
     ]) {
       expect(GENFEED_AGENT_IDENTITY).toContain(rule);
     }

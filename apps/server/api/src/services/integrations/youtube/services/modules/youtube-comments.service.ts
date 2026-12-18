@@ -9,6 +9,7 @@ import {
 } from '@api/services/integrations/youtube/services/modules/youtube-api-failure.util';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
 import { youtube, type youtube_v3 } from '@googleapis/youtube';
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -176,7 +177,7 @@ export class YoutubeCommentsService {
             channelId,
             topLevelComment: {
               snippet: {
-                textOriginal: text,
+                textOriginal: cleanYouTubeLinksInText(text),
               },
             },
             videoId,
@@ -231,7 +232,7 @@ export class YoutubeCommentsService {
         requestBody: {
           snippet: {
             parentId: parentCommentId,
-            textOriginal: text,
+            textOriginal: cleanYouTubeLinksInText(text),
           },
         },
       });
@@ -379,7 +380,7 @@ export class YoutubeCommentsService {
         requestBody: {
           snippet: {
             parentId: parentCommentId,
-            textOriginal: text,
+            textOriginal: cleanYouTubeLinksInText(text),
           },
         },
       });

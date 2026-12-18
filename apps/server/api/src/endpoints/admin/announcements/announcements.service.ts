@@ -18,6 +18,7 @@ import {
   WorkflowExecutionTrigger,
 } from '@genfeedai/contracts';
 import { REDIS_EVENTS } from '@genfeedai/integrations';
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { RedisService } from '@libs/redis/redis.service';
@@ -332,7 +333,7 @@ export class AdminAnnouncementsService implements OnModuleInit {
     const decryptedToken = EncryptionUtil.decrypt(credential.accessToken);
     const client = new TwitterApi(decryptedToken);
 
-    const tweetRes = await client.v2.tweet(text);
+    const tweetRes = await client.v2.tweet(cleanYouTubeLinksInText(text));
     const tweetId = tweetRes?.data?.id;
 
     if (!tweetId) {

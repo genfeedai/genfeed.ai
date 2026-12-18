@@ -14,7 +14,10 @@ import { GenfeedPublisherService } from '@api/services/integrations/publishers/g
 import { GhostPublisherService } from '@api/services/integrations/publishers/ghost-publisher.service';
 import { GoogleBusinessPublisherService } from '@api/services/integrations/publishers/google-business-publisher.service';
 import { InstagramPublisherService } from '@api/services/integrations/publishers/instagram-publisher.service';
-import type { PublishContext } from '@api/services/integrations/publishers/interfaces/publisher.interface';
+import type {
+  MediaInfo,
+  PublishContext,
+} from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { LinkedInPublisherService } from '@api/services/integrations/publishers/linkedin-publisher.service';
 import { MastodonPublisherService } from '@api/services/integrations/publishers/mastodon-publisher.service';
 import { MediumPublisherService } from '@api/services/integrations/publishers/medium-publisher.service';
@@ -271,6 +274,61 @@ describe('PublisherFactoryService', () => {
       const instagram = service.getPublisher(CredentialPlatform.INSTAGRAM);
       expect(twitter).not.toBe(instagram);
     });
+  });
+
+  describe('YouTube links', () => {
+    const DIRTY = 'Watch https://youtu.be/dQw4w9WgXcQ?utm_source=x&si=abc now';
+    const CLEAN = 'Watch https://www.youtube.com/watch?v=dQw4w9WgXcQ now';
+
+    it.each([true, false])(
+      'reach a provider clean on every path (authorized media: %s)',
+      async (isAuthorized) => {
+        config.isAuthorizedMediaDeliveryEnabled = isAuthorized;
+        service.onModuleInit();
+        issuePostPublish.mockResolvedValue(new Map());
+        const organization = { id: 'org-1' };
+        const publisher = service.getPublisher('TWITTER');
+        const context = {
+          organization,
+          organizationId: 'org-1',
+          post: { description: DIRTY, ingredients: [], label: DIRTY },
+          settings: { firstComment: DIRTY, isEnabled: true },
+        } as unknown as PublishContext;
+
+        const mediaInfo = { hasImages: true } as unknown as MediaInfo;
+        publisher?.validatePost(context, mediaInfo);
+        await publisher?.publish(context);
+        await publisher?.publishThreadChildren?.(
+          context,
+          [{ description: DIRTY, id: 'child-1' }],
+          'ext-1',
+        );
+        await publisher?.publishFollowUp?.({
+          action: 'quote',
+          commentary: DIRTY,
+          organization,
+          organizationId: 'org-1',
+          settings: {},
+          source: { ingredients: [] },
+        } as never);
+
+        const cleanContext = {
+          post: { description: CLEAN, label: CLEAN },
+          settings: { firstComment: CLEAN, isEnabled: true },
+        };
+        expect(twitter.validatePost.mock.calls[0][0]).toMatchObject(
+          cleanContext,
+        );
+        expect(twitter.validatePost.mock.calls[0][1]).toBe(mediaInfo);
+        expect(twitter.publish.mock.calls[0][0]).toMatchObject(cleanContext);
+        expect(twitter.publishThreadChildren.mock.calls[0][1]).toMatchObject([
+          { description: CLEAN },
+        ]);
+        expect(twitter.publishFollowUp.mock.calls[0][0]).toMatchObject({
+          commentary: CLEAN,
+        });
+      },
+    );
   });
 
   describe('authorized execution media', () => {

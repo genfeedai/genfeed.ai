@@ -37,6 +37,7 @@ import {
   META_GRAPH_API_VERSION,
   META_GRAPH_URL,
 } from '@genfeedai/integrations';
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -822,7 +823,7 @@ export class InstagramService {
           {
             params: {
               access_token: decryptedAccessToken,
-              message: text,
+              message: cleanYouTubeLinksInText(text),
             },
           },
         ),

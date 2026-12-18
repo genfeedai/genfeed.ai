@@ -37,6 +37,7 @@ import type {
   BrandLearningApplicationV1,
 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
 import type { ContentHarnessContribution } from '@genfeedai/harness';
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -296,7 +297,7 @@ export class BrandedTextGenerationService {
     rawText: string,
     request: BrandedTextGenerationRequestV1,
   ): Promise<BrandedTextGenerationOutcomeV1> {
-    const text = rawText.trim();
+    const text = cleanYouTubeLinksInText(rawText.trim());
     if (!text)
       return this.fail(actor, dispatched, 'provider_output_empty', null);
     if (!request.acceptText(text))

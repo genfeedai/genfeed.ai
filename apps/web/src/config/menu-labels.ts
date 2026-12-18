@@ -26,6 +26,7 @@ const MENU_LABEL_KEYS: Readonly<Record<string, string>> = {
   Issues: 'issues',
   Write: 'write',
   Subscribers: 'subscribers',
+  'Short links': 'shortLinks',
   Outliers: 'outliers',
   'Performance Lab': 'performanceLab',
   Posts: 'posts',

@@ -152,6 +152,29 @@ describe('AiActionsService', () => {
         expect(openRouterService.chatCompletion).not.toHaveBeenCalled();
       });
 
+      it('returns YouTube links without tracking parameters', async () => {
+        openRouterService.chatCompletion.mockResolvedValue({
+          ...(completion as object),
+          choices: [
+            {
+              message: {
+                content: 'Watch https://youtu.be/dQw4w9WgXcQ?utm_source=x',
+              },
+            },
+          ],
+        } as never);
+
+        const result = await service.execute(
+          'org_123',
+          { action: AiActionType.REWRITE, content: 'Draft' },
+          actor,
+        );
+
+        expect(result.result).toBe(
+          'Watch https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        );
+      });
+
       it('leaves analysis actions without the brand brief', async () => {
         await service.execute(
           'org_123',

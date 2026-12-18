@@ -99,6 +99,10 @@
     "title": "Hooks",
     "body": "Wie Einstiegssätze abschneiden. Vergleichen Sie Hook-Stile, um zu erfahren, was Ihre Zielgruppe zum Anhalten bringt."
   },
+  "analyticsLinks": {
+    "title": "Kurzlinks",
+    "body": "Kurzlinks aus deinen Beiträgen und selbst erstellte, mit Klicks nach Tag, Plattform, Verweisquelle, Beitrag und Kampagne."
+  },
   "analyticsOutliers": {
     "title": "Ausreißer",
     "body": "Beiträge, nach dem Abstand zur Basislinie ihres eigenen Kontos gerankt, mit Median und Stichprobengröße neben den rohen Aufrufen."

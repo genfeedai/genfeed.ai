@@ -5,6 +5,7 @@ import {
   flattenPostIngredients,
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
+import type { PostLinkShortenerService } from '@api/collections/tracked-links/services/post-link-shortener.service';
 import { isXPlatform } from '@api/common/subscriptions/x-posting-billing-gate.service';
 import {
   type CredentialDocument,
@@ -32,6 +33,7 @@ import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { Inject, Injectable } from '@nestjs/common';
 import { createChannelTargetError } from '@workers/crons/posts/post-publish-error.util';
+import { createPostLinkShortener } from '@workers/services/post-link-shortener.factory';
 import { SCHEDULED_POST_RETRY_BACKOFF_SECONDS } from '@workers/services/scheduled-post.constants';
 import {
   type ScheduledPostSweepLease,
@@ -63,6 +65,7 @@ const MAX_COMMENT_ATTEMPTS = 3;
 @Injectable()
 export class ThreadCommentDeliveryService {
   private readonly constructorName: string = String(this.constructor.name);
+  private readonly linkShortener: PostLinkShortenerService;
 
   constructor(
     private readonly logger: LoggerService,
@@ -74,7 +77,9 @@ export class ThreadCommentDeliveryService {
     private readonly publisherFactory: ServerPublisherFactory,
     private readonly sweepLock: ScheduledPostSweepLockService,
     private readonly xBilling: ScheduledPostXBilling,
-  ) {}
+  ) {
+    this.linkShortener = createPostLinkShortener(prisma);
+  }
 
   async publishDueThreadComments(): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -245,19 +250,10 @@ export class ThreadCommentDeliveryService {
       return;
     }
 
-    const [credentialRecord, organizationRecord] = await Promise.all([
-      this.credentialsService.findOne({
-        id: parent.credentialId,
-        isDeleted: false,
-        organizationId: parent.organizationId,
-      }),
-      this.organizationsService.findOne({
-        id: parent.organizationId,
-        isDeleted: false,
-      }),
-    ]);
-    const credential = credentialRecord as CredentialDocument | null;
-    const organization = organizationRecord as OrganizationDocument | null;
+    const { credential, organization } = await this.loadChannel(
+      parent.organizationId,
+      parent.credentialId,
+    );
 
     if (!credential || !organization) {
       this.logger.error(`${url} missing credential or organization`, {
@@ -311,9 +307,13 @@ export class ThreadCommentDeliveryService {
       }
 
       try {
+        const trackedChildren = await this.linkShortener.shortenThreadChildren(
+          [child],
+          { organizationId: parent.organizationId, platform },
+        );
         await publisher.publishThreadChildren(
           context,
-          [child as unknown as PostDocument],
+          trackedChildren as unknown as PostDocument[],
           anchorExternalId,
         );
         await this.chargeXComment(platform, parent, child);
@@ -336,6 +336,30 @@ export class ThreadCommentDeliveryService {
         return;
       }
     }
+  }
+
+  private async loadChannel(
+    organizationId: string,
+    credentialId: string,
+  ): Promise<{
+    credential: CredentialDocument | null;
+    organization: OrganizationDocument | null;
+  }> {
+    const [credential, organization] = await Promise.all([
+      this.credentialsService.findOne({
+        id: credentialId,
+        isDeleted: false,
+        organizationId,
+      }),
+      this.organizationsService.findOne({
+        id: organizationId,
+        isDeleted: false,
+      }),
+    ]);
+    return {
+      credential: credential as CredentialDocument | null,
+      organization: organization as OrganizationDocument | null,
+    };
   }
 
   /** X bills each comment it accepts; other channels cost nothing here. */

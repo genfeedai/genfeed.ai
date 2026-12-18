@@ -72,6 +72,7 @@ export const POST_FIELD_RULES = {
   isAnalyticsEnabled: { material: false, writable: true },
   isDeleted: { material: false, writable: true },
   isHiddenFromProfile: { material: false, writable: true },
+  isLinkTrackingEnabled: { material: false, writable: true },
   isRepeat: { material: true, writable: true },
   isShareToFeedSelected: { material: true, writable: true },
   knowledgeReceipts: { material: false, writable: true },

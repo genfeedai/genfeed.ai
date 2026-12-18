@@ -1,5 +1,6 @@
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import type { PostDocument } from '@api/collections/posts/post.schema';
+import type { PostLinkShortenerService } from '@api/collections/tracked-links/services/post-link-shortener.service';
 import { isXPlatform } from '@api/common/subscriptions/x-posting-billing-gate.service';
 import { type PublishResult, scopedWhere } from '@api/index';
 import { ReplyPostWatchService } from '@api/services/reply-bot/reply-post-watch.service';
@@ -18,6 +19,7 @@ import {
   getPublishErrorCode,
   getPublishErrorMessage,
 } from '@workers/crons/posts/post-publish-error.util';
+import { createPostLinkShortener } from '@workers/services/post-link-shortener.factory';
 import { readPostString } from '@workers/services/scheduled-post.utils';
 import type { PreparedPostDelivery } from '@workers/services/scheduled-post-delivery.types';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
@@ -37,6 +39,8 @@ import {
  */
 @Injectable()
 export class ScheduledPostPublishFollowUps {
+  private readonly linkShortener: PostLinkShortenerService;
+
   constructor(
     private readonly logger: LoggerService,
     private readonly prisma: PrismaService,
@@ -44,7 +48,9 @@ export class ScheduledPostPublishFollowUps {
     private readonly replyPostWatchService: ReplyPostWatchService,
     private readonly publishEventWebhookService: PublishEventWebhookService,
     private readonly xBilling: ScheduledPostXBilling,
-  ) {}
+  ) {
+    this.linkShortener = createPostLinkShortener(prisma);
+  }
 
   /**
    * Send the follow-ups that go out with the parent and park the rest.
@@ -205,7 +211,10 @@ export class ScheduledPostPublishFollowUps {
     try {
       await prepared.publisher.publishThreadChildren(
         prepared.context,
-        children,
+        await this.linkShortener.shortenThreadChildren(children, {
+          organizationId: prepared.context.organizationId,
+          platform: prepared.platform,
+        }),
         result.externalId,
       );
       await this.chargeXThreadChildren(post, children, prepared);

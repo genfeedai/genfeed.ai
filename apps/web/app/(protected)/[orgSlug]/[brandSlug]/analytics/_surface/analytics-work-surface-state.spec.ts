@@ -21,6 +21,15 @@ describe('Analytics work surface state', () => {
     },
   );
 
+  it('keeps the platform filter on short links, which have no metric', () => {
+    const restored = restoreAnalyticsSurfaceState({
+      pathname: '/acme/moonrise/analytics/links',
+      searchParams: new URLSearchParams('platform=twitter'),
+    });
+
+    expect(restored.filters).toEqual({ platform: 'twitter' });
+  });
+
   it('hydrates missing defaults while preserving opaque shell state', () => {
     const restored = restoreAnalyticsSurfaceState({
       pathname: '/acme/moonrise/analytics/posts',

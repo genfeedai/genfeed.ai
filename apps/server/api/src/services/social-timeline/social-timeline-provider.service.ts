@@ -13,6 +13,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { youtube } from '@googleapis/youtube';
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -332,7 +333,7 @@ export class SocialTimelineProviderService {
         return input.externalId;
       }
       const result = await client.v2.tweet({
-        text: input.text ?? '',
+        text: cleanYouTubeLinksInText(input.text ?? ''),
         ...(input.action === 'reply'
           ? { reply: { in_reply_to_tweet_id: input.externalId } }
           : { quote_tweet_id: input.externalId }),
@@ -354,7 +355,11 @@ export class SocialTimelineProviderService {
       requestBody: {
         snippet: {
           videoId: input.externalId,
-          topLevelComment: { snippet: { textOriginal: input.text } },
+          topLevelComment: {
+            snippet: {
+              textOriginal: cleanYouTubeLinksInText(input.text ?? ''),
+            },
+          },
         },
       },
     });

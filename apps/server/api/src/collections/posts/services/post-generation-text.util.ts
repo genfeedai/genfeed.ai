@@ -1,5 +1,6 @@
 import { replaceMarkup } from '@api/shared/utils/string/strip-markup.util';
 import type { AccountPublishingContext } from '@genfeedai/contracts/interfaces';
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { parseTweet } from 'twitter-text';
 
 const LEADING_JSON_FENCE_PATTERN = /^```json\s*/i;
@@ -111,7 +112,7 @@ function createPostGenerationParser(
   const usesWeightedCharacters =
     context?.constraints.usesWeightedCharacters ?? false;
   const cleanPost = (post: string) =>
-    post.replace(POST_NUMBER_PREFIX, '').trim();
+    cleanYouTubeLinksInText(post.replace(POST_NUMBER_PREFIX, '').trim());
   const isValid = (post: string) =>
     isValidPostLength(post, maxLength, usesWeightedCharacters);
 

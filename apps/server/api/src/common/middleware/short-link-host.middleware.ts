@@ -2,7 +2,7 @@ import { DEFAULT_SHORT_LINK_BASE_URL } from '@api/collections/tracked-links/util
 import type { NextFunction, Request, Response } from 'express';
 
 /**
- * Serve short links from the root of their own host. A GET to
+ * Serve short links from the root of their own host. A GET or HEAD to
  * `https://<short host>/<code>` is routed to the API's redirect controller at
  * `/<prefix>/l/<code>`; every other host and path is left alone.
  */
@@ -14,7 +14,8 @@ export function createShortLinkHostRewrite(
     .hostname;
 
   return (req: Request, _res: Response, next: NextFunction): void => {
-    if (req.method === 'GET' && req.hostname === shortHost) {
+    const isRead = req.method === 'GET' || req.method === 'HEAD';
+    if (isRead && req.hostname === shortHost) {
       req.url = `/${globalPrefix}/l${req.url}`;
     }
     next();

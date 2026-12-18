@@ -16,6 +16,7 @@ import {
   type ChannelTargetSettings,
   readChannelSettingString,
 } from '@genfeedai/contracts/api-types/contracts';
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -196,7 +197,7 @@ export class TwitterPublishingService {
       }
 
       const tweetResponse = await userClient.v2.tweet(
-        htmlToText(caption),
+        cleanYouTubeLinksInText(htmlToText(caption)),
         tweetOptions,
       );
       const tweetId = tweetResponse?.data?.id;
@@ -243,7 +244,7 @@ export class TwitterPublishingService {
       }
 
       const tweetResponse = await userClient.v2.tweet(
-        htmlToText(text),
+        cleanYouTubeLinksInText(htmlToText(text)),
         tweetOptions,
       );
       const tweetId = tweetResponse?.data?.id;
@@ -288,7 +289,7 @@ export class TwitterPublishingService {
         tweetOptions.reply_settings = replySettings;
       }
       const tweetResponse = await userClient.v2.tweet(
-        htmlToText(text),
+        cleanYouTubeLinksInText(htmlToText(text)),
         tweetOptions,
       );
       const tweetId = tweetResponse?.data?.id;

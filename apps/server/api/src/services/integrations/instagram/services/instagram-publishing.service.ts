@@ -20,6 +20,7 @@ import type {
   InstagramMessageRecipient,
 } from '@genfeedai/contracts/interfaces/integrations/instagram.interface';
 import { readNonBlankString } from '@genfeedai/utils/data/extract.util';
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -289,7 +290,7 @@ export class InstagramPublishingService {
         this.httpService.post(
           `${this.graphUrl}/${this.apiVersion}/${externalId}/messages`,
           {
-            message: { text: message },
+            message: { text: cleanYouTubeLinksInText(message) },
             ...('id' in recipient ? { messaging_type: 'RESPONSE' } : {}),
             recipient,
           },
@@ -691,7 +692,12 @@ export class InstagramPublishingService {
         this.httpService.post(
           `${this.graphUrl}/${this.apiVersion}/${mediaId}/comments`,
           null,
-          { params: { access_token: accessToken, message: text } },
+          {
+            params: {
+              access_token: accessToken,
+              message: cleanYouTubeLinksInText(text),
+            },
+          },
         ),
       );
 

@@ -1,3 +1,4 @@
+import { LinkCardService } from '@api/collections/tracked-links/services/link-card.service';
 import { TrackedLinksService } from '@api/collections/tracked-links/services/tracked-links.service';
 import {
   extractPostUrls,
@@ -34,7 +35,10 @@ export type PostLinkShorteningInput = {
 export class PostLinkShortenerService {
   private readonly logger = new Logger(PostLinkShortenerService.name);
 
-  constructor(private readonly trackedLinks: TrackedLinksService) {}
+  constructor(
+    private readonly trackedLinks: TrackedLinksService,
+    private readonly linkCards: LinkCardService,
+  ) {}
 
   /**
    * Safe to call again for the same post (a retry): an existing link for the
@@ -50,6 +54,10 @@ export class PostLinkShortenerService {
     );
     if (urls.length === 0) return description;
 
+    const { brandId, campaignName, isEnabled } =
+      await this.trackedLinks.getPostLinkContext(postId, organizationId);
+    if (!isEnabled) return description;
+
     const shortHost = new URL(getShortLinkBaseUrl()).host;
     const replacements = new Map<string, string>();
 
@@ -62,12 +70,15 @@ export class PostLinkShortenerService {
             organizationId,
             url,
             platform,
+            campaignName,
           )) ??
           (await this.trackedLinks.generateTrackingLink(
-            { platform, postId, url },
+            { brandId, campaignName, platform, postId, url },
             organizationId,
           ));
         replacements.set(url, link.shortUrl);
+        // Ready before the network's crawler asks; publishing does not wait.
+        void this.linkCards.getCard(link);
       } catch (error: unknown) {
         this.logger.warn(`Post link left unshortened: ${url}`, {
           error: error instanceof Error ? error.message : String(error),
@@ -77,5 +88,38 @@ export class PostLinkShortenerService {
     }
 
     return replacePostUrls(description, replacements);
+  }
+
+  /**
+   * The replies of a thread with their URLs shortened. A reply whose links
+   * cannot be tracked is returned as written: a missed click count must never
+   * block it.
+   */
+  async shortenThreadChildren<
+    T extends { description?: string | null; id: string },
+  >(
+    children: T[],
+    { organizationId, platform }: { organizationId: string; platform?: string },
+  ): Promise<T[]> {
+    return Promise.all(
+      children.map(async (child) => {
+        if (!child.description) return child;
+        try {
+          const description = await this.shortenPostLinks({
+            description: child.description,
+            organizationId,
+            platform,
+            postId: child.id,
+          });
+          return { ...child, description };
+        } catch (error: unknown) {
+          this.logger.warn('Reply links left unshortened', {
+            error: error instanceof Error ? error.message : String(error),
+            postId: child.id,
+          });
+          return child;
+        }
+      }),
+    );
   }
 }

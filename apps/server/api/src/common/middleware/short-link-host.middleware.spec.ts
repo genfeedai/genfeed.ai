@@ -33,7 +33,13 @@ describe('createShortLinkHostRewrite', () => {
     );
   });
 
-  it('leaves non-GET requests on the short host untouched', () => {
+  it('routes the HEAD probe a link checker sends', () => {
+    expect(
+      run(rewrite, { hostname: 'go.genfeed.ai', method: 'HEAD', url: '/x' }),
+    ).toBe('/v1/l/x');
+  });
+
+  it('leaves write requests on the short host untouched', () => {
     expect(
       run(rewrite, { hostname: 'go.genfeed.ai', method: 'POST', url: '/x' }),
     ).toBe('/x');

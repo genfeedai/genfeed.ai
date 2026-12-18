@@ -7,6 +7,8 @@ import {
   RedirectController,
   TrackedLinksController,
 } from '@api/collections/tracked-links/controllers/tracked-links.controller';
+import { LinkCardService } from '@api/collections/tracked-links/services/link-card.service';
+import { LinkResultsService } from '@api/collections/tracked-links/services/link-results.service';
 import { TrackedLinksService } from '@api/collections/tracked-links/services/tracked-links.service';
 import { Module } from '@nestjs/common';
 
@@ -14,6 +16,6 @@ import { Module } from '@nestjs/common';
   controllers: [TrackedLinksController, RedirectController],
   exports: [TrackedLinksService],
   imports: [],
-  providers: [TrackedLinksService],
+  providers: [LinkCardService, LinkResultsService, TrackedLinksService],
 })
 export class TrackedLinksModule {}
