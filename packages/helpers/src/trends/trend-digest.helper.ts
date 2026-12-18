@@ -1,3 +1,4 @@
+import { CDN_BASE_URL } from '../media/cdn/cdn.helper';
 /**
  * Trend digest builder — pure render/format helpers shared by:
  *  - the per-user trend summary workflow
@@ -17,7 +18,7 @@ import {
 import { buildEmailStatRow } from '../email/system-email-blocks.helper';
 
 const TRAILING_ZERO_DECIMAL_PATTERN = /\.0$/;
-const TRAILING_SLASH_PATTERN = /\/$/;
+
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
 const WHITESPACE_RUN_PATTERN = /\s+/g;
 const CHAT_MARKER_PATTERN = /[_*[`]/g;
@@ -101,7 +102,7 @@ function platformLabel(platform: string): string {
   return PLATFORM_LABELS[platform.toLowerCase()] ?? platform;
 }
 
-/** Logo tiles live in the web app's public folder (apps/web/public/assets/email/platforms). */
+/** Logo tiles live in the Genfeed CDN. */
 const PLATFORM_LOGO_FILES: Record<string, string> = {
   instagram: 'instagram',
   linkedin: 'linkedin',
@@ -129,7 +130,7 @@ function platformAccent(platform: string): string {
 
 /**
  * The platform's logo tile, then its name. Mail clients take only hosted
- * raster images, so the tile is a PNG served from the app; without an app URL
+ * raster images, so the tile is a PNG served from the CDN; without an app URL
  * the name stands alone.
  */
 function platformBadgeHtml(
@@ -141,7 +142,7 @@ function platformBadgeHtml(
   const base = safeUrl(appUrl);
   const logo =
     file && base
-      ? `<img src="${escapeTrendHtml(`${base.replace(TRAILING_SLASH_PATTERN, '')}/assets/email/platforms/${file}.png`)}" alt="" width="${size}" height="${size}" style="border:0;border-radius:${Math.round(size / 4)}px;display:inline-block;height:${size}px;margin-right:8px;vertical-align:middle;width:${size}px;">`
+      ? `<img src="${escapeTrendHtml(`${CDN_BASE_URL}/assets/email/platforms/${file}.png`)}" alt="" width="${size}" height="${size}" style="border:0;border-radius:${Math.round(size / 4)}px;display:inline-block;height:${size}px;margin-right:8px;vertical-align:middle;width:${size}px;">`
       : '';
   return `${logo}<span style="vertical-align:middle;">${escapeTrendHtml(platformLabel(platform))}</span>`;
 }

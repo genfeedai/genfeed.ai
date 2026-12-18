@@ -1,6 +1,7 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
 import { CardPadding } from '@genfeedai/contracts';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import PricingStrip from '@ui/marketing/PricingStrip';
@@ -75,7 +76,7 @@ const HERO_VISUAL = (
     alt="The Genfeed publishing calendar with drafts, approvals and scheduled posts."
     isPriority
     isWide
-    src="/products/publishing.webp"
+    src={cdnAsset('/assets/site/products/publishing.webp')}
   />
 );
 

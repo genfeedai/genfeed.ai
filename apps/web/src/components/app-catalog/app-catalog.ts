@@ -2,6 +2,7 @@ import type {
   NativeSecondaryAppId,
   OrganizationModuleId,
 } from '@genfeedai/contracts/constants';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import type {
   AppCatalogCategoryId,
   AppCatalogPresentation,
@@ -33,37 +34,37 @@ export const APP_CATALOG: Record<
     tone: 'primary',
   },
   automation: {
-    thumbnailSrc: '/app-catalog/automation.webp',
+    thumbnailSrc: cdnAsset('/assets/app-catalog/automation.webp'),
     art: 'flow',
     category: 'automate',
     tone: 'info',
   },
   clipper: {
-    thumbnailSrc: '/app-catalog/clipper.webp',
+    thumbnailSrc: cdnAsset('/assets/app-catalog/clipper.webp'),
     art: 'trim',
     category: 'create',
     tone: 'warning',
   },
   discovery: {
-    thumbnailSrc: '/app-catalog/discovery.webp',
+    thumbnailSrc: cdnAsset('/assets/app-catalog/discovery.webp'),
     art: 'trend',
     category: 'publish',
     tone: 'success',
   },
   editor: {
-    thumbnailSrc: '/app-catalog/editor.webp',
+    thumbnailSrc: cdnAsset('/assets/app-catalog/editor.webp'),
     art: 'timeline',
     category: 'create',
     tone: 'info',
   },
   messages: {
-    thumbnailSrc: '/app-catalog/messages.webp',
+    thumbnailSrc: cdnAsset('/assets/app-catalog/messages.webp'),
     art: 'inbox',
     category: 'publish',
     tone: 'primary',
   },
   motion: {
-    thumbnailSrc: '/app-catalog/motion.webp',
+    thumbnailSrc: cdnAsset('/assets/app-catalog/motion.webp'),
     art: 'motion',
     category: 'create',
     tone: 'warning',
@@ -74,19 +75,19 @@ export const APP_CATALOG: Record<
     tone: 'warning',
   },
   playground: {
-    thumbnailSrc: '/app-catalog/playground.webp',
+    thumbnailSrc: cdnAsset('/assets/app-catalog/playground.webp'),
     art: 'prompt',
     category: 'create',
     tone: 'primary',
   },
   storyboard: {
-    thumbnailSrc: '/app-catalog/storyboard.webp',
+    thumbnailSrc: cdnAsset('/assets/app-catalog/storyboard.webp'),
     art: 'frames',
     category: 'create',
     tone: 'success',
   },
   turbo: {
-    thumbnailSrc: '/app-catalog/turbo.webp',
+    thumbnailSrc: cdnAsset('/assets/app-catalog/turbo.webp'),
     art: 'layers',
     category: 'create',
     tone: 'info',

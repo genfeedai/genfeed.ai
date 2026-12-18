@@ -18,6 +18,7 @@ import {
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { EnvironmentService } from '@services/core/environment.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
@@ -252,18 +253,18 @@ const CLIENT_LOGOS: readonly {
     isTrustedRedirect: (url) =>
       isHttpsHost(url, ['claude.ai', 'www.claude.ai', 'claude.com']),
     pattern: /claude/i,
-    src: '/assets/agent-logos/claude.svg',
+    src: cdnAsset('/assets/branding/agent-logos/claude.svg'),
   },
   {
     isTrustedRedirect: (url) =>
       isHttpsHost(url, ['chatgpt.com', 'openai.com']) || isHttpLoopback(url),
     pattern: /codex|openai|chatgpt/i,
-    src: '/assets/agent-logos/openai.svg',
+    src: cdnAsset('/assets/branding/agent-logos/openai.svg'),
   },
   {
     isTrustedRedirect: (url) => url.protocol === 'cursor:',
     pattern: /cursor/i,
-    src: '/assets/agent-logos/cursor.svg',
+    src: cdnAsset('/assets/branding/agent-logos/cursor.svg'),
   },
 ];
 

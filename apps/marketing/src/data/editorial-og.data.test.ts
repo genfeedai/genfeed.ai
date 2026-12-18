@@ -1,11 +1,11 @@
 // @vitest-environment node
-import { existsSync } from 'node:fs';
 import { AGENT_CLIENT_CHANNEL_SLUGS } from '@data/agent-client-channels.data';
 import { AGENT_CLIENT_SLUGS } from '@data/agent-clients.data';
 import { competitors } from '@data/competitors.data';
 import {
   ARTICLE_OG_CARDS,
   EDITORIAL_OG_ARTWORKS,
+  editorialSceneUrl,
   getEditorialArticleCard,
   getEditorialArticleCoverUrl,
 } from '@data/editorial-og.data';
@@ -27,9 +27,11 @@ function expectDedicated(path: string) {
 }
 
 describe('dedicated editorial OG coverage', () => {
-  it('bundles each scene and gives all 57 owned covers their matching social image', () => {
+  it('loads every scene from the CDN and gives all 57 owned covers their matching social image', () => {
     for (const [key, card] of Object.entries(MARKETING_OG_CARDS)) {
-      expect(existsSync(`public/giants/${card.artwork}.jpg`), key).toBe(true);
+      expect(editorialSceneUrl(card.artwork), key).toBe(
+        `https://cdn.genfeed.ai/assets/og/giants/${card.artwork}.jpg`,
+      );
     }
     for (const [slug, id] of Object.entries(ARTICLE_OG_CARDS)) {
       const source = `https://cdn.genfeed.ai/assets/cards/articles/${id}.webp`;

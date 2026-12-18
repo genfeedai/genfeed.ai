@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   APP_PRODUCT_ACCESS_LABELS,
   APP_PRODUCT_GROUPS,
@@ -57,7 +55,9 @@ describe('app products', () => {
       expect(product.useCases.length, product.slug).toBeGreaterThanOrEqual(2);
       expect(product.outputs.length, product.slug).toBeGreaterThanOrEqual(2);
       expect(product.faqs.length, product.slug).toBeGreaterThanOrEqual(3);
-      expect(product.screenshot.src).toBe(`/products/${product.slug}.webp`);
+      expect(product.screenshot.src).toBe(
+        `https://cdn.genfeed.ai/assets/site/products/${product.slug}.webp`,
+      );
       expect(product.screenshot.alt.length).toBeGreaterThan(20);
       expect(APP_PRODUCT_GROUPS).toContain(product.group);
       expect(APP_PRODUCT_ACCESS_LABELS[product.access]).toBeTruthy();
@@ -134,13 +134,6 @@ describe('app product structured data', () => {
 });
 
 describe('app product screenshots', () => {
-  it('ships a real capture for every product', () => {
-    for (const product of appProducts) {
-      const file = join(process.cwd(), 'public', product.screenshot.src);
-      expect(existsSync(file), `${file} is missing`).toBe(true);
-    }
-  });
-
   it('gives the hub and every product page its own OG card', () => {
     for (const path of [
       '/products',

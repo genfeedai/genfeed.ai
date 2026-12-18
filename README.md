@@ -12,7 +12,7 @@ connected channels. Work in Genfeed or connect the AI agent you already use.
 
 **If Genfeed is useful, [star it on GitHub](https://github.com/genfeedai/genfeed.ai) ⭐ so others can find it.**
 
-![A prompt typed in Genfeed Playground, a real image generated with FLUX 1 Schnell, then approved](docs/assets/readme/generation.gif)
+![A prompt typed in Genfeed Playground, a real image generated with FLUX 1 Schnell, then approved](https://cdn.genfeed.ai/assets/docs/readme/generation.gif)
 
 _One real generation on a self-hosted instance: prompt, generate, approve. About 20 seconds, unedited apart from trimming._
 
@@ -155,15 +155,15 @@ Captured from the real self-hosted app, v0.2.17, 1440×900 dark theme. The
 posts and the agent conversation are seeded demo content, not a live
 generation. Regenerate with `bun run readme:capture`.
 
-![Agent conversation in Genfeed: a brief for a launch week recap and the agent's drafted X and LinkedIn posts](docs/assets/readme/agent-shell.png)
+![Agent conversation in Genfeed: a brief for a launch week recap and the agent's drafted X and LinkedIn posts](https://cdn.genfeed.ai/assets/docs/readme/agent-shell.png)
 
 _Agent: a brief in, drafts out. Both posts wait in Publishing for approval._
 
-![Publishing posts list with scheduled, draft and published posts across X, LinkedIn, Instagram, TikTok and YouTube](docs/assets/readme/publishing-desk.png)
+![Publishing posts list with scheduled, draft and published posts across X, LinkedIn, Instagram, TikTok and YouTube](https://cdn.genfeed.ai/assets/docs/readme/publishing-desk.png)
 
 _Publish: scheduled, draft and published posts in one list._
 
-![Visual workflow editor showing the Research to Content workflow: Search Knowledge, Generate Post Draft, Collect Workflow Output](docs/assets/readme/automation-workflows.png)
+![Visual workflow editor showing the Research to Content workflow: Search Knowledge, Generate Post Draft, Collect Workflow Output](https://cdn.genfeed.ai/assets/docs/readme/automation-workflows.png)
 
 _Automate: the Research to Content workflow template in the visual editor._
 

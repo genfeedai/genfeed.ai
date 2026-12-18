@@ -16,7 +16,9 @@ it('keeps the headline in a landscape cover and uses the bare scene behind a por
     );
   expect(imageSource()).toContain('/og/card-0003');
   rerender(<ArticleCover {...props} isCompact />);
-  expect(imageSource()).toContain('/giants/pencil.jpg');
+  expect(imageSource()).toContain(
+    'https://cdn.genfeed.ai/assets/og/giants/pencil.jpg',
+  );
   rerender(
     <ArticleCover
       {...props}

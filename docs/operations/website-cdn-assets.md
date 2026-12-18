@@ -1,6 +1,6 @@
 # CDN website assets
 
-last_verified: 2026-12-12
+last_verified: 2026-12-18
 
 Website and landing-page art lives under `assets/` on the CDN
 (`cdn.genfeed.ai`), built by `cdnAsset()` in
@@ -14,6 +14,26 @@ so a delete is permanent.
 - Publish a new version of an asset under the key it replaces. If the key must
   change, delete the old key in the same change.
 - Back up a key before deleting it, and delete one key at a time.
+
+## Refreshing art without a code release
+
+Website cards and mapped article thumbnails share text-free JPEGs at
+`assets/og/giants/<scene>.jpg`. Replace a scene at its existing key to
+update every card that uses it. Keep the left side clear for the headline
+and the subject on the right for the portrait crop. The website draws the
+headline and logo. The scene assignments and copy live in
+`editorial-og.data.ts` and `marketing-og.data.ts`.
+
+For example, check `https://cdn.genfeed.ai/assets/og/giants/tomato.jpg`
+against `https://genfeed.ai/og/home`. Verify the downloaded bytes, content
+type and a rendered card. The scene and renderer each cache for an hour.
+Image optimizers and social platforms may keep their own copies longer.
+Do not overwrite a creator's uploaded cover.
+
+Product and README captures go to the ignored staging folder
+`apps/marketing/.marketing-assets/`. The relative path under that folder
+matches the key below `assets/` on the CDN. Upload only the reviewed files
+and verify their public URLs. Keep the screenshots out of Git.
 
 ## Before deleting
 

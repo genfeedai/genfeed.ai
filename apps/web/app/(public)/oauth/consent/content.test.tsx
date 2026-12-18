@@ -540,7 +540,7 @@ describe('OAuthConsentPage', () => {
 
     expect(container.querySelector('img')).toHaveAttribute(
       'src',
-      '/assets/agent-logos/openai.svg',
+      'https://cdn.genfeed.ai/assets/branding/agent-logos/openai.svg',
     );
   });
 

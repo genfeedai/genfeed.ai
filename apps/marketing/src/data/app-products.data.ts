@@ -1,3 +1,4 @@
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 /**
  * The Genfeed app surfaces, one marketing page each at /products/<slug>.
  *
@@ -45,7 +46,7 @@ export interface AppProduct {
   /** Plain-language definition: the sentence an AI answer would quote. */
   definition: string;
   access: AppProductAccess;
-  /** Real app screenshot, under /public/products. */
+  /** Real app screenshot, on the Genfeed CDN. */
   screenshot: {
     alt: string;
     src: string;
@@ -76,7 +77,7 @@ export const APP_PRODUCT_GROUPS: readonly AppProductGroup[] = [
 
 const screenshot = (slug: string, alt: string) => ({
   alt,
-  src: `/products/${slug}.webp`,
+  src: cdnAsset(`/assets/site/products/${slug}.webp`),
 });
 
 export const appProducts: AppProduct[] = [

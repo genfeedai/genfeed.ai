@@ -5,19 +5,20 @@ import { useMobileTheme } from '@/contexts/theme-context';
 const presets = [
   {
     title: 'Product launch',
-    image: require('../assets/presets/productLaunch.webp'),
+    image:
+      'https://cdn.genfeed.ai/assets/storyboard-presets/productLaunch.webp',
     prompt:
       'A premium product launch photograph with a sculptural pedestal, soft studio shadows and a bold backdrop. Product: ',
   },
   {
     title: 'Founder story',
-    image: require('../assets/presets/founderStory.webp'),
+    image: 'https://cdn.genfeed.ai/assets/storyboard-presets/founderStory.webp',
     prompt:
       'A candid editorial portrait of a founder in their workspace, natural window light, documentary photography. Story: ',
   },
   {
     title: 'Before & after',
-    image: require('../assets/presets/beforeAfter.webp'),
+    image: 'https://cdn.genfeed.ai/assets/storyboard-presets/beforeAfter.webp',
     prompt:
       'A side-by-side before and after transformation, matched angle and lighting, no text. Transformation: ',
   },

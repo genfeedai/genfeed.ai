@@ -1,8 +1,10 @@
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import type { GenerationSetupLookPreviewKind } from '@/features/studio/props/generation-setup.props';
 
-/** Illustrations are contact sheets in `public/assets/look-previews`; a key's index is its tile. */
-const GENERATION_SETUP_LOOK_PREVIEW_ATLAS =
-  '/assets/look-previews/preview-atlas.png';
+/** Illustrations are contact sheets in `cdn.genfeed.ai/assets/look-previews`; a key's index is its tile. */
+const GENERATION_SETUP_LOOK_PREVIEW_ATLAS = cdnAsset(
+  '/assets/look-previews/preview-atlas.png',
+);
 
 export const GENERATION_SETUP_STYLE_PREVIEW_KEYS = [
   'photoreal',
@@ -142,23 +144,23 @@ const SHEETS: Record<
   { atlasUrl: string; keys: readonly string[] }
 > = {
   camera: {
-    atlasUrl: '/assets/look-previews/camera-atlas.png',
+    atlasUrl: cdnAsset('/assets/look-previews/camera-atlas.png'),
     keys: GENERATION_SETUP_CAMERA_PREVIEW_KEYS,
   },
   cameraMovement: {
-    atlasUrl: '/assets/look-previews/movement-atlas.png',
+    atlasUrl: cdnAsset('/assets/look-previews/movement-atlas.png'),
     keys: GENERATION_SETUP_CAMERA_MOVEMENT_PREVIEW_KEYS,
   },
   lens: {
-    atlasUrl: '/assets/look-previews/lens-atlas.png',
+    atlasUrl: cdnAsset('/assets/look-previews/lens-atlas.png'),
     keys: GENERATION_SETUP_LENS_PREVIEW_KEYS,
   },
   lighting: {
-    atlasUrl: '/assets/look-previews/lighting-atlas.png',
+    atlasUrl: cdnAsset('/assets/look-previews/lighting-atlas.png'),
     keys: GENERATION_SETUP_LIGHTING_PREVIEW_KEYS,
   },
   scene: {
-    atlasUrl: '/assets/look-previews/scene-atlas.png',
+    atlasUrl: cdnAsset('/assets/look-previews/scene-atlas.png'),
     keys: GENERATION_SETUP_SCENE_PREVIEW_KEYS,
   },
 };

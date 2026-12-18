@@ -29,7 +29,10 @@ const ORG_BRAND_PREFIX_PATTERN = /^\/([^/]+)\/([^/]+)\//;
 const WORKFLOW_EDITOR_PATH_PATTERN = /\/automation\/workflows\/[^/]+$/;
 
 const repoRoot = path.resolve(import.meta.dir, '../..');
-const outputDir = path.join(repoRoot, 'docs/assets/readme');
+const outputDir = path.join(
+  repoRoot,
+  'apps/marketing/.marketing-assets/docs/readme',
+);
 
 /** Reads a script option from the environment; not a turbo task input. */
 function envOrDefault(name: string, fallback: string): string {
@@ -154,7 +157,9 @@ async function shoot(page: Page, url: string, fileName: string): Promise<void> {
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForTimeout(SETTLE_MS);
   await page.screenshot({ path: path.join(outputDir, fileName) });
-  process.stdout.write(`wrote docs/assets/readme/${fileName}\n`);
+  process.stdout.write(
+    `wrote apps/marketing/.marketing-assets/docs/readme/${fileName}\n`,
+  );
 }
 
 async function main(): Promise<void> {
