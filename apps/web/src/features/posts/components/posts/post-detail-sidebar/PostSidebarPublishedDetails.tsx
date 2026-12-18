@@ -11,6 +11,8 @@ import { getPlatformLabel } from './PostSidebarDestination';
 export interface PostSidebarPublishedDetailsProps {
   platform: string | undefined;
   category: string | undefined;
+  /** A draft on the provider is not public, so no profile can list it yet. */
+  isProviderDraft: boolean;
   /** Where the post came from, when a workflow made it. */
   sourceName?: string;
   published: PostSidebarPublishedPage;
@@ -26,6 +28,7 @@ export interface PostSidebarPublishedDetailsProps {
 export default function PostSidebarPublishedDetails({
   platform,
   category,
+  isProviderDraft,
   sourceName,
   published,
   children,
@@ -64,23 +67,25 @@ export default function PostSidebarPublishedDetails({
           ) : null}
         </dl>
       </InspectorSection>
-      <InspectorSection
-        isDefaultOpen
-        testId="inspector-profile"
-        title={translate('publicProfile')}
-      >
-        <div className="pb-3">
-          <SettingSwitch
-            description={translate('profileVisibility.hint')}
-            isChecked={!published.isHiddenFromProfile}
-            isDisabled={published.isUpdatingProfileVisibility}
-            label={translate('profileVisibility.label')}
-            onCheckedChange={(isShown) =>
-              published.onHiddenFromProfileChange(!isShown)
-            }
-          />
-        </div>
-      </InspectorSection>
+      {isProviderDraft ? null : (
+        <InspectorSection
+          isDefaultOpen
+          testId="inspector-profile"
+          title={translate('publicProfile')}
+        >
+          <div className="pb-3">
+            <SettingSwitch
+              description={translate('profileVisibility.hint')}
+              isChecked={!published.isHiddenFromProfile}
+              isDisabled={published.isUpdatingProfileVisibility}
+              label={translate('profileVisibility.label')}
+              onCheckedChange={(isShown) =>
+                published.onHiddenFromProfileChange(!isShown)
+              }
+            />
+          </div>
+        </InspectorSection>
+      )}
       {published.platformEdit ? (
         <div
           className="border-b border-border py-3"

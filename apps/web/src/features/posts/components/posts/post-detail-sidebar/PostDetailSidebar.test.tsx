@@ -822,6 +822,34 @@ describe('PostDetailSidebar', () => {
       expect(screen.getByTestId('inspector-platform-edit')).toBeVisible();
     });
 
+    it('does not offer the public profile switch for a draft on the provider', () => {
+      render(
+        <PostDetailSidebar
+          {...baseProps}
+          post={
+            {
+              category: PostCategory.ARTICLE,
+              externalId: 'devto-1',
+              id: 'post-3',
+              ingredients: [],
+              platform: CredentialPlatform.DEV_TO,
+              status: PostStatus.DRAFT,
+              targetExecutionState: TargetExecutionState.PUBLISHED,
+              url: 'https://dev.to/genfeed/an-article-temp-slug-1',
+            } as never
+          }
+          publishedPage={publishedPage}
+        />,
+      );
+
+      expect(screen.getByTestId('post-published-details')).toBeVisible();
+      expect(
+        screen.queryByRole('switch', {
+          name: 'Show on my public Genfeed profile',
+        }),
+      ).not.toBeInTheDocument();
+    });
+
     it('keeps the section tabs for a post that is not published yet', () => {
       render(
         <PostDetailSidebar
