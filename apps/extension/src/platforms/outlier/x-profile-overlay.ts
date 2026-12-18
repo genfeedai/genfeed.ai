@@ -120,8 +120,47 @@ function postBaseline(samples: Sample[], handle: string, nowMs: number) {
     : { medianViews: result.median, sampleSize: result.sampleSize };
 }
 
+const TWEET = 'article[data-testid="tweet"]';
+function changesPost(
+  record: MutationRecord,
+  cache: WeakMap<Element, ReturnType<typeof readPost>>,
+) {
+  if (isOwnMutation(record)) return false;
+  const target = record.target;
+  const article = target instanceof Element && target.closest(TWEET);
+  if (article && target instanceof Element) {
+    if (target.closest('[contenteditable="true"], [data-testid="videoPlayer"]'))
+      return false;
+    if (
+      record.type === 'attributes' &&
+      !target.matches(
+        'time, a, [role="group"], [data-testid="like"], [data-testid="unlike"]',
+      )
+    )
+      return false;
+    cache.delete(article);
+    return true;
+  }
+  if (record.type !== 'childList') return false;
+  let changed = false;
+  for (const node of [...record.addedNodes, ...record.removedNodes]) {
+    if (!(node instanceof Element)) continue;
+    if (node.matches(TWEET)) {
+      cache.delete(node);
+      changed = true;
+    } else if (node.childElementCount) {
+      for (const row of node.querySelectorAll(TWEET)) {
+        cache.delete(row);
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 // X recycles timeline rows. Keep only counts and timestamps across scrolls.
 export function createXProfileOverlay() {
+  let cache = new WeakMap<Element, ReturnType<typeof readPost>>();
   const keys = new WeakMap<Element, string>();
   const samples = new Map<string, Sample>();
   let current: string | null = null;
@@ -129,6 +168,7 @@ export function createXProfileOverlay() {
   let settings: ReturnType<typeof watchOutlierSettings> | undefined;
   let observer: MutationObserver | undefined;
   function clear() {
+    cache = new WeakMap();
     samples.clear();
     closeOutlierCard();
     for (const node of document.querySelectorAll(`[${BADGE}]`)) node.remove();
@@ -136,6 +176,7 @@ export function createXProfileOverlay() {
   }
   function scan() {
     timer = undefined;
+    if (document.hidden) return;
     const handle = profileHandle(location.pathname);
     const prefs = settings?.current();
     if (current !== handle || !prefs?.showOutlierScores) clear();
@@ -145,8 +186,9 @@ export function createXProfileOverlay() {
     for (const article of document.querySelectorAll(
       '[data-testid="primaryColumn"] article[data-testid="tweet"]',
     )) {
-      const post = readPost(article, handle);
+      const post = cache.get(article) ?? readPost(article, handle);
       if (!post) continue;
+      cache.set(article, post);
       visible.push(post);
       samples.set(post.sample.id, post.sample);
     }
@@ -226,26 +268,35 @@ export function createXProfileOverlay() {
   function schedule() {
     if (timer === undefined) timer = window.setTimeout(scan, 250);
   }
+  function refresh() {
+    observer?.disconnect();
+    cache = new WeakMap();
+    window.clearTimeout(timer);
+    timer = undefined;
+    if (document.hidden) return;
+    const handle = profileHandle(location.pathname);
+    if (current !== handle || !settings?.current().showOutlierScores) clear();
+    if (!handle || !settings?.current().showOutlierScores) return;
+    observer?.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['aria-label', 'datetime', 'href'],
+    });
+    schedule();
+  }
   function sync() {
     if (!HOST.test(location.hostname)) return;
     if (!observer) {
       observer = new MutationObserver((records) => {
-        if (
-          (current || profileHandle(location.pathname)) &&
-          !records.every(isOwnMutation)
-        )
-          schedule();
+        for (const record of records)
+          if (changesPost(record, cache)) schedule();
       });
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['aria-label', 'datetime', 'href'],
-      });
-      settings = watchOutlierSettings(schedule);
+
+      settings = watchOutlierSettings(refresh);
+      return;
     }
-    if (current !== profileHandle(location.pathname)) clear();
-    schedule();
+    refresh();
   }
   function stop() {
     observer?.disconnect();
@@ -254,7 +305,7 @@ export function createXProfileOverlay() {
     timer = undefined;
     observer = undefined;
     settings = undefined;
-    clear();
+    if (current) clear();
   }
   return { sync, stop };
 }

@@ -36,39 +36,37 @@ export function meaningfulMutations(
   return mutations.filter((mutation) => !isQuietMutation(mutation));
 }
 
-function addsElements(mutation: MutationRecord): boolean {
-  return Array.from(mutation.addedNodes).some(
-    (node) => node.nodeType === Node.ELEMENT_NODE,
-  );
-}
-
-/**
- * Runs `onChange` at most once per `delayMs` when elements were added somewhere
- * other than the editor or Genfeed's own nodes. It does not wait for quiet,
- * because X's timeline never goes quiet. Returns a function that stops
- * observing.
- */
+/** Batch only the inserted branches, never the existing timeline. */
 export function observeAddedElements(
   root: Node,
-  onChange: () => void,
+  onChange: (roots: ReadonlySet<Element>) => void,
   delayMs: number,
 ): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const pending = new Set<Element>();
   const observer = new MutationObserver((mutations) => {
-    if (!meaningfulMutations(mutations).some(addsElements)) {
-      return;
+    if (document.hidden) return;
+    for (const mutation of mutations) {
+      if (!mutation.addedNodes.length || isQuietMutation(mutation)) continue;
+      for (const node of mutation.addedNodes) {
+        if (
+          node instanceof Element &&
+          !node.hasAttribute(GENFEED_HOST_ATTRIBUTE)
+        )
+          pending.add(node);
+      }
     }
-    if (timer !== undefined) {
-      return;
-    }
+    if (!pending.size || timer !== undefined) return;
     timer = setTimeout(() => {
       timer = undefined;
-      onChange();
+      if (!document.hidden) onChange(pending);
+      pending.clear();
     }, delayMs);
   });
   observer.observe(root, { childList: true, subtree: true });
   return () => {
     observer.disconnect();
     clearTimeout(timer);
+    pending.clear();
   };
 }

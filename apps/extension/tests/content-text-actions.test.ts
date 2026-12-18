@@ -18,11 +18,13 @@ const PLATFORM = {
 };
 
 vi.mock('~platforms/config', () => ({
+  getPlatformForUrl: () => 'twitter',
   getCurrentPlatform: () => PLATFORM,
   getPlatformName: () => 'linkedin',
 }));
 vi.mock('~platforms/source-capture-control', () => ({
   attachSourceButton: vi.fn(),
+  isSourcePage: () => false,
   createImageSourceActions: vi.fn(() => []),
 }));
 vi.mock('~platforms/menu-actions', () => ({

@@ -157,3 +157,18 @@ it('labels hidden-view comparisons by likes and never blends them with views', a
     '200 likes',
   );
 });
+
+it('refreshes only changed posts and updates scores on recycled rows', async () => {
+  timeline([1, 2, 3, 4, 5].map((i) => row(i, 100)).join(''));
+  overlay.sync();
+  await settled();
+  const rows = document.querySelectorAll('article');
+  const untouched = vi.spyOn(rows[0], 'querySelectorAll');
+  rows[4]
+    .querySelector('[role="group"]')
+    ?.setAttribute('aria-label', '12 likes, 400 views');
+  await settled();
+  expect(posts().at(-1)?.textContent).toBe('4.0x');
+  expect(untouched).not.toHaveBeenCalled();
+  untouched.mockRestore();
+});

@@ -168,17 +168,27 @@ export function createCreatorTileOverlay(adapter: CreatorTileAdapter): {
     if (!isStarted) {
       isStarted = true;
       observer = new MutationObserver((mutations) => {
-        if (
-          adapter.isPage(location.pathname) &&
-          !mutations.every(isOwnMutation)
-        ) {
-          scheduleScan();
-        }
+        if (!mutations.every(isOwnMutation)) scheduleScan();
       });
-      observer.observe(document.body, { childList: true, subtree: true });
-      settings = watchOutlierSettings(scheduleScan);
+      settings = watchOutlierSettings(refresh);
       return;
     }
+    refresh();
+  }
+
+  function refresh() {
+    observer?.disconnect();
+    window.clearTimeout(scanTimer);
+    scanId++;
+    if (document.hidden) return;
+    if (
+      !adapter.isPage(location.pathname) ||
+      !settings?.current().showOutlierScores
+    ) {
+      removeBadges();
+      return;
+    }
+    observer?.observe(document.body, { childList: true, subtree: true });
     scheduleScan();
   }
 
@@ -186,6 +196,8 @@ export function createCreatorTileOverlay(adapter: CreatorTileAdapter): {
   function stop(): void {
     observer?.disconnect();
     settings?.stop();
+    settings = null;
+    observer = null;
     window.clearTimeout(scanTimer);
     scanId++;
     isStarted = false;
