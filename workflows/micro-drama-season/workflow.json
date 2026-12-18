@@ -1,0 +1,5465 @@
+{
+  "key": "micro-drama-season",
+  "label": "Micro-Drama Season",
+  "description": "Turn one premise into a season of six vertical micro-drama episodes of 45 seconds each. It writes the season, designs one cast and one set of locations, then films every episode with spoken dialogue, a cliffhanger and captions. Set variations to 1 to make only episode 1 as a pilot. Watch faces, voices and captions before publishing.",
+  "category": "generation",
+  "icon": "film",
+  "version": 1,
+  "inputVariables": [
+    {
+      "key": "premise",
+      "label": "Premise",
+      "type": "text",
+      "description": "One or two sentences: who wants what, and the secret or betrayal that stands in the way.",
+      "required": true
+    },
+    {
+      "key": "genre",
+      "label": "Genre and tone",
+      "type": "text",
+      "description": "The kind of drama, such as hidden-identity romance, family inheritance war or workplace thriller.",
+      "required": false,
+      "defaultValue": "Romantic revenge drama with sharp reversals"
+    },
+    {
+      "key": "cast",
+      "label": "Characters",
+      "type": "text",
+      "description": "Names, ages, looks, wardrobe and voices. Keep it to three characters at most.",
+      "required": false,
+      "defaultValue": "Create two or three adult leads that suit the premise"
+    },
+    {
+      "key": "castReference",
+      "label": "Cast reference",
+      "type": "image",
+      "description": "Optional. A cast sheet from an earlier season, or a picture of the cast you have the right to use.",
+      "required": false
+    },
+    {
+      "key": "setting",
+      "label": "Setting",
+      "type": "text",
+      "description": "The one or two places the season returns to.",
+      "required": false,
+      "defaultValue": "Choose two locations that suit the premise"
+    },
+    {
+      "key": "look",
+      "label": "Visual style",
+      "type": "text",
+      "description": "Use the same style for the whole season, for example live action, anime or 3D animation.",
+      "required": false,
+      "defaultValue": "Photorealistic live-action drama, cinematic close-ups, warm practical light, shallow depth of field"
+    },
+    {
+      "key": "language",
+      "label": "Spoken language",
+      "type": "text",
+      "description": "The language of the dialogue.",
+      "required": false,
+      "defaultValue": "English"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input-premise",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Premise",
+        "config": {
+          "inputName": "premise",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-genre",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 175
+      },
+      "data": {
+        "label": "Genre and tone",
+        "config": {
+          "inputName": "genre",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Romantic revenge drama with sharp reversals"
+        }
+      }
+    },
+    {
+      "id": "input-cast",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 350
+      },
+      "data": {
+        "label": "Characters",
+        "config": {
+          "inputName": "cast",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Create two or three adult leads that suit the premise"
+        }
+      }
+    },
+    {
+      "id": "input-castReference",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 525
+      },
+      "data": {
+        "label": "Cast reference",
+        "config": {
+          "inputName": "castReference",
+          "inputType": "image",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "input-setting",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 700
+      },
+      "data": {
+        "label": "Setting",
+        "config": {
+          "inputName": "setting",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Choose two locations that suit the premise"
+        }
+      }
+    },
+    {
+      "id": "input-look",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 875
+      },
+      "data": {
+        "label": "Visual style",
+        "config": {
+          "inputName": "look",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Photorealistic live-action drama, cinematic close-ups, warm practical light, shallow depth of field"
+        }
+      }
+    },
+    {
+      "id": "input-language",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 1050
+      },
+      "data": {
+        "label": "Spoken language",
+        "config": {
+          "inputName": "language",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "English"
+        }
+      }
+    },
+    {
+      "id": "prompt-season",
+      "type": "genfeedAction",
+      "position": {
+        "x": 400,
+        "y": 350
+      },
+      "data": {
+        "label": "Season Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "You are the head writer of a hit vertical micro-drama. Plan one season of six episodes of 45 seconds each.\n\nPremise: {{premise}}\nGenre and tone: {{genre}}\nCharacters: {{cast}}\nSetting: {{setting}}\nVisual style: {{look}}\nSpoken language: {{language}}\n\nReply in plain text with exactly these four sections and nothing else:\n\nCAST\nTwo or three adults. One paragraph each, at most 45 words: name, age, face, hair, build, one fixed outfit with exact colors that they wear all season, and their voice (pitch, pace, accent). Make them impossible to confuse with each other.\n\nLOCATIONS\nOne or two places. One paragraph each, at most 35 words: name, layout, key furniture, colors, light.\n\nSEASON\nThree sentences: what the lead wants, the secret that drives the season, and how the last episode pays it off.\n\nEPISODES\nSix paragraphs, EPISODE 1 to EPISODE 6. Each gives: the hook in the first three seconds, what each person wants, the turn, and the last image and line. Episodes 1 to 5 end on a question the viewer must see answered, and the next episode answers it in its first seconds, then opens a bigger one. Episode 6 resolves the secret and pays off a detail planted in episode 1.\n\nBuild the story on choices, not coincidence. Every episode must change who holds the power. Never repeat a reversal. Original characters only: no real people, brands or existing stories. Keep it suitable for a general adult audience on social platforms: no nudity, no gore, no slurs.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "season",
+      "type": "genfeedAction",
+      "position": {
+        "x": 760,
+        "y": 350
+      },
+      "data": {
+        "label": "Season Plan",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 3500,
+            "temperature": 0.8
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "extract-cast",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1120,
+        "y": 100
+      },
+      "data": {
+        "label": "Cast Section Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a season plan. Return the paragraphs of its CAST section exactly as written, without the section title and without any change or comment.\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "cast-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1480,
+        "y": 100
+      },
+      "data": {
+        "label": "Cast Description",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "extract-locations",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1120,
+        "y": 600
+      },
+      "data": {
+        "label": "Locations Section Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a season plan. Return the paragraphs of its LOCATIONS section exactly as written, without the section title and without any change or comment.\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "locations-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1480,
+        "y": 600
+      },
+      "data": {
+        "label": "Locations Description",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "prompt-cast-sheet",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1840,
+        "y": 100
+      },
+      "data": {
+        "label": "Cast Sheet Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "A character reference sheet on a plain light grey background. {{look}}\n\n{{cast}}\n\nShow every character side by side, each once in full length from head to shoes and once as a large front-facing close-up directly above. Neutral expression, even light, exact wardrobe. If a reference image is supplied, keep the faces, hair and clothes of the people in it. No names, labels or text.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "cast-sheet",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2200,
+        "y": 100
+      },
+      "data": {
+        "label": "Cast Sheet",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1920,
+            "height": 1080,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "prompt-location-sheet",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1840,
+        "y": 600
+      },
+      "data": {
+        "label": "Location Sheet Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "A location reference sheet with one wide establishing view per location, side by side. {{look}}\n\n{{locations}}\n\nEmpty rooms and places, no people. Show the layout, furniture and light clearly. No names, labels or text.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "location-sheet",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2200,
+        "y": 600
+      },
+      "data": {
+        "label": "Location Sheet",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1920,
+            "height": 1080,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, people"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 1750
+      },
+      "data": {
+        "label": "Episode 1 Script Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write episode 1 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 1 paragraph and contradict nothing in the plan.\n\nShot 1 opens in the middle of the conflict. A stranger must understand the situation within three seconds.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action, and let people say less than they mean. Plain spoken language, no narrator, no on-screen text.\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 1750
+      },
+      "data": {
+        "label": "Episode 1 Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 1800,
+            "temperature": 0.7
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-1-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 1400
+      },
+      "data": {
+        "label": "Episode 1 Shot 1 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 1 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-1-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 1400
+      },
+      "data": {
+        "label": "Episode 1 Shot 1 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-1-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 1400
+      },
+      "data": {
+        "label": "Episode 1 Shot 1 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-1-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 1400
+      },
+      "data": {
+        "label": "Episode 1 Shot 1 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-1-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 1400
+      },
+      "data": {
+        "label": "Episode 1 Shot 1 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-1-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 1400
+      },
+      "data": {
+        "label": "Episode 1 Shot 1 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-2-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 1750
+      },
+      "data": {
+        "label": "Episode 1 Shot 2 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 2 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-2-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 1750
+      },
+      "data": {
+        "label": "Episode 1 Shot 2 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-2-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 1750
+      },
+      "data": {
+        "label": "Episode 1 Shot 2 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-2-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 1750
+      },
+      "data": {
+        "label": "Episode 1 Shot 2 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-2-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 1750
+      },
+      "data": {
+        "label": "Episode 1 Shot 2 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-2-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 1750
+      },
+      "data": {
+        "label": "Episode 1 Shot 2 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-3-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 2100
+      },
+      "data": {
+        "label": "Episode 1 Shot 3 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 3 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-3-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 2100
+      },
+      "data": {
+        "label": "Episode 1 Shot 3 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-3-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 2100
+      },
+      "data": {
+        "label": "Episode 1 Shot 3 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-3-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 2100
+      },
+      "data": {
+        "label": "Episode 1 Shot 3 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-3-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 2100
+      },
+      "data": {
+        "label": "Episode 1 Shot 3 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-shot-3-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 2100
+      },
+      "data": {
+        "label": "Episode 1 Shot 3 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-stitch",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5440,
+        "y": 1750
+      },
+      "data": {
+        "label": "Episode 1 Join Shots",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full",
+            "audioCodec": "aac",
+            "isEndCardEnabled": false
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5800,
+        "y": 1750
+      },
+      "data": {
+        "label": "Episode 1 Captions",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "style": "dynamic",
+            "position": "bottom",
+            "fontFamily": "MONTSERRAT_BLACK",
+            "fontSize": 60,
+            "fontColor": "#FFFFFF"
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 6160,
+        "y": 1750
+      },
+      "data": {
+        "label": "Episode 1",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "episode1"
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 2850
+      },
+      "data": {
+        "label": "Episode 2 Script Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write episode 2 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 2 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 1 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action, and let people say less than they mean. Plain spoken language, no narrator, no on-screen text.\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 2850
+      },
+      "data": {
+        "label": "Episode 2 Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 1800,
+            "temperature": 0.7
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-1-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 2500
+      },
+      "data": {
+        "label": "Episode 2 Shot 1 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 1 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-1-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 2500
+      },
+      "data": {
+        "label": "Episode 2 Shot 1 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-1-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 2500
+      },
+      "data": {
+        "label": "Episode 2 Shot 1 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-1-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 2500
+      },
+      "data": {
+        "label": "Episode 2 Shot 1 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-1-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 2500
+      },
+      "data": {
+        "label": "Episode 2 Shot 1 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-1-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 2500
+      },
+      "data": {
+        "label": "Episode 2 Shot 1 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-2-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 2850
+      },
+      "data": {
+        "label": "Episode 2 Shot 2 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 2 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-2-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 2850
+      },
+      "data": {
+        "label": "Episode 2 Shot 2 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-2-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 2850
+      },
+      "data": {
+        "label": "Episode 2 Shot 2 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-2-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 2850
+      },
+      "data": {
+        "label": "Episode 2 Shot 2 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-2-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 2850
+      },
+      "data": {
+        "label": "Episode 2 Shot 2 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-2-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 2850
+      },
+      "data": {
+        "label": "Episode 2 Shot 2 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-3-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 3200
+      },
+      "data": {
+        "label": "Episode 2 Shot 3 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 3 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-3-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 3200
+      },
+      "data": {
+        "label": "Episode 2 Shot 3 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-3-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 3200
+      },
+      "data": {
+        "label": "Episode 2 Shot 3 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-3-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 3200
+      },
+      "data": {
+        "label": "Episode 2 Shot 3 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-3-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 3200
+      },
+      "data": {
+        "label": "Episode 2 Shot 3 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-shot-3-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 3200
+      },
+      "data": {
+        "label": "Episode 2 Shot 3 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-stitch",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5440,
+        "y": 2850
+      },
+      "data": {
+        "label": "Episode 2 Join Shots",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full",
+            "audioCodec": "aac",
+            "isEndCardEnabled": false
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5800,
+        "y": 2850
+      },
+      "data": {
+        "label": "Episode 2 Captions",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "style": "dynamic",
+            "position": "bottom",
+            "fontFamily": "MONTSERRAT_BLACK",
+            "fontSize": 60,
+            "fontColor": "#FFFFFF"
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 6160,
+        "y": 2850
+      },
+      "data": {
+        "label": "Episode 2",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "episode2"
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 3950
+      },
+      "data": {
+        "label": "Episode 3 Script Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write episode 3 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 3 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 2 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action, and let people say less than they mean. Plain spoken language, no narrator, no on-screen text.\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 3950
+      },
+      "data": {
+        "label": "Episode 3 Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 1800,
+            "temperature": 0.7
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-1-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 3600
+      },
+      "data": {
+        "label": "Episode 3 Shot 1 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 1 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-1-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 3600
+      },
+      "data": {
+        "label": "Episode 3 Shot 1 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-1-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 3600
+      },
+      "data": {
+        "label": "Episode 3 Shot 1 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-1-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 3600
+      },
+      "data": {
+        "label": "Episode 3 Shot 1 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-1-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 3600
+      },
+      "data": {
+        "label": "Episode 3 Shot 1 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-1-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 3600
+      },
+      "data": {
+        "label": "Episode 3 Shot 1 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-2-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 3950
+      },
+      "data": {
+        "label": "Episode 3 Shot 2 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 2 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-2-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 3950
+      },
+      "data": {
+        "label": "Episode 3 Shot 2 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-2-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 3950
+      },
+      "data": {
+        "label": "Episode 3 Shot 2 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-2-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 3950
+      },
+      "data": {
+        "label": "Episode 3 Shot 2 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-2-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 3950
+      },
+      "data": {
+        "label": "Episode 3 Shot 2 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-2-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 3950
+      },
+      "data": {
+        "label": "Episode 3 Shot 2 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-3-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 4300
+      },
+      "data": {
+        "label": "Episode 3 Shot 3 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 3 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-3-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 4300
+      },
+      "data": {
+        "label": "Episode 3 Shot 3 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-3-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 4300
+      },
+      "data": {
+        "label": "Episode 3 Shot 3 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-3-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 4300
+      },
+      "data": {
+        "label": "Episode 3 Shot 3 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-3-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 4300
+      },
+      "data": {
+        "label": "Episode 3 Shot 3 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-shot-3-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 4300
+      },
+      "data": {
+        "label": "Episode 3 Shot 3 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-stitch",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5440,
+        "y": 3950
+      },
+      "data": {
+        "label": "Episode 3 Join Shots",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full",
+            "audioCodec": "aac",
+            "isEndCardEnabled": false
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5800,
+        "y": 3950
+      },
+      "data": {
+        "label": "Episode 3 Captions",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "style": "dynamic",
+            "position": "bottom",
+            "fontFamily": "MONTSERRAT_BLACK",
+            "fontSize": 60,
+            "fontColor": "#FFFFFF"
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 6160,
+        "y": 3950
+      },
+      "data": {
+        "label": "Episode 3",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "episode3"
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 5050
+      },
+      "data": {
+        "label": "Episode 4 Script Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write episode 4 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 4 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 3 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action, and let people say less than they mean. Plain spoken language, no narrator, no on-screen text.\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 5050
+      },
+      "data": {
+        "label": "Episode 4 Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 1800,
+            "temperature": 0.7
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-1-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 4700
+      },
+      "data": {
+        "label": "Episode 4 Shot 1 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 1 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-1-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 4700
+      },
+      "data": {
+        "label": "Episode 4 Shot 1 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-1-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 4700
+      },
+      "data": {
+        "label": "Episode 4 Shot 1 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-1-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 4700
+      },
+      "data": {
+        "label": "Episode 4 Shot 1 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-1-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 4700
+      },
+      "data": {
+        "label": "Episode 4 Shot 1 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-1-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 4700
+      },
+      "data": {
+        "label": "Episode 4 Shot 1 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-2-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 5050
+      },
+      "data": {
+        "label": "Episode 4 Shot 2 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 2 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-2-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 5050
+      },
+      "data": {
+        "label": "Episode 4 Shot 2 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-2-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 5050
+      },
+      "data": {
+        "label": "Episode 4 Shot 2 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-2-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 5050
+      },
+      "data": {
+        "label": "Episode 4 Shot 2 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-2-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 5050
+      },
+      "data": {
+        "label": "Episode 4 Shot 2 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-2-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 5050
+      },
+      "data": {
+        "label": "Episode 4 Shot 2 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-3-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 5400
+      },
+      "data": {
+        "label": "Episode 4 Shot 3 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 3 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-3-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 5400
+      },
+      "data": {
+        "label": "Episode 4 Shot 3 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-3-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 5400
+      },
+      "data": {
+        "label": "Episode 4 Shot 3 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-3-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 5400
+      },
+      "data": {
+        "label": "Episode 4 Shot 3 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-3-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 5400
+      },
+      "data": {
+        "label": "Episode 4 Shot 3 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-shot-3-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 5400
+      },
+      "data": {
+        "label": "Episode 4 Shot 3 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-stitch",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5440,
+        "y": 5050
+      },
+      "data": {
+        "label": "Episode 4 Join Shots",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full",
+            "audioCodec": "aac",
+            "isEndCardEnabled": false
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5800,
+        "y": 5050
+      },
+      "data": {
+        "label": "Episode 4 Captions",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "style": "dynamic",
+            "position": "bottom",
+            "fontFamily": "MONTSERRAT_BLACK",
+            "fontSize": 60,
+            "fontColor": "#FFFFFF"
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 6160,
+        "y": 5050
+      },
+      "data": {
+        "label": "Episode 4",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "episode4"
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 6150
+      },
+      "data": {
+        "label": "Episode 5 Script Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write episode 5 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 5 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 4 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action, and let people say less than they mean. Plain spoken language, no narrator, no on-screen text.\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 6150
+      },
+      "data": {
+        "label": "Episode 5 Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 1800,
+            "temperature": 0.7
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-1-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 5800
+      },
+      "data": {
+        "label": "Episode 5 Shot 1 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 1 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-1-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 5800
+      },
+      "data": {
+        "label": "Episode 5 Shot 1 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-1-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 5800
+      },
+      "data": {
+        "label": "Episode 5 Shot 1 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-1-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 5800
+      },
+      "data": {
+        "label": "Episode 5 Shot 1 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-1-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 5800
+      },
+      "data": {
+        "label": "Episode 5 Shot 1 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-1-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 5800
+      },
+      "data": {
+        "label": "Episode 5 Shot 1 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-2-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 6150
+      },
+      "data": {
+        "label": "Episode 5 Shot 2 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 2 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-2-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 6150
+      },
+      "data": {
+        "label": "Episode 5 Shot 2 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-2-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 6150
+      },
+      "data": {
+        "label": "Episode 5 Shot 2 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-2-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 6150
+      },
+      "data": {
+        "label": "Episode 5 Shot 2 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-2-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 6150
+      },
+      "data": {
+        "label": "Episode 5 Shot 2 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-2-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 6150
+      },
+      "data": {
+        "label": "Episode 5 Shot 2 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-3-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 6500
+      },
+      "data": {
+        "label": "Episode 5 Shot 3 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 3 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-3-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 6500
+      },
+      "data": {
+        "label": "Episode 5 Shot 3 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-3-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 6500
+      },
+      "data": {
+        "label": "Episode 5 Shot 3 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-3-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 6500
+      },
+      "data": {
+        "label": "Episode 5 Shot 3 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-3-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 6500
+      },
+      "data": {
+        "label": "Episode 5 Shot 3 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-shot-3-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 6500
+      },
+      "data": {
+        "label": "Episode 5 Shot 3 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-stitch",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5440,
+        "y": 6150
+      },
+      "data": {
+        "label": "Episode 5 Join Shots",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full",
+            "audioCodec": "aac",
+            "isEndCardEnabled": false
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5800,
+        "y": 6150
+      },
+      "data": {
+        "label": "Episode 5 Captions",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "style": "dynamic",
+            "position": "bottom",
+            "fontFamily": "MONTSERRAT_BLACK",
+            "fontSize": 60,
+            "fontColor": "#FFFFFF"
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 6160,
+        "y": 6150
+      },
+      "data": {
+        "label": "Episode 5",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "episode5"
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 7250
+      },
+      "data": {
+        "label": "Episode 6 Script Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write episode 6 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 6 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 5 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 resolves the season, pays off the detail planted in episode 1 and ends on a final image that feels earned.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action, and let people say less than they mean. Plain spoken language, no narrator, no on-screen text.\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 7250
+      },
+      "data": {
+        "label": "Episode 6 Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 1800,
+            "temperature": 0.7
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-1-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 6900
+      },
+      "data": {
+        "label": "Episode 6 Shot 1 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 1 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-1-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 6900
+      },
+      "data": {
+        "label": "Episode 6 Shot 1 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-1-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 6900
+      },
+      "data": {
+        "label": "Episode 6 Shot 1 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-1-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 6900
+      },
+      "data": {
+        "label": "Episode 6 Shot 1 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-1-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 6900
+      },
+      "data": {
+        "label": "Episode 6 Shot 1 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-1-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 6900
+      },
+      "data": {
+        "label": "Episode 6 Shot 1 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-2-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 7250
+      },
+      "data": {
+        "label": "Episode 6 Shot 2 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 2 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-2-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 7250
+      },
+      "data": {
+        "label": "Episode 6 Shot 2 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-2-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 7250
+      },
+      "data": {
+        "label": "Episode 6 Shot 2 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-2-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 7250
+      },
+      "data": {
+        "label": "Episode 6 Shot 2 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-2-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 7250
+      },
+      "data": {
+        "label": "Episode 6 Shot 2 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-2-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 7250
+      },
+      "data": {
+        "label": "Episode 6 Shot 2 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-3-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3280,
+        "y": 7600
+      },
+      "data": {
+        "label": "Episode 6 Shot 3 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a script of three shots. Return the paragraph of SHOT 3 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-3-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3640,
+        "y": 7600
+      },
+      "data": {
+        "label": "Episode 6 Shot 3 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 600,
+            "temperature": 0
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-3-frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4000,
+        "y": 7600
+      },
+      "data": {
+        "label": "Episode 6 Shot 3 First Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-3-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4360,
+        "y": 7600
+      },
+      "data": {
+        "label": "Episode 6 Shot 3 First Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "negativePrompt": "text, letters, captions, subtitles, speech bubbles, logo, watermark, extra fingers, distorted face, split screen, collage, reference sheet"
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-3-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4720,
+        "y": 7600
+      },
+      "data": {
+        "label": "Episode 6 Shot 3 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-shot-3-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5080,
+        "y": 7600
+      },
+      "data": {
+        "label": "Episode 6 Shot 3 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "minimax/h3-lite",
+            "aspectRatio": "9:16",
+            "width": 768,
+            "height": 1344,
+            "resolution": "768P",
+            "duration": 15
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-stitch",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5440,
+        "y": 7250
+      },
+      "data": {
+        "label": "Episode 6 Join Shots",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full",
+            "audioCodec": "aac",
+            "isEndCardEnabled": false
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5800,
+        "y": 7250
+      },
+      "data": {
+        "label": "Episode 6 Captions",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "style": "dynamic",
+            "position": "bottom",
+            "fontFamily": "MONTSERRAT_BLACK",
+            "fontSize": 60,
+            "fontColor": "#FFFFFF"
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 6160,
+        "y": 7250
+      },
+      "data": {
+        "label": "Episode 6",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "episode6"
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "input-premise-prompt-season-premise",
+      "source": "input-premise",
+      "target": "prompt-season",
+      "sourceHandle": "value",
+      "targetHandle": "premise"
+    },
+    {
+      "id": "input-genre-prompt-season-genre",
+      "source": "input-genre",
+      "target": "prompt-season",
+      "sourceHandle": "value",
+      "targetHandle": "genre"
+    },
+    {
+      "id": "input-cast-prompt-season-cast",
+      "source": "input-cast",
+      "target": "prompt-season",
+      "sourceHandle": "value",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-setting-prompt-season-setting",
+      "source": "input-setting",
+      "target": "prompt-season",
+      "sourceHandle": "value",
+      "targetHandle": "setting"
+    },
+    {
+      "id": "input-look-prompt-season-look",
+      "source": "input-look",
+      "target": "prompt-season",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "input-language-prompt-season-language",
+      "source": "input-language",
+      "target": "prompt-season",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "prompt-season-season-prompt",
+      "source": "prompt-season",
+      "target": "season",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "season-extract-cast-season",
+      "source": "season",
+      "target": "extract-cast",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "extract-cast-cast-text-prompt",
+      "source": "extract-cast",
+      "target": "cast-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "season-extract-locations-season",
+      "source": "season",
+      "target": "extract-locations",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "extract-locations-locations-text-prompt",
+      "source": "extract-locations",
+      "target": "locations-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-prompt-cast-sheet-look",
+      "source": "input-look",
+      "target": "prompt-cast-sheet",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-prompt-cast-sheet-cast",
+      "source": "cast-text",
+      "target": "prompt-cast-sheet",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "prompt-cast-sheet-cast-sheet-prompt",
+      "source": "prompt-cast-sheet",
+      "target": "cast-sheet",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-castReference-cast-sheet-image",
+      "source": "input-castReference",
+      "target": "cast-sheet",
+      "sourceHandle": "value",
+      "targetHandle": "image"
+    },
+    {
+      "id": "input-look-prompt-location-sheet-look",
+      "source": "input-look",
+      "target": "prompt-location-sheet",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "locations-text-prompt-location-sheet-locations",
+      "source": "locations-text",
+      "target": "prompt-location-sheet",
+      "sourceHandle": "text",
+      "targetHandle": "locations"
+    },
+    {
+      "id": "prompt-location-sheet-location-sheet-prompt",
+      "source": "prompt-location-sheet",
+      "target": "location-sheet",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "season-episode-1-prompt-season",
+      "source": "season",
+      "target": "episode-1-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "input-language-episode-1-prompt-language",
+      "source": "input-language",
+      "target": "episode-1-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-1-prompt-episode-1-script-prompt",
+      "source": "episode-1-prompt",
+      "target": "episode-1-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-1-script-episode-1-shot-1-extract-script",
+      "source": "episode-1-script",
+      "target": "episode-1-shot-1-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-1-shot-1-extract-episode-1-shot-1-text-prompt",
+      "source": "episode-1-shot-1-extract",
+      "target": "episode-1-shot-1-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-1-shot-1-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-1-shot-1-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-1-shot-1-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-1-shot-1-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-1-shot-1-text-episode-1-shot-1-frame-prompt-shot",
+      "source": "episode-1-shot-1-text",
+      "target": "episode-1-shot-1-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-1-shot-1-frame-prompt-episode-1-shot-1-frame-prompt",
+      "source": "episode-1-shot-1-frame-prompt",
+      "target": "episode-1-shot-1-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-1-shot-1-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-1-shot-1-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-1-shot-1-frame-references",
+      "source": "location-sheet",
+      "target": "episode-1-shot-1-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-1-shot-1-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-1-shot-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-1-shot-1-text-episode-1-shot-1-clip-prompt-shot",
+      "source": "episode-1-shot-1-text",
+      "target": "episode-1-shot-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-1-shot-1-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-1-shot-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-1-shot-1-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-1-shot-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-1-shot-1-clip-prompt-episode-1-shot-1-clip-prompt",
+      "source": "episode-1-shot-1-clip-prompt",
+      "target": "episode-1-shot-1-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-1-shot-1-frame-episode-1-shot-1-clip-image",
+      "source": "episode-1-shot-1-frame",
+      "target": "episode-1-shot-1-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-1-script-episode-1-shot-2-extract-script",
+      "source": "episode-1-script",
+      "target": "episode-1-shot-2-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-1-shot-2-extract-episode-1-shot-2-text-prompt",
+      "source": "episode-1-shot-2-extract",
+      "target": "episode-1-shot-2-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-1-shot-2-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-1-shot-2-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-1-shot-2-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-1-shot-2-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-1-shot-2-text-episode-1-shot-2-frame-prompt-shot",
+      "source": "episode-1-shot-2-text",
+      "target": "episode-1-shot-2-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-1-shot-2-frame-prompt-episode-1-shot-2-frame-prompt",
+      "source": "episode-1-shot-2-frame-prompt",
+      "target": "episode-1-shot-2-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-1-shot-2-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-1-shot-2-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-1-shot-2-frame-references",
+      "source": "location-sheet",
+      "target": "episode-1-shot-2-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-1-shot-2-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-1-shot-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-1-shot-2-text-episode-1-shot-2-clip-prompt-shot",
+      "source": "episode-1-shot-2-text",
+      "target": "episode-1-shot-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-1-shot-2-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-1-shot-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-1-shot-2-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-1-shot-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-1-shot-2-clip-prompt-episode-1-shot-2-clip-prompt",
+      "source": "episode-1-shot-2-clip-prompt",
+      "target": "episode-1-shot-2-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-1-shot-2-frame-episode-1-shot-2-clip-image",
+      "source": "episode-1-shot-2-frame",
+      "target": "episode-1-shot-2-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-1-script-episode-1-shot-3-extract-script",
+      "source": "episode-1-script",
+      "target": "episode-1-shot-3-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-1-shot-3-extract-episode-1-shot-3-text-prompt",
+      "source": "episode-1-shot-3-extract",
+      "target": "episode-1-shot-3-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-1-shot-3-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-1-shot-3-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-1-shot-3-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-1-shot-3-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-1-shot-3-text-episode-1-shot-3-frame-prompt-shot",
+      "source": "episode-1-shot-3-text",
+      "target": "episode-1-shot-3-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-1-shot-3-frame-prompt-episode-1-shot-3-frame-prompt",
+      "source": "episode-1-shot-3-frame-prompt",
+      "target": "episode-1-shot-3-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-1-shot-3-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-1-shot-3-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-1-shot-3-frame-references",
+      "source": "location-sheet",
+      "target": "episode-1-shot-3-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-1-shot-3-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-1-shot-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-1-shot-3-text-episode-1-shot-3-clip-prompt-shot",
+      "source": "episode-1-shot-3-text",
+      "target": "episode-1-shot-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-1-shot-3-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-1-shot-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-1-shot-3-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-1-shot-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-1-shot-3-clip-prompt-episode-1-shot-3-clip-prompt",
+      "source": "episode-1-shot-3-clip-prompt",
+      "target": "episode-1-shot-3-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-1-shot-3-frame-episode-1-shot-3-clip-image",
+      "source": "episode-1-shot-3-frame",
+      "target": "episode-1-shot-3-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-1-shot-1-clip-episode-1-stitch-videos",
+      "source": "episode-1-shot-1-clip",
+      "target": "episode-1-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-1-shot-2-clip-episode-1-stitch-videos",
+      "source": "episode-1-shot-2-clip",
+      "target": "episode-1-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-1-shot-3-clip-episode-1-stitch-videos",
+      "source": "episode-1-shot-3-clip",
+      "target": "episode-1-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-1-stitch-episode-1-captions-video",
+      "source": "episode-1-stitch",
+      "target": "episode-1-captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "episode-1-captions-episode-1-output-value",
+      "source": "episode-1-captions",
+      "target": "episode-1-output",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    },
+    {
+      "id": "season-episode-2-prompt-season",
+      "source": "season",
+      "target": "episode-2-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "input-language-episode-2-prompt-language",
+      "source": "input-language",
+      "target": "episode-2-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-2-prompt-episode-2-script-prompt",
+      "source": "episode-2-prompt",
+      "target": "episode-2-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-2-script-episode-2-shot-1-extract-script",
+      "source": "episode-2-script",
+      "target": "episode-2-shot-1-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-2-shot-1-extract-episode-2-shot-1-text-prompt",
+      "source": "episode-2-shot-1-extract",
+      "target": "episode-2-shot-1-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-2-shot-1-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-2-shot-1-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-2-shot-1-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-2-shot-1-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-2-shot-1-text-episode-2-shot-1-frame-prompt-shot",
+      "source": "episode-2-shot-1-text",
+      "target": "episode-2-shot-1-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-2-shot-1-frame-prompt-episode-2-shot-1-frame-prompt",
+      "source": "episode-2-shot-1-frame-prompt",
+      "target": "episode-2-shot-1-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-2-shot-1-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-2-shot-1-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-2-shot-1-frame-references",
+      "source": "location-sheet",
+      "target": "episode-2-shot-1-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-2-shot-1-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-2-shot-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-2-shot-1-text-episode-2-shot-1-clip-prompt-shot",
+      "source": "episode-2-shot-1-text",
+      "target": "episode-2-shot-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-2-shot-1-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-2-shot-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-2-shot-1-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-2-shot-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-2-shot-1-clip-prompt-episode-2-shot-1-clip-prompt",
+      "source": "episode-2-shot-1-clip-prompt",
+      "target": "episode-2-shot-1-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-2-shot-1-frame-episode-2-shot-1-clip-image",
+      "source": "episode-2-shot-1-frame",
+      "target": "episode-2-shot-1-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-2-script-episode-2-shot-2-extract-script",
+      "source": "episode-2-script",
+      "target": "episode-2-shot-2-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-2-shot-2-extract-episode-2-shot-2-text-prompt",
+      "source": "episode-2-shot-2-extract",
+      "target": "episode-2-shot-2-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-2-shot-2-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-2-shot-2-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-2-shot-2-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-2-shot-2-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-2-shot-2-text-episode-2-shot-2-frame-prompt-shot",
+      "source": "episode-2-shot-2-text",
+      "target": "episode-2-shot-2-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-2-shot-2-frame-prompt-episode-2-shot-2-frame-prompt",
+      "source": "episode-2-shot-2-frame-prompt",
+      "target": "episode-2-shot-2-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-2-shot-2-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-2-shot-2-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-2-shot-2-frame-references",
+      "source": "location-sheet",
+      "target": "episode-2-shot-2-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-2-shot-2-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-2-shot-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-2-shot-2-text-episode-2-shot-2-clip-prompt-shot",
+      "source": "episode-2-shot-2-text",
+      "target": "episode-2-shot-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-2-shot-2-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-2-shot-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-2-shot-2-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-2-shot-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-2-shot-2-clip-prompt-episode-2-shot-2-clip-prompt",
+      "source": "episode-2-shot-2-clip-prompt",
+      "target": "episode-2-shot-2-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-2-shot-2-frame-episode-2-shot-2-clip-image",
+      "source": "episode-2-shot-2-frame",
+      "target": "episode-2-shot-2-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-2-script-episode-2-shot-3-extract-script",
+      "source": "episode-2-script",
+      "target": "episode-2-shot-3-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-2-shot-3-extract-episode-2-shot-3-text-prompt",
+      "source": "episode-2-shot-3-extract",
+      "target": "episode-2-shot-3-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-2-shot-3-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-2-shot-3-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-2-shot-3-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-2-shot-3-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-2-shot-3-text-episode-2-shot-3-frame-prompt-shot",
+      "source": "episode-2-shot-3-text",
+      "target": "episode-2-shot-3-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-2-shot-3-frame-prompt-episode-2-shot-3-frame-prompt",
+      "source": "episode-2-shot-3-frame-prompt",
+      "target": "episode-2-shot-3-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-2-shot-3-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-2-shot-3-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-2-shot-3-frame-references",
+      "source": "location-sheet",
+      "target": "episode-2-shot-3-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-2-shot-3-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-2-shot-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-2-shot-3-text-episode-2-shot-3-clip-prompt-shot",
+      "source": "episode-2-shot-3-text",
+      "target": "episode-2-shot-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-2-shot-3-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-2-shot-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-2-shot-3-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-2-shot-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-2-shot-3-clip-prompt-episode-2-shot-3-clip-prompt",
+      "source": "episode-2-shot-3-clip-prompt",
+      "target": "episode-2-shot-3-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-2-shot-3-frame-episode-2-shot-3-clip-image",
+      "source": "episode-2-shot-3-frame",
+      "target": "episode-2-shot-3-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-2-shot-1-clip-episode-2-stitch-videos",
+      "source": "episode-2-shot-1-clip",
+      "target": "episode-2-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-2-shot-2-clip-episode-2-stitch-videos",
+      "source": "episode-2-shot-2-clip",
+      "target": "episode-2-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-2-shot-3-clip-episode-2-stitch-videos",
+      "source": "episode-2-shot-3-clip",
+      "target": "episode-2-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-2-stitch-episode-2-captions-video",
+      "source": "episode-2-stitch",
+      "target": "episode-2-captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "episode-2-captions-episode-2-output-value",
+      "source": "episode-2-captions",
+      "target": "episode-2-output",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    },
+    {
+      "id": "season-episode-3-prompt-season",
+      "source": "season",
+      "target": "episode-3-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "input-language-episode-3-prompt-language",
+      "source": "input-language",
+      "target": "episode-3-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-3-prompt-episode-3-script-prompt",
+      "source": "episode-3-prompt",
+      "target": "episode-3-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-3-script-episode-3-shot-1-extract-script",
+      "source": "episode-3-script",
+      "target": "episode-3-shot-1-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-3-shot-1-extract-episode-3-shot-1-text-prompt",
+      "source": "episode-3-shot-1-extract",
+      "target": "episode-3-shot-1-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-3-shot-1-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-3-shot-1-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-3-shot-1-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-3-shot-1-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-3-shot-1-text-episode-3-shot-1-frame-prompt-shot",
+      "source": "episode-3-shot-1-text",
+      "target": "episode-3-shot-1-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-3-shot-1-frame-prompt-episode-3-shot-1-frame-prompt",
+      "source": "episode-3-shot-1-frame-prompt",
+      "target": "episode-3-shot-1-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-3-shot-1-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-3-shot-1-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-3-shot-1-frame-references",
+      "source": "location-sheet",
+      "target": "episode-3-shot-1-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-3-shot-1-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-3-shot-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-3-shot-1-text-episode-3-shot-1-clip-prompt-shot",
+      "source": "episode-3-shot-1-text",
+      "target": "episode-3-shot-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-3-shot-1-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-3-shot-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-3-shot-1-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-3-shot-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-3-shot-1-clip-prompt-episode-3-shot-1-clip-prompt",
+      "source": "episode-3-shot-1-clip-prompt",
+      "target": "episode-3-shot-1-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-3-shot-1-frame-episode-3-shot-1-clip-image",
+      "source": "episode-3-shot-1-frame",
+      "target": "episode-3-shot-1-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-3-script-episode-3-shot-2-extract-script",
+      "source": "episode-3-script",
+      "target": "episode-3-shot-2-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-3-shot-2-extract-episode-3-shot-2-text-prompt",
+      "source": "episode-3-shot-2-extract",
+      "target": "episode-3-shot-2-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-3-shot-2-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-3-shot-2-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-3-shot-2-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-3-shot-2-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-3-shot-2-text-episode-3-shot-2-frame-prompt-shot",
+      "source": "episode-3-shot-2-text",
+      "target": "episode-3-shot-2-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-3-shot-2-frame-prompt-episode-3-shot-2-frame-prompt",
+      "source": "episode-3-shot-2-frame-prompt",
+      "target": "episode-3-shot-2-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-3-shot-2-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-3-shot-2-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-3-shot-2-frame-references",
+      "source": "location-sheet",
+      "target": "episode-3-shot-2-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-3-shot-2-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-3-shot-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-3-shot-2-text-episode-3-shot-2-clip-prompt-shot",
+      "source": "episode-3-shot-2-text",
+      "target": "episode-3-shot-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-3-shot-2-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-3-shot-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-3-shot-2-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-3-shot-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-3-shot-2-clip-prompt-episode-3-shot-2-clip-prompt",
+      "source": "episode-3-shot-2-clip-prompt",
+      "target": "episode-3-shot-2-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-3-shot-2-frame-episode-3-shot-2-clip-image",
+      "source": "episode-3-shot-2-frame",
+      "target": "episode-3-shot-2-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-3-script-episode-3-shot-3-extract-script",
+      "source": "episode-3-script",
+      "target": "episode-3-shot-3-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-3-shot-3-extract-episode-3-shot-3-text-prompt",
+      "source": "episode-3-shot-3-extract",
+      "target": "episode-3-shot-3-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-3-shot-3-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-3-shot-3-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-3-shot-3-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-3-shot-3-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-3-shot-3-text-episode-3-shot-3-frame-prompt-shot",
+      "source": "episode-3-shot-3-text",
+      "target": "episode-3-shot-3-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-3-shot-3-frame-prompt-episode-3-shot-3-frame-prompt",
+      "source": "episode-3-shot-3-frame-prompt",
+      "target": "episode-3-shot-3-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-3-shot-3-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-3-shot-3-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-3-shot-3-frame-references",
+      "source": "location-sheet",
+      "target": "episode-3-shot-3-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-3-shot-3-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-3-shot-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-3-shot-3-text-episode-3-shot-3-clip-prompt-shot",
+      "source": "episode-3-shot-3-text",
+      "target": "episode-3-shot-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-3-shot-3-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-3-shot-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-3-shot-3-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-3-shot-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-3-shot-3-clip-prompt-episode-3-shot-3-clip-prompt",
+      "source": "episode-3-shot-3-clip-prompt",
+      "target": "episode-3-shot-3-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-3-shot-3-frame-episode-3-shot-3-clip-image",
+      "source": "episode-3-shot-3-frame",
+      "target": "episode-3-shot-3-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-3-shot-1-clip-episode-3-stitch-videos",
+      "source": "episode-3-shot-1-clip",
+      "target": "episode-3-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-3-shot-2-clip-episode-3-stitch-videos",
+      "source": "episode-3-shot-2-clip",
+      "target": "episode-3-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-3-shot-3-clip-episode-3-stitch-videos",
+      "source": "episode-3-shot-3-clip",
+      "target": "episode-3-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-3-stitch-episode-3-captions-video",
+      "source": "episode-3-stitch",
+      "target": "episode-3-captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "episode-3-captions-episode-3-output-value",
+      "source": "episode-3-captions",
+      "target": "episode-3-output",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    },
+    {
+      "id": "season-episode-4-prompt-season",
+      "source": "season",
+      "target": "episode-4-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "input-language-episode-4-prompt-language",
+      "source": "input-language",
+      "target": "episode-4-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-4-prompt-episode-4-script-prompt",
+      "source": "episode-4-prompt",
+      "target": "episode-4-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-4-script-episode-4-shot-1-extract-script",
+      "source": "episode-4-script",
+      "target": "episode-4-shot-1-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-4-shot-1-extract-episode-4-shot-1-text-prompt",
+      "source": "episode-4-shot-1-extract",
+      "target": "episode-4-shot-1-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-4-shot-1-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-4-shot-1-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-4-shot-1-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-4-shot-1-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-4-shot-1-text-episode-4-shot-1-frame-prompt-shot",
+      "source": "episode-4-shot-1-text",
+      "target": "episode-4-shot-1-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-4-shot-1-frame-prompt-episode-4-shot-1-frame-prompt",
+      "source": "episode-4-shot-1-frame-prompt",
+      "target": "episode-4-shot-1-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-4-shot-1-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-4-shot-1-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-4-shot-1-frame-references",
+      "source": "location-sheet",
+      "target": "episode-4-shot-1-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-4-shot-1-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-4-shot-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-4-shot-1-text-episode-4-shot-1-clip-prompt-shot",
+      "source": "episode-4-shot-1-text",
+      "target": "episode-4-shot-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-4-shot-1-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-4-shot-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-4-shot-1-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-4-shot-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-4-shot-1-clip-prompt-episode-4-shot-1-clip-prompt",
+      "source": "episode-4-shot-1-clip-prompt",
+      "target": "episode-4-shot-1-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-4-shot-1-frame-episode-4-shot-1-clip-image",
+      "source": "episode-4-shot-1-frame",
+      "target": "episode-4-shot-1-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-4-script-episode-4-shot-2-extract-script",
+      "source": "episode-4-script",
+      "target": "episode-4-shot-2-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-4-shot-2-extract-episode-4-shot-2-text-prompt",
+      "source": "episode-4-shot-2-extract",
+      "target": "episode-4-shot-2-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-4-shot-2-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-4-shot-2-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-4-shot-2-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-4-shot-2-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-4-shot-2-text-episode-4-shot-2-frame-prompt-shot",
+      "source": "episode-4-shot-2-text",
+      "target": "episode-4-shot-2-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-4-shot-2-frame-prompt-episode-4-shot-2-frame-prompt",
+      "source": "episode-4-shot-2-frame-prompt",
+      "target": "episode-4-shot-2-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-4-shot-2-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-4-shot-2-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-4-shot-2-frame-references",
+      "source": "location-sheet",
+      "target": "episode-4-shot-2-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-4-shot-2-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-4-shot-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-4-shot-2-text-episode-4-shot-2-clip-prompt-shot",
+      "source": "episode-4-shot-2-text",
+      "target": "episode-4-shot-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-4-shot-2-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-4-shot-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-4-shot-2-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-4-shot-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-4-shot-2-clip-prompt-episode-4-shot-2-clip-prompt",
+      "source": "episode-4-shot-2-clip-prompt",
+      "target": "episode-4-shot-2-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-4-shot-2-frame-episode-4-shot-2-clip-image",
+      "source": "episode-4-shot-2-frame",
+      "target": "episode-4-shot-2-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-4-script-episode-4-shot-3-extract-script",
+      "source": "episode-4-script",
+      "target": "episode-4-shot-3-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-4-shot-3-extract-episode-4-shot-3-text-prompt",
+      "source": "episode-4-shot-3-extract",
+      "target": "episode-4-shot-3-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-4-shot-3-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-4-shot-3-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-4-shot-3-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-4-shot-3-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-4-shot-3-text-episode-4-shot-3-frame-prompt-shot",
+      "source": "episode-4-shot-3-text",
+      "target": "episode-4-shot-3-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-4-shot-3-frame-prompt-episode-4-shot-3-frame-prompt",
+      "source": "episode-4-shot-3-frame-prompt",
+      "target": "episode-4-shot-3-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-4-shot-3-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-4-shot-3-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-4-shot-3-frame-references",
+      "source": "location-sheet",
+      "target": "episode-4-shot-3-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-4-shot-3-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-4-shot-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-4-shot-3-text-episode-4-shot-3-clip-prompt-shot",
+      "source": "episode-4-shot-3-text",
+      "target": "episode-4-shot-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-4-shot-3-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-4-shot-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-4-shot-3-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-4-shot-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-4-shot-3-clip-prompt-episode-4-shot-3-clip-prompt",
+      "source": "episode-4-shot-3-clip-prompt",
+      "target": "episode-4-shot-3-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-4-shot-3-frame-episode-4-shot-3-clip-image",
+      "source": "episode-4-shot-3-frame",
+      "target": "episode-4-shot-3-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-4-shot-1-clip-episode-4-stitch-videos",
+      "source": "episode-4-shot-1-clip",
+      "target": "episode-4-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-4-shot-2-clip-episode-4-stitch-videos",
+      "source": "episode-4-shot-2-clip",
+      "target": "episode-4-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-4-shot-3-clip-episode-4-stitch-videos",
+      "source": "episode-4-shot-3-clip",
+      "target": "episode-4-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-4-stitch-episode-4-captions-video",
+      "source": "episode-4-stitch",
+      "target": "episode-4-captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "episode-4-captions-episode-4-output-value",
+      "source": "episode-4-captions",
+      "target": "episode-4-output",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    },
+    {
+      "id": "season-episode-5-prompt-season",
+      "source": "season",
+      "target": "episode-5-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "input-language-episode-5-prompt-language",
+      "source": "input-language",
+      "target": "episode-5-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-5-prompt-episode-5-script-prompt",
+      "source": "episode-5-prompt",
+      "target": "episode-5-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-5-script-episode-5-shot-1-extract-script",
+      "source": "episode-5-script",
+      "target": "episode-5-shot-1-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-5-shot-1-extract-episode-5-shot-1-text-prompt",
+      "source": "episode-5-shot-1-extract",
+      "target": "episode-5-shot-1-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-5-shot-1-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-5-shot-1-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-5-shot-1-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-5-shot-1-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-5-shot-1-text-episode-5-shot-1-frame-prompt-shot",
+      "source": "episode-5-shot-1-text",
+      "target": "episode-5-shot-1-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-5-shot-1-frame-prompt-episode-5-shot-1-frame-prompt",
+      "source": "episode-5-shot-1-frame-prompt",
+      "target": "episode-5-shot-1-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-5-shot-1-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-5-shot-1-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-5-shot-1-frame-references",
+      "source": "location-sheet",
+      "target": "episode-5-shot-1-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-5-shot-1-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-5-shot-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-5-shot-1-text-episode-5-shot-1-clip-prompt-shot",
+      "source": "episode-5-shot-1-text",
+      "target": "episode-5-shot-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-5-shot-1-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-5-shot-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-5-shot-1-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-5-shot-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-5-shot-1-clip-prompt-episode-5-shot-1-clip-prompt",
+      "source": "episode-5-shot-1-clip-prompt",
+      "target": "episode-5-shot-1-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-5-shot-1-frame-episode-5-shot-1-clip-image",
+      "source": "episode-5-shot-1-frame",
+      "target": "episode-5-shot-1-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-5-script-episode-5-shot-2-extract-script",
+      "source": "episode-5-script",
+      "target": "episode-5-shot-2-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-5-shot-2-extract-episode-5-shot-2-text-prompt",
+      "source": "episode-5-shot-2-extract",
+      "target": "episode-5-shot-2-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-5-shot-2-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-5-shot-2-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-5-shot-2-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-5-shot-2-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-5-shot-2-text-episode-5-shot-2-frame-prompt-shot",
+      "source": "episode-5-shot-2-text",
+      "target": "episode-5-shot-2-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-5-shot-2-frame-prompt-episode-5-shot-2-frame-prompt",
+      "source": "episode-5-shot-2-frame-prompt",
+      "target": "episode-5-shot-2-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-5-shot-2-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-5-shot-2-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-5-shot-2-frame-references",
+      "source": "location-sheet",
+      "target": "episode-5-shot-2-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-5-shot-2-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-5-shot-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-5-shot-2-text-episode-5-shot-2-clip-prompt-shot",
+      "source": "episode-5-shot-2-text",
+      "target": "episode-5-shot-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-5-shot-2-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-5-shot-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-5-shot-2-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-5-shot-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-5-shot-2-clip-prompt-episode-5-shot-2-clip-prompt",
+      "source": "episode-5-shot-2-clip-prompt",
+      "target": "episode-5-shot-2-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-5-shot-2-frame-episode-5-shot-2-clip-image",
+      "source": "episode-5-shot-2-frame",
+      "target": "episode-5-shot-2-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-5-script-episode-5-shot-3-extract-script",
+      "source": "episode-5-script",
+      "target": "episode-5-shot-3-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-5-shot-3-extract-episode-5-shot-3-text-prompt",
+      "source": "episode-5-shot-3-extract",
+      "target": "episode-5-shot-3-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-5-shot-3-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-5-shot-3-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-5-shot-3-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-5-shot-3-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-5-shot-3-text-episode-5-shot-3-frame-prompt-shot",
+      "source": "episode-5-shot-3-text",
+      "target": "episode-5-shot-3-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-5-shot-3-frame-prompt-episode-5-shot-3-frame-prompt",
+      "source": "episode-5-shot-3-frame-prompt",
+      "target": "episode-5-shot-3-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-5-shot-3-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-5-shot-3-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-5-shot-3-frame-references",
+      "source": "location-sheet",
+      "target": "episode-5-shot-3-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-5-shot-3-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-5-shot-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-5-shot-3-text-episode-5-shot-3-clip-prompt-shot",
+      "source": "episode-5-shot-3-text",
+      "target": "episode-5-shot-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-5-shot-3-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-5-shot-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-5-shot-3-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-5-shot-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-5-shot-3-clip-prompt-episode-5-shot-3-clip-prompt",
+      "source": "episode-5-shot-3-clip-prompt",
+      "target": "episode-5-shot-3-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-5-shot-3-frame-episode-5-shot-3-clip-image",
+      "source": "episode-5-shot-3-frame",
+      "target": "episode-5-shot-3-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-5-shot-1-clip-episode-5-stitch-videos",
+      "source": "episode-5-shot-1-clip",
+      "target": "episode-5-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-5-shot-2-clip-episode-5-stitch-videos",
+      "source": "episode-5-shot-2-clip",
+      "target": "episode-5-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-5-shot-3-clip-episode-5-stitch-videos",
+      "source": "episode-5-shot-3-clip",
+      "target": "episode-5-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-5-stitch-episode-5-captions-video",
+      "source": "episode-5-stitch",
+      "target": "episode-5-captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "episode-5-captions-episode-5-output-value",
+      "source": "episode-5-captions",
+      "target": "episode-5-output",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    },
+    {
+      "id": "season-episode-6-prompt-season",
+      "source": "season",
+      "target": "episode-6-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "input-language-episode-6-prompt-language",
+      "source": "input-language",
+      "target": "episode-6-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-6-prompt-episode-6-script-prompt",
+      "source": "episode-6-prompt",
+      "target": "episode-6-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-6-script-episode-6-shot-1-extract-script",
+      "source": "episode-6-script",
+      "target": "episode-6-shot-1-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-6-shot-1-extract-episode-6-shot-1-text-prompt",
+      "source": "episode-6-shot-1-extract",
+      "target": "episode-6-shot-1-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-6-shot-1-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-6-shot-1-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-6-shot-1-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-6-shot-1-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-6-shot-1-text-episode-6-shot-1-frame-prompt-shot",
+      "source": "episode-6-shot-1-text",
+      "target": "episode-6-shot-1-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-6-shot-1-frame-prompt-episode-6-shot-1-frame-prompt",
+      "source": "episode-6-shot-1-frame-prompt",
+      "target": "episode-6-shot-1-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-6-shot-1-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-6-shot-1-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-6-shot-1-frame-references",
+      "source": "location-sheet",
+      "target": "episode-6-shot-1-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-6-shot-1-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-6-shot-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-6-shot-1-text-episode-6-shot-1-clip-prompt-shot",
+      "source": "episode-6-shot-1-text",
+      "target": "episode-6-shot-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-6-shot-1-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-6-shot-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-6-shot-1-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-6-shot-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-6-shot-1-clip-prompt-episode-6-shot-1-clip-prompt",
+      "source": "episode-6-shot-1-clip-prompt",
+      "target": "episode-6-shot-1-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-6-shot-1-frame-episode-6-shot-1-clip-image",
+      "source": "episode-6-shot-1-frame",
+      "target": "episode-6-shot-1-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-6-script-episode-6-shot-2-extract-script",
+      "source": "episode-6-script",
+      "target": "episode-6-shot-2-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-6-shot-2-extract-episode-6-shot-2-text-prompt",
+      "source": "episode-6-shot-2-extract",
+      "target": "episode-6-shot-2-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-6-shot-2-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-6-shot-2-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-6-shot-2-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-6-shot-2-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-6-shot-2-text-episode-6-shot-2-frame-prompt-shot",
+      "source": "episode-6-shot-2-text",
+      "target": "episode-6-shot-2-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-6-shot-2-frame-prompt-episode-6-shot-2-frame-prompt",
+      "source": "episode-6-shot-2-frame-prompt",
+      "target": "episode-6-shot-2-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-6-shot-2-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-6-shot-2-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-6-shot-2-frame-references",
+      "source": "location-sheet",
+      "target": "episode-6-shot-2-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-6-shot-2-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-6-shot-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-6-shot-2-text-episode-6-shot-2-clip-prompt-shot",
+      "source": "episode-6-shot-2-text",
+      "target": "episode-6-shot-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-6-shot-2-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-6-shot-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-6-shot-2-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-6-shot-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-6-shot-2-clip-prompt-episode-6-shot-2-clip-prompt",
+      "source": "episode-6-shot-2-clip-prompt",
+      "target": "episode-6-shot-2-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-6-shot-2-frame-episode-6-shot-2-clip-image",
+      "source": "episode-6-shot-2-frame",
+      "target": "episode-6-shot-2-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-6-script-episode-6-shot-3-extract-script",
+      "source": "episode-6-script",
+      "target": "episode-6-shot-3-extract",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-6-shot-3-extract-episode-6-shot-3-text-prompt",
+      "source": "episode-6-shot-3-extract",
+      "target": "episode-6-shot-3-text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "input-look-episode-6-shot-3-frame-prompt-look",
+      "source": "input-look",
+      "target": "episode-6-shot-3-frame-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "cast-text-episode-6-shot-3-frame-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-6-shot-3-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "episode-6-shot-3-text-episode-6-shot-3-frame-prompt-shot",
+      "source": "episode-6-shot-3-text",
+      "target": "episode-6-shot-3-frame-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "episode-6-shot-3-frame-prompt-episode-6-shot-3-frame-prompt",
+      "source": "episode-6-shot-3-frame-prompt",
+      "target": "episode-6-shot-3-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "cast-sheet-episode-6-shot-3-frame-references",
+      "source": "cast-sheet",
+      "target": "episode-6-shot-3-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "location-sheet-episode-6-shot-3-frame-references",
+      "source": "location-sheet",
+      "target": "episode-6-shot-3-frame",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "references"
+    },
+    {
+      "id": "input-look-episode-6-shot-3-clip-prompt-look",
+      "source": "input-look",
+      "target": "episode-6-shot-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "episode-6-shot-3-text-episode-6-shot-3-clip-prompt-shot",
+      "source": "episode-6-shot-3-text",
+      "target": "episode-6-shot-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "shot"
+    },
+    {
+      "id": "cast-text-episode-6-shot-3-clip-prompt-cast",
+      "source": "cast-text",
+      "target": "episode-6-shot-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-language-episode-6-shot-3-clip-prompt-language",
+      "source": "input-language",
+      "target": "episode-6-shot-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-6-shot-3-clip-prompt-episode-6-shot-3-clip-prompt",
+      "source": "episode-6-shot-3-clip-prompt",
+      "target": "episode-6-shot-3-clip",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-6-shot-3-frame-episode-6-shot-3-clip-image",
+      "source": "episode-6-shot-3-frame",
+      "target": "episode-6-shot-3-clip",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "episode-6-shot-1-clip-episode-6-stitch-videos",
+      "source": "episode-6-shot-1-clip",
+      "target": "episode-6-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-6-shot-2-clip-episode-6-stitch-videos",
+      "source": "episode-6-shot-2-clip",
+      "target": "episode-6-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-6-shot-3-clip-episode-6-stitch-videos",
+      "source": "episode-6-shot-3-clip",
+      "target": "episode-6-stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "episode-6-stitch-episode-6-captions-video",
+      "source": "episode-6-stitch",
+      "target": "episode-6-captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "episode-6-captions-episode-6-output-value",
+      "source": "episode-6-captions",
+      "target": "episode-6-output",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    }
+  ]
+}
