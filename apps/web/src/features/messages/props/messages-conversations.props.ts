@@ -8,6 +8,7 @@ import type { SocialMessageModel } from '@genfeedai/models/social/social-message
 import type { SocialMessagesService } from '@genfeedai/services/social/messages.service';
 
 export interface UseMessagesConversationsParams {
+  readonly canWrite: boolean;
   readonly getMessagesService: () => Promise<SocialMessagesService>;
   readonly onSyncResult?: (event: SocialInboxSyncRealtimeEvent) => void;
   /** Called after the inbox's read state may have changed (thread read, realtime refresh). */
