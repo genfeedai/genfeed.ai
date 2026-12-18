@@ -367,6 +367,7 @@
   },
   "videoDetail": {
     "availableVersions": "Versions disponibles :",
+    "finishVideo": "Finaliser cette vidéo",
     "editInStudio": "Modifier dans le Studio",
     "makeClips": "Créer des clips",
     "moreVersions": "+{count} de plus",

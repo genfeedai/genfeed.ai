@@ -79,7 +79,18 @@
     "retry": "Intentar de nuevo",
     "loadFailed": "No se pudo cargar este vídeo de avatar.",
     "projectName": "Vídeo de avatar",
+    "swap": "Cambiar tomas",
+    "shots": "Recursos · {count, plural, one {# toma de la biblioteca} other {# tomas de la biblioteca}}",
+    "noShots": "Añade un vídeo o una imagen a la biblioteca",
     "styleOptions": {
+      "split": {
+        "title": "Pantalla dividida",
+        "description": "Tomas de la biblioteca encima de tu avatar"
+      },
+      "showcase": {
+        "title": "Escaparate",
+        "description": "Tomas a pantalla completa con tu avatar en una esquina"
+      },
       "original": {
         "title": "Original",
         "description": "Tu vídeo tal cual"

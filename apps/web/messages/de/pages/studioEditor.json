@@ -79,7 +79,18 @@
     "retry": "Erneut versuchen",
     "loadFailed": "Dieses Avatar-Video konnte nicht geladen werden.",
     "projectName": "Avatar-Video",
+    "swap": "Aufnahmen wechseln",
+    "shots": "B-Roll · {count, plural, one {# Aufnahme aus der Mediathek} other {# Aufnahmen aus der Mediathek}}",
+    "noShots": "Füge der Mediathek ein Video oder Bild hinzu",
     "styleOptions": {
+      "split": {
+        "title": "Geteilter Bildschirm",
+        "description": "Aufnahmen aus der Mediathek über deinem Avatar"
+      },
+      "showcase": {
+        "title": "Präsentation",
+        "description": "Vollbild mit deinem Avatar in der Ecke"
+      },
       "original": {
         "title": "Original",
         "description": "Dein Video, wie es ist"
