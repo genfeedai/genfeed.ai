@@ -130,12 +130,16 @@ export class VideoProviderPollProcessor extends WorkerHost {
   ): Promise<VideoProviderRequestState> {
     let apiKey: string | undefined;
     if (data.isByok && data.provider === 'fliq') {
-      const credential = await this.byok.lookupApiKeyWithIdentity(
+      const credential = await this.byok.lookupRetainedFliqCredential(
         data.organizationId,
-        ByokProvider.FLIQ,
       );
       apiKey = fliqPollingKey(binding, credential);
-      if (!apiKey) return { state: 'pending' };
+      // Only the submitting key can read the task, so waiting cannot recover it.
+      if (!apiKey)
+        return {
+          state: 'failed',
+          reason: 'The Fliq key that started this video is no longer available',
+        };
     } else if (data.isByok) {
       if (data.provider !== 'fal' && data.provider !== 'heygen')
         throw new Error('Unsupported BYOK video provider');

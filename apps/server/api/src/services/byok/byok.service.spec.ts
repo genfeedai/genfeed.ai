@@ -109,6 +109,32 @@ describe('ByokService subscription entitlement', () => {
     });
     expect(subscriptionGate).not.toHaveBeenCalled();
   });
+  it('reads a Fliq key for accepted videos after paid access lapses, while new work stays blocked', async () => {
+    organizationSettingsService.findOne.mockResolvedValue({
+      byokKeys: {
+        [ByokProvider.FLIQ]: {
+          apiKey: 'fliq-key',
+          isEnabled: true,
+          provider: ByokProvider.FLIQ,
+        },
+      },
+    });
+    subscriptionGate.mockResolvedValue(false);
+    const submitted = await service.lookupApiKeyWithIdentity(
+      'org-1',
+      ByokProvider.FLIQ,
+    );
+    subscriptionGate.mockResolvedValue(true);
+    await expect(
+      service.lookupRetainedFliqCredential('org-1'),
+    ).resolves.toEqual({
+      apiKey: 'decrypted:fliq-key',
+      credentialId: submitted?.credentialId,
+    });
+    await expect(
+      service.lookupApiKeyWithIdentity('org-1', ByokProvider.FLIQ),
+    ).resolves.toBeUndefined();
+  });
   it('resolves a stored key for an entitled organization', async () => {
     organizationPaidAccessService.isSubscriptionGated.mockResolvedValue(false);
 

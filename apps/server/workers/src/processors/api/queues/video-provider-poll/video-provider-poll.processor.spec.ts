@@ -4,12 +4,13 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
 import { ByokService } from '@api/services/byok/byok.service';
+import { byokCredentialId } from '@api/services/byok/byok-credential-id.util';
 import { BeatApiService } from '@api/services/integrations/beatapi/beatapi.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { FliqService } from '@api/services/integrations/fliq/fliq.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { KlingAIService } from '@api/services/integrations/klingai/services/klingai.service';
-import { IngredientStatus } from '@genfeedai/contracts';
+import { ByokProvider, IngredientStatus } from '@genfeedai/contracts';
 import {
   type PolledVideoProvider,
   VIDEO_PROVIDER_POLL_MAX_ATTEMPTS,
@@ -17,6 +18,7 @@ import {
   type VideoProviderRequestState,
 } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
 import { VideoProviderPollProcessor } from './video-provider-poll.processor';
@@ -25,11 +27,15 @@ async function harness(
   request: VideoProviderRequestState,
   provider: PolledVideoProvider = 'fal',
   readError?: Error,
+  byok: Partial<ByokService> = {
+    lookupApiKey: async () => ({ apiKey: 'org-owned-test-key' }),
+  },
 ) {
   const state = {
     status: IngredientStatus.PROCESSING,
     generationError: '',
     modelUsed: 'video-model',
+    generationProvider: null as unknown,
     held: 270,
     available: 0,
     charged: 0,
@@ -78,9 +84,7 @@ async function harness(
       },
       {
         provide: ByokService,
-        useValue: {
-          lookupApiKey: async () => ({ apiKey: 'org-owned-test-key' }),
-        },
+        useValue: byok,
       },
       ...[
         FalService,
@@ -131,6 +135,50 @@ async function harness(
     run: (overrides: Partial<VideoProviderPollJobData> = {}) =>
       processor.process({ data: { ...data, ...overrides } }),
     close: () => module.close(),
+  };
+}
+
+/** The real key service over an organization whose stored key can change. */
+async function fliqByokHarness(request: VideoProviderRequestState) {
+  const entry = (apiKey: string) => ({
+    apiKey: EncryptionUtil.encrypt(apiKey),
+    isEnabled: true,
+    provider: ByokProvider.FLIQ,
+  });
+  const submitted = entry('submitting-key');
+  const organization = {
+    byokKeys: { [ByokProvider.FLIQ]: submitted } as Record<string, unknown>,
+    paid: true,
+    readError: undefined as Error | undefined,
+  };
+  const access = async () => !organization.paid;
+  const byok = new ByokService(
+    {
+      findOne: async () => {
+        if (organization.readError) throw organization.readError;
+        return { byokKeys: organization.byokKeys };
+      },
+    } as never,
+    { isSubscriptionGated: access, isSubscriptionGatedStrict: access } as never,
+    {} as never,
+    { error: () => undefined, log: () => undefined } as never,
+    {} as never,
+    {} as never,
+  );
+  const h = await harness(request, 'fliq', undefined, byok);
+  h.state.generationProvider = {
+    provider: 'fliq',
+    credentialId: byokCredentialId('org-1', ByokProvider.FLIQ, submitted),
+  };
+  return {
+    ...h,
+    organization,
+    replaceKey: () => {
+      organization.byokKeys = { [ByokProvider.FLIQ]: entry('new-key') };
+    },
+    removeKey: () => {
+      organization.byokKeys = {};
+    },
   };
 }
 
@@ -269,6 +317,86 @@ describe('durable provider video completion', () => {
       available: 0,
       status: IngredientStatus.PROCESSING,
     });
+    await h.close();
+  });
+});
+
+describe('Fliq videos paid with an organization key', () => {
+  const completed: VideoProviderRequestState = {
+    state: 'completed',
+    videoUrl: 'https://cdn.test/fliq.mp4',
+  };
+
+  it('reads the task with the key that submitted it', async () => {
+    const h = await fliqByokHarness(completed);
+    await h.run({ isByok: true });
+    expect(h.state).toMatchObject({
+      credential: 'submitting-key',
+      status: IngredientStatus.GENERATED,
+      videoUrl: 'https://cdn.test/fliq.mp4',
+    });
+    await h.close();
+  });
+
+  it('polls again while Fliq is still rendering', async () => {
+    const h = await fliqByokHarness({ state: 'pending' });
+    await h.run({ isByok: true });
+    expect(h.state).toMatchObject({
+      credential: 'submitting-key',
+      status: IngredientStatus.PROCESSING,
+    });
+    expect(h.scheduled).toMatchObject([{ attempt: 2, isByok: true }]);
+    await h.close();
+  });
+
+  it('finishes an accepted video after paid access lapses', async () => {
+    const h = await fliqByokHarness(completed);
+    h.organization.paid = false;
+    await h.run({ isByok: true });
+    expect(h.state).toMatchObject({
+      credential: 'submitting-key',
+      status: IngredientStatus.GENERATED,
+      videoUrl: 'https://cdn.test/fliq.mp4',
+    });
+    await h.close();
+  });
+
+  it.each([
+    ['replaced', 'processing'],
+    ['removed', 'processing'],
+    ['replaced', 'timed out'],
+    ['removed', 'timed out'],
+  ])('ends the video when its key was %s while %s', async (change, phase) => {
+    const h = await fliqByokHarness(completed);
+    if (phase === 'timed out') {
+      h.state.status = IngredientStatus.FAILED;
+      h.state.generationError = INGREDIENT_PROCESSING_TIMEOUT_ERROR;
+    }
+    if (change === 'replaced') h.replaceKey();
+    else h.removeKey();
+    await h.run({ isByok: true });
+    expect(h.state).toMatchObject({
+      credential: '',
+      status: IngredientStatus.FAILED,
+      generationError:
+        'The Fliq key that started this video is no longer available',
+      held: 0,
+      charged: 0,
+    });
+    expect(h.scheduled).toEqual([]);
+    await h.close();
+  });
+
+  it('retries without failing the video when the key lookup errors', async () => {
+    const h = await fliqByokHarness(completed);
+    h.organization.readError = new Error('database unavailable');
+    await h.run({ isByok: true });
+    expect(h.state).toMatchObject({
+      credential: '',
+      status: IngredientStatus.PROCESSING,
+      held: 270,
+    });
+    expect(h.scheduled).toMatchObject([{ attempt: 2 }]);
     await h.close();
   });
 });

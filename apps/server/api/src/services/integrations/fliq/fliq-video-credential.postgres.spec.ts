@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
+import { ByokService } from '@api/services/byok/byok.service';
 import { byokCredentialId } from '@api/services/byok/byok-credential-id.util';
 import { ByokProvider } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
@@ -7,7 +8,6 @@ import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-  assertFliqKeyMutable,
   bindFliqVideoCredential,
   fliqPollingKey,
 } from './fliq-video-credential';
@@ -23,7 +23,7 @@ describe.skipIf(!connectionString)('Fliq credential ownership', () => {
     : null;
   afterAll(async () => db?.$disconnect());
 
-  it('protects pending and recoverable outputs and releases the key on completion', async () => {
+  it('binds the submitting key and lets it be replaced or removed at any time', async () => {
     if (!db) throw new Error('An isolated PostgreSQL database is required');
     const rollback = new Error('Rollback credential test');
     await expect(
@@ -49,7 +49,6 @@ describe.skipIf(!connectionString)('Fliq credential ownership', () => {
               status: 'PROCESSING',
             },
           });
-          await assertFliqKeyMutable(tx, org);
           await expect(
             bindFliqVideoCredential(tx, org, [video.id], randomUUID()),
           ).rejects.toThrow('Fliq key changed');
@@ -73,10 +72,31 @@ describe.skipIf(!connectionString)('Fliq credential ownership', () => {
             }),
           ).toBeUndefined();
           expect(fliqPollingKey(generationProvider, undefined)).toBeUndefined();
-          await assertFliqKeyMutable(tx, randomUUID());
-          await expect(assertFliqKeyMutable(tx, org)).rejects.toThrow(
-            'pending Fliq videos',
+          const byok = new ByokService(
+            { findOne: async () => null } as never,
+            { isSubscriptionGated: async () => false } as never,
+            {} as never,
+            { error: () => undefined, log: () => undefined } as never,
+            {
+              $transaction: (run: (client: typeof tx) => Promise<void>) =>
+                run(tx),
+            } as never,
+            {} as never,
           );
+          const storedKeys = async () =>
+            (
+              await tx.organizationSetting.findFirstOrThrow({
+                where: { organizationId: org },
+                select: { byokKeys: true },
+              })
+            ).byokKeys;
+          const replacement = {
+            apiKey: EncryptionUtil.encrypt(randomUUID()),
+            isEnabled: true,
+            provider: ByokProvider.FLIQ,
+          };
+          await byok.saveOAuthKey(org, ByokProvider.FLIQ, replacement);
+          expect(await storedKeys()).toEqual({ fliq: replacement });
           await tx.ingredient.update({
             where,
             data: {
@@ -84,11 +104,8 @@ describe.skipIf(!connectionString)('Fliq credential ownership', () => {
               generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
             },
           });
-          await expect(assertFliqKeyMutable(tx, org)).rejects.toThrow(
-            'pending Fliq videos',
-          );
-          await tx.ingredient.update({ where, data: { status: 'GENERATED' } });
-          await assertFliqKeyMutable(tx, org);
+          await byok.removeKey(org, ByokProvider.FLIQ);
+          expect(await storedKeys()).toEqual({});
           throw rollback;
         },
         { isolationLevel: 'Serializable' },

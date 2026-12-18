@@ -12,7 +12,6 @@ import { GoogleDirectClient } from '@api/services/integrations/direct-media/goog
 import { RunwayDirectClient } from '@api/services/integrations/direct-media/runway/runway-direct.client';
 import { XaiDirectClient } from '@api/services/integrations/direct-media/xai/xai-direct.client';
 import { validateFliqKey } from '@api/services/integrations/fliq/fliq-key-validation';
-import { assertFliqKeyMutable } from '@api/services/integrations/fliq/fliq-video-credential';
 import {
   HIGGSFIELD_API_BASE,
   HIGGSFIELD_CREDENTIAL_PROBE_PATH,
@@ -295,6 +294,26 @@ export class ByokService {
     return { apiKey: EncryptionUtil.decrypt(entry.apiKey) };
   }
 
+  /**
+   * Reads accepted Fliq videos only, so it skips the plan and enabled checks.
+   * New submissions still use the strict lookup. Read failures throw;
+   * `undefined` means the key is gone.
+   */
+  async lookupRetainedFliqCredential(
+    orgId: string,
+  ): Promise<ResolvedByokCredential | undefined> {
+    const settings = await this.organizationSettingsService.findOne({
+      organizationId: orgId,
+    });
+    if (!settings) return undefined;
+    const entry = this.getByokKeys(settings)[ByokProvider.FLIQ];
+    if (!entry?.apiKey) return undefined;
+    return {
+      credentialId: byokCredentialId(orgId, ByokProvider.FLIQ, entry),
+      apiKey: EncryptionUtil.decrypt(entry.apiKey),
+    };
+  }
+
   /** Strict lookup whose identity changes only with the encrypted credential version. */
   async lookupApiKeyWithIdentity(
     orgId: string,
@@ -449,8 +468,6 @@ export class ByokService {
 
           const byokKeys = this.getByokKeys(existing);
           const entry = byokKeys[provider] ?? ({} as IByokKeyEntry);
-          if (provider === ByokProvider.FLIQ)
-            await assertFliqKeyMutable(tx, orgId);
 
           byokKeys[provider] = {
             ...entry,
@@ -495,8 +512,6 @@ export class ByokService {
           }
 
           const byokKeys = this.getByokKeys(existing);
-          if (provider === ByokProvider.FLIQ)
-            await assertFliqKeyMutable(tx, orgId);
           delete byokKeys[provider];
 
           const hasRemainingKeys = Object.keys(byokKeys).length > 0;
@@ -716,8 +731,6 @@ export class ByokService {
         }
 
         const byokKeys = this.getByokKeys(existing);
-        if (provider === ByokProvider.FLIQ)
-          await assertFliqKeyMutable(tx, orgId);
         byokKeys[provider] = entry;
 
         await this.writeByokSettings(tx, existing, {
