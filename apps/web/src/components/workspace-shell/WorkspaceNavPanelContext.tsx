@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
-import type { WorkspaceNavPanelPortalTarget } from '@/components/workspace-shell/props/workspace-nav-panel.props';
+import type { WorkspaceNavPanelPortalTarget } from '@/props/ui/app-sidebar.props';
 
 type WorkspaceNavPanelContextValue = {
   readonly portalTargets: readonly WorkspaceNavPanelPortalTarget[];
