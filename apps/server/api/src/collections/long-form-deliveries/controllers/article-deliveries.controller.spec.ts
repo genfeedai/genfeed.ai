@@ -10,14 +10,15 @@ import type { PostGroupsService } from '@api/collections/post-groups/services/po
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { ApiKeyScope, ReleaseStatus } from '@genfeedai/contracts';
+import { testId } from '@helpers/testing/test-id.helper';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Request } from 'express';
 
-const ACTIVE_BRAND = 'cmxbrandactive00000000001';
-const OTHER_BRAND = 'cmxbrandother000000000002';
-const CREDENTIAL = 'cmxcredential000000000003';
-const ARTICLE = 'cmxarticle000000000000004';
+const ACTIVE_BRAND = testId('active-brand');
+const OTHER_BRAND = testId('other-brand');
+const CREDENTIAL = testId('credential');
+const ARTICLE = testId('article');
 
 const request = {
   get: () => 'api.genfeed.ai',
