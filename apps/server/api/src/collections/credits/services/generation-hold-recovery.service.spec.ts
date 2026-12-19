@@ -234,7 +234,10 @@ describe('media hold provider and operator recovery', () => {
         });
         return { held: 0, settled: 100 };
       },
-      runSerializable: async <T>(work: (tx: typeof prisma) => Promise<T>) => {
+      runSerializable: async <T>(
+        _operation: string,
+        work: (tx: typeof prisma) => Promise<T>,
+      ) => {
         timeline.push('transaction');
         const before = structuredClone({
           audits,

@@ -20,7 +20,10 @@ import {
   UnsettleableReservationException,
 } from '@api/exceptions/business-logic.exception';
 import { crunReservationCompletion } from '@api/helpers/utils/credits/generation-quote-group.schema';
-import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
+import type {
+  PrismaTransactionClient,
+  TransactionOperation,
+} from '@api/helpers/utils/transaction/transaction.util';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -85,7 +88,7 @@ export class CreditReservationService {
     }
 
     try {
-      return await this.runSerializable(async (tx) => {
+      return await this.runSerializable('reservation.reserve', async (tx) => {
         const existing = await tx.creditReservation.findFirst({
           where: {
             idempotencyKey: input.idempotencyKey,
@@ -180,7 +183,7 @@ export class CreditReservationService {
     const idempotencyKey = `${workloadType}:${input.workloadId}`;
 
     try {
-      return await this.runSerializable(async (tx) => {
+      return await this.runSerializable('reservation.bind', async (tx) => {
         const existing = await tx.creditReservation.findFirst({
           where: {
             idempotencyKey,
@@ -348,7 +351,9 @@ export class CreditReservationService {
   async settle(
     input: ISettleCreditReservationInput,
   ): Promise<ICreditWalletSnapshot> {
-    return this.runSerializable((tx) => this.settleInTransaction(input, tx));
+    return this.runSerializable('reservation.settle', (tx) =>
+      this.settleInTransaction(input, tx),
+    );
   }
 
   /** Caller owns the transaction; recovery is restricted by the media-hold service. */
@@ -540,7 +545,9 @@ export class CreditReservationService {
   async release(
     input: IReleaseCreditReservationInput,
   ): Promise<ICreditWalletSnapshot> {
-    return this.runSerializable((tx) => this.releaseInTransaction(input, tx));
+    return this.runSerializable('reservation.release', (tx) =>
+      this.releaseInTransaction(input, tx),
+    );
   }
 
   async releaseInTransaction(
@@ -872,7 +879,8 @@ export class CreditReservationService {
   }
 
   async runSerializable<T>(
-    operation: (tx: PrismaTransactionClient) => Promise<T>,
+    operation: TransactionOperation,
+    work: (tx: PrismaTransactionClient) => Promise<T>,
   ): Promise<T> {
     for (let attempt = 0; attempt < MAX_SERIALIZATION_ATTEMPTS; attempt += 1) {
       const willRetry = (error: unknown) =>
@@ -883,8 +891,9 @@ export class CreditReservationService {
         // A pool that cannot hand out a connection never ran the operation,
         // so retrying the start is safe (Sentry 8Q class of failure).
         return await retryTransactionStart(() =>
-          this.transactionUtil.runInTransaction(operation, {
+          this.transactionUtil.runInTransaction(work, {
             isolationLevel: 'Serializable',
+            operation,
             willRetry,
           }),
         );
