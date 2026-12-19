@@ -1,6 +1,5 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import {
   isCollectionFetchReady,
@@ -12,19 +11,18 @@ import SearchField from '@ui/content/search-field/SearchField';
 import { SkeletonTable } from '@ui/display/skeleton/skeleton';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
 import Container from '@ui/layout/container/Container';
-import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
-import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { Plus, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
-import { ScheduledConversationDialog } from '@/features/automation/components/ScheduledConversationDialog';
+import { ScheduleEditDialogs } from '@/features/automation/components/ScheduleEditDialogs';
+import type { SchedulesViewProps } from '@/features/automation/props/runs-page.props';
+import type { ScheduleEditTarget } from '@/features/automation/props/schedule-edit-dialogs.props';
 import type { ScheduledItem } from '@/features/automation/props/scheduled.props';
-import { WorkflowScheduleDialog } from '@/features/workflows/components/schedule/WorkflowScheduleDialog';
 import { useConfirmWorkflowRun } from '@/features/workflows/hooks/use-confirm-workflow-run';
 import ScheduledTable from './ScheduledTable';
 import {
@@ -41,21 +39,19 @@ function readListParam(value: string | null): string[] {
   return value ? value.split(',').filter(Boolean) : [];
 }
 
-export default function ScheduledPage() {
+/** Every schedule with its actions: the Runs page's schedules view. */
+export default function ScheduledPage({
+  controls,
+  onNewConversation,
+}: SchedulesViewProps) {
+  const translatePage = useTranslations('common.automation.runsPage');
   const translate = useTranslations('common.automation.scheduled');
   const collectionScope = useCollectionScope();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { search, setSearch } = useAdminSearchParam();
-  const [scheduleWorkflowId, setScheduleWorkflowId] = useState<string | null>(
-    null,
-  );
-
-  // 'new' opens the create dialog; an id opens that conversation for editing.
-  const [conversationDialog, setConversationDialog] = useState<
-    'new' | string | null
-  >(null);
+  const [editing, setEditing] = useState<ScheduleEditTarget | null>(null);
 
   const listParams = toBrandListParams(collectionScope);
   const {
@@ -89,9 +85,6 @@ export default function ScheduledPage() {
       setIsRefreshing(false);
     }
   }, [refresh]);
-  const editedConversation = conversations.find(
-    (conversation) => conversation.id === conversationDialog,
-  );
 
   // Filters live in the URL so a refresh or a shared link restores them.
   const typeParam = searchParams.get('type');
@@ -180,7 +173,7 @@ export default function ScheduledPage() {
   return (
     <Container
       icon={RefreshCw}
-      label={translate('title')}
+      label={translatePage('title')}
       leading={searchField}
       refresh={
         <ButtonRefresh
@@ -188,20 +181,8 @@ export default function ScheduledPage() {
           onClick={() => void handleRefresh()}
         />
       }
-      right={
-        isLoading || hasLoadError || isEmpty ? undefined : (
-          <SubbarControls
-            primaryAction={
-              <Button
-                icon={<Plus className="size-4" />}
-                label={translate('newConversation')}
-                onClick={() => setConversationDialog('new')}
-                variant={ButtonVariant.DEFAULT}
-              />
-            }
-          />
-        )
-      }
+      right={controls}
+      titleVisibility="sr-only"
     >
       {isLoading ? (
         <SkeletonTable columns={4} rows={SKELETON_ROWS} />
@@ -214,7 +195,7 @@ export default function ScheduledPage() {
         <EmptyState
           action={{
             label: translate('empty.action'),
-            onClick: () => setConversationDialog('new'),
+            onClick: onNewConversation,
           }}
           description={translate('empty.description')}
           icon={RefreshCw}
@@ -226,8 +207,12 @@ export default function ScheduledPage() {
           <ScheduledTable
             isFiltered={isFiltered}
             items={pageItems}
-            onEditConversation={setConversationDialog}
-            onEditWorkflowSchedule={setScheduleWorkflowId}
+            onEditConversation={(id) =>
+              setEditing({ id, kind: 'conversation' })
+            }
+            onEditWorkflowSchedule={(id) =>
+              setEditing({ id, kind: 'workflow' })
+            }
             onRunNow={handleRunNow}
             onToggle={onToggle}
           />
@@ -239,28 +224,13 @@ export default function ScheduledPage() {
         </div>
       )}
 
-      {conversationDialog === 'new' || editedConversation ? (
-        <ScheduledConversationDialog
-          brandId={listParams.brandId}
-          conversation={editedConversation}
-          key={conversationDialog}
-          onOpenChange={(isOpen) => {
-            if (!isOpen) setConversationDialog(null);
-          }}
-          onSaved={() => void refresh()}
-        />
-      ) : null}
-
-      {scheduleWorkflowId ? (
-        <WorkflowScheduleDialog
-          isOpen
-          onOpenChange={(isOpen) => {
-            if (!isOpen) setScheduleWorkflowId(null);
-          }}
-          onSaved={() => void refresh()}
-          workflowId={scheduleWorkflowId}
-        />
-      ) : null}
+      <ScheduleEditDialogs
+        brandId={listParams.brandId}
+        conversations={conversations}
+        editing={editing}
+        onClose={() => setEditing(null)}
+        onSaved={() => void refresh()}
+      />
     </Container>
   );
 }

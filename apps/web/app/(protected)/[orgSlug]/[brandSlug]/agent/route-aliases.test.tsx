@@ -6,7 +6,6 @@ for (const routePath of [
   'new/page.tsx',
   '[id]/page.tsx',
   'journey/page.tsx',
-  'scheduled/page.tsx',
 ]) {
   assertSourceHasExport(
     `app/(protected)/[orgSlug]/[brandSlug]/agent/${routePath}`,

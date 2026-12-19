@@ -2643,7 +2643,6 @@
         "run": "No se pudo iniciar la ejecución.",
         "update": "No se pudo actualizar el horario."
       },
-      "newConversation": "Programar una conversación",
       "conversation": {
         "titleCreate": "Programar una conversación",
         "titleEdit": "Editar conversación programada",
@@ -3181,6 +3180,42 @@
         "moreWorkflows": "Más flujos de trabajo",
         "startFromScratch": "Empezar desde cero",
         "title": "Nuevo flujo de trabajo"
+      }
+    },
+    "runsPage": {
+      "title": "Ejecuciones",
+      "views": {
+        "day": "Día",
+        "week": "Semana",
+        "month": "Mes",
+        "runs": "Historial de ejecuciones",
+        "schedules": "Horarios"
+      },
+      "new": {
+        "label": "Nuevo",
+        "workflow": "Ejecutar o programar un flujo de trabajo",
+        "conversation": "Programar una conversación",
+        "agent": "Añadir un agente"
+      },
+      "states": {
+        "cancelled": "Cancelada",
+        "completed": "Completada",
+        "failed": "Fallida",
+        "running": "En curso",
+        "upcoming": "Próxima"
+      },
+      "counts": {
+        "cancelled": "{count, plural, one {# cancelada} other {# canceladas}}",
+        "completed": "{count, plural, one {# completada} other {# completadas}}",
+        "failed": "{count, plural, one {# fallida} other {# fallidas}}",
+        "running": "{count} en curso",
+        "upcoming": "{count, plural, one {# próxima} other {# próximas}}"
+      },
+      "notices": {
+        "paused": "{count, plural, one {# horario en pausa no aparece} other {# horarios en pausa no aparecen}} en el calendario.",
+        "showPaused": "Ver los que están en pausa",
+        "truncated": "Este período tiene demasiadas ejecuciones para mostrarlas todas. Faltan las más antiguas.",
+        "schedulesFailed": "No se pudieron cargar algunos horarios, así que pueden faltar próximas ejecuciones."
       }
     }
   },

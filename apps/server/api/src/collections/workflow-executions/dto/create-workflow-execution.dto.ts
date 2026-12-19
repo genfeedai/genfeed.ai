@@ -87,6 +87,22 @@ export class WorkflowExecutionQueryDto extends BaseQueryDto {
   @IsOptional()
   readonly dayEnd?: string;
 
+  @IsDateString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Only executions created at or after this instant',
+    required: false,
+  })
+  readonly createdFrom?: string;
+
+  @IsDateString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Only executions created before this instant',
+    required: false,
+  })
+  readonly createdTo?: string;
+
   @IsEntityId()
   @IsOptional()
   @ApiProperty({ description: 'Filter by workflow ID', required: false })

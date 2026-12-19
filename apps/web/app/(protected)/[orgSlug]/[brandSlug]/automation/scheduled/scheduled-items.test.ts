@@ -126,6 +126,27 @@ describe('toAgentScheduledItem', () => {
   });
 });
 
+describe('toAgentScheduledItem next run', () => {
+  const nextRunAt = '2026-12-20T09:00:00.000Z';
+
+  it('keeps the next run of an agent the scheduler will start', () => {
+    expect(
+      toAgentScheduledItem(agent({ consecutiveFailures: 4, nextRunAt }))
+        .nextRunAt,
+    ).toBe(nextRunAt);
+  });
+
+  it.each([
+    { consecutiveFailures: 5 },
+    { requiresManualReactivation: true },
+    { isActive: false },
+  ])('promises no next run when the scheduler skips the agent: %o', (state) => {
+    expect(
+      toAgentScheduledItem(agent({ nextRunAt, ...state })).nextRunAt,
+    ).toBeNull();
+  });
+});
+
 describe('toConversationScheduledItem', () => {
   it('maps a healthy conversation to an active item on its cron with its thread', () => {
     expect(toConversationScheduledItem(conversation())).toEqual({

@@ -173,12 +173,12 @@ export function useSettingsCommandsRegistration(currentApp?: AppContext): void {
             {
               action: () =>
                 options.navigate(
-                  `/${orgSlug}/${brandSlug}${APP_ROUTES.AGENT.SCHEDULED}`,
+                  `/${orgSlug}/${brandSlug}${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`,
                 ),
               category: 'settings' as const,
-              description: 'Agent · Scheduled Jobs',
+              description: 'Automation · Runs',
               icon: Settings,
-              id: `settings-catalog:brand:${APP_ROUTES.AGENT.SCHEDULED}`,
+              id: `settings-catalog:brand:${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`,
               keywords: ['agent', 'automation', 'jobs', 'scheduled', 'brand'],
               label: 'Scheduled Jobs',
               priority: options.priority,

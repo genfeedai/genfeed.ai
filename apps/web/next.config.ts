@@ -231,6 +231,15 @@ const config = createAppNextConfig({
         `${APP_ROUTES.EDIT.ROOT}/newsletter/:id`,
         `${APP_ROUTES.NEWSLETTER.ISSUES}/:id`,
       ],
+      // Schedules are a view of the Runs page.
+      [
+        APP_ROUTES.AUTOMATION.SCHEDULED,
+        `${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`,
+      ],
+      [
+        `${APP_ROUTES.AGENT.ROOT}/scheduled`,
+        `${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`,
+      ],
     ].map(([source, destination]) => ({
       source: createBrandAppRoute(GUARDED_ORG_SLUG, ':brandSlug', source),
       destination: createBrandAppRoute(':orgSlug', ':brandSlug', destination),
