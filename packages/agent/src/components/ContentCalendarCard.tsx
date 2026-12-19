@@ -10,15 +10,13 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
-import { Button } from '@ui/primitives/button';
 import { buttonVariants } from '@ui/primitives/button.variants';
-import { Calendar, Plus } from 'lucide-react';
+import { Calendar } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 
 interface ContentCalendarCardProps {
   action: AgentUiActionOf<'content_calendar_card'>;
-  onFillGap?: (date: string) => void;
 }
 
 function formatDayLabel(dateStr: string): { dayName: string; dayNum: string } {
@@ -30,7 +28,6 @@ function formatDayLabel(dateStr: string): { dayName: string; dayNum: string } {
 
 export function ContentCalendarCard({
   action,
-  onFillGap,
 }: ContentCalendarCardProps): ReactElement {
   const translate = useTranslations('agent.contentCalendarCard');
   const { href } = useOrgUrl();
@@ -76,19 +73,7 @@ export function ContentCalendarCard({
                 <span className="text-xs font-medium text-foreground">
                   {dayNum}
                 </span>
-                {isEmpty ? (
-                  <Button
-                    variant={ButtonVariant.GHOST}
-                    size={ButtonSize.MICRO}
-                    withWrapper={false}
-                    onClick={() => onFillGap?.(day.date)}
-                    className="mt-1"
-                    tooltip="Fill Gap"
-                    ariaLabel={translate('fillGap')}
-                  >
-                    <Plus className="size-3.5" />
-                  </Button>
-                ) : (
+                {!isEmpty && (
                   <CardIcon
                     as="span"
                     className="mt-1"

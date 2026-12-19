@@ -262,15 +262,13 @@ describe('ContentCalendarCard', () => {
     } as AgentUiActionOf<'content_calendar_card'>;
   }
 
-  it('renders filled days with counts and gaps with a fill button', () => {
-    const onFillGap = vi.fn();
-    render(<ContentCalendarCard action={makeAction()} onFillGap={onFillGap} />);
+  it('shows empty days without a button that does nothing', () => {
+    render(<ContentCalendarCard action={makeAction()} />);
 
     expect(screen.getByText('Content calendar')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button'));
-    expect(onFillGap).toHaveBeenCalledWith('2026-04-07');
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('renders an empty state without calendar days', () => {
