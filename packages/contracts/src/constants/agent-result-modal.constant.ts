@@ -35,7 +35,7 @@ export function parseAgentResultTarget(
   }
   if (
     knownKind === 'analytics' &&
-    !Object.hasOwn(AGENT_RESULT_ANALYTICS_DAYS, id)
+    !Object.keys(AGENT_RESULT_ANALYTICS_DAYS).includes(id)
   ) {
     return null;
   }
