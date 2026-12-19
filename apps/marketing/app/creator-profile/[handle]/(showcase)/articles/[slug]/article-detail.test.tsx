@@ -49,6 +49,20 @@ describe('ArticleAbout', () => {
     );
   });
 
+  it('shows the vector mark for Genfeed even when its brand has a logo', () => {
+    const brand = {
+      label: 'Genfeed.ai',
+      logoUrl: 'https://cdn.genfeed.ai/logos/genfeed.jpg',
+      slug: 'genfeedai',
+    } as Article['brand'];
+
+    render(<ArticleAbout brand={brand} handle="genfeedai" />);
+
+    expect(
+      screen.getByRole('img', { name: 'Genfeed.ai logo' }).getAttribute('src'),
+    ).toContain('logo.svg');
+  });
+
   it('attributes a branded article to that brand', () => {
     const brand = {
       description: 'Independent stories about design and technology.',

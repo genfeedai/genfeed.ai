@@ -4,8 +4,8 @@ import { BrandAvatar, type BrandAvatarSize } from '@ui/primitives/brand-avatar';
 import Image from 'next/image';
 
 /**
- * Who published an article. Genfeed's own articles show the vector mark, which
- * follows the theme and is in the served HTML; every other brand shows its logo.
+ * Who published an article. Genfeed's own articles always show the vector mark,
+ * which follows the theme; every other brand shows the logo it uploaded.
  */
 export default function ArticlePublisherAvatar({
   isGenfeed,
@@ -20,20 +20,22 @@ export default function ArticlePublisherAvatar({
 }): React.ReactElement {
   const alt = `${name} logo`;
 
-  if (logoUrl || !isGenfeed) {
+  if (!isGenfeed) {
     return <BrandAvatar alt={alt} name={name} size={size} src={logoUrl} />;
   }
 
   return (
     <Avatar
       fallback={
-        <Image
-          alt={alt}
-          className="size-1/2 object-contain dark:invert"
-          height={32}
-          src={EnvironmentService.logoURL}
-          width={32}
-        />
+        <span className="flex size-full items-center justify-center bg-background">
+          <Image
+            alt={alt}
+            className="size-3/5 object-contain dark:invert"
+            height={32}
+            src={EnvironmentService.logoURL}
+            width={32}
+          />
+        </span>
       }
       isFramed
       name={name}
