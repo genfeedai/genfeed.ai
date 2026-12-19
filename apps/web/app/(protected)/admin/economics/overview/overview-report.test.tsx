@@ -86,7 +86,7 @@ describe('EconomicsOverviewReport', () => {
     expect(within(tile).getByText('2,000 / 5,000')).toBeInTheDocument();
   });
 
-  it('leaves no tile alone on the last row with three or more columns', () => {
+  it('leaves no tile alone on the last row', () => {
     render(<EconomicsOverviewReport />);
 
     const grid = screen.getByTestId('metric-card-grid')
@@ -94,7 +94,7 @@ describe('EconomicsOverviewReport', () => {
     const tileCount = within(grid).getAllByTestId('metric-card').length;
     const columnSteps = [...grid.className.matchAll(/grid-cols-(\d)/g)]
       .map((match) => Number(match[1]))
-      .filter((columns) => columns > 2);
+      .filter((columns) => columns > 1);
 
     expect(columnSteps.length).toBeGreaterThan(0);
     for (const columns of columnSteps) {
