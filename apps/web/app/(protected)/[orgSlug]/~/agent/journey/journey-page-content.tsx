@@ -1,7 +1,6 @@
 'use client';
 
 import { ButtonVariant, CardPadding, CardVariant } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   type IOnboardingJourneyMissionState,
   ONBOARDING_JOURNEY_MISSIONS,
@@ -73,16 +72,9 @@ export default function JourneyPageContent() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8">
       <Card variant={CardVariant.DEFAULT} padding={CardPadding.XL}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <h1 className="sr-only">{translate('title')}</h1>
-          <Button asChild variant={ButtonVariant.SECONDARY} withWrapper={false}>
-            <Link href={APP_ROUTES.ONBOARDING.ROOT}>
-              {translate('backToOnboarding')}
-            </Link>
-          </Button>
-        </div>
+        <h1 className="sr-only">{translate('title')}</h1>
 
-        <MetricCardGrid className="mt-6" columns={4}>
+        <MetricCardGrid columns={4}>
           <MetricCard
             appearance="inset"
             isLoading={isLoading}
@@ -129,7 +121,7 @@ export default function JourneyPageContent() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="max-w-2xl">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-semibold text-foreground">
                         {mission.label}
                       </h2>

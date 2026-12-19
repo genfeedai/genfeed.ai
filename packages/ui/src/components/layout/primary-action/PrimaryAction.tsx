@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 
 /**
  * A page's main button. In the shell's page header it sits last of the buttons
- * to the right of the page title; wherever there is no page header (phones, a page without the
+ * to the right of the page title; wherever there is no page header (a page without the
  * shell) or the controls belong to an agent output pane, it stays last in the
  * controls. `SubbarControls` wraps its
  * `primaryAction` in this, so a page does not place it by hand.

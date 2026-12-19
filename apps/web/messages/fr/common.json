@@ -1976,15 +1976,24 @@
           "ads": "Publicités",
           "analytics": "Analytique",
           "articles": "Articles",
+          "brandKit": "Kit de marque",
           "brands": "Marques",
+          "chat": "Chat de l’agent",
+          "clips": "Clips",
           "credits": "Crédits",
           "drafts": "Brouillons",
           "images": "Images",
+          "inbox": "Boîte de réception",
+          "knowledge": "Connaissances",
+          "motion": "Motion",
           "prompts": "Prompts",
           "publishing": "Publication",
           "scheduling": "Planification",
+          "settings": "Paramètres",
+          "skills": "Compétences",
           "trends": "Tendances",
-          "videos": "Vidéos"
+          "videos": "Vidéos",
+          "workflows": "Workflows"
         }
       },
       "result": {
@@ -2455,6 +2464,8 @@
       "saveFailed": "Le résultat n’a pas pu être enregistré. Vérifiez la bibliothèque.",
       "checkConnection": "Vérifiez la connexion au fournisseur et ses autorisations.",
       "checkCredits": "Vérifiez le solde de crédits de l’espace de travail.",
+      "modelUnavailable": "Le modèle n’est pas disponible. Choisissez un autre modèle dans le workflow.",
+      "providerBusy": "Le fournisseur n’a pas répondu à temps. Réessayez plus tard.",
       "workflowFailed": "Vérifiez les données d’entrée et les paramètres du workflow."
     },
     "credentials": {
@@ -2615,7 +2626,6 @@
         "workflow": "Ouvrir le workflow"
       },
       "detail": {
-        "type": "Type",
         "runs": "Exécution",
         "nextRun": "Prochaine exécution",
         "lastRun": "Dernière exécution"
@@ -2664,6 +2674,15 @@
           "cadenceRequired": "Choisissez une fréquence avant d'enregistrer.",
           "save": "Impossible d'enregistrer la conversation."
         }
+      },
+      "panel": {
+        "tab": "Détails",
+        "runsTab": "Exécutions récentes",
+        "tabs": "Sections de la planification",
+        "noRuns": "Aucune exécution pour le moment",
+        "runsFailed": "Les exécutions récentes n’ont pas pu être chargées.",
+        "conversationRuns": "Chaque exécution ouvre une conversation. La dernière est accessible depuis ce panneau.",
+        "schedule": "Planification"
       }
     },
     "agentDetail": {
@@ -2944,7 +2963,10 @@
       "empty": "Aucune exécution de workflow pour l'instant.",
       "unavailableWorkflow": "Workflow indisponible",
       "recentRuns": "Exécutions récentes",
-      "emptyFiltered": "Aucune exécution de workflow ne correspond à votre recherche.",
+      "emptyFiltered": "Aucune exécution ne correspond à votre recherche.",
+      "refreshFailed": "Les exécutions n’ont pas pu être actualisées.",
+      "loadFailed": "Les exécutions n’ont pas pu être chargées.",
+      "searchPlaceholder": "Rechercher des exécutions",
       "columnRun": "Exécution",
       "statusCancelled": "Annulée",
       "statusCompleted": "Terminée",
@@ -2992,6 +3014,7 @@
         "duplicate": "Dupliquer",
         "export": "Exporter",
         "import": "Importer",
+        "importFailed": "Impossible d’importer ce fichier. Choisissez un fichier de workflow exporté depuis Genfeed.",
         "menu": "Actions du workflow",
         "open": "Ouvrir",
         "publish": "Publier",
@@ -3015,11 +3038,7 @@
         "loadingEditor": "Chargement de l'éditeur…"
       },
       "executions": {
-        "trigger": "Déclencheur",
-        "viewDetails": "Voir les détails",
-        "accounting": {
-          "error": "Erreur"
-        }
+        "viewDetails": "Voir les détails"
       },
       "library": {
         "autopilot": "Agent",
@@ -3116,7 +3135,7 @@
         "failed": "Cette exécution a échoué",
         "stepsFinished": "{count, plural, one {# étape terminée.} other {# étapes terminées.}}",
         "stepsFinishedResumable": "{count, plural, one {# étape terminée.} other {# étapes terminées.}} La reprise continue à partir de l’étape qui a échoué.",
-        "errorDetails": "Détails de l’erreur",
+        "stepsVerifiable": "{count, plural, one {# étape terminée.} other {# étapes terminées.}} La reprise vérifie les résultats enregistrés et ne relance aucune étape.",
         "started": "Début",
         "duration": "Durée",
         "trigger": "Déclencheur",
@@ -3126,12 +3145,41 @@
         "currentStep": "Étape en cours",
         "timeLeft": "Temps restant",
         "stepDetails": "Détails",
-        "error": "Erreur",
         "output": "Résultat",
         "model": "Modèle",
         "provider": "Fournisseur",
         "retries": "{count, plural, one {# nouvelle tentative} other {# nouvelles tentatives}}",
-        "statusSkipped": "Ignorée"
+        "statusSkipped": "Ignorée",
+        "cancel": "Annuler l’exécution",
+        "cancelFailed": "Cette exécution n’a pas pu être annulée. Réessayez.",
+        "runAgain": "Relancer",
+        "runAgainFailed": "Le workflow n’a pas pu démarrer. Réessayez.",
+        "runAgainStarted": "Exécution lancée",
+        "openRun": "Ouvrir la page complète",
+        "outputs": "Résultats",
+        "outputsFailed": "Les résultats n’ont pas pu être chargés.",
+        "noOutputs": "Cette exécution n’a enregistré aucun média.",
+        "noOutputsYet": "Les médias apparaissent ici à mesure que les étapes se terminent.",
+        "summary": "Résumé",
+        "details": "Détails",
+        "panelTabs": "Sections de l’exécution"
+      },
+      "runConfirm": {
+        "title": "Exécuter maintenant ?",
+        "priced": "Exécuter {name} utilise environ {credits} crédits.",
+        "unpriced": "Exécuter {name} peut utiliser des crédits.",
+        "insufficient": "Exécuter {name} nécessite environ {credits} crédits et votre solde est inférieur.",
+        "confirm": "Exécuter"
+      },
+      "creation": {
+        "allWorkflows": "Tous les workflows",
+        "browseTemplates": "Voir tous les modèles",
+        "customDescription": "Besoin de quelque chose de sur mesure ? Partez de zéro, ou décrivez-le et l’agent le crée avec vous.",
+        "describeInChat": "Décrire dans le chat",
+        "description": "Partez d’un workflow prêt à l’emploi en un clic, ou créez le vôtre.",
+        "moreWorkflows": "Plus de workflows",
+        "startFromScratch": "Partir de zéro",
+        "title": "Nouveau workflow"
       }
     }
   },

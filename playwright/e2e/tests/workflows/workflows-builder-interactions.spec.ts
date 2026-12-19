@@ -149,23 +149,19 @@ test.describe('Workflows builder & canvas interactions', () => {
     );
     await expect(tiles.nth(2)).toBeVisible();
     const featured = tiles.first();
-    await expect(featured.locator('video')).toHaveAttribute(
-      'src',
-      'https://cdn.genfeed.ai/assets/workflow-previews/fashion-camera-loop.mp4',
-    );
-    await expect
-      .poll(() =>
-        featured.locator('video').evaluate((video) => video.readyState),
-      )
-      .toBeGreaterThan(1);
+    await expect(
+      featured.getByRole('img', { name: 'Preview of Fashion Camera Loop' }),
+    ).toHaveAttribute('src', /workflow-previews.+fashion-camera-loop\.webp/);
     await page.setViewportSize({ width: 1440, height: 940 });
-    const sameRow = () =>
+    // Pictures differ in shape, so tiles need not share a row: count columns.
+    const columnCount = () =>
       tiles.evaluateAll(
         (nodes) =>
-          nodes[0].getBoundingClientRect().top ===
-          nodes[2].getBoundingClientRect().top,
+          new Set(
+            nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
+          ).size,
       );
-    await expect.poll(sameRow).toBe(true);
+    await expect.poll(columnCount).toBeGreaterThan(1);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect
       .poll(() =>
@@ -180,16 +176,14 @@ test.describe('Workflows builder & canvas interactions', () => {
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(390);
     await page.setViewportSize({ width: 1440, height: 940 });
+    // Like every media tile, it shows its actions while hovered.
+    await featured.hover();
     await preview.click();
     const details = page.getByTestId('workflow-template-details-panel');
-    await expect(details.locator('video')).toBeVisible();
+    await expect(
+      details.getByRole('img', { name: 'Preview of Fashion Camera Loop' }),
+    ).toHaveAttribute('src', /workflow-previews.+fashion-camera-loop\.webp/);
     await expect(details.getByText('Illustrative example')).toBeVisible();
-    await details.locator('video').scrollIntoViewIfNeeded();
-    await expect
-      .poll(() =>
-        details.locator('video').evaluate((video) => video.currentTime),
-      )
-      .toBeGreaterThan(0);
     await expect(
       page.getByText('Open workflow editor', { exact: true }),
     ).toHaveCount(0);
@@ -228,10 +222,11 @@ test.describe('Workflows builder & canvas interactions', () => {
     await expect(
       tiles.first().getByRole('link').getByRole('img'),
     ).toBeVisible();
-    await expect(tiles.nth(2).getByRole('img')).toHaveAttribute(
-      'src',
-      /editorial.webp/,
-    );
+    for (const [id, name] of examples) {
+      await expect(
+        tiles.filter({ hasText: name }).getByRole('img').first(),
+      ).toHaveAttribute('src', new RegExp(`${id}\\.webp`));
+    }
     await page.setViewportSize({ width: 390, height: 844 });
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
@@ -311,13 +306,23 @@ test.describe('Workflows builder & canvas interactions', () => {
     });
 
     await expect(
-      authenticatedPage.locator('a[href*="/automation/workflows/new"]').first(),
-    ).toBeVisible();
-    await expect(
       authenticatedPage
         .locator('a[href*="/automation/workflows/templates"]')
         .first(),
     ).toBeVisible();
+
+    await authenticatedPage
+      .getByRole('button', { name: 'New Workflow' })
+      .first()
+      .click();
+    const addWorkflow = authenticatedPage.getByRole('dialog', {
+      name: 'New workflow',
+    });
+    await expect(
+      addWorkflow.getByRole('link', { name: 'Browse all templates' }),
+    ).toBeVisible();
+    await addWorkflow.getByRole('link', { name: 'Start from scratch' }).click();
+    await expect(authenticatedPage).toHaveURL(/\/automation\/workflows\/new/);
 
     await expect(authenticatedPage.locator('body')).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);

@@ -169,7 +169,10 @@ export function useScheduledItems({
           const service = await getAgentService();
           await service.runNow(item.id);
         }
-        await queryClient.invalidateQueries({ queryKey: SCHEDULED_QUERY_KEY });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: SCHEDULED_QUERY_KEY }),
+          queryClient.invalidateQueries({ queryKey: ['workflow-executions'] }),
+        ]);
       } catch (cause) {
         logger.error('Failed to run schedule', { cause, id: item.id });
         NotificationsService.getInstance().error(translate('errors.run'));

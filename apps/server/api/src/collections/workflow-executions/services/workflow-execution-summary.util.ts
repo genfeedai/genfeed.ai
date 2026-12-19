@@ -1,3 +1,4 @@
+import { readTotalWorkflowExecutionCharges } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
 import { buildCustomerExecutionWhere } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -7,16 +8,19 @@ import { type Prisma, WorkflowExecutionStatus } from '@genfeedai/prisma';
 export async function readWorkflowExecutionSummary(
   prisma: PrismaService,
   organizationId: string,
-  where: Prisma.WorkflowExecutionWhereInput,
+  /** The same runs, as a Prisma filter and as a SQL predicate. */
+  {
+    sql,
+    where,
+  }: { sql: Prisma.Sql; where: Prisma.WorkflowExecutionWhereInput },
   dayStart: Date,
   dayEnd: Date,
 ): Promise<WorkflowExecutionStats> {
-  const [totals, today] = await Promise.all([
+  const [totals, today, totalCredits] = await Promise.all([
     prisma.workflowExecution.groupBy({
       by: ['status'],
       where: scopedWhere(organizationId, where),
       _count: { _all: true },
-      _sum: { creditsUsed: true },
     }),
     prisma.workflowExecution.groupBy({
       by: ['status'],
@@ -26,6 +30,7 @@ export async function readWorkflowExecutionSummary(
       }),
       _count: { _all: true },
     }),
+    readTotalWorkflowExecutionCharges(prisma, organizationId, sql),
   ]);
   const stats: WorkflowExecutionStats = {
     active: 0,
@@ -34,12 +39,11 @@ export async function readWorkflowExecutionSummary(
     failed: 0,
     failedToday: 0,
     total: 0,
-    totalCredits: 0,
+    totalCredits,
   };
   for (const group of totals) {
     const count = group._count._all;
     stats.total += count;
-    stats.totalCredits += group._sum.creditsUsed ?? 0;
     if (group.status === WorkflowExecutionStatus.COMPLETED)
       stats.completed += count;
     if (group.status === WorkflowExecutionStatus.FAILED) stats.failed += count;

@@ -2,7 +2,7 @@ import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { EMPTY_PAGE_TOTALS } from '@genfeedai/contracts/constants';
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
 import '@testing-library/jest-dom/vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import RunHistoryList from './RunHistoryList';
 
@@ -33,6 +33,12 @@ vi.mock('next-intl', async () => {
   );
   return { useTranslations: translateFromCatalog };
 });
+
+vi.mock('@/features/workflows/components/run-inspector/RunInspector', () => ({
+  default: ({ label, runId }: { label: string; runId: string }) => (
+    <p>{`Panel for ${label} (${runId})`}</p>
+  ),
+}));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme/demo${path}` }),
@@ -78,7 +84,8 @@ function makeExecutions(count: number): IWorkflowExecution[] {
 const execution = {
   createdAt: '2026-09-01T10:00:00.000Z',
   durationMs: 4200,
-  error: 'Provider timed out',
+  error: 'Invalid `prisma.metadata.update()` invocation',
+  failureReason: 'DATA_SAVE_FAILED',
   failedNodeId: 'node-3',
   id: 'run-1',
   status: WorkflowExecutionStatus.FAILED,
@@ -121,7 +128,7 @@ describe('RunHistoryList', () => {
     expect(screen.queryByRole('navigation', { name: 'pagination' })).toBeNull();
   });
 
-  it('links the run name to its page and summarises the run in the sidebar', () => {
+  it('links the run name to its page and opens the run in the sidebar', () => {
     render(
       <RunHistoryList
         pageTotals={EMPTY_PAGE_TOTALS}
@@ -138,12 +145,26 @@ describe('RunHistoryList', () => {
     expect(rowSidebar?.kind).toBe('run');
     expect(rowSidebar?.getTitle(execution)).toBe('Weekly recap');
 
-    render(<>{rowSidebar?.render(execution)}</>);
-    const summary = screen.getByTestId('table-row-summary');
-    expect(summary).toHaveTextContent('node-3: Provider timed out');
-    expect(within(summary).getByRole('link')).toHaveAttribute(
-      'href',
-      '/acme/demo/automation/runs/run-1',
+    render(<div>{rowSidebar?.render(execution)}</div>);
+    expect(screen.getByText('Panel for Weekly recap (run-1)')).toBeVisible();
+  });
+
+  it('shows when the run was created, the value the column sorts by', () => {
+    vi.useFakeTimers({ now: new Date('2026-09-04T10:00:00.000Z') });
+    const late = { ...execution, completedAt: '2026-09-04T09:00:00.000Z' };
+    render(
+      <RunHistoryList
+        pageTotals={EMPTY_PAGE_TOTALS}
+        executions={[late]}
+        isLoading={false}
+      />,
     );
+    const column = tableProps.current?.columns.find(
+      ({ key }) => key === 'createdAt',
+    );
+    const started = column?.render?.(late);
+    vi.useRealTimers();
+
+    expect(started).toBe('3d ago');
   });
 });

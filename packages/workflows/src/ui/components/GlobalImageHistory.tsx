@@ -126,7 +126,7 @@ function HistorySidebar({
   return createPortal(
     <div
       ref={sidebarRef}
-      className="w-80 max-h-[420px] bg-muted shadow-dropdown flex flex-col"
+      className="pointer-events-auto w-80 max-h-[420px] bg-muted shadow-dropdown flex flex-col"
       style={sidebarStyle}
     >
       <div className="px-4 py-3 border-b border-border flex items-center justify-between shrink-0">

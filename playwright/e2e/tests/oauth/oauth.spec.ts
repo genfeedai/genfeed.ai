@@ -42,6 +42,32 @@ test.describe('OAuth Routes', () => {
     ).toBeVisible();
   });
 
+  test('oauth consent shows the workflow access a client asks for', async ({
+    authenticatedPage,
+  }) => {
+    const query = new URLSearchParams({
+      client_id: 'e2e',
+      client_name: 'Claude Code',
+      code_challenge: 'e2e',
+      code_challenge_method: 'S256',
+      redirect_uri: 'http://localhost:9999/callback',
+      resource: 'https://mcp.genfeed.ai/mcp',
+      scope: 'posts:read posts:draft workflows:read workflows:write',
+    });
+    await assertRouteRenders(
+      authenticatedPage,
+      `${APP_ROUTES.OAUTH_CONSENT}?${query.toString()}`,
+    );
+    const tiles = authenticatedPage.getByRole('listitem');
+    const workflows = tiles.filter({ hasText: 'Workflows' });
+    await expect(workflows).toBeVisible();
+    await expect(workflows).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(tiles.filter({ hasText: 'Ads' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
   test('oauth platform stays interactive', async ({ authenticatedPage }) => {
     await assertRouteRenders(authenticatedPage, `${APP_ROUTES.OAUTH}/tiktok`);
     await tryClick(authenticatedPage, 'button');

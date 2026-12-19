@@ -65,3 +65,17 @@ describe('activity charge output', () => {
     });
   });
 });
+
+describe('activity folded charges', () => {
+  it('serializes the charge activities a generation row stands for', () => {
+    const result = ActivitySerializer.serialize({
+      foldedActivityIds: ['activity-5'],
+      id: 'activity-4',
+      key: 'video-completed',
+    });
+
+    expect(result).toMatchObject({
+      data: { attributes: { foldedActivityIds: ['activity-5'] } },
+    });
+  });
+});

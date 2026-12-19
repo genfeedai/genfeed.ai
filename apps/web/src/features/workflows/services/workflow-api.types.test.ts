@@ -26,6 +26,7 @@ const PUBLIC_WORKFLOW_API_CONTRACTS = [
   'ExecuteOptions',
   'ExecutionEtaMetadata',
   'ExecutionNodeResult',
+  'ExecutionOutput',
   'ExecutionResult',
   'FeaturedWorkflow',
   'ListExecutionsParams',
@@ -35,6 +36,7 @@ const PUBLIC_WORKFLOW_API_CONTRACTS = [
   'WebhookInfo',
   'WebhookSecretResponse',
   'WorkflowActionContext',
+  'WorkflowCreditsEstimate',
   'WorkflowInputVariable',
   'WorkflowMetadata',
   'WorkflowScheduleInput',
@@ -168,6 +170,7 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
     'startedAt',
     'status',
   ],
+  ExecutionOutput: ['category', 'id'],
   ExecutionResult: [
     'accounting',
     'completedAt',
@@ -176,8 +179,11 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
     'durationMs',
     'error',
     'failedNodeId',
+    'failure',
+    'failureReason',
     'id',
     'inputValues',
+    'isResumable',
     'metadata',
     'nodeResults',
     'progress',
@@ -194,6 +200,7 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
     'limit',
     'offset',
     'status',
+    'strategyId',
     'trigger',
     'workflowId',
   ],
@@ -243,6 +250,7 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
   ],
   WebhookSecretResponse: ['webhookSecret'],
   WorkflowActionContext: ['expectedContextVersion', 'threadId'],
+  WorkflowCreditsEstimate: ['hasInsufficientCredits', 'totalCredits'],
   WorkflowInputVariable: [
     'defaultValue',
     'description',
@@ -394,6 +402,7 @@ describe('workflow API contract exports', () => {
     expectTypeOf<CompatibilityApi.ExecuteOptions>().toEqualTypeOf<WorkflowApiContract.ExecuteOptions>();
     expectTypeOf<CompatibilityApi.ExecutionEtaMetadata>().toEqualTypeOf<WorkflowApiContract.ExecutionEtaMetadata>();
     expectTypeOf<CompatibilityApi.ExecutionNodeResult>().toEqualTypeOf<WorkflowApiContract.ExecutionNodeResult>();
+    expectTypeOf<CompatibilityApi.ExecutionOutput>().toEqualTypeOf<WorkflowApiContract.ExecutionOutput>();
     expectTypeOf<CompatibilityApi.ExecutionResult>().toEqualTypeOf<WorkflowApiContract.ExecutionResult>();
     expectTypeOf<CompatibilityApi.FeaturedWorkflow>().toEqualTypeOf<WorkflowApiContract.FeaturedWorkflow>();
     expectTypeOf<CompatibilityApi.ListExecutionsParams>().toEqualTypeOf<WorkflowApiContract.ListExecutionsParams>();
@@ -403,6 +412,7 @@ describe('workflow API contract exports', () => {
     expectTypeOf<CompatibilityApi.WebhookInfo>().toEqualTypeOf<WorkflowApiContract.WebhookInfo>();
     expectTypeOf<CompatibilityApi.WebhookSecretResponse>().toEqualTypeOf<WorkflowApiContract.WebhookSecretResponse>();
     expectTypeOf<CompatibilityApi.WorkflowActionContext>().toEqualTypeOf<WorkflowApiContract.WorkflowActionContext>();
+    expectTypeOf<CompatibilityApi.WorkflowCreditsEstimate>().toEqualTypeOf<WorkflowApiContract.WorkflowCreditsEstimate>();
     expectTypeOf<CompatibilityApi.WorkflowInputVariable>().toEqualTypeOf<WorkflowApiContract.WorkflowInputVariable>();
     expectTypeOf<CompatibilityApi.WorkflowMetadata>().toEqualTypeOf<WorkflowApiContract.WorkflowMetadata>();
     expectTypeOf<CompatibilityApi.WorkflowScheduleInput>().toEqualTypeOf<WorkflowApiContract.WorkflowScheduleInput>();

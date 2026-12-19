@@ -10,6 +10,7 @@ import { IngredientsModule } from '@api/collections/ingredients/ingredients.modu
 import { UsersModule } from '@api/collections/users/users.module';
 import { AgentRunCancelController } from '@api/collections/workflow-executions/controllers/agent-run-cancel.controller';
 import { InternalWorkflowExecutionsController } from '@api/collections/workflow-executions/controllers/internal-workflow-executions.controller';
+import { WorkflowExecutionOutputsController } from '@api/collections/workflow-executions/controllers/workflow-execution-outputs.controller';
 import { WorkflowExecutionsController } from '@api/collections/workflow-executions/controllers/workflow-executions.controller';
 import { StalePendingSystemExecutionFinderService } from '@api/collections/workflow-executions/services/stale-pending-system-execution-finder.service';
 import { WorkflowExecutionCancellationIntentService } from '@api/collections/workflow-executions/services/workflow-execution-cancellation-intent.service';
@@ -24,6 +25,7 @@ import { Module } from '@nestjs/common';
 @Module({
   controllers: [
     AgentRunCancelController,
+    WorkflowExecutionOutputsController,
     WorkflowExecutionsController,
     InternalWorkflowExecutionsController,
   ],

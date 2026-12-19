@@ -21,7 +21,11 @@ import {
 import { useResetAgentOnOrganizationChange } from '@genfeedai/agent/hooks/use-reset-agent-on-organization-change';
 import { buildConversationComposerDraftScopeKey } from '@genfeedai/agent/stores/conversation-composer-draft.store';
 import { ButtonVariant } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  WORKFLOW_CANVAS_MODAL_PARAM,
+  withModalParam,
+} from '@genfeedai/contracts/constants';
 import type {
   AgentArtifactReference,
   WorkspaceShellOverlayRequest,
@@ -133,6 +137,10 @@ const loadConversationDockPanel = () =>
     (module) => module.ConversationDockPanel,
   );
 
+const LazyWorkflowCanvasModal = dynamic(
+  () => import('@/features/workflows/modal/WorkflowCanvasModal'),
+  { ssr: false },
+);
 // The dock conversation (timeline, markdown, Tiptap composer, model pickers)
 // renders only after the dock is first opened. Keeping it out of this chunk
 // keeps ~2.3 MB of JS off the path every workspace page waits on.
@@ -1026,28 +1034,39 @@ function UniversalWorkspaceShellContent({
     );
   }, [back, rawPathname, replace, searchParamsString]);
 
+  // The canvas opens over the conversation, so the thread stays mounted.
   const openWorkflowCanvas = useCallback(
-    (workflow?: WorkflowSummary) => {
-      const destinationHref = href(
-        workflow
-          ? `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${workflow.id}`
-          : APP_ROUTES.AUTOMATION.WORKFLOWS,
-      );
-      const launch = resolveWorkspaceSurfaceLaunch({
-        currentHref,
-        destinationHref,
-        threadId: effectiveThreadId ?? activeThreadId,
-      });
-      if (launch.history !== 'push' || launch.mode !== 'canvas') {
-        return;
-      }
-
+    (workflow: WorkflowSummary) => {
       pendingTransitionRef.current = 'canvas_launch';
       overlayCompletedRef.current = true;
-      push(launch.href);
+      push(
+        withModalParam(
+          removeWorkspaceShellOverlayParams(
+            rawPathname,
+            new URLSearchParams(searchParamsString),
+          ),
+          WORKFLOW_CANVAS_MODAL_PARAM,
+          workflow.id,
+        ),
+      );
     },
-    [activeThreadId, currentHref, effectiveThreadId, href, push],
+    [push, rawPathname, searchParamsString],
   );
+
+  const openWorkflowLibrary = useCallback(() => {
+    const launch = resolveWorkspaceSurfaceLaunch({
+      currentHref,
+      destinationHref: href(APP_ROUTES.AUTOMATION.WORKFLOWS),
+      threadId: effectiveThreadId ?? activeThreadId,
+    });
+    if (launch.history !== 'push' || launch.mode !== 'canvas') {
+      return;
+    }
+
+    pendingTransitionRef.current = 'canvas_launch';
+    overlayCompletedRef.current = true;
+    push(launch.href);
+  }, [activeThreadId, currentHref, effectiveThreadId, href, push]);
 
   const handleAttachWorkflow = useCallback(
     (workflow: WorkflowSummary) => {
@@ -1489,7 +1508,7 @@ function UniversalWorkspaceShellContent({
               <WorkflowPickerOverlay
                 activeBrandId={activeThread?.brandId}
                 onAttachWorkflow={handleAttachWorkflow}
-                onOpenLibrary={() => openWorkflowCanvas()}
+                onOpenLibrary={openWorkflowLibrary}
                 onOpenWorkflow={openWorkflowCanvas}
               />
             ) : undefined
@@ -1522,6 +1541,7 @@ export default function UniversalWorkspaceShell({
           >
             {children}
           </UniversalWorkspaceShellContent>
+          <LazyWorkflowCanvasModal />
         </AnalyticsWorkspaceSurfaceAdapterProvider>
       </WorkspaceSurfaceAdapterProvider>
     </AgentWorkspaceLayoutClient>

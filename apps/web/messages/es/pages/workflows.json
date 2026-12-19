@@ -174,7 +174,6 @@
     "resultAlt": "Resultado generado {index}"
   },
   "status": {
-    "activeRuns": "Ejecuciones activas",
     "creditEstimate": "{credits} créditos",
     "estimatedCost": "Coste estimado del flujo de trabajo en créditos",
     "running": "En ejecución",

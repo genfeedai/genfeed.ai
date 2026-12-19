@@ -57,7 +57,10 @@ export interface SuggestionItemProps
   role?: 'option';
 }
 
-/** One row of a `SuggestionList`; the list owns its look, callers pass content. */
+/**
+ * One row of a `SuggestionList`; the list owns its look, callers pass content.
+ * Pressing a row keeps focus in the text field, so what is typed next lands there.
+ */
 export function SuggestionItem({
   ariaLabel,
   children,
@@ -77,7 +80,10 @@ export function SuggestionItem({
           : 'text-popover-foreground hover:bg-accent/50',
       )}
       onClick={onClick}
-      onMouseDown={onMouseDown}
+      onMouseDown={(event) => {
+        event.preventDefault();
+        onMouseDown?.(event);
+      }}
       role={role}
       variant={ButtonVariant.UNSTYLED}
       withWrapper={false}

@@ -560,7 +560,7 @@ describe('Genfeed action registry', () => {
       type: 'string',
     });
     expect(inputSchema.properties?.failureMode).toEqual({
-      enum: ['fail-fast', 'collect'],
+      enum: ['fail-fast', 'collect', 'collect-unless-all-failed'],
       type: 'string',
     });
     expect(outputSchema.properties?.results?.items?.oneOf).toContainEqual({

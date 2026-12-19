@@ -156,9 +156,7 @@ test.describe('Workflow templates & executions interactions', () => {
     await expectNoErrorOverlay(authenticatedPage);
   });
 
-  test('execution rows expose View Details deep links', async ({
-    authenticatedPage,
-  }) => {
+  test('execution rows link to the run page', async ({ authenticatedPage }) => {
     await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS), {
       waitUntil: 'domcontentloaded',
     });
@@ -181,7 +179,7 @@ test.describe('Workflow templates & executions interactions', () => {
     await expect(nameLink).toHaveAttribute('href', detailsHref);
 
     // Clicking the rest of the row opens the right sidebar, which exposes the
-    // "View Details" deep link. Click the first cell's padding so the click
+    // "Open full page" link. Click the first cell's padding so the click
     // lands on the row, not on the name link.
     await authenticatedPage
       .getByRole('row')
@@ -193,9 +191,13 @@ test.describe('Workflow templates & executions interactions', () => {
       .getByRole('cell')
       .first()
       .click({ position: { x: 4, y: 4 } });
-    const detailsLink = authenticatedPage
+    await authenticatedPage
       .getByRole('complementary', { name: 'Side panel' })
-      .getByRole('link', { name: 'View Details', exact: true });
+      .getByRole('button', { name: 'More actions' })
+      .click();
+    const detailsLink = authenticatedPage.getByRole('menuitem', {
+      name: 'Open full page',
+    });
     await expect(detailsLink).toBeVisible({ timeout: 10_000 });
     await expect(detailsLink).toHaveAttribute('href', detailsHref);
 

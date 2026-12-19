@@ -9,6 +9,7 @@ export const activityAttributes = createEntityAttributes([
   'chargeOutputState',
   'preview',
   'postGroup',
+  'foldedActivityIds',
   'brandId',
   'entityModel',
   'entityId',

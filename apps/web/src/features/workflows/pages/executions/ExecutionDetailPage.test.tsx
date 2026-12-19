@@ -3,7 +3,7 @@ import {
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ExecutionDetailPage from './ExecutionDetailPage';
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   getService: vi.fn(),
   notifyError: vi.fn(),
   resumeExecution: vi.fn(),
+  listExecutionOutputs: vi.fn(),
   href: vi.fn((path: string) => `/demo/FUDNEWS${path}`),
 }));
 
@@ -28,6 +29,11 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => mocks.getService,
 }));
+
+vi.mock(
+  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
+  () => ({ useConfirmModal: () => ({ openConfirm: vi.fn() }) }),
+);
 
 vi.mock('@services/core/logger.service', () => ({
   logger: { error: vi.fn(), info: vi.fn() },
@@ -89,6 +95,8 @@ const failedRun = {
   },
   error: engineError,
   failedNodeId: 'portrait',
+  failureReason: 'DATA_SAVE_FAILED',
+  isResumable: true,
   nodeResults: [
     {
       error: engineError,
@@ -119,6 +127,7 @@ describe('ExecutionDetailPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getExecution.mockResolvedValue(completedRun);
+    mocks.listExecutionOutputs.mockResolvedValue([]);
     mocks.resumeExecution.mockResolvedValue({
       message: 'Resumed',
       runId: 'exec-1',
@@ -126,6 +135,7 @@ describe('ExecutionDetailPage', () => {
     });
     mocks.getService.mockResolvedValue({
       getExecution: mocks.getExecution,
+      listExecutionOutputs: mocks.listExecutionOutputs,
       resumeExecution: mocks.resumeExecution,
     });
   });
@@ -228,7 +238,7 @@ describe('ExecutionDetailPage', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('says where a failed run stopped and keeps the engine error behind a disclosure', async () => {
+  it('says where a failed run stopped and keeps the engine error out of sight', async () => {
     mocks.getExecution.mockResolvedValue(failedRun);
     renderRun();
 
@@ -238,12 +248,65 @@ describe('ExecutionDetailPage', () => {
     expect(alert).toHaveTextContent(
       '1 step finished. Resuming continues from the step that failed.',
     );
-    expect(alert).not.toHaveTextContent('prisma');
-
-    await userEvent.click(
-      within(alert).getByRole('button', { name: 'Error details' }),
+    expect(alert).toHaveTextContent(
+      'The result could not be saved. Check the library for missing output.',
     );
-    expect(alert).toHaveTextContent('current transaction is aborted');
+    expect(document.body).not.toHaveTextContent('prisma');
+    expect(document.body).not.toHaveTextContent('transaction is aborted');
+  });
+
+  it('offers a check-only resume when every step finished but the run failed', async () => {
+    mocks.getExecution.mockResolvedValue({
+      ...failedRun,
+      failedNodeId: null,
+      nodeResults: failedRun.nodeResults.map((step) => ({
+        ...step,
+        error: undefined,
+        status: 'COMPLETED',
+      })),
+    });
+    renderRun();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '2 steps finished. Resuming checks the saved results and does not run any step again.',
+    );
+    expect(screen.getByRole('button', { name: 'Resume run' })).toBeEnabled();
+  });
+
+  it('says so when a resume could not recover the run', async () => {
+    mocks.getExecution.mockResolvedValue(failedRun);
+    mocks.resumeExecution.mockResolvedValue({
+      message: 'Some outputs could not be verified. No steps were rerun.',
+      runId: 'exec-1',
+      status: 'FAILED',
+    });
+    renderRun();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Resume run' }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.notifyError).toHaveBeenCalledWith(
+        'This run could not be resumed. Try again.',
+      ),
+    );
+  });
+
+  it('measures the whole run, not its last continuation, and hides the estimate once credits are charged', async () => {
+    mocks.getExecution.mockResolvedValue({
+      ...failedRun,
+      completedAt: '2026-08-22T02:52:00.112Z',
+      durationMs: 112,
+      startedAt: '2026-08-22T02:52:00.000Z',
+    });
+    const { container } = renderRun();
+
+    await screen.findByText('This run stopped at Portrait');
+    expect(container).toHaveTextContent('2d 17h');
+    expect(container).not.toHaveTextContent('112ms');
+    expect(container).toHaveTextContent('Aug 19');
+    expect(container).not.toHaveTextContent('Aug 22');
+    expect(container).not.toHaveTextContent('Estimated credits');
   });
 
   it('lists readable steps in run order and leaves unknown facts out', async () => {

@@ -14,8 +14,9 @@ export interface ExecutionDetailFrameProps {
 
 export interface ExecutionFailureNoticeProps {
   completedSteps: number;
-  error?: string;
   isResumable: boolean;
+  /** What went wrong, in plain words. Never the raw engine error. */
+  message: string;
   /** Name of the step the run stopped at, when the run recorded one. */
   stepName: string | null;
 }

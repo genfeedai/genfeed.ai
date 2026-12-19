@@ -260,6 +260,16 @@ describe('Schedule', () => {
     );
   });
 
+  it('leads to the posts that wait for review', async () => {
+    const push = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({ ...useRouter(), push });
+    findScheduled.mockResolvedValue({ data: [] });
+    render(<Schedule />);
+
+    fireEvent.click(await screen.findByText('Review posts'));
+    expect(push).toHaveBeenCalledWith('/review');
+  });
+
   it('shows an error when nothing could be loaded', async () => {
     findScheduled.mockRejectedValue(new Error('Offline'));
     render(<Schedule />);
@@ -299,7 +309,7 @@ describe('ProtectedLayout', () => {
   it('gives each main screen a tab', () => {
     render(<TabsLayout />);
 
-    for (const title of ['Agent', 'Library', 'Create', 'Calendar', 'Apps']) {
+    for (const title of ['Agent', 'Library', 'Create', 'Calendar', 'Account']) {
       expect(screen.getByText(title)).toBeTruthy();
     }
   });

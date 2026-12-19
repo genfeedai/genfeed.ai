@@ -143,7 +143,11 @@ const FOR_EACH_INPUT = closedObjectSchema(
     baseInput: JSON_DOCUMENT_SCHEMA,
     childWorkflowId: NON_EMPTY_STRING_SCHEMA,
     childWorkflowVersionId: NON_EMPTY_STRING_SCHEMA,
-    failureMode: enumSchema(['fail-fast', 'collect'] as const),
+    failureMode: enumSchema([
+      'fail-fast',
+      'collect',
+      'collect-unless-all-failed',
+    ] as const),
     initialDelayMs: { minimum: 0, type: 'integer' },
     interItemDelayMs: { minimum: 0, type: 'integer' },
     itemInputKey: NON_EMPTY_STRING_SCHEMA,

@@ -514,15 +514,24 @@
           "ads": "Ads",
           "analytics": "Analytics",
           "articles": "Articles",
+          "brandKit": "Brand kit",
           "brands": "Brands",
+          "chat": "Agent chat",
+          "clips": "Clips",
           "credits": "Credits",
           "drafts": "Drafts",
           "images": "Images",
+          "inbox": "Inbox",
+          "knowledge": "Knowledge",
+          "motion": "Motion",
           "prompts": "Prompts",
           "publishing": "Publishing",
           "scheduling": "Scheduling",
+          "settings": "Settings",
+          "skills": "Skills",
           "trends": "Trends",
-          "videos": "Videos"
+          "videos": "Videos",
+          "workflows": "Workflows"
         }
       },
       "result": {
@@ -1964,6 +1973,8 @@
       "saveFailed": "The result could not be saved. Check the library for missing output.",
       "checkConnection": "Check the provider connection and its permissions.",
       "checkCredits": "Check the workspace credit balance.",
+      "modelUnavailable": "The model is not available. Pick another model in the workflow.",
+      "providerBusy": "The provider did not respond in time. Try again later.",
       "workflowFailed": "Check the workflow inputs and settings."
     },
     "credentials": {
@@ -2124,7 +2135,6 @@
         "workflow": "Open workflow"
       },
       "detail": {
-        "type": "Type",
         "runs": "Runs",
         "nextRun": "Next run",
         "lastRun": "Last run"
@@ -2173,6 +2183,15 @@
           "cadenceRequired": "Pick a cadence before saving.",
           "save": "Couldn't save the conversation."
         }
+      },
+      "panel": {
+        "tab": "Details",
+        "runsTab": "Recent runs",
+        "tabs": "Schedule sections",
+        "noRuns": "No runs yet",
+        "runsFailed": "Recent runs could not be loaded.",
+        "conversationRuns": "Each run opens a conversation. The latest one is linked from this panel.",
+        "schedule": "Schedule"
       }
     },
     "agentDetail": {
@@ -2453,7 +2472,10 @@
       "empty": "No runs yet.",
       "unavailableWorkflow": "Workflow unavailable",
       "recentRuns": "Recent runs",
-      "emptyFiltered": "No workflow executions match your search.",
+      "emptyFiltered": "No runs match your search.",
+      "refreshFailed": "Runs could not be refreshed.",
+      "loadFailed": "Runs could not be loaded.",
+      "searchPlaceholder": "Search runs",
       "columnRun": "Run",
       "statusCancelled": "Cancelled",
       "statusCompleted": "Completed",
@@ -2501,6 +2523,7 @@
         "duplicate": "Duplicate",
         "export": "Export",
         "import": "Import",
+        "importFailed": "This file could not be imported. Choose a workflow file exported from Genfeed.",
         "menu": "Workflow actions",
         "open": "Open",
         "publish": "Publish",
@@ -2524,11 +2547,7 @@
         "loadingEditor": "Loading editor…"
       },
       "executions": {
-        "trigger": "Trigger",
-        "viewDetails": "View Details",
-        "accounting": {
-          "error": "Error"
-        }
+        "viewDetails": "View Details"
       },
       "library": {
         "autopilot": "Agent",
@@ -2625,7 +2644,7 @@
         "failed": "This run failed",
         "stepsFinished": "{count, plural, one {# step finished.} other {# steps finished.}}",
         "stepsFinishedResumable": "{count, plural, one {# step finished.} other {# steps finished.}} Resuming continues from the step that failed.",
-        "errorDetails": "Error details",
+        "stepsVerifiable": "{count, plural, one {# step finished.} other {# steps finished.}} Resuming checks the saved results and does not run any step again.",
         "started": "Started",
         "duration": "Duration",
         "trigger": "Trigger",
@@ -2635,12 +2654,41 @@
         "currentStep": "Current step",
         "timeLeft": "Time left",
         "stepDetails": "Details",
-        "error": "Error",
         "output": "Output",
         "model": "Model",
         "provider": "Provider",
         "retries": "{count, plural, one {# retry} other {# retries}}",
-        "statusSkipped": "Skipped"
+        "statusSkipped": "Skipped",
+        "cancel": "Cancel run",
+        "cancelFailed": "This run could not be cancelled. Try again.",
+        "runAgain": "Run again",
+        "runAgainFailed": "The workflow could not be started. Try again.",
+        "runAgainStarted": "Run started",
+        "openRun": "Open full page",
+        "outputs": "Outputs",
+        "outputsFailed": "The outputs could not be loaded.",
+        "noOutputs": "This run saved no media.",
+        "noOutputsYet": "Media appears here as steps finish.",
+        "summary": "Summary",
+        "details": "Details",
+        "panelTabs": "Run sections"
+      },
+      "runConfirm": {
+        "title": "Run now?",
+        "priced": "Running {name} uses about {credits} credits.",
+        "unpriced": "Running {name} may use credits.",
+        "insufficient": "Running {name} needs about {credits} credits, and your balance is lower.",
+        "confirm": "Run"
+      },
+      "creation": {
+        "allWorkflows": "All workflows",
+        "browseTemplates": "Browse all templates",
+        "customDescription": "Need something custom? Start from scratch, or describe it and the agent builds it with you.",
+        "describeInChat": "Describe in chat",
+        "description": "Start from a ready-made workflow in one click, or build your own.",
+        "moreWorkflows": "More workflows",
+        "startFromScratch": "Start from scratch",
+        "title": "New workflow"
       }
     }
   },

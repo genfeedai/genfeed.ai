@@ -12,6 +12,7 @@ export const workflowExecutionAttributes = createEntityAttributes([
   'nodeResults',
   'progress',
   'failedNodeId',
+  'isResumable',
   'creditsUsed',
   'accounting',
   'startedAt',

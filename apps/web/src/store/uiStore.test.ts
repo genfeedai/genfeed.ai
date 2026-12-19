@@ -98,14 +98,6 @@ describe('useUIStore', () => {
       expect(useUIStore.getState().activeModal).toBe('templates');
     });
 
-    it('should open the cost modal', () => {
-      const { openModal } = useUIStore.getState();
-
-      openModal('cost');
-
-      expect(useUIStore.getState().activeModal).toBe('cost');
-    });
-
     it('should open the welcome modal', () => {
       const { openModal } = useUIStore.getState();
 

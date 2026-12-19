@@ -46,17 +46,29 @@ async function bulkPatchReadState(
   return last;
 }
 
-/**
- * A post row stands for every activity folded into it, so a read-state change
- * on the row reaches all of them.
- */
+/** Every activity a row stands for: a post's events, a generation's charges. */
+function rowActivityIds(activity: IActivity): string[] {
+  return (
+    activity.postGroup?.eventIds ?? [
+      activity.id,
+      ...(activity.foldedActivityIds ?? []),
+    ]
+  );
+}
+
+/** A read-state change on a row reaches every activity folded into it. */
 function expandActivityIds(
   activities: readonly IActivity[],
   ids: readonly string[],
 ): string[] {
   const byId = new Map(activities.map((activity) => [activity.id, activity]));
   return [
-    ...new Set(ids.flatMap((id) => byId.get(id)?.postGroup?.eventIds ?? [id])),
+    ...new Set(
+      ids.flatMap((id) => {
+        const activity = byId.get(id);
+        return activity ? rowActivityIds(activity) : [id];
+      }),
+    ),
   ];
 }
 
@@ -343,10 +355,11 @@ export function useActivities({
           errorMessage: 'Failed to update activity status',
           operation: async () => {
             const service = await getActivitiesService();
-            if (activity.postGroup) {
+            const rowIds = rowActivityIds(activity);
+            if (activity.postGroup || rowIds.length > 1) {
               return await bulkPatchReadState(
                 service,
-                activity.postGroup.eventIds,
+                rowIds,
                 !activity.isRead,
                 () => {
                   isWritten = true;

@@ -1,5 +1,6 @@
 import {
   ActivityKey,
+  AgentFailureReason,
   type CredentialPlatform,
   FleetReviewStatus,
   IngredientCategory,
@@ -326,10 +327,10 @@ function normalizeExecution(
       : undefined;
 
   const progressByStatus: Record<string, number> = {
-    cancelled: 0,
-    completed: 100,
-    failed: 65,
-    running: 42,
+    CANCELLED: 0,
+    COMPLETED: 100,
+    FAILED: 65,
+    RUNNING: 42,
   };
 
   return {
@@ -349,7 +350,21 @@ function normalizeExecution(
       execution.status === 'FAILED'
         ? `node-${execution.logs.length}`
         : undefined,
+    // The API classifies the raw error; pages show the reason, not the text.
+    failure:
+      execution.status === 'FAILED'
+        ? {
+            detail: null,
+            isConfigurationError: false,
+            isRetryable: true,
+            reason: AgentFailureReason.RATE_LIMITED,
+            recovery: null,
+            summary: 'The provider is rate limiting requests.',
+            title: 'Provider rate limited',
+          }
+        : undefined,
     id: execution.id,
+    isResumable: execution.status === 'FAILED',
     metadata: {
       creditsUsed: creditsForMockExecutionStatus(execution.status),
       logs: execution.logs,
@@ -388,6 +403,7 @@ function normalizeExecution(
       _id: execution.workflowId,
       label: workflowLabel || execution.workflowId,
     },
+    workflowId: execution.workflowId,
     ...overrides,
   };
 }
@@ -2691,6 +2707,21 @@ function buildWorkflowExecutionStats(
   };
 }
 
+/** A run's Library outputs. The mocked runs save none. */
+async function mockRunOutputs(page: Page): Promise<void> {
+  await routeApiPattern(
+    page,
+    '/workflow-executions/*/outputs',
+    async (route) => {
+      await route.fulfill({
+        body: JSON.stringify({ data: [] }),
+        contentType: 'application/json',
+        status: 200,
+      });
+    },
+  );
+}
+
 /**
  * Mock for workflow execution endpoints
  */
@@ -2748,7 +2779,7 @@ export async function mockWorkflowExecutions(
           logs: ['Starting workflow execution...'],
           results: {},
           startedAt: new Date().toISOString(),
-          status: 'running',
+          status: 'RUNNING',
           workflowId: 'workflow-001',
         },
         'Social Media Pipeline',
@@ -2781,7 +2812,7 @@ export async function mockWorkflowExecutions(
       logs: ['Execution completed.'],
       results: { success: true },
       startedAt: new Date(Date.now() - 60000).toISOString(),
-      status: 'completed',
+      status: 'COMPLETED',
       workflowId: 'workflow-001',
     };
     const normalized = normalizeExecution(execution, execution.workflowId);
@@ -2794,6 +2825,8 @@ export async function mockWorkflowExecutions(
       status: 200,
     });
   });
+
+  await mockRunOutputs(page);
 }
 
 /**
@@ -3026,7 +3059,7 @@ export async function mockEmptyBrands(page: Page): Promise<void> {
 export async function mockAutomationData(page: Page): Promise<void> {
   const executionFixtures = [
     {
-      completedAt: '2026-03-26T10:15:00.000Z',
+      completedAt: '2026-03-26T10:01:18.000Z',
       createdAt: '2026-03-26T10:00:00.000Z',
       creditsUsed: 6,
       durationMs: 18000,
@@ -3051,7 +3084,7 @@ export async function mockAutomationData(page: Page): Promise<void> {
       workflowId: 'workflow-1',
     },
     {
-      completedAt: '2026-03-26T08:15:00.000Z',
+      completedAt: '2026-03-26T08:01:09.000Z',
       createdAt: '2026-03-26T08:00:00.000Z',
       creditsUsed: 3,
       durationMs: 9000,
@@ -3144,6 +3177,25 @@ export async function mockAutomationData(page: Page): Promise<void> {
       status: 200,
     });
   });
+
+  await routeApiPattern(page, '/workflow-executions/*', async (route) => {
+    const { pathname } = new URL(route.request().url());
+    const execution = executionFixtures.find(({ id }) =>
+      pathname.endsWith(`/${id}`),
+    );
+    if (!execution) {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      body: JSON.stringify({
+        data: buildExecutionJsonApiResource(execution.id, execution),
+      }),
+      contentType: 'application/json',
+      status: 200,
+    });
+  });
+  await mockRunOutputs(page);
 
   await page.route('**/api.genfeed.ai/v1/bots**', async (route) => {
     if (route.request().method() === 'GET') {

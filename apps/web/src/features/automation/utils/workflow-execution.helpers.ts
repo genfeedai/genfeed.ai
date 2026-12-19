@@ -20,12 +20,49 @@ export function getExecutionStatusLabel(
   return translate(EXECUTION_STATUS_KEYS[status]);
 }
 
+/**
+ * Runs recorded before the first start was kept have a `startedAt` (and a
+ * `durationMs`) that cover only their last continuation, so an earlier step
+ * start wins.
+ */
+export function getExecutionStartedAt(
+  execution: Pick<IWorkflowExecution, 'startedAt'> & {
+    nodeResults?: { startedAt?: string | null }[];
+  },
+): string | undefined {
+  return [
+    execution.startedAt,
+    ...(execution.nodeResults ?? []).map((step) => step.startedAt),
+  ]
+    .flatMap((value) => (value ? [value] : []))
+    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+}
+
+/** From the run's first start to its end. */
+export function getExecutionDurationMs(
+  execution: Pick<
+    IWorkflowExecution,
+    'completedAt' | 'durationMs' | 'startedAt'
+  > & { nodeResults?: { startedAt?: string | null }[] },
+): number | undefined {
+  const startedAt = getExecutionStartedAt(execution);
+  if (startedAt && execution.completedAt) {
+    const elapsed = Date.parse(execution.completedAt) - Date.parse(startedAt);
+    if (elapsed > 0) return elapsed;
+  }
+  return execution.durationMs || undefined;
+}
+
 export function formatExecutionDuration(ms?: number): string {
   if (!ms) return '—';
   if (ms < 1000) return `${ms}ms`;
   const seconds = Math.floor(ms / 1000);
   if (seconds < 60) return `${seconds}s`;
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ${minutes % 60}m`;
+  return `${Math.floor(hours / 24)}d ${hours % 24}h`;
 }
 
 /** Plain function (not a hook) so it can be used from `render` callbacks;

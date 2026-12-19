@@ -9,6 +9,10 @@ import {
   writeConversationComposerDocument,
   writeDismissedSurfaceReferenceKeys,
 } from '@genfeedai/agent/stores/conversation-composer-draft.store';
+import {
+  keepSignedOutMessage,
+  readSignedOutMessage,
+} from '@genfeedai/agent/stores/signed-out-message.store';
 import { AgentGenerationMode, UploadStatus } from '@genfeedai/contracts';
 import type { AgentArtifactReference } from '@genfeedai/contracts/interfaces';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -380,6 +384,31 @@ describe('useAgentChatInput generation mode', () => {
       undefined,
       expect.objectContaining({ brandId: 'brand-1' }),
     );
+  });
+});
+
+describe('useAgentChatInput signed-out message', () => {
+  it('shows the kept message in a new conversation without sending it', async () => {
+    keepSignedOutMessage('Make a reel');
+    const onSend = vi.fn();
+    const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ConversationComposerShellProvider
+          contextLabel="Acme"
+          draftScopeKey="acme:new:0"
+          portalTarget={null}
+          shellState="canvas"
+        >
+          {children}
+        </ConversationComposerShellProvider>
+      ),
+    });
+
+    await waitFor(() => {
+      expect(result.current.editor?.getText()).toBe('Make a reel');
+    });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(readSignedOutMessage()).toBeNull();
   });
 });
 

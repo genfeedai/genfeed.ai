@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_ICON_SOURCE="${ROOT_DIR}/assets/app-icon.jpg"
+APP_ICON_SOURCE="${ROOT_DIR}/assets/app-icon.png"
 TRAY_ICON_SOURCE="${ROOT_DIR}/../web/public/logo.svg"
 ICONSET_DIR="${ROOT_DIR}/build/icon.iconset"
 OUTPUT_ICON="${ROOT_DIR}/build/icon.icns"

@@ -6,6 +6,7 @@ import type {
 } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import type { AgentGeneratedAsset } from '@genfeedai/agent/services/agent-api.types';
+import { resolveGenerationResultText } from '@genfeedai/agent/utils/generation-result-text.util';
 import { normalizeAgentAssetHref } from '@genfeedai/agent/utils/normalize-agent-app-href';
 import {
   ButtonSize,
@@ -335,7 +336,18 @@ function ContentPreview({
       : [];
   const isThreadPreview =
     action.contentFormat === 'thread' && textOutputs.length > 1;
-  const previewTitle = action.title?.trim() || 'Generated content';
+  const isStillGenerating = hasNoMedia
+    ? isProcessing
+    : assetStatus === 'processing';
+  const { description, title } = resolveGenerationResultText(
+    action,
+    hasNoMedia && isUnavailable
+      ? 'failed'
+      : isStillGenerating
+        ? 'generating'
+        : 'generated',
+  );
+  const previewTitle = title?.trim() || 'Generated content';
   // A finished picture or video carries the buttons that continue the work.
   const resultKind =
     action.assetKind === 'image' || action.assetKind === 'video'
@@ -355,8 +367,8 @@ function ContentPreview({
 
   return (
     <div className="mt-2 space-y-2">
-      {action.description ? (
-        <p className="text-sm text-muted-foreground">{action.description}</p>
+      {description ? (
+        <p className="text-sm text-muted-foreground">{description}</p>
       ) : null}
       {isThreadPreview ? (
         <AgentTextArtifactPreview

@@ -398,7 +398,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(SCENES_ROUTE);
 
-      // The page title is in the shared page header from md up.
+      // The page title is in the shared page header.
       await expect(
         authenticatedPage.getByTestId('page-header').getByRole('heading', {
           exact: true,

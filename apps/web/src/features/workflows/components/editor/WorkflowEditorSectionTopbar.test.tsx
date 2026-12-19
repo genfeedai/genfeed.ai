@@ -10,11 +10,19 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowEditorSectionTopbar } from './WorkflowEditorSectionTopbar';
 
 vi.mock('@genfeedai/contexts/ui/sidebar-navigation-context', () => ({
   useSidebarNavigation: () => ({ hasCanonicalBreadcrumb: true }),
+}));
+
+const mocks = vi.hoisted(() => ({ notifyError: vi.fn() }));
+
+vi.mock('@services/core/notifications.service', () => ({
+  NotificationsService: {
+    getInstance: () => ({ error: mocks.notifyError }),
+  },
 }));
 
 vi.mock('next-intl', async () => {
@@ -43,6 +51,10 @@ function renderTopbar(
 }
 
 describe('WorkflowEditorSectionTopbar', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('shows the name once, in one row, with Run last', () => {
     renderTopbar();
 
@@ -82,6 +94,28 @@ describe('WorkflowEditorSectionTopbar', () => {
     await user.click(screen.getByRole('menuitem', { name: /shortcuts/i }));
 
     expect(useUIStore.getState().activeModal).toBe('shortcutHelp');
+  });
+
+  it('tells the user when the imported file is not a workflow', async () => {
+    const user = userEvent.setup();
+    renderTopbar();
+    await user.click(screen.getByRole('button', { name: 'Workflow actions' }));
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(
+      function choose(this: HTMLInputElement) {
+        Object.defineProperty(this, 'files', {
+          value: [new File(['not a workflow'], 'notes.json')],
+        });
+        this.dispatchEvent(new Event('change'));
+      },
+    );
+
+    await user.click(screen.getByRole('menuitem', { name: 'Import' }));
+
+    await waitFor(() =>
+      expect(mocks.notifyError).toHaveBeenCalledWith(
+        'This file could not be imported. Choose a workflow file exported from Genfeed.',
+      ),
+    );
   });
 
   it('renames the workflow from the menu and saves it', async () => {

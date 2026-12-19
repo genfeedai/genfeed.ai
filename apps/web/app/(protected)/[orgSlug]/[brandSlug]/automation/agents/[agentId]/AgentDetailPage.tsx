@@ -51,14 +51,12 @@ import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
 import type { AgentDetailPageProps } from '@/features/automation/props/agent-strategy.props';
+import { useOpenAgentConversation } from '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
 import AgentWorkflowRunDialog from '../AgentWorkflowRunDialog';
 import { isPausedForLowCredits } from '../agent-credit-pause';
 import { getAgentTypeIcon, getAgentTypeLabel } from '../agent-type-display';
-import {
-  buildContentAgentUpdatePrompt,
-  useOpenContentAgentConversation,
-} from '../open-content-agent-conversation';
+import { buildContentAgentUpdatePrompt } from '../content-agent-prompts';
 import AgentActivitySection from './AgentActivitySection';
 import AgentDailyVideoBudgetCard from './AgentDailyVideoBudgetCard';
 import AgentDetailNeedsYou from './AgentDetailNeedsYou';
@@ -218,20 +216,20 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
     }
   }, [agentId, getService, notificationsService, refresh, refreshExecutions]);
 
-  const openContentAgentConversation = useOpenContentAgentConversation();
+  const openAgentConversation = useOpenAgentConversation();
 
   const handleOpenEdit = useCallback(() => {
     if (!strategy) {
       return;
     }
-    openContentAgentConversation(
+    openAgentConversation(
       buildContentAgentUpdatePrompt({
         brandId: strategy.brandId ?? collectionScope.brandId,
         id: strategy.id,
         label: strategy.label,
       }),
     );
-  }, [collectionScope.brandId, openContentAgentConversation, strategy]);
+  }, [collectionScope.brandId, openAgentConversation, strategy]);
 
   const [workflowDialogOpen, setWorkflowDialogOpen] = useState(false);
   const [workflowBinding, setWorkflowBinding] =

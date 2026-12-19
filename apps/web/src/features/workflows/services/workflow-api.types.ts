@@ -1,9 +1,11 @@
 import type {
+  AgentFailureReason,
   IngredientStatus,
   WorkflowExecutionStatus,
   WorkflowNodeResultStatus,
 } from '@genfeedai/contracts';
 import type {
+  IAgentFailure,
   IFeaturedWorkflowSummary,
   SystemWorkflowDuplicateMetadata,
   SystemWorkflowMetadata,
@@ -207,15 +209,30 @@ export interface ExecutionResult {
   durationMs?: number;
   creditsUsed?: number;
   failedNodeId?: string | null;
+  failure?: IAgentFailure | null;
+  failureReason?: AgentFailureReason | null;
+  isResumable?: boolean;
   error?: string;
   metadata?: ExecutionMetadata;
   createdAt: string;
   updatedAt: string;
 }
 
+/** One image, video or audio file a run made. */
+export interface ExecutionOutput {
+  category: string;
+  id: string;
+}
+
+export interface WorkflowCreditsEstimate {
+  hasInsufficientCredits: boolean;
+  totalCredits: number;
+}
+
 /** Query params for listing executions */
 export interface ListExecutionsParams {
   workflowId?: string;
+  strategyId?: string;
   brandId?: string;
   status?: WorkflowExecutionStatus;
   trigger?: string;

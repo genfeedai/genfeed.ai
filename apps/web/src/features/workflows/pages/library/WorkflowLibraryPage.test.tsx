@@ -317,8 +317,20 @@ vi.mock('@/features/workflows/utils/status-helpers', () => ({
     lifecycle === 'published' || lifecycle === 'archived',
 }));
 
+vi.mock('./AddWorkflowDialog', () => ({
+  default: ({ isOpen }: { isOpen: boolean }) =>
+    isOpen ? <div role="dialog">Add workflow</div> : null,
+}));
+
 vi.mock('./EmptyWorkflowState', () => ({
-  default: () => <div>Empty workflows</div>,
+  default: ({ onCreate }: { onCreate: () => void }) => (
+    <div>
+      Empty workflows
+      <button type="button" onClick={onCreate}>
+        Create Workflow
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('./useWorkflowLibraryPage', () => ({
@@ -373,30 +385,32 @@ describe('WorkflowLibraryPage card semantics', () => {
     ];
   });
 
-  it('shows the source template poster until a saved workflow has a thumbnail of its own', () => {
+  it('shows the source template picture until a saved workflow has a thumbnail of its own', () => {
     const workflow = mocks.workflows[0];
     workflow.metadata = { sourceTemplateId: 'fashion-camera-loop' };
     const view = render(<WorkflowLibraryPage />);
-    const poster = () =>
-      screen.getByRole('img', { name: 'Scheduled workflow thumbnail' });
-    expect(poster()).toHaveAttribute(
+    expect(
+      screen.getByRole('img', { name: 'Preview of Scheduled workflow' }),
+    ).toHaveAttribute(
       'src',
       expect.stringContaining('fashion-camera-loop.webp'),
     );
     workflow.thumbnail = 'https://cdn.example.com/chosen.webp';
     view.rerender(<WorkflowLibraryPage />);
-    expect(poster()).toHaveAttribute(
-      'src',
-      expect.stringContaining('chosen.webp'),
-    );
+    expect(
+      screen.getByRole('img', { name: 'Scheduled workflow thumbnail' }),
+    ).toHaveAttribute('src', expect.stringContaining('chosen.webp'));
   });
 
-  it('recognizes an older camera draft without source metadata', () => {
-    mocks.workflows[0].label = 'One Shot Director';
+  it('recognizes an older template draft without source metadata', () => {
+    mocks.workflows[0].label = 'Camera Motion Test';
     render(<WorkflowLibraryPage />);
     expect(
-      screen.getByRole('img', { name: 'Preview of One Shot Director' }),
-    ).toHaveAttribute('src', expect.stringContaining('lighting-atlas.png'));
+      screen.getByRole('img', { name: 'Preview of Camera Motion Test' }),
+    ).toHaveAttribute(
+      'src',
+      expect.stringContaining('camera-motion-test.webp'),
+    );
   });
 
   it('keeps one toolbar with search on the left and new workflow after it', () => {
@@ -405,7 +419,7 @@ describe('WorkflowLibraryPage card semantics', () => {
     expect(screen.getAllByTestId('section-topbar')).toHaveLength(1);
     const toolbar = screen.getByTestId('section-topbar');
     const search = screen.getByPlaceholderText('Search workflows');
-    const newWorkflow = screen.getAllByRole('link', {
+    const newWorkflow = screen.getAllByRole('button', {
       name: 'New Workflow',
     })[0];
 
@@ -649,10 +663,12 @@ describe('WorkflowLibraryPage card semantics', () => {
 
     const topbar = screen.getByTestId('section-topbar');
     const search = screen.getByPlaceholderText('Search workflows');
-    const createLinks = screen.getAllByRole('link', { name: 'New Workflow' });
+    const createButtons = screen.getAllByRole('button', {
+      name: 'New Workflow',
+    });
 
     expect(topbar).toContainElement(search);
-    expect(createLinks.some((link) => topbar.contains(link))).toBe(true);
+    expect(createButtons.some((button) => topbar.contains(button))).toBe(true);
     expect(topbar).toContainElement(
       screen.getByRole('link', { name: 'Templates' }),
     );
@@ -668,8 +684,23 @@ describe('WorkflowLibraryPage card semantics', () => {
 
     expect(screen.getByPlaceholderText('Search workflows')).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: 'New Workflow' }),
+      screen.queryByRole('button', { name: 'New Workflow' }),
     ).not.toBeInTheDocument();
     expect(screen.getByText('Empty workflows')).toBeInTheDocument();
+  });
+
+  it('opens the Add workflow dialog from the toolbar and the empty state', () => {
+    const { unmount } = render(<WorkflowLibraryPage />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'New Workflow' })[0]);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    unmount();
+
+    mocks.isLoading = false;
+    mocks.workflows = [];
+    render(<WorkflowLibraryPage />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Create Workflow' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

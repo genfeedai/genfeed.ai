@@ -53,7 +53,7 @@ export function buildBatchWorkflowExecutionDefinition(): SystemWorkflowGraphDefi
             'baseInput',
           ],
           parameters: {
-            failureMode: 'collect',
+            failureMode: 'collect-unless-all-failed',
             maxConcurrency: 2,
             mode: 'await',
           },
@@ -66,6 +66,6 @@ export function buildBatchWorkflowExecutionDefinition(): SystemWorkflowGraphDefi
     label: 'Execute Workflow Batch',
     resultNodeId: 'execute-items',
     retention: SystemWorkflowRetention.KEPT,
-    version: 1,
+    version: 2,
   };
 }
