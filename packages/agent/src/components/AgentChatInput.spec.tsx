@@ -122,6 +122,19 @@ describe('AgentChatInput', () => {
     expect(screen.getByTestId('agent-chat-input-shell')).toBeTruthy();
   });
 
+  it('leaves the placeholder to the shared editor, so one that wraps is not cut off', () => {
+    render(<AgentChatInput onSend={vi.fn()} />);
+
+    const ownRules = Array.from(document.styleSheets)
+      .flatMap((sheet) => Array.from(sheet.cssRules))
+      .map((rule) => rule.cssText);
+
+    expect(ownRules.some((rule) => rule.includes('.mention'))).toBe(true);
+    expect(ownRules.filter((rule) => rule.includes('is-editor-empty'))).toEqual(
+      [],
+    );
+  });
+
   it('hides the agent-only toolbar controls when the host is not an Agent conversation', () => {
     render(<AgentChatInput isAgentControlsHidden onSend={vi.fn()} />);
 
