@@ -12,9 +12,9 @@ import {
   TaskCommentsService,
 } from '@services/management/task-comments.service';
 import {
+  type CreateTaskInput,
   type Task,
   TasksService,
-  type UpdateTaskInput,
 } from '@services/management/tasks.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
@@ -176,7 +176,10 @@ export function useTaskDetail({
   );
 
   const updateTask = useCallback(
-    async (targetId: string, input: UpdateTaskInput): Promise<boolean> => {
+    async (
+      targetId: string,
+      input: Partial<CreateTaskInput>,
+    ): Promise<boolean> => {
       try {
         const service = await getTasksService();
         const updated = await service.updateTask(targetId, input);

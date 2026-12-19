@@ -6,7 +6,7 @@ import {
 } from '@app/(protected)/[orgSlug]/[brandSlug]/tasks/task-pills';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { getRelativeTime } from '@helpers/formatting/date/date.helper';
-import type { Task, UpdateTaskInput } from '@services/management/tasks.service';
+import type { CreateTaskInput, Task } from '@services/management/tasks.service';
 import { Avatar } from '@ui/primitives/avatar';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import {
@@ -27,7 +27,7 @@ const AGENT_ASSIGNEE = '__agent__';
 
 interface TaskPropertiesProps {
   onChange: (
-    input: Pick<UpdateTaskInput, 'assigneeUserId' | 'priority' | 'status'>,
+    input: Pick<CreateTaskInput, 'assigneeUserId' | 'priority' | 'status'>,
   ) => void;
   task: Task;
 }

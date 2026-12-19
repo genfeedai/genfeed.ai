@@ -78,7 +78,8 @@ export interface TaskEvent {
 
 export interface CreateTaskInput {
   assigneeAgentId?: string;
-  assigneeUserId?: string;
+  /** `null` leaves the task with nobody, or takes the person off it. */
+  assigneeUserId?: string | null;
   brandId?: string;
   description?: string;
   goalId?: string;
@@ -98,13 +99,6 @@ export interface CreateTaskInput {
   voiceId?: string;
   voiceProvider?: string;
 }
-
-/** A change to a task. `assigneeUserId: null` takes the person off it. */
-export type UpdateTaskInput = Partial<
-  Omit<CreateTaskInput, 'assigneeUserId'>
-> & {
-  assigneeUserId?: string | null;
-};
 
 export interface ListTasksParams {
   assigneeAgentId?: string;
@@ -217,7 +211,7 @@ export function isUnreadWorkspaceInboxTask(
 export class TasksService extends BaseService<
   Task,
   CreateTaskInput,
-  UpdateTaskInput
+  Partial<CreateTaskInput>
 > {
   constructor(token: string) {
     super('/tasks', token, Task);
@@ -261,7 +255,7 @@ export class TasksService extends BaseService<
   }
 
   /** `patch` drops null values, so unassigning a task needs its own request. */
-  async updateTask(id: string, input: UpdateTaskInput): Promise<Task> {
+  async updateTask(id: string, input: Partial<CreateTaskInput>): Promise<Task> {
     return this.executeWithErrorHandling(
       `PATCH ${this.baseURL}/${id}`,
       this.instance
