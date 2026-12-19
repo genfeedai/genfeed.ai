@@ -1,3 +1,4 @@
+import { translateFromPseudoCatalog } from '@app-tests/next-intl.stub';
 import {
   ContextSidebarHeaderOutlet,
   ContextSidebarOutlet,
@@ -37,9 +38,18 @@ const mockRouterPush = vi.fn();
 let mockActivities: IActivity[] = [];
 let isLoading = false;
 
+const locale = vi.hoisted(() => ({ isPseudo: false }));
+
 vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  const { translateFromCatalog, translateFromPseudoCatalog } = await import(
+    '@app-tests/next-intl.stub'
+  );
+  return {
+    useTranslations: (namespace: string) =>
+      locale.isPseudo
+        ? translateFromPseudoCatalog(namespace)
+        : translateFromCatalog(namespace),
+  };
 });
 
 vi.mock('@/hooks/data/activities/use-activities/use-activities', () => ({
@@ -73,15 +83,19 @@ vi.mock(
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
   default: ({
+    totalLabel,
     totals,
   }: {
+    totalLabel?: string;
     totals?: { totalDocs: number; totalPages: number };
   }) => (
     <nav
       aria-label="pagination"
       data-total-docs={totals?.totalDocs}
       data-total-pages={totals?.totalPages}
-    />
+    >
+      {totalLabel}
+    </nav>
   ),
 }));
 
@@ -168,6 +182,7 @@ describe('ActivitiesList', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    locale.isPseudo = false;
     isLoading = false;
     mockActivities = [
       buildActivity({ id: 'activity-1', isRead: false }),
@@ -400,6 +415,39 @@ describe('ActivitiesList', () => {
     await waitFor(() => {
       expect(mockMarkActivitiesAsRead).toHaveBeenCalledWith();
     });
+  });
+
+  it('names how many activities the bulk action marks as read', async () => {
+    const user = userEvent.setup();
+    render(<ActivitiesList scope={PageScope.ORGANIZATION} />);
+
+    await user.click(screen.getAllByRole('checkbox')[1]);
+
+    expect(
+      screen.getByRole('button', { name: 'Mark 1 as read' }),
+    ).toBeEnabled();
+  });
+
+  it('translates the bulk action and the pagination total', async () => {
+    locale.isPseudo = true;
+    const translate = translateFromPseudoCatalog('pages.activities');
+    const user = userEvent.setup();
+    render(<ActivitiesList scope={PageScope.ORGANIZATION} />);
+
+    expect(
+      screen.getByRole('button', { name: translate('markAllRead') }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent(translate('totalLabel'));
+
+    await user.click(screen.getAllByRole('checkbox')[1]);
+
+    expect(
+      screen.getByRole('button', {
+        name: translate('markSelectedRead', { count: 1 }),
+      }),
+    ).toBeEnabled();
   });
 
   it('disables the bulk action when every activity is already read', () => {
