@@ -38,6 +38,7 @@ function buildHandlers() {
     handlePortrait: vi.fn(),
     handlePublish: vi.fn(),
     handleReprompt: vi.fn(),
+    handleRestore: vi.fn(),
     handleReverse: vi.fn(),
     handleShare: vi.fn(),
     handleSquare: vi.fn(),

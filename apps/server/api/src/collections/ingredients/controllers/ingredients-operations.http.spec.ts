@@ -1,5 +1,6 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { IngredientsOperationsController } from '@api/collections/ingredients/controllers/ingredients-operations.controller';
+import { IngredientsRestoreController } from '@api/collections/ingredients/controllers/ingredients-restore.controller';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MembersService } from '@api/collections/members/services/members.service';
@@ -17,6 +18,7 @@ import {
   AssetScope,
   IngredientCategory,
   IngredientStatus,
+  MemberRole,
 } from '@genfeedai/contracts';
 import { IngredientBulkDeleteSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
@@ -86,6 +88,7 @@ describe('Ingredients operations registered HTTP boundary', () => {
   let rows: AssetRow[];
   let service: IngredientsService;
   const findMany = vi.fn();
+  const findMember = vi.fn();
   const updateMany = vi.fn();
   const invalidateByTags = vi.fn();
   const metadataPatch = vi.fn();
@@ -102,6 +105,10 @@ describe('Ingredients operations registered HTTP boundary', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     rows = [asset(ingredientId)];
+    findMember.mockResolvedValue({
+      id: 'membership',
+      role: { key: MemberRole.CREATOR },
+    });
     config.isAuthorizedMediaDeliveryEnabled = false;
     invalidateByTags.mockReset().mockResolvedValue(1);
     metadataPatch.mockImplementation(async (_id, data) => {
@@ -166,7 +173,10 @@ describe('Ingredients operations registered HTTP boundary', () => {
     const controllers = Reflect.getMetadata(
       MODULE_METADATA.CONTROLLERS,
       IngredientsModule,
-    ) as Array<typeof IngredientsOperationsController>;
+    ) as Array<
+      | typeof IngredientsOperationsController
+      | typeof IngredientsRestoreController
+    >;
     expect(
       controllers.filter(
         (controller) => controller === IngredientsOperationsController,
@@ -174,7 +184,9 @@ describe('Ingredients operations registered HTTP boundary', () => {
     ).toHaveLength(1);
     const module = await Test.createTestingModule({
       controllers: controllers.filter(
-        (controller) => controller === IngredientsOperationsController,
+        (controller) =>
+          controller === IngredientsOperationsController ||
+          controller === IngredientsRestoreController,
       ),
       providers: [
         IngredientsService,
@@ -197,7 +209,7 @@ describe('Ingredients operations registered HTTP boundary', () => {
         {
           provide: MembersService,
           useValue: {
-            findOne: vi.fn().mockResolvedValue({ id: 'membership' }),
+            findOne: findMember,
             findOneSelect: delegateFindOneSelect(),
           },
         },
@@ -335,6 +347,22 @@ describe('Ingredients operations registered HTTP boundary', () => {
       purgedId,
     ]);
     expect(invalidateByTags).toHaveBeenCalledWith(['ingredients']);
+  });
+
+  it('refuses a restore from a read-only analytics member', async () => {
+    const trashedId = testId('ingredient', 3);
+    rows.push(asset(trashedId, { isDeleted: true }));
+    findMember.mockResolvedValue({
+      id: 'membership',
+      role: { key: MemberRole.ANALYTICS },
+    });
+
+    await request(app.getHttpServer())
+      .post('/ingredients/restore')
+      .send({ ids: [trashedId] })
+      .expect(403);
+
+    expect(rows.find((row) => row.id === trashedId)?.isDeleted).toBe(true);
   });
 
   it('rejects oversized, malformed and unauthenticated restores before the database', async () => {

@@ -1,6 +1,7 @@
 import { IngredientExportsController } from '@api/collections/ingredients/controllers/ingredient-exports.controller';
 import { IngredientsController } from '@api/collections/ingredients/controllers/ingredients.controller';
 import { IngredientsOperationsController } from '@api/collections/ingredients/controllers/ingredients-operations.controller';
+import { IngredientsRestoreController } from '@api/collections/ingredients/controllers/ingredients-restore.controller';
 import { IngredientsTagsController } from '@api/collections/ingredients/controllers/ingredients-tags.controller';
 import { IngredientReviewRequestsController } from '@api/collections/tasks/controllers/ingredient-review-requests.controller';
 import {
@@ -52,8 +53,8 @@ const MEDIA_ROUTES: readonly ScopedRoute[] = [
   ],
   [
     'POST /ingredients/restore',
-    IngredientsOperationsController,
-    IngredientsOperationsController.prototype.bulkRestore,
+    IngredientsRestoreController,
+    IngredientsRestoreController.prototype.bulkRestore,
   ],
   [
     'PATCH /ingredients/:ingredientId/tags',

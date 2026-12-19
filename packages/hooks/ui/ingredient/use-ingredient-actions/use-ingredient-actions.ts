@@ -39,6 +39,7 @@ import {
   getVideoExtendModelOptions,
   getVideoExtendQuote,
 } from '@hooks/ui/ingredient/use-ingredient-actions/video-extend-admission.util';
+import { useIngredientRestore } from '@hooks/ui/ingredient/use-ingredient-restore/use-ingredient-restore';
 import { useVideoVersionActions } from '@hooks/ui/ingredient/use-video-version-actions/use-video-version-actions';
 import {
   executeSilentWithActionState,
@@ -243,6 +244,13 @@ export function useIngredientActions({
     getVideosService,
     notificationsService,
     onRefresh,
+    setActionStates,
+  });
+
+  const handleRestore = useIngredientRestore({
+    getIngredientsService,
+    onRefresh,
+    onRestored,
     setActionStates,
   });
 
@@ -589,36 +597,6 @@ export function useIngredientActions({
       });
     },
     [onRefresh, getIngredientsService],
-  );
-
-  const handleRestore = useCallback(
-    async (ingredient: IIngredient) => {
-      const url = 'POST /ingredients/restore';
-      setActionStates((prev) => ({ ...prev, isRestoring: true }));
-
-      try {
-        const service = await getIngredientsService();
-        const { restored } = await service.bulkRestore([ingredient.id]);
-        if (!restored.includes(ingredient.id)) {
-          notificationsService.error('This item can’t be restored');
-          return;
-        }
-
-        logger.info(`${url} success`);
-        notificationsService.success('Restored from Trash');
-        if (onRestored) {
-          onRestored(ingredient);
-        } else {
-          await onRefresh?.();
-        }
-      } catch (error: unknown) {
-        logger.error(`${url} failed`, error);
-        notificationsService.error('Failed to restore ingredient');
-      } finally {
-        setActionStates((prev) => ({ ...prev, isRestoring: false }));
-      }
-    },
-    [getIngredientsService, notificationsService, onRefresh, onRestored],
   );
 
   const handleDelete = useCallback(
