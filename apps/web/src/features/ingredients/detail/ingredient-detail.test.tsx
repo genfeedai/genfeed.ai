@@ -1,8 +1,12 @@
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
 import IngredientDetail from '@/features/ingredients/detail/ingredient-detail';
 import '@testing-library/jest-dom/vitest';
+import adminPageMessages from '@app-i18n/page-scopes/admin';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import common from '../../../../messages/en/common.json';
+import ui from '../../../../messages/en/ui.json';
 
 const { mockUseIngredientDetail } = vi.hoisted(() => ({
   mockUseIngredientDetail: vi.fn(),
@@ -17,11 +21,6 @@ vi.mock('@/features/ingredients/detail/ingredient-detail-body', () => ({
     <div data-testid="ingredient-detail-body">{ingredient.id}</div>
   ),
 }));
-
-vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
-});
 
 vi.mock('next/navigation', () => ({
   useParams: vi.fn(() => ({ brandSlug: 'brand-1', orgSlug: 'org-1' })),
@@ -54,7 +53,14 @@ function buildDetailState(overrides: Record<string, unknown> = {}) {
 }
 
 function renderDetail() {
-  return render(<IngredientDetail type="images" id="image-1" />);
+  return render(
+    <NextIntlClientProvider
+      locale="en"
+      messages={{ common, pages: adminPageMessages, ui }}
+    >
+      <IngredientDetail type="images" id="image-1" />
+    </NextIntlClientProvider>,
+  );
 }
 
 describe('IngredientDetail', () => {
