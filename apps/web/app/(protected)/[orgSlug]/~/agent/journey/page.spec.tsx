@@ -87,6 +87,10 @@ describe('ChatJourneyPage', () => {
     expect(screen.getByText(nextMission.label)).toBeInTheDocument();
     expect(screen.getByText('Completed')).toBeInTheDocument();
     expect(screen.getByText('Recommended next')).toBeInTheDocument();
+    // The shell already navigates; the page only links to its missions.
+    expect(
+      screen.getAllByRole('link').map((link) => link.getAttribute('href')),
+    ).toEqual(ONBOARDING_JOURNEY_MISSIONS.map((mission) => mission.ctaHref));
   });
 
   it('renders chrome and placeholder stats while organization settings load', () => {
