@@ -36,7 +36,9 @@ export function AgentDesktopRuntimeBar({
     runtimeNotice,
     selectedRuntime,
   } = selection;
-  const acpConfigValues = useAgentChatStore((s) => s.acpConfigValues);
+  const acpConfigValues = useAgentChatStore(
+    (s) => s.acpConfigValues[selectedRuntime.key],
+  );
   const setAcpConfigValue = useAgentChatStore((s) => s.setAcpConfigValue);
   const activeThreadId = useAgentChatStore((s) => s.activeThreadId);
   const threads = useAgentChatStore((s) => s.threads);
@@ -116,13 +118,15 @@ export function AgentDesktopRuntimeBar({
             ariaLabel={option.label}
             className="h-7 max-w-[140px] text-xs"
             key={option.id}
-            onValueChange={(value) => setAcpConfigValue(option.id, value)}
+            onValueChange={(value) =>
+              setAcpConfigValue(selectedRuntime.key, option.id, value)
+            }
             options={option.options.map((choice) => ({
               label: `${option.label}: ${choice.label}`,
               value: choice.value,
             }))}
             testId={`acp-config-select-${option.id}`}
-            value={acpConfigValues[option.id] ?? option.currentValue ?? ''}
+            value={acpConfigValues?.[option.id] ?? option.currentValue ?? ''}
           />
         ))}
 
