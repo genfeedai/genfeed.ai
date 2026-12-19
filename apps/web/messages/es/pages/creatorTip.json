@@ -1,4 +1,5 @@
 {
+  "pageTitle": "Apoyar a un creador",
   "title": "Dar una propina a {creator}",
   "description": "Envía créditos a @{handle}. Los gasta en generaciones dentro de Genfeed.",
   "amountLabel": "Importe",

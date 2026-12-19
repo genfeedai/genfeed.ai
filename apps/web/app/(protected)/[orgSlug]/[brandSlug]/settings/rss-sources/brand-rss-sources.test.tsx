@@ -339,6 +339,9 @@ describe('BrandRssSources', () => {
     mocks.brandDetail = { ...mocks.brandDetail, hasBrandId: false };
     const { rerender } = render(<BrandRssSources />);
     expect(screen.getByRole('alert')).toHaveTextContent('Invalid brand ID.');
+    expect(
+      screen.getByRole('main', { name: 'RSS sources' }),
+    ).toBeInTheDocument();
 
     mocks.brandDetail = {
       ...mocks.brandDetail,

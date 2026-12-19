@@ -226,7 +226,8 @@ export interface ExecutionOutput {
 
 export interface WorkflowCreditsEstimate {
   hasInsufficientCredits: boolean;
-  totalCredits: number;
+  /** `null` when at least one step has no known price. */
+  totalCredits: number | null;
 }
 
 /** Query params for listing executions */

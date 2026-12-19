@@ -6,6 +6,7 @@ import {
 import { resetLibraryElementSharingForRelocation } from '@api/collections/library-elements/utils/library-element-relocation.util';
 import { PersonaGrantReadService } from '@api/collections/personas/services/persona-grant-read.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
+import { lockPersonaHandleScope } from '@api/collections/personas/utils/persona-handle-lock.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import {
@@ -312,11 +313,91 @@ describe.skipIf(!connectionString)(
       expect(again.id).not.toBe(element.id);
     });
 
+    it('clears the description with null and keeps it when omitted', async () => {
+      const element = await service.create(actor(orgA, brandA1), {
+        description: 'Warm light',
+        handle: 'described-set',
+        label: 'Described set',
+        type: LibraryElementType.LOCATION,
+      });
+
+      const renamed = await service.update(actor(orgA, brandA1), element.id, {
+        label: 'Renamed set',
+      });
+      expect(renamed.description).toBe('Warm light');
+
+      const cleared = await service.update(actor(orgA, brandA1), element.id, {
+        description: null,
+      });
+      expect(cleared.description).toBeNull();
+    });
+
+    it('checks a new handle against sharing committed while it waited for the lock', async () => {
+      const db = database();
+      const element = await service.create(actor(orgA, brandA1), {
+        handle: 'waiting-set',
+        label: 'Waiting set',
+        type: LibraryElementType.LOCATION,
+      });
+      await service.create(actor(orgA, brandA2), {
+        handle: 'taken-in-a2',
+        label: 'Second brand set',
+        type: LibraryElementType.LOCATION,
+      });
+
+      let renaming: Promise<unknown> = Promise.resolve();
+      await db.$transaction(
+        async (tx) => {
+          await lockPersonaHandleScope(tx, orgA);
+          renaming = service
+            .update(actor(orgA, brandA1), element.id, { handle: 'taken-in-a2' })
+            .catch((error: unknown) => error);
+          await vi.waitFor(
+            async () => {
+              const waiting = await db.$queryRaw<unknown[]>`
+                SELECT 1 FROM pg_locks
+                WHERE locktype = 'advisory' AND NOT granted
+                  AND database = (
+                    SELECT oid FROM pg_database
+                    WHERE datname = current_database()
+                  )`;
+              expect(waiting).toHaveLength(1);
+            },
+            { interval: 20, timeout: 10_000 },
+          );
+          await tx.libraryElement.updateMany({
+            data: { availabilityMode: PersonaAvailabilityMode.ALL_BRANDS },
+            where: { id: element.id, organizationId: orgA },
+          });
+        },
+        { timeout: 20_000 },
+      );
+
+      expect(await renaming).toBeInstanceOf(ValidationException);
+      const saved = await service.findOne(actor(orgA, brandA1), element.id);
+      expect(saved.handle).toBe('waiting-set');
+    });
+
     it('lists characters and elements together, filtered by kind', async () => {
+      await database().persona.create({
+        data: {
+          brandId: brandA1,
+          handle: 'listed-by-kind',
+          label: 'Listed character',
+          organizationId: orgA,
+          userId,
+        },
+      });
+      await service.create(actor(orgA, brandA2), {
+        handle: 'listed-by-kind',
+        label: 'Listed prop',
+        type: LibraryElementType.PROP,
+      });
+
       const all = await service.list(actor(orgA, brandA1), {
         limit: 50,
         page: 1,
-        q: 'anna-shared',
+        q: 'listed-by-kind',
       });
       expect(all.docs.map((row) => row.kind)).toEqual(['CHARACTER']);
 
@@ -324,10 +405,10 @@ describe.skipIf(!connectionString)(
         kind: ['PROP'],
         limit: 50,
         page: 1,
-        q: 'anna-shared',
+        q: 'listed-by-kind',
       });
       expect(props.docs.map((row) => [row.kind, row.handle])).toEqual([
-        ['PROP', 'anna-shared'],
+        ['PROP', 'listed-by-kind'],
       ]);
     });
   },

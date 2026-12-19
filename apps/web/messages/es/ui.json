@@ -518,7 +518,8 @@
     "errorTitle": "Falló la descarga"
   },
   "assetLabel": {
-    "untitled": "Recurso sin título"
+    "untitled": "Recurso sin título",
+    "untitledVoice": "Voz sin título"
   },
   "generationStatus": {
     "asset": "recurso",

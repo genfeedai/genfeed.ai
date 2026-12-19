@@ -48,6 +48,7 @@ export default function StudioInspectorActions({
   parentJob,
   transformActions,
 }: StudioInspectorActionsProps): ReactElement {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const translate = useTranslations('pages.studioPlayground');
   const availabilityId = useId();
   const translateAction = useTranslations(
@@ -193,7 +194,7 @@ export default function StudioInspectorActions({
         job.type === 'avatar') ? (
         <Button
           ariaLabel={translate('useAsReferenceAria', {
-            prompt: studioAssetAccessibleLabel(job),
+            prompt: studioAssetAccessibleLabel(job, untitledLabel),
             type: label.toLowerCase(),
           })}
           className="w-full"

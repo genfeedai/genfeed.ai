@@ -95,6 +95,11 @@ export class BrandedPublishHoldException extends ConflictException {
         blockingViolations(hold.violations),
         true,
       ).length === 0;
+    const detail = isCheckUnavailable
+      ? 'This post is held because the brand Policy check is unavailable. Resume the existing release to check again, or retry the post if it already failed; do not create another release. A member can also review it in the app.'
+      : isMemberApprovalMissing
+        ? MEMBER_APPROVAL_VIOLATION.detail
+        : HOLD_MESSAGES[hold.reason];
     super({
       ...(isPolicy
         ? {
@@ -116,11 +121,7 @@ export class BrandedPublishHoldException extends ConflictException {
             brandedGenerationReceiptId: hold.receiptId,
             code: 'branded_receipt_held',
           }),
-      detail: isCheckUnavailable
-        ? 'This post is held because the brand Policy check is unavailable. Resume the existing release to check again; do not create another release. A member can also review it in the app.'
-        : isMemberApprovalMissing
-          ? MEMBER_APPROVAL_VIOLATION.detail
-          : HOLD_MESSAGES[hold.reason],
+      detail,
       holdReason: hold.reason,
       title: isCheckUnavailable
         ? 'Policy check unavailable'
@@ -128,6 +129,9 @@ export class BrandedPublishHoldException extends ConflictException {
           ? 'A person must approve this post'
           : 'Post held for review',
     });
+    // Nest names an exception with an object body after its class; a failed
+    // workflow run keeps only the message, so the reason has to be there too.
+    this.message = detail;
     this.receiptId = isPolicy ? undefined : hold.receiptId;
     this.reason = hold.reason;
     this.violations = isPolicy ? hold.violations : [];

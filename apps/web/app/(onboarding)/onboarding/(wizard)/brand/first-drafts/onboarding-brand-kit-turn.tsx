@@ -27,34 +27,40 @@ import { Text } from '@ui/typography/text';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
-import type { OnboardingBrandKitTurnProps } from '@/features/onboarding/props/first-drafts.props';
+import type {
+  OnboardingBrandEdits,
+  OnboardingBrandKitTurnProps,
+} from '@/features/onboarding/props/first-drafts.props';
 import BrandKitCard from './brand-kit-card';
 
 /**
- * Mounts fresh on every open so the inputs always initialize from the current
- * Brand Kit values — whether opened from Edit inline, the topbar gear, or chat.
+ * An untouched field follows the live Brand Kit value, so a rename in chat shows
+ * up here while the editor is open. A save sends only the fields the user changed.
  */
 function BrandKitInlineEditor({
   brandId,
-  initialDescription,
-  initialLabel,
+  description,
+  label,
   onClose,
   onRefreshBrand,
   onSavedBrandEdit,
 }: {
   brandId: string;
-  initialDescription: string;
-  initialLabel: string;
+  description: string;
+  label: string;
   onClose: () => void;
   onRefreshBrand: () => Promise<void> | void;
-  onSavedBrandEdit: (edits: { description: string; label: string }) => void;
+  onSavedBrandEdit: (edits: OnboardingBrandEdits) => void;
 }) {
   const t = useTranslations('pages.onboarding.firstDrafts');
   const { getToken } = useAuthIdentity();
   const nameId = useId();
   const descriptionId = useId();
-  const [draftLabel, setDraftLabel] = useState(initialLabel);
-  const [draftDescription, setDraftDescription] = useState(initialDescription);
+  // `null` means the user has not changed the field.
+  const [labelEdit, setLabelEdit] = useState<string | null>(null);
+  const [descriptionEdit, setDescriptionEdit] = useState<string | null>(null);
+  const draftLabel = labelEdit ?? label;
+  const draftDescription = descriptionEdit ?? description;
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
 
@@ -62,15 +68,22 @@ function BrandKitInlineEditor({
     const trimmedLabel = draftLabel.trim();
     const trimmedDescription = draftDescription.trim();
     if (!trimmedLabel || isSaving) return;
+    const edits: OnboardingBrandEdits = {
+      ...(trimmedDescription !== description.trim()
+        ? { description: trimmedDescription }
+        : {}),
+      ...(trimmedLabel !== label.trim() ? { label: trimmedLabel } : {}),
+    };
+    if (Object.keys(edits).length === 0) {
+      onClose();
+      return;
+    }
     setIsSaving(true);
     setSaveError(false);
     try {
       const token = await resolveAuthToken(getToken);
       if (!token) throw new Error('Authentication unavailable');
-      await BrandsService.getInstance(token).patch(brandId, {
-        description: trimmedDescription,
-        label: trimmedLabel,
-      });
+      await BrandsService.getInstance(token).patch(brandId, edits);
     } catch (caught) {
       logger.error('Failed to save inline Brand Kit edit', caught);
       setSaveError(true);
@@ -78,10 +91,7 @@ function BrandKitInlineEditor({
       return;
     }
 
-    onSavedBrandEdit({
-      description: trimmedDescription,
-      label: trimmedLabel,
-    });
+    onSavedBrandEdit(edits);
     try {
       await onRefreshBrand();
     } catch (caught) {
@@ -107,7 +117,11 @@ function BrandKitInlineEditor({
           <Input
             id={nameId}
             isDisabled={isSaving}
-            onChange={(event) => setDraftLabel(event.target.value)}
+            onChange={(event) =>
+              setLabelEdit(
+                event.target.value === label ? null : event.target.value,
+              )
+            }
             value={draftLabel}
           />
         </div>
@@ -120,7 +134,11 @@ function BrandKitInlineEditor({
           <Textarea
             id={descriptionId}
             isDisabled={isSaving}
-            onChange={(event) => setDraftDescription(event.target.value)}
+            onChange={(event) =>
+              setDescriptionEdit(
+                event.target.value === description ? null : event.target.value,
+              )
+            }
             rows={2}
             value={draftDescription}
           />
@@ -281,8 +299,8 @@ export default function OnboardingBrandKitTurn({
       {isEditing && !isScanning ? (
         <BrandKitInlineEditor
           brandId={brandId}
-          initialDescription={summary.description ?? ''}
-          initialLabel={summary.name || brandName}
+          description={summary.description ?? ''}
+          label={summary.name || brandName}
           onClose={() => onEditingChange(false)}
           onRefreshBrand={onRefreshBrand}
           onSavedBrandEdit={onSavedBrandEdit}

@@ -175,6 +175,7 @@ export class IsolatedFakePublisher {
    */
   async persistRecordedAcceptedPublish(
     _post: PostEntity,
+    _source: ScheduledPostWorkflowInput['source'],
     _workflowExecutionId: string,
   ): Promise<PublishResult | null> {
     return null;

@@ -62,6 +62,7 @@ export default function StudioPlaygroundInspector({
   parentJob,
   runJobs,
 }: StudioPlaygroundInspectorProps): ReactElement {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const translate = useTranslations('pages.studioPlayground');
   const { label } = getStudioPlaygroundTypeConfig(job.type);
   const asset = useStudioInspectorAsset({ job, runJobs });
@@ -290,7 +291,7 @@ export default function StudioPlaygroundInspector({
         {onRemove && isFailed ? (
           <Button
             ariaLabel={translate('removeGenerationAria', {
-              prompt: studioAssetAccessibleLabel(job),
+              prompt: studioAssetAccessibleLabel(job, untitledLabel),
               type: label,
             })}
             data-testid="studio-remove-generation"

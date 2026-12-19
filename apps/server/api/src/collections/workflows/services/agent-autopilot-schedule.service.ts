@@ -9,6 +9,7 @@ import {
   ActivitySource,
   AgentRunFrequency,
 } from '@genfeedai/contracts';
+import { getAgentRunIntervalMinutes } from '@genfeedai/helpers/automation/schedule-occurrences.helper';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -62,11 +63,7 @@ export class AgentAutopilotScheduleService {
     const minutes =
       retryInMinutes && retryInMinutes > 0
         ? retryInMinutes
-        : frequency === AgentRunFrequency.EVERY_6_HOURS
-          ? 6 * 60
-          : frequency === AgentRunFrequency.TWICE_DAILY
-            ? 12 * 60
-            : 24 * 60;
+        : getAgentRunIntervalMinutes(frequency);
     return new Date(Date.now() + minutes * 60 * 1000).toISOString();
   }
 

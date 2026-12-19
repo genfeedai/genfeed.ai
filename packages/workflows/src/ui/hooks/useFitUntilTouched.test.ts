@@ -10,7 +10,7 @@ vi.mock('@xyflow/react', () => ({
   useReactFlow: () => ({ fitView: flow.fitView }),
 }));
 
-const OPTIONS = { padding: { bottom: '88px', top: 0.1, x: 0.1 } } as const;
+const OPTIONS = { padding: { bottom: '88px', top: '5%', x: '5%' } } as const;
 const RESIZED: NodeChange<WorkflowNode>[] = [
   {
     dimensions: { height: 520, width: 300 },

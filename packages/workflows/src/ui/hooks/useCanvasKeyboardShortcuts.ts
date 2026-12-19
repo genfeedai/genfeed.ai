@@ -2,6 +2,7 @@ import type { NodeType, WorkflowNode } from '@genfeedai/contracts/types';
 import type { FitViewOptions } from '@xyflow/react';
 import { useEffect } from 'react';
 import { createIdLookup, filterItemsByIdLookup, hasSomeId } from '../lib';
+import { FIT_PADDING } from '../lib/fitPadding';
 import { useWorkflowStore } from '../stores/workflow';
 import type { NodeGroup } from '../types/groups';
 
@@ -86,10 +87,14 @@ export function useCanvasKeyboardShortcuts({
             nodes,
             selectedNodeIdLookup,
           );
-          fitView({ duration: 200, nodes: selectedNodes, padding: 0.3 });
+          fitView({
+            duration: 200,
+            nodes: selectedNodes,
+            padding: FIT_PADDING.selection,
+          });
         } else {
           // Fit to all nodes
-          fitView({ duration: 200, padding: 0.2 });
+          fitView({ duration: 200, padding: FIT_PADDING.graph });
         }
       }
 

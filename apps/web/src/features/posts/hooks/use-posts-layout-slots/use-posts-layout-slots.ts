@@ -41,8 +41,8 @@ function reducer(
 }
 
 /**
- * The sub bar slots a page fills through `PostsLayoutContext`: the period
- * navigation (`leading`), filters, the view dropdown, page actions and ghost
+ * The sub bar slots a page fills through `PostsLayoutContext`: the
+ * search (`leading`), filters, the view dropdown, page actions and ghost
  * icon actions. A shell that owns a sub bar provides `contextValue` and renders
  * the returned nodes in its Container slots, so a page never puts its own
  * toolbar in the content.

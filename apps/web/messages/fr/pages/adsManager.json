@@ -122,6 +122,7 @@
     "save": "Vérifier les modifications",
     "success": "{name} a été mis à jour",
     "error": "Impossible de confirmer l’enregistrement des modifications. Vérifiez-les avant de réessayer.",
+    "conflict": "Cet élément a changé sur la plateforme publicitaire après son ouverture : rien n’a été enregistré. Vérifiez les valeurs actuelles, puis vérifiez à nouveau vos modifications.",
     "invalid": {
       "name": "Saisissez un nom",
       "budget": "Saisissez un montant supérieur à zéro",

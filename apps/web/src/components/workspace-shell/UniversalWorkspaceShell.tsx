@@ -131,6 +131,7 @@ import {
   useWorkspaceSurfaceAdapter,
   WorkspaceSurfaceAdapterProvider,
 } from './WorkspaceSurfaceAdapterContext';
+import { getWorkspaceShellHeightClasses } from './workspace-shell-height';
 
 const loadConversationDockPanel = () =>
   import('@genfeedai/agent/components/ConversationDockPanel').then(
@@ -330,6 +331,7 @@ function UniversalWorkspaceShellContent({
   const isAgentRoute =
     normalizedPathname === APP_ROUTES.AGENT.ROOT ||
     normalizedPathname.startsWith(`${APP_ROUTES.AGENT.ROOT}/`);
+  const heightClasses = getWorkspaceShellHeightClasses(normalizedPathname);
   // Pages that render `AgentOutputShell` are the conversation's other half:
   // like `/agent`, the product dock stays off and the composer sits in flow.
   const isAgentOutputSurface = isAgentOutputRoute(normalizedPathname);
@@ -1301,9 +1303,7 @@ function UniversalWorkspaceShellContent({
       <div
         className={cn(
           'relative overflow-hidden bg-background',
-          // Desktop: fill the page column under the topbar. Mobile keeps
-          // viewport sizing under the fixed topbar.
-          'min-h-[calc(100dvh-var(--desktop-titlebar-height)-3rem)] md:flex md:min-h-0 md:flex-1 md:flex-col',
+          heightClasses.frame,
         )}
         data-shell-state={state}
         data-workspace-surface={surfaceKey}
@@ -1317,7 +1317,7 @@ function UniversalWorkspaceShellContent({
         </div>
 
         <div
-          className="h-[calc(100dvh-var(--desktop-titlebar-height)-3rem)] min-h-0 md:h-auto md:flex-1"
+          className={heightClasses.regions}
           data-testid="workspace-shell-regions"
         >
           {/* The route owns the canvas. Only the conversation route overlays

@@ -1064,6 +1064,7 @@ describe('ScheduledPostDeliveryService', () => {
 
     const result = await service.persistRecordedAcceptedPublish(
       createScheduledPost() as never,
+      'scheduled_sweep',
       'execution-2',
     );
 
@@ -1093,11 +1094,95 @@ describe('ScheduledPostDeliveryService', () => {
     );
   });
 
+  describe('thread replies of a recorded accepted publish', () => {
+    const immediateReply = { id: 'child-1', order: 1 };
+    const delayedReply = { id: 'child-2', order: 2, threadDelayMinutes: 15 };
+
+    function recoverThread() {
+      mocks.prisma.postProviderPublishReceipt.findFirst.mockResolvedValue(
+        receiptRow({ result: acceptedTweet, status: 'accepted' }),
+      );
+      const publish = vi.fn();
+      const publishThreadChildren = vi.fn().mockResolvedValue(undefined);
+      mocks.publisherFactory.getPublisher.mockReturnValue({
+        publish,
+        publishThreadChildren,
+        supportsThreads: true,
+      });
+      return {
+        publish,
+        publishThreadChildren,
+        recover: () =>
+          service.persistRecordedAcceptedPublish(
+            createScheduledPost({
+              children: [immediateReply, delayedReply],
+            }) as never,
+            'scheduled_sweep',
+            'execution-2',
+          ),
+      };
+    }
+
+    it('sends immediate replies and parks delayed ones without sending the parent again', async () => {
+      const { publish, publishThreadChildren, recover } = recoverThread();
+
+      await recover();
+
+      expect(publishThreadChildren.mock.calls).toEqual([
+        [
+          expect.objectContaining({ postId: 'post-1' }),
+          [immediateReply],
+          'tweet-1',
+        ],
+      ]);
+      expect(mocks.prisma.post.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { scheduledDate: expect.any(Date) },
+          where: expect.objectContaining({
+            id: 'child-2',
+            organizationId: 'org-1',
+          }),
+        }),
+      );
+      expect(publish).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when another run already published the parent', async () => {
+      const { publishThreadChildren, recover } = recoverThread();
+      mocks.schedulerPublishStateService.transitionPost.mockResolvedValue(
+        false,
+      );
+
+      await recover();
+
+      expect(publishThreadChildren).not.toHaveBeenCalled();
+      expect(mocks.prisma.post.updateMany).not.toHaveBeenCalledWith(
+        expect.objectContaining({ data: { scheduledDate: expect.any(Date) } }),
+      );
+    });
+
+    it('still records the parent and only logs the replies when the channel is gone', async () => {
+      const { publishThreadChildren, recover } = recoverThread();
+      mocks.credentialsService.findOne.mockResolvedValue(null);
+
+      expect(await recover()).toEqual(
+        expect.objectContaining({ externalId: 'tweet-1', success: true }),
+      );
+
+      expect(publishThreadChildren).not.toHaveBeenCalled();
+      expect(mocks.logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('replayed publish without a publisher'),
+        { childrenCount: 2, postId: 'post-1' },
+      );
+    });
+  });
+
   it('leaves a post alone when no accepted publish is recorded', async () => {
     mocks.prisma.postProviderPublishReceipt.findFirst.mockResolvedValue(null);
 
     const result = await service.persistRecordedAcceptedPublish(
       createScheduledPost() as never,
+      'scheduled_sweep',
       'execution-2',
     );
 

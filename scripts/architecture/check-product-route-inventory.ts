@@ -154,6 +154,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/login',
     '/login/magic-link',
     '/login/password',
+    '/login/start',
     '/logout',
     '/oauth/:platform',
     '/oauth/cli',

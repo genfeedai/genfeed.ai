@@ -430,6 +430,15 @@ describe('DiscoveryDesk', () => {
     ).toBe(false);
   });
 
+  it('counts the signals in the page, not in the search row', () => {
+    render(<DiscoveryDesk />);
+
+    const count = screen.getByText(/^\d+ signals$/);
+    expect(screen.getByTestId('section-topbar-leading')).not.toContainElement(
+      count,
+    );
+  });
+
   it('filters visible rows from the Source filter and records the URL source', () => {
     const trendsItem = buildItem({
       key: 'trend:public',
