@@ -14,13 +14,18 @@ vi.mock('twitter-api-v2', () => ({
   }),
 }));
 
+vi.mock('@libs/security/destination-guard', () => ({ safeFetch: vi.fn() }));
+
 vi.mock('@libs/utils/encryption/encryption.util', () => ({
   EncryptionUtil: { decrypt: vi.fn((val: string) => `decrypted-${val}`) },
 }));
 
 vi.mock(
   '@api/services/integrations/twitter/services/twitter-media-download.util',
-  () => ({
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@api/services/integrations/twitter/services/twitter-media-download.util')
+    >()),
     downloadTwitterImage: vi.fn(),
     downloadTwitterMedia: vi.fn(),
   }),
@@ -42,6 +47,7 @@ import { TwitterResponseMapper } from '@api/services/integrations/twitter/servic
 import { XArticleValidationError } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { safeFetch } from '@libs/security/destination-guard';
 
 describe('TwitterPublishingService (X Articles)', () => {
   let service: TwitterPublishingService;
@@ -225,10 +231,14 @@ describe('TwitterPublishingService (X Articles)', () => {
 
   describe('workflow reply', () => {
     it.each([
-      ['with an image', 'https://cdn.example.com/reply.jpg'],
-      ['with text only', undefined],
-    ])('answers the post it was given %s', async (_label, mediaUrl) => {
-      vi.mocked(downloadTwitterMedia).mockResolvedValue(Buffer.from('jpg'));
+      ['with an image', 'https://cdn.example.com/reply', 'image/jpeg'],
+      ['with a video', 'https://cdn.example.com/reply', 'video/mp4'],
+      ['with text only', undefined, undefined],
+    ])('answers the post it was given %s', async (_label, mediaUrl, type) => {
+      vi.mocked(downloadTwitterMedia).mockResolvedValue(Buffer.from('media'));
+      vi.mocked(safeFetch).mockResolvedValue(
+        new Response('media', { headers: { 'content-type': type ?? '' } }),
+      );
       mockUploadMedia.mockResolvedValue('media-1');
       mockTweet.mockResolvedValue({ data: { id: 'reply-1' } });
       const credentials = {
@@ -275,6 +285,9 @@ describe('TwitterPublishingService (X Articles)', () => {
         ...(mediaUrl ? { media: { media_ids: ['media-1'] } } : {}),
         reply: { in_reply_to_tweet_id: '1999888777' },
       });
+      expect(mockUploadMedia.mock.calls).toEqual(
+        type ? [[Buffer.from('media'), { media_type: type }]] : [],
+      );
     });
   });
 

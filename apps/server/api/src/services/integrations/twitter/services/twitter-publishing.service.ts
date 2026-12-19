@@ -1,4 +1,5 @@
 import {
+  downloadDetectedTwitterMedia,
   downloadTwitterImage,
   downloadTwitterMedia,
   type TwitterMediaSource,
@@ -147,7 +148,7 @@ export class TwitterPublishingService {
     brandId: string,
     mediaUrls: string[],
     caption: string,
-    mediaType: 'image/jpeg' | 'video/mp4' = 'video/mp4',
+    mediaType: 'image/jpeg' | 'video/mp4' | 'detect' = 'video/mp4',
     quoteTweetId?: string,
     settings: ChannelTargetSettings = {},
     credentialId?: string,
@@ -172,15 +173,25 @@ export class TwitterPublishingService {
 
       const mediaIds: string[] = [];
       for (const mediaUrl of mediaUrls) {
-        const media = await downloadTwitterMedia(
-          mediaUrl,
-          mediaType,
-          this.configuredMediaUrl,
-          mediaSource,
-        );
+        const media =
+          mediaType === 'detect'
+            ? await downloadDetectedTwitterMedia(
+                mediaUrl,
+                this.configuredMediaUrl,
+                mediaSource,
+              )
+            : {
+                buffer: await downloadTwitterMedia(
+                  mediaUrl,
+                  mediaType,
+                  this.configuredMediaUrl,
+                  mediaSource,
+                ),
+                mediaType,
+              };
         mediaIds.push(
-          await userClient.v2.uploadMedia(media, {
-            media_type: mediaType,
+          await userClient.v2.uploadMedia(media.buffer, {
+            media_type: media.mediaType,
           }),
         );
       }

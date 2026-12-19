@@ -1,4 +1,7 @@
-import { downloadTwitterMedia } from '@api/services/integrations/twitter/services/twitter-media-download.util';
+import {
+  downloadDetectedTwitterMedia,
+  downloadTwitterMedia,
+} from '@api/services/integrations/twitter/services/twitter-media-download.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import * as mediaSpecs from '@genfeedai/contracts/constants';
 import { safeFetch } from '@libs/security/destination-guard';
@@ -246,5 +249,54 @@ describe('downloadTwitterMedia', () => {
       downloadTwitterMedia('https://public.example/media', 'image/jpeg'),
     ).rejects.toBe(error);
     expectReleased(body);
+  });
+});
+
+describe('downloadDetectedTwitterMedia', () => {
+  beforeEach(() => {
+    vi.mocked(safeFetch).mockReset();
+  });
+
+  it.each([
+    ['video/mp4', 'https://public.example/media', 'video/mp4'],
+    ['image/png', 'https://public.example/media', 'image/png'],
+    ['image/jpeg', 'https://public.example/frame.mp4', 'image/jpeg'],
+    [
+      'application/octet-stream',
+      'https://public.example/a.MP4?sig=1',
+      'video/mp4',
+    ],
+    ['application/octet-stream', 'https://public.example/a.jpg', 'image/jpeg'],
+  ])('reads %s at %s as %s', async (contentType, url, mediaType) => {
+    vi.mocked(safeFetch).mockResolvedValue(
+      new Response(new Uint8Array([1]), {
+        headers: { 'content-type': contentType },
+      }),
+    );
+    await expect(downloadDetectedTwitterMedia(url)).resolves.toEqual({
+      buffer: Buffer.from([1]),
+      mediaType,
+    });
+  });
+
+  it('holds an image to the image limit and lets a video of that size through', async () => {
+    const bytes = new Uint8Array(5 * 1024 * 1024 + 1);
+    const respondWith = (contentType: string) =>
+      vi
+        .mocked(safeFetch)
+        .mockResolvedValue(
+          new Response(bytes, { headers: { 'content-type': contentType } }),
+        );
+
+    respondWith('image/jpeg');
+    await expect(
+      downloadDetectedTwitterMedia('https://public.example/media'),
+    ).rejects.toThrow('Twitter media exceeds its size limit');
+
+    respondWith('video/mp4');
+    const video = await downloadDetectedTwitterMedia(
+      'https://public.example/media',
+    );
+    expect(video.buffer).toHaveLength(bytes.length);
   });
 });
