@@ -1,0 +1,207 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { brandPath } from '@e2e/utils/app-chrome';
+import { IngredientCategory } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { Page } from '@playwright/test';
+import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
+import { expect, test } from '../../fixtures/auth.fixture';
+import { mockAgentSocketHandshake } from '../../utils/agent-socket';
+
+const THREAD_ID = 'thread-result-details';
+const VIDEO_ID = 'agent-result-video-e2e';
+const VIDEO_URL = `https://cdn.genfeed.ai/mock/${VIDEO_ID}.mp4`;
+/** The first visit compiles the route, which outlasts the default on CI. */
+const ROUTE_TIMEOUT_MS = 180_000;
+const CREATED_AT = '2026-12-06T10:00:00.000Z';
+const VIDEO_FIXTURE = path.join(
+  process.cwd(),
+  'playwright/e2e/fixtures/media/studio-clip.mp4',
+);
+
+/** A thread whose reply holds one finished video. */
+async function mockConversation(page: Page): Promise<void> {
+  await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+  await mockAgentSocketHandshake(page);
+  await page.route(VIDEO_URL, (route) =>
+    route.fulfill({
+      body: readFileSync(VIDEO_FIXTURE),
+      contentType: 'video/mp4',
+    }),
+  );
+  await page.route('**/runs/active', (route) =>
+    route.fulfill({ json: { data: [] } }),
+  );
+  await page.route(/\/threads(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: { data: [], meta: { totalCount: 0 } } }),
+  );
+  await page.route(`**/threads/${THREAD_ID}`, (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          attributes: {
+            brandId: 'brand-1',
+            contextVersion: 1,
+            createdAt: CREATED_AT,
+            id: THREAD_ID,
+            status: 'active',
+            title: 'Vertical reel',
+            updatedAt: CREATED_AT,
+          },
+          id: THREAD_ID,
+          type: 'threads',
+        },
+      },
+    }),
+  );
+  await page.route(`**/threads/${THREAD_ID}/messages**`, (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            attributes: {
+              content: 'Your video is ready.',
+              createdAt: CREATED_AT,
+              metadata: {
+                uiActions: [
+                  {
+                    assetId: VIDEO_ID,
+                    assetKind: 'video',
+                    id: 'result-1',
+                    title: 'Vertical reel',
+                    type: 'content_preview_card',
+                    videos: [VIDEO_URL],
+                  },
+                ],
+              },
+              role: 'assistant',
+              threadId: THREAD_ID,
+            },
+            id: 'message-1',
+            type: 'thread-message',
+          },
+        ],
+        meta: { totalCount: 1 },
+      },
+    }),
+  );
+  await page.route(`**/threads/${THREAD_ID}/snapshot`, (route) =>
+    route.fulfill({
+      json: {
+        activeRun: null,
+        lastAssistantMessage: null,
+        lastSequence: 0,
+        latestProposedPlan: null,
+        latestUiBlocks: null,
+        memorySummaryRefs: [],
+        pendingApprovals: [],
+        pendingInputRequests: [],
+        profileSnapshot: null,
+        sessionBinding: null,
+        source: 'agent',
+        threadId: THREAD_ID,
+        threadStatus: 'active',
+        timeline: [],
+        title: 'Vertical reel',
+      },
+    }),
+  );
+  await page.route('**/v1/ingredients**', async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith('/review-requests')) {
+      await route.fulfill({ json: { data: [] } });
+      return;
+    }
+    if (
+      route.request().method() !== 'GET' ||
+      /\/(summary|posts|children)$/.test(pathname)
+    ) {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      json: {
+        data: [
+          {
+            attributes: {
+              brandId: 'brand-1',
+              category: IngredientCategory.VIDEO,
+              cdnUrl: VIDEO_URL,
+              createdAt: CREATED_AT,
+              height: 1920,
+              metadata: { label: 'Vertical reel', model: 'kling-v4.0' },
+              organizationId: 'mock-org-id-e2e-test',
+              scope: 'USER',
+              status: 'GENERATED',
+              width: 1080,
+            },
+            id: VIDEO_ID,
+            type: 'ingredients',
+          },
+        ],
+        meta: { page: 1, pageSize: 100, totalCount: 1 },
+      },
+    });
+  });
+}
+
+test.describe('Agent result details', () => {
+  for (const viewport of [
+    { height: 900, width: 1440 },
+    { height: 844, width: 390 },
+  ]) {
+    test(`opens over the conversation at ${viewport.width}`, async ({
+      authenticatedPage: page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await mockConversation(page);
+      await page.goto(brandPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
+        timeout: ROUTE_TIMEOUT_MS,
+        waitUntil: 'domcontentloaded',
+      });
+
+      const reply = page.getByText('Your video is ready.');
+      await expect(reply).toBeVisible();
+      await page.getByRole('button', { name: 'Details' }).click();
+
+      const dialog = page.getByRole('dialog', { name: 'Vertical reel' });
+      await expect(dialog.getByLabel('Video player')).toBeVisible();
+      await testInfo.attach('details', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      // Header and footer stay on screen while the details scroll.
+      const done = dialog.getByRole('button', { exact: true, name: 'Done' });
+      await expect(done).toBeInViewport({ ratio: 1 });
+      await expect(
+        dialog.getByRole('button', { exact: true, name: 'Close' }),
+      ).toBeInViewport({ ratio: 1 });
+      await expect(
+        dialog.getByRole('link', { name: 'Open in Library' }),
+      ).toHaveAttribute('href', new RegExp(`/library/.*asset=${VIDEO_ID}`));
+      const overflow = await dialog.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      // Reload keeps it open; closing leaves the conversation.
+      await page.reload({
+        timeout: ROUTE_TIMEOUT_MS,
+        waitUntil: 'domcontentloaded',
+      });
+      await expect(dialog.getByLabel('Video player')).toBeVisible();
+      await done.click();
+      await expect(dialog).toBeHidden();
+      await expect(page).not.toHaveURL(/result=/);
+      await expect(reply).toBeVisible();
+
+      // Back closes it too.
+      await page.getByRole('button', { name: 'Details' }).click();
+      await expect(dialog).toBeVisible();
+      await page.goBack();
+      await expect(dialog).toBeHidden();
+      await expect(reply).toBeVisible();
+    });
+  }
+});

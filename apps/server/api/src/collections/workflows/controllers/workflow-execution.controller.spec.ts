@@ -432,4 +432,33 @@ describe('WorkflowExecutionController', () => {
       ).rejects.toMatchObject({ status: 400 });
     });
   });
+
+  describe('getCreditsEstimate', () => {
+    it('prices the run for the calling user and the scopes of their API key', async () => {
+      mockWorkflowRunControlService.validateCredits.mockImplementation(
+        async (input) => ({ pricedFor: input }),
+      );
+
+      const result = await controller.getCreditsEstimate(
+        workflowId,
+        { nodeIds: ['image-1'] },
+        {
+          ...mockUser,
+          apiKeyId: 'key-1',
+          scopes: ['workflows:read'],
+        } as unknown as User,
+      );
+
+      expect(result.data).toEqual({
+        pricedFor: {
+          actorScopes: ['workflows:read'],
+          actorUserId: mockUser.userId,
+          apiKeyId: 'key-1',
+          nodeIds: ['image-1'],
+          organizationId: mockUser.organizationId,
+          workflowId,
+        },
+      });
+    });
+  });
 });

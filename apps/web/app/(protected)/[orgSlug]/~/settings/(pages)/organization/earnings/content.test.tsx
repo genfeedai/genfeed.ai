@@ -142,6 +142,7 @@ describe('SettingsEarningsPage', () => {
     expect(
       screen.getByText('Your team has not paid any creator yet.'),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
 
   it('lets the creator price a public profile and the reader cancel a subscription', async () => {

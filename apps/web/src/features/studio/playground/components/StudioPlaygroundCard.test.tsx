@@ -271,7 +271,7 @@ describe('StudioPlaygroundCard', () => {
     );
   });
 
-  it('uses asset identity when a legacy row has no recorded original intent', () => {
+  it('names an asset as untitled when a legacy row has no recorded original intent', () => {
     render(
       <StudioPlaygroundCard
         assetActions={buildAssetActions()}
@@ -285,7 +285,7 @@ describe('StudioPlaygroundCard', () => {
       />,
     );
     expect(masonryMocks.image.mock.calls.at(-1)?.[0].accessibleLabel).toBe(
-      'Image job-1',
+      'Untitled asset',
     );
   });
 

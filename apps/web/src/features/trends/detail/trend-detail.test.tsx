@@ -34,7 +34,6 @@ const trendDetailFixture = {
   trend: {
     growthRate: 25,
     id: 'trend-1',
-    label: 'AI agents',
     mentions: 12500,
     metadata: {
       engagementRate: 3.75,
@@ -44,6 +43,7 @@ const trendDetailFixture = {
       sampleContent: 'Everyone is shipping agents this week.',
     },
     platform: 'twitter',
+    topic: 'AI agents',
     viralityScore: 88,
   },
 } as unknown as TrendDetailData;
@@ -119,6 +119,12 @@ describe('TrendDetail', () => {
     // The shell chrome ('Trend Metrics', 'Mentions') renders before the
     // request resolves, so wait on the loaded value rather than the labels.
     expect(await screen.findByText('88/100')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'AI agents' })).toHaveLength(
+      1,
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'AI agents' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Trend Metrics')).toBeInTheDocument();
     expect(screen.getByText('Mentions')).toBeInTheDocument();
     expect(screen.getByText('Virality Score')).toBeInTheDocument();
@@ -278,6 +284,12 @@ describe('TrendDetail', () => {
         screen.getByRole('button', { name: /remix in agent/i }),
       ).toBeVisible();
     });
+    expect(
+      within(screen.getByTestId('container-header-actions')).getByRole(
+        'button',
+        { name: /remix in agent/i },
+      ),
+    ).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: /remix in agent/i }));
 

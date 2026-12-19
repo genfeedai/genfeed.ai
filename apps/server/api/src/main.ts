@@ -41,7 +41,6 @@ import {
   isAdminIpAllowed,
   resolveAdminClientIp,
 } from '@api/helpers/utils/admin-ip-allowlist/admin-ip-allowlist.util';
-import { redactEmailTrackingUrl } from '@api/helpers/utils/email-tracking-url.util';
 import { createInternalRouteEdgeGuard } from '@api/helpers/utils/internal-route-edge/internal-route-edge.util';
 import { createApiJsonBodyParser } from '@api/helpers/utils/json-body-limit/json-body-limit.util';
 import {
@@ -64,6 +63,7 @@ import {
   initializeLicenseVerification,
   reportLicenseVerificationWarning,
 } from '@genfeedai/config/license-server';
+import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { assertLiveArticleColumnContract } from '@genfeedai/prisma';
 import { parseAuthorizationHeader } from '@libs/auth/authorization-header';
 import { ConfigService } from '@libs/config/config.service';
@@ -216,7 +216,7 @@ async function main() {
         classifySecurityEvent: classifyApiSecurityEvent,
         describeRequest: describeApiRequest,
         identity: resolveServiceIdentity('api'),
-        redactPath: redactEmailTrackingUrl,
+        redactPath: redactSensitiveString,
         sink: logger,
       }),
     );

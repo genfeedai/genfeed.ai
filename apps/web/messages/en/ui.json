@@ -518,7 +518,8 @@
     "errorTitle": "Download failed"
   },
   "assetLabel": {
-    "untitled": "Untitled asset"
+    "untitled": "Untitled asset",
+    "untitledVoice": "Untitled voice"
   },
   "generationStatus": {
     "asset": "asset",

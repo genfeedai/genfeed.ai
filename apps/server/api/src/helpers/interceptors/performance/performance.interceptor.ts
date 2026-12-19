@@ -13,11 +13,11 @@ import {
   normalizeApiRoute,
   recordApiPerformanceTelemetry,
 } from '@api/helpers/performance/sentry-performance-monitor';
-import { redactEmailTrackingUrl } from '@api/helpers/utils/email-tracking-url.util';
 import type {
   ApiPerformanceSeverity,
   PerformanceMetrics,
 } from '@api/shared/interfaces/performance/performance.interface';
+import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { ConfigService } from '@libs/config/config.service';
 import {
   enrichWideEvent,
@@ -91,7 +91,7 @@ export class PerformanceInterceptor implements NestInterceptor {
       value.pipelineEnter(request),
     );
     const { method, headers, user } = request;
-    const url = redactEmailTrackingUrl(String(request.url ?? ''));
+    const url = redactSensitiveString(String(request.url ?? ''));
     const userAgent = headers['user-agent'];
     const userId = user?.id;
 

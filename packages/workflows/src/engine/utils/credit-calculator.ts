@@ -1,10 +1,6 @@
 import { ALL_ACTIONS } from '@genfeedai/actions';
 import { topologicalSort } from '../execution/topological-sort';
-import type {
-  CreditCostConfig,
-  CreditEstimate,
-  ExecutableNode,
-} from '../types';
+import type { CreditCostConfig, ExecutableNode } from '../types';
 import { getExecutableNodeOperationId } from './action-node';
 
 /** Engine-native graph primitives are free; product-operation costs live on actions. */
@@ -42,54 +38,12 @@ export const DEFAULT_CREDIT_COSTS: CreditCostConfig = {
   ...ENGINE_NATIVE_CREDIT_COSTS,
 };
 
-export function calculateCreditEstimate(
-  nodes: ExecutableNode[],
-  availableCredits: number,
-  customCosts: Partial<CreditCostConfig> = {},
-): CreditEstimate {
-  const costs = { ...DEFAULT_CREDIT_COSTS, ...customCosts };
-
-  const breakdown: CreditEstimate['breakdown'] = [];
-  let totalCredits = 0;
-
-  for (const node of nodes) {
-    const operationId = getExecutableNodeOperationId(node);
-    const credits = costs[operationId] ?? 0;
-    breakdown.push({
-      credits,
-      nodeId: node.id,
-      nodeType: operationId,
-    });
-    totalCredits += credits;
-  }
-
-  return {
-    availableCredits,
-    breakdown,
-    hasInsufficientCredits: totalCredits > availableCredits,
-    totalCredits,
-  };
-}
-
 export function getNodeCreditCost(
   nodeType: string,
   customCosts: Partial<CreditCostConfig> = {},
 ): number {
   const costs = { ...DEFAULT_CREDIT_COSTS, ...customCosts };
   return costs[nodeType] ?? 0;
-}
-
-export function hasInsufficientCredits(
-  nodes: ExecutableNode[],
-  availableCredits: number,
-  customCosts: Partial<CreditCostConfig> = {},
-): boolean {
-  const estimate = calculateCreditEstimate(
-    nodes,
-    availableCredits,
-    customCosts,
-  );
-  return estimate.hasInsufficientCredits;
 }
 
 export function filterByBudget(

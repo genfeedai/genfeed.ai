@@ -60,6 +60,15 @@ const TOKEN_SHAPES: readonly TokenShape[] = [
     replacement: `$1${REDACTED_VALUE}`,
   },
   {
+    // Our own API routes that take a key in the path: whoever holds the URL
+    // can open the order, the email or the preview. `preview` and `resend` are
+    // routes, not keys.
+    name: 'api-key-in-path',
+    pattern:
+      /(\/(?:email-media|email-performance\/click|public\/events\/(?:checkout-sessions|films|orders)|public\/newsletter\/(?:c|confirm|unsubscribe)|public\/youtube-clipper)\/)(?!(?:preview|resend)(?:[/?#\s]|$))[^/?#\s"'<>]+/gi,
+    replacement: `$1${REDACTED_VALUE}`,
+  },
+  {
     name: 'telegram-bot-token',
     pattern: /\b\d{6,}:[A-Za-z0-9_-]{20,}\b/g,
     replacement: REDACTED_VALUE,

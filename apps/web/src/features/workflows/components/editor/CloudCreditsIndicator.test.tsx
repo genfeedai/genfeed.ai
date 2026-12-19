@@ -1,0 +1,116 @@
+import {
+  createTestQueryClient,
+  queryClientWrapper,
+} from '@app-tests/query-client.harness';
+import { useWorkflowStore } from '@genfeedai/workflows/ui/stores';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CloudCreditsIndicator } from './CloudCreditsIndicator';
+
+const mocks = vi.hoisted(() => ({
+  service: { getCreditsEstimate: vi.fn() },
+}));
+
+vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
+  useAuthIdentity: (await import('@app-tests/query-client.harness'))
+    .useTestViewer,
+}));
+vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: () => async () => mocks.service,
+}));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@/../tests/next-intl.stub');
+
+  return { useTranslations: translateFromCatalog };
+});
+
+const price = (totalCredits: number | null) => ({
+  hasInsufficientCredits: false,
+  totalCredits,
+});
+
+const renderBadge = () =>
+  render(<CloudCreditsIndicator />, {
+    wrapper: queryClientWrapper(createTestQueryClient()),
+  });
+
+describe('CloudCreditsIndicator', () => {
+  beforeEach(() => {
+    mocks.service.getCreditsEstimate.mockReset();
+    useWorkflowStore.setState({
+      isDirty: false,
+      nodes: [
+        {
+          data: { config: { actionId: 'imageGen', parameters: {} } },
+          id: 'image',
+          position: { x: 0, y: 0 },
+          type: 'genfeedAction',
+        },
+      ] as never,
+      workflowId: 'wf-1',
+    });
+  });
+
+  it('shows the price the server gives for the saved workflow', async () => {
+    mocks.service.getCreditsEstimate.mockResolvedValue(price(12));
+    renderBadge();
+
+    expect(await screen.findByText('12 credits')).toBeInTheDocument();
+  });
+
+  it('shows nothing when the price is not known', async () => {
+    mocks.service.getCreditsEstimate.mockResolvedValue(price(null));
+    const { container } = renderBadge();
+
+    await waitFor(() =>
+      expect(mocks.service.getCreditsEstimate).toHaveBeenCalled(),
+    );
+    await act(async () => {});
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('hides the price on a change and shows only the new one after a save', async () => {
+    mocks.service.getCreditsEstimate.mockResolvedValue(price(12));
+    renderBadge();
+    await screen.findByText('12 credits');
+
+    act(() => useWorkflowStore.setState({ isDirty: true }));
+    expect(screen.queryByText('12 credits')).not.toBeInTheDocument();
+
+    let resolvePrice = (_value: ReturnType<typeof price>) => {};
+    mocks.service.getCreditsEstimate.mockReturnValue(
+      new Promise((resolve) => {
+        resolvePrice = resolve;
+      }),
+    );
+    act(() => useWorkflowStore.setState({ isDirty: false }));
+    expect(screen.queryByText('12 credits')).not.toBeInTheDocument();
+
+    await waitFor(() =>
+      expect(mocks.service.getCreditsEstimate).toHaveBeenCalledTimes(2),
+    );
+    await act(async () => resolvePrice(price(30)));
+    expect(await screen.findByText('30 credits')).toBeInTheDocument();
+  });
+
+  it('drops a price still loading from before the save', async () => {
+    let resolveOldPrice = (_value: ReturnType<typeof price>) => {};
+    mocks.service.getCreditsEstimate.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOldPrice = resolve;
+      }),
+    );
+    mocks.service.getCreditsEstimate.mockResolvedValue(price(30));
+    renderBadge();
+    await waitFor(() =>
+      expect(mocks.service.getCreditsEstimate).toHaveBeenCalledTimes(1),
+    );
+
+    act(() => useWorkflowStore.setState({ isDirty: true }));
+    act(() => useWorkflowStore.setState({ isDirty: false }));
+    await act(async () => resolveOldPrice(price(12)));
+
+    expect(await screen.findByText('30 credits')).toBeInTheDocument();
+    expect(screen.queryByText('12 credits')).not.toBeInTheDocument();
+  });
+});

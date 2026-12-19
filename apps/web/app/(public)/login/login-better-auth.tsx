@@ -245,6 +245,7 @@ export default function LoginBetterAuth({
   useEffect(() => {
     dropUnclaimedSignedOutMessage(callbackURL);
     if (!isDesktop) {
+      dropUnclaimedSignedOutMessage(callbackURL);
       if (
         mobileGoogle &&
         !isActionsDisabled &&

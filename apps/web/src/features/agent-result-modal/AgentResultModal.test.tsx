@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+import {
+  createTestQueryClient,
+  queryClientWrapper,
+} from '@app-tests/query-client.harness';
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  findByIds: vi.fn(),
+  history: [] as string[],
+}));
+
+function currentUrl(): URL {
+  return new URL(mocks.history.at(-1) ?? '/', 'https://app.test');
+}
+
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ brandSlug: 'moonrise', orgSlug: 'acme' }),
+  usePathname: () => currentUrl().pathname,
+  useRouter: () => ({
+    push: (target: string) => {
+      mocks.history.push(target);
+    },
+    replace: (target: string) => {
+      mocks.history[mocks.history.length - 1] = target;
+    },
+  }),
+  useSearchParams: () => currentUrl().searchParams,
+}));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+vi.mock('@app-i18n/AppGlobalModalIntlBoundary', () => ({
+  AppAssetCatalogBoundary: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  useBrand: () => ({
+    brandId: 'brand-1',
+    isReady: true,
+    organizationId: 'org-1',
+  }),
+}));
+vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({
+    href: (path: string) => `/acme/moonrise${path}`,
+    orgHref: (path: string) => `/acme/~${path}`,
+  }),
+}));
+vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: () => async () => ({ findByIds: mocks.findByIds }),
+}));
+vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
+  useAuthIdentity: (await import('@app-tests/query-client.harness'))
+    .useTestViewer,
+}));
+vi.mock('@/components/ingredients/inspector/IngredientInspectorRail', () => ({
+  default: ({
+    ingredient,
+    onDeleted,
+  }: {
+    ingredient: { id: string };
+    onDeleted: () => void;
+  }) => (
+    <>
+      <p>Inspector of {ingredient.id}</p>
+      <input aria-label="Label" />
+      <button onClick={onDeleted} type="button">
+        Delete
+      </button>
+    </>
+  ),
+}));
+
+import AgentResultModal from './AgentResultModal';
+
+const PAGE = '/acme/moonrise/agent/t1';
+const asset = {
+  brandId: 'brand-1',
+  category: 'image',
+  id: 'asset-1',
+  isDeleted: false,
+  metadataLabel: 'Sunrise',
+  organizationId: 'org-1',
+};
+
+function renderModal() {
+  const ui = <AgentResultModal />;
+  return render(ui, { wrapper: queryClientWrapper(createTestQueryClient()) });
+}
+
+describe('AgentResultModal', () => {
+  beforeEach(() => {
+    mocks.history = [`${PAGE}?keep=1&result=media%3Aasset-1`];
+    mocks.findByIds.mockReset().mockResolvedValue([asset]);
+  });
+
+  it.each([PAGE, `${PAGE}?result=other%3Aasset-1`])(
+    'renders nothing at %s',
+    (url) => {
+      mocks.history = [url];
+      renderModal();
+
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(mocks.findByIds).not.toHaveBeenCalled();
+    },
+  );
+
+  it('shows the asset with a link to its place in the Library', async () => {
+    renderModal();
+
+    expect(await screen.findByText('Inspector of asset-1')).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Sunrise' })).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Open in Library' }),
+    ).toHaveAttribute(
+      'href',
+      '/acme/moonrise/library/assets?type=image&asset=asset-1',
+    );
+  });
+
+  it("links another brand's asset to the organization Library", async () => {
+    mocks.findByIds.mockResolvedValue([{ ...asset, brandId: 'brand-2' }]);
+    renderModal();
+
+    expect(
+      await screen.findByRole('link', { name: 'Open in Library' }),
+    ).toHaveAttribute(
+      'href',
+      '/acme/~/library/assets?type=image&asset=asset-1',
+    );
+  });
+
+  it.each([
+    ['of another organization', [{ ...asset, organizationId: 'org-2' }]],
+    ['that was deleted', [{ ...asset, isDeleted: true }]],
+    ['that does not exist', []],
+  ])('never shows an asset %s', async (_label, records) => {
+    mocks.findByIds.mockResolvedValue(records);
+    renderModal();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This asset is unavailable',
+    );
+    expect(screen.queryByText('Inspector of asset-1')).toBeNull();
+    expect(screen.queryByText('Sunrise')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it.each(['Done', 'Close', 'Delete'])(
+    'returns to the conversation with %s',
+    async (name) => {
+      renderModal();
+      await screen.findByText('Inspector of asset-1');
+
+      fireEvent.click(screen.getByRole('button', { name }));
+
+      expect(mocks.history).toEqual([`${PAGE}?keep=1`]);
+    },
+  );
+
+  it('returns to the conversation with Escape', async () => {
+    renderModal();
+    await screen.findByText('Inspector of asset-1');
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+    expect(mocks.history).toEqual([`${PAGE}?keep=1`]);
+  });
+
+  it('stays open when Escape leaves a field in the details', async () => {
+    renderModal();
+
+    fireEvent.keyDown(await screen.findByRole('textbox', { name: 'Label' }), {
+      key: 'Escape',
+    });
+
+    expect(mocks.history).toEqual([`${PAGE}?keep=1&result=media%3Aasset-1`]);
+  });
+});

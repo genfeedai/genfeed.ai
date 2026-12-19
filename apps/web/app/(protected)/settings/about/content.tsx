@@ -93,9 +93,6 @@ export default function AboutContent() {
 
   return (
     <Card gap={CardGap.LG}>
-      <h1 id="about-title" className="sr-only">
-        {translate('title')}
-      </h1>
       <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
         <div>
           <dt className="text-muted-foreground">{translate('version')}</dt>

@@ -17,6 +17,7 @@ import {
 } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
+  buildAgentResultModalHref,
   buildResultFollowUps,
   CONNECT_ACCOUNT_DIALOG_PARAM,
   parseScopedAppPath,
@@ -227,6 +228,10 @@ function ContentPreview({
   onUiAction,
 }: ContentPreviewCardProps): ReactElement {
   const translate = useTranslations('agent.messageCards');
+  const translateResult = useTranslations('agent.resultModal');
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { href: scopedHref } = useOrgUrl();
   const [reconciledUrl, setReconciledUrl] = useState<string>();
   const [assetStatus, setAssetStatus] = useState<string>();
@@ -358,12 +363,24 @@ function ContentPreview({
       ? (resolvedImages?.length ?? 0) > 0
       : (resolvedVideos?.length ?? 0) > 0;
   const ownLabels = new Set((action.ctas ?? []).map((cta) => cta.label));
+  const finishedAssetId =
+    resultKind && hasResult && !isProcessing && !isUnavailable
+      ? action.assetId
+      : undefined;
   const followUps =
-    resultKind && action.assetId && hasResult && !isProcessing && !isUnavailable
-      ? buildResultFollowUps(resultKind, action.assetId).filter(
+    resultKind && finishedAssetId
+      ? buildResultFollowUps(resultKind, finishedAssetId).filter(
           (followUp) => !ownLabels.has(followUp.label),
         )
       : [];
+  const openDetails = (id: string) =>
+    router.push(
+      buildAgentResultModalHref(pathname, searchParams?.toString() ?? '', {
+        id,
+        kind: 'media',
+      }),
+      { scroll: false },
+    );
 
   return (
     <div className="mt-2 space-y-2">
@@ -517,8 +534,15 @@ function ContentPreview({
           title={previewTitle}
         />
       )}
-      {followUps.length > 0 && (
+      {finishedAssetId && (
         <div className="flex flex-wrap gap-2">
+          <Button
+            variant={ButtonVariant.SECONDARY}
+            size={ButtonSize.SM}
+            onClick={() => openDetails(finishedAssetId)}
+          >
+            {translateResult('details')}
+          </Button>
           {followUps.map((followUp) => (
             <Button
               key={`${action.id}-follow-up-${followUp.id}`}
