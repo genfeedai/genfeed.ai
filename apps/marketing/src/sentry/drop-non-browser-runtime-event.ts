@@ -1,6 +1,7 @@
 interface DroppableSentryFrame {
   readonly abs_path?: string;
   readonly filename?: string;
+  readonly function?: string;
 }
 
 interface DroppableSentryExceptionValue {
@@ -39,6 +40,19 @@ const THIRD_PARTY_AD_FETCH_ERROR =
   /(?:Failed to fetch|Load failed|NetworkError).*doubleclick\.net/i;
 const THIRD_PARTY_AD_FRAME = /(?:doubleclick\.net|frame_ant\/frame_ant\.js)/i;
 
+/**
+ * The Facebook iOS browser injects a paint-metrics script that calls a native
+ * bridge it does not always provide. It runs inline, so its frames carry the
+ * page's own URL and only its function names tell it apart from our code.
+ */
+const MISSING_WEBKIT_BRIDGE_ERROR =
+  "undefined is not an object (evaluating 'window.webkit.messageHandlers')";
+const INJECTED_METRICS_CALLS = [
+  'processLargestContentfulPaintEvent',
+  'sendDataToNative',
+];
+const SITE_BUNDLE_FRAME = /\/_next\/static\//;
+
 export function isNonBrowserRuntimeFilename(
   filename: string | undefined,
 ): boolean {
@@ -68,6 +82,24 @@ function isThirdPartyAdFetchException(
   );
 }
 
+function isInjectedMetricsBridgeException(
+  value: DroppableSentryExceptionValue,
+): boolean {
+  const frames = value.stacktrace?.frames ?? [];
+
+  return (
+    value.value === MISSING_WEBKIT_BRIDGE_ERROR &&
+    INJECTED_METRICS_CALLS.every((name) =>
+      frames.some((frame) => frame.function === name),
+    ) &&
+    !frames.some((frame) =>
+      [frame.filename, frame.abs_path].some(
+        (path) => typeof path === 'string' && SITE_BUNDLE_FRAME.test(path),
+      ),
+    )
+  );
+}
+
 /**
  * Drop errors raised while a headless crawler, in-app browser or extension
  * injected script, or blocked third-party ad/tracker executes outside our page bundle.
@@ -79,7 +111,8 @@ export function dropNonBrowserRuntimeEvent<TEvent extends DroppableSentryEvent>(
   const shouldDrop = values.some(
     (value) =>
       (value.stacktrace?.frames ?? []).some(isNonBrowserRuntimeFrame) ||
-      isThirdPartyAdFetchException(value),
+      isThirdPartyAdFetchException(value) ||
+      isInjectedMetricsBridgeException(value),
   );
 
   return shouldDrop ? null : event;
