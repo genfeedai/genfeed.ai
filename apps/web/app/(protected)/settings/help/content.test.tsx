@@ -76,6 +76,7 @@ describe('Help navigation', () => {
     expect(
       screen.getByRole('heading', { name: 'Creating and reusing characters' }),
     ).toBeDefined();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
 
   it('keeps About internal and identifies safe external links', () => {

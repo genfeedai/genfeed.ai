@@ -295,7 +295,6 @@ export default function SettingsOrganizationMemoryPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="sr-only">{translate('heading')}</h1>
       <AppTable<OrgMemoryEntry>
         actions={
           canGovern

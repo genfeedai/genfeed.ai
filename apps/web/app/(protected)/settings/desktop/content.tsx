@@ -20,7 +20,6 @@ export default function DesktopContent() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
-      <h1 className="sr-only">{translate('title')}</h1>
       {surface === 'desktop' ? (
         <>
           <DesktopStartupSettings />
