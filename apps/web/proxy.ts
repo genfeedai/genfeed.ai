@@ -1,7 +1,6 @@
 import { resolveAuthContinuation } from '@genfeedai/auth-client/callback';
 import { isBetterAuthEnabled } from '@genfeedai/auth-client/server';
 import {
-  getDeploymentFromRequestHost,
   hasSingleStepOnboarding,
   isDesktopClient,
 } from '@genfeedai/config/deployment';
@@ -37,6 +36,7 @@ import {
   getBetterAuthBearerToken,
   type OrganizationMineResponseItem,
 } from '@/lib/navigation/proxy-api';
+import { isPlainCloudRootVisit } from '@/lib/navigation/signed-out-root';
 import { createSlugCache } from '@/lib/navigation/slug-cache';
 
 const SEMVER_PATTERN =
@@ -179,20 +179,6 @@ function redirectPreservingSearch(req: NextRequest, pathname: string) {
 
 function redirectDroppingSearch(req: NextRequest, pathname: string) {
   return NextResponse.redirect(createSafeRedirectUrl(req, pathname));
-}
-
-/**
- * Only a bare `/` on Genfeed Cloud opens the signed-out page. A query means the
- * visit has a destination or a sign-in error, which the login page handles.
- */
-function isPlainCloudRootVisit(req: NextRequest): boolean {
-  return (
-    req.nextUrl.pathname === APP_ROUTES.ROOT &&
-    !req.nextUrl.search &&
-    getDeploymentFromRequestHost(
-      req.headers.get('x-forwarded-host') ?? req.headers.get('host'),
-    ) === 'cloud'
-  );
 }
 
 /**
@@ -1144,9 +1130,7 @@ async function routeBetterAuthRequest(
 
   if (!hasSession) {
     return options.isDesktopSurface !== true && isPlainCloudRootVisit(req)
-      ? NextResponse.redirect(
-          createSafeRedirectUrl(req, APP_ROUTES.LOGIN_START),
-        )
+      ? redirectDroppingSearch(req, APP_ROUTES.LOGIN_START)
       : redirectToLoginPreservingDestination(req);
   }
 

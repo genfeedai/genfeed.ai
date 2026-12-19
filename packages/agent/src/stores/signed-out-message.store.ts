@@ -3,6 +3,7 @@ import {
   writeConversationComposerDocument,
 } from '@genfeedai/agent/stores/conversation-composer-draft.store';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { readRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 
 const STORAGE_KEY = 'genfeed:signed-out-message';
 const CLAIM_PARAM = 'kept';
@@ -66,26 +67,21 @@ export function clearSignedOutMessage(): void {
   }
 }
 
-function readRecord(): SignedOutMessageRecord | null {
+function readKeptMessage(): SignedOutMessageRecord | null {
   try {
     const raw = getStorage()?.getItem(STORAGE_KEY);
     if (!raw) {
       return null;
     }
 
-    const value: unknown = JSON.parse(raw);
+    const { id, savedAt, text } = readRecord(JSON.parse(raw));
     if (
-      value &&
-      typeof value === 'object' &&
-      'text' in value &&
-      typeof value.text === 'string' &&
-      'savedAt' in value &&
-      typeof value.savedAt === 'number' &&
-      'id' in value &&
-      typeof value.id === 'string' &&
-      Date.now() - value.savedAt < MAX_AGE_MS
+      typeof id === 'string' &&
+      typeof text === 'string' &&
+      typeof savedAt === 'number' &&
+      Date.now() - savedAt < MAX_AGE_MS
     ) {
-      return { id: value.id, text: value.text };
+      return { id, text };
     }
   } catch {
     // An unreadable record is dropped below.
@@ -96,7 +92,7 @@ function readRecord(): SignedOutMessageRecord | null {
 }
 
 export function readSignedOutMessage(): string | null {
-  return readRecord()?.text ?? null;
+  return readKeptMessage()?.text ?? null;
 }
 
 /**
@@ -104,7 +100,7 @@ export function readSignedOutMessage(): string | null {
  * id means someone else may be signing in on this browser, so it is dropped.
  */
 export function dropUnclaimedSignedOutMessage(continuation: string): void {
-  const record = readRecord();
+  const record = readKeptMessage();
   const params = new URLSearchParams(continuation.split('?')[1]);
   if (record && params.get(CLAIM_PARAM) !== record.id) {
     clearSignedOutMessage();

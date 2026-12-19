@@ -4100,6 +4100,8 @@
     "copied": "Copied"
   },
   "signedOutStart": {
+    "pageTitle": "Start",
+    "pageDescription": "See Genfeed before you sign in: start a thread, look around with sample content, and get the Mac app.",
     "navLabel": "Genfeed",
     "newThread": "New thread",
     "library": "Library",

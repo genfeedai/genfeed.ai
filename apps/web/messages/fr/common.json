@@ -4100,6 +4100,8 @@
     }
   },
   "signedOutStart": {
+    "pageTitle": "Accueil",
+    "pageDescription": "Découvrez Genfeed avant de vous connecter : commencez un fil, parcourez des exemples et obtenez l’app Mac.",
     "navLabel": "Genfeed",
     "newThread": "Nouveau fil",
     "library": "Bibliothèque",

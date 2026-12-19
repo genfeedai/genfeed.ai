@@ -1,5 +1,7 @@
 'use client';
 
+import { CardGap, CardPadding } from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import {
   AudioLines,
   Clapperboard,
@@ -51,9 +53,15 @@ export default function SignedOutSample({ section }: SignedOutSampleProps) {
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {LIBRARY_SAMPLES.map(({ icon: Icon, labelKey }) => (
             <li key={labelKey} className="flex flex-col gap-2 text-sm">
-              <div className="flex aspect-square items-center justify-center rounded-card border border-border bg-card text-muted-foreground">
-                <Icon aria-hidden="true" className="size-8" />
-              </div>
+              <Card
+                bodyClassName="aspect-square items-center justify-center"
+                padding={CardPadding.NONE}
+              >
+                <Icon
+                  aria-hidden="true"
+                  className="size-8 text-muted-foreground"
+                />
+              </Card>
               {t(labelKey)}
             </li>
           ))}
@@ -62,38 +70,43 @@ export default function SignedOutSample({ section }: SignedOutSampleProps) {
       {section === 'calendar' ? (
         <ul className="grid gap-2 sm:grid-cols-5">
           {CALENDAR_SAMPLES.map(({ dayKey, entryKey }) => (
-            <li
+            <Card
               key={dayKey}
-              className="flex items-center justify-between gap-2 rounded-card border border-border bg-card p-3 text-sm sm:min-h-32 sm:flex-col sm:items-start sm:justify-start"
+              as="li"
+              bodyClassName="flex-row items-center justify-between sm:min-h-32 sm:flex-col sm:items-start sm:justify-start"
+              gap={CardGap.SM}
+              padding={CardPadding.SM}
             >
-              <span className="font-medium">{t(dayKey)}</span>
+              <span className="text-sm font-medium">{t(dayKey)}</span>
               {entryKey ? (
-                <span className="rounded-md bg-tertiary px-2 py-1">
+                <span className="rounded-md bg-tertiary px-2 py-1 text-sm">
                   {t(entryKey)}
                 </span>
               ) : (
-                <span className="text-muted-foreground">{t('free')}</span>
+                <span className="text-sm text-muted-foreground">
+                  {t('free')}
+                </span>
               )}
-            </li>
+            </Card>
           ))}
         </ul>
       ) : null}
       {section === 'analytics' ? (
-        <section className="flex flex-col gap-4 rounded-card border border-border bg-card p-4 text-sm">
-          <h2 className="font-medium">{t('analyticsTitle')}</h2>
-          <ul className="flex flex-col gap-3">
+        <Card as="section" gap={CardGap.LG}>
+          <h2 className="text-sm font-medium">{t('analyticsTitle')}</h2>
+          <ul className="flex flex-col gap-3 text-sm">
             {ANALYTICS_SAMPLES.map(({ barClassName, labelKey }) => (
               <li key={labelKey} className="flex items-center gap-3">
                 <span className="w-32 shrink-0">{t(labelKey)}</span>
                 <span aria-hidden="true" className="flex-1">
                   <span
-                    className={`block h-3 rounded-full bg-foreground/30 ${barClassName}`}
+                    className={`block h-3 rounded-full bg-foreground/40 ${barClassName}`}
                   />
                 </span>
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       ) : null}
     </div>
   );

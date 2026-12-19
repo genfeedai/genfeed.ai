@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import { Textarea } from '@ui/primitives/textarea';
+import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
 import { ArrowUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { KeyboardEvent } from 'react';
@@ -30,7 +31,7 @@ export default function SignedOutComposer({
   }
 
   return (
-    <div className="flex items-end gap-2 rounded-card border border-border bg-card p-2">
+    <PromptBarComposer bodyClassName="flex items-end gap-2" density="compact">
       <Textarea
         aria-label={t('messageLabel')}
         className="ph-no-capture ph-mask min-w-0 flex-1 px-2 py-1.5"
@@ -51,6 +52,6 @@ export default function SignedOutComposer({
         variant={ButtonVariant.DEFAULT}
         withWrapper={false}
       />
-    </div>
+    </PromptBarComposer>
   );
 }

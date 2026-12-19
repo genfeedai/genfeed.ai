@@ -1,6 +1,13 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Download } from 'lucide-react';
@@ -62,7 +69,7 @@ export default function SignedOutThread({
           {SUGGESTION_KEYS.map((key) => (
             <Button
               key={key}
-              className="h-auto justify-start whitespace-normal py-3 text-left"
+              className="h-auto justify-start whitespace-normal text-left"
               onClick={() => fillDraft(t(key))}
               size={ButtonSize.SM}
               variant={ButtonVariant.SECONDARY}
@@ -72,8 +79,12 @@ export default function SignedOutThread({
             </Button>
           ))}
         </div>
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-card p-4 text-sm">
-          <div>
+        <Card
+          as="section"
+          bodyClassName="flex-row flex-wrap items-center justify-between"
+          gap={CardGap.MD}
+        >
+          <div className="text-sm">
             <h2 className="font-medium">{t('macTitle')}</h2>
             <p className="text-muted-foreground">{t('macDescription')}</p>
           </div>
@@ -92,7 +103,7 @@ export default function SignedOutThread({
               {t('download')}
             </a>
           </Button>
-        </section>
+        </Card>
       </div>
     );
   }
@@ -102,13 +113,19 @@ export default function SignedOutThread({
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
         <ol className="flex flex-col gap-3">
           {messages.map((message, index) => (
-            <li
+            <Card
               // biome-ignore lint/suspicious/noArrayIndexKey: messages are only ever appended, and two can be equal
               key={index}
-              className="ph-no-capture ph-mask max-w-[85%] self-end whitespace-pre-wrap break-words rounded-card bg-tertiary px-4 py-2 text-sm"
+              as="li"
+              className="w-fit max-w-[85%] self-end"
+              gap={CardGap.NONE}
+              padding={CardPadding.SM}
+              variant={CardVariant.INSET}
             >
-              {message}
-            </li>
+              <p className="ph-no-capture ph-mask whitespace-pre-wrap break-words text-sm leading-6">
+                {message}
+              </p>
+            </Card>
           ))}
         </ol>
         <div

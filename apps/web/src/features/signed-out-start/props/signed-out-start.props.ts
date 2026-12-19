@@ -6,7 +6,7 @@ export type SignedOutSection =
   | 'threads';
 
 /** Sign-in links carry the id of the message this visitor sent, if any. */
-export interface SignedOutLinksProps {
+interface SignedOutLinksProps {
   signInHref: string;
   signUpHref: string;
 }

@@ -2,8 +2,8 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { cn } from '@genfeedai/helpers';
 import { Button } from '@ui/primitives/button';
+import { SidebarHighlightGroup } from '@ui/primitives/sidebar-active-highlight';
 import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
 import {
   CalendarDays,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import MenuItem from '@/components/menus/item/MenuItem';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import type {
   SignedOutSection,
@@ -48,25 +49,22 @@ export default function SignedOutSidebar({
       <TopbarLogo logoHref={APP_ROUTES.LOGIN_START} />
       <nav
         aria-label={t('navLabel')}
-        className="order-last flex basis-full gap-1 overflow-x-auto md:order-none md:basis-auto md:flex-col"
+        className="order-last basis-full overflow-x-auto md:order-none md:basis-auto"
       >
-        {NAV_ITEMS.map(({ icon: Icon, labelKey, section: itemSection }) => (
-          <Button
-            key={itemSection}
-            aria-current={section === itemSection ? 'page' : undefined}
-            className={cn(
-              'shrink-0 justify-start',
-              section === itemSection && 'bg-foreground/5',
-            )}
-            icon={<Icon aria-hidden="true" className="size-4" />}
-            onClick={() => onSelect(itemSection)}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          >
-            {t(labelKey)}
-          </Button>
-        ))}
+        <SidebarHighlightGroup>
+          <ul className="flex gap-px md:flex-col [&>li]:shrink-0">
+            {NAV_ITEMS.map(({ icon, labelKey, section: itemSection }) => (
+              <MenuItem
+                key={itemSection}
+                isActive={section === itemSection}
+                label={t(labelKey)}
+                onClick={() => onSelect(itemSection)}
+                outline={icon}
+                variant="icon"
+              />
+            ))}
+          </ul>
+        </SidebarHighlightGroup>
       </nav>
       <div className="ml-auto flex items-center gap-2 md:mt-auto md:ml-0 md:flex-col md:items-stretch">
         <Button

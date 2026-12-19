@@ -4100,6 +4100,8 @@
     }
   },
   "signedOutStart": {
+    "pageTitle": "Inicio",
+    "pageDescription": "Descubre Genfeed antes de iniciar sesión: empieza un hilo, explora contenido de ejemplo y obtén la app para Mac.",
     "navLabel": "Genfeed",
     "newThread": "Nuevo hilo",
     "library": "Biblioteca",
