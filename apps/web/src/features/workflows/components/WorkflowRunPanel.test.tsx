@@ -3,7 +3,13 @@ import {
   ContextSidebarOutlet,
   ContextSidebarProvider,
 } from '@contexts/ui/context-sidebar-context';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { WorkflowRunPanel } from './WorkflowRunPanel';
@@ -47,6 +53,21 @@ function renderInSidebar(panel: ReactNode) {
 }
 
 describe('WorkflowRunPanel', () => {
+  it('asks for the run inputs in the context sidebar, not in its own column', () => {
+    renderInSidebar(
+      <WorkflowRunPanel
+        inputVariables={[{ key: 'script', label: 'Script', type: 'text' }]}
+        isRunning={false}
+        onClose={vi.fn()}
+        onRun={vi.fn()}
+      />,
+    );
+
+    const sidebar = within(screen.getByTestId('context-sidebar'));
+    expect(sidebar.getByLabelText('Script')).toBeInTheDocument();
+    expect(sidebar.getByRole('button', { name: 'Run' })).toBeInTheDocument();
+  });
+
   it('keeps entered values when a save echoes the same fields before launch fails', () => {
     const panel = (isRunning: boolean) => (
       <WorkflowRunPanel
