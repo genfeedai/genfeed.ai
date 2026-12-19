@@ -138,6 +138,22 @@ describe('BrandPolicyJudgeService', () => {
     ]);
   });
 
+  it('leaves the answer room after a thinking model has reasoned', async () => {
+    // Reasoning counts against max_tokens: with no room left the answer is empty.
+    const reasoningTokens = 2500;
+    const answerTokens = 600;
+    llm.completeStructured.mockImplementation(
+      async ({ max_tokens = 0 }: { max_tokens?: number }) => {
+        if (max_tokens < reasoningTokens + answerTokens) {
+          throw new Error('Empty structured response');
+        }
+        return { findings: [] };
+      },
+    );
+
+    await expect(service.judge(REQUEST)).resolves.toEqual([]);
+  });
+
   it('fails closed when the model is unavailable', async () => {
     llm.completeStructured.mockRejectedValue(new Error('budget exhausted'));
 
