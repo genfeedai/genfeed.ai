@@ -529,12 +529,13 @@ function renderCalendarPage(
   embedded = false,
   client: QueryClient = createTestQueryClient(),
   router: { prefetch: (href: string) => void } = { prefetch: vi.fn() },
+  campaignId?: string,
 ) {
   return render(
     <AppRouterContext.Provider value={router as unknown as AppRouterInstance}>
       <ContextSidebarProvider>
         <SubbarHost>
-          <ContentCalendarPage embedded={embedded} />
+          <ContentCalendarPage campaignId={campaignId} embedded={embedded} />
         </SubbarHost>
         <ContextSidebarOutlet />
       </ContextSidebarProvider>
@@ -841,6 +842,17 @@ describe('ContentCalendarPage', () => {
     expect(pushMock).toHaveBeenCalledWith(
       '/acme-org/acme-creator/publishing/posts/article-created',
     );
+  });
+
+  it('leaves the "..." menu to the campaign shell inside a campaign', async () => {
+    renderCalendarPage(false, undefined, undefined, 'campaign-1');
+
+    expect(
+      await screen.findByRole('button', { name: 'New cadence' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'More actions' }),
+    ).not.toBeInTheDocument();
   });
 
   it('uses the parent article modal for the embedded publishing calendar', async () => {
