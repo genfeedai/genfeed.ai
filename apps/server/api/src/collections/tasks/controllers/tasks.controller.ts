@@ -37,7 +37,9 @@ import type {
   JsonApiSingleResponse,
   SortObject,
 } from '@genfeedai/contracts/interfaces';
+import { buildReviewInboxItemId } from '@genfeedai/contracts/interfaces';
 import { TaskSerializer } from '@genfeedai/serializers';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   BadRequestException,
@@ -54,6 +56,7 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
@@ -72,6 +75,7 @@ export class TasksController extends BaseCRUDController<
     private readonly taskCountersService: TaskCountersService,
     private readonly organizationsService: OrganizationsService,
     private readonly taskReviewAccess: TaskReviewAccessService,
+    private readonly moduleRef: ModuleRef,
     @Optional()
     private readonly workspaceTaskWorkflowQueue?: WorkspaceTaskWorkflowQueueService,
   ) {
@@ -368,6 +372,66 @@ export class TasksController extends BaseCRUDController<
     const organization = user.organizationId;
     const userId = user.userId ?? user.id;
     await this.taskReviewAccess.assertCanDecideTask(user, id, reviewState);
+
+    const task = await this.tasksService.findOneSelect(
+      scopedWhere(organization, { id }),
+      { config: true },
+    );
+    const config = task?.config;
+    if (isRecord(config) && config.source === 'review-gate') {
+      const { workflowId, workflowExecutionId: executionId, nodeId } = config;
+      if (
+        typeof workflowId !== 'string' ||
+        typeof executionId !== 'string' ||
+        typeof nodeId !== 'string'
+      ) {
+        throw new BadRequestException('Missing workflow review link.');
+      }
+      // The workflow notifier already depends on tasks. Resolve the inbox
+      // lazily so task-only workers need no dependency on the execution graph.
+      const { ReviewInboxService } = await import(
+        '@api/collections/review-inbox/services/review-inbox.service'
+      );
+      const { ReviewInboxDecisionService } = await import(
+        '@api/collections/review-inbox/services/review-inbox-decision.service'
+      );
+      const inbox = this.moduleRef.get(ReviewInboxService, { strict: false });
+      const decisions = this.moduleRef.get(ReviewInboxDecisionService, {
+        strict: false,
+      });
+      const access = await inbox.resolveViewerAccess(
+        Object.assign(request, { user }),
+        resolveTenantReadScope(user),
+      );
+      const approved = reviewState === 'approved';
+      const result = await decisions.decide(
+        user,
+        access,
+        {
+          decision: approved ? 'approve' : 'reject',
+          itemId: buildReviewInboxItemId({
+            kind: 'workflow_review_gate',
+            executionId,
+            nodeId,
+          }),
+          reason,
+        },
+        { taskId: id, workflowId },
+      );
+      // The gate owns task closure. Never apply a second task transition.
+      const closed = await this.tasksService.findOne(
+        scopedWhere(organization, { id }),
+      );
+      if (
+        result.status !== (approved ? 'approved' : 'rejected') ||
+        closed?.reviewState !== (approved ? 'approved' : 'dismissed')
+      ) {
+        throw new ConflictException(
+          'Workflow and task review states do not match. Refresh before continuing.',
+        );
+      }
+      return serializeSingle(request, TaskSerializer, closed);
+    }
 
     let doc: TaskDocument;
     switch (reviewState) {
