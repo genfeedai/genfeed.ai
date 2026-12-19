@@ -1307,6 +1307,22 @@ describe('UniversalWorkspaceShell', () => {
     expect(agentState.activeThreadId).toBeNull();
   });
 
+  it('pins nothing inside the canvas below the page header it already starts under', () => {
+    navigation.pathname = '/acme/moonrise/workspace/tasks';
+    navigation.searchParams = new URLSearchParams();
+
+    render(
+      <UniversalWorkspaceShell agentApiService={agentApiService}>
+        <div>Task list</div>
+      </UniversalWorkspaceShell>,
+    );
+
+    const canvas = screen.getByTestId('workspace-canvas-layout');
+    expect(canvas).toHaveClass('overflow-auto');
+    expect(canvas).toHaveClass('[--pinned-topbar-height:0px]');
+    expect(canvas).toContainElement(screen.getByText('Task list'));
+  });
+
   it('gives canonical workflow editors focused canvas overflow ownership', () => {
     navigation.pathname = '/acme/moonrise/automation/workflows/workflow-1';
     navigation.searchParams = new URLSearchParams();
