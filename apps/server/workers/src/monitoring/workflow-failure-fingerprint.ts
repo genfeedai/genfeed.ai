@@ -51,7 +51,7 @@ export function workflowFailureFingerprint(
 }
 
 const EXPECTED_PUBLISH_REFUSAL_PATTERN =
-  /^Nodes failed: claim-publish: (?:Branded Publish Hold Exception|This post is held: |Publish approval is not queued\.|Publish approval cannot transition from \w+ to queued)/;
+  /^Nodes failed: claim-publish: (?:This post is held(?:: | because )|The Policy requires a person to approve every post|Publish approval is not queued\.|Publish approval cannot transition from \w+ to queued)/;
 
 /**
  * A scheduled publish the claim refused on purpose: the post is held for review

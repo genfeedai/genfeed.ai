@@ -627,12 +627,15 @@ describe('failure compensation', () => {
     versionPinId: 'pin-1',
   };
 
-  function fail(registeredActions: Map<string, RegisteredAction>) {
+  function fail(
+    registeredActions: Map<string, RegisteredAction>,
+    workflowError = 'Nodes failed: claim-publish: Publish failed',
+  ) {
     const action = registeredActions.get(SCHEDULED_POST_ACTION_IDS.FAIL);
     if (!action) {
       throw new Error('Scheduled post fail action was not registered');
     }
-    return action({ input: { request } });
+    return action({ input: { request, workflowError } });
   }
 
   function eligiblePost(approval: { id: string; status: string }) {
@@ -658,6 +661,35 @@ describe('failure compensation', () => {
       post,
       expect.any(Error),
     );
+  });
+
+  it.each([
+    {
+      name: 'the reason without the internal step name',
+      stored:
+        'This post is held because the brand Policy check is unavailable.',
+      workflowError:
+        'Nodes failed: claim-publish: This post is held because the brand Policy check is unavailable.',
+    },
+    {
+      name: 'a plain message in place of database client text',
+      stored: 'Scheduled publish workflow failed before finalization.',
+      workflowError:
+        'Nodes failed: claim-publish: Invalid `prisma.post.findFirst()` invocation',
+    },
+  ])('stores $name', async ({ stored, workflowError }) => {
+    const h = createHarness();
+    h.discoveryService.findEligiblePost.mockResolvedValue(
+      eligiblePost({
+        id: 'approval-1',
+        status: PublishApprovalStatus.EXECUTING,
+      }),
+    );
+
+    await fail(h.registeredActions, workflowError);
+
+    const [, error] = h.deliveryService.failTerminalValidation.mock.calls[0];
+    expect(error.message).toBe(stored);
   });
 
   it('fails the owned post from the last resort when the failure graph also failed (#6655)', async () => {

@@ -4,7 +4,6 @@ import { z } from 'zod';
 /** Longer captions are not judged: a partial reading cannot clear them. */
 export const MAX_POLICY_JUDGE_TEXT_LENGTH = 10_000;
 export const POLICY_JUDGE_SCHEMA_NAME = 'brand_policy_judgment';
-export const POLICY_JUDGE_MAX_TOKENS = 800;
 
 export const policyJudgmentSchema = z.object({
   findings: z

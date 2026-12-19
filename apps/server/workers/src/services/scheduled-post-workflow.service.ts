@@ -12,12 +12,14 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
+import { toWorkflowFailureReason } from '@api/collections/workflows/utils/workflow-failure-reason.util';
 import {
   PublishApprovalsService,
   type PublishResult,
   scopedWhere,
 } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { isDatabaseClientText } from '@api/services/agent-orchestrator/tools/agent-tool-failure.util';
 import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import {
@@ -54,6 +56,9 @@ type ScheduledPostClaim = {
 
 /** A post links a handful of media; this only bounds the card's lookup. */
 const LINKED_MEDIA_LOOKUP_LIMIT = 50;
+
+const UNKNOWN_FAILURE_REASON =
+  'Scheduled publish workflow failed before finalization.';
 
 @Injectable()
 export class ScheduledPostWorkflowService implements OnModuleInit {
@@ -555,7 +560,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
       this.readRequest(action.input),
       typeof action.input.workflowError === 'string'
         ? action.input.workflowError
-        : 'Scheduled publish workflow failed before finalization.',
+        : UNKNOWN_FAILURE_REASON,
     );
   }
 
@@ -585,9 +590,10 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
       });
       return { reason: 'not_eligible', skipped: true };
     }
+    const reason = toWorkflowFailureReason(workflowError);
     return this.deliveryService.failTerminalValidation(
       post,
-      new Error(workflowError),
+      new Error(isDatabaseClientText(reason) ? UNKNOWN_FAILURE_REASON : reason),
     );
   }
 

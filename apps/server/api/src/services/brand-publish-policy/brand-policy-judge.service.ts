@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
+import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
 import {
   buildPolicyJudgeMessages,
   MAX_POLICY_JUDGE_TEXT_LENGTH,
-  POLICY_JUDGE_MAX_TOKENS,
   POLICY_JUDGE_SCHEMA_NAME,
   type PolicyJudgeRules,
   type PolicyJudgment,
@@ -124,7 +124,7 @@ export class BrandPolicyJudgeService {
     try {
       judgment = await this.llm.completeStructured(
         {
-          max_tokens: POLICY_JUDGE_MAX_TOKENS,
+          max_tokens: TEXT_GENERATION_LIMITS.brandPolicyJudgment,
           messages: buildPolicyJudgeMessages(request.text, request),
           // Google background routes require Safety Retention (#10471).
           model: LLM_DEFAULTS.volumeAgent,
