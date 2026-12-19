@@ -75,6 +75,23 @@ describe('PatternExtractionWorkflowService persist-candidate', () => {
     expect(transaction).toHaveBeenCalledTimes(3);
   });
 
+  it('saves the candidate when a burst of conflicts lasts several seconds', async () => {
+    const burstEndsAt = Date.now() + 3_000;
+    transaction.mockImplementation(async () => {
+      if (Date.now() < burstEndsAt) throw writeConflict();
+      return { promotedPublic: false };
+    });
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+
+    try {
+      const outcome = persist(buildRequest()).catch((error: unknown) => error);
+      await vi.runAllTimersAsync();
+      expect(await outcome).toEqual({ promotedPublic: false });
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   it('gives up after the attempt budget and keeps the original error', async () => {
     transaction.mockRejectedValue(writeConflict());
 
@@ -85,17 +102,17 @@ describe('PatternExtractionWorkflowService persist-candidate', () => {
     await vi.runAllTimersAsync();
 
     await assertion;
-    expect(transaction).toHaveBeenCalledTimes(5);
+    expect(transaction).toHaveBeenCalledTimes(10);
   });
 
   it.each([
-    [writeConflict(), 'serialization', 5],
+    [writeConflict(), 'serialization', 10],
     [
       Object.assign(new Error('private data'), { code: 'P2034' }),
       'serialization',
-      5,
+      10,
     ],
-    [Object.assign(new Error('unique'), { code: 'P2002' }), 'unique', 5],
+    [Object.assign(new Error('unique'), { code: 'P2002' }), 'unique', 10],
     [
       Object.assign(
         new Error('Unable to start a transaction in the given time.'),
@@ -135,7 +152,7 @@ describe('PatternExtractionWorkflowService persist-candidate', () => {
     await vi.runAllTimersAsync();
     await assertion;
     expect(warn.mock.calls.at(-1)?.[1]).toEqual({
-      attempts: 6,
+      attempts: 11,
       category: 'serialization',
       outcome: 'failed',
     });

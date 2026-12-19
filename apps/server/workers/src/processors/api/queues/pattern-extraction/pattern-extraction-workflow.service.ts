@@ -6,7 +6,9 @@ import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-w
 import {
   isSerializationFailure,
   isTransactionStartFailure,
+  MAX_SERIALIZABLE_CONFLICT_ATTEMPTS,
   retryTransactionStart,
+  waitForConflictBackoff,
 } from '@api/collections/workflows/utils/serializable-retry.util';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
@@ -78,9 +80,6 @@ type FingerprintContribution = {
   sampleSize: number;
   scoreSum: number;
 };
-
-const MAX_PROMOTION_TRANSACTION_ATTEMPTS = 5;
-const PROMOTION_RETRY_BACKOFF_MS = 50;
 
 @Injectable()
 export class PatternExtractionWorkflowService implements OnModuleInit {
@@ -367,7 +366,7 @@ export class PatternExtractionWorkflowService implements OnModuleInit {
         const retryable = category === 'unique' || category === 'serialization';
         if (
           !retryable ||
-          promotionAttempt === MAX_PROMOTION_TRANSACTION_ATTEMPTS
+          promotionAttempt === MAX_SERIALIZABLE_CONFLICT_ATTEMPTS
         ) {
           this.logger.warn(`${this.logContext} candidate persistence failed`, {
             attempts,
@@ -380,13 +379,7 @@ export class PatternExtractionWorkflowService implements OnModuleInit {
           `${this.logContext} retrying concurrent fingerprint promotion`,
           { attempts, category },
         );
-        // Jitter so two aborted fingerprints do not collide again on the same tick.
-        await new Promise((resolve) =>
-          setTimeout(
-            resolve,
-            PROMOTION_RETRY_BACKOFF_MS * promotionAttempt * (1 + Math.random()),
-          ),
-        );
+        await waitForConflictBackoff(promotionAttempt);
       }
     }
   }
