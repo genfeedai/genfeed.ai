@@ -196,7 +196,7 @@ async function feedOf(
   events: ActivityDocument[],
   list: { userId?: string } = {},
 ) {
-  const rows = events.map((row) => ({ foldedIntoId: null, ...row }));
+  const rows = events.map((row) => ({ ...row, foldedIntoId: null }));
   const activity = table(rows as unknown as Row[]);
   await foldActivities(
     { $executeRaw: async () => 0, activity } as unknown as FoldingClient,
