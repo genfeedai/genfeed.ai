@@ -1,0 +1,152 @@
+'use client';
+
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
+import { Download } from 'lucide-react';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { useRef, useState } from 'react';
+import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
+import type { SignedOutThreadProps } from './props/signed-out-start.props';
+import SignedOutComposer from './SignedOutComposer';
+
+const SUGGESTION_KEYS = [
+  'suggestions.reel',
+  'suggestions.clips',
+  'suggestions.trends',
+  'suggestions.weekly',
+] as const;
+
+function scrollReplyIntoView(reply: HTMLDivElement | null) {
+  reply?.scrollIntoView({ block: 'nearest' });
+}
+
+export default function SignedOutThread({
+  messages,
+  onSend,
+  signInHref,
+}: SignedOutThreadProps) {
+  const t = useTranslations('common.signedOutStart');
+  const [draft, setDraft] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  function sendDraft() {
+    const message = draft.trim();
+    if (message) {
+      onSend(message);
+      setDraft('');
+    }
+  }
+
+  function fillDraft(suggestion: string) {
+    setDraft(suggestion);
+    textareaRef.current?.focus();
+  }
+
+  const composer = (
+    <SignedOutComposer
+      onChange={setDraft}
+      onSend={sendDraft}
+      textareaRef={textareaRef}
+      value={draft}
+    />
+  );
+
+  if (messages.length === 0) {
+    return (
+      <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center gap-5 px-4 py-8">
+        <h1 className="text-center text-2xl font-semibold">{t('title')}</h1>
+        {composer}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {SUGGESTION_KEYS.map((key) => (
+            <Button
+              key={key}
+              className="h-auto justify-start whitespace-normal py-3 text-left"
+              onClick={() => fillDraft(t(key))}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+              withWrapper={false}
+            >
+              {t(key)}
+            </Button>
+          ))}
+        </div>
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-card p-4 text-sm">
+          <div>
+            <h2 className="font-medium">{t('macTitle')}</h2>
+            <p className="text-muted-foreground">{t('macDescription')}</p>
+          </div>
+          <Button
+            asChild
+            size={ButtonSize.SM}
+            variant={ButtonVariant.SECONDARY}
+            withWrapper={false}
+          >
+            <a
+              href={DESKTOP_DOWNLOAD_URL}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              <Download aria-hidden="true" className="size-4" />
+              {t('download')}
+            </a>
+          </Button>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto flex h-full w-full max-w-2xl flex-col gap-4 px-4 py-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+        <ol className="flex flex-col gap-3">
+          {messages.map((message, index) => (
+            <li
+              // biome-ignore lint/suspicious/noArrayIndexKey: messages are only ever appended, and two can be equal
+              key={index}
+              className="ph-no-capture ph-mask max-w-[85%] self-end whitespace-pre-wrap break-words rounded-card bg-tertiary px-4 py-2 text-sm"
+            >
+              {message}
+            </li>
+          ))}
+        </ol>
+        <div
+          key={messages.length}
+          ref={scrollReplyIntoView}
+          className="flex flex-col gap-3"
+        >
+          <InlineMessage>{t('notSignedIn')}</InlineMessage>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.DEFAULT}
+              withWrapper={false}
+            >
+              <Link href={signInHref}>{t('signInAndBuy')}</Link>
+            </Button>
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+              withWrapper={false}
+            >
+              <a
+                href={DESKTOP_DOWNLOAD_URL}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {t('getMacApp')}
+              </a>
+            </Button>
+          </div>
+          <InlineMessage role="none" size="xs" tone="muted">
+            {t('messageKept')}
+          </InlineMessage>
+        </div>
+      </div>
+      {composer}
+    </div>
+  );
+}

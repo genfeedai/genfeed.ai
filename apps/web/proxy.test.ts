@@ -1666,6 +1666,21 @@ describe('proxy', () => {
   });
 
   describe('signed-out first page', () => {
+    beforeEach(() => {
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+    });
+
+    it('keeps a self-hosted root visit on login', async () => {
+      vi.stubEnv('GENFEED_CLOUD', undefined);
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(makeSignedOutRequest('/'));
+
+      expect(response.headers.get('location')).toBe(
+        'http://localhost:3000/login',
+      );
+    });
+
     function rejectSession() {
       fetchMock.mockImplementation(
         async () => new Response('unauthorized', { status: 401 }),
@@ -1700,9 +1715,9 @@ describe('proxy', () => {
         const response = await proxy(makeSignedOutRequest('/', search));
 
         expect(response.status).toBe(307);
-        expect(
-          new URL(response.headers.get('location') ?? '').pathname,
-        ).toBe('/login');
+        expect(new URL(response.headers.get('location') ?? '').pathname).toBe(
+          '/login',
+        );
       },
     );
 

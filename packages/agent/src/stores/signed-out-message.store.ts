@@ -2,8 +2,15 @@ import {
   readConversationComposerDraft,
   writeConversationComposerDocument,
 } from '@genfeedai/agent/stores/conversation-composer-draft.store';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 
 const STORAGE_KEY = 'genfeed:signed-out-message';
+const CLAIM_PARAM = 'kept';
+
+interface SignedOutMessageRecord {
+  id: string;
+  text: string;
+}
 
 /** A shared browser must not hand one visitor's words to the next for long. */
 const MAX_AGE_MS = 60 * 60 * 1000;
@@ -20,21 +27,35 @@ function getStorage(): Storage | null {
   }
 }
 
-/** Keeps what a visitor typed before they had an account. */
-export function keepSignedOutMessage(text: string): void {
+/**
+ * Keeps what a visitor typed before they had an account. The returned id goes
+ * into the visitor's own sign-in link (`getSignedOutMessageContinuation`), so
+ * `dropUnclaimedSignedOutMessage` can tell their sign-in from someone else's.
+ */
+export function keepSignedOutMessage(text: string): string | null {
   const message = text.trim();
   if (!message) {
-    return;
+    return null;
   }
 
+  // randomUUID is missing on a plain-http host, such as a self-hosted install.
+  const id =
+    globalThis.crypto?.randomUUID?.() ??
+    `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   try {
     getStorage()?.setItem(
       STORAGE_KEY,
-      JSON.stringify({ savedAt: Date.now(), text: message }),
+      JSON.stringify({ id, savedAt: Date.now(), text: message }),
     );
   } catch {
     // Best effort: sign-in still works when storage is full or blocked.
   }
+  return id;
+}
+
+/** Where sign-in continues for the visitor who typed the message. */
+export function getSignedOutMessageContinuation(id: string): string {
+  return `${APP_ROUTES.AGENT.NEW}?${new URLSearchParams({ [CLAIM_PARAM]: id })}`;
 }
 
 export function clearSignedOutMessage(): void {
@@ -45,7 +66,7 @@ export function clearSignedOutMessage(): void {
   }
 }
 
-export function readSignedOutMessage(): string | null {
+function readRecord(): SignedOutMessageRecord | null {
   try {
     const raw = getStorage()?.getItem(STORAGE_KEY);
     if (!raw) {
@@ -60,9 +81,11 @@ export function readSignedOutMessage(): string | null {
       typeof value.text === 'string' &&
       'savedAt' in value &&
       typeof value.savedAt === 'number' &&
+      'id' in value &&
+      typeof value.id === 'string' &&
       Date.now() - value.savedAt < MAX_AGE_MS
     ) {
-      return value.text;
+      return { id: value.id, text: value.text };
     }
   } catch {
     // An unreadable record is dropped below.
@@ -70,6 +93,22 @@ export function readSignedOutMessage(): string | null {
 
   clearSignedOutMessage();
   return null;
+}
+
+export function readSignedOutMessage(): string | null {
+  return readRecord()?.text ?? null;
+}
+
+/**
+ * Called when sign-in or sign-up opens. A continuation without the message's
+ * id means someone else may be signing in on this browser, so it is dropped.
+ */
+export function dropUnclaimedSignedOutMessage(continuation: string): void {
+  const record = readRecord();
+  const params = new URLSearchParams(continuation.split('?')[1]);
+  if (record && params.get(CLAIM_PARAM) !== record.id) {
+    clearSignedOutMessage();
+  }
 }
 
 /**

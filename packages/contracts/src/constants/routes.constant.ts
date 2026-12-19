@@ -13,6 +13,8 @@ export const APP_ROUTES = {
   LOGIN: '/login',
   LOGIN_MAGIC_LINK: '/login/magic-link',
   LOGIN_PASSWORD: '/login/password',
+  /** What a signed-out visitor sees first on Genfeed Cloud. */
+  LOGIN_START: '/login/start',
   LOGOUT: '/logout',
   MANAGED_CREDITS_SUCCESS: '/managed-credits/success',
   OAUTH: '/oauth',
