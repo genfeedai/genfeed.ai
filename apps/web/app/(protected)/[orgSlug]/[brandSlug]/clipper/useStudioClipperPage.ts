@@ -1308,20 +1308,6 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     );
   }, []);
 
-  const resetToInput = useCallback(() => {
-    setStep('input');
-    setProject(null);
-    setSelectedIds(new Set());
-    setEditedHighlights([]);
-    setError(null);
-    setPendingReferenceFrameId(null);
-    setFailedReferenceFrameId(null);
-    setReferenceFrameError(null);
-    setSourceFileState(null);
-    setUploadProgress(0);
-    router.push(href(APP_ROUTES.STUDIO.CLIPPER));
-  }, [href, router]);
-
   const selectedCount = selectedIds.size;
 
   return {
@@ -1347,7 +1333,6 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     pendingReferenceFrameId,
     project,
     referenceFrameError,
-    resetToInput,
     retryReferenceFrameSelection,
     selectedCount,
     selectedIds,

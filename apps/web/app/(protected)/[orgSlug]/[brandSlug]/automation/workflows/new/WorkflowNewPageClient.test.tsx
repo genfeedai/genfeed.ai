@@ -21,12 +21,11 @@ describe(relativePath, () => {
     expect(source).not.toContain('execution?._id');
   });
 
-  it('keeps module and graph authoring chrome in one section topbar', () => {
+  it('keeps one section topbar and one context panel around the canvas', () => {
     const source = readFileSync(join(process.cwd(), relativePath), 'utf8');
 
     expect(source).toContain('<WorkflowEditorSectionTopbar');
-    expect(source).toContain('graphChrome=');
-    expect(source).toContain('<CloudActionNodeInspector />');
+    expect(source).toContain('<WorkflowEditorContextPanel');
     expect(source).toContain(
       'workflow-editor-shell flex h-full min-h-0 flex-col overflow-hidden',
     );

@@ -157,11 +157,9 @@
     "apps/web/src/features/workflows/components/dropdowns/multiselect/DropdownMultiSelect.tsx": 1,
     "apps/web/src/features/workflows/components/dropdowns/multiselect/MultiSelectOptionsList.tsx": 1,
     "apps/web/src/features/workflows/components/dropdowns/multiselect/MultiSelectTabBar.tsx": 1,
-    "apps/web/src/features/workflows/components/editor/CloudWorkflowToolbar.tsx": 1,
-    "apps/web/src/features/workflows/components/editor/WorkflowEditorSectionTopbar.tsx": 1,
-    "apps/web/src/features/workflows/components/ExecutionPanel.tsx": 12,
+    "apps/web/src/features/workflows/components/ExecutionPanel.tsx": 11,
     "apps/web/src/features/workflows/components/ui/media/MediaPreview.tsx": 3,
-    "apps/web/src/features/workflows/components/WorkflowRunPanel.tsx": 5,
+    "apps/web/src/features/workflows/components/WorkflowRunPanel.tsx": 2,
     "apps/web/src/features/workflows/nodes/automation/ReviewGateNode.tsx": 22,
     "apps/web/src/features/workflows/nodes/input/CloudImageInputNode.tsx": 15,
     "apps/web/src/features/workflows/nodes/input/CloudVideoInputNode.tsx": 14,
@@ -320,9 +318,7 @@
     "packages/workflows/src/ui/panels/ActionNodeInspector.tsx": 1,
     "packages/workflows/src/ui/panels/DebugPanel.tsx": 7,
     "packages/workflows/src/ui/toolbar/BottomBar.tsx": 7,
-    "packages/workflows/src/ui/toolbar/OverflowMenu.tsx": 1,
     "packages/workflows/src/ui/toolbar/SaveIndicator.tsx": 6,
-    "packages/workflows/src/ui/toolbar/Toolbar.tsx": 13,
     "packages/workflows/src/ui/ui/comparison-slider.tsx": 1,
     "packages/workflows/src/ui/ui/grid-position-selector.tsx": 2
   }

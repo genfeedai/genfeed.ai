@@ -777,6 +777,9 @@ export class StoryboardStillsService {
         actualAmount: operation.credits,
         brandId,
         description: 'Storyboard sketch still',
+        ...(operation.assetId
+          ? { metadata: { assetId: operation.assetId } }
+          : {}),
       });
       return 'settled';
     } catch (error: unknown) {

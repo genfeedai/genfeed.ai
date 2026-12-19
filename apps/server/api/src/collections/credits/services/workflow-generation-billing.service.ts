@@ -27,6 +27,7 @@ import {
 import { lockWorkflowFundingRecoveryExecution } from '@api/helpers/utils/credits/workflow-generation-recovery.util';
 import {
   calculateWorkflowGenerationSettlement,
+  singleChargedWorkflowAsset,
   workflowGenerationHoldAmount,
 } from '@api/helpers/utils/credits/workflow-generation-settlement.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -846,6 +847,7 @@ export class WorkflowGenerationBillingService {
     if (hold.status !== CreditReservationStatus.RESERVED) return;
     const settlement = calculateWorkflowGenerationSettlement(plan);
     if (!settlement) return;
+    const assetId = singleChargedWorkflowAsset(settlement.operations);
     if (settlement.actualAmount === 0)
       await this.credits.releaseReservation({
         reservationId: hold.id,
@@ -865,6 +867,7 @@ export class WorkflowGenerationBillingService {
           workflowExecutionId: executionId,
           workflowManifestHash: plan.manifestHash,
           workflowOperations: settlement.operations,
+          ...(assetId ? { assetId } : {}),
         },
       });
   }

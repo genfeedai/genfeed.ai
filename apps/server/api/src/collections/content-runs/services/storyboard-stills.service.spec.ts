@@ -495,6 +495,7 @@ describe('StoryboardStillsService reconcile', () => {
         reservationId: 'res-1',
         actualAmount: 4,
         brandId: 'brand-1',
+        metadata: { assetId: 'asset-1' },
       }),
     );
     const config = context.current();

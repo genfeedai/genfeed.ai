@@ -237,9 +237,6 @@
     "apps/web/src/features/workflows/components/dropdowns/multiselect/DropdownMultiSelect.tsx": {
       "unstyled-look": 1
     },
-    "apps/web/src/features/workflows/components/editor/CloudWorkflowToolbar.tsx": {
-      "unstyled-look": 1
-    },
     "apps/web/src/features/workflows/components/editor/WorkflowPromptPicker.tsx": {
       "unstyled-look": 1
     },

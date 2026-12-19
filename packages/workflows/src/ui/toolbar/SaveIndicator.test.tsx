@@ -52,10 +52,4 @@ describe('SaveIndicator', () => {
     render(<SaveIndicator isDirty={false} isSaving={false} />);
     expect(screen.getByText('Saved')).toBeInTheDocument();
   });
-
-  it('pill variant renders the pill classes', () => {
-    useWorkflowStore.setState({ isSaving: true });
-    render(<SaveIndicator variant="pill" />);
-    expect(screen.getByText('Saving…')).toHaveClass('rounded-full');
-  });
 });

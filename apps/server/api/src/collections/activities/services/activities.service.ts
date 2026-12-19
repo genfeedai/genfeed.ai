@@ -12,6 +12,7 @@ import {
   normalizeActivityDocument,
 } from '@api/collections/activities/utils/activity-document.util';
 import { collapsePostActivities } from '@api/collections/activities/utils/activity-post-groups.util';
+import { loadChargeOutputs } from '@api/collections/activities/utils/charge-output.util';
 import { hydrateGenerationActivity } from '@api/collections/activities/utils/generation-activity.util';
 import { GENERATION_INGREDIENT_SELECT } from '@api/collections/activities/utils/generation-ingredient.select';
 import { normalizeActionOrigin, withActionOriginMetadata } from '@api/index';
@@ -84,17 +85,19 @@ export class ActivitiesService extends BaseService<
   /**
    * Attaches the names an activity row needs so the UI never prints an id:
    * `organizationLabel`, `brandLabel`, `userLabel`, and for a breakout offer
-   * the `preview` of the post itself. Each is one read by id for the whole
-   * page. Callers run it under the same tenant context as the list, so a
+   * the `preview` of the post itself. A credit charge for media gets the
+   * `ingredient` it paid for and a `chargeOutputState`. Each is a read by id
+   * for the whole page. Callers run it under the same tenant context as the list, so a
    * member only ever resolves names inside their own scope.
    */
   async attachDisplayContext(
     activities: ActivityDocument[],
   ): Promise<ActivityDocument[]> {
     if (!activities.length) return activities;
-    const [names, previews] = await Promise.all([
+    const [names, previews, chargeOutputs] = await Promise.all([
       loadActivityNames(this.prisma, activities),
       loadBreakoutPreviews(this.prisma, activities),
+      loadChargeOutputs(this.prisma, activities),
     ]);
     return activities.map((activity) => {
       const organizationLabel = activity.organizationId
@@ -110,12 +113,17 @@ export class ActivitiesService extends BaseService<
             )
           : undefined;
       const preview = previews.get(activity.id);
+      const chargeOutput = chargeOutputs.get(activity.id);
       return {
         ...activity,
         ...(organizationLabel ? { organizationLabel } : {}),
         ...(brandLabel ? { brandLabel } : {}),
         ...(userLabel ? { userLabel } : {}),
         ...(preview ? { preview } : {}),
+        ...(chargeOutput ? { chargeOutputState: chargeOutput.state } : {}),
+        ...(chargeOutput?.ingredient
+          ? { ingredient: chargeOutput.ingredient }
+          : {}),
       };
     });
   }

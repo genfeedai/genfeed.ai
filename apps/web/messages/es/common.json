@@ -2343,6 +2343,7 @@
     "empty": "Selecciona un elemento para ver los detalles",
     "label": "Detalles de la selección",
     "resize": "Cambiar el tamaño de los detalles",
+    "runWorkflow": "Ejecutar flujo de trabajo",
     "workflow": "Flujo de trabajo",
     "workflowRun": "Ejecución de flujo de trabajo"
   },
@@ -2994,18 +2995,26 @@
         "delete": "Eliminar",
         "disableSchedule": "Desactivar programación",
         "duplicate": "Duplicar",
+        "export": "Exportar",
+        "import": "Importar",
         "menu": "Acciones del flujo de trabajo",
         "open": "Abrir",
         "publish": "Publicar",
         "publishAlreadyPublished": "Este flujo de trabajo ya está publicado.",
         "publishArchived": "Los flujos de trabajo archivados no se pueden publicar.",
         "publishRequiresNodes": "Añade al menos un nodo antes de publicar.",
+        "rename": "Cambiar nombre",
+        "renameCancel": "Cancelar",
+        "renameLabel": "Nombre del flujo de trabajo",
+        "renameSave": "Guardar",
+        "renameTitle": "Cambiar nombre del flujo de trabajo",
         "retry": "Reintentar",
         "run": "Ejecutar",
         "runRequiresNodes": "Añade al menos un nodo antes de ejecutar.",
         "running": "Ejecutando…",
         "schedule": "Programar",
-        "scheduleTooltip": "Definir una programación recurrente"
+        "scheduleTooltip": "Definir una programación recurrente",
+        "shortcuts": "Atajos de teclado"
       },
       "detail": {
         "loadingEditor": "Cargando el editor…"

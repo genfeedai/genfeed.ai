@@ -813,6 +813,9 @@ export class StoryboardShotRendersService {
           operation.stage === 'draft'
             ? 'Storyboard shot draft render'
             : 'Storyboard shot final render',
+        ...(operation.assetId
+          ? { metadata: { assetId: operation.assetId } }
+          : {}),
       });
       return 'settled';
     } catch (error: unknown) {

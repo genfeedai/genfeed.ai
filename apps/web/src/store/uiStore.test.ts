@@ -113,14 +113,6 @@ describe('useUIStore', () => {
 
       expect(useUIStore.getState().activeModal).toBe('welcome');
     });
-
-    it('should open the settings modal', () => {
-      const { openModal } = useUIStore.getState();
-
-      openModal('settings');
-
-      expect(useUIStore.getState().activeModal).toBe('settings');
-    });
   });
 
   describe('closeModal', () => {

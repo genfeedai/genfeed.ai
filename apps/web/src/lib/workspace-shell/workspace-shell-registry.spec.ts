@@ -94,10 +94,8 @@ describe('workspace shell trusted registry', () => {
     ['/acme/moonrise/library/voices', 'Library', 'Assets'],
     ['/acme/moonrise/playground', 'Playground', 'Canvas'],
     ['/acme/moonrise/motion', 'Motion', 'Projects'],
-    ['/acme/moonrise/motion/project-1', 'Motion', 'Project'],
     ['/acme/moonrise/turbo', 'Turbo', 'Projects'],
     ['/acme/moonrise/clipper', 'Clipper', 'Projects'],
-    ['/acme/moonrise/clipper/project-1', 'Clipper', 'Project'],
     ['/acme/moonrise/storyboard', 'Storyboard', 'Runs'],
     ['/acme/moonrise/editor', 'Editor', 'Projects'],
     ['/acme/moonrise/editor/project-1', 'Editor', 'Project'],
@@ -105,12 +103,6 @@ describe('workspace shell trusted registry', () => {
     ['/acme/~/apps', 'Apps', 'Apps'],
     ['/acme/moonrise/discovery/trends', 'Discovery', 'Trends'],
     ['/acme/moonrise/automation/workflows', 'Automation', 'Workflows'],
-    ['/acme/moonrise/automation/workflows/new', 'Automation', 'New Workflow'],
-    [
-      '/acme/moonrise/automation/workflows/workflow-1',
-      'Automation',
-      'Workflow',
-    ],
     ['/acme/moonrise/automation', 'Automation', 'Overview'],
     ['/acme/moonrise/automation/content-runs', 'Automation', 'Content Runs'],
     ['/acme/moonrise/automation/agents', 'Automation', 'Agents'],
@@ -181,6 +173,19 @@ describe('workspace shell trusted registry', () => {
     });
   });
 
+  it.each([
+    ['/acme/moonrise/automation/workflows/new', 'New Workflow'],
+    ['/acme/moonrise/automation/workflows/workflow-1', 'Workflow'],
+  ])('links the editor at %s back to Workflows', (pathname, leafLabel) => {
+    expect(resolveWorkspaceShellRoute(pathname)?.breadcrumb).toEqual({
+      leafLabel,
+      parentHref: '/automation/workflows',
+      parentLabel: 'Workflows',
+      rootHref: '/automation/overview',
+      rootLabel: 'Automation',
+    });
+  });
+
   it('links a run back to Runs and Automation', () => {
     expect(
       resolveWorkspaceShellRoute('/acme/moonrise/automation/runs/run-1')
@@ -232,6 +237,9 @@ describe('workspace shell trusted registry', () => {
       'Accounts',
       '/analytics/accounts',
     ],
+    ['/acme/moonrise/turbo/project-1', 'Project', 'Projects', '/turbo'],
+    ['/acme/moonrise/clipper/project-1', 'Project', 'Projects', '/clipper'],
+    ['/acme/moonrise/motion/project-1', 'Project', 'Projects', '/motion'],
     [
       '/acme/moonrise/analytics/brands/brand-1',
       'Brand Details',

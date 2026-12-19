@@ -326,6 +326,7 @@ export class TurboProjectReconcileService {
       if (outcome.kind === 'completed') {
         settled = await this.credits.settle({
           actorUserId: project.userId,
+          assetId: outcome.ingredientId,
           brandId: project.brandId,
           // An avatar is billed per second: it settles to the clip length.
           ...(outcome.category === IngredientCategory.AVATAR

@@ -80,6 +80,7 @@ export class TurboProjectCreditsService {
    */
   async settle(input: {
     actorUserId: string;
+    assetId: string;
     brandId?: string | null;
     clip?: { durationSeconds?: number };
     description: string;
@@ -100,6 +101,7 @@ export class TurboProjectCreditsService {
             ...(input.clip.durationSeconds !== undefined
               ? { actualSeconds: input.clip.durationSeconds }
               : {}),
+            assetId: input.assetId,
             brandId: input.brandId,
             description: input.description,
             fallbackCredits: dispatch.credits,
@@ -122,6 +124,7 @@ export class TurboProjectCreditsService {
         actualAmount: dispatch.credits,
         ...(input.brandId ? { brandId: input.brandId } : {}),
         description: input.description,
+        metadata: { assetId: input.assetId },
         organizationId: input.organizationId,
         source: input.source,
         ...(dispatch.reservationId

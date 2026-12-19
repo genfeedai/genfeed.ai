@@ -5,7 +5,6 @@ import {
   BackgroundVariant,
   type Connection,
   ConnectionMode,
-  Controls,
   type EdgeChangeset,
   type EdgeTypes,
   type FitViewOptions,
@@ -60,6 +59,7 @@ import { useSettingsStore } from '../stores/settingsStore';
 import { useUIStore } from '../stores/uiStore';
 import { useWorkflowStore } from '../stores/workflow';
 import { getHandleType } from '../stores/workflow/helpers/nodeHelpers';
+import { CanvasControls } from './CanvasControls';
 import { ConnectionDropMenu } from './ConnectionDropMenu';
 import { EditableEdge } from './EditableEdge';
 import { GroupOverlay } from './GroupOverlay';
@@ -916,7 +916,7 @@ export function WorkflowCanvas({
               lineWidth={1}
               color="hsl(var(--foreground) / 0.1)"
             />
-            <Controls />
+            <CanvasControls />
             {showMinimap && (
               <MiniMap
                 nodeStrokeWidth={0}

@@ -242,6 +242,21 @@ describe('stage settlement and failure compensation', () => {
     );
     expect(receipt().state).toBe('settled');
   });
+  it('names the rendered image on its charge', async () => {
+    const { credits, service } = setup('reserved');
+    await service.settle(
+      'org',
+      'run',
+      'op',
+      imageLine,
+      true,
+      undefined,
+      'image-1',
+    );
+    expect(credits.settleReservation).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ metadata: { assetId: 'image-1' } }),
+    );
+  });
   it('records an expired hold as released instead of charging or failing', async () => {
     const { credits, service, receipt } = setup('reserved');
     credits.settleReservation.mockRejectedValueOnce(
@@ -371,6 +386,19 @@ describe('per-second clip settlement (#6933)', () => {
     );
     expect(credits.deductCreditsFromOrganization).not.toHaveBeenCalled();
     expect(receipt()).toMatchObject({ settledAmount: 103, state: 'settled' });
+  });
+
+  it('names the clip on both the hold charge and the overrun charge', async () => {
+    const { credits, service } = setup();
+    await service.settle('org', 'run', 'op', videoLine, false, 20, 'clip-1');
+    expect(credits.settleReservation).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({ assetId: 'clip-1' }),
+      }),
+    );
+    expect(
+      credits.deductCreditsFromOrganization.mock.calls[0]?.[5]?.metadata,
+    ).toMatchObject({ assetId: 'clip-1' });
   });
 
   it('tops up a longer clip once, even when settlement is retried', async () => {

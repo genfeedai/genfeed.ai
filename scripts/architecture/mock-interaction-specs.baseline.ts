@@ -320,5 +320,4 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/src/components/topbars/credits-bar/CreditsLiveSync.test.tsx',
   // keep: The helper's output channel is the injected stores and API client; it returns nothing.
   'packages/workflows/src/ui/stores/execution/helpers/pollPrediction.test.ts',
-  'packages/workflows/src/ui/toolbar/Toolbar.actions.test.tsx',
 ];

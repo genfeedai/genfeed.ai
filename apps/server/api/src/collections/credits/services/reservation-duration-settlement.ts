@@ -29,6 +29,8 @@ export interface ReservationDurationSettlementInput {
   reservationId?: string;
   /** What the hold settles at when it carries no per-second quote. */
   fallbackCredits: number;
+  /** The delivered clip, so the charge can be shown with what it paid for. */
+  assetId?: string;
   /** The measured length of the delivered clip, when one is known. */
   actualSeconds?: number;
 }
@@ -79,6 +81,7 @@ export async function settleReservationAtDuration(
       actualAmount: input.fallbackCredits,
       ...(input.brandId ? { brandId: input.brandId } : {}),
       description: input.description,
+      ...(input.assetId ? { metadata: { assetId: input.assetId } } : {}),
       ...(reservationId
         ? { reservationId }
         : { idempotencyKey: input.workloadId }),
@@ -124,7 +127,10 @@ export async function settleReservationAtDuration(
         // completion charge allow: the clip was delivered, so it is owed.
         maxOverdraftCredits:
           MEDIA_GENERATION_LATE_SETTLEMENT_MAX_OVERDRAFT_CREDITS,
-        metadata: { durationTopUpOfReservationId: reservation.id },
+        metadata: {
+          ...(input.assetId ? { assetId: input.assetId } : {}),
+          durationTopUpOfReservationId: reservation.id,
+        },
       },
     );
   return { settledCredits, topUpCredits };
@@ -150,7 +156,10 @@ async function settleHold(
     actualAmount: evidence.settlement.settleCredits,
     ...(input.brandId ? { brandId: input.brandId } : {}),
     description: input.description,
-    metadata: { durationSettlement: evidence.durationSettlement },
+    metadata: {
+      ...(input.assetId ? { assetId: input.assetId } : {}),
+      durationSettlement: evidence.durationSettlement,
+    },
     organizationId: input.organizationId,
     reservationId: reservation.id,
     ...(input.source ? { source: input.source } : {}),

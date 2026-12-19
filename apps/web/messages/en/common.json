@@ -1852,6 +1852,7 @@
     "empty": "Select an item to see details",
     "label": "Selection details",
     "resize": "Resize details",
+    "runWorkflow": "Run workflow",
     "workflow": "Workflow",
     "workflowRun": "Workflow run"
   },
@@ -2503,18 +2504,26 @@
         "delete": "Delete",
         "disableSchedule": "Disable schedule",
         "duplicate": "Duplicate",
+        "export": "Export",
+        "import": "Import",
         "menu": "Workflow actions",
         "open": "Open",
         "publish": "Publish",
         "publishAlreadyPublished": "This workflow is already published.",
         "publishArchived": "Archived workflows cannot be published.",
         "publishRequiresNodes": "Add at least one node before publishing.",
+        "rename": "Rename",
+        "renameCancel": "Cancel",
+        "renameLabel": "Workflow name",
+        "renameSave": "Save",
+        "renameTitle": "Rename workflow",
         "retry": "Retry",
         "run": "Run",
         "runRequiresNodes": "Add at least one node before running.",
         "running": "Running…",
         "schedule": "Schedule",
-        "scheduleTooltip": "Set a recurring schedule"
+        "scheduleTooltip": "Set a recurring schedule",
+        "shortcuts": "Keyboard shortcuts"
       },
       "detail": {
         "loadingEditor": "Loading editor…"

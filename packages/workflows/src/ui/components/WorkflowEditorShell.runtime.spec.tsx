@@ -13,13 +13,19 @@ vi.mock('./SmallGraphViewportGuard', () => ({
   SmallGraphViewportGuard: () => null,
 }));
 
+vi.mock('./WorkflowValidationAlert', () => ({
+  WorkflowValidationAlert: () => null,
+}));
+
 describe('WorkflowEditorShell runtime smoke test', () => {
   it('renders without throwing when the canvas subtree is stubbed', async () => {
     const { WorkflowEditorShell } = await import('./WorkflowEditorShell');
 
-    render(<WorkflowEditorShell toolbar={<div data-testid="toolbar" />} />);
+    render(
+      <WorkflowEditorShell canvasTools={<div data-testid="canvas-tools" />} />,
+    );
 
-    expect(screen.getByTestId('toolbar')).toBeTruthy();
+    expect(screen.getByTestId('canvas-tools')).toBeTruthy();
     expect(screen.getByTestId('workflow-canvas')).toBeTruthy();
     expect(screen.getByTestId('bottom-bar')).toBeTruthy();
   });

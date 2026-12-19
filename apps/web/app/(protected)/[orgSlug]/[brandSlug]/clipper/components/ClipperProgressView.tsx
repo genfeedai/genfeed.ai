@@ -26,7 +26,6 @@ import ClipperResultCard from './ClipperResultCard';
 export default function ClipperProgressView({
   clipsService,
   isRetrying,
-  onReset,
   onRetryFailedClips,
   onRetrySource,
   project,
@@ -309,14 +308,6 @@ export default function ClipperProgressView({
           </Card>
         )
       )}
-
-      <div className="mt-8">
-        <Button
-          variant={ButtonVariant.LINK}
-          onClick={onReset}
-          label={t('backToProjects')}
-        />
-      </div>
     </div>
   );
 }

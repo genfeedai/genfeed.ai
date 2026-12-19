@@ -3,7 +3,6 @@
     "account": "Cuenta",
     "accounts": "Cuentas",
     "brand": "Marca",
-    "close": "Cerrar la configuración",
     "connectAccounts": "Conecta X o LinkedIn para esta marca para elegir cuentas.",
     "minScore": "Puntuación mínima",
     "minScorePlaceholder": "Retener por debajo de esta puntuación",
@@ -45,8 +44,17 @@
     "searchLabel": "Buscar nodos",
     "searchPlaceholder": "Buscar nodos"
   },
-  "agentLayout": {
-    "canvas": "Lienzo"
+  "canvasControls": {
+    "autoLayout": "Ordenar nodos automáticamente",
+    "cannotRun": "No se puede ejecutar el flujo de trabajo",
+    "debug": "Depuración",
+    "debugHint": "Modo de depuración activo: las llamadas a la API son simuladas",
+    "dismissErrors": "Descartar problemas",
+    "moreErrors": "+{count} errores más",
+    "redo": "Rehacer",
+    "redoHint": "Rehacer (Ctrl+Mayús+Z)",
+    "undo": "Deshacer",
+    "undoHint": "Deshacer (Ctrl+Z)"
   },
   "nodePalette": {
     "image": {
@@ -310,11 +318,9 @@
       "groupLabel": "Anotaciones",
       "title": "Anotación"
     },
-    "closeInspector": "Cerrar la configuración",
     "connectImage": "Conecta primero una imagen.",
     "expandPreview": "Ampliar la vista previa",
     "inputImageAlt": "Imagen de entrada",
-    "inspectorLabel": "Configuración de {title}",
     "moreInInspector": "Más en el inspector: duración, relación de aspecto, intensidad.",
     "moreIssues": "{first} (+{count} más)",
     "motion": {
