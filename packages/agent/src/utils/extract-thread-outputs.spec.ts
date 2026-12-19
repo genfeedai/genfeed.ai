@@ -38,6 +38,38 @@ describe('extractThreadOutputs', () => {
     ]);
   });
 
+  it('names a finished output saved while it was generating', () => {
+    const [output] = extractThreadOutputs([
+      {
+        content: 'assistant',
+        createdAt: '2026-03-20T10:00:00.000Z',
+        id: 'message-1',
+        metadata: {
+          uiActions: [
+            {
+              assetId: 'asset',
+              assetKind: 'image',
+              description: 'Image is generating from: "A red bike"',
+              id: 'action-1',
+              images: ['https://cdn.test/output-1.png'],
+              status: 'processing',
+              title: 'Image generating',
+              type: 'content_preview_card',
+            },
+          ],
+        },
+        role: 'assistant',
+        threadId: 'thread-1',
+      },
+    ]);
+
+    expect(output).toMatchObject({
+      description: 'Image generated from: "A red bike"',
+      title: 'Image generated',
+      variants: [{ title: 'Image generated' }],
+    });
+  });
+
   it('preserves ingredient title and thumbnail on picked video outputs', () => {
     const outputs = extractThreadOutputs([
       {
