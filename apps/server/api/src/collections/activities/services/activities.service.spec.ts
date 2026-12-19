@@ -1,4 +1,8 @@
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
+import {
+  type Row,
+  table,
+} from '@api/collections/activities/utils/activity-feed.fixture';
 import { GENERATION_INGREDIENT_SELECT } from '@api/collections/activities/utils/generation-ingredient.select';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import {
@@ -150,8 +154,9 @@ describe('ActivitiesService batched writes', () => {
       ),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     };
-    const $transaction = vi.fn((operations: Promise<unknown>[]) =>
-      Promise.all(operations),
+    const $transaction = vi.fn(
+      async (work: Promise<unknown>[] | ((tx: unknown) => unknown)) =>
+        typeof work === 'function' ? work({ activity }) : Promise.all(work),
     );
     return {
       $transaction,
@@ -198,7 +203,14 @@ describe('ActivitiesService batched writes', () => {
 
       expect(activity.findMany).toHaveBeenCalledTimes(1);
       expect(activity.findMany).toHaveBeenCalledWith({
-        select: { data: true, id: true },
+        select: {
+          action: true,
+          data: true,
+          entityId: true,
+          entityModel: true,
+          id: true,
+          organizationId: true,
+        },
         where: {
           id: { in: ['activity-1', 'activity-2', 'activity-foreign'] },
           isDeleted: false,
@@ -212,7 +224,7 @@ describe('ActivitiesService batched writes', () => {
     });
 
     it('collapses a flag-only change to one updateMany', async () => {
-      const { $transaction, activity, service } = makeService();
+      const { activity, service } = makeService();
       activity.findMany.mockResolvedValue([
         { data: {}, id: 'activity-1' },
         { data: {}, id: 'activity-2' },
@@ -234,7 +246,7 @@ describe('ActivitiesService batched writes', () => {
           OR: [{ userId: 'user-1' }, { organizationId: 'org-1' }],
         },
       });
-      expect($transaction).not.toHaveBeenCalled();
+      expect(activity.update).not.toHaveBeenCalled();
     });
 
     it('merges isRead into existing data inside a single transaction', async () => {
@@ -524,33 +536,14 @@ describe('ActivitiesService charge outputs', () => {
 });
 
 describe('ActivitiesService unread count', () => {
-  type Row = {
-    data: Record<string, unknown> | null;
-    isDeleted: boolean;
-    organizationId: string;
-  };
-  type Where = {
-    data?: { equals: boolean; path: string[] };
-    isDeleted?: boolean;
-    organizationId?: string;
-  };
-
   function makeService(rows: Row[]) {
-    const activity = {
-      count: async ({ where }: { where: Where }) =>
-        rows.filter(
-          (row) =>
-            row.isDeleted === (where.isDeleted ?? false) &&
-            row.organizationId === where.organizationId &&
-            (where.data === undefined ||
-              row.data?.[where.data.path[0]] === where.data.equals),
-        ).length,
-      // No charges and no post events, so nothing is folded away.
-      findMany: async () => [],
-      groupBy: async () => [],
-    };
+    const stored = rows.map((row, index) => ({
+      foldedIntoId: null,
+      id: `row-${index}`,
+      ...row,
+    }));
     return new ActivitiesService(
-      { activity } as never,
+      { activity: table(stored) } as never,
       { debug: vi.fn(), error: vi.fn() } as never,
     );
   }
@@ -578,5 +571,22 @@ describe('ActivitiesService unread count', () => {
     await expect(
       service.countUnread({ isDeleted: false, organizationId: 'org-1' }),
     ).resolves.toBe(0);
+  });
+
+  it('counts a read row once while a row it stands for is unread', async () => {
+    const scope = { isDeleted: false, organizationId: 'org-1' };
+    const service = makeService([
+      { ...scope, data: { isRead: true }, id: 'generation' },
+      ...['charge-1', 'charge-2'].map((id) => ({
+        ...scope,
+        data: {},
+        foldedIntoId: 'generation',
+        id,
+      })),
+    ]);
+
+    await expect(
+      service.countUnread({ ...scope, foldedIntoId: null }),
+    ).resolves.toBe(1);
   });
 });

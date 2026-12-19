@@ -1,3 +1,4 @@
+import { table } from '@api/collections/activities/utils/activity-feed.fixture';
 import { runWithActionOrigin } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import {
@@ -26,6 +27,7 @@ function makeRecorder(
   const deliveries: Row[] = [];
   const events: Row[] = [];
   const tx = {
+    $executeRaw: vi.fn(async () => 0),
     activity: {
       create: vi.fn(async ({ data }: { data: Row }) => ({
         createdAt: new Date('2026-09-27T10:00:00.000Z'),
@@ -39,7 +41,11 @@ function makeRecorder(
         ...(options.existingActivity ?? {}),
         ...data,
       })),
+      updateMany: vi.fn(async () => ({ count: 0 })),
     },
+    // No stored generation or charge, so no row stands for another.
+    creditTransaction: table([]),
+    ingredient: table([]),
     member: {
       findFirst: vi.fn(async ({ where }: { where: { userId: string } }) =>
         members.has(where.userId) ? { id: `member-${where.userId}` } : null,

@@ -1,9 +1,8 @@
 import {
   type ChargeReader,
-  loadChargeOutputs,
+  resolveChargeOutputs,
   toChargeActivity,
 } from '@api/collections/activities/utils/charge-output.util';
-import type { GenerationIngredient } from '@api/collections/activities/utils/generation-ingredient.select';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { CreditTransactionCategory } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
@@ -28,7 +27,16 @@ type LedgerCharge = Prisma.CreditTransactionGetPayload<{
   select: typeof LEDGER_CHARGE_SELECT;
 }>;
 
-function settlesWith(ingredient: GenerationIngredient, chargedAt: Date) {
+/** Folding only needs to know which asset it is, never its media. */
+const PAID_ASSET_SELECT = {
+  brandId: true,
+  createdAt: true,
+  id: true,
+  organizationId: true,
+  sourceActionId: true,
+} satisfies Prisma.IngredientSelect;
+
+function settlesWith(ingredient: { createdAt: Date }, chargedAt: Date) {
   const offset = chargedAt.getTime() - ingredient.createdAt.getTime();
   return offset >= -SETTLES_BEFORE_MS && offset <= SETTLES_AFTER_MS;
 }
@@ -48,9 +56,12 @@ async function groupByGeneration(
   organizationId: string,
   ledgerCharges: LedgerCharge[],
 ): Promise<PaidGeneration[]> {
-  const outputs = await loadChargeOutputs(
+  const outputs = await resolveChargeOutputs(
     prisma,
     ledgerCharges.map((charge) => toChargeActivity(charge, organizationId)),
+    (where) =>
+      // sql-risk-audit: ignore unbounded-read -- Only the assets the given charges name, or those of their generation action. A take could drop one and fold a charge for several into the first.
+      prisma.ingredient.findMany({ select: PAID_ASSET_SELECT, where }),
   );
   const paid = new Map<string, PaidGeneration>();
   for (const { createdAt, id } of ledgerCharges) {

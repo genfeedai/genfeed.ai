@@ -3,6 +3,11 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { ActivitiesController } from '@api/collections/activities/controllers/activities.controller';
 import { ActivitiesQueryDto } from '@api/collections/activities/dto/activities-query.dto';
 import type { ActivitiesService } from '@api/collections/activities/services/activities.service';
+import {
+  activity,
+  type Row,
+  table,
+} from '@api/collections/activities/utils/activity-feed.fixture';
 import { MemberRole } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -24,67 +29,37 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
   ) => data,
 }));
 
-interface ActivityRow {
-  brandId: string | null;
-  entityModel: string;
-  id: string;
-  isDeleted: boolean;
-  organizationId: string;
-}
-
-type Condition = Record<string, unknown>;
-
-const rows: ActivityRow[] = [
+const rows = [
   row('allowed-brand', 'brand-a', 'Post'),
   row('hidden-brand', 'brand-b', 'Post'),
   row('other-hidden-brand', 'brand-c', 'Ingredient'),
   row('credit-ledger', null, 'CreditTransaction'),
   row('org-level', null, 'Organization'),
-  { ...row('other-org', 'brand-a', 'Post'), organizationId: 'org-2' },
+  row('other-org', 'brand-a', 'Post', { organizationId: 'org-2' }),
 ];
 
 function row(
   id: string,
   brandId: string | null,
   entityModel: string,
-): ActivityRow {
+  extra: Row = {},
+): Row {
   return {
+    ...activity(id, 'post-published', { entityModel }),
     brandId,
-    entityModel,
-    id,
-    isDeleted: false,
-    organizationId: 'org-1',
+    ...extra,
   };
 }
 
-function matches(activity: ActivityRow, condition: Condition): boolean {
-  return Object.entries(condition).every(([field, expected]) => {
-    if (field === 'OR') {
-      return (expected as Condition[]).some((branch) =>
-        matches(activity, branch),
-      );
-    }
-    if (field === 'AND') {
-      return (expected as Condition[]).every((part) => matches(activity, part));
-    }
-    const actual = activity[field as keyof ActivityRow];
-    if (expected && typeof expected === 'object' && 'in' in expected) {
-      return (expected.in as unknown[]).includes(actual);
-    }
-    return actual === expected;
-  });
-}
+const listed = (where: Row) => table(rows).findMany({ where });
 
 // Behaves like the activities table for the filters this route can set.
 const activitiesService = {
-  attachDisplayContext: async (docs: ActivityRow[]) => docs,
-  collapsePostActivities: async (docs: ActivityRow[]) => docs,
-  foldGenerationCharges: async (docs: ActivityRow[]) => docs,
-  countUnread: async (where: Condition) =>
-    rows.filter((activity) => matches(activity, where)).length,
-  findVisible: async ({ where }: { where: Condition }) => ({
-    docs: rows.filter((activity) => matches(activity, where)),
-  }),
+  attachDisplayContext: async (docs: Row[]) => docs,
+  collapsePostActivities: async (docs: Row[]) => docs,
+  countUnread: async (where: Row) => (await listed(where)).length,
+  findAll: async ({ where }: { where: Row }) => ({ docs: await listed(where) }),
+  foldGenerationCharges: async (docs: Row[]) => docs,
 };
 
 function accessFor(role: MemberRole, brandIds: string[]): BrandAccessService {
@@ -128,8 +103,8 @@ async function idsListedFor(
     {} as Request,
     query(fields),
     user,
-  )) as unknown as { docs: ActivityRow[] };
-  return result.docs.map((activity) => activity.id);
+  )) as unknown as { docs: Row[] };
+  return result.docs.map(({ id }) => id);
 }
 
 describe('activity feed brand access', () => {
@@ -192,5 +167,25 @@ describe('activity feed brand access', () => {
       'credit-ledger',
       'org-level',
     ]);
+  });
+
+  it('shows a charge alone when the row that stands for it is in a brand the member cannot access', async () => {
+    const folded = row('charge', 'brand-a', 'CreditTransaction', {
+      foldedIntoId: 'hidden-brand',
+    });
+    rows.push(folded);
+    try {
+      expect(
+        await idsListedFor(
+          controllerFor(MemberRole.CREATOR, ['brand-a']),
+          member,
+        ),
+      ).toEqual(['allowed-brand', 'charge']);
+      expect(
+        await idsListedFor(controllerFor(MemberRole.ADMIN, []), member),
+      ).not.toContain('charge');
+    } finally {
+      rows.pop();
+    }
   });
 });

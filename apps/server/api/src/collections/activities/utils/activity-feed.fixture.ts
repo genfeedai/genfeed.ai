@@ -63,12 +63,23 @@ function matchesField(actual: unknown, filter: unknown): boolean {
   return isObject(actual) && matches(actual, filter);
 }
 
-function matches(row: Row, where: Row): boolean {
+/** `rows` is the row's own table, which its `foldedInto` relation stays in. */
+function matches(row: Row, where: Row, rows: Row[] = []): boolean {
+  const every = (other: Row, part: unknown) =>
+    matches(other, part as Row, rows);
   return Object.entries(where).every(([key, filter]) => {
-    if (key === 'AND')
-      return [filter].flat().every((part) => matches(row, part as Row));
-    if (key === 'OR')
-      return (filter as Row[]).some((part) => matches(row, part));
+    if (key === 'AND') return [filter].flat().every((part) => every(row, part));
+    if (key === 'OR') return (filter as Row[]).some((part) => every(row, part));
+    if (key === 'foldedInto')
+      return rows.some(
+        (other) =>
+          other.id === row.foldedIntoId && every(other, (filter as Row).is),
+      );
+    if (key === 'foldedRows')
+      return rows.some(
+        (other) =>
+          other.foldedIntoId === row.id && every(other, (filter as Row).some),
+      );
     return matchesField(row[key], filter);
   });
 }
@@ -98,14 +109,16 @@ interface FindManyArgs {
 
 /** One Prisma model over `rows`, which `update` changes in place. */
 export function table(rows: Row[]) {
-  const listed = (where: Row = {}) => rows.filter((row) => matches(row, where));
+  const listed = (where: Row = {}) =>
+    rows.filter((row) => matches(row, where, rows));
+  const findMany = async ({ orderBy, skip = 0, take, where }: FindManyArgs) =>
+    listed(where)
+      .sort((a, b) => (orderBy ? compareRows(a, b, orderBy) : 0))
+      .slice(skip, take === undefined ? undefined : skip + take);
   return {
     count: async ({ where }: { where?: Row }) => listed(where).length,
-    findFirst: async ({ where }: { where?: Row }) => listed(where)[0] ?? null,
-    findMany: async ({ orderBy, skip = 0, take, where }: FindManyArgs) =>
-      listed(where)
-        .sort((a, b) => (orderBy ? compareRows(a, b, orderBy) : 0))
-        .slice(skip, take === undefined ? undefined : skip + take),
+    findFirst: async (args: FindManyArgs) => (await findMany(args))[0] ?? null,
+    findMany,
     groupBy: async ({ by, where }: { by: string[]; where?: Row }) => {
       const groups = new Map<string, Row & { _count: { _all: number } }>();
       for (const row of listed(where)) {
@@ -124,6 +137,11 @@ export function table(rows: Row[]) {
       const [row] = listed(where);
       if (!row) throw new Error('Record to update not found');
       return Object.assign(row, data);
+    },
+    updateMany: async ({ data, where }: { data: Row; where: Row }) => {
+      const updated = listed(where);
+      for (const row of updated) Object.assign(row, data);
+      return { count: updated.length };
     },
   };
 }
@@ -164,9 +182,11 @@ export function activity(
   extra: Row = {},
 ) {
   return {
+    action: key,
     brandId: 'brand-1',
     createdAt: at(2),
     data: {},
+    foldedIntoId: null,
     id,
     isDeleted: false,
     isRead: false,

@@ -1,5 +1,14 @@
 import type { ActivityDocument } from '@api/collections/activities/schemas/activity.schema';
+import {
+  type Row,
+  table,
+} from '@api/collections/activities/utils/activity-feed.fixture';
 import { collapsePostActivities } from '@api/collections/activities/utils/activity-post-groups.util';
+import { standaloneRows } from '@api/collections/activities/utils/folded-rows.util';
+import {
+  type FoldingClient,
+  foldActivities,
+} from '@api/services/activity-recording/activity-folding';
 import { ActivityKey } from '@genfeedai/contracts';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -182,6 +191,27 @@ const POST_ONE_EVENTS = [
   ),
 ];
 
+/** Records the events, then reads the feed as the list endpoint does. */
+async function feedOf(
+  events: ActivityDocument[],
+  list: { userId?: string } = {},
+) {
+  const rows = events.map((row) => ({ foldedIntoId: null, ...row }));
+  const activity = table(rows as unknown as Row[]);
+  await foldActivities(
+    { $executeRaw: async () => 0, activity } as unknown as FoldingClient,
+    rows,
+  );
+  const listed = await activity.findMany({
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    where: { AND: [standaloneRows({ isDeleted: false, ...list })], ...list },
+  });
+  return await collapsePostActivities(
+    prismaWith(rows),
+    listed as unknown as ActivityDocument[],
+  );
+}
+
 describe('collapsePostActivities', () => {
   it('keeps a long trail on one post from starving the summary of another', async () => {
     const longTrail = Array.from({ length: 1100 }, (_, index) =>
@@ -223,10 +253,7 @@ describe('collapsePostActivities', () => {
       '',
       { entityModel: 'social' },
     );
-    const result = await collapsePostActivities(prismaWith(POST_ONE_EVENTS), [
-      ...POST_ONE_EVENTS,
-      other,
-    ]);
+    const result = await feedOf([...POST_ONE_EVENTS, other]);
 
     expect(result.map((row) => row.id)).toEqual(['pub-1', 'other-1']);
     expect(result[0]).toMatchObject({
@@ -260,19 +287,6 @@ describe('collapsePostActivities', () => {
     });
   });
 
-  it('keeps the row where the newest event sorts and drops older fragments elsewhere', async () => {
-    const db = prismaWith(POST_ONE_EVENTS);
-    const newestPage = await collapsePostActivities(db, [POST_ONE_EVENTS[0]]);
-    const olderPage = await collapsePostActivities(
-      db,
-      POST_ONE_EVENTS.slice(1),
-    );
-
-    expect(newestPage.map((row) => row.id)).toEqual(['pub-1']);
-    expect(newestPage[0].postGroup?.steps).toHaveLength(2);
-    expect(olderPage).toEqual([]);
-  });
-
   it.each([
     { name: 'every event read', isRead: [true, true, true], expected: true },
     {
@@ -291,7 +305,7 @@ describe('collapsePostActivities', () => {
       isRead: isRead[index],
     }));
 
-    const [row] = await collapsePostActivities(prismaWith(events), events);
+    const [row] = await feedOf(events);
 
     expect(row.isRead).toBe(expected);
   });
@@ -329,15 +343,9 @@ describe('collapsePostActivities', () => {
       ...published('bob-1', 'post-1', '2026-11-26T08:45:33Z', 'https://ig/p/1'),
       userId: 'bob',
     } as ActivityDocument;
-    const db = prismaWith([alicesTransition, bobsPublish]);
-
-    const aliceList = await collapsePostActivities(db, [alicesTransition], {
-      userId: 'alice',
-    });
-    const fullList = await collapsePostActivities(db, [
-      bobsPublish,
-      alicesTransition,
-    ]);
+    const events = [alicesTransition, bobsPublish];
+    const aliceList = await feedOf(events, { userId: 'alice' });
+    const fullList = await feedOf(events);
 
     expect(aliceList.map((row) => row.id)).toEqual(['alice-1']);
     expect(aliceList[0].postGroup?.eventIds).toEqual(['bob-1', 'alice-1']);
@@ -454,7 +462,7 @@ describe('collapsePostActivities', () => {
     expect(result.map((row) => row.id)).toEqual(['pub-1', 'p2-2']);
     expect(result[0].postGroup?.eventIds).toEqual(['pub-1', 'tr-2', 'tr-1']);
     expect(result[1].postGroup?.eventIds).toEqual(['p2-2', 'p2-1']);
-    // One batched trail query + one listedIds query (2 total, not N+1).
-    expect(findManySpy).toHaveBeenCalledTimes(2);
+    // One batched trail query, not one per post.
+    expect(findManySpy).toHaveBeenCalledTimes(1);
   });
 });

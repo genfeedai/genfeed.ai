@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
+import { standaloneRows } from '@api/collections/activities/utils/folded-rows.util';
+import { foldActivities } from '@api/services/activity-recording/activity-folding';
 import {
   ActivityKey,
   CreditTransactionCategory,
@@ -100,6 +102,16 @@ describe.skipIf(!connectionString)('activity counts on PostgreSQL', () => {
     ...extra,
   });
 
+  /** Writes rows the way the recording API does: with their marks. */
+  const recordRows = (data: Prisma.ActivityCreateManyInput[]) =>
+    prisma.$transaction(
+      async (transaction) => {
+        const rows = await transaction.activity.createManyAndReturn({ data });
+        await foldActivities(transaction, rows);
+      },
+      { timeout: 60_000 },
+    );
+
   /** A finished video with its own row and `count` charges, each with a row. */
   async function paidVideo(
     name: string,
@@ -130,43 +142,43 @@ describe.skipIf(!connectionString)('activity counts on PostgreSQL', () => {
         organizationId,
       })),
     });
-    await database().activity.createMany({
-      data: [
-        row(`${name}-row`, minutes, {
-          action: ActivityKey.VIDEO_COMPLETED,
-          entityId: idOf(name),
-          entityModel: 'Ingredient',
-          organizationId,
-        }),
-        ...charges.map((id) => ({
-          action: ActivityKey.CREDITS_REMOVE,
-          createdAt: at(minutes + 1),
-          entityId: id,
-          entityModel: 'CreditTransaction',
-          id: `row-${id}`,
-          organizationId,
-          userId,
-        })),
-      ],
-    });
+    await recordRows([
+      row(`${name}-row`, minutes, {
+        action: ActivityKey.VIDEO_COMPLETED,
+        entityId: idOf(name),
+        entityModel: 'Ingredient',
+        organizationId,
+      }),
+      ...charges.map((id) => ({
+        action: ActivityKey.CREDITS_REMOVE,
+        createdAt: at(minutes + 1),
+        entityId: id,
+        entityModel: 'CreditTransaction',
+        id: `row-${id}`,
+        organizationId,
+        userId,
+      })),
+    ]);
   }
 
   const asTenant = <T>(read: () => Promise<T>) =>
     runWithTenantContext({ organizationId: orgId }, read);
+  const listWhere = () => ({
+    AND: [standaloneRows({ isDeleted: false })],
+    isDeleted: false,
+    organizationId: orgId,
+  });
   const list = (page: number, limit: number) =>
     asTenant(() =>
-      service.findVisible(
+      service.findAll(
         {
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          where: { isDeleted: false, organizationId: orgId },
+          where: listWhere(),
         },
         { limit, page },
       ),
     );
-  const unread = () =>
-    asTenant(() =>
-      service.countUnread({ isDeleted: false, organizationId: orgId }),
-    );
+  const unread = () => asTenant(() => service.countUnread(listWhere()));
 
   it('counts what the list shows, whichever way a row is unread', async () => {
     await paidVideo('video', 10);
@@ -176,17 +188,15 @@ describe.skipIf(!connectionString)('activity counts on PostgreSQL', () => {
       entityId: idOf('post'),
       entityModel: 'Post',
     };
-    await database().activity.createMany({
-      data: [
-        row('post-1', 1, { ...postEvent, data: { isRead: true } }),
-        row('post-2', 2, { ...postEvent, data: { isRead: false } }),
-        row('post-3', 3, { ...postEvent, data: { value: 'x' } }),
-        row('note-sql-null', 4),
-        row('note-json-null', 5, { data: Prisma.JsonNull }),
-        row('note-null-state', 6, { data: { isRead: null } }),
-        row('note-read', 7, { data: { isRead: true } }),
-      ],
-    });
+    await recordRows([
+      row('post-1', 1, { ...postEvent, data: { isRead: true } }),
+      row('post-2', 2, { ...postEvent, data: { isRead: false } }),
+      row('post-3', 3, { ...postEvent, data: { value: 'x' } }),
+      row('note-sql-null', 4),
+      row('note-json-null', 5, { data: Prisma.JsonNull }),
+      row('note-null-state', 6, { data: { isRead: null } }),
+      row('note-read', 7, { data: { isRead: true } }),
+    ]);
 
     const first = await list(1, 4);
     const second = await list(2, 4);
@@ -270,7 +280,7 @@ describe.skipIf(!connectionString)('activity counts on PostgreSQL', () => {
     },
   );
 
-  it('finds every hidden row past one scan batch', async () => {
+  it('counts a video once, however many charges it has', async () => {
     await paidVideo('video', 10, orgId, 1100);
 
     expect(await list(1, 10)).toMatchObject({ totalDocs: 1 });
