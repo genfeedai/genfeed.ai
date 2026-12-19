@@ -364,36 +364,140 @@ const formatExchangeFailureMessage = (
   return `Genfeed could not finish desktop sign-in (HTTP ${status}). Try again.`;
 };
 
-const WHOAMI_TIMEOUT_MS = 4_000;
+const SESSION_CHECK_TIMEOUT_MS = 4_000;
 
-async function resolveDesktopUserFromToken(
-  apiEndpoint: string,
-  token: string,
-): Promise<ResolvedDesktopUser | null> {
+type DesktopLog = (level: 'error' | 'info', message: string) => void;
+
+type CredentialCheck<T> =
+  | { status: 'rejected'; reason: string }
+  | { status: 'unavailable'; reason: string }
+  | { status: 'valid'; value: T };
+
+interface ConfirmedDesktopSession {
+  sessionExpiresAt: string;
+  user: ResolvedDesktopUser;
+}
+
+export type DesktopSessionCheck = CredentialCheck<ConfirmedDesktopSession>;
+
+/** Names a failure (`TimeoutError`, `ENOTFOUND`) without its message. */
+const describeNetworkError = (error: unknown): string => {
+  if (!(error instanceof Error)) return 'unknown error';
+  const { cause } = error;
+  return isObjectLike(cause) && typeof cause.code === 'string'
+    ? cause.code
+    : error.name;
+};
+
+/**
+ * Asks the API one question about a stored credential. Only `parse` (for a 2xx
+ * body) or a 401 can reject it; a network error, timeout, 5xx, rate limit or
+ * unreadable body says nothing about the credential and is `unavailable`.
+ */
+async function checkCredential<T>(
+  name: string,
+  url: string,
+  headers: Record<string, string>,
+  parse: (body: unknown) => CredentialCheck<T>,
+): Promise<CredentialCheck<T>> {
   try {
-    const response = await fetch(`${apiEndpoint}/auth/whoami`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      signal: AbortSignal.timeout(WHOAMI_TIMEOUT_MS),
+    const response = await fetch(url, {
+      headers,
+      signal: AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS),
     });
 
-    if (!response.ok) {
-      return null;
+    if (response.status === 401) {
+      return { reason: `${name} rejected (HTTP 401)`, status: 'rejected' };
     }
 
-    return parseWhoamiUser(await response.json());
-  } catch {
-    return null;
+    if (!response.ok) {
+      return {
+        reason: `${name} check failed (HTTP ${response.status})`,
+        status: 'unavailable',
+      };
+    }
+
+    return parse(await response.json());
+  } catch (error) {
+    return {
+      reason: `${name} check failed (${describeNetworkError(error)})`,
+      status: 'unavailable',
+    };
   }
 }
 
+const parseApiKeyCheck = (
+  body: unknown,
+): CredentialCheck<ResolvedDesktopUser> => {
+  const user = parseWhoamiUser(body);
+
+  return user
+    ? { status: 'valid', value: user }
+    : { reason: 'API key check was unreadable', status: 'unavailable' };
+};
+
+/** Better Auth answers 200 `null` once a session is revoked or expired. */
+const parseWebSessionCheck = (body: unknown): CredentialCheck<string> => {
+  if (body === null) {
+    return {
+      reason: 'web session was revoked or has expired',
+      status: 'rejected',
+    };
+  }
+
+  const expiresAt =
+    isObjectLike(body) && isObjectLike(body.session)
+      ? body.session.expiresAt
+      : undefined;
+
+  return typeof expiresAt === 'string' && Number.isFinite(Date.parse(expiresAt))
+    ? { status: 'valid', value: expiresAt }
+    : { reason: 'web session check was unreadable', status: 'unavailable' };
+};
+
+/**
+ * Checks both stored credentials. Reading the web session is also what renews
+ * it: the server extends a session that is in use and returns the new expiry.
+ */
+async function checkDesktopSession(
+  apiEndpoint: string,
+  session: IDesktopSession,
+): Promise<DesktopSessionCheck> {
+  const { cookieName, cookieValue } = session.sessionCookie;
+  const [apiKey, webSession] = await Promise.all([
+    checkCredential(
+      'API key',
+      `${apiEndpoint}/auth/whoami`,
+      {
+        Authorization: `Bearer ${session.token}`,
+        'Content-Type': 'application/json',
+      },
+      parseApiKeyCheck,
+    ),
+    checkCredential(
+      'web session',
+      `${apiEndpoint}/auth/get-session`,
+      { Cookie: `${cookieName}=${cookieValue}` },
+      parseWebSessionCheck,
+    ),
+  ]);
+
+  if (apiKey.status === 'rejected') return apiKey;
+  if (webSession.status === 'rejected') return webSession;
+  if (apiKey.status === 'unavailable') return apiKey;
+  if (webSession.status === 'unavailable') return webSession;
+
+  return {
+    status: 'valid',
+    value: { sessionExpiresAt: webSession.value, user: apiKey.value },
+  };
+}
+
 export class DesktopSessionService {
-  static prefetchStoredUser(
+  static prefetchSessionCheck(
     store: DesktopKeyValueStore,
     environment: IDesktopEnvironment,
-  ): Promise<ResolvedDesktopUser | null> | undefined {
+  ): Promise<DesktopSessionCheck> | undefined {
     const serverId = environment.serverId || CLOUD_SERVER_ID;
     const stored = store.getValueSync(buildDesktopSessionStorageKey(serverId));
 
@@ -408,15 +512,16 @@ export class DesktopSessionService {
       return undefined;
     }
 
-    if (!session || Date.parse(session.sessionCookie.expiresAt) <= Date.now()) {
-      return undefined;
-    }
-
-    return resolveDesktopUserFromToken(environment.apiEndpoint, session.token);
+    return session
+      ? checkDesktopSession(environment.apiEndpoint, session)
+      : undefined;
   }
+
   private cachedRawSession: string | null = null;
   private cachedSession: IDesktopSession | null = null;
   private hasCachedSession = false;
+  private isSessionUnconfirmed = false;
+  private lastMutation: Promise<unknown> = Promise.resolve();
   private pendingAuth: PendingDesktopAuth | null = null;
   private readonly pendingAuthStorageKey: string;
   private readonly sessionStorageKey: string;
@@ -426,6 +531,7 @@ export class DesktopSessionService {
     private readonly environment: IDesktopEnvironment,
     private readonly appOrigin: string,
     private readonly cookies: DesktopCookieStore,
+    private readonly log: DesktopLog,
   ) {
     const serverId = environment.serverId || CLOUD_SERVER_ID;
     this.sessionStorageKey = buildDesktopSessionStorageKey(serverId);
@@ -469,22 +575,30 @@ export class DesktopSessionService {
       return this.cachedSession;
     }
 
+    // A value that does not decrypt or parse is kept, not deleted: the OS can
+    // refuse the keychain for one launch. The next sign-in overwrites it.
+    let session: IDesktopSession | null = null;
     try {
-      const session = deserializeSession(decryptCredential(stored));
-
-      if (!session) {
-        this.setSessionCache(null, null);
-        void this.store.deleteValue(this.sessionStorageKey);
-        return null;
-      }
-
-      this.setSessionCache(stored, session);
-      return session;
+      session = deserializeSession(decryptCredential(stored));
     } catch {
-      this.setSessionCache(null, null);
-      void this.store.deleteValue(this.sessionStorageKey);
-      return null;
+      session = null;
     }
+
+    if (!session) {
+      this.log('error', 'desktop login could not be read; it was kept');
+    }
+    this.setSessionCache(stored, session);
+    return session;
+  }
+
+  /**
+   * Runs changes to the stored login one at a time, so a background check can
+   * never undo a sign-in or sign-out that happened while it was running.
+   */
+  private runExclusive<T>(change: () => Promise<T>): Promise<T> {
+    const result = this.lastMutation.then(change);
+    this.lastMutation = result.catch(() => undefined);
+    return result;
   }
 
   private async persistSession(session: IDesktopSession): Promise<void> {
@@ -558,9 +672,16 @@ export class DesktopSessionService {
     await this.cookies.remove(this.appOrigin, sessionCookie.cookieName);
   }
 
-  async setSession(session: IDesktopSession): Promise<IDesktopSession> {
+  setSession(session: IDesktopSession): Promise<IDesktopSession> {
+    return this.runExclusive(() => this.replaceSession(session));
+  }
+
+  private async replaceSession(
+    session: IDesktopSession,
+  ): Promise<IDesktopSession> {
     assertCredentialStorageAvailable();
 
+    const previousStored = this.store.getValueSync(this.sessionStorageKey);
     const previousSession = this.getSession();
 
     if (Date.parse(session.sessionCookie.expiresAt) <= Date.now()) {
@@ -580,10 +701,11 @@ export class DesktopSessionService {
         await this.removeSessionCookie(previousSession.sessionCookie);
       }
     } catch (error) {
-      if (previousSession) {
-        await this.persistSession(previousSession);
+      // Put back the exact stored value, even one this launch could not read.
+      this.clearSessionCache();
+      if (previousStored) {
+        await this.store.setValue(this.sessionStorageKey, previousStored);
       } else {
-        this.clearSessionCache();
         await this.store.deleteValue(this.sessionStorageKey);
       }
 
@@ -601,27 +723,35 @@ export class DesktopSessionService {
       throw error;
     }
 
+    this.isSessionUnconfirmed = false;
     return session;
   }
 
-  async clearSession(): Promise<void> {
-    const previousSession = this.getSession();
+  /** Ends the login. `reason` is logged, so it must not carry a secret. */
+  clearSession(reason: string): Promise<void> {
+    return this.runExclusive(async () => {
+      const stored = this.store.getValueSync(this.sessionStorageKey);
+      const previousSession = this.getSession();
 
-    if (!previousSession) {
       this.setSessionCache(null, null);
       await this.store.deleteValue(this.sessionStorageKey);
-      return;
-    }
 
-    this.setSessionCache(null, null);
-    await this.store.deleteValue(this.sessionStorageKey);
+      if (previousSession) {
+        try {
+          await this.removeSessionCookie(previousSession.sessionCookie);
+        } catch (error) {
+          await this.persistSession(previousSession);
+          throw error;
+        }
+      } else {
+        await this.removeShellSessionCookies();
+      }
 
-    try {
-      await this.removeSessionCookie(previousSession.sessionCookie);
-    } catch (error) {
-      await this.persistSession(previousSession);
-      throw error;
-    }
+      this.isSessionUnconfirmed = false;
+      if (stored) {
+        this.log('info', `desktop signed out: ${reason}`);
+      }
+    });
   }
 
   /**
@@ -753,22 +883,6 @@ export class DesktopSessionService {
     return url.toString();
   }
 
-  private async resolveUserFromToken(
-    token: string,
-  ): Promise<ResolvedDesktopUser | null> {
-    return resolveDesktopUserFromToken(this.environment.apiEndpoint, token);
-  }
-
-  private async clearPartialSession(): Promise<void> {
-    try {
-      await this.clearSession();
-    } catch (error) {
-      process.stderr.write(
-        `[desktop] failed to clear a partial desktop session: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
-    }
-  }
-
   private async exchangeDesktopCode(
     code: string,
     state: string,
@@ -823,7 +937,6 @@ export class DesktopSessionService {
         !payload?.userId ||
         !sessionCookie
       ) {
-        await this.clearPartialSession();
         return failedCallback(
           'session-cookie-unavailable',
           'Genfeed signed in, but did not return a usable desktop session cookie. Try again after the API is updated.',
@@ -848,7 +961,6 @@ export class DesktopSessionService {
             : {}),
         };
       } catch {
-        await this.clearPartialSession();
         return failedCallback(
           'session-cookie-unavailable',
           'The desktop session cookie could not be installed. Sign-in was cancelled safely.',
@@ -862,40 +974,107 @@ export class DesktopSessionService {
     }
   }
 
+  /** True while the stored login is kept without the API confirming it. */
+  get hasUnconfirmedSession(): boolean {
+    return this.isSessionUnconfirmed;
+  }
+
+  /**
+   * Confirms the stored login with the API and records its renewed expiry.
+   * Only a rejected credential ends the login; when the API cannot answer, the
+   * login is kept and `hasUnconfirmedSession` asks the caller to try again.
+   */
   async validateStoredSession(
-    prefetchedUser?: Promise<ResolvedDesktopUser | null>,
+    prefetchedCheck?: Promise<DesktopSessionCheck>,
   ): Promise<IDesktopSession | null> {
     const storedSession = this.getSession();
 
     if (!storedSession) {
-      // Another server's session cookie may still sit in the shell jar.
-      await this.removeShellSessionCookies();
-      return null;
+      return this.runExclusive(async () => {
+        const currentSession = this.getSession();
+        if (!currentSession) {
+          this.isSessionUnconfirmed = false;
+          // Another server's session cookie may still sit in the shell jar.
+          await this.removeShellSessionCookies();
+        }
+        return currentSession;
+      });
     }
 
-    if (Date.parse(storedSession.sessionCookie.expiresAt) <= Date.now()) {
-      await this.clearPartialSession();
-      return null;
-    }
+    const checkPromise =
+      prefetchedCheck ??
+      checkDesktopSession(this.environment.apiEndpoint, storedSession);
 
-    const userPromise =
-      prefetchedUser ?? this.resolveUserFromToken(storedSession.token);
+    await this.runExclusive(async () => {
+      if (
+        this.getSession()?.token === storedSession.token &&
+        Date.parse(storedSession.sessionCookie.expiresAt) > Date.now()
+      ) {
+        await this.ensureSessionCookie(storedSession.sessionCookie);
+      }
+    });
 
+    const check = await checkPromise;
+
+    return this.runExclusive(async () => {
+      // Signing in, out or switching accounts during the check wins over it.
+      const currentSession = this.getSession();
+      if (currentSession?.token !== storedSession.token) {
+        return currentSession;
+      }
+
+      this.isSessionUnconfirmed = check.status === 'unavailable';
+
+      if (check.status === 'rejected') {
+        this.setSessionCache(null, null);
+        await this.store.deleteValue(this.sessionStorageKey);
+        await this.removeShellSessionCookies();
+        this.log('info', `desktop signed out: ${check.reason}`);
+        return null;
+      }
+
+      if (check.status === 'unavailable') {
+        this.log('info', `desktop login kept: ${check.reason}`);
+        return currentSession;
+      }
+
+      return this.recordConfirmedSession(currentSession, check.value);
+    });
+  }
+
+  private async ensureSessionCookie(
+    sessionCookie: IDesktopSessionCookie,
+  ): Promise<void> {
     try {
-      await this.applySessionCookie(storedSession.sessionCookie);
-    } catch {
-      await this.clearPartialSession();
-      return null;
+      const installed = await this.cookies.get({
+        name: sessionCookie.cookieName,
+        url: this.appOrigin,
+      });
+
+      if (
+        installed.some((cookie) => cookie.value === sessionCookie.cookieValue)
+      ) {
+        return;
+      }
+
+      await this.applySessionCookie(sessionCookie);
+    } catch (error) {
+      this.log(
+        'error',
+        `desktop login kept without its cookie: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
+  }
 
-    const user = await userPromise;
-
-    if (!user) {
-      await this.clearPartialSession();
-      return null;
-    }
-
+  private async recordConfirmedSession(
+    storedSession: IDesktopSession,
+    { sessionExpiresAt, user }: ConfirmedDesktopSession,
+  ): Promise<IDesktopSession> {
+    const isRenewed =
+      Date.parse(sessionExpiresAt) !==
+      Date.parse(storedSession.sessionCookie.expiresAt);
     const isUnchanged =
+      !isRenewed &&
       user.userId === storedSession.userId &&
       user.userEmail === storedSession.userEmail &&
       user.userName === storedSession.userName;
@@ -904,17 +1083,27 @@ export class DesktopSessionService {
       return storedSession;
     }
 
+    const updatedSession: IDesktopSession = {
+      ...storedSession,
+      ...user,
+      sessionCookie: {
+        ...storedSession.sessionCookie,
+        expiresAt: sessionExpiresAt,
+      },
+    };
+
     try {
-      assertCredentialStorageAvailable();
-      const updatedSession: IDesktopSession = {
-        ...storedSession,
-        ...user,
-      };
+      if (isRenewed) {
+        await this.applySessionCookie(updatedSession.sessionCookie);
+      }
       await this.persistSession(updatedSession);
       return updatedSession;
-    } catch {
-      await this.clearPartialSession();
-      return null;
+    } catch (error) {
+      this.log(
+        'error',
+        `desktop login kept without its renewal: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return storedSession;
     }
   }
 
