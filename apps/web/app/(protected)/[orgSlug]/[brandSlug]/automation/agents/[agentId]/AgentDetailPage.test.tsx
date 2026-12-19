@@ -355,19 +355,20 @@ describe('AgentDetailPage', () => {
   });
 
   it.each([
-    [true, 'Active'],
-    [false, 'Inactive'],
-  ])(
-    'shows the status among the facts when isActive is %s',
-    (isActive, status) => {
-      mockQueries({ strategy: { isActive } });
-      render(<AgentDetailPage agentId="strategy-1" />);
+    [{ isActive: true }, 'Active'],
+    [{ isActive: false }, 'Inactive'],
+    [
+      { isActive: true, pauseReason: 'insufficient_credits' },
+      'Paused: not enough credits',
+    ],
+  ])('shows the status among the facts for %o', (strategy, status) => {
+    mockQueries({ strategy });
+    render(<AgentDetailPage agentId="strategy-1" />);
 
-      expect(screen.getByTestId('record-fact-line')).toHaveTextContent(
-        new RegExp(`^Status${status}·`),
-      );
-    },
-  );
+    expect(screen.getByTestId('record-fact-line')).toHaveTextContent(
+      new RegExp(`^Status${status}·`),
+    );
+  });
 
   it('opens agent changes in the agent conversation', () => {
     render(<AgentDetailPage agentId="strategy-1" />);
