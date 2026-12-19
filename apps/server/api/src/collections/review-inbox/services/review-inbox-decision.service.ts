@@ -17,6 +17,7 @@ import {
   parseReviewInboxItemId,
   readScheduledReleaseBatch,
 } from '@genfeedai/contracts/interfaces';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -93,6 +94,7 @@ export class ReviewInboxDecisionService {
     user: AuthenticatedUser,
     access: ReviewInboxViewerAccess,
     request: IReviewInboxDecisionRequest,
+    linkedTask?: { taskId: string; workflowId: string },
   ): Promise<IReviewInboxDecisionResult> {
     const parsed = parseReviewInboxItemId(request.itemId);
     if (!parsed) {
@@ -175,6 +177,7 @@ export class ReviewInboxDecisionService {
     }
     const execution = await this.prisma.workflowExecution.findFirst({
       select: {
+        result: Boolean(linkedTask),
         workflow: { select: { brandId: true } },
         workflowId: true,
       },
@@ -182,6 +185,23 @@ export class ReviewInboxDecisionService {
     });
     if (!execution) {
       throw new NotFoundException('Workflow review gate');
+    }
+    // Task config is a pointer, never proof that this is the current gate.
+    if (linkedTask) {
+      const metadata = isRecord(execution.result)
+        ? execution.result.metadata
+        : null;
+      const pending = isRecord(metadata) ? metadata.pendingApproval : null;
+      if (
+        execution.workflowId !== linkedTask.workflowId ||
+        !isRecord(pending) ||
+        pending.taskId !== linkedTask.taskId ||
+        pending.nodeId !== parsed.nodeId
+      ) {
+        throw new BadRequestException(
+          'This task is not the pending workflow review.',
+        );
+      }
     }
     if (execution.workflow.brandId) {
       await this.brandAccess.assert(

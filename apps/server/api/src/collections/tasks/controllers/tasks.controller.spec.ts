@@ -25,6 +25,14 @@ vi.mock('@genfeedai/config', async (original) => ({
 }));
 
 describe('TasksController', () => {
+  const decide = vi.fn();
+  const moduleRef = {
+    get: () => ({
+      resolveViewerAccess: async () => ({ canResolveWorkflowGates: true }),
+      decide,
+    }),
+  };
+
   let controller: TasksController;
   let tasksService: {
     approve: ReturnType<typeof vi.fn>;
@@ -108,6 +116,7 @@ describe('TasksController', () => {
         asPrismaService({ task: taskRow }),
         brandAccess as unknown as BrandAccessService,
       ),
+      moduleRef as never,
     );
 
     vi.spyOn(TaskSerializer, 'serialize').mockImplementation(
@@ -326,6 +335,48 @@ describe('TasksController', () => {
         userId: null,
       });
     });
+
+    it.each(['approved', 'dismissed', 'changes_requested'] as const)(
+      'resolves a linked %s decision only through the gate',
+      async (reviewState) => {
+        const config = {
+          source: 'review-gate',
+          workflowId: 'wf',
+          workflowExecutionId: 'run',
+          nodeId: 'gate',
+        };
+        const approved = reviewState === 'approved';
+        const closed = {
+          ...task,
+          reviewState: approved ? 'approved' : 'dismissed',
+        };
+        tasksService.findOneSelect.mockResolvedValue({ config });
+        tasksService.findOne.mockResolvedValue(closed);
+        decide
+          .mockResolvedValueOnce({ status: approved ? 'approved' : 'rejected' })
+          .mockRejectedValueOnce(new Error('already resolved'));
+        const submit = () =>
+          controller.patch(mockRequest, mockUser, taskId, {
+            reviewState,
+            reason: 'review',
+          } as UpdateTaskDto);
+        await expect(submit()).resolves.toMatchObject({ data: closed });
+        expect(decide).toHaveBeenCalledWith(
+          mockUser,
+          expect.objectContaining({ canResolveWorkflowGates: true }),
+          {
+            decision: approved ? 'approve' : 'reject',
+            itemId: 'workflow_review_gate:run:gate',
+            reason: 'review',
+          },
+          { taskId, workflowId: 'wf' },
+        );
+        await expect(submit()).rejects.toThrow('already resolved');
+        expect(tasksService.approve).not.toHaveBeenCalled();
+        expect(tasksService.dismiss).not.toHaveBeenCalled();
+        expect(tasksService.requestChanges).not.toHaveBeenCalled();
+      },
+    );
 
     it('routes reviewState=approved to the approve action', async () => {
       tasksService.approve.mockResolvedValue(task);
