@@ -286,6 +286,10 @@ export default defineConfig({
         replacement: path.resolve(repoRoot, './packages/workflows/src/$1'),
       },
       {
+        find: /^@configs\/(.*)$/,
+        replacement: path.resolve(repoRoot, './packages/next-config/$1'),
+      },
+      {
         find: /^@contexts$/,
         replacement: path.resolve(repoRoot, './packages/contexts'),
       },

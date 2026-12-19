@@ -40,6 +40,20 @@ describe('RecordSignupAttributionDto', () => {
     expect(inviteLink.landingPath).toBeUndefined();
   });
 
+  it.each([
+    '/u/acme/invite/key',
+    '/creator-profile/acme/invite/key',
+    '/christmas/film/key',
+    '/de/christmas/photos/key',
+    '/fr/wedding/film/key',
+    '/wedding/thanks',
+  ])('drops the private path %s and keeps the rest', async (landingPath) => {
+    const dto = await transform({ landingPath, utmSource: 'google' });
+
+    expect(dto.landingPath).toBeUndefined();
+    expect(dto.utmSource).toBe('google');
+  });
+
   it('drops an unusable value instead of rejecting the attribution', async () => {
     const dto = await transform({
       landingPath: 'https://evil.test/',

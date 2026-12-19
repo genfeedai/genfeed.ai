@@ -1,5 +1,6 @@
+import { EVENT_SLUGS } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
-import { hasPrivatePath } from './private-path';
+import { hasPrivatePath } from './private-path.helper';
 
 describe('hasPrivatePath', () => {
   it.each([
@@ -33,7 +34,21 @@ describe('hasPrivatePath', () => {
     ['/@acme/articles/invite-your-team', false],
     ['/@acme/articles/invite', false],
     ['/articles/how-to-invite', false],
+    ['/@acme/articles/launch/preview', true],
+    ['/creator-profile/acme/articles/launch/preview?previewToken=x', true],
+    ['https%3A%2F%2Fgenfeed.ai%2F%40acme%2Farticles%2Flaunch%2Fpreview', true],
+    ['/@acme/articles/preview', false],
+    ['/articles/preview', false],
+    ['/@acme/articles/launch/previews', false],
   ])('%s → %s', (value, expected) => {
     expect(hasPrivatePath(value)).toBe(expected);
+  });
+
+  it.each(EVENT_SLUGS)('covers the order pages of %s', (slug) => {
+    for (const page of ['film/order', 'photos/order', 'thanks']) {
+      expect(hasPrivatePath(`/${slug}/${page}`)).toBe(true);
+      expect(hasPrivatePath(`/fr/${slug}/${page}`)).toBe(true);
+    }
+    expect(hasPrivatePath(`/${slug}`)).toBe(false);
   });
 });
