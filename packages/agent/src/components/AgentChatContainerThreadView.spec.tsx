@@ -151,6 +151,7 @@ describe('AgentChatContainerThreadView', () => {
         isBusy={false}
         isCreatingFollowUpTasks={false}
         isGenerating={false}
+        isDimmed={false}
         isReadOnly={false}
         isStreamingActive={false}
         isSubmittingInputRequest={false}

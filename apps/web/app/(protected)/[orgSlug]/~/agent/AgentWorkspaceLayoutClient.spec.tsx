@@ -334,7 +334,7 @@ describe('AgentWorkspaceLayoutClient', () => {
 
     await waitFor(() => {
       expect(routerReplace).toHaveBeenCalledWith(
-        '/acme-org/acme-creator/agent/thread-new?view=full',
+        '/acme-org/acme-creator/agent/thread-new',
       );
     });
   });
@@ -599,7 +599,6 @@ describe('AgentWorkspaceLayoutClient', () => {
       // Simulate the layout navigating to the newly created thread route while
       // the local turn is still streaming.
       navigationState.pathname = '/agent/thread-local-1';
-      navigationState.searchParams = new URLSearchParams('view=full');
       storeState.activeThreadId = 'thread-local-1';
       act(() => {
         view.rerender(
