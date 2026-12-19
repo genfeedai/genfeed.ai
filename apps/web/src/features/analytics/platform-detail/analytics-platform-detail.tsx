@@ -1,8 +1,8 @@
 'use client';
 
-import { ButtonSize, ButtonVariant, PageScope } from '@genfeedai/contracts';
+import { PageScope } from '@genfeedai/contracts';
 import { sumEngagement } from '@genfeedai/contracts/analytics';
-import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
+import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import {
   formatCompactNumberIntl,
@@ -20,9 +20,7 @@ import Table from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import Container from '@ui/layout/container/Container';
-import { Button } from '@ui/primitives/button';
 import {
-  ArrowLeft,
   ArrowRight,
   ChartColumn,
   Eye,
@@ -33,15 +31,12 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 
 export interface AnalyticsPlatformDetailProps {
   brandId: string;
   platform: string;
-  basePath?: string;
 }
 
 const EMPTY_POSTS: Post[] = [];
@@ -49,11 +44,9 @@ const EMPTY_POSTS: Post[] = [];
 export default function AnalyticsPlatformDetail({
   brandId,
   platform,
-  basePath = APP_ROUTES.ANALYTICS.ROOT,
 }: AnalyticsPlatformDetailProps) {
   const translate = useTranslations('pages.analytics.platformDetail');
 
-  const router = useRouter();
   const { href } = useOrgUrl();
 
   const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
@@ -128,19 +121,7 @@ export default function AnalyticsPlatformDetail({
     platform.charAt(0).toUpperCase() + platform.slice(1).toLowerCase();
 
   return (
-    <Container
-      label={`${platformLabel} Performance`}
-      icon={ChartColumn}
-      left={
-        <Button
-          onClick={() => router.push(`${basePath}/brands/${brandId}`)}
-          variant={ButtonVariant.GHOST}
-          size={ButtonSize.SM}
-          icon={<ArrowLeft className="size-4" />}
-          label={translate('backToBrand')}
-        />
-      }
-    >
+    <Container label={`${platformLabel} Performance`} icon={ChartColumn}>
       <KPISection
         title={`${platformLabel} Metrics`}
         gridCols={{ desktop: 3, mobile: 1 }}

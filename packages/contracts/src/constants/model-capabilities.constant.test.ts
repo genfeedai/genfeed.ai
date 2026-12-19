@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ModelCategory } from '..';
 import { MODEL_KEYS } from '.';
+import { isRetiredAgentChatModel } from './agent-chat-models.constant';
 import {
   MODEL_OUTPUT_CAPABILITIES,
   normalizeMusicSettings,
@@ -213,4 +214,10 @@ describe('music settings contract', () => {
       ).toEqual({ duration: undefined, instrumental: false, lyrics: 'verse' });
     },
   );
+
+  it('offers no capabilities for a retired chat model', () => {
+    for (const key of Object.keys(MODEL_OUTPUT_CAPABILITIES)) {
+      expect(isRetiredAgentChatModel(key), key).toBe(false);
+    }
+  });
 });

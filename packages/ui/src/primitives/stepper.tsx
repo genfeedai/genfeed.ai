@@ -1,10 +1,11 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers';
 import { Check } from 'lucide-react';
 import type { ComponentPropsWithRef } from 'react';
 import { Button } from './button';
+import Spinner from './spinner';
 import {
   type StepStatus,
   stepIndicatorVariants,
@@ -26,6 +27,8 @@ export interface StepperProps
   /** Zero-based index of the current step. Earlier steps are complete. */
   currentStep: number;
   orientation?: 'horizontal' | 'vertical';
+  /** Work on the current step is running: it spins instead of its number. */
+  isBusy?: boolean;
   /** When set, every step renders as a button that calls this with its index. */
   onStepSelect?: (index: number) => void;
 }
@@ -40,6 +43,7 @@ function Stepper({
   steps,
   currentStep,
   orientation = 'horizontal',
+  isBusy = false,
   onStepSelect,
   className,
   ...props
@@ -59,6 +63,8 @@ function Stepper({
             <span className={stepIndicatorVariants({ status })}>
               {status === 'complete' ? (
                 <Check aria-hidden="true" className="size-3.5" />
+              ) : isCurrent && isBusy ? (
+                <Spinner size={ComponentSize.SM} tone="primary" />
               ) : (
                 index + 1
               )}

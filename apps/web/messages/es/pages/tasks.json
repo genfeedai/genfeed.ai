@@ -89,6 +89,7 @@
     "assignee": "Asignada a",
     "assigneeSelect": "Asignar a",
     "unassigned": "Sin asignar",
+    "unavailableAssignee": "Miembro no disponible",
     "agentAssignee": "Agente",
     "brand": "Marca",
     "brandNone": "-",

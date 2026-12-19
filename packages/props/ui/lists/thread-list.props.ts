@@ -15,6 +15,8 @@ export type ThreadRecencyGroup = 'earlier' | 'last7Days' | 'today';
 
 export interface ThreadListSectionProps {
   children: ReactNode;
+  /** More items exist than are loaded: the count reads "50+". */
+  hasMore?: boolean;
   /** Starts folded, for sections the operator rarely needs (done, resolved). */
   isDefaultCollapsed?: boolean;
   itemCount: number;

@@ -2,7 +2,6 @@
   "loading": "Loading model…",
   "loadError": "Model details could not be loaded.",
   "retry": "Retry",
-  "backToModels": "← Models",
   "active": "Active",
   "inactive": "Inactive",
   "modelSettings": "Model settings",

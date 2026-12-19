@@ -189,9 +189,9 @@
         "config": {
           "actionId": "llm",
           "parameters": {
-            "model": "google/gemini-2.5-flash",
+            "model": "deepseek/deepseek-v4.1-flash-1017",
             "temperature": 0.65,
-            "maxTokens": 8192
+            "maxTokens": 12288
           }
         }
       }

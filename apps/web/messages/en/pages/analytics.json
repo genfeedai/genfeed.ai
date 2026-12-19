@@ -343,7 +343,6 @@
       "notFound": "Trend not found",
       "error": "Error",
       "goBack": "Go Back",
-      "backToTrends": "Back to Trends",
       "trendingTopic": "Trending Topic",
       "trendMetrics": "Trend Metrics",
       "remixInAgent": "Remix in Agent",
@@ -616,7 +615,6 @@
     "scopePrivate": "Private"
   },
   "platformDetail": {
-    "backToBrand": "Back to Brand",
     "totalPosts": "Total Posts",
     "totalViews": "Total Views",
     "avgViewsPost": "Avg Views/Post",

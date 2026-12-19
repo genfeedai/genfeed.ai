@@ -74,6 +74,32 @@ describe('TaskDetailModal', () => {
     );
   });
 
+  it('shows Open as page as an icon, like the other header controls', () => {
+    renderModal();
+
+    const link = screen.getByRole('link', { name: 'Open as page' });
+    expect(link).toHaveTextContent('');
+    expect(link).toHaveClass('h-8', 'w-8');
+  });
+
+  it('closes from a control in the header row', async () => {
+    const user = userEvent.setup();
+    const props = renderModal();
+
+    const header = screen.getByRole('heading', {
+      name: 'GEN-5',
+    }).parentElement;
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(header).toContainElement(
+      screen.getByRole('button', { name: 'Next task' }),
+    );
+    expect(header).toContainElement(close);
+    expect(close).not.toHaveClass('absolute');
+    await user.click(close);
+
+    expect(props.onClose).toHaveBeenCalled();
+  });
+
   it('moves to the neighbouring tasks and disables the missing one', async () => {
     const user = userEvent.setup();
     const props = renderModal();

@@ -11,6 +11,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
+  DialogHeaderClose,
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -94,6 +95,7 @@ export default function StudioPlaygroundFocusedPreview({
         size="full"
         className="w-full gap-0 overflow-hidden p-0"
         data-testid="studio-focused-preview"
+        showCloseButton={false}
         // The opener may have unmounted; the workspace returns focus itself.
         onCloseAutoFocus={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => {
@@ -103,41 +105,44 @@ export default function StudioPlaygroundFocusedPreview({
             event.preventDefault();
         }}
       >
-        <DialogHeader className="flex-row items-center gap-3 py-3 pr-14 pl-6">
+        <DialogHeader className="flex-row items-center gap-3 py-3 pr-3 pl-6">
           <DialogTitle className="min-w-0 flex-1 truncate">
             {translate('title')}
           </DialogTitle>
           <DialogDescription className="sr-only">
             {studioAssetAccessibleLabel(job)}
           </DialogDescription>
-          {isJobInScope ? (
-            <div className="flex items-center gap-1">
-              <Button
-                ariaLabel={translate('previous')}
-                icon={<ChevronLeft className="size-4" />}
-                isDisabled={index <= 0}
-                onClick={() => {
-                  const previous = navigation[index - 1];
-                  if (previous) onSelect(previous);
-                }}
-                size={ButtonSize.ICON}
-                variant={ButtonVariant.GHOST}
-                withWrapper={false}
-              />
-              <Button
-                ariaLabel={translate('next')}
-                icon={<ChevronRight className="size-4" />}
-                isDisabled={index < 0 || index >= navigation.length - 1}
-                onClick={() => {
-                  const next = navigation[index + 1];
-                  if (next) onSelect(next);
-                }}
-                size={ButtonSize.ICON}
-                variant={ButtonVariant.GHOST}
-                withWrapper={false}
-              />
-            </div>
-          ) : null}
+          <div className="flex items-center gap-1">
+            {isJobInScope ? (
+              <>
+                <Button
+                  ariaLabel={translate('previous')}
+                  icon={<ChevronLeft className="size-4" />}
+                  isDisabled={index <= 0}
+                  onClick={() => {
+                    const previous = navigation[index - 1];
+                    if (previous) onSelect(previous);
+                  }}
+                  size={ButtonSize.ICON}
+                  variant={ButtonVariant.GHOST}
+                  withWrapper={false}
+                />
+                <Button
+                  ariaLabel={translate('next')}
+                  icon={<ChevronRight className="size-4" />}
+                  isDisabled={index < 0 || index >= navigation.length - 1}
+                  onClick={() => {
+                    const next = navigation[index + 1];
+                    if (next) onSelect(next);
+                  }}
+                  size={ButtonSize.ICON}
+                  variant={ButtonVariant.GHOST}
+                  withWrapper={false}
+                />
+              </>
+            ) : null}
+            <DialogHeaderClose />
+          </div>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4 px-6 pb-6">
           {isJobInScope ? (

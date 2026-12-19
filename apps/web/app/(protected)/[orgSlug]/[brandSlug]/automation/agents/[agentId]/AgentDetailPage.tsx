@@ -44,7 +44,7 @@ import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { MetaLine } from '@ui/typography/meta-line';
-import { ArrowLeft, CirclePlay, Cpu, Pencil, Workflow } from 'lucide-react';
+import { CirclePlay, Cpu, Pencil, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -375,19 +375,6 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
     <Container
       label={strategy.label}
       icon={Cpu}
-      left={
-        <Link href={href(APP_ROUTES.AUTOMATION.AGENTS)}>
-          <Button
-            label={
-              <>
-                <ArrowLeft /> {detail('agents')}
-              </>
-            }
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-          />
-        </Link>
-      }
       right={
         <SubbarControls
           primaryAction={

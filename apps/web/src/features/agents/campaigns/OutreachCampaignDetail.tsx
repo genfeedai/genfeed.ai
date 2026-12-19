@@ -237,7 +237,6 @@ export default function OutreachCampaignDetail() {
             <OutreachCampaignDetailHeader
               platform={campaign.platform}
               status={campaign.status}
-              onBack={handleBack}
             />
 
             <RecordFactLine

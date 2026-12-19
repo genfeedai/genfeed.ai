@@ -2,16 +2,17 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import { Button } from '@ui/primitives/button';
-import { MetaLine } from '@ui/typography/meta-line';
+import { Maximize2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import MediaTile from '@/components/media-tile/MediaTile';
 import type {
   CatalogSource,
   WorkflowTemplateItemActionsOptions,
 } from '@/features/workflows/props/workflow-templates-page.props';
 import type { SystemWorkflowCatalogEntry } from '@/features/workflows/services/workflow-api';
 import WorkflowTemplateCardPreview from './WorkflowTemplateCardPreview';
-import { cadenceLabel, categoryLabel } from './workflow-template-catalog';
+import { categoryLabel } from './workflow-template-catalog';
 import type { CatalogItem } from './workflow-template-types';
 
 export function useWorkflowTemplateItems({
@@ -30,32 +31,15 @@ export function useWorkflowTemplateItems({
     return translate(`sources.${source}`);
   }
 
-  function factsLine(item: CatalogItem): (string | null)[] {
-    return [
-      sourceLabel(item.source),
-      item.category ? categoryLabel(item.category, translate) : null,
-      cadenceLabel(item.schedule, translate),
-    ];
-  }
-
   function renderPrimaryAction(item: CatalogItem) {
-    if (previewOnly && !item.systemEntry?.installedWorkflowId)
-      return (
-        <Button
-          size={ButtonSize.XS}
-          variant={ButtonVariant.SECONDARY}
-          onClick={() => setDetailsItem(item)}
-        >
-          {translate('actions.viewDetails')}
-        </Button>
-      );
+    if (previewOnly && !item.systemEntry?.installedWorkflowId) return null;
     const { featuredWorkflowId } = item;
     if (featuredWorkflowId) {
       const isCopying = featuredWorkflowId === copyingFeaturedWorkflowId;
       return (
         <Button
-          variant={ButtonVariant.SECONDARY}
-          size={ButtonSize.XS}
+          variant={ButtonVariant.DEFAULT}
+          size={ButtonSize.SM}
           disabled={isCopying}
           onClick={() => void copyFeaturedWorkflow(featuredWorkflowId)}
         >
@@ -70,8 +54,8 @@ export function useWorkflowTemplateItems({
       return (
         <Button
           asChild
-          variant={ButtonVariant.SECONDARY}
-          size={ButtonSize.XS}
+          variant={ButtonVariant.DEFAULT}
+          size={ButtonSize.SM}
           withWrapper={false}
         >
           <Link href={item.href}>{translate('actions.useTemplate')}</Link>
@@ -87,8 +71,8 @@ export function useWorkflowTemplateItems({
     const isInstalling = entry.canonicalId === installingCanonicalId;
     return (
       <Button
-        variant={ButtonVariant.SECONDARY}
-        size={ButtonSize.XS}
+        variant={ButtonVariant.DEFAULT}
+        size={ButtonSize.SM}
         disabled={isInstalling}
         onClick={() => void installSystemEntry(entry, true)}
       >
@@ -99,26 +83,20 @@ export function useWorkflowTemplateItems({
     );
   }
 
+  /** Install without opening; everything else about a template is in details. */
   function overflowActions(item: CatalogItem): CollectionOverflowAction[] {
-    const actions: CollectionOverflowAction[] = [
-      {
-        id: 'details',
-        label: translate('actions.viewDetails'),
-        onSelect: () => setDetailsItem(item),
-      },
-    ];
-
     const entry = item.systemEntry;
-    if (!previewOnly && entry && !entry.installed) {
-      actions.push({
+    if (previewOnly || !entry || entry.installed) {
+      return [];
+    }
+    return [
+      {
         id: 'install',
         isDisabled: entry.canonicalId === installingCanonicalId,
         label: translate('actions.install'),
         onSelect: () => void installSystemEntry(entry, false),
-      });
-    }
-
-    return actions;
+      },
+    ];
   }
 
   /** The details panel's primary action when it is a command rather than a link. */
@@ -137,53 +115,49 @@ export function useWorkflowTemplateItems({
     return undefined;
   }
 
-  function renderTemplateCard(item: CatalogItem) {
+  function renderTemplateTile(item: CatalogItem) {
     return (
-      <article
-        className="group min-w-0"
-        aria-label={item.title}
-        data-testid="workflow-template-card"
-      >
-        <Button
-          variant={ButtonVariant.UNSTYLED}
-          withWrapper={false}
-          ariaLabel={translate('actions.preview', { name: item.title })}
-          onClick={() => setDetailsItem(item)}
-          className="block w-full text-left"
-        >
-          <WorkflowTemplateCardPreview
-            name={item.title}
-            previewId={item.id}
-            exampleOutput={item.exampleOutput}
-            nodes={item.nodes}
-            edges={item.edges}
-          />
-        </Button>
-        <div className="mt-2.5 flex items-start justify-between gap-2">
-          <h3 className="line-clamp-2 min-w-0 text-sm font-semibold leading-5 text-foreground">
-            {item.title}
-          </h3>
-          {!previewOnly ? (
+      <MediaTile
+        key={item.id}
+        actions={
+          <>
+            <Button
+              ariaLabel={translate('actions.preview', { name: item.title })}
+              onClick={() => setDetailsItem(item)}
+              size={ButtonSize.ICON}
+              variant={ButtonVariant.SECONDARY}
+              withWrapper={false}
+            >
+              <Maximize2 aria-hidden="true" className="size-3.5" />
+            </Button>
+            {renderPrimaryAction(item)}
             <CollectionItemActions overflow={overflowActions(item)} />
-          ) : null}
-        </div>
-        <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
-          {item.description}
-        </p>
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="min-w-0 truncate text-xs text-muted-foreground">
-            <MetaLine isInline items={factsLine(item)} />
-          </span>
-          {renderPrimaryAction(item)}
-        </div>
-      </article>
+          </>
+        }
+        kind={
+          item.category
+            ? categoryLabel(item.category, translate)
+            : sourceLabel(item.source)
+        }
+        onOpen={() => setDetailsItem(item)}
+        testId="workflow-template-card"
+        title={item.title}
+      >
+        <WorkflowTemplateCardPreview
+          isNaturalAspect
+          name={item.title}
+          previewId={item.id}
+          exampleOutput={item.exampleOutput}
+          nodes={item.nodes}
+          edges={item.edges}
+        />
+      </MediaTile>
     );
   }
 
   return {
     sourceLabel,
-    renderTemplateCard,
-
+    renderTemplateTile,
     detailsInstallAction,
   };
 }

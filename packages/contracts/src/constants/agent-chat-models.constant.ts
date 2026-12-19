@@ -444,6 +444,7 @@ export const RETIRED_AGENT_CHAT_MODEL_KEYS: ReadonlySet<string> = new Set([
   'anthropic/claude-sonnet-5',
   'deepseek/deepseek-chat',
   'deepseek/deepseek-v4-flash-0731',
+  'google/gemini-2.5-flash',
   'google/gemini-2.5-flash-lite',
   'google/gemini-3-flash-preview',
   'google/gemini-3.6-flash',

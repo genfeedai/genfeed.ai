@@ -232,30 +232,60 @@ describe('AgentThreadsPanel', () => {
     expect(screen.getByRole('link', { name: /Spring captions/ })).toBeVisible();
   });
 
-  it('folds older and resolved threads under Earlier, with their count', () => {
+  it('folds idle, snoozed and resolved threads apart at the bottom, closed, each with its count', () => {
+    useAgentChatStore.getState().setThreadSnoozed('running', true);
     renderPanel();
 
-    const earlier = section('Earlier');
-    expect(earlier).toHaveAttribute('aria-expanded', 'false');
-    expect(earlier).toHaveTextContent('Earlier· 2');
+    expect(
+      screen
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      'Needs you· 1',
+      'Working· 1',
+      'Ready for review· 1',
+      'Earlier· 1',
+      'Snoozed· 1',
+      'Resolved· 1',
+    ]);
+    for (const name of ['Earlier', 'Snoozed', 'Resolved']) {
+      expect(section(name)).toHaveAttribute('aria-expanded', 'false');
+    }
     expect(screen.queryByRole('link', { name: /Old idea/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Shipped reel/ })).toBeNull();
   });
 
-  it('opens Earlier on demand, with resolved threads after the recent ones', async () => {
+  it('opens one fold without the others', async () => {
     const user = userEvent.setup();
     renderPanel();
 
     await user.click(section('Earlier'));
+    expect(screen.getByRole('link', { name: /Old idea/ })).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Shipped reel/ })).toBeNull();
 
-    const links = within(
-      screen.getByTestId('agent-threads-panel-group-earlier'),
-    ).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual([
-      expect.stringContaining('Old idea'),
-      expect.stringContaining('Shipped reel'),
-    ]);
+    await user.click(section('Resolved'));
+    expect(screen.getByRole('link', { name: /Shipped reel/ })).toBeVisible();
     expect(screen.getByRole('img', { name: 'Resolved' })).toBeInTheDocument();
+  });
+
+  it('starts a new thread from the top of the list, also while selecting', async () => {
+    const onNewThread = vi.fn();
+    const user = userEvent.setup();
+    renderPanel({ onNewThread });
+
+    await user.click(screen.getByRole('button', { name: 'New thread' }));
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Select Pick a hook' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'New thread' }));
+
+    expect(onNewThread).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the New thread button when the list is empty', () => {
+    renderPanel({ onNewThread: vi.fn(), threads: [] });
+
+    expect(screen.getByRole('button', { name: 'New thread' })).toBeVisible();
   });
 
   it('says nothing needs the operator when only older threads are left', () => {
@@ -288,7 +318,7 @@ describe('AgentThreadsPanel', () => {
     ).toBeVisible();
   });
 
-  it('unfolds every group a search reaches, and folds Earlier again once cleared', async () => {
+  it('unfolds every group a search reaches, and folds Resolved again once cleared', async () => {
     const user = userEvent.setup();
     renderPanel();
 
@@ -297,7 +327,7 @@ describe('AgentThreadsPanel', () => {
     expect(screen.queryByRole('link', { name: /Cut the trailer/ })).toBeNull();
 
     await user.clear(screen.getByLabelText('Search threads'));
-    expect(section('Earlier')).toHaveAttribute('aria-expanded', 'false');
+    expect(section('Resolved')).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('link', { name: /Shipped reel/ })).toBeNull();
   });
 
@@ -570,7 +600,7 @@ describe('AgentThreadsPanel', () => {
       await user.click(
         await screen.findByRole('menuitem', { name: 'Resolve' }),
       );
-      await user.click(section('Earlier'));
+      await user.click(section('Resolved'));
       await user.click(
         screen.getByRole('button', { name: 'Actions for Shipped reel' }),
       );
@@ -658,20 +688,21 @@ describe('AgentThreadsPanel', () => {
         ],
       });
 
-      await user.click(section('Earlier'));
+      await user.click(section('Resolved'));
 
       expect(screen.getByRole('link', { name: /Old launch/ })).toBeVisible();
     });
 
-    it('offers Load more at the foot of an open Earlier group', async () => {
+    it('offers Load more at the foot of the open Resolved group', async () => {
       const onLoadMoreResolved = vi.fn();
       const user = userEvent.setup();
       renderPanel({ hasMoreResolved: true, onLoadMoreResolved });
+      expect(section('Resolved')).toHaveTextContent('Resolved· 1+');
       expect(
         screen.queryByRole('button', { name: 'Load more resolved' }),
       ).toBeNull();
 
-      await user.click(section('Earlier'));
+      await user.click(section('Resolved'));
       await user.click(
         screen.getByRole('button', { name: 'Load more resolved' }),
       );
@@ -686,7 +717,7 @@ describe('AgentThreadsPanel', () => {
       const user = userEvent.setup();
       renderPanel(props);
 
-      await user.click(section('Earlier'));
+      await user.click(section('Resolved'));
 
       expect(screen.getByRole('link', { name: /Shipped reel/ })).toBeVisible();
       expect(
@@ -702,7 +733,7 @@ describe('AgentThreadsPanel', () => {
         onLoadMoreResolved: vi.fn(),
       });
 
-      await user.click(section('Earlier'));
+      await user.click(section('Resolved'));
 
       expect(
         screen.getByRole('button', { name: 'Load more resolved' }),
@@ -803,7 +834,7 @@ describe('AgentThreadsPanel', () => {
       const user = userEvent.setup();
       renderPanel({ onReopenThread, onResolveThread: vi.fn() });
 
-      await user.click(section('Earlier'));
+      await user.click(section('Resolved'));
       await user.click(
         screen.getByRole('checkbox', { name: 'Select Shipped reel' }),
       );

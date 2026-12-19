@@ -1,6 +1,7 @@
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import { describe, expect, it } from 'vitest';
+import { UNIFIED_MODEL_CATALOG } from './model-catalog.constant';
 import { workflowCatalogProblems } from './workflow-catalog.constant';
 
 function reel(model: string) {
@@ -78,6 +79,21 @@ describe('workflowCatalogProblems end frames', () => {
     const offenders = WORKFLOW_CATALOG_DATA.flatMap((workflow) =>
       workflowCatalogProblems(workflow)
         .filter((problem) => problem.includes('no end-frame input'))
+        .map((problem) => `${workflow.key}: ${problem}`),
+    );
+
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('pinned catalog workflow models', () => {
+  it('names only models that are still offered', () => {
+    const models = new Map(
+      UNIFIED_MODEL_CATALOG.map((entry) => [entry.key, entry.lifecycle]),
+    );
+    const offenders = WORKFLOW_CATALOG_DATA.flatMap((workflow) =>
+      workflowCatalogProblems(workflow, { models })
+        .filter((problem) => problem.includes('names the retired model'))
         .map((problem) => `${workflow.key}: ${problem}`),
     );
 

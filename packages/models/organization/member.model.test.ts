@@ -123,11 +123,16 @@ describe('Member', () => {
       expect(member.userFullName).toBe('Jane Doe');
     });
 
-    it('should return "-" when user has no name', () => {
+    it('falls back to the email when the user has no name', () => {
       const member = createMember({
-        user: createUser({ firstName: '', id: 'u2', lastName: '' }),
+        user: createUser({
+          email: 'ana@example.test',
+          firstName: '',
+          id: 'u2',
+          lastName: '',
+        }),
       });
-      expect(member.userFullName).toBe('-');
+      expect(member.userFullName).toBe('ana@example.test');
     });
 
     it('should return first name only when last name is missing', () => {
@@ -137,9 +142,9 @@ describe('Member', () => {
       expect(member.userFullName).toBe('Alice');
     });
 
-    it('should handle user as non-User instance', () => {
+    it('is empty when the user is missing', () => {
       const member = createMember({ user: undefined as never });
-      expect(member.userFullName).toBe('-');
+      expect(member.userFullName).toBe('');
     });
   });
 

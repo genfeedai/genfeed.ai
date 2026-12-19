@@ -1091,7 +1091,14 @@ describe('AppProtectedLayout', () => {
     },
   );
 
-  it.each([
+  it.each<
+    [
+      pathname: string,
+      rootLabel: string,
+      leafLabel: string,
+      parent?: { parentHref: string; parentLabel: string },
+    ]
+  >([
     ['/org-123/brand-123/discovery/ads', 'Discovery', 'Ads'],
     ['/org-123/brand-123/library', 'Library', 'Overview'],
     ['/org-123/brand-123/library/assets?type=video', 'Library', 'Assets'],
@@ -1101,6 +1108,7 @@ describe('AppProtectedLayout', () => {
       '/org-123/brand-123/discovery/trends/trend-1',
       'Discovery',
       'Trend Detail',
+      { parentHref: '/discovery/trends', parentLabel: 'Trends' },
     ],
     ['/org-123/brand-123/automation/workflows', 'Automation', 'Workflows'],
     [
@@ -1117,15 +1125,17 @@ describe('AppProtectedLayout', () => {
       '/org-123/brand-123/automation/content-runs/run-1',
       'Automation',
       'Content Run',
+      { parentHref: '/automation/content-runs', parentLabel: 'Content Runs' },
     ],
     [
       '/org-123/brand-123/automation/campaigns/campaign-1',
       'Automation',
       'Program',
+      { parentHref: '/automation/campaigns', parentLabel: 'Programs' },
     ],
-  ] as const)(
+  ])(
     'feeds canonical root and leaf breadcrumb metadata on %s',
-    (pathname, rootLabel, leafLabel) => {
+    (pathname, rootLabel, leafLabel, parent) => {
       mockPathname.value = pathname;
 
       render(
@@ -1140,6 +1150,7 @@ describe('AppProtectedLayout', () => {
       expect(layoutProps.breadcrumb).toEqual({
         leafLabel,
         rootLabel,
+        ...parent,
       });
     },
   );

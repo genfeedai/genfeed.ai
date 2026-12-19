@@ -33,13 +33,11 @@ export class Member extends BaseMember {
     }
   }
 
+  /** How the member is named everywhere: their name, or their email without one. */
   get userFullName(): string {
-    if (this.user instanceof User) {
-      return this.user.fullName;
-    }
     const name =
       `${this.user?.firstName ?? ''} ${this.user?.lastName ?? ''}`.trim();
-    return name || '-';
+    return name || (this.user?.email ?? '');
   }
 
   get userEmail(): string | undefined {
