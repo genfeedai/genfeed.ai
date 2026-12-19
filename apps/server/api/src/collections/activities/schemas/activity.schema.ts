@@ -3,6 +3,7 @@ import type {
   ActivityEntityModel,
   ActivityKey,
   ActivitySource,
+  ChargeOutputState,
 } from '@genfeedai/contracts';
 import type {
   IActivityPostGroup,
@@ -22,6 +23,8 @@ export interface ActivityDocument extends Activity {
   value?: string | null;
   /** The post behind a post row, attached to the listed page only. */
   preview?: IActivityPostPreview;
+  /** Set on a credit charge for media, attached to the listed page only. */
+  chargeOutputState?: ChargeOutputState;
   /** Set on the one row that stands for a whole post. */
   postGroup?: IActivityPostGroup;
   entityId: string | null;
