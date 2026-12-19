@@ -58,3 +58,53 @@ export const findWorkflowRunOutputIngredient = traced(
     });
   },
 );
+
+/** The most media one run lists: a batch holds up to 100 items. */
+const MAX_RUN_OUTPUTS = 100;
+
+/**
+ * Every library asset a run made, final output first. Nodes also return the
+ * media they were given, so assets older than the run are its inputs, not its
+ * outputs.
+ */
+export const listWorkflowRunOutputIngredients = traced(
+  'listWorkflowRunOutputIngredients',
+  async (
+    prisma: PrismaService,
+    organizationId: string,
+    execution: { createdAt: Date; id: string },
+    categories: IngredientCategory[],
+    batchOutputIds: readonly string[] = [],
+  ): Promise<WorkflowRunOutputIngredient[]> => {
+    // sql-risk-audit: ignore unbounded-read -- Bounded by one execution: a run holds one result per node of its workflow graph.
+    const nodeResults = await prisma.workflowExecutionNodeResult.findMany({
+      orderBy: { completedAt: 'asc' },
+      select: { output: true },
+      where: { executionId: execution.id, organizationId },
+    });
+    const returnedIds = [
+      ...batchOutputIds,
+      ...readWorkflowOutputIngredientIds(
+        nodeResults.map((nodeResult) => nodeResult.output),
+      ),
+    ];
+    const ingredients = await prisma.ingredient.findMany({
+      orderBy: { createdAt: 'desc' },
+      select: { category: true, id: true },
+      take: MAX_RUN_OUTPUTS,
+      where: scopedWhere(organizationId, {
+        category: { in: categories },
+        createdAt: { gte: execution.createdAt },
+        OR: [
+          { id: { in: returnedIds } },
+          { workflowExecutionId: execution.id },
+        ],
+      }),
+    });
+    const rank = (id: string) => {
+      const index = returnedIds.indexOf(id);
+      return index === -1 ? returnedIds.length : index;
+    };
+    return ingredients.sort((a, b) => rank(a.id) - rank(b.id));
+  },
+);

@@ -174,7 +174,6 @@
     "resultAlt": "Generiertes Ergebnis {index}"
   },
   "status": {
-    "activeRuns": "Aktive Läufe",
     "creditEstimate": "{credits} Credits",
     "estimatedCost": "Geschätzte Workflow-Kosten in Credits",
     "running": "Läuft",

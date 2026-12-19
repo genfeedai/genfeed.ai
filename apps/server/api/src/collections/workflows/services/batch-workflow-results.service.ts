@@ -14,7 +14,7 @@ import { readRecord } from '@genfeedai/contracts/constants/type-guards.constant'
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
-const OUTPUT_CATEGORIES = [
+export const WORKFLOW_RUN_OUTPUT_CATEGORIES = [
   IngredientCategory.IMAGE,
   IngredientCategory.VIDEO,
   IngredientCategory.MUSIC,
@@ -104,7 +104,7 @@ export class BatchWorkflowResultsService {
           this.prisma,
           organizationId,
           child.id,
-          OUTPUT_CATEGORIES,
+          WORKFLOW_RUN_OUTPUT_CATEGORIES,
         );
         items.push({
           executionId: child.id,

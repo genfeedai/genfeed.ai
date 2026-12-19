@@ -174,7 +174,6 @@
     "resultAlt": "Generated result {index}"
   },
   "status": {
-    "activeRuns": "Active Runs",
     "creditEstimate": "{credits} credits",
     "estimatedCost": "Estimated workflow cost in credits",
     "running": "Running",

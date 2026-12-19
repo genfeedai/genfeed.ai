@@ -7,7 +7,6 @@ import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflo
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
-import TableRowSummary from '@ui/display/table/TableRowSummary';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Badge } from '@ui/primitives/badge';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -23,6 +22,7 @@ import {
   getExecutionStatusLabel,
 } from '@/features/automation/utils/workflow-execution.helpers';
 import { failureMessageKey } from '@/features/home/workflow-run-presentation';
+import RunInspector from '@/features/workflows/components/run-inspector/RunInspector';
 
 function isFailedRun(execution: IWorkflowExecution): boolean {
   return execution.status === WorkflowExecutionStatus.FAILED;
@@ -40,9 +40,6 @@ export default function RunHistoryList({
 }: RunHistoryListProps) {
   const translate = useTranslations('common.automation.workflowExecutions');
   const translateCommon = useTranslations('common');
-  const translateExecutions = useTranslations(
-    'common.automation.workflows.executions',
-  );
   const { href } = useOrgUrl();
   const getRunLabel = useCallback(
     (execution: IWorkflowExecution): string =>
@@ -125,55 +122,6 @@ export default function RunHistoryList({
     [getRunLabel, translate, translateCommon],
   );
 
-  const renderRunSummary = (execution: IWorkflowExecution) => {
-    const credits = getExecutionCredits(execution);
-    return (
-      <TableRowSummary
-        badges={
-          <Badge status={execution.status.toLowerCase()}>
-            {getExecutionStatusLabel(execution.status, translate)}
-          </Badge>
-        }
-        facts={[
-          {
-            id: 'trigger',
-            label: translateExecutions('trigger'),
-            value: execution.trigger?.replaceAll('_', ' '),
-          },
-          {
-            id: 'credits',
-            label: translate('columnCredits'),
-            value:
-              credits.value > 0
-                ? `${credits.isEstimate ? '~' : ''}${credits.value.toLocaleString('en-US')}`
-                : undefined,
-          },
-          {
-            id: 'duration',
-            label: translate('columnDuration'),
-            value: getExecutionDurationMs(execution)
-              ? formatExecutionDuration(getExecutionDurationMs(execution))
-              : undefined,
-          },
-          {
-            id: 'started',
-            label: translate('columnStarted'),
-            value: formatExecutionRelativeTime(execution.createdAt, translate),
-          },
-          {
-            id: 'error',
-            label: translateExecutions('accounting.error'),
-            value: isFailedRun(execution)
-              ? translateCommon(failureMessageKey(execution))
-              : undefined,
-          },
-        ]}
-        openHref={href(`${APP_ROUTES.AUTOMATION.RUNS}/${execution.id}`)}
-        openLabel={translateExecutions('viewDetails')}
-      />
-    );
-  };
-
   return (
     <div className="flex flex-col gap-4">
       <AppTable<IWorkflowExecution>
@@ -196,11 +144,11 @@ export default function RunHistoryList({
         sortKey={sortKey}
         rowSidebar={{
           getId: (execution) => execution.id,
-          getSubtitle: (execution) =>
-            getExecutionStatusLabel(execution.status, translate),
           getTitle: getRunLabel,
           kind: 'run',
-          render: renderRunSummary,
+          render: (execution) => (
+            <RunInspector label={getRunLabel(execution)} runId={execution.id} />
+          ),
         }}
       />
       {isPaginated && !isLoading && executions.length > 0 ? (

@@ -105,12 +105,16 @@ test.describe('Workflow accounting display', () => {
         .getByTestId('record-fact-line')
         .first();
       const knownCredits = formatCreditCost(accounting.knownActualCredits);
-      await expect(runFacts).toContainText(
-        `Estimated credits${formatCreditCost(accounting.estimatedCredits)}`,
-      );
-      if (accounting.knownActualCredits > 0)
+      // The estimate stands in only until a real cost is known.
+      if (accounting.knownActualCredits > 0) {
         await expect(runFacts).toContainText(`Credits used${knownCredits}`);
-      else await expect(runFacts).not.toContainText('Credits used');
+        await expect(runFacts).not.toContainText('Estimated credits');
+      } else {
+        await expect(runFacts).toContainText(
+          `Estimated credits${formatCreditCost(accounting.estimatedCredits)}`,
+        );
+        await expect(runFacts).not.toContainText('Credits used');
+      }
 
       await authenticatedPage
         .getByRole('button', { name: 'Details: Image' })

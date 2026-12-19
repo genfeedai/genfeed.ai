@@ -2617,7 +2617,6 @@
         "workflow": "Abrir flujo de trabajo"
       },
       "detail": {
-        "type": "Tipo",
         "runs": "Se ejecuta",
         "nextRun": "Próxima ejecución",
         "lastRun": "Última ejecución"
@@ -2666,6 +2665,15 @@
           "cadenceRequired": "Elige una frecuencia antes de guardar.",
           "save": "No se pudo guardar la conversación."
         }
+      },
+      "panel": {
+        "tab": "Detalles",
+        "runsTab": "Ejecuciones recientes",
+        "tabs": "Secciones de la programación",
+        "noRuns": "Aún no hay ejecuciones",
+        "runsFailed": "No se pudieron cargar las ejecuciones recientes.",
+        "conversationRuns": "Cada ejecución abre una conversación. La última está enlazada en este panel.",
+        "schedule": "Programación"
       }
     },
     "agentDetail": {
@@ -3020,11 +3028,7 @@
         "loadingEditor": "Cargando el editor…"
       },
       "executions": {
-        "trigger": "Disparador",
-        "viewDetails": "Ver detalles",
-        "accounting": {
-          "error": "Error"
-        }
+        "viewDetails": "Ver detalles"
       },
       "library": {
         "autopilot": "Agente",
@@ -3135,7 +3139,27 @@
         "model": "Modelo",
         "provider": "Proveedor",
         "retries": "{count, plural, one {# reintento} other {# reintentos}}",
-        "statusSkipped": "Omitido"
+        "statusSkipped": "Omitido",
+        "cancel": "Cancelar ejecución",
+        "cancelFailed": "No se pudo cancelar esta ejecución. Inténtalo de nuevo.",
+        "runAgain": "Ejecutar de nuevo",
+        "runAgainFailed": "No se pudo iniciar el flujo de trabajo. Inténtalo de nuevo.",
+        "runAgainStarted": "Ejecución iniciada",
+        "openRun": "Abrir página completa",
+        "outputs": "Resultados",
+        "outputsFailed": "No se pudieron cargar los resultados.",
+        "noOutputs": "Esta ejecución no guardó contenido multimedia.",
+        "noOutputsYet": "El contenido aparece aquí a medida que terminan los pasos.",
+        "summary": "Resumen",
+        "details": "Detalles",
+        "panelTabs": "Secciones de la ejecución"
+      },
+      "runConfirm": {
+        "title": "¿Ejecutar ahora?",
+        "priced": "Ejecutar {name} usa unos {credits} créditos.",
+        "unpriced": "Ejecutar {name} puede usar créditos.",
+        "insufficient": "Ejecutar {name} necesita unos {credits} créditos y tu saldo es inferior.",
+        "confirm": "Ejecutar"
       }
     }
   },

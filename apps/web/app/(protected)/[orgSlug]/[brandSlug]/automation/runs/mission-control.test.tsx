@@ -1,10 +1,11 @@
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MissionControl from './mission-control';
 
 const state = vi.hoisted(() => ({
+  executions: [] as unknown[],
   isError: false,
   params: [] as unknown[],
   refresh: vi.fn(),
@@ -42,8 +43,7 @@ vi.mock('@/hooks/data/workflow-executions/use-workflow-executions', () => ({
   useWorkflowExecutions: (params: unknown) => {
     state.params.push(params);
     return {
-      cancelExecution: vi.fn(),
-      executions: [],
+      executions: state.executions,
       pageTotals: { totalDocs: 61, totalPages: 5 },
       isLoading: false,
       isError: state.isError,
@@ -77,10 +77,10 @@ vi.mock('@ui/layout/container/Container', () => ({
 vi.mock('./RunStatsStrip', () => ({
   default: () => <div>Execution statistics</div>,
 }));
-vi.mock('./ActiveRunsPanel', () => ({ default: () => null }));
 
 describe('MissionControl', () => {
   beforeEach(() => {
+    state.executions = [];
     state.isError = false;
     state.params = [];
     state.searchParams = new URLSearchParams();
@@ -125,6 +125,23 @@ describe('MissionControl', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     });
     expect(state.refresh).toHaveBeenCalledOnce();
+  });
+  it('lists a running run in the same table as the finished ones', () => {
+    state.executions = [
+      { id: 'run-1', label: 'Live render', status: 'RUNNING' },
+      { id: 'run-2', label: 'Weekly recap', status: 'COMPLETED' },
+    ].map(({ id, label, status }) => ({
+      createdAt: '2026-10-01T10:00:00.000Z',
+      id,
+      status,
+      workflow: { id: 'wf-1', label },
+      workflowId: 'wf-1',
+    }));
+    render(<MissionControl />);
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    const table = within(screen.getByRole('table'));
+    expect(table.getByText('Live render')).toBeInTheDocument();
+    expect(table.getByText('Weekly recap')).toBeInTheDocument();
   });
   it('distinguishes a filtered empty result and lets the user clear it', () => {
     render(<MissionControl />);

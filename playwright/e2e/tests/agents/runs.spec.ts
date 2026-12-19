@@ -65,7 +65,7 @@ test.describe('Workflow Execution Runs', () => {
         row.getByRole('link', { exact: true, name: execution.label }),
       ).toHaveAttribute('href', detailsHref);
       // ...and clicking the rest of the row opens the right sidebar, which
-      // carries the "View Details" link. Click the first cell's padding so the
+      // carries the link to the full page. Click the first cell's padding so the
       // click lands on the row, not on the name link.
       await row
         .getByRole('cell')
@@ -75,8 +75,16 @@ test.describe('Workflow Execution Runs', () => {
         name: 'Side panel',
       });
       await expect(
-        sidebar.getByRole('link', { exact: true, name: 'View Details' }),
+        sidebar.getByRole('heading', { name: execution.label }),
+      ).toBeVisible();
+      await expect(
+        sidebar.getByRole('button', { name: 'Run again' }),
+      ).toBeVisible();
+      await sidebar.getByRole('button', { name: 'More actions' }).click();
+      await expect(
+        authenticatedPage.getByRole('menuitem', { name: 'Open full page' }),
       ).toHaveAttribute('href', detailsHref);
+      await authenticatedPage.keyboard.press('Escape');
     }
   });
 
