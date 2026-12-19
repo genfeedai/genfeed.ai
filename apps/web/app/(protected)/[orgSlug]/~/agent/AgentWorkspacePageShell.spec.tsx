@@ -1,7 +1,7 @@
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { TasksService } from '@services/management/tasks.service';
 import { act, render } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentWorkspacePageShell } from './AgentWorkspacePageShell';
 
@@ -15,7 +15,19 @@ const agentChatState = {
 };
 let composerShellBrandId: string | undefined;
 
+const collaboration = {
+  authors: { authorOf: () => undefined, isShared: false },
+  handoff: {},
+  viewOnlyNotice: null as string | null,
+};
+vi.mock('@/components/workspace-shell/use-agent-thread-collaboration', () => ({
+  useAgentThreadCollaboration: () => collaboration,
+}));
+
 vi.mock('@genfeedai/agent', () => ({
+  AgentHandoffProvider: ({ children }: { children: ReactNode }) => children,
+  AgentMessageAuthorProvider: ({ children }: { children: ReactNode }) =>
+    children,
   AgentFullPage: (props: Record<string, unknown>) => {
     agentFullPageSpy(props);
     return null;
@@ -97,6 +109,7 @@ describe('AgentWorkspacePageShell', () => {
     agentChatState.activeThreadId = null;
     agentChatState.threads = [];
     composerShellBrandId = undefined;
+    collaboration.viewOnlyNotice = null;
     pushMock.mockClear();
     replaceMock.mockClear();
     getTokenMock.mockResolvedValue('authProvider-token');
@@ -157,6 +170,17 @@ describe('AgentWorkspacePageShell', () => {
     };
     expect(withStart.emptyStateTitle).toBe('title');
     expect(withStart.renderStartScreen).toEqual(expect.any(Function));
+  });
+
+  it('tells the conversation why a viewer cannot write', () => {
+    collaboration.viewOnlyNotice = 'Ana shared this with you to view.';
+    render(<AgentWorkspacePageShell threadId="thread-1" />);
+
+    expect(agentFullPageSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        viewOnlyNotice: 'Ana shared this with you to view.',
+      }),
+    );
   });
 
   it('routes billing actions to Credits in OSS mode', () => {

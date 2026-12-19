@@ -183,6 +183,23 @@ describe('ThreadListRow', () => {
 
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('marks only the open thread as the current page', () => {
+    render(
+      <ul>
+        <ThreadListRow href="/a" isCurrent title="Open thread" />
+        <ThreadListRow href="/b" title="Other thread" />
+      </ul>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Open thread' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Other thread' }),
+    ).not.toHaveAttribute('aria-current');
+  });
 });
 
 describe('ThreadListSubtitle', () => {

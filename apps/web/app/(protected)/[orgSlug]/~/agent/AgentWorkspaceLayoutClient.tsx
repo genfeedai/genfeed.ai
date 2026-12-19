@@ -304,11 +304,7 @@ function AgentWorkspaceLayoutClientContent({
       activeThreadId !== newRouteBaselineThreadRef.current &&
       pendingNavigationThreadRef.current !== activeThreadId
     ) {
-      // The conversation just typed into stays the full-width one; it does
-      // not become a thread beside the master.
-      const nextRoute = activeHref(
-        buildAgentThreadHref(activeThreadId, { isFull: true }),
-      );
+      const nextRoute = activeHref(buildAgentThreadHref(activeThreadId));
       newRouteBaselineThreadRef.current = activeThreadId;
       pendingNavigationThreadRef.current = activeThreadId;
       captureAnalyticsEvent(ANALYTICS_EVENTS.AGENT_THREAD_CREATED, {

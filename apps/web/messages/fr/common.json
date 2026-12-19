@@ -2195,10 +2195,6 @@
   },
   "agentWorkspace": {
     "conversation": "Conversation",
-    "exitFullPage": "Retour à l'orchestrateur et aux fils",
-    "hideThreads": "Masquer les fils",
-    "orchestrator": "Orchestrateur",
-    "showThreads": "Afficher les fils",
     "start": {
       "modeAgent": "Agent",
       "modeLabel": "Façon de créer",
@@ -2208,7 +2204,9 @@
       "techniqueKind": "Technique",
       "techniques": "Techniques",
       "title": "Que voulez-vous créer ?"
-    }
+    },
+    "hideOutputs": "Masquer les résultats",
+    "showOutputs": "Afficher les résultats"
   },
   "agentOutput": {
     "agent": "Agent",
@@ -2238,21 +2236,17 @@
   },
   "agentThreads": {
     "actions": "Actions pour {title}",
-    "breadcrumb": "Emplacement du fil",
-    "empty": "Aucun fil pour l'instant. Demandez à l'orchestrateur d'en démarrer un.",
+    "empty": "Aucun fil actif",
     "filters": {
       "owner": "Propriétaire",
       "ownerAll": "Tous",
       "ownerMine": "Les miens",
       "ownerShared": "Partagés avec moi"
     },
-    "gallery": "Galerie du fil",
-    "galleryCount": "{count, plural, one {# sortie} other {# sorties}}",
     "groups": {
       "earlier": "Plus tôt",
       "needsYou": "Besoin de vous",
       "readyForReview": "Prêts à relire",
-      "recent": "Récents",
       "resolved": "Résolus",
       "snoozed": "En attente",
       "working": "En cours"
@@ -2270,18 +2264,11 @@
       "teammate": "Coéquipier",
       "title": "Transférer à un coéquipier"
     },
-    "loadFailed": "Impossible de charger ce fil.",
     "loadMoreResolved": "Charger plus de fils résolus",
     "loading": "Chargement des fils",
-    "loadingMessages": "Chargement des messages",
-    "moreActions": "Plus d'actions",
     "noMatches": "Aucun fil ne correspond.",
-    "noMessages": "Aucun message pour l'instant.",
     "nothingNeedsYou": "Rien ne nécessite votre attention.",
-    "openFull": "Ouvrir en pleine page",
-    "planDecisionFailed": "Impossible d'envoyer votre décision. Réessayez.",
     "reopen": "Rouvrir",
-    "reopenToSteer": "Rouvrez ce fil pour le piloter.",
     "resolve": "Résoudre",
     "resolved": "Résolu",
     "search": "Rechercher des fils",
@@ -2295,15 +2282,12 @@
     },
     "share": {
       "action": "Partager",
-      "accessBadge": "{owner} · {level}",
       "accessFor": "Accès de {name}",
       "accessLevel": "Niveau d'accès",
-      "accessUnverified": "Accès non vérifié",
       "brandHint": "Toutes les personnes ayant accès à {brand}",
       "brandMembersCan": "Les membres de {brand} peuvent",
       "canPrompt": "Peut envoyer des prompts",
       "canView": "Peut consulter",
-      "checkingAccess": "Vérification de l'accès…",
       "description": "Les coéquipiers voient l'historique. Avec « Peut envoyer des prompts », leurs messages s'exécutent avec leurs propres autorisations et crédits.",
       "done": "Terminé",
       "everyMemberCan": "Chaque membre peut",
@@ -2329,9 +2313,7 @@
       "scopeBrand": "Marque",
       "scopeOrganization": "Organisation",
       "scopePeople": "{count, plural, one {# personne} other {# personnes}}",
-      "scopePrivate": "Privé",
       "sharedScope": "Partagé · {scope}",
-      "steerPlaceholderShared": "Écrivez à l'agent. Tous les participants de ce fil le voient.",
       "thisBrand": "Cette marque",
       "title": "Partager ce fil",
       "unverifiedAfterChange": "Impossible de confirmer la modification. L'accès à ce fil n'est pas vérifié tant qu'il n'est pas confirmé à nouveau.",
@@ -2341,12 +2323,11 @@
     },
     "statusDone": "Terminé",
     "statusIdle": "Inactif",
-    "steerFailed": "Impossible d'envoyer. Réessayez.",
-    "steerPlaceholder": "Dites à ce fil quoi modifier",
-    "threads": "Fils",
     "unsnooze": "Réafficher",
     "waitForGeneration": "Attendre la fin de la génération",
-    "untitled": "Sans titre"
+    "untitled": "Sans titre",
+    "assistant": "Assistant",
+    "assistantHint": "Pilote tous vos fils"
   },
   "contextSidebar": {
     "close": "Fermer les détails",
