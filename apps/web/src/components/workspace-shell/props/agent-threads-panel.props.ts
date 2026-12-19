@@ -111,3 +111,7 @@ export interface AgentThreadsLoadMoreProps {
 export interface AgentThreadPictureProps {
   thread: AgentThread;
 }
+
+export interface AgentThreadTimeProps {
+  value: AgentThread['updatedAt'];
+}
