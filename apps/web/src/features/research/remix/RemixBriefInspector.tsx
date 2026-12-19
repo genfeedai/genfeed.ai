@@ -352,6 +352,7 @@ function AvatarIdentityFields({
   speechVoiceId,
 }: AvatarIdentityFieldsProps): ReactElement {
   const translate = useTranslations('pages.remixBrief');
+  const translateAsset = useTranslations('ui.assetLabel');
   const { brandId, organizationId } = useBrand();
   const { avatars, isLoading: isLoadingAvatars } =
     useAvatarImages(organizationId);
@@ -399,7 +400,7 @@ function AvatarIdentityFields({
           </SelectItem>
           {readyAvatars.map((avatar) => (
             <SelectItem key={avatar.id} value={avatar.id}>
-              {getIngredientDisplayLabel(avatar)}
+              {getIngredientDisplayLabel(avatar) || translateAsset('untitled')}
             </SelectItem>
           ))}
         </SelectContent>

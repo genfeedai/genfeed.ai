@@ -515,6 +515,9 @@
     "watermarkError": "Impossible de créer le téléchargement avec filigrane. Configurez un texte de filigrane ou un logo dans Paramètres de la marque → Kit de marque, puis réessayez.",
     "errorTitle": "Échec du téléchargement"
   },
+  "assetLabel": {
+    "untitled": "Ressource sans titre"
+  },
   "generationStatus": {
     "asset": "élément",
     "submitting": "Envoi de {asset}…",
