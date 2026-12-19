@@ -175,9 +175,7 @@
   },
   "status": {
     "creditEstimate": "{credits} Credits",
-    "estimatedCost": "Geschätzte Workflow-Kosten in Credits",
-    "running": "Läuft",
-    "viewCostBreakdown": "Kostenaufschlüsselung ansehen"
+    "estimatedCost": "Geschätzte Workflow-Kosten in Credits"
   },
   "videoQa": {
     "connectVideo": "Verbinden Sie ein Video zur Prüfung",
