@@ -9,7 +9,7 @@ import {
   LOCALIZED_MARKETING_LOCALES,
   localizedPath,
 } from '@website-src/i18n/marketing-locales';
-import { christmasMedia, type Scene } from './christmas-media';
+import { christmasMedia, scenePath } from './christmas-media';
 import { CHRISTMAS_PATH, CHRISTMAS_PHOTOS_PATH } from './christmas-page-data';
 import { filmCopy } from './film-copy';
 
@@ -19,8 +19,6 @@ const EVENT: Record<MarketingLocale, string> = {
   fr: 'Noël',
   es: 'Navidad',
 };
-const scene = (name: Scene) =>
-  `/assets/events/christmas/film/scenes/${name}.webp`;
 
 // The look that shows the most of the season around the face.
 const photosPicture = EVENT_PAGES.christmas.looks.find(
@@ -35,7 +33,7 @@ function localeCards(locale: MarketingLocale): [string, GiftPreview][] {
       { title: EVENT[locale], subtitle, locale, image },
     ] satisfies [string, GiftPreview];
   return [
-    card(CHRISTMAS_PATH, t('title'), scene('hero-tv')),
+    card(CHRISTMAS_PATH, t('title'), scenePath('hero-tv')),
     card(
       CHRISTMAS_PHOTOS_PATH,
       getChristmasCopy(locale).hero.title,
@@ -45,7 +43,7 @@ function localeCards(locale: MarketingLocale): [string, GiftPreview][] {
       card(
         `${CHRISTMAS_PATH}/${recipient}`,
         gift(recipient),
-        scene(christmasMedia.recipientScenes[recipient]),
+        scenePath(christmasMedia.recipientScenes[recipient]),
       ),
     ),
   ];
