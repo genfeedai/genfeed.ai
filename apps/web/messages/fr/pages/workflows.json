@@ -49,6 +49,7 @@
     "cannotRun": "Impossible d’exécuter le workflow",
     "debug": "Débogage",
     "debugHint": "Mode débogage actif : les appels API sont simulés",
+    "dismissErrors": "Masquer les problèmes",
     "moreErrors": "+{count} autres erreurs",
     "redo": "Rétablir",
     "redoHint": "Rétablir (Ctrl+Maj+Z)",

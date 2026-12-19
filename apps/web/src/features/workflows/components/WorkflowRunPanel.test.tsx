@@ -36,12 +36,14 @@ function recordRuns() {
 }
 
 function renderInSidebar(panel: ReactNode) {
-  return render(
-    <ContextSidebarProvider>
-      <ContextSidebarOutlet testId="context-sidebar" />
-      {panel}
-    </ContextSidebarProvider>,
-  );
+  return render(panel, {
+    wrapper: ({ children }) => (
+      <ContextSidebarProvider>
+        <ContextSidebarOutlet testId="context-sidebar" />
+        {children}
+      </ContextSidebarProvider>
+    ),
+  });
 }
 
 describe('WorkflowRunPanel', () => {
@@ -54,7 +56,7 @@ describe('WorkflowRunPanel', () => {
         onRun={vi.fn()}
       />
     );
-    const { rerender } = render(panel(false));
+    const { rerender } = renderInSidebar(panel(false));
     fireEvent.change(screen.getByLabelText('Script'), {
       target: { value: 'One brief' },
     });

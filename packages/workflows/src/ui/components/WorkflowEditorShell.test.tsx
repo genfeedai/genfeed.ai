@@ -15,8 +15,8 @@ vi.mock('./SmallGraphViewportGuard', () => ({
 }));
 
 // Its copy comes from the host app's messages; it has its own test.
-vi.mock('./WorkflowValidationToast', () => ({
-  WorkflowValidationToast: () => null,
+vi.mock('./WorkflowValidationAlert', () => ({
+  WorkflowValidationAlert: () => null,
 }));
 
 describe('WorkflowEditorShell', () => {

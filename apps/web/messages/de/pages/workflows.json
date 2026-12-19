@@ -49,6 +49,7 @@
     "cannotRun": "Workflow kann nicht ausgeführt werden",
     "debug": "Debug",
     "debugHint": "Debug-Modus aktiv: API-Aufrufe werden simuliert",
+    "dismissErrors": "Probleme ausblenden",
     "moreErrors": "+{count} weitere Fehler",
     "redo": "Wiederholen",
     "redoHint": "Wiederholen (Strg+Umschalt+Z)",

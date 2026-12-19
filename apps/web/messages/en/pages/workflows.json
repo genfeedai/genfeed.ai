@@ -49,6 +49,7 @@
     "cannotRun": "Cannot run workflow",
     "debug": "Debug",
     "debugHint": "Debug mode active - API calls are mocked",
+    "dismissErrors": "Dismiss problems",
     "moreErrors": "+{count} more errors",
     "redo": "Redo",
     "redoHint": "Redo (Ctrl+Shift+Z)",

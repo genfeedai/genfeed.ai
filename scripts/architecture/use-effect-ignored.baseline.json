@@ -499,7 +499,6 @@
     "packages/workflows/src/ui/nodes/composition/WorkflowRefNode.tsx": 1,
     "packages/workflows/src/ui/nodes/input/PromptConstructorNode.tsx": 2,
     "packages/workflows/src/ui/nodes/NodeDetailModal.tsx": 2,
-    "packages/workflows/src/ui/provider/WorkflowUIProvider.tsx": 1,
-    "packages/workflows/src/ui/toolbar/Toolbar.tsx": 3
+    "packages/workflows/src/ui/provider/WorkflowUIProvider.tsx": 1
   }
 }

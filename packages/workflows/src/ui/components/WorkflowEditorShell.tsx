@@ -8,7 +8,7 @@ import GeometryEditorHost from '../controls/GeometryEditorHost';
 import { BottomBar } from '../toolbar/BottomBar';
 import { SmallGraphViewportGuard } from './SmallGraphViewportGuard';
 import { WorkflowMissingInputDialog } from './WorkflowMissingInputDialog';
-import { WorkflowValidationToast } from './WorkflowValidationToast';
+import { WorkflowValidationAlert } from './WorkflowValidationAlert';
 
 export interface WorkflowEditorShellProps {
   /** App controls that float over the top edge of the canvas. */
@@ -30,6 +30,7 @@ export function WorkflowEditorShell({
 }: WorkflowEditorShellProps) {
   return (
     <>
+      <WorkflowValidationAlert />
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-background">
         {showSmallGraphViewportGuard && <SmallGraphViewportGuard />}
         <WorkflowCanvas
@@ -45,7 +46,6 @@ export function WorkflowEditorShell({
         {showBottomBar && <BottomBar />}
       </div>
 
-      <WorkflowValidationToast />
       <WorkflowMissingInputDialog />
       <GeometryEditorHost />
       {modalContent}

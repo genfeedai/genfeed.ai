@@ -13,8 +13,8 @@ vi.mock('./SmallGraphViewportGuard', () => ({
   SmallGraphViewportGuard: () => null,
 }));
 
-vi.mock('./WorkflowValidationToast', () => ({
-  WorkflowValidationToast: () => null,
+vi.mock('./WorkflowValidationAlert', () => ({
+  WorkflowValidationAlert: () => null,
 }));
 
 describe('WorkflowEditorShell runtime smoke test', () => {

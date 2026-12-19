@@ -49,6 +49,7 @@
     "cannotRun": "No se puede ejecutar el flujo de trabajo",
     "debug": "Depuración",
     "debugHint": "Modo de depuración activo: las llamadas a la API son simuladas",
+    "dismissErrors": "Descartar problemas",
     "moreErrors": "+{count} errores más",
     "redo": "Rehacer",
     "redoHint": "Rehacer (Ctrl+Mayús+Z)",
