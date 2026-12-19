@@ -4,6 +4,9 @@ import {
   type McpToolOutput,
   toMcpTools,
 } from '@genfeedai/actions';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import type { ClientService } from '@mcp/services/client.service';
+import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 import type { ToolDiscoverySource } from '@mcp/shared/interfaces/tool-discovery.interface';
 import { handleToolDiscoveryTool } from '@mcp/tools/tool-discovery.tool';
 
@@ -60,7 +63,7 @@ function expectError(
 
 describe('handleToolDiscoveryTool', () => {
   const registry: ToolDiscoverySource = {
-    getUngrantedTools: () => [],
+    ungrantedTools: [],
     getTools: () => [
       tool({ description: 'Create a post', name: 'save_post' }),
       tool({
@@ -94,7 +97,7 @@ describe('handleToolDiscoveryTool', () => {
 
     it('does not cap the full list at the search limit', () => {
       const many: ToolDiscoverySource = {
-        getUngrantedTools: () => [],
+        ungrantedTools: [],
         getTools: () =>
           Array.from({ length: 30 }, (_, index) =>
             tool({ name: `tool_${index}` }),
@@ -177,7 +180,7 @@ describe('handleToolDiscoveryTool', () => {
 
   describe('find_tools with name (describe)', () => {
     const registry: ToolDiscoverySource = {
-      getUngrantedTools: () => [],
+      ungrantedTools: [],
       getTools: () => [
         tool({ description: 'Create a post', name: 'save_post' }),
         tool({
@@ -245,7 +248,7 @@ describe('handleToolDiscoveryTool', () => {
 
   it('throws for an unrouted discovery tool name', () => {
     const registry: ToolDiscoverySource = {
-      getUngrantedTools: () => [],
+      ungrantedTools: [],
       getTools: () => [],
     };
 
@@ -258,7 +261,7 @@ describe('handleToolDiscoveryTool', () => {
 describe('retired tool discovery', () => {
   it('returns the already discoverable canonical descriptor and fixed action guidance', () => {
     const registry = {
-      getUngrantedTools: () => [],
+      ungrantedTools: [],
       getTools: () => toMcpTools(getToolsForSurface('mcp')),
     };
     const result = handleToolDiscoveryTool(registry, 'find_tools', {
@@ -273,7 +276,7 @@ describe('retired tool discovery', () => {
     );
   });
   it('does not reveal retired names whose canonical tool is unavailable', () => {
-    const registry = { getUngrantedTools: () => [], getTools: () => [] };
+    const registry = { ungrantedTools: [], getTools: () => [] };
     const result = handleToolDiscoveryTool(registry, 'find_tools', {
       name: 'request_media_upload',
     });
@@ -285,7 +288,7 @@ describe('retired tool discovery', () => {
 describe('retired tool search', () => {
   it('finds the merged tool by a retired tool name and lists its actions', () => {
     const registry = {
-      getUngrantedTools: () => [],
+      ungrantedTools: [],
       getTools: () => toMcpTools(getToolsForSurface('mcp')),
     };
     const result = handleToolDiscoveryTool(registry, 'find_tools', {
@@ -298,5 +301,43 @@ describe('retired tool search', () => {
         name: 'upload_media',
       }),
     ]);
+  });
+});
+
+describe('tools this connection was not granted', () => {
+  const registry = new ToolRegistryService(
+    {} as ClientService,
+    createMockLogger(),
+    'user',
+    undefined,
+    'standard',
+    false,
+    undefined,
+    undefined,
+    undefined,
+    { scopes: ['posts:draft'] },
+  );
+  const findTools = (args: Record<string, string>) =>
+    JSON.stringify(handleToolDiscoveryTool(registry, 'find_tools', args));
+
+  it.each(['manage_workflow', 'execute_workflow'])(
+    'names the permission %s needs instead of calling it unknown',
+    (name) => {
+      const described = findTools({ name });
+      expect(described).toContain('workflows:write');
+      expect(described).toContain('reconnect Genfeed');
+      expect(described).not.toContain('Unknown tool');
+    },
+  );
+
+  it('says so in search results too', () => {
+    expect(findTools({ query: 'manage_workflow' })).toContain(
+      'workflows:write',
+    );
+  });
+
+  it('does not disclose operator tools', () => {
+    expect(findTools({ name: 'manage_operator' })).toContain('Unknown tool');
+    expect(findTools({})).not.toContain('manage_operator');
   });
 });

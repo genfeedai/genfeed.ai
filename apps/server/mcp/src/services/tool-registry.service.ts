@@ -297,7 +297,7 @@ export class ToolRegistryService implements OnModuleInit {
   }
 
   /** The tools this connection would list had it been granted their scope. */
-  getUngrantedTools(): UngrantedTool[] {
+  get ungrantedTools(): UngrantedTool[] {
     if (!this.permissions) return [];
     return ungrantedTools(
       this.getRoleCatalog(this.requestRole, this.requestAccessMode),

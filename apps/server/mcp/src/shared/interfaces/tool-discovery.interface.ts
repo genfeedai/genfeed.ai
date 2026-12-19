@@ -13,7 +13,7 @@ export interface ToolDiscoverySource {
    * with the reason. Discovery names them so a missing permission does not read
    * as a missing feature.
    */
-  getUngrantedTools(): UngrantedTool[];
+  readonly ungrantedTools: UngrantedTool[];
 }
 
 export interface UngrantedTool {

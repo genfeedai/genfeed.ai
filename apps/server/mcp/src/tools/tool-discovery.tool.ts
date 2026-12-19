@@ -91,8 +91,7 @@ function handleSearchTools(
   const matches = entries
     .filter(isMatch)
     .slice(0, needle ? limit : entries.length);
-  const ungranted = registry
-    .getUngrantedTools()
+  const ungranted = registry.ungrantedTools
     .filter(({ tool }) => isMatch(toDiscoveryEntry(tool)))
     .slice(0, needle ? limit : undefined);
 
@@ -120,11 +119,9 @@ function handleDescribeTool(
   );
 
   if (!tool || (retired && !listedActions(tool).includes(retired.action))) {
-    const ungranted = registry
-      .getUngrantedTools()
-      .find(
-        (candidate) => candidate.tool.name === (retired?.canonicalName ?? name),
-      );
+    const ungranted = registry.ungrantedTools.find(
+      (candidate) => candidate.tool.name === (retired?.canonicalName ?? name),
+    );
     if (ungranted) return errorResult(ungranted.reason);
     const closest = closestMatches(name, tools);
     return errorResult(
