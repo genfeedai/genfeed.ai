@@ -1,4 +1,4 @@
-import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
+import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { crunFailureKind } from '@api/helpers/utils/credits/generation-quote-group.schema';
 import {
@@ -36,81 +36,71 @@ export async function persistSubmissionFailure(
   )
     return null;
   const { id: ingredientId, organizationId } = where;
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await prisma.$transaction(
-        async (tx) => {
-          const task = await tx.crunGenerationTask.findFirst({
-            where: { ingredientId, organizationId, isDeleted: false },
-          });
-          const kind = crunFailureKind(task);
-          if (task && !kind) return { count: 0 };
-          const candidate = await tx.creditReservation.findFirst({
-            select: { metadata: true },
-            where: {
-              organizationId,
-              isDeleted: false,
-              workloadId: ingredientId,
-              workloadType: MEDIA_GENERATION_WORKLOAD_TYPE,
-            },
-          });
-          const marked = generationSubmissionIntentSchema.safeParse(
-            candidate?.metadata,
-          );
-          if (
-            !task &&
-            marked.success &&
-            marked.data.submissionIntent.provider === 'crun'
-          )
-            return { count: 0 };
-          if (!task && !isFailureConfirmed) return null;
-          if (!marked.success)
-            return persistByokSubmissionFailure(tx, where, data);
-          const hold = await lockSubmissionHold(
-            tx,
-            ingredientId,
+  return retryOnCreditConflict(() =>
+    prisma.$transaction(
+      async (tx) => {
+        const task = await tx.crunGenerationTask.findFirst({
+          where: { ingredientId, organizationId, isDeleted: false },
+        });
+        const kind = crunFailureKind(task);
+        if (task && !kind) return { count: 0 };
+        const candidate = await tx.creditReservation.findFirst({
+          select: { metadata: true },
+          where: {
             organizationId,
+            isDeleted: false,
+            workloadId: ingredientId,
+            workloadType: MEDIA_GENERATION_WORKLOAD_TYPE,
+          },
+        });
+        const marked = generationSubmissionIntentSchema.safeParse(
+          candidate?.metadata,
+        );
+        if (
+          !task &&
+          marked.success &&
+          marked.data.submissionIntent.provider === 'crun'
+        )
+          return { count: 0 };
+        if (!task && !isFailureConfirmed) return null;
+        if (!marked.success)
+          return persistByokSubmissionFailure(tx, where, data);
+        const hold = await lockSubmissionHold(tx, ingredientId, organizationId);
+        if (!hold)
+          throw new BusinessLogicException(
+            'Submitted generation hold disappeared',
           );
-          if (!hold)
-            throw new BusinessLogicException(
-              'Submitted generation hold disappeared',
-            );
-          const evidence = submittedGenerationMetadataSchema.parse(
-            hold.metadata,
+        const evidence = submittedGenerationMetadataSchema.parse(hold.metadata);
+        if (evidence.assetId !== ingredientId)
+          throw new BusinessLogicException(
+            'Submitted generation owner differs',
           );
-          if (evidence.assetId !== ingredientId)
-            throw new BusinessLogicException(
-              'Submitted generation owner differs',
-            );
-          const changed = await tx.ingredient.updateMany({
-            where: {
-              AND: [where],
-              id: ingredientId,
-              organizationId,
-              isDeleted: false,
-              status:
-                where.status === IngredientStatus.FAILED
-                  ? IngredientStatus.FAILED
-                  : IngredientStatus.PROCESSING,
-            },
-            data,
-          });
-          if (changed.count !== 1) return changed;
-          await recordFailure(
-            tx,
-            hold,
-            ingredientId,
+        const changed = await tx.ingredient.updateMany({
+          where: {
+            AND: [where],
+            id: ingredientId,
             organizationId,
-            kind ?? 'provider-terminal',
-          );
-          return changed;
-        },
-        { isolationLevel: 'Serializable' },
-      );
-    } catch (error: unknown) {
-      if (attempt >= 2 || !isCreditTransactionConflict(error)) throw error;
-    }
-  }
+            isDeleted: false,
+            status:
+              where.status === IngredientStatus.FAILED
+                ? IngredientStatus.FAILED
+                : IngredientStatus.PROCESSING,
+          },
+          data,
+        });
+        if (changed.count !== 1) return changed;
+        await recordFailure(
+          tx,
+          hold,
+          ingredientId,
+          organizationId,
+          kind ?? 'provider-terminal',
+        );
+        return changed;
+      },
+      { isolationLevel: 'Serializable' },
+    ),
+  );
 }
 
 /** Submission rejection is authoritative even before the library failure projection is saved. */
@@ -119,45 +109,32 @@ export async function persistSubmissionRejection(
   ingredientId: string,
   organizationId: string,
 ): Promise<void> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      await prisma.$transaction(
-        async (tx) => {
-          const task = await tx.crunGenerationTask.findFirst({
-            where: { ingredientId, organizationId, isDeleted: false },
-          });
-          if (task && crunFailureKind(task) !== 'submission-rejected') return;
-          const hold = await lockSubmissionHold(
-            tx,
-            ingredientId,
-            organizationId,
-          );
-          if (
-            !hold ||
-            !generationSubmissionIntentSchema.safeParse(hold.metadata).success
-          ) {
-            await recordByokSubmissionRejection(
-              tx,
-              ingredientId,
-              organizationId,
-            );
-            return;
-          }
-          await recordFailure(
-            tx,
-            hold,
-            ingredientId,
-            organizationId,
-            'submission-rejected',
-          );
-        },
-        { isolationLevel: 'Serializable' },
-      );
-      return;
-    } catch (error: unknown) {
-      if (attempt >= 2 || !isCreditTransactionConflict(error)) throw error;
-    }
-  }
+  await retryOnCreditConflict(() =>
+    prisma.$transaction(
+      async (tx) => {
+        const task = await tx.crunGenerationTask.findFirst({
+          where: { ingredientId, organizationId, isDeleted: false },
+        });
+        if (task && crunFailureKind(task) !== 'submission-rejected') return;
+        const hold = await lockSubmissionHold(tx, ingredientId, organizationId);
+        if (
+          !hold ||
+          !generationSubmissionIntentSchema.safeParse(hold.metadata).success
+        ) {
+          await recordByokSubmissionRejection(tx, ingredientId, organizationId);
+          return;
+        }
+        await recordFailure(
+          tx,
+          hold,
+          ingredientId,
+          organizationId,
+          'submission-rejected',
+        );
+      },
+      { isolationLevel: 'Serializable' },
+    ),
+  );
 }
 
 async function lockSubmissionHold(

@@ -1,31 +1,26 @@
 import { AgentAcpPermissionStack } from '@genfeedai/agent/components/AgentAcpPermissionCard';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
-import { fireEvent, render, screen } from '@testing-library/react';
+import type { DesktopCliAgentPermissionOutcome } from '@genfeedai/contracts/desktop';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-describe('AgentAcpPermissionStack', () => {
-  const respondPermission = vi.fn().mockResolvedValue(undefined);
+const RECEIPT = 'acp-permission-resolved-perm-1';
+const FAILURE =
+  'Your answer could not be confirmed with the local agent. Try again.';
 
-  beforeEach(() => {
-    respondPermission.mockClear();
-    useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
+describe('AgentAcpPermissionStack', () => {
+  const respondPermission =
+    vi.fn<() => Promise<DesktopCliAgentPermissionOutcome | undefined>>();
+
+  const setBridge = (agentRuntime: Record<string, unknown>) => {
     (
       window as unknown as { genfeedDesktop?: Record<string, unknown> }
-    ).genfeedDesktop = {
-      agentRuntime: {
-        cancelTurn: vi.fn(),
-        onEvent: vi.fn(() => vi.fn()),
-        respondPermission,
-        startTurn: vi.fn(),
-      },
-    };
-  });
+    ).genfeedDesktop = { agentRuntime };
+  };
 
-  afterEach(() => {
-    delete (window as unknown as { genfeedDesktop?: unknown }).genfeedDesktop;
-  });
-
-  it('renders pending local ACP permission cards and sends the chosen decision to Desktop', () => {
+  beforeEach(() => {
+    respondPermission.mockReset();
+    useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
     useAgentChatStore.setState({
       activeThreadId: 'thread-1',
       pendingAcpPermissions: [
@@ -43,12 +38,25 @@ describe('AgentAcpPermissionStack', () => {
         },
       ],
     });
+    setBridge({
+      cancelTurn: vi.fn(),
+      onEvent: vi.fn(() => vi.fn()),
+      respondPermission,
+      startTurn: vi.fn(),
+    });
+  });
 
+  afterEach(() => {
+    delete (window as unknown as { genfeedDesktop?: unknown }).genfeedDesktop;
+  });
+
+  it('shows the receipt only after Desktop confirms the decision', async () => {
+    const answer = Promise.withResolvers<DesktopCliAgentPermissionOutcome>();
+    respondPermission.mockReturnValue(answer.promise);
     render(<AgentAcpPermissionStack />);
 
     expect(screen.getByText('Allow local command?')).toBeInTheDocument();
     expect(screen.getByText('ffmpeg -i demo.mp4 out.mp4')).toBeInTheDocument();
-
     fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
 
     expect(respondPermission).toHaveBeenCalledWith({
@@ -57,8 +65,70 @@ describe('AgentAcpPermissionStack', () => {
       requestId: 'perm-1',
       turnId: 'turn-1',
     });
-    expect(
-      screen.getByTestId('acp-permission-resolved-perm-1'),
-    ).toHaveTextContent('Allowed once: Run ffmpeg');
+    expect(screen.queryByTestId(RECEIPT)).not.toBeInTheDocument();
+    for (const button of screen.getAllByRole('button')) {
+      expect(button).toBeDisabled();
+    }
+
+    answer.resolve('allowed-once');
+    expect(await screen.findByTestId(RECEIPT)).toHaveTextContent(
+      'Allowed once: Run ffmpeg',
+    );
   });
+
+  it.each([
+    ['Allow once', 'allowed-once', 'Allowed once: Run ffmpeg'],
+    ['Decline', 'denied', 'Declined: Run ffmpeg'],
+  ] as const)(
+    'keeps the request open when "%s" does not reach Desktop, then accepts a retry',
+    async (name, outcome, receipt) => {
+      respondPermission.mockRejectedValueOnce(new Error('IPC closed'));
+      render(<AgentAcpPermissionStack />);
+
+      fireEvent.click(screen.getByRole('button', { name }));
+
+      expect(await screen.findByText(FAILURE)).toBeInTheDocument();
+      expect(screen.queryByTestId(RECEIPT)).not.toBeInTheDocument();
+
+      respondPermission.mockResolvedValueOnce(outcome);
+      fireEvent.click(screen.getByRole('button', { name }));
+
+      expect(await screen.findByTestId(RECEIPT)).toHaveTextContent(receipt);
+      expect(screen.queryByText(FAILURE)).not.toBeInTheDocument();
+    },
+  );
+
+  it('shows no receipt when Desktop cannot take an answer', async () => {
+    setBridge({});
+    render(<AgentAcpPermissionStack />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+
+    expect(await screen.findByText(FAILURE)).toBeInTheDocument();
+    expect(screen.queryByTestId(RECEIPT)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Allow once' })).toBeEnabled();
+  });
+
+  it.each([
+    ['allowed-workspace', 'Allowed in workspace: Run ffmpeg'],
+    ['allowed-once', 'Allowed once: Run ffmpeg'],
+    ['cancelled', 'Not allowed: Run ffmpeg'],
+    ['expired', 'No longer waiting: Run ffmpeg'],
+    // A Desktop build that does not report the outcome.
+    [undefined, 'No longer waiting: Run ffmpeg'],
+  ] as const)(
+    'reports the outcome %s after "Always in workspace"',
+    async (outcome, receipt) => {
+      respondPermission.mockResolvedValue(outcome);
+      render(<AgentAcpPermissionStack />);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Always in workspace' }),
+      );
+
+      await waitFor(() =>
+        expect(screen.getByTestId(RECEIPT)).toHaveTextContent(receipt),
+      );
+    },
+  );
 });

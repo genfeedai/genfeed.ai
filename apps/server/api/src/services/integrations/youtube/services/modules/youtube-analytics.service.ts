@@ -7,6 +7,7 @@ import {
   getYoutubeErrorCode,
   readSafeYoutubeProviderReason,
 } from '@api/services/integrations/youtube/utils/youtube-error.util';
+import { YoutubeChannelMissingError } from '@api/services/integrations/youtube/utils/youtube-oauth-verify.util';
 import type { IYouTubeVideoStats } from '@genfeedai/contracts/interfaces';
 import {
   captureLearningMetrics,
@@ -80,7 +81,7 @@ export class YoutubeAnalyticsService {
       });
 
       if (!response.data.items || response.data.items.length === 0) {
-        throw new Error('No channel found for the authenticated user');
+        throw new YoutubeChannelMissingError();
       }
 
       if (response.data.items.length > 1) {
@@ -131,6 +132,12 @@ export class YoutubeAnalyticsService {
 
       return channelDetails;
     } catch (error: unknown) {
+      if (error instanceof YoutubeChannelMissingError) {
+        // The account simply has no channel: a state the user resolves on
+        // YouTube, not a provider fault to open an error group for.
+        this.loggerService.warn(`${url} found no channel`, { organizationId });
+        throw error;
+      }
       const httpStatus = getYoutubeErrorCode(error);
       const providerReason = readSafeYoutubeProviderReason(error);
       this.loggerService.error(`${url} failed`, {

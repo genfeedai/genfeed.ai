@@ -1,5 +1,6 @@
 import { YoutubeAnalyticsService } from '@api/services/integrations/youtube/services/modules/youtube-analytics.service';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
+import { YoutubeChannelMissingError } from '@api/services/integrations/youtube/utils/youtube-oauth-verify.util';
 import type { IYouTubeVideoStats } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -149,11 +150,41 @@ describe('YoutubeAnalyticsService', () => {
     );
   });
 
-  it('should throw when no channel items returned', async () => {
-    mockChannelsList.mockResolvedValueOnce({ data: { items: [] } });
+  it.each([{ items: [] }, {}])(
+    'reports an account without a channel as a missing channel, not a fault: %j',
+    async (data) => {
+      mockChannelsList.mockResolvedValueOnce({ data });
 
-    await expect(service.getChannelDetails('org-1', 'brand-1')).rejects.toThrow(
-      'No channel found for the authenticated user',
+      await expect(
+        service.getChannelDetails('org-1', 'brand-1'),
+      ).rejects.toBeInstanceOf(YoutubeChannelMissingError);
+
+      expect(loggerService.error).not.toHaveBeenCalled();
+      expect(loggerService.warn).toHaveBeenCalledWith(
+        expect.stringContaining('found no channel'),
+        { organizationId: 'org-1' },
+      );
+    },
+  );
+
+  it('keeps a provider failure distinct from a missing channel', async () => {
+    const providerError = {
+      response: {
+        data: {
+          error: { code: 403, errors: [{ reason: 'quotaExceeded' }] },
+        },
+        status: 403,
+      },
+    };
+    mockChannelsList.mockRejectedValueOnce(providerError);
+
+    await expect(service.getChannelDetails('org-1', 'brand-1')).rejects.toBe(
+      providerError,
+    );
+
+    expect(loggerService.error).toHaveBeenCalledWith(
+      expect.stringContaining('failed'),
+      { httpStatus: 403, providerReason: 'quotaExceeded' },
     );
   });
 
