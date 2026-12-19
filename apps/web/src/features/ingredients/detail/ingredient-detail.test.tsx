@@ -18,6 +18,11 @@ vi.mock('@/features/ingredients/detail/ingredient-detail-body', () => ({
   ),
 }));
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 vi.mock('next/navigation', () => ({
   useParams: vi.fn(() => ({ brandSlug: 'brand-1', orgSlug: 'org-1' })),
   usePathname: vi.fn(() => '/library/images/image-1'),
@@ -72,6 +77,26 @@ describe('IngredientDetail', () => {
       screen.queryByTestId('ingredient-detail-body'),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Ingredient Not Found')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Asset' }),
+    ).toBeInTheDocument();
+  });
+
+  it('titles the page with the asset name once it loads', () => {
+    mockUseIngredientDetail.mockReturnValue(
+      buildDetailState({
+        ingredient: {
+          id: 'image-1',
+          metadataLabel: 'Campaign still',
+        } as IIngredient,
+      }),
+    );
+
+    renderDetail();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Campaign still' }),
+    ).toBeInTheDocument();
   });
 
   it('renders the not-found state when no ingredient resolves', () => {
@@ -80,6 +105,9 @@ describe('IngredientDetail', () => {
     renderDetail();
 
     expect(screen.getByText('Ingredient Not Found')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Asset' }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByTestId('ingredient-detail-body'),
     ).not.toBeInTheDocument();

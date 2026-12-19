@@ -149,7 +149,18 @@ vi.mock('@ui/card/Card', () => ({
 }));
 
 vi.mock('@ui/layout/container/Container', () => ({
-  default: ({ children }: { children?: ReactNode }) => <main>{children}</main>,
+  default: ({
+    children,
+    label,
+  }: {
+    children?: ReactNode;
+    label?: ReactNode;
+  }) => (
+    <main>
+      <h1>{label}</h1>
+      {children}
+    </main>
+  ),
 }));
 
 vi.mock('@ui/loading/default/Loading', () => ({
@@ -207,6 +218,20 @@ vi.mock('@ui/primitives/select', () => ({
 }));
 
 describe('BrandSettingsInterviewPage', () => {
+  it.each([
+    ['loading', { isLoading: true }],
+    ['a missing brand', { brand: null }],
+    ['the start screen', {}],
+  ])('keeps one page title on %s', (_state, brandDetail) => {
+    Object.assign(mocks.brandDetail, brandDetail);
+
+    render(<BrandSettingsInterviewPage />);
+
+    expect(
+      screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent),
+    ).toEqual(['Guided setup']);
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.draftGet.mockReturnValue('');

@@ -74,10 +74,6 @@ const METRIC_FORMATTER_STANDARD = new Intl.NumberFormat('en-US', {
   notation: 'standard',
 });
 
-function getRunId(run: ContentRunRecord): string {
-  return run.id;
-}
-
 function formatDateTime(
   value: Date | string | undefined,
   notSet: string,
@@ -607,7 +603,7 @@ export default function ContentRunDetailPage({
   // it only when nothing was loaded.
   if (!run && runQuery.isPending) {
     return (
-      <Container>
+      <Container label={translate('contentRun')}>
         <Card padding={CardPadding.XL}>
           <div className="text-sm text-foreground/60">
             {translate('loadingContentRun')}
@@ -619,14 +615,14 @@ export default function ContentRunDetailPage({
 
   if (!run) {
     return (
-      <Container>
+      <Container label={translate('contentRun')}>
         <Alert variant="destructive">{translate('contentRunCouldNotBe')}</Alert>
       </Container>
     );
   }
 
   return (
-    <Container>
+    <Container label={getBriefTitle(run.brief, translate('untitledRun'))}>
       <div className="flex flex-col gap-6">
         <header>
           <Card padding={CardPadding.LG} gap={CardGap.NONE}>
@@ -639,42 +635,32 @@ export default function ContentRunDetailPage({
                 <Badge variant="secondary">{run.source}</Badge>
               ) : null}
             </div>
-            <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
               <div>
-                <h2 className="text-2xl font-semibold">
-                  {getBriefTitle(run.brief, translate('untitledRun'))}
-                </h2>
-                <p className="mt-2 text-sm text-foreground/60">
-                  {getRunId(run)}
-                </p>
+                <dt className="text-xs text-muted-foreground">
+                  {translate('created')}
+                </dt>
+                <dd className="mt-1 text-foreground/80">
+                  {formatDateTime(run.createdAt, translate('notSet'))}
+                </dd>
               </div>
-              <dl className="grid gap-3 text-sm sm:grid-cols-3">
-                <div>
-                  <dt className="text-xs text-muted-foreground">
-                    {translate('created')}
-                  </dt>
-                  <dd className="mt-1 text-foreground/80">
-                    {formatDateTime(run.createdAt, translate('notSet'))}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">
-                    {translate('credits')}
-                  </dt>
-                  <dd className="mt-1 text-foreground/80">
-                    {formatMetric(run.creditsUsed)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">
-                    {translate('duration')}
-                  </dt>
-                  <dd className="mt-1 text-foreground/80">
-                    {run.duration ? `${run.duration}ms` : '-'}
-                  </dd>
-                </div>
-              </dl>
-            </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  {translate('credits')}
+                </dt>
+                <dd className="mt-1 text-foreground/80">
+                  {formatMetric(run.creditsUsed)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  {translate('duration')}
+                </dt>
+                <dd className="mt-1 text-foreground/80">
+                  {run.duration ? `${run.duration}ms` : '-'}
+                </dd>
+              </div>
+            </dl>
           </Card>
         </header>
 
