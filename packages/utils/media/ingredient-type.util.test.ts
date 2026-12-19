@@ -234,13 +234,13 @@ describe('ingredient-type.util', () => {
       );
     });
 
-    it('should fall back to id when no labels are available', () => {
+    it('should be empty, never the id, when no labels are available', () => {
       const ingredient: MockIngredient = {
         category: 'avatar',
         id: 'avatar-1',
       };
 
-      expect(getIngredientDisplayLabel(ingredient as never)).toBe('avatar-1');
+      expect(getIngredientDisplayLabel(ingredient as never)).toBe('');
     });
   });
 });

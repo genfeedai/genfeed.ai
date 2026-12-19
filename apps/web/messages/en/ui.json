@@ -517,6 +517,9 @@
     "watermarkError": "Could not create the watermarked download. Configure watermark text or a logo in Brand Settings → Brand Kit, then try again.",
     "errorTitle": "Download failed"
   },
+  "assetLabel": {
+    "untitled": "Untitled asset"
+  },
   "generationStatus": {
     "asset": "asset",
     "submitting": "Submitting {asset}…",

@@ -517,6 +517,9 @@
     "watermarkError": "No se pudo crear la descarga con marca de agua. Configura un texto de marca de agua o un logotipo en Ajustes de la marca → Kit de marca y vuelve a intentarlo.",
     "errorTitle": "Falló la descarga"
   },
+  "assetLabel": {
+    "untitled": "Recurso sin título"
+  },
   "generationStatus": {
     "asset": "recurso",
     "submitting": "Enviando {asset}…",

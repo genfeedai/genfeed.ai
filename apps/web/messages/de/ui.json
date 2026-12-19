@@ -517,6 +517,9 @@
     "watermarkError": "Der Download mit Wasserzeichen konnte nicht erstellt werden. Richten Sie in den Markeneinstellungen → Brand Kit einen Wasserzeichentext oder ein Logo ein und versuchen Sie es erneut.",
     "errorTitle": "Download fehlgeschlagen"
   },
+  "assetLabel": {
+    "untitled": "Unbenanntes Asset"
+  },
   "generationStatus": {
     "asset": "Asset",
     "submitting": "{asset} wird übermittelt…",

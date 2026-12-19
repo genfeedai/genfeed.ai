@@ -50,6 +50,7 @@ export default function BrandDetailIdentityCard({
   onRefreshBrand,
 }: BrandDetailIdentityCardProps) {
   const translate = useTranslations('pages.identityDefaults');
+  const translateAsset = useTranslations('ui.assetLabel');
   const router = useRouter();
   const { orgSlug, orgHref } = useOrgUrl();
   const connectorsHref = useConnectorsModalHref();
@@ -230,13 +231,16 @@ export default function BrandDetailIdentityCard({
         : 'No brand-specific default avatar';
     }
 
-    return getIngredientDisplayLabel(currentAvatar);
+    return (
+      getIngredientDisplayLabel(currentAvatar) || translateAsset('untitled')
+    );
   }, [
     avatars,
     brand.agentConfig?.defaultAvatarIngredientId,
     orgSettings?.defaultAvatarIngredientId,
     brand.agentConfig?.defaultAvatarRef,
     orgSettings?.defaultAvatarRef,
+    translateAsset,
   ]);
 
   const isUsingOrgFallback = useMemo(

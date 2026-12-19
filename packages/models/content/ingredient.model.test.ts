@@ -399,7 +399,7 @@ describe('Ingredient', () => {
   });
 
   describe('metadata getters', () => {
-    it('metadataLabel should return label or truncated id', () => {
+    it('metadataLabel should return the label and never the id', () => {
       const withLabel = createIngredient({
         id: '12345678901234567890',
         metadata: createMetadataFixture({ label: 'Custom Label' }),
@@ -410,7 +410,13 @@ describe('Ingredient', () => {
         id: '12345678901234567890',
         metadata: createMetadataFixture({ label: undefined }),
       });
-      expect(withoutLabel.metadataLabel).toBe('12345678');
+      expect(withoutLabel.metadataLabel).toBeUndefined();
+
+      const blankLabel = createIngredient({
+        id: '12345678901234567890',
+        metadata: createMetadataFixture({ label: '' }),
+      });
+      expect(blankLabel.metadataLabel).toBeUndefined();
     });
 
     it('metadataDescription should return description or empty', () => {
