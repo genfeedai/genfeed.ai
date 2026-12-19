@@ -1150,6 +1150,73 @@ describe('CreditReservationService', () => {
       expect(creditBalanceService.applyDelta).not.toHaveBeenCalled();
     });
 
+    const boundBrand = async (
+      requestHold: Record<string, unknown>,
+      input: Partial<Parameters<typeof service.bindOutput>[0]> = {},
+    ) => {
+      prisma.creditReservation.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(pool(requestHold));
+      prisma.creditReservation.create.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) =>
+          pool({ ...data, id: 'hold_1' }),
+      );
+      await service.bindOutput({ ...bindInput, ...input });
+      return prisma.creditReservation.create.mock.calls[0]?.[0].data.brandId;
+    };
+    /** The output row, visible only to its own organization. */
+    const storeOutput = (organizationId: string) =>
+      prisma.ingredient.findFirst.mockImplementation(async ({ where }) =>
+        where.id === 'ing_1' &&
+        where.organizationId === organizationId &&
+        where.isDeleted === false
+          ? { brandId: 'brand_media' }
+          : null,
+      );
+
+    it('files the output hold under the brand that owns the output, not the selected one', async () => {
+      storeOutput('org_1');
+      expect(await boundBrand({ brandId: 'brand_selected' })).toBe(
+        'brand_media',
+      );
+    });
+
+    it("never takes the brand of another organization's output", async () => {
+      storeOutput('org_2');
+      expect(await boundBrand({ brandId: 'brand_selected' })).toBe(
+        'brand_selected',
+      );
+    });
+
+    it('keeps a strategy hold with the brand whose budget admitted it', async () => {
+      storeOutput('org_1');
+      expect(
+        await boundBrand({
+          brandId: 'brand_strategy',
+          metadata: {
+            strategyBudgetAttribution: {
+              brandId: 'brand_strategy',
+              format: 'video',
+              organizationId: 'org_1',
+              platform: Platform.TWITTER,
+              strategyId: 'strategy-a',
+              version: 1,
+            },
+          },
+        }),
+      ).toBe('brand_strategy');
+    });
+
+    it('keeps the request brand for a workload that is not a media output', async () => {
+      storeOutput('org_1');
+      expect(
+        await boundBrand(
+          { brandId: 'brand_selected' },
+          { workloadType: 'text-generation' },
+        ),
+      ).toBe('brand_selected');
+    });
+
     it('carves a text dispatch hold under its own workload type', async () => {
       prisma.creditReservation.findFirst
         .mockResolvedValueOnce(null)

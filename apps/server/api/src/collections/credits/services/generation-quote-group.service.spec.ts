@@ -115,6 +115,7 @@ function world(
   const hold = {
     actorUserId: 'user-1',
     amount: quote.credits,
+    brandId: 'brand-selected' as string | null,
     expiresAt: new Date('2027-01-01'),
     id: 'hold-1',
     metadata: {
@@ -135,6 +136,7 @@ function world(
     status: CreditReservationStatus.RESERVED,
   };
   const outputs = [0, 1, 2].map((outputIndex) => ({
+    brandId: 'brand-media',
     category: IngredientCategory.VIDEO,
     generationBilling: {
       kind: 'quote-group',
@@ -198,7 +200,7 @@ function world(
         data,
         where,
       }: {
-        data: { metadata: typeof hold.metadata };
+        data: { brandId?: string | null; metadata: typeof hold.metadata };
         where: Row & { metadata?: { equals: unknown } };
       }) => {
         const race = races.holdWrite;
@@ -213,6 +215,7 @@ function world(
           return { count: 0 };
         }
         hold.metadata = data.metadata;
+        if (data.brandId !== undefined) hold.brandId = data.brandId;
         holdWrites.push(data.metadata);
         return { count: 1 };
       },
@@ -838,6 +841,27 @@ describe('GenerationQuoteGroupService', () => {
       });
       expect(state.hold.metadata.boundOutputIds).toEqual(['image-0']);
       expect(state.ledger).toEqual([]);
+    });
+
+    it('files the hold under the brand that owns the output, not the selected one', async () => {
+      const state = world();
+      state.openGroup();
+
+      await state.service.bindOutput(request(), 'image-0');
+
+      expect(state.hold.brandId).toBe('brand-media');
+    });
+
+    it('keeps a strategy hold with the brand whose budget admitted it', async () => {
+      const state = world();
+      state.openGroup();
+      Object.assign(state.hold.metadata, {
+        strategyBudgetAttribution: { brandId: 'brand-selected' },
+      });
+
+      await state.service.bindOutput(request(), 'image-0');
+
+      expect(state.hold.brandId).toBe('brand-selected');
     });
 
     it("enlists in the caller's transaction without opening another", async () => {

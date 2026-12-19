@@ -1,3 +1,7 @@
+import {
+  keepSignedOutMessage,
+  readSignedOutMessage,
+} from '@genfeedai/agent/stores/signed-out-message.store';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LogoutPage from './content';
@@ -83,9 +87,11 @@ describe('LogoutPage', () => {
 
   it('clears the device and analytics before the request answers', () => {
     mocks.signOut.mockReturnValueOnce(new Promise(() => {}));
+    keepSignedOutMessage('Make a reel');
 
     render(<LogoutPage />);
 
+    expect(readSignedOutMessage()).toBeNull();
     expect(mocks.resetAnalytics).toHaveBeenCalledOnce();
     expect(mocks.clearBootRecord).toHaveBeenCalledOnce();
     expect(mocks.clearPersistedQueryCache).toHaveBeenCalledOnce();

@@ -115,7 +115,12 @@ export class GenerationByokUsage {
 
   readIngredient(ingredientId: string, organizationId: string) {
     return this.prisma.ingredient.findFirst({
-      select: { id: true, status: true, generationBilling: true },
+      select: {
+        brandId: true,
+        id: true,
+        status: true,
+        generationBilling: true,
+      },
       where: { id: ingredientId, organizationId, isDeleted: false },
     });
   }
@@ -195,6 +200,7 @@ export class GenerationByokUsage {
     if (eligibility === 'held') return 'held';
     await this.queue.queueByokUsage({
       amount: receipt.amount,
+      ...(ingredient.brandId ? { brandId: ingredient.brandId } : {}),
       description: receipt.description,
       idempotencyKey,
       metadata: {
