@@ -1547,19 +1547,50 @@
     "manual": "Reel de prueba, lo publico a todos yo mismo en Instagram",
     "off": "Reel normal, mostrado a los seguidores"
   },
-  "modelSelector": {
-    "clear": "Limpiar",
-    "clearFilters": "Limpiar filtros",
-    "clearSearch": "Limpiar búsqueda",
-    "clearSelectionAria": "Limpiar modelos seleccionados",
-    "noModelsAvailable": "No hay modelos disponibles",
-    "noModelsFound": "No se encontraron modelos",
+  "modelChoice": {
+    "auto": "Automático",
+    "autoDescription": "Genfeed asigna a cada petición la opción adecuada.",
+    "brandModels": "Modelos de marca",
+    "choices": {
+      "image": {
+        "draft": "Rápido y barato, para probar ideas.",
+        "hd": "Nítido y acabado, listo para publicar.",
+        "portrait": "Rostros y piel naturales.",
+        "product": "Respeta productos, etiquetas y texto."
+      },
+      "video": {
+        "cinematic": "Luz y movimientos de cámara de cine.",
+        "draft": "Rápido y barato, para probar ideas.",
+        "hd": "Nítido y acabado, listo para publicar."
+      }
+    },
+    "choose": "Elige un resultado",
+    "conversationScope": "Tu elección se aplica a esta conversación.",
+    "description": "Elige el resultado. Genfeed mantiene el mejor modelo detrás de cada opción.",
+    "done": "Listo",
+    "favorites": "Favoritos",
+    "groupAria": "Resultado",
+    "moreModels": "Más modelos",
+    "names": {
+      "cinematic": "Cinematográfico",
+      "draft": "Borrador",
+      "hd": "HD",
+      "portrait": "Retrato",
+      "product": "Producto"
+    },
+    "noModels": "No se encontraron modelos",
+    "now": "Ahora {model}",
+    "recommended": "Recomendados",
+    "reset": "Restablecer valor predeterminado",
     "searchPlaceholder": "Buscar modelos…",
-    "selectedCount": "{count} seleccionados"
-  },
-  "modelSelectorFilters": {
-    "capabilities": "Capacidades del modelo",
-    "categories": "Categorías de modelos"
+    "specificModel": "Usar un modelo específico",
+    "specificModelHint": "Un modelo específico no cambia cuando Genfeed actualiza las opciones.",
+    "specificModelSelected": "Modelo específico: {model}",
+    "title": {
+      "image": "¿Qué tipo de imagen?",
+      "other": "Elige un modelo",
+      "video": "¿Qué tipo de vídeo?"
+    }
   },
   "creditTopUp": {
     "amountLabel": "Importe",

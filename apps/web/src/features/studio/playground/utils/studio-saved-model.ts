@@ -1,10 +1,16 @@
 import { findSavedGenerationModel } from '@genfeedai/agent/utils/generation-model-choice.util';
+import {
+  isGenerationChoiceType,
+  resolveGenerationChoice,
+} from '@genfeedai/contracts/constants';
+import type { IModel } from '@genfeedai/contracts/interfaces';
 import type { StudioPlaygroundSettings } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
 import {
   getDefaultVideoResolution,
   resolveModelDefaultResolution,
 } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 import { isAutoStudioModelKey } from '@genfeedai/pricing';
+import { pinStudioSettingsToModel } from '@/features/studio/playground/utils/studio-pinned-model';
 import { getStudioResolutions } from '@/features/studio/playground/utils/studio-playground-settings';
 import type { StudioSavedModelParams } from '@/features/studio/props/studio-saved-model.props';
 
@@ -47,16 +53,58 @@ function withoutBrandLayer(
 }
 
 /**
- * The settings Studio quotes and runs. A model the user picked stands; with no
- * pick, the saved default takes the place of the stored value. Nothing is
- * written back, so a later change to the default still applies.
+ * The settings with a model the user did not pick by key. Fixed controls follow
+ * that model; a resolution the user set stays when the model offers it.
+ */
+function withStudioModel(
+  { models, sources, type }: StudioSavedModelParams,
+  settings: StudioPlaygroundSettings,
+  modelKey: string,
+): StudioPlaygroundSettings {
+  const effective = pinStudioSettingsToModel(settings, modelKey);
+  if (type !== 'video') return effective;
+
+  const model: IModel | undefined = models.find((row) => row.key === modelKey);
+  const isResolutionKept =
+    sources.resolution === 'user' &&
+    getStudioResolutions(type, modelKey, model).some(
+      ({ value }) => value === settings.resolution,
+    );
+  if (isResolutionKept) return effective;
+  return {
+    ...effective,
+    resolution:
+      (model
+        ? resolveModelDefaultResolution(model)
+        : getDefaultVideoResolution(modelKey)) ?? '',
+  };
+}
+
+/**
+ * The settings Studio quotes and runs. A picked result (Draft, HD) becomes the
+ * model Genfeed recommends for it today, and a model the user picked stands;
+ * with neither, the saved default takes the place of the stored value. Nothing
+ * is written back, so a later recommendation or default still applies.
  */
 export function resolveStudioSavedModel(params: StudioSavedModelParams) {
-  const { isAdvancedMode, models, sources, type } = params;
-  const settings = isAdvancedMode
+  const { hasImageInput, isAdvancedMode, models, sources, type } = params;
+  const { modelChoice, ...settings } = isAdvancedMode
     ? params.settings
     : withoutBrandLayer(params.settings);
   const savedModel = findStudioSavedModel(params);
+  // Simple mode hides the choice, so it must not keep applying unseen.
+  const choiceModel =
+    isAdvancedMode && modelChoice && isGenerationChoiceType(type)
+      ? resolveGenerationChoice(type, modelChoice, models, { hasImageInput })
+      : undefined;
+  if (choiceModel) {
+    return {
+      appliedModel: undefined,
+      savedModel,
+      settings: withStudioModel(params, settings, choiceModel.key),
+    };
+  }
+
   const isAuto = isAutoStudioModelKey(settings.modelKey);
   // Simple mode hides the model choice, so an Auto picked earlier in Advanced
   // must not keep applying unseen. A preset that names no model chose none.
@@ -66,22 +114,9 @@ export function resolveStudioSavedModel(params: StudioSavedModelParams) {
   if (!savedModel || isChosen) {
     return { appliedModel: undefined, savedModel, settings };
   }
-
-  const { modelKey } = savedModel;
-  const effective: StudioPlaygroundSettings = { ...settings, modelKey };
-  if (type === 'video') {
-    const model = models.find((row) => row.key === modelKey);
-    const isResolutionKept =
-      sources.resolution === 'user' &&
-      getStudioResolutions(type, modelKey, model).some(
-        ({ value }) => value === settings.resolution,
-      );
-    if (!isResolutionKept) {
-      effective.resolution =
-        (model
-          ? resolveModelDefaultResolution(model)
-          : getDefaultVideoResolution(modelKey)) ?? '';
-    }
-  }
-  return { appliedModel: savedModel, savedModel, settings: effective };
+  return {
+    appliedModel: savedModel,
+    savedModel,
+    settings: withStudioModel(params, settings, savedModel.modelKey),
+  };
 }

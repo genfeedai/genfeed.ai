@@ -1,6 +1,8 @@
 import { RouterPriority } from '@genfeedai/contracts';
 import {
   isAvatarDelivery,
+  isGenerationChoiceId,
+  isGenerationChoiceType,
   isImageEditSize,
   normalizeMusicSettings,
 } from '@genfeedai/contracts/constants';
@@ -230,6 +232,10 @@ export function sanitizeStudioPlaygroundSettings(
     isAudioEnabled: isAudioEnabled === true,
     lens: optionalText(lens),
     lighting: optionalText(lighting),
+    ...(isGenerationChoiceType(type) &&
+    isGenerationChoiceId(type, value.modelChoice)
+      ? { modelChoice: value.modelChoice }
+      : {}),
     modelKey: resolvedModelKey,
     mood: optionalText(mood),
     outputs: pickOutputs(outputs, defaults.outputs),

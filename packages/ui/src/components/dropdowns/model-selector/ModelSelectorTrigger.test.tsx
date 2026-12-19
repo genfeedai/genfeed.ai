@@ -21,113 +21,55 @@ function createModel(
   } as IModel;
 }
 
+const imagen = createModel({
+  cost: 17,
+  costTier: CostTier.HIGH,
+  key: 'google/imagen-3',
+  label: 'Imagen 3',
+});
+
 describe('ModelSelectorTrigger', () => {
-  it('shows model brand and selected label for a single selected model', () => {
+  it('shows the brand and name of an exact model', () => {
     render(
-      <ModelSelectorTrigger
-        selectedModels={[
-          createModel({
-            key: 'google/nano-banana-pro',
-            label: 'Nano Banana Pro',
-          }),
-        ]}
-        isOpen={false}
-      />,
+      <ModelSelectorTrigger isOpen={false} label="Imagen 3" model={imagen} />,
     );
 
     const button = screen.getByRole('button');
     expect(
       within(button).getByRole('img', { name: 'Google' }),
     ).toBeInTheDocument();
-    expect(
-      within(button).getByRole('img', { name: 'Image' }),
-    ).toBeInTheDocument();
-    expect(within(button).getByText('Nano Banana Pro')).toBeInTheDocument();
-    expect(
-      within(button).getByTestId('model-trigger-provider-icon'),
-    ).toBeInTheDocument();
-  });
-
-  it('keeps a loaded auto label on one truncated line', () => {
-    render(
-      <ModelSelectorTrigger
-        autoLabel="Auto · Lowest Cost"
-        isAutoSelected
-        isOpen={false}
-        selectedModels={[]}
-      />,
-    );
-
-    const button = screen.getByRole('button');
-    const label = within(button).getByText('Auto · Lowest Cost');
-
-    expect(button).toHaveClass('flex-nowrap', 'overflow-hidden');
-    expect(label).toHaveClass('truncate', 'min-w-0');
-  });
-
-  it('exposes the credit cost on the cost badge and trigger title without nesting interactive controls', () => {
-    render(
-      <ModelSelectorTrigger
-        isOpen={false}
-        selectedModels={[
-          createModel({
-            cost: 17,
-            costTier: CostTier.HIGH,
-            key: 'google/imagen-3',
-            label: 'Imagen 3',
-          }),
-        ]}
-      />,
-    );
-
-    const button = screen.getByRole('button');
-    const costBadge = within(button).getByText('$$$');
-
-    expect(costBadge).toHaveAttribute('aria-label', '17 credits');
+    expect(within(button).getByText('Imagen 3')).toBeInTheDocument();
     expect(button).toHaveAttribute('title', 'Imagen 3 · 17 credits');
   });
 
-  it('drops residual model price and icon when Auto is selected', () => {
-    render(
-      <ModelSelectorTrigger
-        isAutoSelected
-        isOpen={false}
-        selectedModels={[
-          createModel({
-            cost: 17,
-            costTier: CostTier.HIGH,
-            key: 'google/imagen-3',
-            label: 'Imagen 3',
-          }),
-        ]}
-      />,
-    );
+  it('reads as the choice and names the model behind it in the title', () => {
+    render(<ModelSelectorTrigger isOpen={false} label="HD" model={imagen} />);
 
     const button = screen.getByRole('button');
-
-    expect(within(button).getByText('Auto')).toBeInTheDocument();
+    expect(within(button).getByText('HD')).toBeInTheDocument();
     expect(within(button).queryByText('Imagen 3')).not.toBeInTheDocument();
+    expect(button).toHaveAttribute('title', 'HD · Imagen 3 · 17 credits');
+    expect(within(button).getByText('$$$')).toHaveAttribute(
+      'aria-label',
+      '17 credits',
+    );
+  });
+
+  it('shows no price or brand on Auto, on one truncated line', () => {
+    render(<ModelSelectorTrigger isAutoSelected isOpen={false} label="Auto" />);
+
+    const button = screen.getByRole('button');
+    expect(button).toHaveClass('flex-nowrap', 'overflow-hidden');
+    expect(within(button).getByText('Auto')).toHaveClass('truncate', 'min-w-0');
     expect(within(button).queryByText('$$$')).not.toBeInTheDocument();
     expect(
       within(button).queryByTestId('model-trigger-provider-icon'),
     ).not.toBeInTheDocument();
   });
 
-  it('reflects open state and summarizes multi-model selections', () => {
-    render(
-      <ModelSelectorTrigger
-        isOpen
-        selectedModels={[
-          createModel({ key: 'google/imagen-3', label: 'Imagen 3' }),
-          createModel({ key: 'openai/gpt-image-1', label: 'GPT Image 1' }),
-        ]}
-      />,
-    );
+  it('reflects the open state', () => {
+    render(<ModelSelectorTrigger isOpen label="HD" model={imagen} />);
 
-    const button = screen.getByRole('button');
-
-    expect(button).toHaveAttribute('data-state', 'open');
-    expect(within(button).getByText('2 models')).toBeInTheDocument();
-    expect(button).toHaveAttribute('title', 'Imagen 3, GPT Image 1');
+    expect(screen.getByRole('button')).toHaveAttribute('data-state', 'open');
   });
 });

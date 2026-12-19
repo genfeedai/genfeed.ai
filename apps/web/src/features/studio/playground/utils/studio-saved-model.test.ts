@@ -1,3 +1,8 @@
+import {
+  ModelCategory,
+  ModelLifecycle,
+  QualityTier,
+} from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import type { StudioPlaygroundType } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
 import { AUTO_MODEL_OPTION_VALUE } from '@ui/dropdowns/model-selector/model-selector.constants';
@@ -131,5 +136,57 @@ describe('resolveStudioSavedModel', () => {
 
   it('has no default for avatars', () => {
     expect(resolve('avatar').appliedModel).toBeUndefined();
+  });
+
+  describe('with a result choice', () => {
+    const recommended = (key: string, createdAt: string, cost = 12) =>
+      ({
+        category: ModelCategory.IMAGE,
+        cost,
+        createdAt,
+        isActive: true,
+        key,
+        lifecycle: ModelLifecycle.RECOMMENDED,
+        qualityTier: QualityTier.HIGH,
+      }) as unknown as IModel;
+    const draft = recommended('maker/draft', '2026-01-01', 4);
+    const older = recommended('maker/older', '2026-01-01');
+    const newer = recommended('maker/newer', '2026-11-01');
+    const choose = (params: Partial<StudioSavedModelParams> = {}) =>
+      resolve('image', {
+        models: [...models, draft, older],
+        settings: {
+          ...getDefaultStudioPlaygroundSettings('image'),
+          modelChoice: 'hd',
+          modelKey: '',
+        },
+        ...params,
+      });
+
+    it('runs the recommended model ahead of a saved default', () => {
+      const { appliedModel, settings } = choose();
+      expect(settings.modelKey).toBe('maker/older');
+      expect(appliedModel).toBeUndefined();
+    });
+
+    it('moves to a newer recommended model by itself', () => {
+      expect(
+        choose({ models: [...models, draft, older, newer] }).settings.modelKey,
+      ).toBe('maker/newer');
+    });
+
+    it('hands on the model alone, so a recipe keeps what really ran', () => {
+      expect(choose().settings).not.toHaveProperty('modelChoice');
+    });
+
+    it('does not apply unseen in simple mode', () => {
+      expect(choose({ isAdvancedMode: false }).settings.modelKey).toBe(
+        'brand/image',
+      );
+    });
+
+    it('uses the saved default when no model fits the choice', () => {
+      expect(choose({ models }).settings.modelKey).toBe('brand/image');
+    });
   });
 });

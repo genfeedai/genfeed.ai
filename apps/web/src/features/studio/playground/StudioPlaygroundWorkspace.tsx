@@ -238,14 +238,14 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     isAudioAccepted,
     restoredAttachments,
   });
-  const { appliedModel, savedModel, settings } = resolveSavedModel(
-    hasStudioImageInput({
-      attachments,
-      contentReferences,
-      getAttachmentRole,
-      type,
-    }),
-  );
+  const hasImageInput = hasStudioImageInput({
+    attachments,
+    contentReferences,
+    getAttachmentRole,
+    type,
+  });
+  const { appliedModel, savedModel, settings } =
+    resolveSavedModel(hasImageInput);
 
   const { isLoading: isContentLibraryLoading, mentions } =
     useContentMentions(agentApiService);
@@ -779,6 +779,7 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
                   ) : null
                 }
                 attachedAssets={attachedAssets}
+                hasImageInput={hasImageInput}
                 contextGroups={composerContextGroups}
                 crunQuote={crunModel ? crunQuote : undefined}
                 isCrunRestoreBlocked={Boolean(crunRestoreStatus)}

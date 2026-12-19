@@ -21,15 +21,7 @@ import { useCallback, useMemo } from 'react';
 export function usePromptBarModels(
   options: UsePromptBarModelsOptions,
 ): UsePromptBarModelsReturn {
-  const { models, trainings, normalizedWatchedModels, watchedModel } = options;
-
-  const trainingIds = useMemo(() => {
-    const ids =
-      trainings
-        ?.filter((training) => training?.id)
-        .map((training) => training.id) ?? [];
-    return new Set(ids);
-  }, [trainings]);
+  const { models, normalizedWatchedModels, watchedModel } = options;
 
   const selectedModels = useMemo(
     () =>
@@ -160,7 +152,6 @@ export function usePromptBarModels(
     requiresReferences,
     selectedModels,
     supportsMultipleReferences,
-    trainingIds,
     ...featureFlags,
   };
 }

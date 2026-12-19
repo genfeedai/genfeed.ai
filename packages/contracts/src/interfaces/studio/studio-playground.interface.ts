@@ -209,6 +209,8 @@ export interface StudioPlaygroundSettings {
   lens?: string;
   lighting?: string;
   lyrics?: string;
+  /** The result asked for; see `GenerationSetupValues.modelChoice`. */
+  modelChoice?: string;
   modelKey: string;
   mood?: string;
   outputs: number;

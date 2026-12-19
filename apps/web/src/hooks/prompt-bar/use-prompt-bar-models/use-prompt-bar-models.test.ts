@@ -2,9 +2,7 @@ import { ModelProvider } from '@genfeedai/contracts';
 import type {
   CrunInputControls,
   IModel,
-  ITraining,
 } from '@genfeedai/contracts/interfaces';
-import { createBaseEntity } from '@genfeedai/helpers/testing/entity-fixtures';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { usePromptBarModels } from '@/hooks/prompt-bar/use-prompt-bar-models/use-prompt-bar-models';
@@ -56,66 +54,13 @@ const createMockModel = (overrides: Partial<IModel> = {}): IModel =>
     ...overrides,
   }) as IModel;
 
-const createMockTraining = (id: string): ITraining => ({
-  ...createBaseEntity({ id }),
-  label: 'Test Training',
-  trigger: 'TEST',
-  user: 'user-1',
-});
-
 const baseOptions = {
   models: [] as IModel[],
   normalizedWatchedModels: [] as string[],
-  trainings: [],
   watchedModel: 'default-model' as string,
 };
 
 describe('usePromptBarModels', () => {
-  describe('Training IDs', () => {
-    it('computes training IDs set from trainings', () => {
-      const trainings = [
-        createMockTraining('training-1'),
-        createMockTraining('training-2'),
-      ];
-
-      const { result } = renderHook(() =>
-        usePromptBarModels({ ...baseOptions, trainings }),
-      );
-
-      expect(result.current.trainingIds.has('training-1')).toBe(true);
-      expect(result.current.trainingIds.has('training-2')).toBe(true);
-      expect(result.current.trainingIds.size).toBe(2);
-    });
-
-    it('filters out null/undefined training IDs', () => {
-      const trainings = [
-        createMockTraining('training-1'),
-        { id: null, name: 'Null Training' },
-        { id: undefined, name: 'Undefined Training' },
-      ];
-
-      const { result } = renderHook(() =>
-        usePromptBarModels({
-          ...baseOptions,
-          trainings: trainings as unknown as Parameters<
-            typeof usePromptBarModels
-          >[0]['trainings'],
-        }),
-      );
-
-      expect(result.current.trainingIds.size).toBe(1);
-      expect(result.current.trainingIds.has('training-1')).toBe(true);
-    });
-
-    it('returns empty set when no trainings', () => {
-      const { result } = renderHook(() =>
-        usePromptBarModels({ ...baseOptions, trainings: [] }),
-      );
-
-      expect(result.current.trainingIds.size).toBe(0);
-    });
-  });
-
   describe('Selected Models', () => {
     it('filters models based on watched model keys', () => {
       const models = [
@@ -402,7 +347,6 @@ describe('usePromptBarModels', () => {
     it('returns all expected properties', () => {
       const { result } = renderHook(() => usePromptBarModels(baseOptions));
 
-      expect(result.current).toHaveProperty('trainingIds');
       expect(result.current).toHaveProperty('selectedModels');
       expect(result.current).toHaveProperty('hasAnyModel');
       expect(result.current).toHaveProperty('getUnionFromAllModels');
@@ -443,7 +387,6 @@ describe('reviewed Crun reference limits', () => {
     const { result } = renderHook(() =>
       usePromptBarModels({
         models: [model],
-        trainings: [],
         normalizedWatchedModels: [model.key],
         watchedModel: model.key,
       }),
@@ -472,7 +415,6 @@ describe('reviewed Crun reference limits', () => {
     const { result } = renderHook(() =>
       usePromptBarModels({
         models: [model, incumbent],
-        trainings: [],
         normalizedWatchedModels: [model.key, incumbent.key],
         watchedModel: model.key,
       }),

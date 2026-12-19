@@ -602,6 +602,63 @@ describe('music normalization without a mounted Output tab', () => {
     useGenerationSetupStore.setState({ setupByScope: {}, reasonsByScope: {} });
   });
 
+  describe('a result choice and an exact model', () => {
+    const read = () => getGenerationSetup(SCOPE, DEFAULTS);
+    const write = (key: 'modelChoice' | 'modelKey', value: string) =>
+      setGenerationSetupField(SCOPE, key, value, DEFAULTS);
+
+    it('lets a choice replace an exact model', () => {
+      write('modelKey', 'maker/exact');
+      write('modelChoice', 'hd');
+      expect(read().values).toMatchObject({ modelChoice: 'hd', modelKey: '' });
+      expect(read().sources).toEqual({ modelChoice: 'user' });
+    });
+
+    it.each(['maker/exact', ''])(
+      'lets the model pick %o replace a choice',
+      (modelKey) => {
+        write('modelChoice', 'hd');
+        write('modelKey', modelKey);
+        expect(read().values.modelKey).toBe(modelKey);
+        expect(read().values.modelChoice).toBeUndefined();
+        expect(read().sources).toEqual({ modelKey: 'user' });
+      },
+    );
+
+    it('lets a preset that names a model replace a choice', () => {
+      write('modelChoice', 'hd');
+      applyGenerationSetupPreset(
+        SCOPE,
+        'preset-1',
+        { modelKey: 'maker/preset' },
+        DEFAULTS,
+      );
+      expect(read().values.modelKey).toBe('maker/preset');
+      expect(read().values.modelChoice).toBeUndefined();
+    });
+
+    it('keeps a choice when the agent recommends a model', () => {
+      write('modelChoice', 'hd');
+      applyGenerationSetupRecommendation(
+        SCOPE,
+        { reasons: {}, values: { modelKey: 'maker/agent', outputs: 2 } },
+        DEFAULTS,
+      );
+      expect(read().values).toMatchObject({
+        modelChoice: 'hd',
+        modelKey: '',
+        outputs: 2,
+      });
+    });
+
+    it('drops a choice when the model is reset', () => {
+      write('modelChoice', 'hd');
+      resetGenerationSetupField(SCOPE, 'modelKey', DEFAULTS);
+      expect(read().values.modelChoice).toBeUndefined();
+      expect(read().sources).toEqual({});
+    });
+  });
+
   it('normalizes model switches and preserves sources', () => {
     applyGenerationSetupPreset(
       scope,

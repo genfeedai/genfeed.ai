@@ -86,9 +86,7 @@ const PromptBarEssentials = memo(function PromptBarEssentials({
   isAdvancedMode,
   isAdvancedControlsEnabled,
   models,
-  trainings,
   selectedModels,
-  trainingIds,
   normalizedWatchedModels,
   watchedModels,
   watchedModel,
@@ -239,8 +237,6 @@ const PromptBarEssentials = memo(function PromptBarEssentials({
                   isAdvancedMode={isAdvancedMode}
                   hasModelButton={Boolean(currentConfig.buttons?.model)}
                   models={models}
-                  trainings={trainings}
-                  trainingIds={trainingIds}
                   watchedFormat={watchedFormat}
                   normalizedWatchedModels={normalizedWatchedModels}
                   selectedModels={selectedModels}

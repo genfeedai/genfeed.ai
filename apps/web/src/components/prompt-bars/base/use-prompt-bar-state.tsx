@@ -71,7 +71,6 @@ import { usePromptBarInternalContextValue } from './use-prompt-bar-internal-cont
 type UsePromptBarStateParams = Pick<
   PromptBarProps,
   | 'models'
-  | 'trainings'
   | 'presets'
   | 'folders'
   | 'profiles'
@@ -120,7 +119,6 @@ export function usePromptBarState({
   crunVideoBinding,
   isDisabled = false,
   models = EMPTY_ARRAY,
-  trainings = EMPTY_ARRAY,
   presets = EMPTY_ARRAY,
   folders = EMPTY_ARRAY,
   profiles = EMPTY_ARRAY,
@@ -277,7 +275,6 @@ export function usePromptBarState({
   );
 
   const {
-    trainingIds,
     selectedModels,
     getUnionFromAllModels,
     getMinFromAllModels,
@@ -295,7 +292,6 @@ export function usePromptBarState({
   } = usePromptBarModels({
     models,
     normalizedWatchedModels,
-    trainings,
     watchedModel,
   });
 
@@ -1067,8 +1063,6 @@ export function usePromptBarState({
     textareaRef,
     textareaRegister,
     toggleVoice,
-    trainings,
-    trainingIds,
     triggerConfigChange,
     videoDurations,
     voices,

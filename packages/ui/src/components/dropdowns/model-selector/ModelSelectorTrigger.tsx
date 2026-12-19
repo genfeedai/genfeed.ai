@@ -17,38 +17,23 @@ import { type ButtonHTMLAttributes, memo, type Ref } from 'react';
 
 const ModelSelectorTrigger = memo(function ModelSelectorTrigger({
   ref,
-  selectedModels,
+  model,
+  label,
   isAutoSelected = false,
   isOpen,
   shouldFlash,
   className,
-  autoLabel,
   title: explicitTitle,
   ...buttonProps
 }: ModelSelectorTriggerProps &
   ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> }) {
-  const singleModel =
-    !isAutoSelected && selectedModels.length === 1
-      ? selectedModels[0]
-      : undefined;
-  const isEmpty = !isAutoSelected && selectedModels.length === 0;
-  const costLabel = singleModel ? formatModelCostLabel(singleModel) : undefined;
-
-  const label = isAutoSelected
-    ? (autoLabel ?? 'Auto')
-    : singleModel
-      ? singleModel.label
-      : selectedModels.length > 1
-        ? `${selectedModels.length} models`
-        : 'Select models…';
-
+  const isEmpty = !isAutoSelected && !model;
+  const costLabel = model ? formatModelCostLabel(model) : undefined;
   const resolvedTitle =
     explicitTitle ??
-    (singleModel && costLabel
-      ? `${singleModel.label} · ${costLabel}`
-      : !isAutoSelected && selectedModels.length > 1
-        ? selectedModels.map((model) => model.label).join(', ')
-        : undefined);
+    (model
+      ? [...new Set([label, model.label, costLabel])].join(' · ')
+      : undefined);
 
   return (
     <Button
@@ -77,10 +62,10 @@ const ModelSelectorTrigger = memo(function ModelSelectorTrigger({
           className={cn(SHELL_ICON_CLASS, 'text-primary')}
           aria-hidden
         />
-      ) : singleModel ? (
+      ) : model ? (
         <ModelAvatar
           isProviderVisible={false}
-          model={singleModel}
+          model={model}
           testId="model-trigger-provider-icon"
         />
       ) : (
@@ -89,10 +74,10 @@ const ModelSelectorTrigger = memo(function ModelSelectorTrigger({
       <span className="min-w-0 flex-1 truncate text-xs font-medium">
         {label}
       </span>
-      {singleModel ? (
+      {model ? (
         <ModelSelectorCostBadge
           costLabel={costLabel}
-          costTier={singleModel.costTier}
+          costTier={model.costTier}
         />
       ) : null}
       <ChevronsUpDown

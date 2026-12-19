@@ -120,4 +120,18 @@ describe('resolveGenerationModelStart', () => {
       ),
     ).toEqual({ isAutoMode: true, isUnchosen: false, modelKey: '' });
   });
+
+  it('starts on the picked result, ahead of the asked model', () => {
+    expect(
+      resolveGenerationModelStart(
+        { ...noPreference, choiceId: 'hd' },
+        'asked-model',
+      ),
+    ).toEqual({
+      choiceId: 'hd',
+      isAutoMode: true,
+      isUnchosen: true,
+      modelKey: '',
+    });
+  });
 });

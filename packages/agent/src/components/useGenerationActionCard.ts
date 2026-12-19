@@ -23,7 +23,6 @@ import {
   getGenerationCardError,
 } from '@genfeedai/agent/utils/generation-card-state.util';
 import {
-  AUTO_MODEL_CHOICE,
   NO_MODEL_CHOICE,
   readAgentGenerationPreference,
   resolveGenerationModelStart,
@@ -54,11 +53,14 @@ import {
   isFlux3ImageModel,
   MODEL_KEYS,
   requiresFirstFrame,
+  resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
+import type { GenerationSetupValues } from '@genfeedai/contracts/interfaces/studio/generation-setup.interface';
 import {
   getDefaultVideoResolution,
   getVideoResolutionsByModel,
 } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
+import type { ModelChoiceSelection } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import { resolveGenerationModelControls } from '@helpers/generation-controls.helper';
 import {
   resolveOrgAllowlistedModels,
@@ -70,10 +72,7 @@ import {
   buildAgentGenerationSetupScope,
   setGenerationSetupField,
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
-import {
-  AUTO_MODEL_OPTION_VALUE,
-  getAutoModelLabel,
-} from '@ui/dropdowns/model-selector/model-selector.constants';
+import { toModelChoiceSelection } from '@ui/dropdowns/model-selector/model-selector.utils';
 import {
   type RefObject,
   useCallback,
@@ -339,6 +338,17 @@ export function useGenerationActionCard({
     !modelsError &&
     !shouldOfferAutoModel(filteredModels);
 
+  const hasImageInput =
+    generationType === 'video'
+      ? startFrameId !== null
+      : referenceIds.length > 0;
+  // A picked result runs on the model that serves it best right now.
+  const choiceModelKey = resolveGenerationChoice(
+    generationType,
+    modelChoice.choiceId,
+    filteredModels,
+    { hasImageInput },
+  )?.key;
   // Nobody chose a model: the card starts on the saved default, once known.
   const savedModelKey = useSavedGenerationModelKey({
     generationType,
@@ -346,8 +356,8 @@ export function useGenerationActionCard({
     isUnchosen: modelChoice.isUnchosen,
     models: filteredModels,
   });
-  const modelKey = savedModelKey ?? modelChoice.modelKey;
-  const isAutoMode = modelChoice.isAutoMode && !savedModelKey;
+  const modelKey = choiceModelKey ?? savedModelKey ?? modelChoice.modelKey;
+  const isAutoMode = modelChoice.isAutoMode && !modelKey;
 
   if (isAllowlistEmpty && (isAutoMode || modelKey)) {
     setModelChoice(NO_MODEL_CHOICE);
@@ -367,9 +377,22 @@ export function useGenerationActionCard({
     [filteredModels, modelKey],
   );
 
-  const autoModelLabel = useMemo(
-    () => getAutoModelLabel(prioritize),
-    [prioritize],
+  const modelSelection = useMemo(
+    () =>
+      toModelChoiceSelection({
+        choiceId: modelChoice.choiceId,
+        hasImageInput,
+        modelKey,
+        models: filteredModels,
+        type: generationType,
+      }),
+    [
+      filteredModels,
+      generationType,
+      hasImageInput,
+      modelChoice.choiceId,
+      modelKey,
+    ],
   );
 
   const modelControls = useMemo(
@@ -544,9 +567,12 @@ export function useGenerationActionCard({
     apiService,
     duration,
     fullEstimateInput,
-    // Until the models load, a saved default may still replace Auto.
+    // Until the models load, a picked result or a saved default may still
+    // replace Auto.
     isAutoMode: isAutoMode && !(modelChoice.isUnchosen && pickerLoading),
-    isDraftAllowed: initParams?.isDraft !== false,
+    // The Draft result is the cheap render already: no draft of a draft.
+    isDraftAllowed:
+      initParams?.isDraft !== false && modelSelection.choiceId !== 'draft',
     isFullRun,
     modelKey,
     models: filteredModels,
@@ -1038,39 +1064,28 @@ export function useGenerationActionCard({
     dispatchCard({ type: 'result_used_as_input' });
   }, [generationType, resultId, supportsVideoReferences]);
 
-  const handlePrioritizeChange = useCallback(
-    (next: RouterPriority) => {
-      setPrioritize(next);
-      setGenerationSetupField(setupScope, 'prioritize', next, setupDefaults);
-      setModelChoice(AUTO_MODEL_CHOICE);
-      setGenerationSetupField(setupScope, 'modelKey', '', setupDefaults);
-    },
-    [setupScope, setupDefaults],
-  );
-
   const handleModelChange = useCallback(
-    (_name: string, values: string[]) => {
-      const hasAutoOption = values.includes(AUTO_MODEL_OPTION_VALUE);
-      const manualValues = values.filter(
-        (value) => value !== AUTO_MODEL_OPTION_VALUE,
+    ({ choiceId, modelKey: exactModelKey }: ModelChoiceSelection) => {
+      const save = <K extends 'modelChoice' | 'modelKey' | 'prioritize'>(
+        field: K,
+        value: GenerationSetupValues[K],
+      ) => setGenerationSetupField(setupScope, field, value, setupDefaults);
+
+      if (choiceId) {
+        save('modelChoice', choiceId);
+      } else {
+        save('modelKey', exactModelKey);
+        if (!exactModelKey) {
+          save('prioritize', DEFAULT_AGENT_GENERATION_PRIORITY);
+          setPrioritize(DEFAULT_AGENT_GENERATION_PRIORITY);
+        }
+      }
+      setModelChoice(
+        resolveGenerationModelStart(
+          readAgentGenerationPreference(setupScope, setupDefaults),
+          undefined,
+        ),
       );
-      const nextModelKey = manualValues.at(-1) ?? '';
-
-      if (hasAutoOption && manualValues.length === 0) {
-        setModelChoice(AUTO_MODEL_CHOICE);
-        setGenerationSetupField(setupScope, 'modelKey', '', setupDefaults);
-        return;
-      }
-
-      setModelChoice({ ...NO_MODEL_CHOICE, modelKey: nextModelKey });
-      if (nextModelKey) {
-        setGenerationSetupField(
-          setupScope,
-          'modelKey',
-          nextModelKey,
-          setupDefaults,
-        );
-      }
     },
     [setupScope, setupDefaults],
   );
@@ -1148,8 +1163,6 @@ export function useGenerationActionCard({
     generationType,
     prompt,
     setPrompt,
-    modelKey,
-    isAutoMode,
     aspectRatio,
     duration,
     endFrameId,
@@ -1160,9 +1173,6 @@ export function useGenerationActionCard({
     resultId,
     generationHarness,
     error,
-    prioritize,
-    setPrioritize: handlePrioritizeChange,
-    models,
     generationStartedAt,
     modelsLoading: pickerLoading,
     modelsError,
@@ -1170,7 +1180,8 @@ export function useGenerationActionCard({
     isReviewBlocked,
     retryLoadModels,
     filteredModels,
-    autoModelLabel,
+    hasImageInput,
+    modelSelection,
     availableAspectRatios,
     showDuration,
     durationOptions,

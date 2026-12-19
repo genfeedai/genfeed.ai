@@ -1,5 +1,4 @@
 import {
-  CostTier,
   ModelCategory,
   ModelLifecycle,
   ModelProvider,
@@ -8,23 +7,17 @@ import {
 } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import {
+  findModelByKey,
   formatModelCostLabel,
   getModelCreditLockReason,
   getModelRowCapabilities,
   getModelSpecCapabilities,
   getQualityTierLevel,
-  groupModelOptionsByFamily,
   isModelCreditLocked,
-  MODEL_FILTER_ALL,
-  MODEL_FILTER_AUDIO,
-  MODEL_FILTER_CHEAP,
-  MODEL_FILTER_FAST,
-  MODEL_FILTER_LEGACY,
-  matchesModelFilter,
   matchesModelSearch,
-  orderOptionsByKeys,
   parseModelFamilyAndVariant,
   sortModelOptions,
+  toModelChoiceSelection,
   transformModelsToOptions,
 } from '@ui/dropdowns/model-selector/model-selector.utils';
 import { describe, expect, it } from 'vitest';
@@ -207,28 +200,6 @@ describe('parseModelFamilyAndVariant', () => {
   });
 });
 
-describe('transformModelsToOptions', () => {
-  it('attaches source groups through the resolver', () => {
-    const options = transformModelsToOptions(
-      [
-        createModel({
-          id: 'training-1',
-          key: 'google/nano-banana-pro',
-          label: 'Nano Banana Pro',
-        }),
-      ],
-      [],
-      (model) => (model.id === 'training-1' ? 'trainings' : 'models'),
-    );
-
-    expect(options[0]).toMatchObject({
-      familyLabel: 'Nano Banana',
-      sourceGroup: 'trainings',
-      variantLabel: 'Pro',
-    });
-  });
-});
-
 function createOption(
   overrides: Partial<IModel> & Pick<IModel, 'key' | 'label'>,
   favoriteModelKeys: string[] = [],
@@ -356,64 +327,6 @@ describe('getModelSpecCapabilities', () => {
   });
 });
 
-describe('matchesModelFilter', () => {
-  const legacyOption = createOption({
-    isLegacy: true,
-    key: 'google/veo-2',
-    label: 'Veo 2',
-  });
-
-  it('keeps deprecated models out of every view except Legacy', () => {
-    expect(matchesModelFilter(legacyOption, MODEL_FILTER_ALL)).toBe(false);
-    expect(matchesModelFilter(legacyOption, MODEL_FILTER_LEGACY)).toBe(true);
-  });
-
-  it('excludes current models from Legacy', () => {
-    expect(
-      matchesModelFilter(
-        createOption({ key: 'google/veo-3', label: 'Veo 3' }),
-        MODEL_FILTER_LEGACY,
-      ),
-    ).toBe(false);
-  });
-
-  it('matches capability pills against model metadata', () => {
-    const option = createOption({
-      costTier: CostTier.LOW,
-      hasSpeech: true,
-      key: 'google/veo-3-fast',
-      label: 'Veo 3 Fast',
-      speedTier: SpeedTier.FAST,
-    });
-
-    expect(matchesModelFilter(option, MODEL_FILTER_AUDIO)).toBe(true);
-    expect(matchesModelFilter(option, MODEL_FILTER_FAST)).toBe(true);
-    expect(matchesModelFilter(option, MODEL_FILTER_CHEAP)).toBe(true);
-
-    const slowOption = createOption({
-      costTier: CostTier.HIGH,
-      key: 'kwaivgi/kling-v2',
-      label: 'Kling v2',
-      speedTier: SpeedTier.SLOW,
-    });
-
-    expect(matchesModelFilter(slowOption, MODEL_FILTER_AUDIO)).toBe(false);
-    expect(matchesModelFilter(slowOption, MODEL_FILTER_FAST)).toBe(false);
-    expect(matchesModelFilter(slowOption, MODEL_FILTER_CHEAP)).toBe(false);
-  });
-
-  it('routes source pills through the option source group', () => {
-    const option = createOption(
-      { key: 'google/veo-3', label: 'Veo 3' },
-      [],
-      () => 'genfeed',
-    );
-
-    expect(matchesModelFilter(option, 'source:genfeed')).toBe(true);
-    expect(matchesModelFilter(option, 'source:fal')).toBe(false);
-  });
-});
-
 describe('matchesModelSearch', () => {
   const option = createOption({
     description: 'Cinematic shots with native audio',
@@ -450,26 +363,6 @@ describe('sortModelOptions', () => {
   });
 });
 
-describe('orderOptionsByKeys', () => {
-  it('follows recency order and ignores keys no longer in the catalog', () => {
-    const options = transformModelsToOptions(
-      [
-        createModel({ key: 'google/veo-3', label: 'Veo 3' }),
-        createModel({ key: 'kwaivgi/kling-v2', label: 'Kling v2' }),
-      ],
-      [],
-    );
-
-    expect(
-      orderOptionsByKeys(options, [
-        'kwaivgi/kling-v2',
-        'retired/model',
-        'google/veo-3',
-      ]).map((option) => option.model.key),
-    ).toEqual(['kwaivgi/kling-v2', 'google/veo-3']);
-  });
-});
-
 describe('getQualityTierLevel', () => {
   it('maps quality tiers onto a 1–4 bar', () => {
     expect(getQualityTierLevel(QualityTier.BASIC)).toBe(1);
@@ -477,53 +370,6 @@ describe('getQualityTierLevel', () => {
     expect(getQualityTierLevel(QualityTier.HIGH)).toBe(3);
     expect(getQualityTierLevel(QualityTier.ULTRA)).toBe(4);
     expect(getQualityTierLevel(undefined)).toBe(0);
-  });
-});
-
-describe('groupModelOptionsByFamily', () => {
-  it('folds siblings into one family at the first sibling and leaves lone models flat', () => {
-    const options = transformModelsToOptions(
-      [
-        createModel({ key: 'openai/gpt-image-2', label: 'GPT Image 2' }),
-        createModel({ key: 'google/imagen-4', label: 'Imagen 4' }),
-        createModel({
-          key: 'openai/gpt-image-2-flare',
-          label: 'GPT Image 2.5 Flare',
-        }),
-        createModel({
-          key: 'openai/gpt-image-2-sunburst',
-          label: 'GPT Image 2.5 Sunburst',
-        }),
-      ],
-      [],
-    );
-
-    const entries = groupModelOptionsByFamily(options);
-
-    expect(entries.map((entry) => entry.kind)).toEqual(['family', 'model']);
-    expect(entries[0]).toMatchObject({
-      familyLabel: 'GPT Image',
-      kind: 'family',
-    });
-    expect(
-      entries[0].kind === 'family' &&
-        entries[0].options.map((option) => option.model.key),
-    ).toEqual([
-      'openai/gpt-image-2',
-      'openai/gpt-image-2-flare',
-      'openai/gpt-image-2-sunburst',
-    ]);
-  });
-
-  it('keeps a model whose family has no sibling as a plain row', () => {
-    const options = transformModelsToOptions(
-      [createModel({ key: 'google/imagen-4', label: 'Imagen 4' })],
-      [],
-    );
-
-    expect(groupModelOptionsByFamily(options)).toEqual([
-      { kind: 'model', option: options[0] },
-    ]);
   });
 });
 
@@ -546,5 +392,76 @@ describe('credit lock and cost label helpers', () => {
     expect(formatModelCostLabel({ cost: 0, isFree: false })).toBe(
       'Pricing unavailable',
     );
+  });
+});
+
+describe('findModelByKey', () => {
+  const model = createModel({
+    aliases: ['google/nano-banana-old'],
+    key: 'google/nano-banana',
+    label: 'Nano Banana',
+  });
+
+  it('finds a model by its key and by a name it used to have', () => {
+    expect(findModelByKey([model], 'google/nano-banana')).toBe(model);
+    expect(findModelByKey([model], 'google/nano-banana-old')).toBe(model);
+  });
+
+  it('finds nothing for Auto or an unknown key', () => {
+    expect(findModelByKey([model], '')).toBeUndefined();
+    expect(findModelByKey([model], 'google/other')).toBeUndefined();
+  });
+});
+
+describe('toModelChoiceSelection', () => {
+  const recommended = createModel({
+    cost: 8,
+    key: 'google/nano-banana',
+    label: 'Nano Banana',
+    lifecycle: ModelLifecycle.RECOMMENDED,
+  });
+
+  it('shows the choice, not the model it resolved to', () => {
+    expect(
+      toModelChoiceSelection({
+        choiceId: 'draft',
+        modelKey: 'google/nano-banana',
+        models: [recommended],
+        type: ModelCategory.IMAGE,
+      }),
+    ).toEqual({ choiceId: 'draft', modelKey: '' });
+  });
+
+  it('shows what runs instead when no model can serve the choice', () => {
+    expect(
+      toModelChoiceSelection({
+        choiceId: 'portrait',
+        modelKey: 'google/nano-banana',
+        models: [recommended],
+        type: ModelCategory.IMAGE,
+      }),
+    ).toEqual({ choiceId: '', modelKey: 'google/nano-banana' });
+  });
+
+  it('keeps the choice while the catalog loads', () => {
+    expect(
+      toModelChoiceSelection({
+        choiceId: 'portrait',
+        modelKey: '',
+        models: [],
+        type: ModelCategory.IMAGE,
+      }),
+    ).toEqual({ choiceId: 'portrait', modelKey: '' });
+  });
+
+  it('ignores a choice on a type that has none', () => {
+    expect(
+      toModelChoiceSelection({
+        choiceId: 'draft',
+        modelKey: 'fal-ai/lyria3/pro',
+        models: [],
+        type: ModelCategory.MUSIC,
+      }),
+    ).toEqual({ choiceId: '', modelKey: 'fal-ai/lyria3/pro' });
   });
 });
