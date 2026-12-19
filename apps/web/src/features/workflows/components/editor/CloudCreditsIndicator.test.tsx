@@ -92,4 +92,25 @@ describe('CloudCreditsIndicator', () => {
     await act(async () => resolvePrice(price(30)));
     expect(await screen.findByText('30 credits')).toBeInTheDocument();
   });
+
+  it('drops a price still loading from before the save', async () => {
+    let resolveOldPrice = (_value: ReturnType<typeof price>) => {};
+    mocks.service.getCreditsEstimate.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOldPrice = resolve;
+      }),
+    );
+    mocks.service.getCreditsEstimate.mockResolvedValue(price(30));
+    renderBadge();
+    await waitFor(() =>
+      expect(mocks.service.getCreditsEstimate).toHaveBeenCalledTimes(1),
+    );
+
+    act(() => useWorkflowStore.setState({ isDirty: true }));
+    act(() => useWorkflowStore.setState({ isDirty: false }));
+    await act(async () => resolveOldPrice(price(12)));
+
+    expect(await screen.findByText('30 credits')).toBeInTheDocument();
+    expect(screen.queryByText('12 credits')).not.toBeInTheDocument();
+  });
 });

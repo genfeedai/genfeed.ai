@@ -21,20 +21,27 @@ import {
  * new price loads, or when a step has no known price.
  */
 export function CloudCreditsIndicator() {
+  const isDirty = useWorkflowStore(selectIsDirty);
+
+  // Unmounting on a change cancels a price still loading, so a save asks again.
+  return isDirty ? null : <SavedWorkflowPrice />;
+}
+
+function SavedWorkflowPrice() {
   const translate = useTranslations('pages.workflows.status');
   const workflowId = useWorkflowStore(selectWorkflowId);
-  const isDirty = useWorkflowStore(selectIsDirty);
   const { data, isError, isFetching } = useAuthedQuery({
-    enabled: Boolean(workflowId) && !isDirty,
+    enabled: Boolean(workflowId),
     queryFn: (service: WorkflowApiService, signal) =>
       service.getCreditsEstimate(workflowId ?? '', signal),
     queryKey: ['workflow-credits-estimate', workflowId],
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     service: createWorkflowApiService,
     staleTime: 0,
   });
 
-  if (!workflowId || isDirty || isFetching || isError || !data?.totalCredits) {
+  if (!workflowId || isFetching || isError || !data?.totalCredits) {
     return null;
   }
 
