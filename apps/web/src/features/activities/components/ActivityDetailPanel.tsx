@@ -1,13 +1,18 @@
 'use client';
 
 import { ContextSidebarHeaderSlot } from '@contexts/ui/context-sidebar-context';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  IngredientCategory,
+} from '@genfeedai/contracts';
 import type { IActivity } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { getPostsPlatformLabel } from '@helpers/content/posts.helper';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import { CopyButton } from '@ui/buttons/CopyButton';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
+import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
@@ -29,6 +34,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import {
+  getActivityAudioUrl,
   getActivityCreditsDelta,
   getActivityIngredientPreviewUrl,
   getActivityMediaPreviewUrl,
@@ -37,6 +43,7 @@ import {
   getActivityStatus,
   getActivityValueFields,
   getActivityVideoUrl,
+  getChargeOutputNotice,
   getPostGroupLink,
   humanizeActivityToken,
 } from '@/features/activities/activities-list.utils';
@@ -79,6 +86,26 @@ function formatTimestamp(value: string | undefined | null): string | undefined {
       ? formatShortDate(value, { timeZone: 'UTC' })
       : PAST_YEAR_TIMESTAMP.format(new Date(value))
   } UTC`;
+}
+
+const CHARGE_NOTICE_KEYS = {
+  deleted: 'detailOutputDeleted',
+  multiple: 'detailOutputMultiple',
+  unavailable: 'detailOutputUnavailable',
+} as const;
+
+/** A charge says what its link opens; other rows are named by their title. */
+function getOpenLabelKey(activity: IActivity) {
+  if (!activity.chargeOutputState) return 'detailOpen';
+  if (getActivityAudioUrl(activity)) return 'detailOpenAudio';
+  switch (getActivityResultType(activity)) {
+    case IngredientCategory.VIDEO:
+      return 'detailOpenVideo';
+    case IngredientCategory.IMAGE:
+      return 'detailOpenImage';
+    default:
+      return 'detailOpen';
+  }
 }
 
 function FactList({ facts }: { facts: DetailFact[] }) {
@@ -140,6 +167,9 @@ export default function ActivityDetailPanel({
           resultType: getActivityResultType(activity),
         })
       : undefined;
+
+  const audioUrl = getActivityAudioUrl(activity);
+  const chargeNotice = getChargeOutputNotice(activity);
 
   // The facts a person reads: names and plain words, never ids.
   const facts: DetailFact[] = [
@@ -287,6 +317,20 @@ export default function ActivityDetailPanel({
               unoptimized
             />
           </div>
+        ) : audioUrl ? (
+          <MediaPlayer
+            className="w-full"
+            label={activity.label || translate('detailPreviewAlt')}
+            src={audioUrl}
+            stopOnUnmount
+            variant="inspector"
+          />
+        ) : null}
+
+        {chargeNotice ? (
+          <Text as="p" color="muted" data-testid="activity-charge-notice">
+            {translate(CHARGE_NOTICE_KEYS[chargeNotice])}
+          </Text>
         ) : null}
 
         {activity.preview ? (
@@ -317,7 +361,9 @@ export default function ActivityDetailPanel({
                 size={ButtonSize.SM}
                 variant={ButtonVariant.SECONDARY}
               >
-                <Link href={openHref}>{translate('detailOpen')}</Link>
+                <Link href={openHref}>
+                  {translate(getOpenLabelKey(activity))}
+                </Link>
               </Button>
             ) : null}
             {postLink ? (

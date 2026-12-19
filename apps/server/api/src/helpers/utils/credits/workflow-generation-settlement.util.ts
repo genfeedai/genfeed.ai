@@ -12,6 +12,8 @@ interface WorkflowGenerationSettlementOperation {
   phase: 'completed' | 'failed' | 'unsubmitted';
   credits: number;
   billableProviderCostUsd: number | null;
+  /** The delivered output; null when nothing was delivered. */
+  ingredientId: string | null;
 }
 
 export interface WorkflowGenerationSettlement {
@@ -90,6 +92,10 @@ export function calculateWorkflowGenerationSettlement(
       phase: evidence.phase,
       credits,
       billableProviderCostUsd,
+      ingredientId:
+        evidence.phase === 'completed'
+          ? (evidence.artifacts[0]?.ingredientId ?? null)
+          : null,
     });
   }
   if (amount.greaterThan(plan.holdAmount))
@@ -97,4 +103,14 @@ export function calculateWorkflowGenerationSettlement(
       'Completed workflow units exceed their funding authorization',
     );
   return { actualAmount: amount.toNumber(), operations };
+}
+
+/** The one output a workflow charge paid for, or undefined for several. */
+export function singleChargedWorkflowAsset(
+  operations: readonly WorkflowGenerationSettlementOperation[],
+): string | undefined {
+  const charged = operations.filter((operation) => operation.credits > 0);
+  return charged.length === 1
+    ? (charged[0].ingredientId ?? undefined)
+    : undefined;
 }

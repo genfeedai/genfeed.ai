@@ -5,6 +5,8 @@ import {
   ActionOrigin,
   ActivityKey,
   ActivitySource,
+  ChargeOutputState,
+  CreditTransactionCategory,
   IngredientCategory,
   IngredientStatus,
 } from '@genfeedai/contracts';
@@ -455,6 +457,64 @@ describe('ActivitiesService generation hydration', () => {
         }),
       }),
     );
+  });
+});
+
+describe('ActivitiesService charge outputs', () => {
+  function serviceWith(assetOrganizationId: string) {
+    const asset = {
+      brandId: 'brand-1',
+      id: 'video-1',
+      organizationId: assetOrganizationId,
+      sourceActionId: null,
+    };
+    const charge = {
+      category: CreditTransactionCategory.DEDUCT,
+      id: 'tx-1',
+      metadata: { assetId: 'video-1' },
+      organizationId: 'org-1',
+      referenceId: null,
+      referenceType: null,
+      reservation: null,
+      source: ActivitySource.VIDEO_GENERATION,
+    };
+    const empty = { findMany: async () => [] };
+    return new ActivitiesService(
+      {
+        brand: empty,
+        creditTransaction: { findMany: async () => [charge] },
+        ingredient: {
+          findMany: async ({ where }: { where: { isDeleted: boolean } }) =>
+            where.isDeleted ? [] : [asset],
+        },
+        member: empty,
+        organization: empty,
+      } as never,
+      { debug: vi.fn(), error: vi.fn() } as never,
+    );
+  }
+  const row = {
+    brandId: 'brand-1',
+    entityId: 'tx-1',
+    entityModel: 'CreditTransaction',
+    id: 'activity-1',
+    key: ActivityKey.CREDITS_REMOVE,
+    organizationId: 'org-1',
+    userId: null,
+  } as unknown as Parameters<ActivitiesService['attachDisplayContext']>[0][0];
+
+  it('attaches the video a charge paid for to its row', async () => {
+    const [shown] = await serviceWith('org-1').attachDisplayContext([row]);
+    expect(shown).toMatchObject({
+      chargeOutputState: ChargeOutputState.AVAILABLE,
+      ingredient: { id: 'video-1' },
+    });
+  });
+
+  it("never attaches another organization's video", async () => {
+    const [shown] = await serviceWith('org-2').attachDisplayContext([row]);
+    expect(shown.chargeOutputState).toBe(ChargeOutputState.UNAVAILABLE);
+    expect(shown).not.toHaveProperty('ingredient');
   });
 });
 

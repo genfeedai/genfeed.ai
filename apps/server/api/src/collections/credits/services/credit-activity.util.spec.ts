@@ -255,6 +255,29 @@ describe('credit activity persistence', () => {
       expect(update.data.data.key).toBe('image-generated');
     });
 
+    it('adds a duration top-up to the hold already shown', async () => {
+      const tx = client();
+      tx.activity.findFirst.mockResolvedValueOnce({
+        ...generation,
+        data: {
+          ...generation.data,
+          value: JSON.stringify({ credits: 154, resultId: 'img-1' }),
+        },
+      });
+      await recordCreditTransactionActivity(
+        tx as unknown as PrismaTransactionClient,
+        transaction({
+          amount: 103,
+          metadata: {
+            assetId: 'img-1',
+            durationTopUpOfReservationId: 'reservation-1',
+          },
+        }),
+      );
+      const update = tx.activity.update.mock.calls[0][0];
+      expect(JSON.parse(update.data.data.value).credits).toBe(257);
+    });
+
     it('links voice charges by their reference id', async () => {
       const tx = client();
       tx.activity.findFirst.mockResolvedValueOnce(generation);

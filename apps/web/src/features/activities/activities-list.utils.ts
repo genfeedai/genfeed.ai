@@ -2,6 +2,7 @@ import type { ActivityMessageFormatter } from '@genfeedai/contracts';
 import {
   ActivityKey,
   ActivityKeys,
+  ChargeOutputState,
   formatActivityMessage as formatEnglishActivityMessage,
   getActivityLifecycleStatus,
   getActivityMessageDescriptor,
@@ -24,8 +25,13 @@ import {
 import type {
   IActivity,
   IActivityPopulated,
+  IIngredient,
 } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
+import {
+  isImageIngredient,
+  isVideoIngredient,
+} from '@genfeedai/helpers/media/ingredient-type.helper';
 import {
   classifyGenerationFailure,
   type GenerationFailureReason,
@@ -146,7 +152,7 @@ export function getBackgroundTaskStatus(
   return getActivityLifecycleStatus(key);
 }
 
-export function getResultTypeFromActivityKey(
+function getResultTypeFromActivityKey(
   key: string,
 ): IngredientCategory | undefined {
   const { subject } = parseActivityKey(key);
@@ -163,13 +169,61 @@ export function getResultTypeFromActivityKey(
   }
 }
 
+/** The one asset a credit charge paid for, when the API could resolve it. */
+function getChargeOutput(activity: IActivity): IIngredient | undefined {
+  return activity.chargeOutputState === ChargeOutputState.AVAILABLE
+    ? (activity as IActivityPopulated).ingredient
+    : undefined;
+}
+
 /**
- * What kind of media an activity's thumbnail shows: the kind its key names,
- * or, for a post folded into one row, the kind of the post's first media.
+ * The signed file URL of a charge's asset. The ingredient model falls back to a
+ * URL built from its id, so an asset the API signed no file for has none here.
+ */
+function getChargeFileUrl(activity: IActivity): string | undefined {
+  const output = getChargeOutput(activity);
+  return output?.cdnUrl ? getIngredientFileUrl(output) : undefined;
+}
+
+function getIngredientFileUrl(
+  ingredient: IIngredient | undefined,
+): string | undefined {
+  const url = ingredient?.ingredientUrl;
+  return url && !url.includes('/placeholders/') ? url : undefined;
+}
+
+/** Why a charge has no media to show; undefined when it has, or never would. */
+export function getChargeOutputNotice(
+  activity: IActivity,
+): 'deleted' | 'multiple' | 'unavailable' | undefined {
+  switch (activity.chargeOutputState) {
+    case ChargeOutputState.DELETED:
+      return 'deleted';
+    case ChargeOutputState.MULTIPLE:
+      return 'multiple';
+    case ChargeOutputState.UNAVAILABLE:
+      return 'unavailable';
+    case ChargeOutputState.AVAILABLE:
+      return getChargeFileUrl(activity) ? undefined : 'unavailable';
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * What kind of media an activity's thumbnail shows: the kind of the asset a
+ * charge paid for, the kind its key names, or, for a post folded into one row,
+ * the kind of the post's first media.
  */
 export function getActivityResultType(
   activity: IActivity,
 ): IngredientCategory | undefined {
+  const output = getChargeOutput(activity);
+  if (output) {
+    if (isVideoIngredient(output)) return IngredientCategory.VIDEO;
+    if (isImageIngredient(output)) return IngredientCategory.IMAGE;
+    return output.category;
+  }
   const fromKey = getResultTypeFromActivityKey(activity.key);
   if (fromKey || !activity.postGroup) return fromKey;
   const category = (
@@ -227,7 +281,7 @@ export function getActivityAssetId(
  * or an explicit media URL. Nothing is derived from an id.
  */
 export function getActivityMediaPreviewUrl(
-  activity: ActivityMediaSource,
+  activity: ActivityMediaSource | IActivity,
   options: {
     getPreviewUrl?: (
       ingredient: Record<string, unknown>,
@@ -242,6 +296,15 @@ export function getActivityMediaPreviewUrl(
 ): string | undefined {
   const resultType =
     options.resultType ?? getResultTypeFromActivityKey(activity.key);
+  if (
+    'chargeOutputState' in activity &&
+    activity.chargeOutputState &&
+    resultType !== IngredientCategory.VIDEO
+  ) {
+    return resultType === IngredientCategory.IMAGE
+      ? getChargeFileUrl(activity)
+      : undefined;
+  }
   const populated = (activity as Partial<IActivityPopulated>).ingredient;
   if (populated && resultType && options.getPreviewUrl) {
     const fromIngredient = options.getPreviewUrl(
@@ -303,18 +366,30 @@ export function getActivityIngredientPreviewUrl(
 }
 
 export function getActivityVideoUrl(activity: IActivity): string | undefined {
+  if (activity.chargeOutputState) {
+    return getActivityResultType(activity) === IngredientCategory.VIDEO
+      ? getChargeFileUrl(activity)
+      : undefined;
+  }
   if (
     getResultTypeFromActivityKey(activity.key) !== IngredientCategory.VIDEO ||
     getBackgroundTaskStatus(activity.key) !== 'completed'
   )
     return undefined;
-  const ingredient = (activity as IActivityPopulated).ingredient;
-  if (
-    ingredient?.ingredientUrl &&
-    !ingredient.ingredientUrl.includes('/placeholders/')
-  )
-    return ingredient.ingredientUrl;
-  return undefined;
+  return getIngredientFileUrl((activity as IActivityPopulated).ingredient);
+}
+
+const AUDIO_CATEGORIES: ReadonlySet<IngredientCategory | undefined> = new Set([
+  IngredientCategory.AUDIO,
+  IngredientCategory.MUSIC,
+  IngredientCategory.VOICE,
+]);
+
+/** The sound a credit charge paid for, from its signed URL. */
+export function getActivityAudioUrl(activity: IActivity): string | undefined {
+  return AUDIO_CATEGORIES.has(getChargeOutput(activity)?.category)
+    ? getChargeFileUrl(activity)
+    : undefined;
 }
 
 /** A generation is one row with both lifecycle timestamps and its output. */
@@ -475,6 +550,12 @@ export function getActivityDestinationPath(
   const value = parseActivityValue(activity.value);
   if (typeof value?.href === 'string' && value.href.startsWith('/')) {
     return value.href;
+  }
+
+  // A charge opens the asset it paid for.
+  const output = getChargeOutput(activity);
+  if (output) {
+    return createLibraryAssetRoute(output.category, output.id);
   }
 
   const { subject } = parseActivityKey(activity.key);

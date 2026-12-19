@@ -6,6 +6,7 @@ export const activityAttributes = createEntityAttributes([
   'organizationLabel',
   'brandLabel',
   'userLabel',
+  'chargeOutputState',
   'preview',
   'postGroup',
   'brandId',

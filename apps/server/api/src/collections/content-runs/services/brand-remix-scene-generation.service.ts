@@ -338,6 +338,7 @@ export class BrandRemixSceneGenerationService {
             acceptedLine,
             false,
             clipDurationSeconds,
+            found.id,
           );
         await this.patch(
           organizationId,
@@ -364,6 +365,7 @@ export class BrandRemixSceneGenerationService {
         acceptedLine,
         isImageHold,
         clipDurationSeconds,
+        found.id,
       );
     await this.patch(
       organizationId,

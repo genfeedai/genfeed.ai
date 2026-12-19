@@ -51,3 +51,17 @@ describe('activity organization label', () => {
     });
   });
 });
+
+describe('activity charge output', () => {
+  it('serializes whether the charged asset can be shown', () => {
+    const result = ActivitySerializer.serialize({
+      id: 'activity-3',
+      key: 'credits-remove',
+      chargeOutputState: 'deleted',
+    });
+
+    expect(result).toMatchObject({
+      data: { attributes: { chargeOutputState: 'deleted' } },
+    });
+  });
+});
