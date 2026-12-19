@@ -3028,11 +3028,7 @@
         "loadingEditor": "Editor wird geladen…"
       },
       "executions": {
-        "trigger": "Auslöser",
-        "viewDetails": "Details ansehen",
-        "accounting": {
-          "error": "Fehler"
-        }
+        "viewDetails": "Details ansehen"
       },
       "library": {
         "autopilot": "Agent",

@@ -3028,11 +3028,7 @@
         "loadingEditor": "Cargando el editor…"
       },
       "executions": {
-        "trigger": "Disparador",
-        "viewDetails": "Ver detalles",
-        "accounting": {
-          "error": "Error"
-        }
+        "viewDetails": "Ver detalles"
       },
       "library": {
         "autopilot": "Agente",

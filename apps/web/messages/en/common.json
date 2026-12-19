@@ -2537,11 +2537,7 @@
         "loadingEditor": "Loading editor…"
       },
       "executions": {
-        "trigger": "Trigger",
-        "viewDetails": "View Details",
-        "accounting": {
-          "error": "Error"
-        }
+        "viewDetails": "View Details"
       },
       "library": {
         "autopilot": "Agent",
