@@ -420,6 +420,19 @@ describe('AnalyticsHooks', () => {
     await waitFor(() => expect(mocks.getViralHooks).toHaveBeenCalledTimes(2));
   });
 
+  it('counts a single post in the singular', async () => {
+    const response = hookResponse();
+    mocks.getViralHooks.mockResolvedValue({
+      ...response,
+      videos: response.videos.slice(0, 1),
+    });
+    render(analyticsHooksTree());
+
+    // The hook's own count and the list footer.
+    expect(await screen.findAllByText('1 post')).toHaveLength(2);
+    expect(screen.queryByText('1 posts')).toBeNull();
+  });
+
   it('filters by outlier tier from the subbar filter menu', async () => {
     render(analyticsHooksTree());
     await screen.findByText('Winning hook video');

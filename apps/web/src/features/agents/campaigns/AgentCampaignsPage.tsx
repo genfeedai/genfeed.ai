@@ -300,6 +300,7 @@ export default function AgentCampaignsPage() {
 
   const translate = useTranslations('common.agentCampaign.collection');
   const translateSearch = useTranslations('common.listSearch');
+  const translateTotal = useTranslations('ui.listTotals');
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
   // The "All" collection is server-paged; the stats strip and "Needs you" are
@@ -476,7 +477,9 @@ export default function AgentCampaignsPage() {
           ) : (
             <AutoPagination
               showTotal
-              totalLabel="programs"
+              totalLabel={translateTotal('programs', {
+                count: pageTotals.totalDocs,
+              })}
               totals={pageTotals}
             />
           )}

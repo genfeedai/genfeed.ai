@@ -290,6 +290,7 @@ describe('AnalyticsPostsList', () => {
     expect(
       screen.getByText('Comments 6.0× baseline (60 vs 10, 8 posts)'),
     ).toBeInTheDocument();
+    expect(screen.getByText('1 winner')).toBeInTheDocument();
     expect(
       screen.queryByRole('group', { name: 'Rank by' }),
     ).not.toBeInTheDocument();

@@ -126,6 +126,7 @@ export default function ReleasePostsList({
 
   const translate = useTranslations('pages.posts.list');
   const translateRail = useTranslations('pages.posts.list.rail');
+  const translateTotal = useTranslations('ui.listTotals');
   const { brandId, isReady, organizationId } = useCollectionScope();
   const { href } = useOrgUrl();
   const connectorsHref = useConnectorsModalHref();
@@ -782,7 +783,7 @@ export default function ReleasePostsList({
         <Pagination
           currentPage={currentPage}
           totalItems={data.pagination.total}
-          totalLabel="posts"
+          totalLabel={translateTotal('posts', { count: data.pagination.total })}
           onPageChange={handlePageChange}
           totalPages={data.pagination.totalPages}
         />

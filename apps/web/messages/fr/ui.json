@@ -1914,10 +1914,16 @@
   "listTotals": {
     "accounts": "{count, plural, one {compte} other {comptes}}",
     "brands": "{count, plural, one {marque} other {marques}}",
+    "campaigns": "{count, plural, one {campagne} other {campagnes}}",
     "members": "{count, plural, one {membre} other {membres}}",
     "memories": "{count, plural, one {mémoire} other {mémoires}}",
     "models": "{count, plural, one {modèle} other {modèles}}",
     "posts": "{count, plural, one {publication} other {publications}}",
-    "skills": "{count, plural, one {compétence} other {compétences}}"
+    "programs": "{count, plural, one {programme} other {programmes}}",
+    "runs": "{count, plural, one {exécution} other {exécutions}}",
+    "sequences": "{count, plural, one {séquence} other {séquences}}",
+    "skills": "{count, plural, one {compétence} other {compétences}}",
+    "targets": "{count, plural, one {cible} other {cibles}}",
+    "winners": "{count, plural, one {gagnant} other {gagnants}}"
   }
 }

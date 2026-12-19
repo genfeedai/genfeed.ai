@@ -20,9 +20,9 @@ vi.mock('next-intl', async () => {
 });
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} targets / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -41,6 +41,7 @@ function mockDetail(
     platform: CampaignPlatform;
     status: CampaignStatus;
   } | null,
+  pageTotals = { totalDocs: 61, totalPages: 5 },
 ) {
   mockUseOutreachCampaignDetail.mockReturnValue({
     campaign,
@@ -67,7 +68,7 @@ function mockDetail(
       total: 0,
     },
     targets: [],
-    pageTotals: { totalDocs: 61, totalPages: 5 },
+    pageTotals,
     urlInput: '',
   } as unknown as ReturnType<typeof useOutreachCampaignDetail>);
 }
@@ -322,5 +323,22 @@ describe('OutreachCampaignDetail', () => {
     expect(
       screen.getByRole('navigation', { name: 'pagination' }),
     ).toHaveTextContent('61 targets / 5 pages');
+  });
+
+  it('counts a single target in the singular', () => {
+    mockDetail(
+      {
+        campaignType: CampaignType.DM_OUTREACH,
+        platform: CampaignPlatform.TWITTER,
+        status: CampaignStatus.ACTIVE,
+        label: 'Sequence',
+      },
+      { totalDocs: 1, totalPages: 1 },
+    );
+    render(<OutreachCampaignDetail />);
+
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent('1 target / 1 pages');
   });
 });

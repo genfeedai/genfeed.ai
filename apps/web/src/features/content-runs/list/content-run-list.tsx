@@ -79,6 +79,7 @@ function getPublishCount(run: ContentRunRecord): number {
 export default function ContentRunListPage() {
   const translate = useTranslations('common.automation.contentRuns');
   const translateMenu = useTranslations('ui.filtersButton');
+  const translateTotal = useTranslations('ui.listTotals');
   const collectionScope = useCollectionScope();
   const { brandId, pageScope } = collectionScope;
   const isBrandReady = isBrandResourceReady(collectionScope);
@@ -206,7 +207,7 @@ export default function ContentRunListPage() {
               </Card>
               <AutoPagination
                 showTotal
-                totalLabel="runs"
+                totalLabel={translateTotal('runs', { count: runsPage.total })}
                 totals={{
                   totalDocs: runsPage.total,
                   totalPages: runsPage.totalPages,
