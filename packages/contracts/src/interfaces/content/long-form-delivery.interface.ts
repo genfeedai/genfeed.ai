@@ -6,6 +6,8 @@ import type {
 /** Publish, save as draft, or schedule an Article to a connected Ghost, WordPress, Medium, Dev.to or X account. */
 export interface IArticleDeliveryRequest {
   credentialId: string;
+  /** Brand the article lives in, when it is not the caller's active brand. */
+  brandId?: string;
   /** Defaults to `publish` when omitted. */
   mode?: ArticleDeliveryMode;
   /** ISO publish time; required when `mode` is `schedule`. */
