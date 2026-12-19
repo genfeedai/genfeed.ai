@@ -576,22 +576,15 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
       }
 
       const brandId = this.helper.getRequiredBrandId(node);
-      const music =
-        (await musicsService.findOne({
-          brandId: brandId,
-          organizationId: context.organizationId,
-          status: IngredientStatus.GENERATED,
-        })) ??
-        (await musicsService.findOne({
-          organizationId: context.organizationId,
-          status: IngredientStatus.GENERATED,
-        }));
+      const music = await musicsService.findOne({
+        brandId,
+        organizationId: context.organizationId,
+        status: IngredientStatus.GENERATED,
+      });
       const musicId = this.helper.getDocumentId(music);
 
       if (!music || !musicId) {
-        throw new Error(
-          'No generated music is available for this organization',
-        );
+        throw new Error('No generated music is available for this brand');
       }
 
       return {
