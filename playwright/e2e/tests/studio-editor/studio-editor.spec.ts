@@ -358,7 +358,7 @@ test.describe('Studio Editor', () => {
   });
 
   test.describe('Studio Editor Navigation', () => {
-    test('should reach All apps from the rail More menu', async ({
+    test('should reach All apps from the sidebar More menu', async ({
       authenticatedPage,
     }) => {
       await mockEditorProjects(authenticatedPage);
@@ -366,10 +366,10 @@ test.describe('Studio Editor', () => {
 
       await assertRouteRenders(authenticatedPage, studioPage.url);
 
-      // Studio tools are separate apps (#5502): the rail's More menu heads
-      // with All apps (formerly the Store), where members install and pin them.
-      await authenticatedPage.getByTestId('app-rail-more').click();
-      await authenticatedPage.getByTestId('app-rail-more-apps').click();
+      // Studio tools are separate apps (#5502): the sidebar's More menu has
+      // All apps (formerly the Store), where members install and pin them.
+      await authenticatedPage.getByTestId('app-sidebar-more').click();
+      await authenticatedPage.getByTestId('app-sidebar-more-apps').click();
 
       await expect(authenticatedPage).toHaveURL(/\/apps(?:[/?#]|$)/);
       await expectNoErrorOverlay(authenticatedPage);

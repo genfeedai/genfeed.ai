@@ -265,13 +265,11 @@ test.describe('Routed organization context', () => {
     await expect(organizationSwitcher(authenticatedPage)).toHaveAccessibleName(
       'Switch organization, Alpha Organization',
     );
-    await expect(
-      authenticatedPage.getByTestId('desktop-app-rail'),
-    ).toBeVisible();
+    await expect(authenticatedPage.getByTestId('app-sidebar')).toBeVisible();
     await authenticatedPage.waitForLoadState('networkidle');
     requestLog.length = 0;
 
-    // Watches the document from before the click: whether the rail or the top
+    // Watches the document from before the click: whether the sidebar or the top
     // bar ever leaves it, whether the full-app skeleton ever replaces it, and
     // how long the new organization's name takes to show.
     await authenticatedPage.evaluate(() => {
@@ -285,7 +283,7 @@ test.describe('Routed organization context', () => {
         probe;
       // The very nodes on screen now must stay in the document: a shell that
       // is torn down and rebuilt within one commit is not "staying".
-      const rail = document.querySelector('[data-testid="desktop-app-rail"]');
+      const sidebar = document.querySelector('[data-testid="app-sidebar"]');
       const topbar = document.querySelector('[data-testid="app-topbar-shell"]');
       document.addEventListener(
         'click',

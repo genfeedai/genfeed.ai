@@ -492,22 +492,24 @@ export default function AgentThreadsPanel({
       </div>
 
       <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pb-2 pt-1">
-        <ul className="pb-1">
-          <ThreadListRow
-            data-testid="agent-threads-panel-assistant"
-            href={assistantHref}
-            isCurrent={isAssistantOpen}
-            leading={
-              <Avatar
-                fallback={<Sparkles aria-hidden="true" className="size-4" />}
-                shape="square"
-                size="md"
-              />
-            }
-            subtitle={translate('assistantHint')}
-            title={translate('assistant')}
-          />
-        </ul>
+        {assistantHref ? (
+          <ul className="pb-1">
+            <ThreadListRow
+              data-testid="agent-threads-panel-assistant"
+              href={assistantHref}
+              isCurrent={isAssistantOpen}
+              leading={
+                <Avatar
+                  fallback={<Sparkles aria-hidden="true" className="size-4" />}
+                  shape="square"
+                  size="md"
+                />
+              }
+              subtitle={translate('assistantHint')}
+              title={translate('assistant')}
+            />
+          </ul>
+        ) : null}
         {isLoading && visibleCount === 0 ? (
           <p className="px-2 text-sm text-muted-foreground" role="status">
             {translate('loading')}

@@ -1131,6 +1131,18 @@
     "subscribers": "Abonnés",
     "forYou": "Pour vous"
   },
+  "appSidebar": {
+    "navigation": "Navigation principale",
+    "newThread": "Nouveau fil",
+    "calendar": "Calendrier",
+    "more": "Plus",
+    "keep": "Garder",
+    "hide": "Masquer",
+    "keepPage": "Garder {page} dans la barre latérale",
+    "hidePage": "Masquer {page} de la barre latérale",
+    "backToThreads": "Retour aux fils",
+    "needYou": "{count, plural, one {# fil a besoin de vous} other {# fils ont besoin de vous}}"
+  },
   "appRail": {
     "apps": "Applications",
     "allApps": "Toutes les applications",

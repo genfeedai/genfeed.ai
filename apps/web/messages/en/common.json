@@ -3677,6 +3677,18 @@
       "next": "Then run genfeed login and approve access in your browser."
     }
   },
+  "appSidebar": {
+    "navigation": "Main navigation",
+    "newThread": "New thread",
+    "calendar": "Calendar",
+    "more": "More",
+    "keep": "Keep",
+    "hide": "Hide",
+    "keepPage": "Keep {page} in the sidebar",
+    "hidePage": "Hide {page} from the sidebar",
+    "backToThreads": "Back to threads",
+    "needYou": "{count, plural, one {# thread needs you} other {# threads need you}}"
+  },
   "appRail": {
     "apps": "Apps",
     "allApps": "All apps",

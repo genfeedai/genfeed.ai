@@ -18,7 +18,6 @@ import {
   resolveConversationComposerDestinationHref,
   useAgentChatStore,
 } from '@genfeedai/agent';
-import { useResetAgentOnOrganizationChange } from '@genfeedai/agent/hooks/use-reset-agent-on-organization-change';
 import { buildConversationComposerDraftScopeKey } from '@genfeedai/agent/stores/conversation-composer-draft.store';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
@@ -184,7 +183,6 @@ function UniversalWorkspaceShellContent({
   const searchParamsString = searchParams.toString();
   const { back, push, replace } = useRouter();
   const { brandId, brands, organizationId, selectedBrand } = useBrand();
-  useResetAgentOnOrganizationChange(organizationId);
   const { activeHref, brandSlug, href, orgHref, orgSlug } = useOrgUrl();
   const activeThreadId = useAgentChatStore((state) => state.activeThreadId);
   const activeSurfaceAdapter = useActiveAnalyticsWorkspaceSurfaceAdapter();

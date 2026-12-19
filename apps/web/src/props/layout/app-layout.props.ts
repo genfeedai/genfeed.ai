@@ -14,6 +14,11 @@ export interface AppLayoutProps {
    * picking an app closes the drawer.
    */
   railComponent?: ReactNode | null;
+  /**
+   * Frames the page as one panel under a full-width top bar, with the menu
+   * inside the panel. On by default when there is a rail.
+   */
+  hasShellChrome?: boolean;
   topbarComponent?: ComponentType<TopbarProps> | null;
   providers?: ReactNode;
   /** Menu items for SidebarNavigationProvider (breadcrumbs, nested nav) */

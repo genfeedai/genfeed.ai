@@ -41,11 +41,13 @@ function resolveDisplayName(
 
 interface RailAccountProps {
   isOnboarding?: boolean;
+  /** `row`: side by side, for the foot of a full-width sidebar. */
+  orientation?: 'column' | 'row';
 }
 
 interface RailAccountAvatarProps {
   isOnboarding?: boolean;
-  side: 'bottom' | 'right';
+  side: 'bottom' | 'right' | 'top';
 }
 
 interface RailLinkProps {
@@ -56,6 +58,7 @@ interface RailLinkProps {
   label: string;
   onClick?: () => void;
   testId: string;
+  tooltipSide?: 'right' | 'top';
 }
 
 /** One icon button in the rail's bottom group, with its label as the tooltip. */
@@ -66,6 +69,7 @@ function RailLink({
   label,
   onClick,
   testId,
+  tooltipSide = 'right',
 }: RailLinkProps) {
   const className = cn(
     'inline-flex size-8 shrink-0 items-center justify-center rounded-lg',
@@ -94,7 +98,7 @@ function RailLink({
           {icon}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="right" sideOffset={10}>
+      <TooltipContent side={tooltipSide} sideOffset={10}>
         {isDisabled ? translate('onboardingLockedLink', { label }) : label}
       </TooltipContent>
     </Tooltip>
@@ -141,7 +145,9 @@ export function RailAccountAvatar({
  */
 export default function RailAccount({
   isOnboarding = false,
+  orientation = 'column',
 }: RailAccountProps = {}) {
+  const side = orientation === 'row' ? 'top' : 'right';
   const translate = useTranslations('common.appRail');
   const { brandSlug, orgSlug } = useOrgUrl();
   const connectors = useConnectorsModal();
@@ -152,7 +158,10 @@ export default function RailAccount({
 
   return (
     <div
-      className="flex flex-col items-center gap-1"
+      className={cn(
+        'flex items-center gap-1',
+        orientation === 'column' && 'flex-col',
+      )}
       data-testid="app-rail-account"
     >
       <RailLink
@@ -162,6 +171,7 @@ export default function RailAccount({
         label={translate('connectors')}
         onClick={() => connectors.open(hasBrandScope ? 'socials' : 'agents')}
         testId="app-rail-connectors"
+        tooltipSide={side}
       />
       <RailLink
         isDisabled={isOnboarding}
@@ -172,8 +182,9 @@ export default function RailAccount({
           settings.open(orgSlug ? 'organization/general' : 'personal/personal')
         }
         testId="app-rail-settings"
+        tooltipSide={side}
       />
-      <RailAccountAvatar isOnboarding={isOnboarding} side="right" />
+      <RailAccountAvatar isOnboarding={isOnboarding} side={side} />
     </div>
   );
 }

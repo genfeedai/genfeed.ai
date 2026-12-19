@@ -42,7 +42,7 @@ function expectSamePlace(before: Box, after: Box): void {
 test.describe('Workspace overview — one placeholder layout', () => {
   test.setTimeout(90_000);
 
-  test('the frame placeholder lands where the real rail, top bar and panel are', async ({
+  test('the frame placeholder lands where the real sidebar, top bar and panel are', async ({
     authenticatedPage: page,
   }) => {
     await mockAnalyticsData(page);
@@ -81,7 +81,7 @@ test.describe('Workspace overview — one placeholder layout', () => {
       };
       return {
         panel: boxOfPart('workspace-frame-skeleton-panel'),
-        rail: boxOfPart('workspace-frame-skeleton-rail'),
+        sidebar: boxOfPart('workspace-frame-skeleton-sidebar'),
         topbar: boxOfPart('workspace-frame-skeleton-topbar'),
       };
     });
@@ -91,7 +91,10 @@ test.describe('Workspace overview — one placeholder layout', () => {
     await expect(page.getByTestId('workspace-frame-skeleton')).toHaveCount(0);
 
     expectSamePlace(placeholder.topbar, await boxOf(page, 'app-topbar-shell'));
-    expectSamePlace(placeholder.rail, await boxOf(page, 'desktop-app-rail'));
+    expectSamePlace(
+      placeholder.sidebar,
+      await boxOf(page, 'desktop-sidebar-rail'),
+    );
     expectSamePlace(placeholder.panel, await boxOf(page, 'app-content-panel'));
     expect(
       await page.evaluate(

@@ -1131,6 +1131,18 @@
     "subscribers": "Abonnenten",
     "forYou": "Für dich"
   },
+  "appSidebar": {
+    "navigation": "Hauptnavigation",
+    "newThread": "Neuer Thread",
+    "calendar": "Kalender",
+    "more": "Mehr",
+    "keep": "Behalten",
+    "hide": "Ausblenden",
+    "keepPage": "{page} in der Seitenleiste behalten",
+    "hidePage": "{page} aus der Seitenleiste ausblenden",
+    "backToThreads": "Zurück zu den Threads",
+    "needYou": "{count, plural, one {# Thread braucht dich} other {# Threads brauchen dich}}"
+  },
   "appRail": {
     "apps": "Apps",
     "allApps": "Alle Apps",

@@ -1131,6 +1131,18 @@
     "subscribers": "Suscriptores",
     "forYou": "Para ti"
   },
+  "appSidebar": {
+    "navigation": "Navegación principal",
+    "newThread": "Nuevo hilo",
+    "calendar": "Calendario",
+    "more": "Más",
+    "keep": "Mantener",
+    "hide": "Ocultar",
+    "keepPage": "Mantener {page} en la barra lateral",
+    "hidePage": "Ocultar {page} de la barra lateral",
+    "backToThreads": "Volver a los hilos",
+    "needYou": "{count, plural, one {# hilo te necesita} other {# hilos te necesitan}}"
+  },
   "appRail": {
     "apps": "Aplicaciones",
     "allApps": "Todas las aplicaciones",

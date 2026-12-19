@@ -26,7 +26,7 @@ export function isProtectedEditorCanvasRoute(pathname: string): boolean {
   );
 }
 
-/** The agent conversation owns the left pane, so it renders without a menu column. */
+/** The agent conversation adds no menu of its own: the sidebar lists its threads. */
 export function isProtectedConversationRoute(pathname: string): boolean {
   return AGENT_PATH_PATTERN.test(pathname);
 }

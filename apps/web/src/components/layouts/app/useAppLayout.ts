@@ -61,6 +61,7 @@ const DESKTOP_TRAFFIC_LIGHTS_WIDTH = 76;
 type UseAppLayoutParams = Pick<
   AppLayoutProps,
   | 'menuComponent'
+  | 'hasShellChrome'
   | 'railComponent'
   | 'topbarComponent'
   | 'currentApp'
@@ -70,6 +71,7 @@ type UseAppLayoutParams = Pick<
 
 export function useAppLayout({
   menuComponent,
+  hasShellChrome,
   railComponent,
   topbarComponent,
   currentApp,
@@ -349,7 +351,7 @@ export function useAppLayout({
   const windowChrome = useDesktopWindowChrome();
   const isTopbarTitlebar =
     windowChrome.isMacDesktop &&
-    Boolean(railComponent) &&
+    Boolean(hasShellChrome) &&
     Boolean(topbarComponent);
   const layoutStyle = {
     '--shell-topbar-height': `${APP_RAIL_WIDTH}px`,

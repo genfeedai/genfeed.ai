@@ -37,6 +37,7 @@ export default function AppLayout({
   bannerComponent,
   menuComponent,
   railComponent,
+  hasShellChrome = Boolean(railComponent),
   topbarComponent,
   providers,
   menuItems = EMPTY_ARRAY,
@@ -73,6 +74,7 @@ export default function AppLayout({
     currentApp,
     menuComponent,
     orgSlug,
+    hasShellChrome,
     railComponent,
     topbarComponent,
   });
@@ -93,12 +95,11 @@ export default function AppLayout({
     }
   }, [isSidebarOpen]);
 
-  // One panel (Slack style): one top bar across the window, the rail on the
-  // window's own background with no border, and the menu, the page and the
-  // side panel in one rounded panel split by 1px lines. The page owns its own
+  // One panel (Slack style): one top bar across the window, and the menu, the
+  // page and the side panel in one rounded panel split by 1px lines. The page owns its own
   // scroll (desktop only; mobile keeps document scrolling under the fixed
   // topbar).
-  const hasChrome = Boolean(railComponent);
+  const hasChrome = hasShellChrome;
   // Every page starts with a header: its title, its main button and one row
   // of controls.
   const [titleElement, setTitleElement] = useState<HTMLElement | null>(null);
@@ -203,7 +204,7 @@ export default function AppLayout({
           ) : null}
 
           {hasMobileNavigation ? (
-            // Mobile navigation drawer: app rail beside the module menu. The
+            // Mobile navigation drawer: the same menu as the desktop column. The
             // shared Dialog supplies the role, Escape, focus trap and focus
             // restore the old hand-built scrim lacked.
             <Dialog
@@ -225,7 +226,10 @@ export default function AppLayout({
                 }}
                 className="max-w-[85vw] flex-row border-r border-border bg-gray-100 p-0 md:hidden"
                 placement="left"
+                // The drawer renders in a portal, outside the layout root that
+                // defines these variables.
                 style={{
+                  ...layoutStyle,
                   width: mobileMenuContent
                     ? `calc(${mobileSidebarWidth}px + var(--desktop-rail-width))`
                     : 'var(--desktop-rail-width)',
@@ -302,8 +306,11 @@ export default function AppLayout({
             <div
               className={cn(
                 'flex flex-1 flex-col',
+                hasChrome && 'md:min-h-0 md:pr-2 md:pb-2',
                 hasChrome &&
-                  'md:min-h-0 md:pr-2 md:pb-2 md:pl-[var(--desktop-rail-width)]',
+                  (railComponent
+                    ? 'md:pl-[var(--desktop-rail-width)]'
+                    : 'md:pl-2'),
               )}
             >
               <div

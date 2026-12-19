@@ -21,31 +21,30 @@ test.describe('Admin navigation', () => {
   ];
 
   for (const { id, path } of categories) {
-    test(`lights the ${id} rail icon on ${path}`, async ({ adminPage }) => {
+    test(`lights the ${id} sidebar item on ${path}`, async ({ adminPage }) => {
       await adminPage.goto(path, { waitUntil: 'domcontentloaded' });
 
       await expect(
-        adminPage.getByTestId(`app-rail-item-${id}`),
+        adminPage.getByTestId(`app-sidebar-page-${id}`),
       ).toHaveAttribute('aria-current', 'page', { timeout: 60_000 });
     });
   }
 
-  test('keeps Platform with the other categories and leaves the app from the bottom', async ({
+  test('keeps Platform with the other categories and leads with the way back', async ({
     adminPage,
   }) => {
     await adminPage.goto(APP_ROUTES.ADMIN.OVERVIEW.ROOT, {
       waitUntil: 'domcontentloaded',
     });
 
+    const links = adminPage.getByTestId('app-sidebar-pages').getByRole('link');
+    await expect(links.first()).toHaveAttribute(
+      'data-testid',
+      'app-sidebar-page-admin-back',
+      { timeout: 60_000 },
+    );
     await expect(
-      adminPage
-        .getByTestId('app-rail-admin-categories')
-        .getByTestId('app-rail-item-admin-platform'),
-    ).toBeVisible({ timeout: 60_000 });
-    await expect(
-      adminPage
-        .getByTestId('app-rail-bottom')
-        .getByTestId('app-rail-item-admin-back'),
+      adminPage.getByTestId('app-sidebar-page-admin-platform'),
     ).toBeVisible();
   });
 

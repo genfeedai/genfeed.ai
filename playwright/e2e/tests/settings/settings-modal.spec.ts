@@ -118,7 +118,7 @@ test.describe('Settings modal', () => {
     await expect(menu.getByRole('button', { name: 'General' })).toHaveCount(0);
   });
 
-  test('the rail Settings button opens it and closing returns to the page', async ({
+  test('the sidebar Settings button opens it and closing returns to the page', async ({
     authenticatedPage,
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);

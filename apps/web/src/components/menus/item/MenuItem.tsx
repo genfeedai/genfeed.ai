@@ -31,6 +31,7 @@ export default function MenuItem({
   onClick,
   variant = 'default',
   isCollapsed = false,
+  testId,
 }: MenuItemProps) {
   const isIconVariant = variant === 'icon';
   const shouldRenderBadge = typeof badgeCount === 'number' && badgeCount > 0;
@@ -194,6 +195,7 @@ export default function MenuItem({
 
   const content: ReactElement = href ? (
     <Link
+      data-testid={testId}
       href={href}
       onClick={onClick}
       onBlur={hoverProps.onBlur}
@@ -213,6 +215,7 @@ export default function MenuItem({
     </Link>
   ) : (
     <Button
+      data-testid={testId}
       variant={ButtonVariant.UNSTYLED}
       withWrapper={false}
       onClick={onClick}

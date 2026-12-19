@@ -555,6 +555,24 @@ describe('AppLayout', () => {
     expect(screen.getAllByTestId('menu-component')).toHaveLength(1);
   });
 
+  it('sizes the mobile drawer from variables set on the drawer itself', () => {
+    render(
+      <AppLayout
+        menuComponent={<MenuComponent />}
+        topbarComponent={MenuToggleTopbar}
+      >
+        <div>Content</div>
+      </AppLayout>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+
+    // The drawer is portalled out of the layout root, so it inherits nothing.
+    const drawer = screen.getByRole('dialog', { name: 'Navigation' });
+    expect(drawer.style.getPropertyValue('--shell-topbar-height')).toBe('48px');
+    expect(drawer.style.getPropertyValue('--desktop-rail-width')).toBe('0px');
+  });
+
   it('closes the mobile drawer on Escape', () => {
     render(
       <AppLayout

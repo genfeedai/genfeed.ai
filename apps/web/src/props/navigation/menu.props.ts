@@ -104,4 +104,6 @@ export interface MenuItemProps {
   chevronIcon?: ReactNode;
   variant?: 'default' | 'icon';
   isCollapsed?: boolean;
+  /** Test id of the row's link or button. */
+  testId?: string;
 }

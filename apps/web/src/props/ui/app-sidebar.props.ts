@@ -1,0 +1,76 @@
+import type { IconComponent } from '@genfeedai/contracts/types/icon';
+import type { MouseEvent, ReactNode } from 'react';
+
+/** An unread count on one page, e.g. Messages. */
+export interface AppSidebarBadge {
+  count: number;
+  kind?: 'count' | 'dot';
+  /** Accessible description of the count, already localized. */
+  label: string;
+}
+
+export interface AppSidebarPage {
+  badge?: AppSidebarBadge;
+  href: string;
+  icon: IconComponent;
+  id: string;
+  isActive?: boolean;
+  /** Spoken reason the page is locked. The row shows a lock while it is set. */
+  lockedLabel?: string;
+  label: string;
+  onOpen?: () => void;
+}
+
+export interface AppSidebarAssistant {
+  href: string;
+  isActive: boolean;
+  label: string;
+  subtitle: string;
+}
+
+export interface AppSidebarFrameProps {
+  /** The assistant, pinned above everything. Left out where there is none. */
+  assistant?: AppSidebarAssistant;
+  /** What fills the rest of the height: the threads, or a page's own menu. */
+  children?: ReactNode;
+  footer?: ReactNode;
+  /** Accessible name of the navigation. */
+  label: string;
+  /** The "More" entry, under the pages. */
+  more?: ReactNode;
+  newThread?: Pick<AppSidebarPage, 'href' | 'isActive' | 'label' | 'onOpen'>;
+  pages: readonly AppSidebarPage[];
+  /** Shown first, for the phone drawer's search row. */
+  search?: ReactNode;
+}
+
+/** A page listed under "More". Its click can be stopped, e.g. to open Admin in
+ * the browser from the desktop app. */
+export interface AppSidebarMoreLink extends Omit<AppSidebarPage, 'onOpen'> {
+  onOpen?: (event: MouseEvent<HTMLElement>) => void;
+}
+
+export interface AppSidebarMorePage extends AppSidebarPage {
+  isKept: boolean;
+}
+
+export interface AppSidebarMoreProps {
+  /** The organization's Apps page. */
+  appsHref?: string;
+  /** Pages with no Keep or Hide, e.g. Admin. */
+  extraPages?: readonly AppSidebarMoreLink[];
+  onKeepChange: (pageId: string, isKept: boolean) => void;
+  pages: readonly AppSidebarMorePage[];
+}
+
+export interface AppProtectedSidebarProps {
+  brandSlug?: string;
+  /** Read by AppLayout: the width this column folds to. */
+  collapsedSidebarWidth?: number;
+  isAdminRoute: boolean;
+  /** The open page's own menu. It takes the place of the threads. */
+  moduleMenu?: ReactNode;
+  /** Set by AppLayout in the phone drawer only. */
+  onClose?: () => void;
+  orgSlug: string;
+}

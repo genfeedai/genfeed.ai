@@ -134,6 +134,16 @@ vi.mock('@/components/shell/rail-preferences.provider', () => ({
   ),
 }));
 
+vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
+  AgentThreadDirectoryProvider: ({ children }: { children: ReactNode }) => (
+    <>{children}</>
+  ),
+}));
+
+vi.mock('@/components/shell/app-sidebar/AppProtectedSidebar', () => ({
+  default: ({ moduleMenu }: { moduleMenu?: ReactNode }) => <>{moduleMenu}</>,
+}));
+
 vi.mock('@/components/guards/onboarding/OnboardingGuard', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
