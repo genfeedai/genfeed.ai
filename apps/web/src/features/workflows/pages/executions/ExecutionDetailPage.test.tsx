@@ -153,7 +153,13 @@ describe('ExecutionDetailPage', () => {
     );
   });
 
-  it('keeps the link back to Runs while the run is still loading', async () => {
+  it('leaves the way back to Runs to the breadcrumb, loading or loaded', async () => {
+    const linksToRuns = () =>
+      screen
+        .queryAllByRole('link')
+        .filter((link) =>
+          link.getAttribute('href')?.endsWith('/automation/runs'),
+        );
     let resolveExecution: (value: unknown) => void = () => {};
     mocks.getExecution.mockReturnValue(
       new Promise((resolve) => {
@@ -162,10 +168,7 @@ describe('ExecutionDetailPage', () => {
     );
     renderRun();
 
-    expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute(
-      'href',
-      '/demo/FUDNEWS/automation/runs',
-    );
+    expect(linksToRuns()).toEqual([]);
     expect(
       screen.getByRole('status', { name: 'Loading run' }),
     ).toBeInTheDocument();
@@ -173,6 +176,7 @@ describe('ExecutionDetailPage', () => {
     resolveExecution(completedRun);
     expect(await screen.findByText('Daily digest')).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Loading run' })).toBeNull();
+    expect(linksToRuns()).toEqual([]);
   });
 
   it('offers no workflow link or resume for a system run', async () => {
@@ -196,7 +200,6 @@ describe('ExecutionDetailPage', () => {
     renderRun('missing-exec');
 
     expect(await screen.findByText('Run not found')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Runs' })).toBeInTheDocument();
   });
 
   it('keeps permission denial visible rather than calling the run missing', async () => {

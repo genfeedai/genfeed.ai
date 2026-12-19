@@ -3109,7 +3109,6 @@
         "title": "Workflow planen"
       },
       "runDetail": {
-        "backToRuns": "Ausführungen",
         "viewWorkflow": "Workflow ansehen",
         "resume": "Ausführung fortsetzen",
         "resumeFailed": "Diese Ausführung konnte nicht fortgesetzt werden. Versuche es erneut.",
