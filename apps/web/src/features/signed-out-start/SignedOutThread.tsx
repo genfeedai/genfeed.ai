@@ -30,6 +30,7 @@ function scrollReplyIntoView(reply: HTMLDivElement | null) {
 }
 
 export default function SignedOutThread({
+  isDesktop,
   messages,
   onSend,
   signInHref,
@@ -78,31 +79,33 @@ export default function SignedOutThread({
             </Button>
           ))}
         </div>
-        <Card
-          as="section"
-          bodyClassName="flex-row flex-wrap items-center justify-between"
-          gap={CardGap.MD}
-        >
-          <div className="text-sm">
-            <h2 className="font-medium">{t('macTitle')}</h2>
-            <p className="text-muted-foreground">{t('macDescription')}</p>
-          </div>
-          <Button
-            asChild
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-            withWrapper={false}
+        {isDesktop ? null : (
+          <Card
+            as="section"
+            bodyClassName="flex-row flex-wrap items-center justify-between"
+            gap={CardGap.MD}
           >
-            <a
-              href={DESKTOP_DOWNLOAD_URL}
-              rel="noopener noreferrer"
-              target="_blank"
+            <div className="text-sm">
+              <h2 className="font-medium">{t('macTitle')}</h2>
+              <p className="text-muted-foreground">{t('macDescription')}</p>
+            </div>
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+              withWrapper={false}
             >
-              <Download aria-hidden="true" className="size-4" />
-              {t('download')}
-            </a>
-          </Button>
-        </Card>
+              <a
+                href={DESKTOP_DOWNLOAD_URL}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                <Download aria-hidden="true" className="size-4" />
+                {t('download')}
+              </a>
+            </Button>
+          </Card>
+        )}
       </div>
     );
   }
@@ -142,20 +145,22 @@ export default function SignedOutThread({
             >
               <Link href={signInHref}>{t('signInAndBuy')}</Link>
             </Button>
-            <Button
-              asChild
-              size={ButtonSize.SM}
-              variant={ButtonVariant.SECONDARY}
-              withWrapper={false}
-            >
-              <a
-                href={DESKTOP_DOWNLOAD_URL}
-                rel="noopener noreferrer"
-                target="_blank"
+            {isDesktop ? null : (
+              <Button
+                asChild
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+                withWrapper={false}
               >
-                {t('getMacApp')}
-              </a>
-            </Button>
+                <a
+                  href={DESKTOP_DOWNLOAD_URL}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  {t('getMacApp')}
+                </a>
+              </Button>
+            )}
           </div>
           <InlineMessage role="none" size="xs" tone="muted">
             {t('messageKept')}

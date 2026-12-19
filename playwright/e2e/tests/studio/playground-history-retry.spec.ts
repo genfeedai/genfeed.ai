@@ -247,13 +247,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
         'Composer remains usable after history recovery',
       );
       await expect(page.getByPlaceholder('Search generations')).toHaveCount(0);
-      const typeFilter = page.getByRole('combobox', {
-        name: 'Type',
+      // With no filter on, the menu button carries no active count.
+      const inactiveFilters = page.getByRole('button', {
+        name: 'Filters',
         exact: true,
       });
-      await expect(typeFilter).toHaveText('All types');
-      await typeFilter.click();
-      await page.getByRole('option', { name: 'Avatar', exact: true }).click();
+      await inactiveFilters.click();
+      await page.getByRole('menuitem', { name: /^Type/ }).click();
+      await page
+        .getByRole('menuitemradio', { name: 'Avatar', exact: true })
+        .click();
+      await page.keyboard.press('Escape');
+      await expect(inactiveFilters).toHaveCount(0);
       await expect(
         page.getByRole('heading', { name: /No .* generations match/ }),
       ).toBeVisible();
@@ -264,7 +269,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         .getByRole('button', { name: 'Clear filters', exact: true })
         .first()
         .click();
-      await expect(typeFilter).toHaveText('All types');
+      await expect(inactiveFilters).toBeVisible();
       await expect(restoredCard).toBeVisible();
       await expect(composer).toHaveText(
         'Composer remains usable after history recovery',

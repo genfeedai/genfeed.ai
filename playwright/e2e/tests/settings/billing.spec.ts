@@ -31,7 +31,7 @@ test.describe('Billing Settings', () => {
       new RegExp(`${APP_ROUTES.SETTINGS.CREDITS}`),
     );
     await expect(
-      settingsPage.canvas.getByRole('heading', {
+      authenticatedPage.getByTestId('page-header').getByRole('heading', {
         exact: true,
         level: 1,
         name: 'Credits',
