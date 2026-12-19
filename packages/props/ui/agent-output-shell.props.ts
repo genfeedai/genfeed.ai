@@ -115,13 +115,10 @@ export interface AgentThreadListLayoutProps {
   /** The conversation pane body: transcript and composer. */
   readonly conversation: ReactNode;
   /**
-   * Which conversation the pane shows. Below `xl` the list shows first until a
-   * conversation is open, and a new key (another thread) brings the
-   * conversation forward again.
+   * Which conversation the pane shows. Below `xl` one pane shows at a time, and
+   * a new key (another thread) brings the conversation forward again.
    */
-  readonly conversationKey: string | null;
-  /** Title and actions above the conversation, such as the way back to the split. */
-  readonly conversationHeader?: ReactNode;
+  readonly conversationKey: string;
   readonly labels: {
     readonly conversation: string;
     readonly threads: string;

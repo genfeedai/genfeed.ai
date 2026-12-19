@@ -1,4 +1,5 @@
 import { TargetExecutionState } from '@genfeedai/contracts';
+import { describeProviderDraft } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { postPlatformLabel } from '@genfeedai/helpers/content/public-post.helper';
 import {
   stripHtmlToPlainText,
@@ -76,7 +77,11 @@ function PostCard({ post }: { post: SchedulePost }) {
   const heading = [
     post.scheduledDate ? formatTime(post.scheduledDate) : null,
     postPlatformLabel(post.platform) ?? post.platform,
-    state ? STATE_LABELS[state] : null,
+    post.isProviderDraft
+      ? describeProviderDraft(post.platform)
+      : state
+        ? STATE_LABELS[state]
+        : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -102,7 +107,9 @@ function PostCard({ post }: { post: SchedulePost }) {
           accessibilityRole="link"
           onPress={() => void Linking.openURL(url)}
         >
-          <Text style={styles.link}>View post</Text>
+          <Text style={styles.link}>
+            {post.isProviderDraft ? 'Open draft' : 'View post'}
+          </Text>
         </Pressable>
       ) : null}
     </View>
@@ -339,6 +346,29 @@ export default function Schedule() {
           <Text style={styles.link}>＋ New post</Text>
         </Pressable>
       </View>
+      <Pressable
+        accessibilityLabel="Review posts"
+        accessibilityRole="button"
+        onPress={() => router.push('/review')}
+        style={{
+          alignItems: 'center',
+          flexDirection: 'row',
+          gap: 10,
+          paddingHorizontal: 22,
+        }}
+      >
+        <SymbolView
+          name="checkmark.circle"
+          size={20}
+          tintColor={colors.primary}
+        />
+        <Text style={[styles.link, { flex: 1 }]}>Review posts</Text>
+        <SymbolView
+          name="chevron.right"
+          size={14}
+          tintColor={colors.textMuted}
+        />
+      </Pressable>
       {monthly ? (
         <Month
           key={`${day.getFullYear()}-${day.getMonth()}`}

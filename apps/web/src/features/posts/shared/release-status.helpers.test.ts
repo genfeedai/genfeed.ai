@@ -259,13 +259,28 @@ describe('hasLivePublishedTarget / releaseScheduledInstant', () => {
     const inbox = target({
       executionState: TargetExecutionState.PUBLISHED,
       id: 'target-inbox',
-      isInboxDelivery: true,
+      isProviderDraft: true,
       platform: CredentialPlatform.TIKTOK,
     });
 
     expect(isTargetLive(inbox)).toBe(false);
     expect(
       hasLivePublishedTarget(release({ targets: [target(), inbox] })),
+    ).toBe(false);
+  });
+
+  it('locks a release whose every target already waits as a provider draft', () => {
+    const draft = target({
+      executionState: TargetExecutionState.PUBLISHED,
+      isProviderDraft: true,
+      platform: CredentialPlatform.DEV_TO,
+    });
+
+    expect(isTargetLive(draft)).toBe(false);
+    expect(
+      isReleaseDraggable(
+        release({ status: ReleaseStatus.DRAFT, targets: [draft] }),
+      ),
     ).toBe(false);
   });
 

@@ -1,17 +1,46 @@
+import { AuthDesktopController } from '@api/auth/controllers/auth-desktop.controller';
+import { RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
 import {
   isBetterAuthAdminPath,
   shouldBypassBetterAuthHandler,
 } from './better-auth-route-bypass.util';
 
+const DESKTOP_ROUTES = Object.entries(
+  Object.getOwnPropertyDescriptors(AuthDesktopController.prototype),
+).flatMap(([name, { value: handler }]) => {
+  const path: unknown =
+    name === 'constructor'
+      ? undefined
+      : Reflect.getMetadata(PATH_METADATA, handler);
+  return typeof path === 'string'
+    ? [
+        [
+          RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler)],
+          `/desktop/${path}`,
+        ] as const,
+      ]
+    : [];
+});
+
 describe('shouldBypassBetterAuthHandler', () => {
+  it('finds the desktop sign-in routes', () => {
+    expect(DESKTOP_ROUTES).toContainEqual(['POST', '/desktop/status']);
+  });
+
+  it.each(DESKTOP_ROUTES)(
+    'lets %s %s reach the desktop sign-in controller',
+    (method, path) => {
+      expect(shouldBypassBetterAuthHandler(method, path)).toBe(true);
+    },
+  );
+
   it.each([
     ['GET', '/bootstrap'],
     ['GET', '/bootstrap/overview'],
     ['GET', '/whoami'],
     ['HEAD', '/bootstrap'],
-    ['POST', '/desktop/authorize'],
-    ['POST', '/desktop/exchange'],
   ])('bypasses legacy Nest auth route %s %s', (method, path) => {
     expect(shouldBypassBetterAuthHandler(method, path)).toBe(true);
   });

@@ -1,4 +1,4 @@
-import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
+import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { BALANCE_TX_OPTIONS } from '@api/collections/credits/services/credit-transaction-options';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
@@ -21,6 +21,12 @@ import { Injectable } from '@nestjs/common';
 
 /** Attempts of one brief the matcher compares against, newest first. */
 const PRIOR_ATTEMPT_SCAN_LIMIT = 50;
+
+/**
+ * A grant that runs out of attempts is logged and lost, and every retry that
+ * settles in the same burst writes the same wallet, so it outlasts the burst.
+ */
+const GRANT_CONFLICT_ATTEMPTS = 10;
 
 /** An earlier output the user saw, whether or not they kept it. */
 const PRIOR_ATTEMPT_STATUSES = [
@@ -234,37 +240,28 @@ export class RetryCreditBackService {
     organizationId: string;
   }): Promise<number> {
     const { decide, organizationId, ...grant } = input;
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        const { credits, result } = await this.prisma.$transaction(
-          async (tx) => {
-            const decided = await decide(tx);
-            if (!(decided > 0)) return { credits: 0, result: null };
-            const added = await this.credits.addPromotionalCreditsInTransaction(
-              {
-                ...grant,
-                creditsToAdd: decided,
-                description: 'Retry credit back',
-                organizationId,
-                source: RETRY_CREDIT_BACK_SOURCE,
-              },
-              tx,
-            );
-            return { credits: decided, result: added };
-          },
-          BALANCE_TX_OPTIONS,
-        );
-        if (!result?.wasApplied) return 0;
-        await this.credits.publishCreditAddition(
-          organizationId,
-          credits,
-          result,
-        );
-        return credits;
-      } catch (error: unknown) {
-        if (!isCreditTransactionConflict(error) || attempt >= 3) throw error;
-      }
-    }
+    const { credits, result } = await retryOnCreditConflict(
+      () =>
+        this.prisma.$transaction(async (tx) => {
+          const decided = await decide(tx);
+          if (!(decided > 0)) return { credits: 0, result: null };
+          const added = await this.credits.addPromotionalCreditsInTransaction(
+            {
+              ...grant,
+              creditsToAdd: decided,
+              description: 'Retry credit back',
+              organizationId,
+              source: RETRY_CREDIT_BACK_SOURCE,
+            },
+            tx,
+          );
+          return { credits: decided, result: added };
+        }, BALANCE_TX_OPTIONS),
+      GRANT_CONFLICT_ATTEMPTS,
+    );
+    if (!result?.wasApplied) return 0;
+    await this.credits.publishCreditAddition(organizationId, credits, result);
+    return credits;
   }
 
   private async hasPriorAttempt(brief: {

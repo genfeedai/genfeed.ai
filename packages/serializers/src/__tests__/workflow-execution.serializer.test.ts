@@ -17,4 +17,19 @@ describe('workflow execution serializer', () => {
       type: 'organization',
     });
   });
+
+  it('sends the workflow so the run page can show its name', () => {
+    const serialized = WorkflowExecutionSerializer.serialize({
+      id: 'run-1',
+      workflow: { description: null, id: 'workflow-1', label: 'Podcast clips' },
+      workflowId: 'workflow-1',
+    });
+
+    expect(serialized.included).toContainEqual(
+      expect.objectContaining({
+        attributes: expect.objectContaining({ label: 'Podcast clips' }),
+        id: 'workflow-1',
+      }),
+    );
+  });
 });

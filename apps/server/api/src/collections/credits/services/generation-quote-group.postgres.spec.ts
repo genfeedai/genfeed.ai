@@ -58,7 +58,7 @@ describe.skipIf(!connectionString)(
       "recoveryNextAttemptAt" timestamp(3), "recoveryAttempts" integer NOT NULL DEFAULT 0
     )`);
       await pool.query(`CREATE TABLE "${schema}"."ingredients" (
-      "id" text PRIMARY KEY, "organizationId" text NOT NULL,
+      "id" text PRIMARY KEY, "organizationId" text NOT NULL, "brandId" text,
       "isDeleted" boolean NOT NULL DEFAULT false, "generationBilling" jsonb,
       "updatedAt" timestamp(3) NOT NULL DEFAULT now()
     )`);
@@ -118,7 +118,7 @@ describe.skipIf(!connectionString)(
         ],
       );
       await pool.query(
-        `INSERT INTO "${schema}"."ingredients" ("id", "organizationId") VALUES ($1, 'org-test')`,
+        `INSERT INTO "${schema}"."ingredients" ("id", "organizationId", "brandId") VALUES ($1, 'org-test', 'brand-media')`,
         [`output-${id}`],
       );
       await pool.query(
@@ -154,7 +154,7 @@ describe.skipIf(!connectionString)(
     }
     async function saved(id: string) {
       const rows = await pool.query(
-        `SELECT r."metadata", i."generationBilling", c."config"
+        `SELECT r."brandId", r."metadata", i."generationBilling", c."config"
       FROM "${schema}"."credit_reservations" r
       JOIN "${schema}"."ingredients" i ON i."id" = $2
       JOIN "${schema}"."content_runs" c ON c."id" = $3 WHERE r."id" = $1`,
@@ -165,6 +165,7 @@ describe.skipIf(!connectionString)(
     it('commits caller intent, ingredient receipt and funded output membership together', async () => {
       await compose('commit', false);
       expect(await saved('commit')).toMatchObject({
+        brandId: 'brand-media',
         metadata: { boundOutputIds: ['output-commit'] },
         generationBilling: {
           kind: 'quote-group',
@@ -179,6 +180,7 @@ describe.skipIf(!connectionString)(
         'synthetic caller transaction failed',
       );
       expect(await saved('rollback')).toMatchObject({
+        brandId: null,
         metadata: { boundOutputIds: [] },
         generationBilling: null,
         config: {},

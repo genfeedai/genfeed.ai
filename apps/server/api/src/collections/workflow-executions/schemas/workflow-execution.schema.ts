@@ -28,6 +28,7 @@ export interface WorkflowExecutionDocument
   nodeResults: WorkflowNodeResult[];
   progress?: number;
   failedNodeId?: string | null;
+  isResumable?: boolean;
   creditsUsed?: number;
   durationMs?: number;
   result?: Record<string, unknown> | null;

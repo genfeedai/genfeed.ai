@@ -115,6 +115,7 @@ function world(
   const hold = {
     actorUserId: 'user-1',
     amount: quote.credits,
+    brandId: 'brand-selected' as string | null,
     expiresAt: new Date('2027-01-01'),
     id: 'hold-1',
     metadata: {
@@ -135,6 +136,7 @@ function world(
     status: CreditReservationStatus.RESERVED,
   };
   const outputs = [0, 1, 2].map((outputIndex) => ({
+    brandId: 'brand-media',
     category: IngredientCategory.VIDEO,
     generationBilling: {
       kind: 'quote-group',
@@ -198,7 +200,7 @@ function world(
         data,
         where,
       }: {
-        data: { metadata: typeof hold.metadata };
+        data: { brandId?: string | null; metadata: typeof hold.metadata };
         where: Row & { metadata?: { equals: unknown } };
       }) => {
         const race = races.holdWrite;
@@ -213,6 +215,7 @@ function world(
           return { count: 0 };
         }
         hold.metadata = data.metadata;
+        if (data.brandId !== undefined) hold.brandId = data.brandId;
         holdWrites.push(data.metadata);
         return { count: 1 };
       },
@@ -408,6 +411,28 @@ describe('GenerationQuoteGroupService', () => {
       expect(
         JSON.stringify(state.hold.metadata.providerCompletions),
       ).not.toContain('result-0');
+    });
+
+    it('never bills the frame fal renders past the funded length', async () => {
+      const state = nativeWorld();
+      await completeNative(state, [5.04, 5.04, 5.04]);
+
+      await state.service.settleGroup('hold-1', 'org-1');
+
+      expect(state.ledger).toEqual([
+        expect.objectContaining({ amount: state.hold.amount, kind: 'settle' }),
+      ]);
+      expect(state.warnings).toEqual([]);
+    });
+
+    it('retains the hold when a render runs past the rounding allowance', async () => {
+      const state = nativeWorld();
+      await completeNative(state, [5.2, 5.2, 5.2]);
+
+      await state.service.settleGroup('hold-1', 'org-1');
+
+      expect(state.ledger).toEqual([]);
+      expect(state.hold.status).toBe(CreditReservationStatus.RESERVED);
     });
 
     it('settles a partial result with the admitted input usage and no per-slot allocation', async () => {
@@ -637,6 +662,20 @@ describe('GenerationQuoteGroupService', () => {
       ]);
     });
 
+    it('names the output on the charge only when it paid for exactly one', async () => {
+      const single = world();
+      single.recordComplete(2);
+      await single.service.settleGroup('hold-1', 'org-1');
+      expect(single.ledger[0]?.metadata).toMatchObject({ assetId: 'image-2' });
+
+      const several = world();
+      several.recordComplete(0);
+      several.recordComplete(1);
+      await several.service.settleGroup('hold-1', 'org-1');
+      expect(several.ledger).toHaveLength(1);
+      expect(several.ledger[0]?.metadata).not.toHaveProperty('assetId');
+    });
+
     it('settles against the frozen quote, never a later model row', async () => {
       const state = world();
       const frozen = structuredClone(state.hold.metadata.modelQuote);
@@ -802,6 +841,27 @@ describe('GenerationQuoteGroupService', () => {
       });
       expect(state.hold.metadata.boundOutputIds).toEqual(['image-0']);
       expect(state.ledger).toEqual([]);
+    });
+
+    it('files the hold under the brand that owns the output, not the selected one', async () => {
+      const state = world();
+      state.openGroup();
+
+      await state.service.bindOutput(request(), 'image-0');
+
+      expect(state.hold.brandId).toBe('brand-media');
+    });
+
+    it('keeps a strategy hold with the brand whose budget admitted it', async () => {
+      const state = world();
+      state.openGroup();
+      Object.assign(state.hold.metadata, {
+        strategyBudgetAttribution: { brandId: 'brand-selected' },
+      });
+
+      await state.service.bindOutput(request(), 'image-0');
+
+      expect(state.hold.brandId).toBe('brand-selected');
     });
 
     it("enlists in the caller's transaction without opening another", async () => {

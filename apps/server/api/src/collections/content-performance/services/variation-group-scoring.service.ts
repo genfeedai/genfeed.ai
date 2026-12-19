@@ -3,10 +3,10 @@ import {
   rankByScoreDesc,
 } from '@api/collections/content-performance/utils/variant-performance-scoring.util';
 import type { PostDocument } from '@api/collections/posts/post.schema';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { TargetExecutionState } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -117,7 +117,7 @@ export class VariationGroupScoringService {
         ...(params.brandId ? { brandId: params.brandId } : {}),
         groupId: { not: null },
         ...(cutoff ? { publishedAt: { gte: cutoff } } : {}),
-        targetExecutionState: TargetExecutionState.PUBLISHED,
+        ...PUBLISHED_AND_LIVE_WHERE,
       }),
     );
   }

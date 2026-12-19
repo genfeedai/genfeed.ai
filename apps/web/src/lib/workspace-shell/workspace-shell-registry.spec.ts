@@ -94,34 +94,17 @@ describe('workspace shell trusted registry', () => {
     ['/acme/moonrise/library/voices', 'Library', 'Assets'],
     ['/acme/moonrise/playground', 'Playground', 'Canvas'],
     ['/acme/moonrise/motion', 'Motion', 'Projects'],
-    ['/acme/moonrise/motion/project-1', 'Motion', 'Project'],
     ['/acme/moonrise/turbo', 'Turbo', 'Projects'],
     ['/acme/moonrise/clipper', 'Clipper', 'Projects'],
-    ['/acme/moonrise/clipper/project-1', 'Clipper', 'Project'],
     ['/acme/moonrise/storyboard', 'Storyboard', 'Runs'],
-    ['/acme/moonrise/storyboard/run-1', 'Storyboard', 'Run'],
     ['/acme/moonrise/editor', 'Editor', 'Projects'],
     ['/acme/moonrise/editor/project-1', 'Editor', 'Project'],
     ['/acme/~/editor', 'Editor', 'Projects'],
     ['/acme/~/apps', 'Apps', 'Apps'],
     ['/acme/moonrise/discovery/trends', 'Discovery', 'Trends'],
-    ['/acme/moonrise/discovery/trends/trend-1', 'Discovery', 'Trend Detail'],
     ['/acme/moonrise/automation/workflows', 'Automation', 'Workflows'],
-    ['/acme/moonrise/automation/workflows/new', 'Automation', 'New Workflow'],
-    [
-      '/acme/moonrise/automation/workflows/workflow-1',
-      'Automation',
-      'Workflow',
-    ],
     ['/acme/moonrise/automation', 'Automation', 'Overview'],
     ['/acme/moonrise/automation/content-runs', 'Automation', 'Content Runs'],
-    [
-      '/acme/moonrise/automation/content-runs/run-1',
-      'Automation',
-      'Content Run',
-    ],
-    ['/acme/moonrise/automation/campaigns/campaign-1', 'Automation', 'Program'],
-    ['/acme/moonrise/automation/library/images', 'Automation', 'Images'],
     ['/acme/moonrise/automation/agents', 'Automation', 'Agents'],
     // /publishing/posts/:id has its own case below: it carries parent and root
     // hrefs that this flat {leafLabel, rootLabel} shape cannot express.
@@ -190,6 +173,19 @@ describe('workspace shell trusted registry', () => {
     });
   });
 
+  it.each([
+    ['/acme/moonrise/automation/workflows/new', 'New Workflow'],
+    ['/acme/moonrise/automation/workflows/workflow-1', 'Workflow'],
+  ])('links the editor at %s back to Workflows', (pathname, leafLabel) => {
+    expect(resolveWorkspaceShellRoute(pathname)?.breadcrumb).toEqual({
+      leafLabel,
+      parentHref: '/automation/workflows',
+      parentLabel: 'Workflows',
+      rootHref: '/automation/overview',
+      rootLabel: 'Automation',
+    });
+  });
+
   it('links a run back to Runs and Automation', () => {
     expect(
       resolveWorkspaceShellRoute('/acme/moonrise/automation/runs/run-1')
@@ -198,6 +194,96 @@ describe('workspace shell trusted registry', () => {
       leafLabel: 'Run',
       parentHref: '/automation/runs',
       parentLabel: 'Runs',
+      rootHref: '/automation/overview',
+      rootLabel: 'Automation',
+    });
+  });
+
+  it.each([
+    [
+      '/acme/moonrise/automation/campaigns/cmp-1',
+      'Program',
+      'Programs',
+      '/automation/campaigns',
+    ],
+    [
+      '/acme/moonrise/automation/content-runs/run-1',
+      'Content Run',
+      'Content Runs',
+      '/automation/content-runs',
+    ],
+    [
+      '/acme/moonrise/messages/outreach/seq-1',
+      'Outreach sequence',
+      'Outreach sequences',
+      '/messages/outreach',
+    ],
+    [
+      '/acme/moonrise/discovery/trends/trend-1',
+      'Trend Detail',
+      'Trends',
+      '/discovery/trends',
+    ],
+    ['/acme/moonrise/storyboard/run-1', 'Run', 'Runs', '/storyboard'],
+    [
+      '/acme/moonrise/analytics/accounts/acc-1',
+      'Account',
+      'Accounts',
+      '/analytics/accounts',
+    ],
+    [
+      '/acme/~/analytics/accounts/acc-1',
+      'Account',
+      'Accounts',
+      '/analytics/accounts',
+    ],
+    ['/acme/moonrise/turbo/project-1', 'Project', 'Projects', '/turbo'],
+    ['/acme/moonrise/clipper/project-1', 'Project', 'Projects', '/clipper'],
+    ['/acme/moonrise/motion/project-1', 'Project', 'Projects', '/motion'],
+    [
+      '/acme/moonrise/analytics/brands/brand-1',
+      'Brand Details',
+      'Brands',
+      '/analytics/brands',
+    ],
+    [
+      '/acme/moonrise/analytics/brands/brand-1/platforms/youtube',
+      'Youtube',
+      'Brand Details',
+      '/analytics/brands/brand-1',
+    ],
+    [
+      '/admin/customers/brands/brand-1',
+      'Brand Details',
+      'Brands',
+      '/admin/customers/brands',
+    ],
+    [
+      '/admin/customers/brands/brand-1/platforms/youtube',
+      'Youtube',
+      'Brand Details',
+      '/admin/customers/brands/brand-1',
+    ],
+    [
+      '/admin/automation/models/model-1',
+      'Model Details',
+      'Models',
+      '/admin/automation/models',
+    ],
+  ])('links %s (%s) back to %s', (path, leafLabel, parentLabel, parentHref) => {
+    expect(resolveWorkspaceShellRoute(path)?.breadcrumb).toMatchObject({
+      leafLabel,
+      parentHref,
+      parentLabel,
+    });
+  });
+
+  it('links an automation library type back to the overview', () => {
+    expect(
+      resolveWorkspaceShellRoute('/acme/moonrise/automation/library/images')
+        ?.breadcrumb,
+    ).toEqual({
+      leafLabel: 'Images',
       rootHref: '/automation/overview',
       rootLabel: 'Automation',
     });

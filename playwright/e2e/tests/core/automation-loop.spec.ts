@@ -105,9 +105,11 @@ test.describe('Core Automation Loop', () => {
     ).toBeVisible();
     // A template that is also in the system catalog is one installable row
     // (#7065), so "Use template" is a button that installs and opens it.
-    await automationPage
+    // Like every media tile, it shows its actions while hovered.
+    const tile = automationPage.getByTestId('workflow-template-card').first();
+    await tile.hover();
+    await tile
       .getByRole('button', { name: 'Use template', exact: true })
-      .first()
       .click();
 
     await expect(automationPage).toHaveURL(

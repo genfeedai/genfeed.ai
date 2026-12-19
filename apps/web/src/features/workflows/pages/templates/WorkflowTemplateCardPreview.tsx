@@ -1,6 +1,8 @@
 'use client';
 
 import { MediaType } from '@genfeedai/contracts';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { getMediaMasonrySpan } from '@genfeedai/hooks/ui/use-masonry-grid/masonry-windowing.util';
 import { canOptimizeImageSource } from '@genfeedai/utils/media/image-optimization.util';
 import { useIntersectionObserver } from '@hooks/ui/use-intersection-observer/use-intersection-observer';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
@@ -18,6 +20,9 @@ import { templateIllustration } from './workflow-template-preview';
 
 const EXAMPLE_IMAGE_SIZES = '(min-width: 768px) 26rem, 85vw';
 
+/** Held until the media reports its own size. */
+const UNKNOWN_ASPECT = '4 / 5';
+
 /** Share of the card that must be on screen before the video plays. */
 const VIDEO_PLAY_THRESHOLD = 0.5;
 
@@ -28,7 +33,9 @@ const VIDEO_PLAY_THRESHOLD = 0.5;
 function WorkflowTemplateExampleVideo({
   exampleOutput,
   label,
+  onAspect,
   onError,
+  shouldLoadMetadata,
 }: WorkflowTemplateExampleVideoProps) {
   const isReducedMotion = usePrefersReducedMotion();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -66,35 +73,46 @@ function WorkflowTemplateExampleVideo({
           loop: true,
           muted: true,
           playsInline: true,
-          // With a poster nothing downloads until the video is allowed to play.
-          preload: exampleOutput.posterUrl ? 'none' : 'metadata',
+          // A card cover with a poster downloads nothing until it may play.
+          preload:
+            exampleOutput.posterUrl && !shouldLoadMetadata
+              ? 'none'
+              : 'metadata',
         }}
-        mediaProps={{ onError }}
+        mediaProps={{
+          onError,
+          onLoadedMetadata: (event) =>
+            onAspect(
+              event.currentTarget.videoWidth,
+              event.currentTarget.videoHeight,
+            ),
+        }}
       />
     </div>
   );
 }
 
 /**
- * Template card preview: the template's example output when it has one,
- * otherwise its workflow graph. Media that fails to load falls back to the
- * graph as well.
+ * Template card preview: the template's verified example output when it has
+ * one, then its own picture, then its workflow graph. Media that fails to load
+ * falls back to the graph as well.
  */
 export default function WorkflowTemplateCardPreview({
   edges,
   exampleOutput: verifiedOutput,
   previewId,
   inDetails,
+  isNaturalAspect = false,
   name,
   nodes,
 }: WorkflowTemplateCardPreviewProps) {
   const translate = useTranslations('pages.workflows.templates');
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [naturalAspect, setNaturalAspect] = useState<string | null>(null);
 
   const illustration = verifiedOutput
     ? undefined
     : templateIllustration(previewId);
-  const tile = illustration?.tile;
   const exampleOutput = verifiedOutput ?? illustration;
   if (!exampleOutput || exampleOutput.url === failedUrl) {
     return <WorkflowCardPreview name={name} nodes={nodes} edges={edges} />;
@@ -110,45 +128,45 @@ export default function WorkflowTemplateCardPreview({
       );
   const markFailed = () => setFailedUrl(exampleOutput.url);
 
+  const isVideo = exampleOutput.mediaType === MediaType.VIDEO;
+  const readAspect = (width: number, height: number) => {
+    if (width > 0 && height > 0) {
+      setNaturalAspect(`${width} / ${height}`);
+    }
+  };
+  const outputAspect =
+    illustration?.aspectRatio ?? naturalAspect ?? UNKNOWN_ASPECT;
+
   return (
     <div
-      className="relative aspect-video overflow-hidden rounded-xl bg-muted"
+      className={cn(
+        'relative overflow-hidden bg-muted',
+        // A masonry tile clips the picture to its own corners.
+        (inDetails || !isNaturalAspect) && 'rounded-xl',
+        !isNaturalAspect && 'aspect-video',
+      )}
+      data-masonry-span={
+        isNaturalAspect
+          ? getMediaMasonrySpan(isVideo, naturalAspect)
+          : undefined
+      }
+      style={isNaturalAspect ? { aspectRatio: outputAspect } : undefined}
       data-testid={
         verifiedOutput
           ? 'workflow-template-example-output'
           : 'workflow-template-illustration'
       }
     >
-      {exampleOutput.mediaType === MediaType.VIDEO ? (
+      {isVideo ? (
         <WorkflowTemplateExampleVideo
           // A new video remounts, so playback restarts on the new source.
           key={exampleOutput.url}
           exampleOutput={exampleOutput}
           label={label}
+          onAspect={readAspect}
           onError={markFailed}
+          shouldLoadMetadata={isNaturalAspect}
         />
-      ) : tile ? (
-        <div
-          data-rows={tile.rows}
-          className="absolute top-1/2 aspect-square w-full -translate-y-[36%] data-[rows=8]:-translate-y-1/2 overflow-hidden motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
-        >
-          <Image
-            unoptimized
-            src={tile.atlasUrl}
-            alt={label}
-            loading="lazy"
-            width={tile.columns * 256}
-            height={tile.rows * 256}
-            className="absolute max-w-none"
-            style={{
-              height: `${tile.rows * 100}%`,
-              left: `${-tile.column * 100}%`,
-              top: `${-tile.row * 100}%`,
-              width: `${tile.columns * 100}%`,
-            }}
-            onError={markFailed}
-          />
-        </div>
       ) : (
         <Image
           unoptimized={
@@ -161,6 +179,12 @@ export default function WorkflowTemplateCardPreview({
           loading="lazy"
           sizes={EXAMPLE_IMAGE_SIZES}
           onError={markFailed}
+          onLoad={(event) =>
+            readAspect(
+              event.currentTarget.naturalWidth,
+              event.currentTarget.naturalHeight,
+            )
+          }
         />
       )}
       {!verifiedOutput && inDetails ? (

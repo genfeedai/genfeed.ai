@@ -6,7 +6,6 @@
 export const POST_EXECUTION_STATE_WRITE_BASELINE: Readonly<
   Record<string, number>
 > = {
-  'apps/server/api/src/collections/content-performance/services/variation-group-scoring.service.ts': 1,
   'apps/server/api/src/collections/posts/controllers/operations/posts-generation.controller.ts': 1,
   'apps/server/api/src/collections/posts/services/post-account-generation-runner.service.ts': 2,
   'apps/server/api/src/collections/posts/services/post-account-generation.service.ts': 5,
@@ -15,7 +14,6 @@ export const POST_EXECUTION_STATE_WRITE_BASELINE: Readonly<
   'apps/server/api/src/collections/posts/services/post-publication-insights.read.ts': 1,
   'apps/server/api/src/collections/posts/services/post-thread-generation.service.ts': 1,
   'apps/server/api/src/collections/posts/services/post-youtube-upload.util.ts': 2,
-  'apps/server/api/src/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service.ts': 1,
   'apps/server/api/src/services/integrations/facebook/services/facebook-live-post.service.ts': 1,
   'apps/server/api/src/services/integrations/publishers/base-publisher.service.ts': 4,
   'apps/server/api/src/services/integrations/publishers/bluesky-publisher.service.ts': 2,

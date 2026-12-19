@@ -10,7 +10,7 @@ export interface PostDetailPublishedProps {
   post: ReactNode;
   /** The post's comments, nested under it. */
   comments?: ReactNode;
-  isTikTokInboxDelivered?: boolean;
+  isProviderDraftDelivered?: boolean;
 }
 
 /**
@@ -23,18 +23,18 @@ export default function PostDetailPublished({
   postId,
   post,
   comments,
-  isTikTokInboxDelivered = false,
+  isProviderDraftDelivered = false,
 }: PostDetailPublishedProps) {
   const translate = useTranslations('pages.posts.detail');
 
   return (
     <div className="space-y-6" data-testid="post-detail-published">
-      {!isTikTokInboxDelivered ? (
+      {!isProviderDraftDelivered ? (
         <PublishedPostPerformance postId={postId} />
       ) : null}
       <section
         aria-label={translate(
-          isTikTokInboxDelivered ? 'tiktokInboxDraftThread' : 'publishedThread',
+          isProviderDraftDelivered ? 'deliveredDraftThread' : 'publishedThread',
         )}
         className="space-y-3"
       >

@@ -8,6 +8,7 @@
  */
 
 import { CredentialPlatform, TargetExecutionState } from '../..';
+import { isProviderDraftDelivered } from './scheduler.contract';
 import { buildXQuoteIntentUrl } from './x-quote-post.contract';
 
 export enum PostFollowUpAction {
@@ -344,7 +345,7 @@ export const POST_FOLLOW_UP_OPEN_STATUSES: readonly PostFollowUpStatus[] = [
 export type PostFollowUpSourceState =
   /** Live with a provider id: the follow-up can act on it. */
   | { kind: 'live'; publishedAt: Date | null }
-  /** Not published yet: the follow-up waits. */
+  /** Not published yet, or held by the provider as a draft: the follow-up waits. */
   | { kind: 'pending' }
   /** Never going to publish, or published without an id: the follow-up is held. */
   | { kind: 'dead'; reason: string };
@@ -352,21 +353,34 @@ export type PostFollowUpSourceState =
 /**
  * Where the source stands for a follow-up. A follow-up acts only on a source
  * that is published and has the provider's id, so a source that failed, was
- * cancelled, was deleted or never obtained an id holds it.
+ * cancelled, was deleted or never obtained an id holds it. A draft the provider
+ * holds is not out yet, so the follow-up waits for it.
  */
 export function evaluatePostFollowUpSource(source: {
   executionState: TargetExecutionState | string | null | undefined;
   externalId: string | null | undefined;
   isDeleted: boolean;
+  publicationDate: Date | null | undefined;
   publishedAt: Date | null | undefined;
 }): PostFollowUpSourceState {
   if (source.isDeleted) {
     return { kind: 'dead', reason: 'The source post was deleted.' };
   }
+  if (
+    isProviderDraftDelivered({
+      ...source,
+      targetExecutionState: source.executionState,
+    })
+  ) {
+    return { kind: 'pending' };
+  }
   switch (source.executionState) {
     case TargetExecutionState.PUBLISHED:
       return source.externalId
-        ? { kind: 'live', publishedAt: source.publishedAt ?? null }
+        ? {
+            kind: 'live',
+            publishedAt: source.publishedAt ?? source.publicationDate ?? null,
+          }
         : {
             kind: 'dead',
             reason:

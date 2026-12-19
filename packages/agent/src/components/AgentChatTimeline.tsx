@@ -3,6 +3,7 @@ import {
   UiActionRenderer,
 } from '@genfeedai/agent/components/AgentChatMessage';
 import { useAgentGenerationReviewDock } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
+import { useAgentMessageAuthors } from '@genfeedai/agent/components/AgentMessageAuthorContext';
 import {
   AgentPlanCard,
   type AgentPlanDecision,
@@ -28,6 +29,7 @@ import {
   groupTimelineTurns,
   splitCompletedTimelineTurn,
 } from '@genfeedai/agent/utils/group-timeline-turns.util';
+import { resolveMessageAuthors } from '@genfeedai/agent/utils/resolve-message-authors.util';
 import { resolvePlanAnchors } from '@genfeedai/agent/utils/resolve-plan-anchors.util';
 import {
   Collapsible,
@@ -161,6 +163,11 @@ export function AgentChatTimeline({
     () => resolvePlanAnchors(timeline, latestProposedPlan),
     [latestProposedPlan, timeline],
   );
+  const messageAuthors = useAgentMessageAuthors();
+  const authorByMessageId = useMemo(
+    () => resolveMessageAuthors(timeline, messageAuthors),
+    [messageAuthors, timeline],
+  );
   const { dockElement } = useAgentGenerationReviewDock();
   const renderPlanCard = (plan: AgentProposedPlan): ReactElement => {
     const isCurrentPlan = plan.id === latestProposedPlan?.id;
@@ -202,6 +209,7 @@ export function AgentChatTimeline({
         return (
           <Fragment key={entry.id}>
             <AgentChatMessage
+              author={authorByMessageId.get(entry.message.id)}
               messageIndex={index}
               message={entry.message}
               messageAnchorId={`agent-message-${entry.message.id}`}

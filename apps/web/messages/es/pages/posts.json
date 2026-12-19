@@ -62,6 +62,7 @@
       "scheduling": "Programando…",
       "threadLengthOption": "{count} tuits",
       "threadLengthPrompt": "Elige la longitud del hilo",
+      "openDraft": "Abrir borrador",
       "viewLivePost": "Ver la publicación en vivo",
       "postDetail": "Detalle de la publicación"
     },
@@ -92,7 +93,7 @@
     "composerLabel": "Editor de publicaciones",
     "performance": "Rendimiento",
     "publishedThread": "Hilo publicado",
-    "tiktokInboxDraftThread": "Borrador en la bandeja de TikTok",
+    "deliveredDraftThread": "Borrador entregado",
     "contentLabel": "Contenido",
     "choosePlatform": "Elige una plataforma para previsualizar esta publicación.",
     "threadFooter": {

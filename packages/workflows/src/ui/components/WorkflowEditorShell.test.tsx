@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { WorkflowEditorShell } from './WorkflowEditorShell';
 
 vi.mock('../canvas/WorkflowCanvas', () => ({
-  WorkflowCanvas: () => <div>Shared Workflow Canvas</div>,
+  WorkflowCanvas: ({ hasCanvasTools }: { hasCanvasTools?: boolean }) => (
+    <div data-leaves-room-for-tools={Boolean(hasCanvasTools)}>
+      Shared Workflow Canvas
+    </div>
+  ),
 }));
 
 vi.mock('../toolbar/BottomBar', () => ({
@@ -14,21 +18,24 @@ vi.mock('./SmallGraphViewportGuard', () => ({
   SmallGraphViewportGuard: () => <div>Shared Viewport Guard</div>,
 }));
 
+// Its copy comes from the host app's messages; it has its own test.
+vi.mock('./WorkflowValidationAlert', () => ({
+  WorkflowValidationAlert: () => null,
+}));
+
 describe('WorkflowEditorShell', () => {
   it('renders the shared editor layout around injected app content', () => {
     render(
       <WorkflowEditorShell
+        canvasTools={<div>Canvas Tools</div>}
         modalContent={<div>Modal Host</div>}
-        rightPanel={<div>Right Panel</div>}
-        toolbar={<div>Toolbar Slot</div>}
       />,
     );
 
-    expect(screen.getByText('Toolbar Slot')).toBeTruthy();
+    expect(screen.getByText('Canvas Tools')).toBeTruthy();
     expect(screen.getByText('Shared Workflow Canvas')).toBeTruthy();
     expect(screen.getByText('Shared Bottom Bar')).toBeTruthy();
     expect(screen.getByText('Shared Viewport Guard')).toBeTruthy();
-    expect(screen.getByText('Right Panel')).toBeTruthy();
     expect(screen.getByText('Modal Host')).toBeTruthy();
   });
 
@@ -43,10 +50,17 @@ describe('WorkflowEditorShell', () => {
     expect(screen.getByText('Shared Workflow Canvas')).toBeTruthy();
   });
 
-  it('renders the canvas without a stacked toolbar slot', () => {
-    render(<WorkflowEditorShell />);
+  it('tells the canvas to leave room only when tools float over it', () => {
+    const { rerender } = render(
+      <WorkflowEditorShell canvasTools={<div>Canvas Tools</div>} />,
+    );
+    const leavesRoom = () =>
+      screen.getByText('Shared Workflow Canvas').dataset.leavesRoomForTools;
 
-    expect(screen.queryByText('Toolbar Slot')).toBeNull();
-    expect(screen.getByText('Shared Workflow Canvas')).toBeTruthy();
+    expect(leavesRoom()).toBe('true');
+
+    rerender(<WorkflowEditorShell />);
+
+    expect(leavesRoom()).toBe('false');
   });
 });

@@ -59,7 +59,7 @@ function asMock(fn: unknown) {
 describe('CampaignLifecycleService', () => {
   const prisma = asPrismaService({
     campaign: { findFirst: vi.fn(), update: vi.fn() },
-    post: { findMany: vi.fn() },
+    post: { findFirst: vi.fn(), findMany: vi.fn() },
   });
   const postLifecycleService = {
     transition: vi.fn(),
@@ -68,7 +68,7 @@ describe('CampaignLifecycleService', () => {
     createForCurrentPost: vi.fn(),
   };
   const scheduledPostWorkflowQueue = { enqueue: vi.fn() };
-  const logger = { log: vi.fn(), warn: vi.fn() };
+  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
   let service: CampaignLifecycleService;
 
   beforeEach(() => {
@@ -138,17 +138,23 @@ describe('CampaignLifecycleService', () => {
     );
   });
 
-  it('repairs an approval failure when Start is retried after scheduling persisted', async () => {
+  it('repairs an approval failure when Start is retried on the paused post', async () => {
     const scheduled = postRow({
       targetExecutionState: TargetExecutionState.SCHEDULED,
     });
+    const paused = postRow({
+      targetExecutionState: TargetExecutionState.PAUSED,
+    });
     asMock(prisma.post.findMany)
       .mockResolvedValueOnce([postRow()])
-      .mockResolvedValueOnce([scheduled]);
-    postLifecycleService.transition.mockResolvedValue({
-      kind: 'transitioned',
-      target: scheduled,
-    });
+      .mockResolvedValueOnce([paused]);
+    asMock(prisma.post.findFirst).mockResolvedValue(paused);
+    postLifecycleService.transition.mockImplementation(
+      async ({ nextState }: { nextState: TargetExecutionState }) => ({
+        kind: 'transitioned',
+        target: nextState === TargetExecutionState.PAUSED ? paused : scheduled,
+      }),
+    );
     publishApprovalsService.createForCurrentPost.mockRejectedValueOnce(
       new Error('version pin unavailable'),
     );
@@ -156,6 +162,7 @@ describe('CampaignLifecycleService', () => {
     const failed = await service.start(ORG_ID, USER_ID, CAMPAIGN_ID);
     expect(failed.items[0]).toEqual(
       expect.objectContaining({
+        executionState: TargetExecutionState.PAUSED,
         retryable: true,
         status: ContentCampaignItemOutcomeStatus.FAILED,
       }),

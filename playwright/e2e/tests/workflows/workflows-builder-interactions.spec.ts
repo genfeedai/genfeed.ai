@@ -149,23 +149,19 @@ test.describe('Workflows builder & canvas interactions', () => {
     );
     await expect(tiles.nth(2)).toBeVisible();
     const featured = tiles.first();
-    await expect(featured.locator('video')).toHaveAttribute(
-      'src',
-      'https://cdn.genfeed.ai/assets/workflow-previews/fashion-camera-loop.mp4',
-    );
-    await expect
-      .poll(() =>
-        featured.locator('video').evaluate((video) => video.readyState),
-      )
-      .toBeGreaterThan(1);
+    await expect(
+      featured.getByRole('img', { name: 'Preview of Fashion Camera Loop' }),
+    ).toHaveAttribute('src', /workflow-previews.+fashion-camera-loop\.webp/);
     await page.setViewportSize({ width: 1440, height: 940 });
-    const sameRow = () =>
+    // Pictures differ in shape, so tiles need not share a row: count columns.
+    const columnCount = () =>
       tiles.evaluateAll(
         (nodes) =>
-          nodes[0].getBoundingClientRect().top ===
-          nodes[2].getBoundingClientRect().top,
+          new Set(
+            nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
+          ).size,
       );
-    await expect.poll(sameRow).toBe(true);
+    await expect.poll(columnCount).toBeGreaterThan(1);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect
       .poll(() =>
@@ -180,16 +176,14 @@ test.describe('Workflows builder & canvas interactions', () => {
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(390);
     await page.setViewportSize({ width: 1440, height: 940 });
+    // Like every media tile, it shows its actions while hovered.
+    await featured.hover();
     await preview.click();
     const details = page.getByTestId('workflow-template-details-panel');
-    await expect(details.locator('video')).toBeVisible();
+    await expect(
+      details.getByRole('img', { name: 'Preview of Fashion Camera Loop' }),
+    ).toHaveAttribute('src', /workflow-previews.+fashion-camera-loop\.webp/);
     await expect(details.getByText('Illustrative example')).toBeVisible();
-    await details.locator('video').scrollIntoViewIfNeeded();
-    await expect
-      .poll(() =>
-        details.locator('video').evaluate((video) => video.currentTime),
-      )
-      .toBeGreaterThan(0);
     await expect(
       page.getByText('Open workflow editor', { exact: true }),
     ).toHaveCount(0);
@@ -228,10 +222,11 @@ test.describe('Workflows builder & canvas interactions', () => {
     await expect(
       tiles.first().getByRole('link').getByRole('img'),
     ).toBeVisible();
-    await expect(tiles.nth(2).getByRole('img')).toHaveAttribute(
-      'src',
-      /editorial.webp/,
-    );
+    for (const [id, name] of examples) {
+      await expect(
+        tiles.filter({ hasText: name }).getByRole('img').first(),
+      ).toHaveAttribute('src', new RegExp(`${id}\\.webp`));
+    }
     await page.setViewportSize({ width: 390, height: 844 });
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
@@ -373,7 +368,7 @@ test.describe('Workflows builder & canvas interactions', () => {
     await expect(authenticatedPage.locator('.react-flow').first()).toBeVisible({
       timeout: 20_000,
     });
-    // The fixed palette column is gone; steps are added from the toolbar.
+    // The fixed palette column is gone; steps are added from the canvas.
     await expect(
       authenticatedPage.getByPlaceholder('Search nodes'),
     ).toHaveCount(0);
@@ -392,63 +387,91 @@ test.describe('Workflows builder & canvas interactions', () => {
     await expectNoErrorOverlay(authenticatedPage);
   });
 
-  test('new workflow builder sits in the agent rail beside the canvas', async ({
+  for (const editor of [
+    { name: 'new', path: APP_ROUTES.AUTOMATION.WORKFLOWS_NEW },
+    { name: 'saved', path: `/automation/workflows/${testWorkflows[0].id}` },
+  ]) {
+    test(`${editor.name} workflow keeps the agent in the right panel`, async ({
+      authenticatedPage,
+    }) => {
+      await authenticatedPage.goto(brandPath(editor.path), {
+        waitUntil: 'domcontentloaded',
+      });
+
+      const canvas = authenticatedPage.locator('.react-flow').first();
+      await expect(canvas).toBeVisible({ timeout: 20_000 });
+      await expect(
+        authenticatedPage.getByTestId('agent-output-agent-pane'),
+      ).toHaveCount(0);
+
+      const panel = authenticatedPage.getByTestId('agent-dock');
+      const toggle = authenticatedPage.getByTestId('topbar-agent-dock-toggle');
+      await expect(toggle).toBeVisible();
+      if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+        await toggle.click();
+      }
+      await expect(panel).toBeInViewport();
+      const [canvasBox, panelBox] = await Promise.all([
+        canvas.boundingBox(),
+        panel.boundingBox(),
+      ]);
+      expect(panelBox?.x ?? 0).toBeGreaterThanOrEqual(
+        (canvasBox?.x ?? 0) + (canvasBox?.width ?? 0) - 1,
+      );
+      expect(panelBox?.width ?? 0).toBeLessThan(canvasBox?.width ?? 0);
+
+      await toggle.click();
+      await expect(panel).not.toBeInViewport();
+      await expectNoErrorOverlay(authenticatedPage);
+    });
+  }
+
+  test('saved workflow has one header row that shows its name once', async ({
     authenticatedPage,
   }) => {
+    const workflow = testWorkflows[0];
     await authenticatedPage.goto(
-      brandPath(APP_ROUTES.AUTOMATION.WORKFLOWS_NEW),
-      {
-        waitUntil: 'domcontentloaded',
-      },
+      brandPath(`/automation/workflows/${workflow.id}`),
+      { waitUntil: 'domcontentloaded' },
     );
 
-    const agent = authenticatedPage.getByTestId('agent-output-agent-pane');
-    const output = authenticatedPage.getByTestId('agent-output-output-pane');
-    await expect(agent).toBeVisible({ timeout: 20_000 });
-    await expect(output.locator('.react-flow').first()).toBeVisible({
-      timeout: 20_000,
+    const title = authenticatedPage.getByRole('heading', {
+      name: workflow.name,
     });
+    await expect(title).toBeVisible({ timeout: 20_000 });
+    // The closed context panel keeps its own summary mounted; it isn't the page.
+    const nameCount = await authenticatedPage
+      .locator('main *:not([data-testid="context-sidebar"] *)')
+      .evaluateAll(
+        (elements, name) =>
+          elements.filter((element) =>
+            element instanceof HTMLInputElement
+              ? element.value === name
+              : [...element.childNodes].some(
+                  (node) =>
+                    node.nodeType === Node.TEXT_NODE &&
+                    node.textContent?.trim() === name,
+                ),
+          ).length,
+        workflow.name,
+      );
+    expect(nameCount).toBe(1);
 
-    // Agent on the left, canvas on the right, and one agent only: the
-    // product dock is off on the editor routes.
-    const [agentBox, outputBox] = await Promise.all([
-      agent.boundingBox(),
-      output.boundingBox(),
-    ]);
-    expect(agentBox?.x ?? 0).toBeLessThan(outputBox?.x ?? 0);
-    await expect(authenticatedPage.getByTestId('agent-dock')).toHaveCount(0);
-    await expect(
-      authenticatedPage.getByTestId('topbar-agent-dock-toggle'),
-    ).toHaveCount(0);
-    await expectNoErrorOverlay(authenticatedPage);
+    const titleBox = await title.boundingBox();
+    const titleMiddle = (titleBox?.y ?? 0) + (titleBox?.height ?? 0) / 2;
+    for (const name of ['Workflow actions', 'Schedule', 'Publish', 'Run']) {
+      const box = await authenticatedPage
+        .getByRole('button', { exact: true, name })
+        .first()
+        .boundingBox();
+      expect(box?.y ?? 0, name).toBeLessThan(titleMiddle);
+      expect((box?.y ?? 0) + (box?.height ?? 0), name).toBeGreaterThan(
+        titleMiddle,
+      );
+    }
   });
 
-  test('canvas can go full size and bring the agent back', async ({
-    authenticatedPage,
-  }) => {
-    await authenticatedPage.goto(
-      brandPath(APP_ROUTES.AUTOMATION.WORKFLOWS_NEW),
-      {
-        waitUntil: 'domcontentloaded',
-      },
-    );
-
-    const agent = authenticatedPage.getByTestId('agent-output-agent-pane');
-    const output = authenticatedPage.getByTestId('agent-output-output-pane');
-    await expect(output.locator('.react-flow').first()).toBeVisible({
-      timeout: 20_000,
-    });
-
-    await authenticatedPage.getByTestId('agent-output-expand-output').click();
-    await expect(agent).toBeHidden();
-    await expect(output.locator('.react-flow').first()).toBeVisible();
-
-    await authenticatedPage.getByTestId('agent-output-expand-output').click();
-    await expect(agent).toBeVisible();
-    await expectNoErrorOverlay(authenticatedPage);
-  });
-
-  test('builder toolbar exposes Run and draft lifecycle actions', async ({
+  test('builder header exposes Run and draft lifecycle actions', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(
@@ -598,34 +621,29 @@ test.describe('Workflows builder & canvas interactions', () => {
     await expectNoErrorOverlay(authenticatedPage);
   });
 
-  test('renaming the workflow via the toolbar title is exercised', async ({
+  test('renames the workflow from its actions menu', async ({
     authenticatedPage,
   }) => {
     const workflow = testWorkflows[0];
-
     await authenticatedPage.goto(
       brandPath(`/automation/workflows/${workflow.id}`),
-      {
-        waitUntil: 'domcontentloaded',
-      },
+      { waitUntil: 'domcontentloaded' },
     );
+    await expect(
+      authenticatedPage.getByRole('heading', { name: workflow.name }),
+    ).toBeVisible({ timeout: 20_000 });
 
-    const titleButton = authenticatedPage
-      .getByRole('button', { name: workflow.name })
-      .first();
-    const hasTitle = await titleButton.isVisible().catch(() => false);
-    if (hasTitle) {
-      await titleButton.click().catch(() => {});
-      // If an inline editor appears, type into it then commit with Escape.
-      const renameInput = authenticatedPage.locator('input').first();
-      const hasInput = await renameInput.isVisible().catch(() => false);
-      if (hasInput) {
-        await renameInput.fill('Renamed Pipeline').catch(() => {});
-        await authenticatedPage.keyboard.press('Escape').catch(() => {});
-      }
-    }
+    await authenticatedPage
+      .getByRole('button', { name: 'Workflow actions' })
+      .click();
+    await authenticatedPage.getByRole('menuitem', { name: 'Rename' }).click();
+    const dialog = authenticatedPage.getByRole('dialog');
+    await dialog.getByRole('textbox').fill('Renamed Pipeline');
+    await dialog.getByRole('button', { name: 'Save' }).click();
 
-    await expect(authenticatedPage.locator('body')).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('heading', { name: 'Renamed Pipeline' }),
+    ).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);
   });
 

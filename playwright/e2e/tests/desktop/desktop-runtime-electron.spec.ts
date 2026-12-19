@@ -81,6 +81,14 @@ for (const outcome of ['cancel', 'relaunch'] as const) {
             },
           }),
         );
+      else if (pathname.endsWith('/auth/get-session'))
+        response.end(
+          JSON.stringify({
+            session: {
+              expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+            },
+          }),
+        );
       else if (pathname.endsWith('/health'))
         response.end(JSON.stringify({ status: 'ok' }));
       else {
@@ -302,10 +310,13 @@ for (const outcome of ['cancel', 'relaunch'] as const) {
       const receipt = await audit(electron);
       expect(receipt.dialogCalls).toBe(1);
       expect(receipt.relaunchCalls).toBe(1);
-      // Only the session check and the self-hosted server's health probe.
+      // Only the session checks and the self-hosted server's health probe.
       expect(
         apiRequests.every(
-          (value) => value.endsWith('/auth/whoami') || value === '/v1/health',
+          (value) =>
+            value.endsWith('/auth/whoami') ||
+            value.endsWith('/auth/get-session') ||
+            value === '/v1/health',
         ),
       ).toBe(true);
       expect(pageErrors).toEqual([]);

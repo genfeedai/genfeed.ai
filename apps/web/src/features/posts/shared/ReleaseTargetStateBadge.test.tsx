@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { TargetExecutionState } from '@genfeedai/contracts';
+import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ReleaseTargetStateBadge from '@/features/posts/shared/ReleaseTargetStateBadge';
@@ -14,12 +14,44 @@ describe('ReleaseTargetStateBadge', () => {
     render(
       <ReleaseTargetStateBadge
         executionState={TargetExecutionState.PUBLISHED}
-        isInboxDelivery
+        isProviderDraft
+        platform={CredentialPlatform.TIKTOK}
       />,
     );
 
     expect(screen.getByText('Delivered')).toBeInTheDocument();
     expect(screen.queryByText(/^published$/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [CredentialPlatform.DEV_TO, 'Draft on Dev.to'],
+    [undefined, 'Draft on provider'],
+  ])(
+    'reads as a draft, not published, for a draft held by %s',
+    (platform, label) => {
+      render(
+        <ReleaseTargetStateBadge
+          executionState={TargetExecutionState.PUBLISHED}
+          isProviderDraft
+          platform={platform}
+        />,
+      );
+
+      expect(screen.getByText(label)).toBeInTheDocument();
+      expect(screen.queryByText(/published/i)).not.toBeInTheDocument();
+    },
+  );
+
+  it('reads Converting video instead of scheduled while the copy is made', () => {
+    render(
+      <ReleaseTargetStateBadge
+        executionState={TargetExecutionState.SCHEDULED}
+        isConvertingVideo
+      />,
+    );
+
+    expect(screen.getByText('Converting video')).toBeInTheDocument();
+    expect(screen.queryByText(/^scheduled$/i)).not.toBeInTheDocument();
   });
 
   it('keeps the execution-state label for a post that is live', () => {

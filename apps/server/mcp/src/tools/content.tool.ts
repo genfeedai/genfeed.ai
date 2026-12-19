@@ -378,10 +378,15 @@ export async function handleContentTool(
         ...(args.localOnly === true ? { localOnly: true } : {}),
         postId,
       });
+      const kind = edited.draftUrl ? 'Draft' : 'Published post';
       const whereLine = edited.editedOnPlatform
-        ? `Published post edited on ${edited.platform} and updated in Genfeed.`
-        : `Published post updated in Genfeed only (localOnly: true). The copy on ${edited.platform} was not changed by Genfeed.`;
-      const urlLine = edited.publishedUrl ? ` URL: ${edited.publishedUrl}` : '';
+        ? `${kind} edited on ${edited.platform} and updated in Genfeed.`
+        : `${kind} updated in Genfeed only (localOnly: true). The copy on ${edited.platform} was not changed by Genfeed.`;
+      const urlLine = edited.draftUrl
+        ? ` It is a draft there, not published. Draft link: ${edited.draftUrl}`
+        : edited.publishedUrl
+          ? ` URL: ${edited.publishedUrl}`
+          : '';
       return {
         structuredContent: { data: edited },
         content: [
@@ -427,7 +432,9 @@ export async function handleContentTool(
                 ? ` It is also deleted on ${removal.platform ?? 'the social network'}.`
                 : removal.previousStatus === 'public' || removal.publishedUrl
                   ? ' It was not deleted on the social network: the owner removes that copy there, or repeat with deleteOnPlatform true where the platform supports it (X, Mastodon).'
-                  : '') +
+                  : removal.draftUrl
+                    ? ` It was never published there, but the draft is still on ${removal.platform ?? 'the social network'}: the owner deletes it there. Draft link: ${removal.draftUrl}`
+                    : '') +
               (removal.verified.postGone && removal.verified.mediaGone
                 ? ' Read back: the post and its deleted media are gone.'
                 : ' Read back FAILED: the post or its media still resolves. Do not report it deleted; check with get_content(action=posts) and get_assets.'),

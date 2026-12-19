@@ -6,6 +6,8 @@ export interface PostRemovalResponse {
     deleted: string[];
     kept: { id: string; reason: 'not-editable' | 'used-by-another-post' }[];
   };
+  /** The link to the draft the provider holds; never a public URL. */
+  draftUrl: string | null;
   platform: string | null;
   platformDeletion: 'deleted' | 'not-published' | 'not-requested';
   postId: string;

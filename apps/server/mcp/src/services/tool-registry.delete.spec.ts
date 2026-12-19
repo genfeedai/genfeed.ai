@@ -16,6 +16,7 @@ function build(mode: 'standard' | 'claude' = 'standard') {
       .mockResolvedValue({ assetId: 'asset-1', verified: true }),
     deletePost: vi.fn().mockResolvedValue({
       deletedOnPlatform: false,
+      draftUrl: null,
       media: {
         deleted: ['asset-1', 'asset-2'],
         kept: [{ id: 'asset-3', reason: 'used-by-another-post' }],
@@ -105,6 +106,7 @@ describe('delete_post and delete_asset', () => {
     const { client, registry } = build();
     client.deletePost.mockResolvedValueOnce({
       deletedOnPlatform: true,
+      draftUrl: null,
       media: { deleted: [], kept: [] },
       platform: 'twitter',
       platformDeletion: 'deleted',
@@ -127,6 +129,32 @@ describe('delete_post and delete_asset', () => {
     expect(result.content[0].text).not.toContain('was not deleted on');
   });
 
+  it('says a provider draft was never published and is still with the provider', async () => {
+    const { client, registry } = build();
+    client.deletePost.mockResolvedValueOnce({
+      deletedOnPlatform: false,
+      draftUrl: 'https://dev.to/a/a-title-temp-slug-1',
+      media: { deleted: [], kept: [] },
+      platform: 'devto',
+      platformDeletion: 'not-requested',
+      postId: 'post-1',
+      previousStatus: 'draft',
+      publishedUrl: null,
+      verified: { mediaGone: true, postGone: true },
+    });
+
+    const result = (await registry.handleToolCall({
+      arguments: { confirmed: true, postId: 'post-1' },
+      name: 'delete_post',
+    })) as { content: { text: string }[] };
+
+    expect(result.content[0].text).toContain('never published there');
+    expect(result.content[0].text).toContain(
+      'Draft link: https://dev.to/a/a-title-temp-slug-1',
+    );
+    expect(result.content[0].text).not.toContain('was not deleted on');
+  });
+
   it('refuses deleteOnPlatform that is not a boolean', async () => {
     const { client, registry } = build();
 
@@ -145,6 +173,7 @@ describe('delete_post and delete_asset', () => {
     const { client, registry } = build();
     client.deletePost.mockResolvedValueOnce({
       deletedOnPlatform: false,
+      draftUrl: null,
       media: { deleted: [], kept: [] },
       platform: null,
       platformDeletion: 'not-requested',

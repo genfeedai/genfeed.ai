@@ -107,8 +107,6 @@
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-page.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-task-inspector-hooks.ts": 3,
     "apps/web/app/(protected)/[orgSlug]/~/agent/[id]/agent-thread-route-guard.tsx": 1,
-    "apps/web/app/(protected)/[orgSlug]/~/agent/AgentFullWorkspace.tsx": 1,
-    "apps/web/app/(protected)/[orgSlug]/~/agent/AgentMasterWorkspace.tsx": 2,
     "apps/web/app/(protected)/[orgSlug]/~/agent/AgentWorkspaceLayoutClient.tsx": 3,
     "apps/web/app/(protected)/[orgSlug]/~/agent/journey/journey-page-content.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/~/agent/use-master-thread.ts": 1,
@@ -230,7 +228,6 @@
     "apps/web/src/components/topbars/credits-bar/CreditsLiveSync.tsx": 1,
     "apps/web/src/components/version/DeploymentVersionWatcher.tsx": 1,
     "apps/web/src/components/workspace-shell/AgentDock.tsx": 1,
-    "apps/web/src/components/workspace-shell/AgentThreadLightView.tsx": 2,
     "apps/web/src/components/workspace-shell/AgentThreadsPanel.tsx": 1,
     "apps/web/src/components/workspace-shell/UniversalWorkspaceShell.tsx": 7,
     "apps/web/src/components/workspace-shell/use-agent-dock-bridge.ts": 6,
@@ -338,7 +335,6 @@
     "apps/web/src/features/trends/list/components/HookRemixModal.tsx": 1,
     "apps/web/src/features/voice-studio/voice-studio-recorder.tsx": 3,
     "apps/web/src/features/workflows/components/DesktopGate.tsx": 1,
-    "apps/web/src/features/workflows/components/editor/CloudActionNodeInspector.tsx": 1,
     "apps/web/src/features/workflows/components/ExecutionPanel.tsx": 1,
     "apps/web/src/features/workflows/hooks/useCloudWorkflow.ts": 4,
     "apps/web/src/features/workflows/pages/templates/useWorkflowTemplatesPage.ts": 2,
@@ -499,7 +495,6 @@
     "packages/workflows/src/ui/nodes/composition/WorkflowRefNode.tsx": 1,
     "packages/workflows/src/ui/nodes/input/PromptConstructorNode.tsx": 2,
     "packages/workflows/src/ui/nodes/NodeDetailModal.tsx": 2,
-    "packages/workflows/src/ui/provider/WorkflowUIProvider.tsx": 1,
-    "packages/workflows/src/ui/toolbar/Toolbar.tsx": 3
+    "packages/workflows/src/ui/provider/WorkflowUIProvider.tsx": 1
   }
 }

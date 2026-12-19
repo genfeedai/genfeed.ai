@@ -7,7 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { useRouter } from 'expo-router';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Compose from '@/app/(protected)/compose';
 import { monthDays } from '@/components/MonthGrid';
@@ -158,3 +158,33 @@ it('offers only ready accounts and queues one post only after confirmation', asy
     ],
   ]);
 });
+
+it.each([
+  ['no account', [], [], /No social account is connected/],
+  [
+    'an account that cannot publish',
+    [{ id: 'one', attributes: { platform: 'twitter', username: 'one' } }],
+    [{ credentialId: 'one', canSchedule: false }],
+    /need attention/,
+  ],
+])(
+  'sends the user to the web to connect when there is %s',
+  async (_name, accounts, readiness, reason) => {
+    const push = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({ ...useRouter(), push });
+    request
+      .mockResolvedValueOnce({ data: accounts })
+      .mockResolvedValueOnce(readiness);
+    render(
+      <StudioProvider>
+        <Compose />
+      </StudioProvider>,
+    );
+    expect(await screen.findByText(reason)).toBeTruthy();
+    fireEvent.click(screen.getByText('Open social accounts on the web'));
+    expect(Linking.openURL).toHaveBeenCalledWith(
+      'https://app.genfeed.ai/agent?connectors=socials',
+    );
+    expect(push).not.toHaveBeenCalled();
+  },
+);

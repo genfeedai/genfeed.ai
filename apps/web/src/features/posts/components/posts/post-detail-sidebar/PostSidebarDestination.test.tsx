@@ -1,4 +1,8 @@
-import { CredentialPlatform, PostStatus } from '@genfeedai/contracts';
+import {
+  CredentialPlatform,
+  PostStatus,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
 import type { ICredential, IPost } from '@genfeedai/contracts/interfaces';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -62,6 +66,26 @@ describe('PostSidebarDestination account links', () => {
     expect(
       within(screen.getByTestId('post-destination')).queryByRole('link'),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('PostSidebarDestination status', () => {
+  it('says a scheduled post is still converting its video', () => {
+    render(
+      <PostSidebarDestination
+        credential={credential}
+        isPublished={false}
+        post={
+          {
+            ...post,
+            isConvertingVideo: true,
+            targetExecutionState: TargetExecutionState.SCHEDULED,
+          } as IPost
+        }
+      />,
+    );
+
+    expect(screen.getByText('Converting video')).toBeInTheDocument();
   });
 });
 

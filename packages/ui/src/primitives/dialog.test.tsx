@@ -16,6 +16,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogHeaderClose,
   DialogInlineProvider,
   DialogTitle,
   DialogTrigger,
@@ -245,5 +246,41 @@ describe('Dialog in place (DialogInlineProvider)', () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(screen.queryByRole('region', { name: 'Rotate key' })).toBeNull();
+  });
+});
+
+function WithActions({ onOpenChange }: { onOpenChange: () => void }) {
+  return (
+    <Dialog onOpenChange={onOpenChange} open>
+      <DialogContent showCloseButton={false}>
+        <DialogHeader className="flex-row items-center" data-testid="header">
+          <DialogTitle>Task</DialogTitle>
+          <DialogHeaderClose />
+        </DialogHeader>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+describe('DialogHeaderClose', () => {
+  it.each([
+    ['a modal', false],
+    ['a dialog shown in place', true],
+  ])('closes %s from inside the header row', async (_name, isInline) => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(
+      <DialogInlineProvider isInline={isInline}>
+        <WithActions onOpenChange={onOpenChange} />
+      </DialogInlineProvider>,
+    );
+
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(screen.getByTestId('header')).toContainElement(close);
+    expect(close).not.toHaveClass('absolute');
+    await user.click(close);
+
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

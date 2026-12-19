@@ -7,10 +7,10 @@ import type { MasterThreadState } from '@/features/agents/props/master-thread.pr
 type MasterThreadApi = Pick<AgentApiService, 'getMasterThread'>;
 
 /**
- * The last master id each API client resolved, per organization. The master
- * workspace unmounts while a thread is open full size; coming back paints the
- * remembered master at once and checks it against the server in the
- * background. The client outlives an organization switch, so the id is kept
+ * The last master id each API client resolved, per organization. The agent
+ * page unmounts when the operator goes elsewhere in the app; coming back
+ * paints the remembered master at once and checks it against the server in
+ * the background. The client outlives an organization switch, so the id is kept
  * per organization and never shown in another one.
  */
 const resolvedMasterThreadIds = new WeakMap<

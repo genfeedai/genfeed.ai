@@ -4,7 +4,7 @@ import {
   isMcpCardedOperation,
   type McpToolOutput,
 } from '@genfeedai/actions';
-import { TIKTOK_INBOX_DELIVERY_LABEL } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { describeProviderDraft } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
   buildResultFollowUps,
   isResultAssetId,
@@ -273,14 +273,16 @@ function postStatus(row: Record<string, unknown>): string {
 
 function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
   const resolvedKind = cardKind(row, kind);
-  // `published` is also what a TikTok Inbox receipt reads; it is not live.
+  // A draft delivered to the provider is not live; say where it waits.
   const status =
-    row.isInboxDelivery === true
-      ? TIKTOK_INBOX_DELIVERY_LABEL
+    row.isProviderDraft === true
+      ? describeProviderDraft(text(row, 'platform'))
       : resolvedKind === 'post'
         ? postStatus(row)
         : text(row, 'status', 'state', 'executionState');
-  const url = safeCardUrl(text(row, 'url', 'cdnUrl', 'publishedUrl'));
+  const url = safeCardUrl(
+    text(row, 'url', 'cdnUrl', 'publishedUrl', 'draftUrl'),
+  );
   const isMedia = ['audio', 'image', 'media', 'video'].includes(resolvedKind);
   const isPending =
     isMedia && !url && PENDING_STATUSES.has(status.toLowerCase());
@@ -535,8 +537,8 @@ function buildReleaseView(resource: Record<string, unknown>): McpCardView {
             label: platform,
             platform,
             status:
-              target.isInboxDelivery === true
-                ? TIKTOK_INBOX_DELIVERY_LABEL
+              target.isProviderDraft === true
+                ? describeProviderDraft(platform)
                 : text(target, 'executionState', 'status'),
           },
         ]

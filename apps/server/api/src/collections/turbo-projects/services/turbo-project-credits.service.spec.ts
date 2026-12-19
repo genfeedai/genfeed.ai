@@ -22,6 +22,7 @@ interface Reservation {
   metadata?: Record<string, unknown>;
   organizationId: string;
   settledAmount: number | null;
+  settledMetadata?: Record<string, unknown>;
   status: CreditReservationStatus;
   workloadId: string;
   workloadType: string;
@@ -105,7 +106,10 @@ function createLedger() {
       return reservation;
     },
     settleReservation: async (
-      input: ReservationLookup & { actualAmount: number },
+      input: ReservationLookup & {
+        actualAmount: number;
+        metadata?: Record<string, unknown>;
+      },
     ) => {
       const reservation = find(input);
       if (!reservation) {
@@ -116,6 +120,7 @@ function createLedger() {
       }
       reservation.status = CreditReservationStatus.SETTLED;
       reservation.settledAmount = input.actualAmount;
+      reservation.settledMetadata = input.metadata;
     },
   };
   return {
@@ -128,6 +133,7 @@ function createLedger() {
 
 const settleInput = {
   actorUserId: 'user-1',
+  assetId: 'video-1',
   description: 'Turbo idea video generation',
   organizationId: 'org-1',
   source: ActivitySource.VIDEO_GENERATION,
@@ -223,6 +229,7 @@ describe('TurboProjectCreditsService', () => {
     ).resolves.toEqual({ settledCredits: 8, state: 'settled' });
     expect(ledger.reservations.get(String(reservationId))).toMatchObject({
       settledAmount: 8,
+      settledMetadata: { assetId: 'video-1' },
       status: CreditReservationStatus.SETTLED,
     });
   });

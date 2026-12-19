@@ -3,13 +3,12 @@
  * the persistent agent layout. Non-conversation routes (`/agent/journey`)
  * resolve to `null` so the layout renders the page's own content instead.
  *
- * - `master`: the master conversation on the left, the Threads list or one
- *   open thread (`threadId`) on the right (`/agent`, `/agent/threads`,
- *   `/agent/:threadId`).
- * - `single`: one full-width conversation (`/agent/new`, and a thread opened
- *   full size at `/agent/:threadId?view=full`).
+ * - `assistant`: the pinned assistant that runs the other threads (`/agent`,
+ *   `/agent/threads`).
+ * - `thread`: one thread (`/agent/:threadId`), or a conversation that has not
+ *   started yet when there is no `threadId` (`/agent/new`).
  */
 export interface AgentConversationRoute {
-  layout: 'master' | 'single';
+  kind: 'assistant' | 'thread';
   threadId?: string;
 }

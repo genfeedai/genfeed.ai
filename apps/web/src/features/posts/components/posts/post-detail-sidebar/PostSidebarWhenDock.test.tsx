@@ -1,4 +1,4 @@
-import { CredentialPlatform } from '@genfeedai/contracts';
+import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import PostSidebarWhenDock from '@/features/posts/components/posts/post-detail-sidebar/PostSidebarWhenDock';
 
 vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
 
   return { useTranslations: translateFromCatalog };
 });
@@ -35,6 +35,31 @@ const baseProps = {
 };
 
 describe('PostSidebarWhenDock', () => {
+  it('offers the draft link and no publish or schedule action for a provider draft', () => {
+    render(
+      <PostSidebarWhenDock
+        {...baseProps}
+        isPublished
+        post={
+          {
+            externalId: 'article-1',
+            id: 'post-1',
+            platform: CredentialPlatform.DEV_TO,
+            targetExecutionState: TargetExecutionState.PUBLISHED,
+            url: 'https://dev.to/me/title-temp-slug-1',
+          } as Partial<IPost> as IPost
+        }
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: /Dev\.to/ })).toHaveAttribute(
+      'href',
+      'https://dev.to/me/title-temp-slug-1',
+    );
+    expect(screen.queryByText('Published')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('keeps one direct publish button for non-TikTok targets', () => {
     render(<PostSidebarWhenDock {...baseProps} />);
 

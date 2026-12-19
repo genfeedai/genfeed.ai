@@ -1,4 +1,4 @@
-import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-inbox-delivery.filter';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import {
   hasPartialSocialWarmupScopes,
   reconnectForCredential,

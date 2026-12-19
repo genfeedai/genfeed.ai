@@ -40,6 +40,7 @@ import {
   ipcMain,
   Notification,
   nativeTheme,
+  powerMonitor,
   shell,
 } from 'electron';
 import { DesktopAppShellService } from './main/app-shell.service';
@@ -56,6 +57,7 @@ import {
 import { DesktopCliAgentRuntimeService } from './main/cli-agent-runtime.service';
 import { DesktopCloudService } from './main/cloud.service';
 import { DesktopConfigService } from './main/config.service';
+import { completeDesktopSignIn } from './main/desktop-sign-in.util';
 import { detectDesktopEditingTools } from './main/editing-tools.util';
 import { buildExternalAppUrl } from './main/external-url.util';
 import { detectDesktopLocalTools } from './main/local-tools.util';
@@ -83,8 +85,9 @@ import {
 import {
   type DesktopAuthCallbackResult,
   DesktopSessionService,
-  type IDesktopSession,
 } from './main/session.service';
+import type { IDesktopSession } from './main/session-record.util';
+import { DesktopSessionRefreshService } from './main/session-refresh.service';
 import { DesktopShortcutsService } from './main/shortcuts.service';
 import { DesktopStoreService } from './main/store.service';
 import { StudioDelegationRunnerService } from './main/studio-delegation-runner.service';
@@ -122,6 +125,7 @@ let bootstrapCache: IDesktopBootstrap | null = null;
 let desktopStore: DesktopStoreService;
 let loginItemService: DesktopLoginItemService;
 let sessionService: DesktopSessionService;
+let sessionRefreshService: DesktopSessionRefreshService | null = null;
 const terminalService = new DesktopTerminalService(() => {
   const token = sessionService?.getSession()?.token;
   return token
@@ -164,6 +168,9 @@ function emitRuntimeContext(): void {
 }
 
 let logService: DesktopLogService | null = null;
+const writeLog = (level: 'error' | 'info', message: string): void => {
+  logService?.write(level, message);
+};
 
 const telemetryService = new DesktopTelemetryService(environment);
 
@@ -638,6 +645,21 @@ const openBootWindow = async (): Promise<void> => {
   await mainWindow.loadURL(buildDesktopLoadingScreenUrl());
 };
 
+const showAppLoadFailure = async (error: unknown): Promise<void> => {
+  const errorText =
+    error instanceof Error ? error.stack || error.message : String(error);
+  process.stderr.write(`[desktop] app shell boot failed: ${errorText}\n`);
+  telemetryService.captureException(error, { surface: 'app-shell' });
+  logService?.error(`app shell boot failed: ${errorText}`);
+
+  if (isSmokeTest) {
+    app.exit(1);
+    return;
+  }
+
+  await mainWindow?.loadURL(buildDesktopFailureScreenUrl());
+};
+
 const loadAppIntoMainWindow = async (): Promise<void> => {
   if (!mainWindow || mainWindow.isDestroyed()) {
     await openBootWindow();
@@ -677,23 +699,7 @@ const loadAppIntoMainWindow = async (): Promise<void> => {
       return;
     }
   } catch (error) {
-    process.stderr.write(
-      `[desktop] app shell boot failed: ${error instanceof Error ? error.stack || error.message : String(error)}\n`,
-    );
-
-    telemetryService.captureException(error, {
-      surface: 'app-shell',
-    });
-    logService?.error(
-      `app shell boot failed: ${error instanceof Error ? error.stack || error.message : String(error)}`,
-    );
-
-    if (isSmokeTest) {
-      app.exit(1);
-      return;
-    }
-
-    await mainWindow.loadURL(buildDesktopFailureScreenUrl());
+    await showAppLoadFailure(error);
   }
 };
 
@@ -851,7 +857,7 @@ const captureVisualQa = async (): Promise<void> => {
     throw new Error('GENFEED_DESKTOP_VISUAL_QA_DIR is required.');
   }
 
-  await sessionService.clearSession();
+  await sessionService.clearSession('visual QA');
   await loadVisualQaRoute(APP_ROUTES.LOGIN);
   await captureVisualQaScreenshot(
     outputDirectory,
@@ -881,7 +887,7 @@ const captureVisualQa = async (): Promise<void> => {
     `location.pathname !== '/login' && document.body?.classList.contains('gf-desktop-shell') === true`,
   );
 
-  await sessionService.clearSession();
+  await sessionService.clearSession('visual QA');
   await emitSession();
   await loadVisualQaRoute(APP_ROUTES.LOGIN);
   await captureVisualQaScreenshot(
@@ -897,6 +903,7 @@ const captureVisualQa = async (): Promise<void> => {
     environment,
     appShellService.appOrigin,
     electronSession.defaultSession.cookies,
+    writeLog,
   );
   const restoredSession = await sessionService.validateStoredSession();
   if (!restoredSession) {
@@ -913,15 +920,17 @@ const captureVisualQa = async (): Promise<void> => {
     `location.pathname !== '/login' && document.body?.classList.contains('gf-desktop-shell') === true`,
   );
 
+  // The API rejects a web session it does not know, as it does an expired one.
   await sessionService.setSession({
     ...restoredSession,
     sessionCookie: {
       ...restoredSession.sessionCookie,
-      expiresAt: new Date(Date.now() + 250).toISOString(),
+      cookieValue: 'expired',
     },
   });
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  await sessionService.validateStoredSession();
+  if (await sessionService.validateStoredSession()) {
+    throw new Error('Desktop visual QA kept a rejected session.');
+  }
   await emitSession();
   await loadVisualQaRoute(APP_ROUTES.LOGIN);
   await captureVisualQaScreenshot(
@@ -932,41 +941,76 @@ const captureVisualQa = async (): Promise<void> => {
   );
 };
 
+const showSignedOut = async (): Promise<void> => {
+  await emitSession();
+  await emitBootstrap();
+  if (mainWindow) {
+    await loadCanonicalApp(
+      mainWindow,
+      new URL(APP_ROUTES.LOGIN, appShellService.appOrigin).toString(),
+    );
+  }
+};
+
+/** The page falls back to sign-in during an outage; reopen the app after it. */
+const showRecoveredSession = async (
+  session: IDesktopSession,
+): Promise<void> => {
+  await emitSession();
+  if (
+    mainWindow &&
+    new URL(mainWindow.webContents.getURL()).pathname === APP_ROUTES.LOGIN
+  ) {
+    await loadCanonicalApp(
+      mainWindow,
+      appShellService.buildInitialUrl(session),
+    );
+  }
+};
+
 const handleAuthCallback = async (
   rawUrl: string,
 ): Promise<DesktopAuthCallbackResult> => {
-  const result = await sessionService.handleCallback(rawUrl);
+  const result = await completeDesktopSignIn({
+    exchange: () => sessionService.handleCallback(rawUrl),
+    openApp: async (session, continuation) => {
+      if (mainWindow) {
+        // Reopen the page the completed sign-in started from (#6276).
+        await loadCanonicalApp(
+          mainWindow,
+          appShellService.buildInitialUrl(session, continuation),
+        );
+      }
+    },
+    reportAppLoadFailure: showAppLoadFailure,
+    reportProgress: (progress) => {
+      mainWindow?.webContents.send(DESKTOP_IPC_CHANNELS.authProgress, progress);
+    },
+    syncSession: async () => {
+      await emitSession();
+      await emitBootstrap();
+    },
+  });
 
   if (!result.isOk) {
     telemetryService.captureException(new Error(result.error.message), {
       code: result.error.code,
       surface: 'auth-callback',
     });
-    await emitSession();
-    await emitBootstrap();
-    if (Notification.isSupported()) {
-      void new Notification({
-        body: result.error.message,
-        title: 'Desktop authentication failed',
-      }).show();
-    }
-    return result;
   }
-
-  const { session } = result;
-  await emitSession();
-  await emitBootstrap();
-  if (mainWindow) {
-    // Reopen the page the completed sign-in started from (#6276).
-    await loadCanonicalApp(
-      mainWindow,
-      appShellService.buildInitialUrl(session, result.continuation),
-    );
+  if (Notification.isSupported()) {
+    new Notification(
+      result.isOk
+        ? {
+            body: result.session.userEmail || 'Authenticated successfully.',
+            title: 'Genfeed',
+          }
+        : {
+            body: result.error.message,
+            title: 'Desktop authentication failed',
+          },
+    ).show();
   }
-  void new Notification({
-    body: session.userEmail || 'Authenticated successfully.',
-    title: 'Genfeed',
-  }).show();
   return result;
 };
 
@@ -995,11 +1039,24 @@ const handleDeepLink = async (rawUrl: string): Promise<void> => {
   );
 };
 
+/** The browser is in front when it hands back; bring the shell forward. */
+const focusMainWindow = (): void => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) {
+      mainWindow.restore();
+    }
+
+    mainWindow.show();
+    mainWindow.focus();
+  }
+};
+
 const registerProtocolHandling = (): void => {
   app.setAsDefaultProtocolClient(DESKTOP_APP_PROTOCOL_SCHEME);
 
   app.on('open-url', (event: { preventDefault(): void }, url: string) => {
     event.preventDefault();
+    focusMainWindow();
     void handleDeepLink(url);
   });
 };
@@ -1091,15 +1148,8 @@ const registerIpcHandlers = (): void => {
     },
   );
   registerPrivilegedIpcHandler(DESKTOP_IPC_CHANNELS.authLogout, async () => {
-    await sessionService.clearSession();
-    await emitSession();
-    await emitBootstrap();
-    if (mainWindow) {
-      await loadCanonicalApp(
-        mainWindow,
-        new URL(APP_ROUTES.LOGIN, appShellService.appOrigin).toString(),
-      );
-    }
+    await sessionService.clearSession('the user signed out');
+    await showSignedOut();
   });
   registerPrivilegedIpcHandler(
     DESKTOP_IPC_CHANNELS.cloudListProjects,
@@ -1644,6 +1694,7 @@ app.on('before-quit', (event) => {
         updaterInitTimer = null;
       }
       updaterService?.dispose();
+      sessionRefreshService?.dispose();
       studioDelegationRunner?.dispose();
       studioDelegationRunner = null;
       cliAgentRuntimeService?.dispose();
@@ -1753,9 +1804,9 @@ void app
           // Spawned server processes carve their own storage directories out of the
           // Electron data root.
           () => app.getPath('userData'),
-          (level, message) => logService?.write(level, message),
+          writeLog,
         );
-        const prefetchedUserPromise = DesktopSessionService.prefetchStoredUser(
+        const prefetchedCheck = DesktopSessionService.prefetchSessionCheck(
           desktopStore,
           environment,
         );
@@ -1765,8 +1816,9 @@ void app
           environment,
           appShellService.appOrigin,
           electronSession.defaultSession.cookies,
+          writeLog,
         );
-        await sessionService.validateStoredSession(prefetchedUserPromise);
+        await sessionService.validateStoredSession(prefetchedCheck);
         cloudService = new DesktopCloudService(environment, () =>
           sessionService.getSession(),
         );
@@ -1781,7 +1833,7 @@ void app
             userDataPath: app.getPath('userData'),
             userId: sessionService.getSession()?.userId,
           }),
-          log: (level, message) => logService?.write(level, message),
+          log: writeLog,
         });
         await localControlPlaneServer.start();
         localControlPlaneServer.onStateChanged(() => {
@@ -1794,14 +1846,14 @@ void app
           getMcpEndpoint: () => environment.mcpEndpoint,
           getSessionToken: () => sessionService.getSession()?.token ?? null,
           localControlPlane: localControlPlaneServer,
-          log: (level, message) => logService?.write(level, message),
+          log: writeLog,
           protectedDirs: [app.getPath('userData')],
           workDir: path.join(app.getPath('userData'), 'cli-agent'),
         });
         studioDelegationRunner = new StudioDelegationRunnerService({
           cliAgentRuntime: cliAgentRuntimeService,
           localControlPlane: localControlPlaneServer,
-          log: (level, message) => logService?.write(level, message),
+          log: writeLog,
         });
         runtimeContextCache = null;
         getRuntimeContext();
@@ -1853,6 +1905,15 @@ void app
       updaterInitTimer.unref();
     }
 
+    sessionRefreshService = new DesktopSessionRefreshService({
+      log: writeLog,
+      onRecovered: showRecoveredSession,
+      onSignedOut: showSignedOut,
+      powerEvents: powerMonitor,
+      sessionService,
+    });
+    sessionRefreshService.start();
+
     const deepLinkArgument = process.argv.find((value: string) =>
       value.startsWith(`${DESKTOP_APP_PROTOCOL_SCHEME}://`),
     );
@@ -1881,14 +1942,7 @@ app.on('second-instance', (_event: unknown, argv: string[]) => {
     void handleDeepLink(deepLinkArgument);
   }
 
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) {
-      mainWindow.restore();
-    }
-
-    mainWindow.show();
-    mainWindow.focus();
-  }
+  focusMainWindow();
 });
 
 app.on('window-all-closed', () => {

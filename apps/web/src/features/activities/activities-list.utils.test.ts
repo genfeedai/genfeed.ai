@@ -254,7 +254,7 @@ describe('generation credit amounts', () => {
         key: ActivityKeys.image.upscale.completed,
         value: '{"credits":12}',
       }),
-    ).toBeNull();
+    ).toBe(12);
   });
 });
 

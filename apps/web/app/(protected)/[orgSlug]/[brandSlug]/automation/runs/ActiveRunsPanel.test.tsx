@@ -72,8 +72,6 @@ describe('ActiveRunsPanel', () => {
       />,
     );
 
-    expect(screen.getByText('Active Runs')).toBeVisible();
-    expect(screen.getByText('(2)')).toBeVisible();
     expect(screen.getByText('Active workflow')).toBeVisible();
     expect(screen.getByText('Second workflow')).toBeVisible();
 

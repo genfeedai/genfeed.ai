@@ -89,6 +89,7 @@
     "assignee": "Assignee",
     "assigneeSelect": "Assign to",
     "unassigned": "Unassigned",
+    "unavailableAssignee": "Unavailable member",
     "agentAssignee": "Agent",
     "brand": "Brand",
     "brandNone": "-",

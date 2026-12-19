@@ -1,12 +1,10 @@
 'use client';
 
 import { ButtonVariant } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { CreativeAppAgentContext } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import Container from '@ui/layout/container/Container';
-import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -64,35 +62,22 @@ export function LegacyStoryboardRunPage({
       ? { state: pipeline.state, assetId: pipeline.assembly.assetId }
       : undefined,
   });
-  const backLink = (
-    <div className="flex flex-wrap items-center gap-2">
-      {pipeline?.state === 'ready' ? (
-        editorSeed.href ? (
-          <Button asChild variant={ButtonVariant.SECONDARY}>
-            <Link href={href(editorSeed.href)}>
-              {translateAction('openInEditor')}
-            </Link>
-          </Button>
-        ) : (
-          <InlineMessage as="span" className="max-w-sm" size="xs" tone="muted">
-            {editorSeed.reason}
-          </InlineMessage>
-        )
-      ) : null}
+  const editorAction =
+    pipeline?.state !== 'ready' ? undefined : editorSeed.href ? (
       <Button asChild variant={ButtonVariant.SECONDARY}>
-        <Link href={href(APP_ROUTES.STUDIO.STORYBOARD)}>
-          {translate('allRuns')}
+        <Link href={href(editorSeed.href)}>
+          {translateAction('openInEditor')}
         </Link>
       </Button>
-    </div>
-  );
+    ) : (
+      <InlineMessage as="span" className="max-w-sm" size="xs" tone="muted">
+        {editorSeed.reason}
+      </InlineMessage>
+    );
 
   if (!run) {
     return (
-      <Container
-        label={translate('title')}
-        right={<SubbarControls primaryAction={backLink} />}
-      >
+      <Container label={translate('title')}>
         {status === 'error' ? (
           <div className="flex flex-col items-start gap-3">
             <Alert variant="destructive">
@@ -114,7 +99,7 @@ export function LegacyStoryboardRunPage({
   const isWorking = status === 'working';
 
   return (
-    <Container label={run.sourceSnapshot.title} right={backLink}>
+    <Container label={run.sourceSnapshot.title} right={editorAction}>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
         <StoryboardRunRecipe
           isWorking={isWorking}

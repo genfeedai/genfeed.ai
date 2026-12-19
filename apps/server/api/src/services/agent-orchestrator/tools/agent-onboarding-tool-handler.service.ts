@@ -5,6 +5,7 @@ import { OnboardingCreditGrantsService } from '@api/collections/credits/services
 import { ImagesService } from '@api/collections/images/services/images.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { VideosService } from '@api/collections/videos/services/videos.service';
@@ -22,7 +23,7 @@ import {
 import { completeAgentOnboarding } from '@api/services/agent-orchestrator/tools/agent-onboarding-completion.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { isSelfHostedDeployment } from '@genfeedai/config';
-import { ByokProvider, TargetExecutionState } from '@genfeedai/contracts';
+import { ByokProvider } from '@genfeedai/contracts';
 import type {
   AgentToolResult,
   AgentUiAction,
@@ -307,7 +308,7 @@ export class AgentOnboardingToolHandler {
         this.postsService.findOne(
           {
             organizationId,
-            targetExecutionState: TargetExecutionState.PUBLISHED,
+            ...PUBLISHED_AND_LIVE_WHERE,
           },
           [],
         ),

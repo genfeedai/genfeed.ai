@@ -7,6 +7,7 @@ import { OutliersService } from '@api/collections/outliers/services/outliers.ser
 import { PostAnalyticsService } from '@api/collections/posts/services/post-analytics.service';
 import { PostLinkTrackingService } from '@api/collections/posts/services/post-link-tracking.service';
 import { parseTrackPostLinkInput } from '@api/collections/posts/services/post-link-tracking.util';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { WhatWorkedService } from '@api/collections/posts/services/what-worked.service';
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
@@ -19,7 +20,7 @@ import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import { OrganicSearchService } from '@api/services/integrations/google-search-console/services/organic-search.service';
-import { PostVisibility, TargetExecutionState } from '@genfeedai/contracts';
+import { PostVisibility } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   WHAT_WORKED_DEFAULT_PERIOD_DAYS,
@@ -166,7 +167,7 @@ export class AgentAnalyticsToolHandler {
           ingredientLinks: { some: { ingredientId } },
           isDeleted: false,
           organizationId: organizationId,
-          targetExecutionState: TargetExecutionState.PUBLISHED,
+          ...PUBLISHED_AND_LIVE_WHERE,
         },
         orderBy: {
           createdAt: -1,
@@ -197,7 +198,7 @@ export class AgentAnalyticsToolHandler {
           entityArticleId: articleId,
           isDeleted: false,
           organizationId: organizationId,
-          targetExecutionState: TargetExecutionState.PUBLISHED,
+          ...PUBLISHED_AND_LIVE_WHERE,
         },
         orderBy: {
           createdAt: -1,

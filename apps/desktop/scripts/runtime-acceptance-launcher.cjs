@@ -78,7 +78,9 @@ globalThis.fetch = (input, options) => {
   if (url.origin === shell.origin) return nativeFetch(input, options);
   if (
     (url.origin === api.origin || url.hostname === 'api.genfeed.ai') &&
-    (url.pathname.endsWith('/auth/whoami') || url.pathname.endsWith('/health'))
+    (url.pathname.endsWith('/auth/whoami') ||
+      url.pathname.endsWith('/auth/get-session') ||
+      url.pathname.endsWith('/health'))
   )
     return nativeFetch(new URL(url.pathname, api).toString(), options);
   audit.blocked.push(url.pathname);

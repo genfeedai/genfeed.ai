@@ -126,7 +126,6 @@ export default function AutomationOverviewPage() {
             {activeExecutions.length > 0 ? (
               <ActiveRunsPanel
                 executions={activeExecutions}
-                isHeadingVisible={false}
                 onCancel={cancelExecution}
               />
             ) : (

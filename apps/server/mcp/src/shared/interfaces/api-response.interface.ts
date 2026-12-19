@@ -55,13 +55,14 @@ interface PostAttributes {
   contentId?: string;
   createdAt?: string;
   executionState?: string;
-  isInboxDelivery?: boolean;
+  isProviderDraft?: boolean;
   platform?: string;
   publishedAt?: string;
   publishedUrl?: string;
   scheduledAt?: string;
   status?: string;
   targetExecutionState?: string;
+  url?: string;
   visibility?: string;
 }
 

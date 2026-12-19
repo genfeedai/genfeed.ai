@@ -48,7 +48,8 @@ describe('mobile Settings', () => {
     expect(request).not.toHaveBeenCalled();
     request.mockRestore();
   });
-  it('keeps native apps and social account settings together', () => {
+
+  it('keeps the account, legal pages and sign out, and leaves the rest to the web', () => {
     const push = vi.fn();
     vi.mocked(useRouter).mockReturnValue({ ...useRouter(), push });
     render(<Settings />);
@@ -61,21 +62,7 @@ describe('mobile Settings', () => {
     }
     expect(
       screen.getAllByRole('button').map((button) => button.textContent),
-    ).toEqual([
-      'Review',
-      'Analytics',
-      'Social accounts',
-      'Sign out',
-      'Delete account',
-    ]);
-    for (const [label, route] of [
-      ['Social accounts', '/connections'],
-      ['Review', '/review'],
-      ['Analytics', '/analytics'],
-    ] as const) {
-      fireEvent.click(screen.getByRole('button', { name: label }));
-      expect(push).toHaveBeenLastCalledWith(route);
-    }
+    ).toEqual(['Sign out', 'Delete account']);
   });
 
   it('offers accessible System, Light, and Dark appearance controls', () => {

@@ -110,11 +110,11 @@
     },
     {
       "path": "model-comparison/workflow.json",
-      "sha256": "08de231feb8cb694c9786fffbf0268b0dad724aecf5e260b10efe0fedb45923d"
+      "sha256": "d89daff8f140531fb34721a42d5658e8fe757d6380f6216d3137ef5a94e6818a"
     },
     {
       "path": "motivational-quote-image/workflow.json",
-      "sha256": "341aa579a8308e2f2f7966a5b0c7f74fd0c3f90f32c3b0906882c3e1ddb0f50b"
+      "sha256": "53d3db7c62b90b34aafe09a8c5bdd27597d627d78aca2d107285090af7d20c9f"
     },
     {
       "path": "multi-platform-resize/workflow.json",
@@ -138,7 +138,7 @@
     },
     {
       "path": "scripted-comedy-ad/workflow.json",
-      "sha256": "bd8a816fc21ba985c6a541f4f30599dc6a3a4973ffa3f64af46385f4c1a07a33"
+      "sha256": "e7992dedbf65d45445e92ceaa6d541ec26a761a752331c5354e09b9d69e1332b"
     },
     {
       "path": "single-image/workflow.json",
@@ -154,7 +154,7 @@
     },
     {
       "path": "story-credits-song/workflow.json",
-      "sha256": "f9ed010d55f09d6f6793b67ed8acbb4eda21f9d3f455908ac53be9257428c370"
+      "sha256": "58a8bd931328397c618145c6614217bf352523775ad5da631c8e50f8f3cc2c83"
     },
     {
       "path": "story-film-illustration/workflow.json",
@@ -178,7 +178,7 @@
     },
     {
       "path": "story-film-script/workflow.json",
-      "sha256": "cb04f3fe64b052856a2c67169f988228670c05d9a89a1ba8de5882266626471c"
+      "sha256": "4d5ac5a19f6ddcdb9f2cc22f57135f33fb5d37a62fae43d5764511f04f04e811"
     },
     {
       "path": "story-film-speech/workflow.json",
@@ -190,7 +190,7 @@
     },
     {
       "path": "story-radio-play/workflow.json",
-      "sha256": "15211a3e0314099aa3eb8c1831989e768f309860cf062fffbdb65007e18838fa"
+      "sha256": "5039d4c5fa9407c6108fb4eaef5eddcea6cf277b9ee6b19d096904437e0170dc"
     },
     {
       "path": "talking-influencer-reel/workflow.json",
@@ -202,7 +202,7 @@
     },
     {
       "path": "ugc-product-demo/workflow.json",
-      "sha256": "58a6bea38a7abba2579bd680e1b7f16b927c24633bd02f3b635326e43f53ab4d"
+      "sha256": "b44aca911389cf1224cbb10226685fd6300e4ab533f81d41ecf04d6045d6b595"
     },
     {
       "path": "virtual-staging-rescue/workflow.json",
@@ -238,7 +238,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "032b4cd55301e972adc8a1c33330989838823c4b",
-  "sourceCommittedAt": "2026-12-18T22:48:34.000Z",
+  "sourceCommit": "96ad3d2ee61a0ed348b30acea1d4668fc08d3e15",
+  "sourceCommittedAt": "2026-12-19T09:37:40.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

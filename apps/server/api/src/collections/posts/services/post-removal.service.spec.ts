@@ -19,7 +19,10 @@ interface PostRow {
   organizationId: string;
   parentId?: string | null;
   platform: string | null;
+  publicationDate?: Date | null;
+  publishedAt?: Date | null;
   status: string;
+  targetExecutionState?: string | null;
   url: string | null;
 }
 
@@ -225,6 +228,7 @@ describe('PostRemovalService', () => {
 
     expect(result).toEqual({
       deletedOnPlatform: false,
+      draftUrl: null,
       media: {
         deleted: ['a1', 'a2'],
         kept: [{ id: 'shared', reason: 'used-by-another-post' }],
@@ -241,6 +245,35 @@ describe('PostRemovalService', () => {
       ['p2', false],
     ]);
     expect(assets.get('shared')?.isDeleted).toBe(false);
+  });
+
+  it('reports a post the provider only holds as a draft as a draft, with its link kept as a draft link', async () => {
+    const { service } = build({
+      assets: {},
+      posts: [
+        post({
+          externalId: '4242',
+          id: 'p1',
+          platform: 'devto',
+          publicationDate: null,
+          publishedAt: null,
+          targetExecutionState: 'published',
+          url: 'https://dev.to/a/a-title-temp-slug-1',
+        }),
+      ],
+    });
+
+    const result = await service.removePost({
+      ...params,
+      includeMedia: false,
+      postId: 'p1',
+    });
+
+    expect(result).toMatchObject({
+      draftUrl: 'https://dev.to/a/a-title-temp-slug-1',
+      previousStatus: 'draft',
+      publishedUrl: null,
+    });
   });
 
   it('deletes a release with its last post, so no read returns it empty', async () => {

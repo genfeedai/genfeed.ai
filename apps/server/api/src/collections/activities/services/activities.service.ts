@@ -12,14 +12,20 @@ import {
   normalizeActivityDocument,
 } from '@api/collections/activities/utils/activity-document.util';
 import { collapsePostActivities } from '@api/collections/activities/utils/activity-post-groups.util';
+import { loadChargeOutputs } from '@api/collections/activities/utils/charge-output.util';
 import { hydrateGenerationActivity } from '@api/collections/activities/utils/generation-activity.util';
+import { foldGenerationCharges } from '@api/collections/activities/utils/generation-charge-groups.util';
 import { GENERATION_INGREDIENT_SELECT } from '@api/collections/activities/utils/generation-ingredient.select';
 import { normalizeActionOrigin, withActionOriginMetadata } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
-import { ActivityKey, parseActivityKey } from '@genfeedai/contracts';
+import {
+  ActivityKey,
+  isMediaGenerationKey,
+  parseActivityKey,
+} from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import type { AggregationOptions } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -82,19 +88,33 @@ export class ActivitiesService extends BaseService<
   }
 
   /**
+   * Folds each generation's credit charges into the generation's own row, which
+   * then shows what it cost. Run it on a listed page before
+   * `attachDisplayContext`, under the list's tenant scope.
+   */
+  async foldGenerationCharges(
+    activities: ActivityDocument[],
+    listWhere?: Record<string, unknown>,
+  ): Promise<ActivityDocument[]> {
+    return await foldGenerationCharges(this.prisma, activities, listWhere);
+  }
+
+  /**
    * Attaches the names an activity row needs so the UI never prints an id:
    * `organizationLabel`, `brandLabel`, `userLabel`, and for a breakout offer
-   * the `preview` of the post itself. Each is one read by id for the whole
-   * page. Callers run it under the same tenant context as the list, so a
+   * the `preview` of the post itself. A credit charge for media gets the
+   * `ingredient` it paid for and a `chargeOutputState`. Each is a read by id
+   * for the whole page. Callers run it under the same tenant context as the list, so a
    * member only ever resolves names inside their own scope.
    */
   async attachDisplayContext(
     activities: ActivityDocument[],
   ): Promise<ActivityDocument[]> {
     if (!activities.length) return activities;
-    const [names, previews] = await Promise.all([
+    const [names, previews, chargeOutputs] = await Promise.all([
       loadActivityNames(this.prisma, activities),
       loadBreakoutPreviews(this.prisma, activities),
+      loadChargeOutputs(this.prisma, activities),
     ]);
     return activities.map((activity) => {
       const organizationLabel = activity.organizationId
@@ -110,12 +130,17 @@ export class ActivitiesService extends BaseService<
             )
           : undefined;
       const preview = previews.get(activity.id);
+      const chargeOutput = chargeOutputs.get(activity.id);
       return {
         ...activity,
         ...(organizationLabel ? { organizationLabel } : {}),
         ...(brandLabel ? { brandLabel } : {}),
         ...(userLabel ? { userLabel } : {}),
         ...(preview ? { preview } : {}),
+        ...(chargeOutput ? { chargeOutputState: chargeOutput.state } : {}),
+        ...(chargeOutput?.ingredient
+          ? { ingredient: chargeOutput.ingredient }
+          : {}),
       };
     });
   }
@@ -148,14 +173,8 @@ export class ActivitiesService extends BaseService<
     activities: ActivityDocument[],
   ): Promise<ActivityDocument[]> {
     const candidates = activities.filter(
-      (activity): activity is ActivityDocument & { entityId: string } => {
-        const { subject, operation } = parseActivityKey(activity.key ?? '');
-        return (
-          Boolean(activity.entityId) &&
-          ['image', 'video', 'music', 'voice'].includes(subject) &&
-          ['generate', 'upscale', 'reframe'].includes(operation)
-        );
-      },
+      (activity): activity is ActivityDocument & { entityId: string } =>
+        Boolean(activity.entityId) && isMediaGenerationKey(activity.key ?? ''),
     );
     if (!candidates.length) return activities;
     const idsByOrganization = new Map<string | null, Set<string>>();

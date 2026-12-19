@@ -14,7 +14,10 @@ import {
 } from '@genfeedai/workflows/engine';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
-import { isAvatarClaimAbort } from './workflow-claim-reconciliation.util';
+import {
+  isAvatarClaimAbort,
+  isWorkflowExecutionResumable,
+} from './workflow-claim-reconciliation.util';
 
 /**
  * Run-control surface for node-based workflow executions: partial (subset of
@@ -129,7 +132,7 @@ export class WorkflowRunControlService {
       throw new BadRequestException(`Run ${runId} is not in failed state`);
     }
 
-    if (!failedRun.failedNodeId && !isAvatarClaimAbort(failedRun)) {
+    if (!isWorkflowExecutionResumable(failedRun)) {
       throw new BadRequestException('No failed node ID recorded');
     }
 

@@ -41,11 +41,10 @@ for (const viewport of [
       name: 'Primary workspace canvas',
       exact: true,
     });
-    // The post title is the page title: in the shared page header from md up,
-    // in the page's own bar on phones.
+    // The post title is the page title, in the shared page header.
     await expect(
-      canvas
-        .or(page.getByTestId('page-header'))
+      page
+        .getByTestId('page-header')
         .getByRole('heading', { level: 1, name: 'Responsive draft' }),
     ).toBeVisible();
     // The first editable region is the post editor.

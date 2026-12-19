@@ -25,7 +25,10 @@ import { SocialInboxRealtimeService } from '@api/collections/social-inbox/servic
 import { SocialInboxReplySenderService } from '@api/collections/social-inbox/services/social-inbox-reply-sender.service';
 import { SocialInboxThreadsIngestionService } from '@api/collections/social-inbox/services/social-inbox-threads-ingestion.service';
 import { YoutubeMemberApprovalRequiredException } from '@api/publish-approvals/youtube-member-approval';
-import { X_RATE_LIMIT_ERROR } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
+import {
+  X_CREDITS_DEPLETED_ERROR,
+  X_RATE_LIMIT_ERROR,
+} from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
 import {
@@ -4096,6 +4099,37 @@ describe('SocialInboxService', () => {
         reason: 'missing_permission',
       });
     });
+
+    it.each([
+      {
+        code: 402,
+        data: { type: 'https://api.x.com/2/problems/credits-depleted' },
+      },
+      {
+        code: 403,
+        data: {
+          detail: 'Your monthly spend cap has been reached.',
+          type: 'https://api.x.com/2/problems/spend-cap-reached',
+        },
+      },
+    ])(
+      'reports an out-of-credits X $code as such, not as a missing permission',
+      async (providerError) => {
+        const context = createContext();
+        context.prisma.credential.findMany.mockResolvedValue([xCredential]);
+        context.twitterService.listDirectMessages.mockRejectedValue(
+          Object.assign(new Error('Request failed'), providerError),
+        );
+
+        await expect(
+          context.service.ingestXDms(scope, { limit: 25 }),
+        ).rejects.toMatchObject({
+          isRateLimited: false,
+          message: X_CREDITS_DEPLETED_ERROR,
+          reason: 'provider_error',
+        });
+      },
+    );
 
     it('keeps other X failures as provider errors', async () => {
       const context = createContext();

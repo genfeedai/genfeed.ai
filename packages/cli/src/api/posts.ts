@@ -34,6 +34,8 @@ export interface PostRemoval {
     deleted: string[];
     kept: { id: string; reason: 'not-editable' | 'used-by-another-post' }[];
   };
+  /** The link to the draft the provider holds; never a public URL. */
+  draftUrl: string | null;
   platform: string | null;
   platformDeletion: 'deleted' | 'not-published' | 'not-requested';
   postId: string;
@@ -58,6 +60,8 @@ export async function deletePost(
 
 export interface PostPlatformEdit {
   description: string;
+  /** The link to the draft the provider holds; never a public URL. */
+  draftUrl: string | null;
   /** True only when the social network confirmed the live edit. */
   editedOnPlatform: boolean;
   label: string | null;

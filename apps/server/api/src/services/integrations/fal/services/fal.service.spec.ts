@@ -731,37 +731,33 @@ describe('FalService durable video requests', () => {
     expect(get).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
   });
-  it.each([
-    { width: 1920, height: 1080, duration: 5 },
-    {},
-    { width: 0, height: 1080, duration: 5 },
-  ])(
-    'retains the output with optional actual billing quantities %j',
-    async (dimensions) => {
-      const { service, get } = createHarness();
-      get
-        .mockReturnValueOnce(of({ data: { status: 'COMPLETED' } }))
-        .mockReturnValueOnce(
-          of({
-            data: {
-              video: { url: 'https://cdn.example/video.mp4', ...dimensions },
+  it('returns only the URL of a completed video, whatever size fal reports', async () => {
+    const { service, get } = createHarness();
+    get
+      .mockReturnValueOnce(of({ data: { status: 'COMPLETED' } }))
+      .mockReturnValueOnce(
+        of({
+          data: {
+            video: {
+              duration: 5,
+              height: 1080,
+              url: 'https://cdn.example/video.mp4',
+              width: 1920,
             },
-          }),
-        );
-      const result = await service.readVideoRequest(
-        'fal-request:fal-ai/kling-video/v3/pro:req-1',
+          },
+        }),
       );
-      expect(result).toEqual({
-        state: 'completed',
-        videoUrl: 'https://cdn.example/video.mp4',
-        ...(dimensions.width === 1920 ? { quantities: dimensions } : {}),
-      });
-      expect(get).toHaveBeenCalledWith(
-        'https://queue.fal.run/fal-ai/kling-video/requests/req-1/status',
-        expect.anything(),
-      );
-    },
-  );
+    await expect(
+      service.readVideoRequest('fal-request:fal-ai/kling-video/v3/pro:req-1'),
+    ).resolves.toEqual({
+      state: 'completed',
+      videoUrl: 'https://cdn.example/video.mp4',
+    });
+    expect(get).toHaveBeenCalledWith(
+      'https://queue.fal.run/fal-ai/kling-video/requests/req-1/status',
+      expect.anything(),
+    );
+  });
   it('keeps processing work pending without cancelling it', async () => {
     const { service, get, put } = createHarness();
     get.mockReturnValue(of({ data: { status: 'IN_PROGRESS' } }));

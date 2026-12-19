@@ -61,32 +61,32 @@ test.describe('Workflows', () => {
     await expect(
       authenticatedPage.locator(workflowsBackLinkSelector).first(),
     ).toBeVisible();
-    const editorActions = authenticatedPage.getByTestId(
-      'workflow-editor-section-actions',
-    );
-    await expect(editorActions).toBeVisible();
-    // The workflow's context opens in the output pane from the topbar icon
-    // and the same icon brings the canvas back.
+    const pageHeader = authenticatedPage.getByTestId('page-header');
+    await expect(pageHeader.getByTestId('workflow-editor-run')).toBeVisible();
+    // The workflow's context opens in the right panel from the topbar icon,
+    // beside the canvas, and the same icon closes it.
     const contextToggle = authenticatedPage.getByTestId(
       'topbar-context-toggle',
     );
     await expect(contextToggle).toBeVisible();
-    const contextPanel = authenticatedPage.getByRole('tabpanel', {
-      name: 'Context',
-    });
-    await expect(contextPanel).toBeHidden();
+    const contextPanel = authenticatedPage.getByTestId('context-sidebar');
+    await expect(contextToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(contextPanel).not.toBeInViewport();
     await contextToggle.click();
-    await expect(contextPanel).toBeVisible();
+    await expect(contextPanel).toBeInViewport();
     await expect(
       contextPanel.getByText(workflow.name, { exact: true }),
     ).toBeVisible();
-    await contextToggle.click();
-    await expect(contextPanel).toBeHidden();
     await expect(
-      editorActions.getByRole('button', { name: 'Publish' }),
+      authenticatedPage.locator('.react-flow').first(),
+    ).toBeVisible();
+    await contextToggle.click();
+    await expect(contextPanel).not.toBeInViewport();
+    await expect(
+      pageHeader.getByRole('button', { name: 'Publish' }),
     ).toBeVisible();
     // The "..." menu sits in the page header's icon actions, right of the
-    // title, not in the editor's actions cluster.
+    // title.
     await authenticatedPage
       .getByTestId('page-header-icon-actions')
       .getByRole('button', { name: 'Workflow actions' })
@@ -114,7 +114,9 @@ test.describe('Workflows', () => {
       authenticatedPage.locator(workflowsBackLinkSelector).first(),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('button', { name: 'Untitled Workflow' }),
+      authenticatedPage
+        .getByTestId('page-header')
+        .getByRole('heading', { name: 'Untitled Workflow' }),
     ).toBeVisible();
     await expect(
       authenticatedPage.getByRole('button', { name: 'Publish' }),

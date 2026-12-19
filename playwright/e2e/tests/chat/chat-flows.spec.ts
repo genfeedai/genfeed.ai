@@ -236,9 +236,7 @@ async function sendAndAwaitThreadRoute(
 ): Promise<string> {
   await agentPage.goto();
   await assertNoErrorBoundaryFallback(authenticatedPage, agentPage.url);
-  const expectedThreadUrl = orgPath(
-    `${APP_ROUTES.AGENT.ROOT}/${threadId}?view=full`,
-  );
+  const expectedThreadUrl = orgPath(`${APP_ROUTES.AGENT.ROOT}/${threadId}`);
   const expectedThreadUrlPattern = exactUrlPattern(
     expectedThreadUrl,
     authenticatedPage.url(),

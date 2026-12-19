@@ -1571,16 +1571,19 @@
     "checkEmail": "Prüfen Sie Ihr E-Mail-Postfach",
     "clickEmailLink": "Klicken Sie auf den Link in Ihrer E-Mail, um sich anzumelden.",
     "connectTitle": "Mit Genfeed verbinden",
+    "continueWithCode": "Mit Code fortfahren",
     "desktopDescription": "Melden Sie sich sicher in Ihrem System-Browser an.",
     "email": "E-Mail",
     "emailPassword": "E-Mail / Passwort",
     "emailPlaceholder": "sie@beispiel.de",
+    "finishInBrowser": "Schließen Sie die Anmeldung dort ab. Dieses Fenster macht von selbst weiter.",
     "forgotPassword": "Passwort vergessen?",
     "google": "Google",
     "magicLink": "Magic Link",
     "magicLinkDescription": "Geben Sie Ihre E-Mail-Adresse ein, und wir senden Ihnen einen sicheren Anmeldelink.",
     "magicLinkTitle": "Mit einem Magic Link anmelden",
     "noAccount": "Sie haben noch kein Konto?",
+    "openBrowserAgain": "Browser erneut öffnen",
     "password": "Passwort",
     "passwordDescription": "Verwenden Sie Ihre Genfeed-E-Mail-Adresse und Ihr Passwort.",
     "passwordPlaceholder": "Geben Sie Ihr Passwort ein",
@@ -1590,10 +1593,14 @@
     "signIn": "Anmelden",
     "signInCode": "Anmeldecode",
     "signInCodePlaceholder": "Code aus dem Browser einfügen",
+    "signingIn": "Sie werden angemeldet",
+    "signingInDescription": "Genfeed öffnet sich gleich.",
+    "signInStalled": "Die Anmeldung dauert zu lange. Prüfen Sie Ihre Verbindung und melden Sie sich erneut an.",
     "signInWithGenfeed": "Mit Genfeed anmelden",
     "signOutFailed": "Ihre Sitzung konnte nicht beendet werden. Sie ist auf diesem Gerät möglicherweise noch aktiv.",
     "signOutRetry": "Erneut versuchen",
     "signUp": "Registrieren",
+    "useCodeInstead": "Stattdessen Anmeldecode verwenden",
     "waitingForBrowser": "Warten auf den Browser…"
   },
   "authShowcase": {
@@ -1805,7 +1812,7 @@
     }
   },
   "desktopAuth": {
-    "pasteCodeHint": "Quell-Checkouts lassen sich nicht automatisch öffnen. Kopieren Sie den Code aus diesem Tab und fügen Sie ihn hier ein."
+    "pasteCodeHint": "Wenn sich Genfeed nicht geöffnet hat, kopieren Sie den Code aus dem Browser-Tab und fügen Sie ihn hier ein."
   },
   "oauth": {
     "platformCallback": {
@@ -1969,15 +1976,24 @@
           "ads": "Anzeigen",
           "analytics": "Analysen",
           "articles": "Artikel",
+          "brandKit": "Markenkit",
           "brands": "Marken",
+          "chat": "Agenten-Chat",
+          "clips": "Clips",
           "credits": "Credits",
           "drafts": "Entwürfe",
           "images": "Bilder",
+          "inbox": "Posteingang",
+          "knowledge": "Wissen",
+          "motion": "Motion",
           "prompts": "Prompts",
           "publishing": "Veröffentlichung",
           "scheduling": "Planung",
+          "settings": "Einstellungen",
+          "skills": "Skills",
           "trends": "Trends",
-          "videos": "Videos"
+          "videos": "Videos",
+          "workflows": "Workflows"
         }
       },
       "result": {
@@ -2195,10 +2211,6 @@
   },
   "agentWorkspace": {
     "conversation": "Unterhaltung",
-    "exitFullPage": "Zurück zum Orchestrator und zu den Threads",
-    "hideThreads": "Threads ausblenden",
-    "orchestrator": "Orchestrator",
-    "showThreads": "Threads einblenden",
     "start": {
       "modeAgent": "Agent",
       "modeLabel": "Wie erstellen",
@@ -2208,7 +2220,9 @@
       "techniqueKind": "Technik",
       "techniques": "Techniken",
       "title": "Was möchtest du erstellen?"
-    }
+    },
+    "hideOutputs": "Ergebnisse ausblenden",
+    "showOutputs": "Ergebnisse anzeigen"
   },
   "agentOutput": {
     "agent": "Agent",
@@ -2238,21 +2252,17 @@
   },
   "agentThreads": {
     "actions": "Aktionen für {title}",
-    "breadcrumb": "Speicherort des Threads",
-    "empty": "Noch keine Threads. Bitten Sie den Orchestrator, einen zu starten.",
+    "empty": "Keine aktiven Threads",
     "filters": {
       "owner": "Inhaber",
       "ownerAll": "Alle",
       "ownerMine": "Meine",
       "ownerShared": "Mit mir geteilt"
     },
-    "gallery": "Thread-Galerie",
-    "galleryCount": "{count, plural, one {# Ausgabe} other {# Ausgaben}}",
     "groups": {
       "earlier": "Früher",
       "needsYou": "Braucht Sie",
       "readyForReview": "Bereit zur Prüfung",
-      "recent": "Zuletzt",
       "resolved": "Erledigt",
       "snoozed": "Zurückgestellt",
       "working": "In Arbeit"
@@ -2270,18 +2280,11 @@
       "teammate": "Teammitglied",
       "title": "An ein Teammitglied übergeben"
     },
-    "loadFailed": "Dieser Thread konnte nicht geladen werden.",
     "loadMoreResolved": "Weitere erledigte laden",
     "loading": "Threads werden geladen",
-    "loadingMessages": "Nachrichten werden geladen",
-    "moreActions": "Weitere Aktionen",
     "noMatches": "Keine passenden Threads.",
-    "noMessages": "Noch keine Nachrichten.",
     "nothingNeedsYou": "Nichts braucht Sie.",
-    "openFull": "Ganze Seite öffnen",
-    "planDecisionFailed": "Ihre Entscheidung konnte nicht gesendet werden. Versuchen Sie es erneut.",
     "reopen": "Wieder öffnen",
-    "reopenToSteer": "Öffnen Sie diesen Thread wieder, um ihn zu steuern.",
     "resolve": "Erledigen",
     "resolved": "Erledigt",
     "search": "Threads durchsuchen",
@@ -2295,15 +2298,12 @@
     },
     "share": {
       "action": "Teilen",
-      "accessBadge": "{owner} · {level}",
       "accessFor": "Zugriff für {name}",
       "accessLevel": "Zugriffsstufe",
-      "accessUnverified": "Zugriff nicht verifiziert",
       "brandHint": "Alle mit Zugriff auf {brand}",
       "brandMembersCan": "Mitglieder von {brand} können",
       "canPrompt": "Kann Prompts senden",
       "canView": "Kann ansehen",
-      "checkingAccess": "Zugriff wird geprüft…",
       "description": "Teammitglieder sehen den Verlauf. Mit „Kann Prompts senden“ werden ihre Nachrichten mit ihren eigenen Berechtigungen und Credits ausgeführt.",
       "done": "Fertig",
       "everyMemberCan": "Jedes Mitglied kann",
@@ -2329,9 +2329,7 @@
       "scopeBrand": "Marke",
       "scopeOrganization": "Organisation",
       "scopePeople": "{count, plural, one {# Person} other {# Personen}}",
-      "scopePrivate": "Privat",
       "sharedScope": "Geteilt · {scope}",
-      "steerPlaceholderShared": "Schreiben Sie dem Agenten. Alle in diesem Thread sehen es.",
       "thisBrand": "Diese Marke",
       "title": "Diesen Thread teilen",
       "unverifiedAfterChange": "Die Änderung konnte nicht bestätigt werden. Der Zugriff auf diesen Thread ist nicht verifiziert, bis er erneut bestätigt wird.",
@@ -2341,12 +2339,11 @@
     },
     "statusDone": "Erledigt",
     "statusIdle": "Inaktiv",
-    "steerFailed": "Senden nicht möglich. Versuchen Sie es erneut.",
-    "steerPlaceholder": "Sagen Sie diesem Thread, was geändert werden soll",
-    "threads": "Threads",
     "unsnooze": "Jetzt anzeigen",
     "waitForGeneration": "Auf Generierung warten",
-    "untitled": "Ohne Titel"
+    "untitled": "Ohne Titel",
+    "assistant": "Assistent",
+    "assistantHint": "Steuert alle deine Threads"
   },
   "contextSidebar": {
     "close": "Details schließen",
@@ -2355,6 +2352,7 @@
     "empty": "Wählen Sie ein Element, um Details zu sehen",
     "label": "Auswahldetails",
     "resize": "Details in der Größe ändern",
+    "runWorkflow": "Workflow ausführen",
     "workflow": "Workflow",
     "workflowRun": "Workflow-Lauf"
   },
@@ -2466,6 +2464,8 @@
       "saveFailed": "Das Ergebnis konnte nicht gespeichert werden. Prüfe die Bibliothek.",
       "checkConnection": "Prüfe die Verbindung zum Anbieter und die Berechtigungen.",
       "checkCredits": "Prüfe das Guthaben des Arbeitsbereichs.",
+      "modelUnavailable": "Das Modell ist nicht verfügbar. Wähle im Workflow ein anderes Modell.",
+      "providerBusy": "Der Anbieter hat nicht rechtzeitig geantwortet. Versuche es später erneut.",
       "workflowFailed": "Prüfe die Eingaben und Einstellungen des Workflows."
     },
     "credentials": {
@@ -2626,7 +2626,6 @@
         "workflow": "Workflow öffnen"
       },
       "detail": {
-        "type": "Typ",
         "runs": "Läuft",
         "nextRun": "Nächster Lauf",
         "lastRun": "Letzter Lauf"
@@ -2675,6 +2674,15 @@
           "cadenceRequired": "Wähle vor dem Speichern einen Rhythmus.",
           "save": "Die Konversation konnte nicht gespeichert werden."
         }
+      },
+      "panel": {
+        "tab": "Einzelheiten",
+        "runsTab": "Letzte Ausführungen",
+        "tabs": "Bereiche des Zeitplans",
+        "noRuns": "Noch keine Ausführungen",
+        "runsFailed": "Die letzten Ausführungen konnten nicht geladen werden.",
+        "conversationRuns": "Jede Ausführung öffnet eine Unterhaltung. Die neueste ist in diesem Bereich verlinkt.",
+        "schedule": "Zeitplan"
       }
     },
     "agentDetail": {
@@ -2705,7 +2713,6 @@
       "activityRunGenerated": "{count} generiert · {credits} Credits",
       "activityRunPosts": "{count, plural, one {# Beitrag} other {# Beiträge}}: {titles}{more, plural, =0 {} other { und # weitere}}",
       "activityWeeklyReport": "Wochenbericht",
-      "agents": "Agenten",
       "attributed": "Inhalten dieses Agenten zugeordnet.",
       "backToHub": "Zurück zum Agent Hub",
       "deactivate": "Deaktivieren",
@@ -2956,7 +2963,10 @@
       "empty": "Noch keine Workflow-Ausführungen.",
       "unavailableWorkflow": "Workflow nicht verfügbar",
       "recentRuns": "Letzte Läufe",
-      "emptyFiltered": "Keine Workflow-Ausführungen entsprechen Ihrer Suche.",
+      "emptyFiltered": "Keine Ausführungen entsprechen deiner Suche.",
+      "refreshFailed": "Die Ausführungen konnten nicht aktualisiert werden.",
+      "loadFailed": "Die Ausführungen konnten nicht geladen werden.",
+      "searchPlaceholder": "Ausführungen suchen",
       "columnRun": "Lauf",
       "statusCancelled": "Abgebrochen",
       "statusCompleted": "Abgeschlossen",
@@ -2997,36 +3007,38 @@
       "title": "Workflow ausführen"
     },
     "workflows": {
-      "bot": {
-        "backToAutomation": "Zurück zur Automatisierung"
-      },
       "actions": {
         "archive": "Archivieren",
         "delete": "Löschen",
         "disableSchedule": "Zeitplan deaktivieren",
         "duplicate": "Duplizieren",
+        "export": "Exportieren",
+        "import": "Importieren",
+        "importFailed": "Diese Datei konnte nicht importiert werden. Wähle eine aus Genfeed exportierte Workflow-Datei.",
         "menu": "Workflow-Aktionen",
         "open": "Öffnen",
         "publish": "Veröffentlichen",
         "publishAlreadyPublished": "Dieser Workflow ist bereits veröffentlicht.",
         "publishArchived": "Archivierte Workflows können nicht veröffentlicht werden.",
         "publishRequiresNodes": "Fügen Sie vor dem Veröffentlichen mindestens einen Knoten hinzu.",
+        "rename": "Umbenennen",
+        "renameCancel": "Abbrechen",
+        "renameLabel": "Workflow-Name",
+        "renameSave": "Speichern",
+        "renameTitle": "Workflow umbenennen",
         "retry": "Erneut versuchen",
         "run": "Ausführen",
         "runRequiresNodes": "Fügen Sie vor dem Ausführen mindestens einen Knoten hinzu.",
         "running": "Läuft…",
         "schedule": "Planen",
-        "scheduleTooltip": "Wiederkehrenden Zeitplan festlegen"
+        "scheduleTooltip": "Wiederkehrenden Zeitplan festlegen",
+        "shortcuts": "Tastenkürzel"
       },
       "detail": {
         "loadingEditor": "Editor wird geladen…"
       },
       "executions": {
-        "trigger": "Auslöser",
-        "viewDetails": "Details ansehen",
-        "accounting": {
-          "error": "Fehler"
-        }
+        "viewDetails": "Details ansehen"
       },
       "library": {
         "autopilot": "Agent",
@@ -3109,7 +3121,6 @@
         "title": "Workflow planen"
       },
       "runDetail": {
-        "backToRuns": "Ausführungen",
         "viewWorkflow": "Workflow ansehen",
         "resume": "Ausführung fortsetzen",
         "resumeFailed": "Diese Ausführung konnte nicht fortgesetzt werden. Versuche es erneut.",
@@ -3124,7 +3135,7 @@
         "failed": "Diese Ausführung ist fehlgeschlagen",
         "stepsFinished": "{count, plural, one {# Schritt abgeschlossen.} other {# Schritte abgeschlossen.}}",
         "stepsFinishedResumable": "{count, plural, one {# Schritt abgeschlossen.} other {# Schritte abgeschlossen.}} Beim Fortsetzen geht es mit dem fehlgeschlagenen Schritt weiter.",
-        "errorDetails": "Fehlerdetails",
+        "stepsVerifiable": "{count, plural, one {# Schritt abgeschlossen.} other {# Schritte abgeschlossen.}} Beim Fortsetzen werden die gespeicherten Ergebnisse geprüft. Kein Schritt wird erneut ausgeführt.",
         "started": "Gestartet",
         "duration": "Dauer",
         "trigger": "Auslöser",
@@ -3134,12 +3145,31 @@
         "currentStep": "Aktueller Schritt",
         "timeLeft": "Verbleibende Zeit",
         "stepDetails": "Details",
-        "error": "Fehler",
         "output": "Ausgabe",
         "model": "Modell",
         "provider": "Anbieter",
         "retries": "{count, plural, one {# Wiederholung} other {# Wiederholungen}}",
-        "statusSkipped": "Übersprungen"
+        "statusSkipped": "Übersprungen",
+        "cancel": "Ausführung abbrechen",
+        "cancelFailed": "Diese Ausführung konnte nicht abgebrochen werden. Versuche es erneut.",
+        "runAgain": "Erneut ausführen",
+        "runAgainFailed": "Der Workflow konnte nicht gestartet werden. Versuche es erneut.",
+        "runAgainStarted": "Ausführung gestartet",
+        "openRun": "Ganze Seite öffnen",
+        "outputs": "Ergebnisse",
+        "outputsFailed": "Die Ergebnisse konnten nicht geladen werden.",
+        "noOutputs": "Diese Ausführung hat keine Medien gespeichert.",
+        "noOutputsYet": "Medien erscheinen hier, sobald Schritte fertig sind.",
+        "summary": "Übersicht",
+        "details": "Einzelheiten",
+        "panelTabs": "Bereiche der Ausführung"
+      },
+      "runConfirm": {
+        "title": "Jetzt ausführen?",
+        "priced": "{name} verbraucht etwa {credits} Credits.",
+        "unpriced": "{name} kann Credits verbrauchen.",
+        "insufficient": "{name} benötigt etwa {credits} Credits, dein Guthaben ist niedriger.",
+        "confirm": "Ausführen"
       }
     }
   },

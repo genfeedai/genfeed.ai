@@ -81,9 +81,6 @@
     "apps/web/src/components/workspace-shell/AgentDockHistory.tsx": {
       "inline-message-hand-built": 1
     },
-    "apps/web/src/components/workspace-shell/AgentThreadLightView.tsx": {
-      "inline-message-hand-built": 5
-    },
     "apps/web/src/components/workspace-shell/AgentThreadsPanel.tsx": {
       "inline-message-hand-built": 1
     },
@@ -103,9 +100,6 @@
       "inline-message-hand-built": 3
     },
     "apps/web/src/features/auth/components/modals/brands/instagram/InstagramAccountSelector.tsx": {
-      "inline-message-hand-built": 1
-    },
-    "packages/workflows/src/ui/components/CostModal.tsx": {
       "inline-message-hand-built": 1
     }
   },

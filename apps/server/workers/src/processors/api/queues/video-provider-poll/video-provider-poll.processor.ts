@@ -2,6 +2,7 @@ import { GenerationBillingService } from '@api/collections/credits/services/gene
 import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
+import { falCompletionObserver } from '@api/helpers/utils/credits/fal-completion-observer.util';
 import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
 import { ByokService } from '@api/services/byok/byok.service';
 import { BeatApiService } from '@api/services/integrations/beatapi/beatapi.service';
@@ -85,33 +86,19 @@ export class VideoProviderPollProcessor extends WorkerHost {
       return;
     }
     if (result.state === 'completed') {
-      if (
-        data.provider === 'fal' &&
-        result.quantities &&
-        ingredient.modelUsed
-      ) {
-        try {
-          await this.billing.recordProviderCompletion({
-            ingredientId: data.ingredientId,
-            organizationId: data.organizationId,
-            provider: 'fal',
-            externalId: data.externalId,
-            modelKey: ingredient.modelUsed,
-            quantities: result.quantities,
-          });
-        } catch (error: unknown) {
-          this.logger.error(
-            'Native completion proof persistence failed; retain funding',
-            error,
-            { ingredientId: data.ingredientId },
-          );
-        }
-      }
       await this.webhooks.processMediaForIngredient(
         data.ingredientId,
         IngredientCategory.VIDEO,
         result.videoUrl,
         data.externalId,
+        data.provider === 'fal' && ingredient.modelUsed
+          ? falCompletionObserver(this.billing, this.logger, {
+              externalId: data.externalId,
+              ingredientId: data.ingredientId,
+              modelKey: ingredient.modelUsed,
+              organizationId: data.organizationId,
+            })
+          : undefined,
       );
     } else if (result.state === 'failed') {
       await this.webhooks.handleFailedGenerationForIngredient(

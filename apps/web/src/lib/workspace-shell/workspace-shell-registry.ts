@@ -6,6 +6,7 @@ import {
 import type {
   RouteManifest,
   RouteManifestAdminPage,
+  RouteManifestAdminSubpage,
   RouteManifestGroup,
   RouteManifestPage,
   RouteManifestScope,
@@ -220,6 +221,10 @@ function resolveBreadcrumbMetadata(
   breadcrumb: WorkspaceShellBreadcrumbMetadata,
   params: Readonly<Record<string, string>>,
 ): WorkspaceShellBreadcrumbMetadata {
+  const { parentHref: parentPattern, ...staticBreadcrumb } = breadcrumb;
+  const parentHref = parentPattern
+    ? interpolateCanonicalPattern(parentPattern, params)
+    : null;
   const leafLabel = breadcrumb.leafLabel.replace(
     ROUTE_PARAMS_PATTERN,
     (_, parameterName: string) =>
@@ -232,8 +237,9 @@ function resolveBreadcrumbMetadata(
   );
 
   return Object.freeze({
-    ...breadcrumb,
+    ...staticBreadcrumb,
     leafLabel,
+    ...(parentHref ? { parentHref } : {}),
     ...(parentLabel ? { parentLabel } : {}),
   });
 }
@@ -302,8 +308,7 @@ function registerManifestPage(
 
 function registerAdminPage(
   page: RouteManifestAdminPage,
-  path: string,
-  title: string | undefined,
+  { parent, path, title }: RouteManifestAdminSubpage,
 ): WorkspaceShellRouteRegistration {
   return freezeRouteRegistration(
     path,
@@ -316,7 +321,11 @@ function registerAdminPage(
       switcherItems: ['admin'],
       telemetryClass: 'management',
     },
-    getRouteBreadcrumbMetadata(path, title ? { leafLabel: title } : {}),
+    getRouteBreadcrumbMetadata(path, {
+      leafLabel: title,
+      parentHref: parent?.href,
+      parentLabel: parent?.label,
+    }),
   );
 }
 
@@ -333,11 +342,12 @@ export function buildProtectedRouteInventory(
       .map(({ group, page }) => registerManifestPage(scope, group, page)),
   );
   const adminRegistrations = manifest.adminPages.flatMap((page) => [
-    registerAdminPage(page, page.path, page.title),
+    registerAdminPage(page, { path: page.path, title: page.title }),
     ...(page.subpaths ?? []).map((subpath) =>
-      typeof subpath === 'string'
-        ? registerAdminPage(page, subpath, undefined)
-        : registerAdminPage(page, subpath.path, subpath.title),
+      registerAdminPage(
+        page,
+        typeof subpath === 'string' ? { path: subpath } : subpath,
+      ),
     ),
   ]);
 

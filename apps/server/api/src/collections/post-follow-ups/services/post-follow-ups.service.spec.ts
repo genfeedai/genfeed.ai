@@ -337,6 +337,44 @@ describe('PostFollowUpsService', () => {
       });
     });
 
+    it.each([
+      {
+        dueAt: new Date('2026-12-12T11:00:00.000Z'),
+        name: 'counts the delay from the publication date when only that is recorded',
+        publicationDate: PUBLISHED_AT,
+      },
+      {
+        dueAt: null,
+        name: 'leaves the delay open while the provider holds the source as a draft',
+        publicationDate: null,
+      },
+    ])('$name', async ({ dueAt, publicationDate }) => {
+      const stored = row();
+      const { prisma, service } = setup({ row: stored });
+      const sourceRow: Record<string, unknown> = source({
+        publicationDate,
+        publishedAt: null,
+      });
+      // Answer with the selected columns only, as the database does.
+      prisma.post.findFirst.mockImplementation(
+        async ({ select }: { select: Record<string, unknown> }) =>
+          Object.fromEntries(
+            Object.keys(select).map((column) => [column, sourceRow[column]]),
+          ),
+      );
+
+      await service.approve(
+        'org-1',
+        'user-2',
+        'follow-up-1',
+        computePostFollowUpFingerprint(stored),
+      );
+
+      expect(
+        prisma.postFollowUp.updateMany.mock.calls[0][0].data,
+      ).toMatchObject({ dueAt, status: PostFollowUpStatus.SCHEDULED });
+    });
+
     it('rejects approval if the saved words change while checking the source', async () => {
       const original = row();
       const saved = row({ commentary: 'Edited while approving' });

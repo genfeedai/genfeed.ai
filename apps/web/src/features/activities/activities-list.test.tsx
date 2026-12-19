@@ -1,9 +1,15 @@
+import { translateFromPseudoCatalog } from '@app-tests/next-intl.stub';
 import {
   ContextSidebarHeaderOutlet,
   ContextSidebarOutlet,
   ContextSidebarProvider,
 } from '@contexts/ui/context-sidebar-context';
-import { ActivityKey, PageScope } from '@genfeedai/contracts';
+import {
+  ActivityKey,
+  ChargeOutputState,
+  IngredientCategory,
+  PageScope,
+} from '@genfeedai/contracts';
 import type {
   IActivity,
   IActivityPopulated,
@@ -32,9 +38,18 @@ const mockRouterPush = vi.fn();
 let mockActivities: IActivity[] = [];
 let isLoading = false;
 
+const locale = vi.hoisted(() => ({ isPseudo: false }));
+
 vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  const { translateFromCatalog, translateFromPseudoCatalog } = await import(
+    '@app-tests/next-intl.stub'
+  );
+  return {
+    useTranslations: (namespace: string) =>
+      locale.isPseudo
+        ? translateFromPseudoCatalog(namespace)
+        : translateFromCatalog(namespace),
+  };
 });
 
 vi.mock('@/hooks/data/activities/use-activities/use-activities', () => ({
@@ -68,15 +83,19 @@ vi.mock(
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
   default: ({
+    totalLabel,
     totals,
   }: {
+    totalLabel?: string;
     totals?: { totalDocs: number; totalPages: number };
   }) => (
     <nav
       aria-label="pagination"
       data-total-docs={totals?.totalDocs}
       data-total-pages={totals?.totalPages}
-    />
+    >
+      {totalLabel}
+    </nav>
   ),
 }));
 
@@ -163,6 +182,7 @@ describe('ActivitiesList', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    locale.isPseudo = false;
     isLoading = false;
     mockActivities = [
       buildActivity({ id: 'activity-1', isRead: false }),
@@ -395,6 +415,51 @@ describe('ActivitiesList', () => {
     await waitFor(() => {
       expect(mockMarkActivitiesAsRead).toHaveBeenCalledWith();
     });
+  });
+
+  it('names how many activities the bulk action marks as read', async () => {
+    const user = userEvent.setup();
+    render(
+      <ActivitiesList
+        scope={PageScope.ORGANIZATION}
+        isStatsEnabled={false}
+        isFiltersEnabled={false}
+      />,
+    );
+
+    await user.click(screen.getAllByRole('checkbox')[1]);
+
+    expect(
+      screen.getByRole('button', { name: 'Mark 1 as read' }),
+    ).toBeEnabled();
+  });
+
+  it('translates the bulk action and the pagination total', async () => {
+    locale.isPseudo = true;
+    const translate = translateFromPseudoCatalog('pages.activities');
+    const user = userEvent.setup();
+    render(
+      <ActivitiesList
+        scope={PageScope.ORGANIZATION}
+        isStatsEnabled={false}
+        isFiltersEnabled={false}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: translate('markAllRead') }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent(translate('totalLabel'));
+
+    await user.click(screen.getAllByRole('checkbox')[1]);
+
+    expect(
+      screen.getByRole('button', {
+        name: translate('markSelectedRead', { count: 1 }),
+      }),
+    ).toBeEnabled();
   });
 
   it('disables the bulk action when every activity is already read', () => {
@@ -1001,6 +1066,145 @@ describe('ActivitiesList', () => {
       expect(
         await screen.findByTestId('activity-post-preview'),
       ).toHaveTextContent('Is AI not supposed to use all of the water');
+    });
+  });
+
+  describe('a credit charge for generated media', () => {
+    const FILE_URL = 'https://cdn.example/signed-file?sig=1';
+
+    function chargeActivity(
+      chargeOutputState: ChargeOutputState | undefined,
+      output?: Partial<IIngredient>,
+    ): IActivity {
+      return buildActivity({
+        chargeOutputState,
+        entityModel: 'CreditTransaction',
+        ingredient: output as IIngredient | undefined,
+        key: ActivityKey.CREDITS_REMOVE,
+        source: 'video-generation',
+        value: JSON.stringify({ description: 'Video generation', value: 78 }),
+      });
+    }
+
+    function output(
+      category: IngredientCategory,
+      overrides: Partial<IIngredient> = {},
+    ): Partial<IIngredient> {
+      return {
+        category,
+        cdnUrl: FILE_URL,
+        id: 'asset-1',
+        ingredientUrl: FILE_URL,
+        ...overrides,
+      };
+    }
+
+    async function openCharge(activity: IActivity): Promise<HTMLElement> {
+      mockActivities = [activity];
+      renderWithSidebar(PageScope.BRAND);
+      await userEvent.setup().click(getActivityRows()[0]);
+      return screen.findByTestId('activity-detail-panel');
+    }
+
+    it('plays the video and links straight to it', async () => {
+      const panel = await openCharge(
+        chargeActivity(
+          ChargeOutputState.AVAILABLE,
+          output(IngredientCategory.VIDEO),
+        ),
+      );
+
+      expect(panel.querySelector('video')).toHaveAttribute('src', FILE_URL);
+      expect(
+        within(panel)
+          .getByRole('link', { name: 'Open video' })
+          .getAttribute('href'),
+      ).toMatch(/^\/acme\/news\/library\/.*asset-1/);
+      expect(
+        within(panel).queryByTestId('activity-charge-notice'),
+      ).not.toBeInTheDocument();
+      // The row itself shows the video's first frame.
+      expect(
+        getActivityRows()[0].querySelector('video')?.getAttribute('src'),
+      ).toContain(FILE_URL);
+    });
+
+    it('shows the image and links straight to it', async () => {
+      const panel = await openCharge(
+        chargeActivity(
+          ChargeOutputState.AVAILABLE,
+          output(IngredientCategory.IMAGE),
+        ),
+      );
+
+      expect(panel.querySelector('img')).toHaveAttribute('src', FILE_URL);
+      expect(
+        within(panel).getByRole('link', { name: 'Open image' }),
+      ).toBeInTheDocument();
+      expect(getActivityRows()[0].querySelector('img')).toHaveAttribute(
+        'src',
+        FILE_URL,
+      );
+    });
+
+    it.each([IngredientCategory.MUSIC, IngredientCategory.VOICE])(
+      'plays %s and links straight to it',
+      async (category) => {
+        const panel = await openCharge(
+          chargeActivity(ChargeOutputState.AVAILABLE, output(category)),
+        );
+
+        expect(
+          within(panel).getByRole('button', { name: /^Play preview/ }),
+        ).toBeEnabled();
+        expect(
+          within(panel).getByRole('link', { name: 'Open audio' }),
+        ).toBeInTheDocument();
+      },
+    );
+
+    it.each([
+      [ChargeOutputState.DELETED, /deleted/i],
+      [ChargeOutputState.MULTIPLE, /more than one|several/i],
+      [ChargeOutputState.UNAVAILABLE, /./],
+    ])(
+      'says why there is nothing to show when it is %s',
+      async (state, copy) => {
+        const panel = await openCharge(chargeActivity(state));
+
+        expect(
+          within(panel).getByTestId('activity-charge-notice'),
+        ).toHaveTextContent(copy);
+        expect(
+          panel.querySelector('video, img, [data-media-player]'),
+        ).toBeNull();
+        expect(getActivityRows()[0].querySelector('video, img')).toBeNull();
+      },
+    );
+
+    it('never plays a URL the API did not sign', async () => {
+      const panel = await openCharge(
+        chargeActivity(
+          ChargeOutputState.AVAILABLE,
+          output(IngredientCategory.VIDEO, {
+            cdnUrl: undefined,
+            ingredientUrl: 'https://cdn.example/ingredients/videos/asset-1',
+          }),
+        ),
+      );
+
+      expect(panel.querySelector('video')).toBeNull();
+      expect(
+        within(panel).getByTestId('activity-charge-notice'),
+      ).toBeInTheDocument();
+    });
+
+    it('adds no notice to a charge that never had media', async () => {
+      const panel = await openCharge(chargeActivity(undefined));
+
+      expect(
+        within(panel).queryByTestId('activity-charge-notice'),
+      ).not.toBeInTheDocument();
     });
   });
 });

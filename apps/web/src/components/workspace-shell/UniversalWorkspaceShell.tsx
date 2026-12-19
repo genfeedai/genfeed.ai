@@ -320,10 +320,7 @@ function UniversalWorkspaceShellContent({
     normalizedPathname.startsWith(`${APP_ROUTES.AGENT.ROOT}/`);
   // Pages that render `AgentOutputShell` are the conversation's other half:
   // like `/agent`, the product dock stays off and the composer sits in flow.
-  const isAgentOutputSurface = isAgentOutputRoute(
-    normalizedPathname,
-    searchParams,
-  );
+  const isAgentOutputSurface = isAgentOutputRoute(normalizedPathname);
   const isUnthreadedConversation =
     normalizedPathname === APP_ROUTES.AGENT.ROOT ||
     normalizedPathname === APP_ROUTES.AGENT.NEW;
@@ -654,11 +651,18 @@ function UniversalWorkspaceShellContent({
   // The split pages list threads and take attached records without the dock.
   const isConversationHost =
     isAgentDockHost || (Boolean(agentDock) && isAgentOutputSurface);
+  // The editor sends its conversation with Run. Keep each saved workflow
+  // on its own conversation, scoped by the organization and brand in the URL.
+  const workflowThreadKey =
+    surfaceKey === 'automation-workflows-editor' &&
+    !normalizedPathname.endsWith('/new')
+      ? `workflow:${rawPathname}`
+      : null;
   const dockThreads = useAgentDockThreads(
     agentApiService,
     isConversationHost,
     !isAgentRoute,
-    productSurfaceAdapter?.threadKey ?? null,
+    productSurfaceAdapter?.threadKey ?? workflowThreadKey,
   );
   const closeAgentDock = agentDock?.close;
   const openAgentDock = agentDock?.open;
@@ -731,6 +735,7 @@ function UniversalWorkspaceShellContent({
   const [isOutputContextOpen, setIsOutputContextOpen] = useOutputContextOpen(
     normalizedPathname,
     hasContextView,
+    isAgentRoute ? contextSidebar : null,
   );
 
   const handleSelectPanelTab = useCallback(
@@ -1188,16 +1193,9 @@ function UniversalWorkspaceShellContent({
 
   // What `AgentOutputShell` renders on a split page: the same conversation,
   // thread list and context as the dock, hosted in the page's own columns.
-  const getFullThreadHref = useCallback(
-    (threadId: string) =>
-      orgHref(buildAgentThreadHref(threadId, { isFull: true })),
+  const getThreadHref = useCallback(
+    (threadId: string) => orgHref(buildAgentThreadHref(threadId)),
     [orgHref],
-  );
-  const openFullThreadFromPage = useCallback(
-    (threadId: string) => {
-      push(getFullThreadHref(threadId));
-    },
-    [getFullThreadHref, push],
   );
   const agentOutputHost = useMemo<AgentOutputHostValue | null>(() => {
     if (!isAgentOutputSurface) {
@@ -1216,9 +1214,10 @@ function UniversalWorkspaceShellContent({
       threadsPanel: (
         <AgentThreadsPanel
           apiService={agentApiService}
-          getThreadHref={getFullThreadHref}
+          assistantHref={orgHref(APP_ROUTES.AGENT.ROOT)}
+          getThreadHref={getThreadHref}
           isLoading={dockThreads.isThreadListLoading}
-          onOpenFullThread={openFullThreadFromPage}
+          onNewThread={dockThreads.startThread}
           threads={threads}
         />
       ),
@@ -1229,11 +1228,11 @@ function UniversalWorkspaceShellContent({
     contextSidebar,
     dockThreads.isThreadListLoading,
     dockThreads.startThread,
-    getFullThreadHref,
+    getThreadHref,
     openFullConversation,
+    orgHref,
     isAgentOutputSurface,
     isOutputContextOpen,
-    openFullThreadFromPage,
     setIsOutputContextOpen,
     threads,
   ]);

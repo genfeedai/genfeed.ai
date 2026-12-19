@@ -241,6 +241,58 @@ describe('SchedulerPublishStateService', () => {
     );
   });
 
+  it.each([
+    { expectedStamps: 0, name: 'a provider draft', publishedAt: null },
+    {
+      expectedStamps: 1,
+      name: 'a live post',
+      publishedAt: new Date('2026-07-16T00:10:00.000Z'),
+    },
+  ])(
+    'stamps the release publish time only when its target is live: $name',
+    async ({ expectedStamps, publishedAt }) => {
+      const post = {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            externalId: '4100001',
+            publicationDate: publishedAt,
+            publishedAt,
+            targetExecutionState: TargetExecutionState.PUBLISHED,
+          },
+        ]),
+      };
+      const postGroup = {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({ id: 'group-1', publishedAt: null }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      };
+      const service = new SchedulerPublishStateService(
+        {
+          $transaction: vi.fn(async (callback) =>
+            callback(transactionFixture({ post, postGroup })),
+          ),
+        } as never,
+        { warn: vi.fn() } as never,
+        createLifecycleService() as never,
+      );
+
+      await service.transition({
+        groupId: 'group-1',
+        organizationId: 'org-1',
+        postId: 'target-1',
+        update: {
+          executionState: TargetExecutionState.PUBLISHED,
+          externalId: '4100001',
+          ...(publishedAt ? { publicationDate: publishedAt, publishedAt } : {}),
+          url: 'https://dev.to/example/article-temp-slug-1',
+        },
+      });
+
+      expect(postGroup.updateMany).toHaveBeenCalledTimes(expectedStamps);
+    },
+  );
+
   it('fails malformed target sets closed without writing a release status', async () => {
     const post = {
       findMany: vi

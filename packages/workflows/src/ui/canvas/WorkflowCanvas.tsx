@@ -5,7 +5,6 @@ import {
   BackgroundVariant,
   type Connection,
   ConnectionMode,
-  Controls,
   type EdgeChangeset,
   type EdgeTypes,
   type FitViewOptions,
@@ -33,7 +32,6 @@ import {
   ContextMenuContent,
   ContextMenuTrigger,
 } from '@genfeedai/ui/primitives/context-menu';
-import { CostModal } from '../components/CostModal';
 import { ContextMenuItems } from '../components/context-menu/ContextMenuItems';
 import { GlobalImageHistory } from '../components/GlobalImageHistory';
 import { MultiSelectToolbar } from '../components/MultiSelectToolbar';
@@ -60,6 +58,7 @@ import { useSettingsStore } from '../stores/settingsStore';
 import { useUIStore } from '../stores/uiStore';
 import { useWorkflowStore } from '../stores/workflow';
 import { getHandleType } from '../stores/workflow/helpers/nodeHelpers';
+import { CanvasControls } from './CanvasControls';
 import { ConnectionDropMenu } from './ConnectionDropMenu';
 import { EditableEdge } from './EditableEdge';
 import { GroupOverlay } from './GroupOverlay';
@@ -95,11 +94,21 @@ const edgeTypesMap: EdgeTypes = {
 
 const MINIMAP_HIDE_DELAY = 1500;
 
-// The run bar floats 20px above the canvas bottom and is about 48px tall. The
-// first fit keeps nodes above it, so a node's own buttons stay clickable.
-const FIT_VIEW_ABOVE_BOTTOM_BAR: FitViewOptions = {
-  padding: { bottom: '88px', top: 0.1, x: 0.1 },
-};
+// The tool row ends about 48px below the canvas top; the run bar starts about
+// 68px above its bottom. The first fit keeps nodes between them, so titles stay
+// readable and a node's own buttons stay clickable.
+function getFitViewOptions(
+  hasCanvasTools: boolean,
+  hasBottomBar: boolean,
+): FitViewOptions {
+  return {
+    padding: {
+      bottom: hasBottomBar ? '88px' : 0.1,
+      top: hasCanvasTools ? '72px' : 0.1,
+      x: 0.1,
+    },
+  };
+}
 
 interface StyledWorkflowEdgesOptions {
   activeNodeExecutions: ReturnType<
@@ -659,10 +668,13 @@ interface WorkflowCanvasProps {
   onDownloadAsZip?: (nodes: WorkflowNode[]) => void;
   /** The run bar floats over the canvas bottom, so fitting leaves room for it. */
   hasBottomBar?: boolean;
+  /** App tools float over the canvas top, so fitting leaves room for them. */
+  hasCanvasTools?: boolean;
 }
 
 export function WorkflowCanvas({
   hasBottomBar = false,
+  hasCanvasTools = false,
   nodeTypes: nodeTypesProp,
   onDownloadAsZip,
 }: WorkflowCanvasProps = {}) {
@@ -824,7 +836,10 @@ export function WorkflowCanvas({
     unlockAllNodes,
   });
 
-  const fitViewOptions = hasBottomBar ? FIT_VIEW_ABOVE_BOTTOM_BAR : undefined;
+  const fitViewOptions = useMemo(
+    () => getFitViewOptions(hasCanvasTools, hasBottomBar),
+    [hasBottomBar, hasCanvasTools],
+  );
   const { markTouched, markTouchedOnUserMove, refitAfterResize } =
     useFitUntilTouched(fitViewOptions);
 
@@ -916,7 +931,7 @@ export function WorkflowCanvas({
               lineWidth={1}
               color="hsl(var(--foreground) / 0.1)"
             />
-            <Controls />
+            <CanvasControls />
             {showMinimap && (
               <MiniMap
                 nodeStrokeWidth={0}
@@ -938,7 +953,6 @@ export function WorkflowCanvas({
           <ShortcutHelpModal />
           <NodeSearch />
           <ConnectionDropMenu />
-          <CostModal />
           <GlobalImageHistory />
         </div>
       </ContextMenuTrigger>

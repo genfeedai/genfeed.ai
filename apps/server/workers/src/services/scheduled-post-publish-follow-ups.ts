@@ -89,6 +89,21 @@ export class ScheduledPostPublishFollowUps {
     );
   }
 
+  /** Nothing is live to reply to, so the thread waits with its parent. */
+  holdThreadChildren(
+    post: PostEntity,
+    children: PostDocument[],
+    url: string,
+  ): void {
+    if (children.length === 0) {
+      return;
+    }
+    this.logger.warn(`${url} held thread replies behind a provider draft`, {
+      childrenCount: children.length,
+      postId: post.id.toString(),
+    });
+  }
+
   /**
    * Only SCHEDULED replies are loaded for delivery. A reply in any other live
    * state (typically FAILED when an earlier attempt failed the parent) would

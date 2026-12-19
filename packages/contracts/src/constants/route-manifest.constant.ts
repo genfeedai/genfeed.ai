@@ -280,10 +280,15 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     path: '/admin/customers/brands',
     productClass: 'visual-data',
     subpaths: [
-      { path: '/admin/customers/brands/:id', title: 'Brand Details' },
+      {
+        path: '/admin/customers/brands/:id',
+        title: 'Brand Details',
+        parent: { label: 'Brands', href: '/admin/customers/brands' },
+      },
       {
         path: '/admin/customers/brands/:id/platforms/:platform',
         title: ':platform',
+        parent: { label: 'Brand Details', href: '/admin/customers/brands/:id' },
       },
     ],
     menu: {
@@ -428,7 +433,11 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
   {
     path: '/admin/automation/models',
     subpaths: [
-      { path: '/admin/automation/models/:modelId', title: 'Model Details' },
+      {
+        path: '/admin/automation/models/:modelId',
+        title: 'Model Details',
+        parent: { label: 'Models', href: '/admin/automation/models' },
+      },
     ],
     menu: {
       id: 'models',
@@ -771,6 +780,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
         path: '/automation/campaigns/:id',
         scopes: ['brand'],
         title: 'Program',
+        parent: { label: 'Programs', href: '/automation/campaigns' },
       },
       {
         path: '/automation/content-runs',
@@ -781,6 +791,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
         path: '/automation/content-runs/:runId',
         scopes: ['brand'],
         title: 'Content Run',
+        parent: { label: 'Content Runs', href: '/automation/content-runs' },
       },
       {
         path: '/automation/workflows',
@@ -814,7 +825,11 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/analytics', title: 'Overview' },
       { path: '/analytics/overview', help: 'analyticsOverview' },
       { path: '/analytics/accounts', help: 'analyticsAccounts' },
-      { path: '/analytics/accounts/:id', title: 'Account' },
+      {
+        path: '/analytics/accounts/:id',
+        title: 'Account',
+        parent: { label: 'Accounts', href: '/analytics/accounts' },
+      },
       { path: '/analytics/links', help: 'analyticsLinks' },
       { path: '/analytics/outliers', help: 'analyticsOutliers' },
       { path: '/analytics/brands/:id', title: 'Brand Details' },
@@ -846,6 +861,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
         path: '/messages/outreach/:id',
         scopes: ['brand'],
         title: 'Outreach sequence',
+        parent: { label: 'Outreach sequences', href: '/messages/outreach' },
       },
       { path: '/messages/replies', scopes: ['brand'], help: 'messagesReplies' },
       {
@@ -874,6 +890,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
         path: '/discovery/trends/:id',
         scopes: ['brand'],
         title: 'Trend Detail',
+        parent: { label: 'Trends', href: '/discovery/trends' },
       },
     ],
   },
@@ -887,7 +904,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     switcherItems: ['agent'],
     pages: [
       { path: '/agent', title: 'New Conversation', isAgentOutput: true },
-      { path: '/agent/new', title: 'New Conversation' },
+      { path: '/agent/new', title: 'New Conversation', isAgentOutput: true },
       { path: '/agent/threads', isAgentOutput: true },
       { path: '/agent/:id', title: 'Conversation', isAgentOutput: true },
     ],
@@ -1159,24 +1176,44 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
         help: 'studioTurbo',
         isAgentOutput: true,
       },
-      { path: '/turbo/:projectId', isAgentOutput: true },
+      {
+        path: '/turbo/:projectId',
+        title: 'Project',
+        parent: { label: 'Projects', href: '/turbo' },
+        isAgentOutput: true,
+      },
       {
         path: '/clipper',
         title: 'Projects',
         help: 'studioClipper',
         isAgentOutput: true,
       },
-      { path: '/clipper/:projectId', title: 'Project', isAgentOutput: true },
+      {
+        path: '/clipper/:projectId',
+        title: 'Project',
+        parent: { label: 'Projects', href: '/clipper' },
+        isAgentOutput: true,
+      },
       { path: '/playground', title: 'Canvas', help: 'studioPlayground' },
       { path: '/motion', title: 'Projects', isAgentOutput: true },
-      { path: '/motion/:projectId', title: 'Project', isAgentOutput: true },
+      {
+        path: '/motion/:projectId',
+        title: 'Project',
+        parent: { label: 'Projects', href: '/motion' },
+        isAgentOutput: true,
+      },
       {
         path: '/storyboard',
         title: 'Runs',
         help: 'studioStoryboard',
         isAgentOutput: true,
       },
-      { path: '/storyboard/:runId', title: 'Run', isAgentOutput: true },
+      {
+        path: '/storyboard/:runId',
+        title: 'Run',
+        parent: { label: 'Runs', href: '/storyboard' },
+        isAgentOutput: true,
+      },
     ],
   },
   {
@@ -1202,11 +1239,23 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/analytics', title: 'Overview' },
       { path: '/analytics/overview', help: 'analyticsOverview' },
       { path: '/analytics/accounts', help: 'analyticsAccounts' },
-      { path: '/analytics/accounts/:id', title: 'Account' },
+      {
+        path: '/analytics/accounts/:id',
+        title: 'Account',
+        parent: { label: 'Accounts', href: '/analytics/accounts' },
+      },
       { path: '/analytics/posts', help: 'analyticsPosts' },
       { path: '/analytics/brands', help: 'analyticsBrands' },
-      { path: '/analytics/brands/:id', title: 'Brand Details' },
-      { path: '/analytics/brands/:id/platforms/:platform', title: ':platform' },
+      {
+        path: '/analytics/brands/:id',
+        title: 'Brand Details',
+        parent: { label: 'Brands', href: '/analytics/brands' },
+      },
+      {
+        path: '/analytics/brands/:id/platforms/:platform',
+        title: ':platform',
+        parent: { label: 'Brand Details', href: '/analytics/brands/:id' },
+      },
       { path: '/analytics/insights', help: 'analyticsInsights' },
       { path: '/analytics/hooks', help: 'analyticsHooks' },
       '/analytics/breakouts',
@@ -1228,13 +1277,15 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     pages: [
       {
         path: '/automation/workflows/new',
+        parent: { label: 'Workflows', href: '/automation/workflows' },
+        rootHref: '/automation/overview',
         title: 'New Workflow',
-        isAgentOutput: true,
       },
       {
         path: '/automation/workflows/:id',
+        parent: { label: 'Workflows', href: '/automation/workflows' },
+        rootHref: '/automation/overview',
         title: 'Workflow',
-        isAgentOutput: true,
       },
     ],
   },
@@ -1248,7 +1299,11 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     switcherItems: ['automation'],
     pages: [
       { path: '/automation/agents', help: 'automationAgents' },
-      { path: '/automation/library/:type', title: ':type' },
+      {
+        path: '/automation/library/:type',
+        title: ':type',
+        rootHref: '/automation/overview',
+      },
     ],
   },
   {

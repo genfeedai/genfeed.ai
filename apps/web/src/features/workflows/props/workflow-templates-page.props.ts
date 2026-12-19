@@ -56,6 +56,15 @@ export type TypeTile = {
   label: string;
 };
 
+export interface WorkflowTemplateCategoriesProps {
+  categories: TypeTile[];
+  isLoading: boolean;
+  onSelect: (category: string) => void;
+  /** A category id, or `all`. */
+  selectedCategory: string;
+  totalCount: number;
+}
+
 export type WorkflowTemplatesPageState<TTemplate, TSystemEntry, TFeatured> = {
   templates: TTemplate[];
   systemCatalog: TSystemEntry[];

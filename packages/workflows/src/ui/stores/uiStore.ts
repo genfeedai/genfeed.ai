@@ -2,9 +2,7 @@ import { create } from 'zustand';
 
 export type ModalType =
   | 'templates'
-  | 'cost'
   | 'welcome'
-  | 'settings'
   | 'nodeDetail'
   | 'shortcutHelp'
   | 'nodeSearch'

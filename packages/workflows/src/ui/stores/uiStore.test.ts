@@ -66,8 +66,8 @@ describe('uiStore — selection', () => {
 
 describe('uiStore — modals', () => {
   it('openModal and closeModal set activeModal', () => {
-    useUIStore.getState().openModal('settings');
-    expect(useUIStore.getState().activeModal).toBe('settings');
+    useUIStore.getState().openModal('shortcutHelp');
+    expect(useUIStore.getState().activeModal).toBe('shortcutHelp');
     useUIStore.getState().closeModal();
     expect(useUIStore.getState().activeModal).toBeNull();
   });

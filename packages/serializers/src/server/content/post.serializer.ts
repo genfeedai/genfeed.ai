@@ -1,5 +1,6 @@
 import { normalizeReviewDecision } from '@genfeedai/contracts';
-import { isTikTokInboxDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { isConvertingChannelVideo } from '@genfeedai/contracts/constants/channel-video.constant';
 import { readNonEmptyString } from '@genfeedai/contracts/constants/type-guards.constant';
 import { buildSingleSerializer } from '@serializers/builders';
 import {
@@ -20,18 +21,29 @@ function readInstant(value: unknown): Date | string | null {
   return value instanceof Date || typeof value === 'string' ? value : null;
 }
 
+function readMedia(value: unknown) {
+  return Array.isArray(value)
+    ? value.filter(isPostRecord).map((item) => ({
+        generationSource: readNonEmptyString(item.generationSource),
+        status: readNonEmptyString(item.status),
+      }))
+    : [];
+}
+
 function canonicalizePostRecord(value: unknown): unknown {
   if (!isPostRecord(value)) return value;
 
   const normalized: PostRecord = {
     ...value,
-    isInboxDelivery: isTikTokInboxDelivered({
+    isConvertingVideo: isConvertingChannelVideo(
+      readNonEmptyString(value.targetExecutionState),
+      readMedia(value.ingredients),
+    ),
+    isProviderDraft: isProviderDraftDelivered({
       externalId: readNonEmptyString(value.externalId),
-      platform: readNonEmptyString(value.platform),
       publicationDate: readInstant(value.publicationDate),
       publishedAt: readInstant(value.publishedAt),
       targetExecutionState: readNonEmptyString(value.targetExecutionState),
-      url: readNonEmptyString(value.url),
     }),
     reviewDecision: normalizeReviewDecision(value.reviewDecision),
     targetSettings: serializePostTargetSettings(value),

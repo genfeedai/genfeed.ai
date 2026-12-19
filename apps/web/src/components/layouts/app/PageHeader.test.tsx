@@ -20,7 +20,7 @@ describe('PageHeader', () => {
     try {
       const { container, unmount } = render(
         <main>
-          <PageHeader {...handlers} />
+          <PageHeader isPinned {...handlers} />
         </main>,
       );
       const panel = container.querySelector('main') as HTMLElement;
@@ -34,5 +34,16 @@ describe('PageHeader', () => {
     } finally {
       height.mockRestore();
     }
+  });
+
+  it('publishes no height on phones, where it scrolls away with the page', () => {
+    const { container } = render(
+      <main>
+        <PageHeader isPinned={false} {...handlers} />
+      </main>,
+    );
+    const panel = container.querySelector('main') as HTMLElement;
+
+    expect(panel.style.getPropertyValue('--pinned-topbar-height')).toBe('');
   });
 });

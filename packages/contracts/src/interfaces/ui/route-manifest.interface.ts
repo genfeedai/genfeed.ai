@@ -119,6 +119,8 @@ export interface RouteManifestAdminSubpage {
   path: string;
   /** Breadcrumb leaf label; the default is the last static segment, title-cased. */
   title?: string;
+  /** Breadcrumb parent crumb, with the path it links to. */
+  parent?: { href: string; label: string };
 }
 
 export interface RouteManifestAdminPage {

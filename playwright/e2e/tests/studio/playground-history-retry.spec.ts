@@ -234,6 +234,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectHistoryHasNoBlockingErrors(page);
       expect(galleryRequests).toBe(2);
       expect(requestsByCategory).toEqual({
+        AVATAR: 2,
         GIF: 2,
         IMAGE: 2,
         MUSIC: 2,

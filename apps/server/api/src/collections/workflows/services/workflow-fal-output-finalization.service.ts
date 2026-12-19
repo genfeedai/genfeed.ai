@@ -3,6 +3,7 @@ import { MetadataEntity } from '@api/collections/metadata/entities/metadata.enti
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
+import { isWithinFundedFalDuration } from '@api/helpers/utils/credits/fal-output-duration.util';
 import { workflowExecutionGenerationBillingSchema } from '@api/helpers/utils/credits/workflow-generation-billing.schema';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -80,7 +81,7 @@ export class WorkflowFalOutputFinalizationService {
       (ceiling.width !== undefined && probe.width > ceiling.width) ||
       (ceiling.height !== undefined && probe.height > ceiling.height) ||
       (ceiling.duration !== undefined &&
-        probe.durationSeconds > ceiling.duration) ||
+        !isWithinFundedFalDuration(probe.durationSeconds, ceiling.duration)) ||
       (ceiling.framesPerSecond !== undefined &&
         probe.frameRate > ceiling.framesPerSecond)
     )

@@ -136,7 +136,7 @@ export function derivePageHelpRoutes(
 /**
  * Whether `normalizedPathname` (no org or brand segment) is a page that
  * renders `AgentOutputShell`. The most specific manifest page decides, so
- * `/agent/new` stays full width while `/agent/:id` is a thread; a path the
+ * `/agent/journey` stays full width while `/agent/:id` is a thread; a path the
  * manifest does not list has no output pane.
  */
 export function createAgentOutputMatcher(

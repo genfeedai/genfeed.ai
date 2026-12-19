@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '@/components/ActionButton';
+import { AgentSuggestions } from '@/components/AgentSuggestions';
 import { ImagePresets } from '@/components/ImagePresets';
 import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles';
 import { useMobileAuth } from '@/contexts/auth-context';
@@ -82,18 +83,10 @@ export default function Guest() {
         </View>
         {tab === 'Agent' ? (
           <View style={{ flex: 1, justifyContent: 'center', gap: 18 }}>
-            <Text
-              style={{
-                fontWeight: '700',
-                fontSize: 30,
-                color: colors.textPrimary,
-              }}
-            >
-              How can I help?
-            </Text>
+            <AgentSuggestions onPick={setAgentDraft} />
             <TextInput
               multiline
-              placeholder="Ask Genfeed…"
+              placeholder="Describe it"
               placeholderTextColor={colors.textMuted}
               style={styles.input}
               value={agentDraft}
@@ -181,7 +174,7 @@ export default function Guest() {
       <View
         style={{ flexDirection: 'row', backgroundColor: colors.bgSecondary }}
       >
-        {(['Agent', 'Library', 'Create', 'Calendar', 'Apps'] as const).map(
+        {(['Agent', 'Library', 'Create', 'Calendar', 'Account'] as const).map(
           (name) => (
             <Pressable
               key={name}
@@ -206,7 +199,7 @@ export default function Guest() {
                       Library: 'photo.on.rectangle',
                       Create: 'plus.circle.fill',
                       Calendar: 'calendar',
-                      Apps: 'square.grid.2x2',
+                      Account: 'person.crop.circle',
                     } as const
                   )[name]
                 }

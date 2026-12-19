@@ -62,6 +62,7 @@
       "scheduling": "Planification…",
       "threadLengthOption": "{count} tweets",
       "threadLengthPrompt": "Choisissez la longueur du fil",
+      "openDraft": "Ouvrir le brouillon",
       "viewLivePost": "Voir la publication en ligne",
       "postDetail": "Détail de la publication"
     },
@@ -92,7 +93,7 @@
     "composerLabel": "Éditeur de publication",
     "performance": "Performances",
     "publishedThread": "Fil publié",
-    "tiktokInboxDraftThread": "Brouillon dans la boîte TikTok",
+    "deliveredDraftThread": "Brouillon livré",
     "contentLabel": "Contenu",
     "choosePlatform": "Choisissez une plateforme pour prévisualiser cette publication.",
     "threadFooter": {

@@ -1,3 +1,4 @@
+import { POST_LIST_INCLUDE } from '@api/collections/posts/constants/post-list-include.constant';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 /**
@@ -27,7 +28,7 @@ import {
   NOT_LIVE_WHERE,
   PUBLISHED_AND_LIVE_WHERE,
   postRollupExecutionStateFilter,
-} from '@api/collections/posts/services/post-inbox-delivery.filter';
+} from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -61,7 +62,6 @@ import type {
   JsonApiCollectionResponse,
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
-import type { Prisma } from '@genfeedai/prisma';
 import { PostListSerializer, PostSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -78,44 +78,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-
-/**
- * The Posts list shows each row's account (avatar, name, platform) and a
- * thumbnail of its first media item, so the list loads the account's display
- * fields and the first media link only, not the full media or metadata.
- */
-const POST_LIST_INCLUDE = {
-  credential: {
-    select: {
-      externalAvatar: true,
-      externalHandle: true,
-      externalName: true,
-      id: true,
-      isConnected: true,
-      label: true,
-      platform: true,
-    },
-  },
-  ingredientLinks: {
-    ...orderedPostIngredientLinks({
-      select: {
-        brandId: true,
-        category: true,
-        id: true,
-        isDeleted: true,
-        organizationId: true,
-        // The media response projection only recognises an ingredient row by
-        // its `s3Key` (or `cdnUrl`). Without it the row is served as plain
-        // attributes with no delivery grant, so the list has no URL for the
-        // row thumbnail. The projection nulls the key before the response
-        // leaves the API.
-        s3Key: true,
-        status: true,
-      },
-    }),
-    take: 1,
-  },
-} satisfies Prisma.PostInclude;
 
 @AutoSwagger()
 @OrganizationModule('publishing')
@@ -302,7 +264,7 @@ export class PostsController extends BaseCRUDController<
 
     const executionState = query.executionState;
     const axisFilters: Record<string, unknown>[] = [];
-    // An Inbox receipt reads `published` but is not a live post, so it is
+    // A provider draft reads `published` but is not a live post, so it is
     // listed as a draft and never counted as posted.
     if (executionState) {
       axisFilters.push(postRollupExecutionStateFilter(executionState));

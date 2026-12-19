@@ -1,4 +1,4 @@
-import type { ActionOrigin, ActivityStatus } from '../..';
+import type { ActionOrigin, ActivityStatus, ChargeOutputState } from '../..';
 import type { IBaseEntity, IIngredient, IPost, IUser } from '../index';
 
 /** The post a breakout activity is about, shaped for a preview card. */
@@ -76,6 +76,13 @@ export interface IActivity extends IBaseEntity {
   preview?: IActivityPostPreview;
   /** Set when this activity stands for a whole post: its events are folded into it. */
   postGroup?: IActivityPostGroup;
+  /** Set on a credit charge for media: whether its output can be shown. */
+  chargeOutputState?: ChargeOutputState;
+  /**
+   * Set on a generation's row: the credit charge activities folded into it, so
+   * a read-state change reaches them too.
+   */
+  foldedActivityIds?: string[];
 
   label?: string;
 }

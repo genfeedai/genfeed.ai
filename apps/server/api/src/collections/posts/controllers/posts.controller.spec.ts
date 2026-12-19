@@ -4,19 +4,24 @@ import type { ContentEvaluationProjectionService } from '@api/collections/evalua
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
 import {
   NOT_LIVE_WHERE,
+  PROVIDER_DRAFT_WHERE,
   PUBLISHED_AND_LIVE_WHERE,
-  TIKTOK_INBOX_DELIVERY_WHERE,
-} from '@api/collections/posts/services/post-inbox-delivery.filter';
+} from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { API_KEY_SCOPES_KEY } from '@api/helpers/guards/api-key/api-key.guard';
 import {
   ApiKeyScope,
   CredentialPlatform,
+  IngredientStatus,
   PostCategory,
   PostStatus,
   PostVisibility,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import {
+  CHANNEL_VIDEO_GENERATION_SOURCE,
+  isConvertingChannelVideo,
+} from '@genfeedai/contracts/constants/channel-video.constant';
 import { ingredientResponseIds } from '@genfeedai/serializers/helpers/media-delivery-projection.helper';
 import { PostListSerializer } from '@genfeedai/serializers/server/content/post.serializer';
 import { BadRequestException } from '@nestjs/common';
@@ -84,6 +89,24 @@ describe('PostsController.buildFindAllQuery', () => {
     ]);
 
     expect(ingredientResponseIds(response)).toEqual(['id-value']);
+  });
+
+  it('loads what tells a converting video from a scheduled one', () => {
+    const { select } = controller.buildFindAllQuery(
+      makeUser(),
+      {} as PostsQueryDto,
+    ).include.ingredientLinks.include.ingredient;
+    const stored: Record<string, unknown> = {
+      generationSource: CHANNEL_VIDEO_GENERATION_SOURCE,
+      status: IngredientStatus.PROCESSING,
+    };
+    const loaded = Object.fromEntries(
+      Object.keys(select).map((column) => [column, stored[column]]),
+    );
+
+    expect(
+      isConvertingChannelVideo(TargetExecutionState.SCHEDULED, [loaded]),
+    ).toBe(true);
   });
 
   it('filters an agent without dropping tenant and brand scope', () => {
@@ -196,7 +219,7 @@ describe('PostsController.buildFindAllQuery', () => {
             {
               OR: [
                 { targetExecutionState: TargetExecutionState.DRAFT },
-                TIKTOK_INBOX_DELIVERY_WHERE,
+                PROVIDER_DRAFT_WHERE,
               ],
             },
           ],

@@ -12,7 +12,7 @@ import {
 } from '@genfeedai/contracts';
 import {
   displayedYouTubeAudience,
-  isTikTokInboxDelivered,
+  isProviderDraftDelivered,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   ICredential,
@@ -95,7 +95,8 @@ export function buildPostTargetPreview(
     return null;
   }
 
-  const isInboxDelivery = post.isInboxDelivery ?? isTikTokInboxDelivered(post);
+  const isProviderDraft =
+    post.isProviderDraft ?? isProviderDraftDelivered(post);
   const caption = stripHtmlToPlainText(descriptionDraft || post.description);
 
   return {
@@ -141,12 +142,12 @@ export function buildPostTargetPreview(
       attachments: [],
       createdAt: post.createdAt,
       credentialId: post.credentialId ?? '',
-      executionState: isInboxDelivery
+      executionState: isProviderDraft
         ? TargetExecutionState.DRAFT
         : isPostPublished(post)
           ? TargetExecutionState.PUBLISHED
           : (post.targetExecutionState ?? TargetExecutionState.DRAFT),
-      isInboxDelivery,
+      isProviderDraft,
       id: `${post.id}-target`,
       isDeleted: post.isDeleted,
       order: 0,

@@ -10,6 +10,7 @@ import {
   DialogBody,
   DialogContent,
   DialogHeader,
+  DialogHeaderClose,
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
@@ -52,9 +53,10 @@ export default function TaskDetailModal({
         aria-describedby={undefined}
         className="h-[80dvh] gap-0 overflow-hidden p-0"
         data-testid="task-detail-modal"
+        showCloseButton={false}
         size="xl"
       >
-        <DialogHeader className="flex-row items-center gap-1 border-b border-border py-2 pl-5 pr-14">
+        <DialogHeader className="flex-row items-center gap-1 border-b border-border py-2 pl-5 pr-3">
           <DialogTitle className="mr-auto">
             {task?.identifier ?? translate('fallbackTitle')}
           </DialogTitle>
@@ -76,12 +78,18 @@ export default function TaskDetailModal({
             size={ButtonSize.ICON}
             variant={ButtonVariant.GHOST}
           />
-          <Button asChild size={ButtonSize.SM} variant={ButtonVariant.GHOST}>
+          <Button
+            ariaLabel={translate('openAsPage')}
+            asChild
+            size={ButtonSize.ICON}
+            tooltip={translate('openAsPage')}
+            variant={ButtonVariant.GHOST}
+          >
             <Link href={pageHref}>
               <ExternalLink aria-hidden="true" className="size-4" />
-              {translate('openAsPage')}
             </Link>
           </Button>
+          <DialogHeaderClose />
         </DialogHeader>
         <DialogBody className="flex" scrollable={false}>
           {model.isLoading ? (

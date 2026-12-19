@@ -61,7 +61,9 @@ export function buildPostEditView(data: Record<string, unknown>): McpCardView {
   const channel = platform ? channelLabel(platform) : 'the network';
   const isPlatformEdited = data.editedOnPlatform === true;
   const publishedUrl = text(data, 'publishedUrl');
-  const url = safeCardUrl(publishedUrl);
+  const draftUrl = text(data, 'draftUrl');
+  const url = safeCardUrl(draftUrl || publishedUrl);
+  const copy = draftUrl ? 'draft' : 'live post';
   const title = isPlatformEdited ? 'Post edited' : 'Genfeed copy updated';
   return single(
     title,
@@ -77,11 +79,18 @@ export function buildPostEditView(data: Record<string, unknown>): McpCardView {
       ],
       {
         description: isPlatformEdited
-          ? `The live post on ${channel} and its Genfeed record now hold the updated text.`
+          ? `The ${copy} on ${channel} and its Genfeed record now hold the updated text.`
           : `Only Genfeed's stored copy was updated. The copy on ${channel} was not changed by Genfeed.`,
         id: text(data, 'postId'),
         status: 'completed',
-        ...(url ? { linkLabel: `Open on ${channel}`, url } : {}),
+        ...(url
+          ? {
+              linkLabel: draftUrl
+                ? `Open draft on ${channel}`
+                : `Open on ${channel}`,
+              url,
+            }
+          : {}),
       },
     ),
   );
@@ -98,7 +107,9 @@ export function buildPostRemovalView(
   const channel = platform ? channelLabel(platform) : 'the network';
   const previousStatus = text(data, 'previousStatus').toLowerCase();
   const publishedUrl = text(data, 'publishedUrl');
+  const draftUrl = text(data, 'draftUrl');
   const isOffNetwork = data.deletedOnPlatform === true;
+  const isDraftLeft = !isOffNetwork && Boolean(draftUrl);
   const isKnownUnpublished =
     text(data, 'platformDeletion') === 'not-published' ||
     (!publishedUrl && UNPUBLISHED_STATUSES.has(previousStatus));
@@ -109,7 +120,11 @@ export function buildPostRemovalView(
   const isPostGone = verified.postGone === true;
   const isConfirmed = isPostGone && verified.mediaGone === true;
   const title = isPostGone ? 'Post deleted' : 'Post not confirmed deleted';
-  const url = isStillLive ? safeCardUrl(publishedUrl) : undefined;
+  const url = isDraftLeft
+    ? safeCardUrl(draftUrl)
+    : isStillLive
+      ? safeCardUrl(publishedUrl)
+      : undefined;
   return single(
     title,
     summaryCard(
@@ -126,9 +141,11 @@ export function buildPostRemovalView(
             ? 'Deleted there too'
             : isStillLive
               ? 'Still live'
-              : isKnownUnpublished
-                ? 'Never published'
-                : 'Not checked',
+              : isDraftLeft
+                ? 'Draft still there'
+                : isKnownUnpublished
+                  ? 'Never published'
+                  : 'Not checked',
         ),
         ...fact('Media deleted', deletedMedia ? files(deletedMedia) : ''),
         ...reasonFacts('Media kept', rows(media.kept), KEPT_MEDIA_TEXT),
@@ -140,10 +157,19 @@ export function buildPostRemovalView(
             ? 'The post is gone, but some of its media is still in your Library.'
             : isStillLive
               ? `The post is gone from Genfeed. The copy on ${channel} is still live.`
-              : '',
+              : isDraftLeft
+                ? `The post is gone from Genfeed. The draft is still on ${channel}; delete it there.`
+                : '',
         id: text(data, 'postId'),
         status: isConfirmed ? 'completed' : 'needs_attention',
-        ...(url ? { linkLabel: `Open on ${channel}`, url } : {}),
+        ...(url
+          ? {
+              linkLabel: isDraftLeft
+                ? `Open draft on ${channel}`
+                : `Open on ${channel}`,
+              url,
+            }
+          : {}),
       },
     ),
   );

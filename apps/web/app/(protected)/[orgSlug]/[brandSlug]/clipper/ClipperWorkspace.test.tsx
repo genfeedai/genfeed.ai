@@ -287,7 +287,6 @@ describe('ClipperWorkspace chrome stability', () => {
         projects: [],
       });
       const handleRetrySource = vi.fn();
-      const resetToInput = vi.fn();
       mocks.useStudioClipperPage.mockReturnValue(
         baseClipperPageState({
           editedHighlights: [],
@@ -310,7 +309,6 @@ describe('ClipperWorkspace chrome stability', () => {
               status: 'failed',
             },
           },
-          resetToInput,
           step: 'review',
         }),
       );
@@ -330,8 +328,9 @@ describe('ClipperWorkspace chrome stability', () => {
           'Source retry limit reached. No further retries are available.',
         ),
       ).toEqual(retryCount === 3 ? expect.anything() : null);
-      screen.getByRole('button', { name: 'Back to projects' }).click();
-      expect(resetToInput).toHaveBeenCalledTimes(1);
+      // The header's "All projects" link is the one way out of the project.
+      expect(screen.getByRole('link', { name: 'All projects' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: /back/i })).toBeNull();
     },
   );
 

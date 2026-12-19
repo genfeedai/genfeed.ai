@@ -142,6 +142,12 @@ postsCommand
               `Still live on ${removal.platform ?? 'its network'}: ${removal.publishedUrl}`
             )
           );
+        } else if (removal.draftUrl) {
+          print(
+            formatWarning(
+              `The draft is still on ${removal.platform ?? 'its network'}: ${removal.draftUrl}`
+            )
+          );
         }
         if (!removal.verified.postGone || !removal.verified.mediaGone) {
           print(formatWarning('Read-back failed: the post or its media still resolves'));
@@ -236,6 +242,8 @@ postsCommand
         }
         if (edited.publishedUrl) {
           print(formatLabel('URL', edited.publishedUrl));
+        } else if (edited.draftUrl) {
+          print(formatLabel('Draft URL', edited.draftUrl));
         }
       } catch (error) {
         spinner?.fail('Failed to edit post');

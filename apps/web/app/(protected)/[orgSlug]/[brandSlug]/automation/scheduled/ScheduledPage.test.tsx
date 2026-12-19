@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   isLoading: false,
   items: [] as ScheduledItem[],
   onRunNow: vi.fn(),
+  openConfirm: vi.fn(),
   onToggle: vi.fn(),
   params: new Map<string, string>(),
   push: vi.fn(),
@@ -33,6 +34,20 @@ vi.mock('./use-scheduled-items', () => ({
     onRunNow: mocks.onRunNow,
     onToggle: mocks.onToggle,
     refresh: mocks.refresh,
+  }),
+}));
+
+vi.mock(
+  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
+  () => ({ useConfirmModal: () => ({ openConfirm: mocks.openConfirm }) }),
+);
+
+vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: () => async () => ({
+    getCreditsEstimate: async () => ({
+      hasInsufficientCredits: false,
+      totalCredits: 12,
+    }),
   }),
 }));
 
@@ -239,14 +254,30 @@ describe('ScheduledPage', () => {
     ).toHaveTextContent('3 schedules / 1 pages');
   });
 
-  it('runs a schedule now from its row', () => {
+  it('runs a schedule now from its row once the spend is confirmed', async () => {
     render(<ScheduledPage />);
 
     fireEvent.click(
       within(rowOf('Trend scanner')).getByRole('button', { name: 'Run now' }),
     );
 
+    await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
+    const question = mocks.openConfirm.mock.calls[0]?.[0];
+    expect(question.message).toContain('Trend scanner');
+    expect(mocks.onRunNow).not.toHaveBeenCalled();
+    await question.onConfirm();
     expect(mocks.onRunNow).toHaveBeenCalledWith(AGENT);
+  });
+
+  it('states the estimated price before a scheduled workflow runs', async () => {
+    render(<ScheduledPage />);
+
+    fireEvent.click(
+      within(rowOf('Clip to Reel')).getByRole('button', { name: 'Run now' }),
+    );
+
+    await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
+    expect(mocks.openConfirm.mock.calls[0]?.[0].message).toContain('12');
   });
 
   it('shows only the schedules matching the status filter in the URL', () => {

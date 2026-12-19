@@ -393,8 +393,8 @@ export default function ActivitiesList({
   );
 
   const bulkReadLabel = hasSelectedActivities
-    ? `Mark ${selectedActivityIds.length} as Read`
-    : 'Mark All Read';
+    ? translate('markSelectedRead', { count: selectedActivityIds.length })
+    : translate('markAllRead');
 
   const rowSidebar = useMemo(
     () => ({
@@ -516,7 +516,11 @@ export default function ActivitiesList({
       />
 
       <div className="mt-4">
-        <AutoPagination showTotal totalLabel="activities" totals={pageTotals} />
+        <AutoPagination
+          showTotal
+          totalLabel={translate('totalLabel')}
+          totals={pageTotals}
+        />
       </div>
     </>
   );

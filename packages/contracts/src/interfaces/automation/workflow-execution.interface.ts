@@ -34,6 +34,8 @@ export interface IWorkflowExecution {
   failedNodeId?: string;
   id: string;
   inputValues: Record<string, unknown>;
+  /** Only the run detail endpoint reports this. */
+  isResumable?: boolean;
   metadata?: Record<string, unknown>;
   nodeResults: IWorkflowExecutionNodeResult[];
   organization?: {

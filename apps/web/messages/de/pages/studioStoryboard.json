@@ -309,7 +309,6 @@
     }
   },
   "runPage": {
-    "allRuns": "Alle Storyboards",
     "loadFailed": "Dieser Storyboard-Lauf konnte nicht geladen werden.",
     "loading": "Storyboard-Lauf wird geladen…",
     "loadingDraft": "Storyboard wird geladen…",

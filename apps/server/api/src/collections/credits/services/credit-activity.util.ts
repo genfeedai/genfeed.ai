@@ -13,6 +13,7 @@ import {
   getCreditActivityKey,
 } from '@genfeedai/contracts';
 import type { CreditTransaction, Prisma } from '@genfeedai/prisma';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 
 export type CreditActivityClient = RecordingClient &
   Pick<Prisma.TransactionClient, 'brand'>;
@@ -22,7 +23,13 @@ const GENERATION_REFERENCE_TYPES: readonly string[] = [
   'agent-media:voice-generation',
 ];
 
-function readGeneratedAssetId(transaction: CreditTransaction): string | null {
+/** The asset a ledger row itself names, or null when it names none. */
+export function readGeneratedAssetId(
+  transaction: Pick<
+    CreditTransaction,
+    'metadata' | 'referenceId' | 'referenceType'
+  >,
+): string | null {
   const metadata =
     transaction.metadata !== null &&
     typeof transaction.metadata === 'object' &&
@@ -37,6 +44,22 @@ function readGeneratedAssetId(transaction: CreditTransaction): string | null {
     GENERATION_REFERENCE_TYPES.includes(transaction.referenceType)
     ? transaction.referenceId
     : null;
+}
+
+/**
+ * A clip that ran past its hold is charged twice: the hold, then the overrun.
+ * Its generation row shows the sum, not the last charge written.
+ */
+function creditsShownOnGeneration(
+  transaction: CreditTransaction,
+  recorded: unknown,
+): number {
+  const isTopUp =
+    isRecord(transaction.metadata) &&
+    typeof transaction.metadata.durationTopUpOfReservationId === 'string';
+  return isTopUp && typeof recorded === 'number'
+    ? recorded + transaction.amount
+    : transaction.amount;
 }
 
 /**
@@ -89,7 +112,13 @@ async function recordGenerationCreditsOnActivity(
     data: {
       data: {
         ...data,
-        value: JSON.stringify({ ...value, credits: transaction.amount }),
+        value: JSON.stringify({
+          ...value,
+          credits: creditsShownOnGeneration(
+            transaction,
+            (value as Record<string, unknown>).credits,
+          ),
+        }),
       } as Prisma.InputJsonObject,
     },
     where: scopedWhere(transaction.organizationId, { id: activity.id }),

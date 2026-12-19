@@ -2,6 +2,7 @@ import { buildCardView } from '@mcp/ui/card-data';
 
 const draft = {
   deletedOnPlatform: false,
+  draftUrl: null,
   media: { deleted: [], kept: [] },
   platform: 'twitter',
   platformDeletion: 'not-requested',
@@ -57,6 +58,24 @@ describe('receipts for deleting and moving content', () => {
       ],
       linkLabel: 'Open on Instagram',
       url: 'https://www.instagram.com/p/abc/',
+    });
+  });
+
+  it('says a provider still holds the draft, and links it as a draft', () => {
+    const card = buildCardView('delete_post', {
+      ...draft,
+      draftUrl: 'https://dev.to/a/a-title-temp-slug-1',
+      platform: 'devto',
+    })?.cards[0];
+
+    expect(card?.facts).toContainEqual({ label: 'Was', value: 'Draft' });
+    expect(card?.facts).toContainEqual({
+      label: 'On Dev.to',
+      value: 'Draft still there',
+    });
+    expect(card).toMatchObject({
+      linkLabel: 'Open draft on Dev.to',
+      url: 'https://dev.to/a/a-title-temp-slug-1',
     });
   });
 

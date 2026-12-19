@@ -33,7 +33,7 @@ import { ArrowRight, Check, Play, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { filmDuration, filmFromPrice, formatPrice } from './christmas-format';
-import { christmasMedia, type Scene } from './christmas-media';
+import { christmasMedia, type Scene, scenePath } from './christmas-media';
 import { AccentTitle, FilmCard } from './film-card';
 import { FilmCastCompare } from './film-cast-compare';
 import { filmCopy } from './film-copy';
@@ -71,7 +71,7 @@ const EVERGREEN_STAMP =
 const film = (path: string) =>
   cdnAsset(`/assets/events/christmas/film/${path}`);
 
-const scene = (key: Scene) => film(`scenes/${key}.webp`);
+const scene = (key: Scene) => cdnAsset(scenePath(key));
 
 const {
   gallery: GALLERY,

@@ -138,47 +138,61 @@ describe('selectActiveWorkEvent', () => {
   });
 });
 
+function renderThreadView({ isDimmed = false, isReadOnly = false } = {}) {
+  return render(
+    <AgentChatContainerThreadView
+      activeThreadTitle={null}
+      activeUiAction={null}
+      apiService={{} as never}
+      followUpTaskMessage={null}
+      highlightedMessageId={null}
+      isAtBottom={false}
+      isBusy={false}
+      isCreatingFollowUpTasks={false}
+      isGenerating={false}
+      isDimmed={isDimmed}
+      isReadOnly={isReadOnly}
+      isStreamingActive={false}
+      isSubmittingInputRequest={false}
+      latestProposedPlan={null}
+      messagesEndRef={createRef<HTMLDivElement>()}
+      onCopy={vi.fn()}
+      onCreateFollowUpTasks={vi.fn()}
+      onIngredientSelect={vi.fn()}
+      onRetry={vi.fn()}
+      onRetryLastFailedRun={vi.fn()}
+      onSubmitInputRequest={vi.fn()}
+      onUiAction={vi.fn()}
+      padBottomForComposer
+      composerTranscriptPaddingPx={180}
+      pendingInputRequest={null}
+      pendingUiActions={[]}
+      scrollContainerRef={createRef<HTMLDivElement>()}
+      scrollToBottom={vi.fn()}
+      shouldShowInputRequestOverlay={false}
+      showFollowUpButton={false}
+      timeline={[]}
+    />,
+  );
+}
+
 describe('AgentChatContainerThreadView', () => {
   it('sits the jump-to-latest control on the composer overlay, not under it', () => {
-    render(
-      <AgentChatContainerThreadView
-        activeThreadTitle={null}
-        activeUiAction={null}
-        apiService={{} as never}
-        followUpTaskMessage={null}
-        highlightedMessageId={null}
-        isAtBottom={false}
-        isBusy={false}
-        isCreatingFollowUpTasks={false}
-        isGenerating={false}
-        isReadOnly={false}
-        isStreamingActive={false}
-        isSubmittingInputRequest={false}
-        latestProposedPlan={null}
-        messagesEndRef={createRef<HTMLDivElement>()}
-        onCopy={vi.fn()}
-        onCreateFollowUpTasks={vi.fn()}
-        onIngredientSelect={vi.fn()}
-        onRetry={vi.fn()}
-        onRetryLastFailedRun={vi.fn()}
-        onSubmitInputRequest={vi.fn()}
-        onUiAction={vi.fn()}
-        padBottomForComposer
-        composerTranscriptPaddingPx={180}
-        pendingInputRequest={null}
-        pendingUiActions={[]}
-        scrollContainerRef={createRef<HTMLDivElement>()}
-        scrollToBottom={vi.fn()}
-        shouldShowInputRequestOverlay={false}
-        showFollowUpButton={false}
-        timeline={[]}
-      />,
-    );
+    renderThreadView();
 
     const jump = screen.getByRole('button', {
       name: 'Scroll to latest message',
     });
 
     expect(jump.parentElement).toHaveStyle({ bottom: '180px' });
+  });
+
+  it('fades an archived thread, not one the viewer can only read', () => {
+    const { container, unmount } = renderThreadView({ isReadOnly: true });
+    expect(container.querySelector('.opacity-60')).toBeNull();
+    unmount();
+
+    const archived = renderThreadView({ isDimmed: true, isReadOnly: true });
+    expect(archived.container.querySelector('.opacity-60')).not.toBeNull();
   });
 });

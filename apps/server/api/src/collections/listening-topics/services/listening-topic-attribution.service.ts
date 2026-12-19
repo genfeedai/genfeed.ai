@@ -2,6 +2,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { TargetExecutionState } from '@genfeedai/contracts';
+import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   IListeningScope,
   IListeningTopicOutcome,
@@ -144,6 +145,9 @@ function resolveOutcomeState(
 ): ListeningOutcomeState {
   if (latestAnalytics) {
     return 'measured';
+  }
+  if (isProviderDraftDelivered(post)) {
+    return 'draft';
   }
   if (
     post.targetExecutionState === TargetExecutionState.PUBLISHED ||

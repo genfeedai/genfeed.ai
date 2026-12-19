@@ -15,6 +15,7 @@ import {
   type ServerPublisherFactory,
 } from '@api/index';
 import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
+import { createPublishFailedActivity } from '@api/services/activity-recording/publish-failed-activity.util';
 import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
 import { QuotaService } from '@api/services/quota/quota.service';
 import {
@@ -30,7 +31,6 @@ import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   createChannelTargetError,
   createFailedPublishResult,
-  createPublishFailedActivity,
   createRetryScheduledResult,
   getPublishErrorCode,
   getPublishErrorMessage,
@@ -694,7 +694,9 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     }
 
     const children = (post.children || []) as unknown as PostDocument[];
-    if (prepared) {
+    if (isProviderDraft) {
+      this.followUps.holdThreadChildren(post, children, url);
+    } else if (prepared) {
       await this.followUps.deliverThreadChildren(
         post,
         children,

@@ -56,6 +56,24 @@ describe('buildPostDetailFacts', () => {
     expect(byId.get('status')).toBe('Delivered');
   });
 
+  it('gives a provider draft its schedule, not a publish date or views', () => {
+    const facts = buildPostDetailFacts(
+      buildPost({
+        scheduledDate: '2026-05-01T12:00:00.000Z',
+        status: PostStatus.PUBLIC,
+        totalViews: 0,
+      }),
+      true,
+      'Draft on Dev.to',
+    );
+
+    const byId = new Map(facts.map((fact) => [fact.id, fact]));
+    expect(byId.get('status')?.value).toBe('Draft on Dev.to');
+    expect(byId.get('when')?.label).toBe('Scheduled');
+    expect(byId.get('when')?.value).toBeDefined();
+    expect(byId.get('views')?.value).toBeUndefined();
+  });
+
   it('includes the known platform, status and category', () => {
     const facts = buildPostDetailFacts(
       buildPost({

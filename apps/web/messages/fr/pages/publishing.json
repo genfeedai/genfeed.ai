@@ -263,6 +263,8 @@
   },
   "release": {
     "actions": {
+      "openDraft": "Ouvrir le brouillon",
+      "openDraftOnPlatform": "Ouvrir le brouillon sur {platform}",
       "reconnect": "Reconnecter {target}",
       "view": "Voir",
       "viewOnPlatform": "Voir sur {platform}"
@@ -995,7 +997,6 @@
   },
   "batch": {
     "pageTitle": "Publications planifiées",
-    "back": "Retour aux approbations",
     "title": "{count, plural, one {Planifier # publication} other {Planifier # publications}}",
     "requestedBy": "Demandé par {name} via MCP",
     "requestedByMcp": "Demandé par un client MCP",

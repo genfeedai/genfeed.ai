@@ -328,7 +328,7 @@ describe('PublishingOverviewPage', () => {
         {
           id: 'receipt',
           title: 'Inbox only',
-          targets: [{ ...target, id: 'receipt', isInboxDelivery: true }],
+          targets: [{ ...target, id: 'receipt', isProviderDraft: true }],
         },
         {
           id: 'newer',

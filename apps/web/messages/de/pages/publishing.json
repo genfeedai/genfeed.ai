@@ -263,6 +263,8 @@
   },
   "release": {
     "actions": {
+      "openDraft": "Entwurf öffnen",
+      "openDraftOnPlatform": "Entwurf auf {platform} öffnen",
       "reconnect": "{target} erneut verbinden",
       "view": "Ansehen",
       "viewOnPlatform": "Auf {platform} ansehen"
@@ -995,7 +997,6 @@
   },
   "batch": {
     "pageTitle": "Geplante Beiträge",
-    "back": "Zurück zu Genehmigungen",
     "title": "{count, plural, one {# Beitrag planen} other {# Beiträge planen}}",
     "requestedBy": "Angefragt von {name} über MCP",
     "requestedByMcp": "Angefragt von einem MCP-Client",

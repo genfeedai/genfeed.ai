@@ -1,6 +1,6 @@
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
-import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-inbox-delivery.filter';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { CACHE_TAGS } from '@api/common/constants/cache-patterns.constants';
 import {

@@ -62,6 +62,7 @@
       "scheduling": "Scheduling…",
       "threadLengthOption": "{count} tweets",
       "threadLengthPrompt": "Select thread length",
+      "openDraft": "Open draft",
       "viewLivePost": "View live post",
       "postDetail": "Post detail"
     },
@@ -92,7 +93,7 @@
     "composerLabel": "Post composer",
     "performance": "Performance",
     "publishedThread": "Published thread",
-    "tiktokInboxDraftThread": "TikTok Inbox draft",
+    "deliveredDraftThread": "Delivered draft",
     "contentLabel": "Content",
     "choosePlatform": "Choose a platform to preview this post.",
     "threadFooter": {

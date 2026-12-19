@@ -122,7 +122,7 @@ describe('buildCadenceGaps', () => {
           buildRelease({
             targets: [
               buildTarget({
-                isInboxDelivery: true,
+                isProviderDraft: true,
                 publishedAt: '2026-08-31T12:00:00.000Z',
               }),
             ],

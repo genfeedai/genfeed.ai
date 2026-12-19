@@ -7,6 +7,7 @@ import { PostGroupContractService } from '@api/collections/post-groups/services/
 import {
   CredentialPlatform,
   IngredientCategory,
+  IngredientStatus,
   PostCategory,
   PostStatus,
   PostVisibility,
@@ -18,6 +19,7 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@genfeedai/contracts/constants/channel-video.constant';
 import { BadRequestException } from '@nestjs/common';
 
 describe('PostGroupContractService', () => {
@@ -129,6 +131,34 @@ describe('PostGroupContractService', () => {
     );
   });
 
+  it('flags only the scheduled target whose channel video is still converting', () => {
+    const makeScheduled = (id: string, status: IngredientStatus) =>
+      makeTarget({
+        id,
+        ingredientLinks: [
+          {
+            ingredient: {
+              generationSource: CHANNEL_VIDEO_GENERATION_SOURCE,
+              status,
+            },
+          },
+        ],
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      });
+
+    const release = service.toReleaseGroup(makeGroup(), [
+      makeScheduled('converting', IngredientStatus.PROCESSING),
+      makeScheduled('ready', IngredientStatus.GENERATED),
+    ]);
+
+    expect(
+      (release.targets ?? []).map((t) => [t.id, t.isConvertingVideo]),
+    ).toEqual([
+      ['converting', true],
+      ['ready', false],
+    ]);
+  });
+
   it('flags a published TikTok Inbox receipt on its target and rolls the release up as a draft', () => {
     const inboxReceipt = makeTarget({
       externalId: 'v_inbox_url~receipt',
@@ -151,19 +181,60 @@ describe('PostGroupContractService', () => {
 
     expect(inboxOnly.status).toBe(ReleaseStatus.DRAFT);
     expect(
-      (inboxOnly.targets ?? []).map((t) => [t.id, t.isInboxDelivery]),
+      (inboxOnly.targets ?? []).map((t) => [t.id, t.isProviderDraft]),
     ).toEqual([['inbox', true]]);
     // The stored target state is untouched; only the roll-up reads it as draft.
     expect(inboxOnly.targets?.[0]?.executionState).toBe(
       TargetExecutionState.PUBLISHED,
     );
     expect(mixed.status).toBe(ReleaseStatus.PARTIALLY_PUBLISHED);
-    expect((mixed.targets ?? []).map((t) => [t.id, t.isInboxDelivery])).toEqual(
+    expect((mixed.targets ?? []).map((t) => [t.id, t.isProviderDraft])).toEqual(
       [
         ['inbox', true],
         ['live', false],
       ],
     );
+  });
+
+  it('reads a release that only left a DEV draft as a draft with no publish time', () => {
+    const stampedAt = new Date('2026-12-05T09:35:00.000Z');
+    const devDraft = makeTarget({
+      externalId: '4821',
+      id: 'dev',
+      platform: CredentialPlatform.DEV_TO,
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+      url: 'https://dev.to/brand/a-title-temp-slug-123',
+    });
+    const devLive = makeTarget({
+      ...devDraft,
+      publicationDate: stampedAt,
+      publishedAt: stampedAt,
+      url: 'https://dev.to/brand/a-title-1abc',
+    });
+    // An earlier roll-up stored the release as published.
+    const group = makeGroup({
+      publishedAt: stampedAt,
+      status: ReleaseStatus.PUBLISHED,
+    });
+
+    const held = service.toReleaseGroup(group, [devDraft]);
+    expect(held).toMatchObject({
+      publishedAt: null,
+      status: ReleaseStatus.DRAFT,
+      targetSummary: { draft: 1, total: 1 },
+    });
+    expect(held.targetSummary).not.toHaveProperty('published');
+    expect(held.targets?.[0]).toMatchObject({
+      isProviderDraft: true,
+      publishedAt: null,
+      url: 'https://dev.to/brand/a-title-temp-slug-123',
+    });
+
+    expect(service.toReleaseGroup(group, [devLive])).toMatchObject({
+      publishedAt: stampedAt.toISOString(),
+      status: ReleaseStatus.PUBLISHED,
+      targetSummary: { published: 1, total: 1 },
+    });
   });
 
   it('projects the first tag color from the first target post', () => {

@@ -3,7 +3,6 @@
     "account": "Compte",
     "accounts": "Comptes",
     "brand": "Marque",
-    "close": "Fermer la configuration",
     "connectAccounts": "Connectez X ou LinkedIn pour cette marque afin de choisir des comptes.",
     "minScore": "Score minimal",
     "minScorePlaceholder": "Retenir en dessous de ce score",
@@ -45,8 +44,17 @@
     "searchLabel": "Rechercher des nœuds",
     "searchPlaceholder": "Rechercher des nœuds"
   },
-  "agentLayout": {
-    "canvas": "Canevas"
+  "canvasControls": {
+    "autoLayout": "Organiser les nœuds automatiquement",
+    "cannotRun": "Impossible d’exécuter le workflow",
+    "debug": "Débogage",
+    "debugHint": "Mode débogage actif : les appels API sont simulés",
+    "dismissErrors": "Masquer les problèmes",
+    "moreErrors": "+{count} autres erreurs",
+    "redo": "Rétablir",
+    "redoHint": "Rétablir (Ctrl+Maj+Z)",
+    "undo": "Annuler",
+    "undoHint": "Annuler (Ctrl+Z)"
   },
   "nodePalette": {
     "image": {
@@ -166,7 +174,6 @@
     "resultAlt": "Résultat généré {index}"
   },
   "status": {
-    "activeRuns": "Exécutions actives",
     "creditEstimate": "{credits} crédits",
     "estimatedCost": "Coût estimé du workflow en crédits",
     "running": "En cours",
@@ -310,11 +317,9 @@
       "groupLabel": "Annotations",
       "title": "Annotation"
     },
-    "closeInspector": "Fermer la configuration",
     "connectImage": "Connectez d’abord une image.",
     "expandPreview": "Agrandir l’aperçu",
     "inputImageAlt": "Image d’entrée",
-    "inspectorLabel": "Configuration de {title}",
     "moreInInspector": "Plus dans l’inspecteur : durée, format d’image, intensité.",
     "moreIssues": "{first} (+{count} de plus)",
     "motion": {

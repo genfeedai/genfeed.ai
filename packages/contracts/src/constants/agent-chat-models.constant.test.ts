@@ -147,6 +147,10 @@ describe('getAgentChatModel', () => {
     }
   });
 
+  it('retires Gemini 2.5 Flash, which its provider no longer serves', () => {
+    expect(isRetiredAgentChatModel('google/gemini-2.5-flash')).toBe(true);
+  });
+
   it('keeps openrouter auto and the curated free router live', () => {
     expect(getAgentChatModel('openrouter/auto')?.key).toBe(
       AGENT_CHAT_MODEL_KEYS.OPENROUTER_AUTO,

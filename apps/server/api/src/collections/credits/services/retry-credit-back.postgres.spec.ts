@@ -411,6 +411,20 @@ describe.skipIf(!connectionString)('retry credit back (PostgreSQL)', () => {
     expect(await creditBack(retry.id, 400)).toBe(5);
   });
 
+  it('pays every retry that settles in the same burst', async () => {
+    await seedOrganization(true);
+    await attempt({ createdAt: new Date(Date.now() - 2 * HOUR_MS) });
+    const retries: Array<{ id: string }> = [];
+    for (let index = 0; index < 6; index += 1) retries.push(await attempt());
+
+    const granted = await Promise.all(
+      retries.map((retry) => creditBack(retry.id, 40)),
+    );
+
+    expect(granted).toEqual(retries.map(() => 10));
+    expect(await grants()).toHaveLength(retries.length);
+  });
+
   it('keeps concurrent grants for one user under the per-user daily cap', async () => {
     await seedOrganization(true);
     const headroom = 60;

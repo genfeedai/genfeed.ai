@@ -1,4 +1,5 @@
 import { computePostFollowUpFingerprint } from '@api/collections/post-follow-ups/services/post-follow-up.util';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import {
   CredentialPlatform,
   PublishErrorKind,
@@ -9,6 +10,7 @@ import {
   PostFollowUpMissedTimePolicy,
   PostFollowUpStatus,
 } from '@genfeedai/contracts/api-types/contracts/post-follow-up.contract';
+import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { X_QUOTE_REFUSED_CODE } from '@genfeedai/contracts/api-types/contracts/x-quote-post.contract';
 import { PublishError } from '@genfeedai/contracts/interfaces';
 import { PostFollowUpDeliveryService } from '@workers/services/post-follow-up-delivery.service';
@@ -161,6 +163,10 @@ function setup(options: {
                 isDeleted?: boolean;
                 targetExecutionState?: { in: string[] };
               }) =>
+                (filter === PUBLISHED_AND_LIVE_WHERE &&
+                  source.targetExecutionState ===
+                    TargetExecutionState.PUBLISHED &&
+                  !isProviderDraftDelivered(source)) ||
                 (filter.isDeleted !== undefined &&
                   filter.isDeleted === source.isDeleted) ||
                 filter.targetExecutionState?.in.includes(
@@ -322,6 +328,23 @@ describe('PostFollowUpDeliveryService', () => {
     expect(publishFollowUp).not.toHaveBeenCalled();
     expect(followUp.status).toBe(PostFollowUpStatus.SCHEDULED);
   });
+
+  it.each([
+    ['still holds the source as a draft', null, PostFollowUpStatus.SCHEDULED],
+    ['put the source live', minutes(-30), PostFollowUpStatus.PUBLISHED],
+  ])(
+    'acts on the source only once the provider %s',
+    async (_, publishedAt, status) => {
+      const { followUp, publishFollowUp, service } = setup({
+        source: createSource({ publicationDate: null, publishedAt }),
+      });
+
+      await service.deliverDueFollowUps();
+
+      expect(followUp.status).toBe(status);
+      expect(publishFollowUp).toHaveBeenCalledTimes(publishedAt ? 1 : 0);
+    },
+  );
 
   it('holds the follow-up, with a reason, when the source failed', async () => {
     const { followUp, publishFollowUp, service } = setup({

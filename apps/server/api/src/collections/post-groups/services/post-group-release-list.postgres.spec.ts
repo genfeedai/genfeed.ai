@@ -7,11 +7,11 @@ import { PostGroupPersistenceService } from '@api/collections/post-groups/servic
 import { buildReleaseListPageSql } from '@api/collections/post-groups/services/post-group-release-list.query';
 import {
   NOT_LIVE_WHERE,
-  NOT_TIKTOK_INBOX_DELIVERY_WHERE,
+  NOT_PROVIDER_DRAFT_WHERE,
+  PROVIDER_DRAFT_WHERE,
   PUBLISHED_AND_LIVE_WHERE,
   postRollupExecutionStateFilter,
-  TIKTOK_INBOX_DELIVERY_WHERE,
-} from '@api/collections/posts/services/post-inbox-delivery.filter';
+} from '@api/collections/posts/services/post-provider-draft.filter';
 import {
   CredentialPlatform,
   PostCategory,
@@ -21,7 +21,7 @@ import {
 } from '@genfeedai/contracts';
 import {
   deriveReleaseStatusFromTargets,
-  isTikTokInboxDelivered,
+  isProviderDraftDelivered,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { Prisma, PrismaClient } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -708,7 +708,7 @@ describe.skipIf(!connectionString)(
 
           expect(byId.get('inbox-release')?.status).toBe(ReleaseStatus.DRAFT);
           expect(
-            byId.get('inbox-release')?.targets?.map((t) => t.isInboxDelivery),
+            byId.get('inbox-release')?.targets?.map((t) => t.isProviderDraft),
           ).toEqual([true]);
           expect(byId.get('mixed-release')?.status).toBe(
             ReleaseStatus.PARTIALLY_PUBLISHED,
@@ -716,7 +716,7 @@ describe.skipIf(!connectionString)(
           expect(
             byId
               .get('mixed-release')
-              ?.targets?.map((t) => [t.id, t.isInboxDelivery]),
+              ?.targets?.map((t) => [t.id, t.isProviderDraft]),
           ).toEqual(
             expect.arrayContaining([
               ['mixed-inbox', true],
@@ -726,12 +726,19 @@ describe.skipIf(!connectionString)(
         });
       });
 
-      it('keeps a post with no platform out of the Inbox filter and inside the live one', async () => {
+      it('reads a post with no platform by the same rule in the posts filters', async () => {
         await inRolledBackTransaction(async (tx) => {
           await insertPost(tx, {
             externalId: 'ext',
-            id: 'no-platform',
+            id: 'draft-no-platform',
             platform: null,
+            state: TargetExecutionState.PUBLISHED,
+          });
+          await insertPost(tx, {
+            externalId: 'ext',
+            id: 'live-no-platform',
+            platform: null,
+            publishedAt: EPOCH,
             state: TargetExecutionState.PUBLISHED,
           });
           const idsWhere = async (where: Prisma.PostWhereInput) =>
@@ -739,20 +746,22 @@ describe.skipIf(!connectionString)(
               (post) => post.id,
             );
 
-          expect(await idsWhere(TIKTOK_INBOX_DELIVERY_WHERE)).toEqual([]);
-          expect(await idsWhere(NOT_TIKTOK_INBOX_DELIVERY_WHERE)).toEqual([
-            'no-platform',
+          expect(await idsWhere(PROVIDER_DRAFT_WHERE)).toEqual([
+            'draft-no-platform',
+          ]);
+          expect(await idsWhere(NOT_PROVIDER_DRAFT_WHERE)).toEqual([
+            'live-no-platform',
           ]);
           expect(await idsWhere(PUBLISHED_AND_LIVE_WHERE)).toEqual([
-            'no-platform',
+            'live-no-platform',
           ]);
         });
       });
 
-      it('restates isTikTokInboxDelivered for every combination of the columns it reads', async () => {
+      it('restates isProviderDraftDelivered for every combination of the columns it reads', async () => {
         const platforms = [
           CredentialPlatform.TIKTOK,
-          CredentialPlatform.INSTAGRAM,
+          CredentialPlatform.DEV_TO,
         ];
         const states = [
           TargetExecutionState.PUBLISHED,
@@ -791,7 +800,7 @@ describe.skipIf(!connectionString)(
           const posted = new Set(
             await listIdList(tx, { publicationState: 'posted' }),
           );
-          const inbox = new Set(
+          const listedDrafts = new Set(
             (
               await listIdList(tx, {
                 executionStates: [TargetExecutionState.DRAFT],
@@ -812,8 +821,8 @@ describe.skipIf(!connectionString)(
                 (post) => post.id,
               ),
             );
-          const inboxRows = await idsWhere(TIKTOK_INBOX_DELIVERY_WHERE);
-          const notInboxRows = await idsWhere(NOT_TIKTOK_INBOX_DELIVERY_WHERE);
+          const draftRows = await idsWhere(PROVIDER_DRAFT_WHERE);
+          const notDraftRows = await idsWhere(NOT_PROVIDER_DRAFT_WHERE);
           const liveRows = await idsWhere(PUBLISHED_AND_LIVE_WHERE);
           const notLiveRows = await idsWhere(NOT_LIVE_WHERE);
           const rollupDraftRows = await idsWhere(
@@ -821,28 +830,26 @@ describe.skipIf(!connectionString)(
           );
 
           for (const row of rows) {
-            const isInbox = isTikTokInboxDelivered({
+            const isDraft = isProviderDraftDelivered({
               externalId: row.externalId,
-              platform: row.platform,
               publicationDate: row.publicationDate,
               publishedAt: row.publishedAt,
               targetExecutionState: row.state,
-              url: row.url,
             });
-            expect(inbox.has(row.id), JSON.stringify(row)).toBe(isInbox);
+            expect(listedDrafts.has(row.id), JSON.stringify(row)).toBe(isDraft);
             expect(posted.has(row.id), JSON.stringify(row)).toBe(
-              row.state === TargetExecutionState.PUBLISHED && !isInbox,
+              row.state === TargetExecutionState.PUBLISHED && !isDraft,
             );
             const isLive =
-              row.state === TargetExecutionState.PUBLISHED && !isInbox;
-            expect(inboxRows.has(row.id), JSON.stringify(row)).toBe(isInbox);
-            expect(notInboxRows.has(row.id), JSON.stringify(row)).toBe(
-              !isInbox,
+              row.state === TargetExecutionState.PUBLISHED && !isDraft;
+            expect(draftRows.has(row.id), JSON.stringify(row)).toBe(isDraft);
+            expect(notDraftRows.has(row.id), JSON.stringify(row)).toBe(
+              !isDraft,
             );
             expect(liveRows.has(row.id), JSON.stringify(row)).toBe(isLive);
             expect(notLiveRows.has(row.id), JSON.stringify(row)).toBe(!isLive);
             expect(rollupDraftRows.has(row.id), JSON.stringify(row)).toBe(
-              row.state === TargetExecutionState.DRAFT || isInbox,
+              row.state === TargetExecutionState.DRAFT || isDraft,
             );
           }
         });

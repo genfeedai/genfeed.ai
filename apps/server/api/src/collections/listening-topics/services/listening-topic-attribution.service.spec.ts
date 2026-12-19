@@ -98,6 +98,31 @@ describe('ListeningTopicAttributionService', () => {
     expect(result[3]).not.toHaveProperty('metadata');
   });
 
+  it('does not count a draft left on the provider as a published outcome', async () => {
+    const devDraft = {
+      externalId: '4821',
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+    };
+    post.findMany.mockResolvedValue([
+      makePost({ ...devDraft, id: 'dev-draft' }),
+      makePost({
+        ...devDraft,
+        id: 'dev-live',
+        publishedAt: new Date('2026-08-27T10:00:00.000Z'),
+      }),
+    ]);
+
+    const result = await service.listOutcomesScoped('topic-1', 'theme-1', {
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+    });
+
+    expect(result.map(({ id, state }) => [id, state])).toEqual([
+      ['dev-draft', 'draft'],
+      ['dev-live', 'published'],
+    ]);
+  });
+
   it('fails closed when the theme is foreign, missing, or soft-deleted', async () => {
     listeningTheme.findFirst.mockResolvedValue(null);
 

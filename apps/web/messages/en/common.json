@@ -83,16 +83,19 @@
     "checkEmail": "Check your email",
     "clickEmailLink": "Click the link in your email to sign in.",
     "connectTitle": "Connect to Genfeed",
+    "continueWithCode": "Continue with code",
     "desktopDescription": "Sign in securely in your system browser.",
     "email": "Email",
     "emailPassword": "Email / Password",
     "emailPlaceholder": "you@example.com",
+    "finishInBrowser": "Finish signing in there. This window continues on its own.",
     "forgotPassword": "Forgot password?",
     "google": "Google",
     "magicLink": "Magic Link",
     "magicLinkDescription": "Enter your email and we'll send you a secure sign-in link.",
     "magicLinkTitle": "Sign in with a magic link",
     "noAccount": "Don't have an account?",
+    "openBrowserAgain": "Open the browser again",
     "password": "Password",
     "passwordDescription": "Use your Genfeed email and password.",
     "passwordPlaceholder": "Enter your password",
@@ -102,10 +105,14 @@
     "signIn": "Sign in",
     "signInCode": "Sign-in code",
     "signInCodePlaceholder": "Paste the code from the browser",
+    "signingIn": "Signing you in",
+    "signingInDescription": "Genfeed opens in a moment.",
+    "signInStalled": "Sign-in is taking too long. Check your connection, then sign in again.",
     "signInWithGenfeed": "Sign in with Genfeed",
     "signOutFailed": "We could not end your session. It may still be active on this device.",
     "signOutRetry": "Try again",
     "signUp": "Sign up",
+    "useCodeInstead": "Use a sign-in code instead",
     "waitingForBrowser": "Waiting for the browser…"
   },
   "signUpForm": {
@@ -343,7 +350,7 @@
     }
   },
   "desktopAuth": {
-    "pasteCodeHint": "Source checkouts cannot open automatically. Copy the code from that tab and paste it here."
+    "pasteCodeHint": "If Genfeed did not open, copy the code from the browser tab and paste it here."
   },
   "oauth": {
     "platformCallback": {
@@ -507,15 +514,24 @@
           "ads": "Ads",
           "analytics": "Analytics",
           "articles": "Articles",
+          "brandKit": "Brand kit",
           "brands": "Brands",
+          "chat": "Agent chat",
+          "clips": "Clips",
           "credits": "Credits",
           "drafts": "Drafts",
           "images": "Images",
+          "inbox": "Inbox",
+          "knowledge": "Knowledge",
+          "motion": "Motion",
           "prompts": "Prompts",
           "publishing": "Publishing",
           "scheduling": "Scheduling",
+          "settings": "Settings",
+          "skills": "Skills",
           "trends": "Trends",
-          "videos": "Videos"
+          "videos": "Videos",
+          "workflows": "Workflows"
         }
       },
       "result": {
@@ -1704,10 +1720,6 @@
   },
   "agentWorkspace": {
     "conversation": "Conversation",
-    "exitFullPage": "Back to the orchestrator and threads",
-    "hideThreads": "Hide threads",
-    "orchestrator": "Orchestrator",
-    "showThreads": "Show threads",
     "start": {
       "modeAgent": "Agent",
       "modeLabel": "How to create",
@@ -1717,7 +1729,9 @@
       "techniqueKind": "Technique",
       "techniques": "Techniques",
       "title": "What do you want to make?"
-    }
+    },
+    "hideOutputs": "Hide outputs",
+    "showOutputs": "Show outputs"
   },
   "agentOutput": {
     "agent": "Agent",
@@ -1747,21 +1761,17 @@
   },
   "agentThreads": {
     "actions": "Actions for {title}",
-    "breadcrumb": "Thread location",
-    "empty": "No threads yet. Ask the orchestrator to start one.",
+    "empty": "No active threads",
     "filters": {
       "owner": "Owner",
       "ownerAll": "All",
       "ownerMine": "Mine",
       "ownerShared": "Shared with me"
     },
-    "gallery": "Thread gallery",
-    "galleryCount": "{count, plural, one {# output} other {# outputs}}",
     "groups": {
       "earlier": "Earlier",
       "needsYou": "Needs you",
       "readyForReview": "Ready for review",
-      "recent": "Recent",
       "resolved": "Resolved",
       "snoozed": "Snoozed",
       "working": "Working"
@@ -1779,18 +1789,11 @@
       "teammate": "Teammate",
       "title": "Hand off to a teammate"
     },
-    "loadFailed": "Failed to load this thread.",
     "loadMoreResolved": "Load more resolved",
     "loading": "Loading threads",
-    "loadingMessages": "Loading messages",
-    "moreActions": "More actions",
     "noMatches": "No threads match.",
-    "noMessages": "No messages yet.",
     "nothingNeedsYou": "Nothing needs you.",
-    "openFull": "Open full page",
-    "planDecisionFailed": "Could not send your decision. Try again.",
     "reopen": "Reopen",
-    "reopenToSteer": "Reopen this thread to steer it.",
     "resolve": "Resolve",
     "resolved": "Resolved",
     "search": "Search threads",
@@ -1804,15 +1807,12 @@
     },
     "share": {
       "action": "Share",
-      "accessBadge": "{owner} · {level}",
       "accessFor": "Access for {name}",
       "accessLevel": "Access level",
-      "accessUnverified": "Access unverified",
       "brandHint": "Everyone with access to {brand}",
       "brandMembersCan": "Members of {brand} can",
       "canPrompt": "Can prompt",
       "canView": "Can view",
-      "checkingAccess": "Checking access…",
       "description": "Teammates see the history. With “Can prompt”, their messages run with their own permissions and credits.",
       "done": "Done",
       "everyMemberCan": "Every member can",
@@ -1838,9 +1838,7 @@
       "scopeBrand": "Brand",
       "scopeOrganization": "Organization",
       "scopePeople": "{count, plural, one {# person} other {# people}}",
-      "scopePrivate": "Private",
       "sharedScope": "Shared · {scope}",
-      "steerPlaceholderShared": "Message the agent. Everyone in this thread sees it.",
       "thisBrand": "This brand",
       "title": "Share this thread",
       "unverifiedAfterChange": "Couldn’t confirm the change. Access to this thread is unverified until it’s confirmed again.",
@@ -1850,12 +1848,11 @@
     },
     "statusDone": "Done",
     "statusIdle": "Idle",
-    "steerFailed": "Could not send. Try again.",
-    "steerPlaceholder": "Tell this thread what to change",
-    "threads": "Threads",
     "unsnooze": "Unsnooze",
     "waitForGeneration": "Wait for generation",
-    "untitled": "Untitled"
+    "untitled": "Untitled",
+    "assistant": "Assistant",
+    "assistantHint": "Runs all your threads"
   },
   "contextSidebar": {
     "close": "Close details",
@@ -1864,6 +1861,7 @@
     "empty": "Select an item to see details",
     "label": "Selection details",
     "resize": "Resize details",
+    "runWorkflow": "Run workflow",
     "workflow": "Workflow",
     "workflowRun": "Workflow run"
   },
@@ -1975,6 +1973,8 @@
       "saveFailed": "The result could not be saved. Check the library for missing output.",
       "checkConnection": "Check the provider connection and its permissions.",
       "checkCredits": "Check the workspace credit balance.",
+      "modelUnavailable": "The model is not available. Pick another model in the workflow.",
+      "providerBusy": "The provider did not respond in time. Try again later.",
       "workflowFailed": "Check the workflow inputs and settings."
     },
     "credentials": {
@@ -2135,7 +2135,6 @@
         "workflow": "Open workflow"
       },
       "detail": {
-        "type": "Type",
         "runs": "Runs",
         "nextRun": "Next run",
         "lastRun": "Last run"
@@ -2184,6 +2183,15 @@
           "cadenceRequired": "Pick a cadence before saving.",
           "save": "Couldn't save the conversation."
         }
+      },
+      "panel": {
+        "tab": "Details",
+        "runsTab": "Recent runs",
+        "tabs": "Schedule sections",
+        "noRuns": "No runs yet",
+        "runsFailed": "Recent runs could not be loaded.",
+        "conversationRuns": "Each run opens a conversation. The latest one is linked from this panel.",
+        "schedule": "Schedule"
       }
     },
     "agentDetail": {
@@ -2214,7 +2222,6 @@
       "activityRunGenerated": "{count} generated · {credits} credits",
       "activityRunPosts": "{count, plural, one {# post} other {# posts}}: {titles}{more, plural, =0 {} other { and # more}}",
       "activityWeeklyReport": "Weekly report",
-      "agents": "Agents",
       "attributed": "Attributed to content from this agent.",
       "backToHub": "Back to Agent Hub",
       "deactivate": "Deactivate",
@@ -2465,7 +2472,10 @@
       "empty": "No runs yet.",
       "unavailableWorkflow": "Workflow unavailable",
       "recentRuns": "Recent runs",
-      "emptyFiltered": "No workflow executions match your search.",
+      "emptyFiltered": "No runs match your search.",
+      "refreshFailed": "Runs could not be refreshed.",
+      "loadFailed": "Runs could not be loaded.",
+      "searchPlaceholder": "Search runs",
       "columnRun": "Run",
       "statusCancelled": "Cancelled",
       "statusCompleted": "Completed",
@@ -2506,36 +2516,38 @@
       "title": "Run workflow"
     },
     "workflows": {
-      "bot": {
-        "backToAutomation": "Back to automation"
-      },
       "actions": {
         "archive": "Archive",
         "delete": "Delete",
         "disableSchedule": "Disable schedule",
         "duplicate": "Duplicate",
+        "export": "Export",
+        "import": "Import",
+        "importFailed": "This file could not be imported. Choose a workflow file exported from Genfeed.",
         "menu": "Workflow actions",
         "open": "Open",
         "publish": "Publish",
         "publishAlreadyPublished": "This workflow is already published.",
         "publishArchived": "Archived workflows cannot be published.",
         "publishRequiresNodes": "Add at least one node before publishing.",
+        "rename": "Rename",
+        "renameCancel": "Cancel",
+        "renameLabel": "Workflow name",
+        "renameSave": "Save",
+        "renameTitle": "Rename workflow",
         "retry": "Retry",
         "run": "Run",
         "runRequiresNodes": "Add at least one node before running.",
         "running": "Running…",
         "schedule": "Schedule",
-        "scheduleTooltip": "Set a recurring schedule"
+        "scheduleTooltip": "Set a recurring schedule",
+        "shortcuts": "Keyboard shortcuts"
       },
       "detail": {
         "loadingEditor": "Loading editor…"
       },
       "executions": {
-        "trigger": "Trigger",
-        "viewDetails": "View Details",
-        "accounting": {
-          "error": "Error"
-        }
+        "viewDetails": "View Details"
       },
       "library": {
         "autopilot": "Agent",
@@ -2618,7 +2630,6 @@
         "title": "Schedule workflow"
       },
       "runDetail": {
-        "backToRuns": "Runs",
         "viewWorkflow": "View workflow",
         "resume": "Resume run",
         "resumeFailed": "This run could not be resumed. Try again.",
@@ -2633,7 +2644,7 @@
         "failed": "This run failed",
         "stepsFinished": "{count, plural, one {# step finished.} other {# steps finished.}}",
         "stepsFinishedResumable": "{count, plural, one {# step finished.} other {# steps finished.}} Resuming continues from the step that failed.",
-        "errorDetails": "Error details",
+        "stepsVerifiable": "{count, plural, one {# step finished.} other {# steps finished.}} Resuming checks the saved results and does not run any step again.",
         "started": "Started",
         "duration": "Duration",
         "trigger": "Trigger",
@@ -2643,12 +2654,31 @@
         "currentStep": "Current step",
         "timeLeft": "Time left",
         "stepDetails": "Details",
-        "error": "Error",
         "output": "Output",
         "model": "Model",
         "provider": "Provider",
         "retries": "{count, plural, one {# retry} other {# retries}}",
-        "statusSkipped": "Skipped"
+        "statusSkipped": "Skipped",
+        "cancel": "Cancel run",
+        "cancelFailed": "This run could not be cancelled. Try again.",
+        "runAgain": "Run again",
+        "runAgainFailed": "The workflow could not be started. Try again.",
+        "runAgainStarted": "Run started",
+        "openRun": "Open full page",
+        "outputs": "Outputs",
+        "outputsFailed": "The outputs could not be loaded.",
+        "noOutputs": "This run saved no media.",
+        "noOutputsYet": "Media appears here as steps finish.",
+        "summary": "Summary",
+        "details": "Details",
+        "panelTabs": "Run sections"
+      },
+      "runConfirm": {
+        "title": "Run now?",
+        "priced": "Running {name} uses about {credits} credits.",
+        "unpriced": "Running {name} may use credits.",
+        "insufficient": "Running {name} needs about {credits} credits, and your balance is lower.",
+        "confirm": "Run"
       }
     }
   },

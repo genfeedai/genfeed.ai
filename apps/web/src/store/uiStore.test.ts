@@ -98,28 +98,12 @@ describe('useUIStore', () => {
       expect(useUIStore.getState().activeModal).toBe('templates');
     });
 
-    it('should open the cost modal', () => {
-      const { openModal } = useUIStore.getState();
-
-      openModal('cost');
-
-      expect(useUIStore.getState().activeModal).toBe('cost');
-    });
-
     it('should open the welcome modal', () => {
       const { openModal } = useUIStore.getState();
 
       openModal('welcome');
 
       expect(useUIStore.getState().activeModal).toBe('welcome');
-    });
-
-    it('should open the settings modal', () => {
-      const { openModal } = useUIStore.getState();
-
-      openModal('settings');
-
-      expect(useUIStore.getState().activeModal).toBe('settings');
     });
   });
 

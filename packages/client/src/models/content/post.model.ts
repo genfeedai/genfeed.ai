@@ -40,8 +40,9 @@ export class Post extends BaseEntity implements IPost {
   declare public category: PostCategory;
   declare public format?: PostFormat;
   declare public status: PostStatus;
+  declare public isConvertingVideo?: boolean;
   declare public targetExecutionState: TargetExecutionState;
-  declare public isInboxDelivery?: boolean;
+  declare public isProviderDraft?: boolean;
   declare public targetSettings?: IPost['targetSettings'];
   declare public visibility: PostVisibility;
   declare public platform?: CredentialPlatform;

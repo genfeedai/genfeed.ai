@@ -179,6 +179,10 @@ describe('workflow engine in CLOUD tenant context', () => {
       });
 
       expect(calls.map((call) => call.args)).toEqual([
+        // The first start time, read before the transition so a resume keeps it.
+        expect.objectContaining({
+          where: { id: 'execution-1', isDeleted: false, organizationId: ORG },
+        }),
         expect.objectContaining({
           where: {
             id: 'execution-1',

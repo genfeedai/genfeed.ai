@@ -72,32 +72,13 @@ const RESERVED_GLOBAL_ROOT_SEGMENTS = new Set(
 );
 
 /**
- * A thread opened full size is `/agent/:threadId?view=full`: the same route as
- * the thread beside the master, so switching between the two never leaves the
- * page (no route request, no remount of the layout) and reuses the
- * conversation already loaded.
- */
-export const AGENT_VIEW_PARAM = 'view';
-const AGENT_FULL_VIEW = 'full';
-
-/** Whether the search params ask for the one full-width conversation. */
-function isAgentFullView(
-  searchParams: Pick<URLSearchParams, 'get'> | null | undefined,
-): boolean {
-  return searchParams?.get(AGENT_VIEW_PARAM) === AGENT_FULL_VIEW;
-}
-
-/**
  * Resolve the conversation surface an `/agent/*` pathname (already passed
  * through {@link normalizeProtectedPathname}) belongs to.
  *
- * The agent layout hosts one persistent conversation host for `/agent`,
- * `/agent/threads`, `/agent/new` and `/agent/:threadId`. `/agent`,
- * `/agent/threads` and `/agent/:threadId` are the master layout (master left,
- * Threads or the open thread right, so the URL names the open thread);
- * `/agent/new` and `/agent/:threadId?view=full` are one full-width
- * conversation. Anything else under `/agent`
- * (`/agent/journey`) is a page with its own content and resolves to `null`.
+ * The agent layout hosts one persistent conversation host for `/agent` and
+ * `/agent/threads` (the assistant), `/agent/new` and `/agent/:threadId`.
+ * Anything else under `/agent` (`/agent/journey`) is a page with its own
+ * content and resolves to `null`.
  *
  * Malformed ids (`/agent/undefined` from a stale link) resolve without a
  * `threadId`: the thread page redirects to the agent root, and the layout must
@@ -105,7 +86,6 @@ function isAgentFullView(
  */
 export function resolveAgentConversationRoute(
   normalizedPathname: string,
-  searchParams?: Pick<URLSearchParams, 'get'> | null,
 ): AgentConversationRoute | null {
   const agentRoot = APP_ROUTES.AGENT.ROOT;
 
@@ -125,7 +105,7 @@ export function resolveAgentConversationRoute(
     isRenderableThreadId(segment) ? segment : undefined;
 
   if (segments.length === 0) {
-    return { layout: 'master', threadId: undefined };
+    return { kind: 'assistant', threadId: undefined };
   }
 
   const [first] = segments;
@@ -135,13 +115,13 @@ export function resolveAgentConversationRoute(
       return null;
     }
     if (normalizedPathname === APP_ROUTES.AGENT.NEW) {
-      return { layout: 'single', threadId: undefined };
+      return { kind: 'thread', threadId: undefined };
     }
     if (normalizedPathname === APP_ROUTES.AGENT.THREADS) {
-      return { layout: 'master', threadId: undefined };
+      return { kind: 'assistant', threadId: undefined };
     }
     return {
-      layout: isAgentFullView(searchParams) ? 'single' : 'master',
+      kind: 'thread',
       threadId: toThreadId(first),
     };
   }
@@ -149,18 +129,9 @@ export function resolveAgentConversationRoute(
   return null;
 }
 
-/**
- * Where a thread opens: beside the master conversation, or with `isFull` as
- * the one full-width conversation (which has a button back to the master).
- */
-export function buildAgentThreadHref(
-  threadId: string,
-  options?: { isFull?: boolean },
-): string {
-  const href = `${APP_ROUTES.AGENT.ROOT}/${threadId}`;
-  return options?.isFull
-    ? `${href}?${AGENT_VIEW_PARAM}=${AGENT_FULL_VIEW}`
-    : href;
+/** Where a thread opens: the agent page with that conversation picked. */
+export function buildAgentThreadHref(threadId: string): string {
+  return `${APP_ROUTES.AGENT.ROOT}/${threadId}`;
 }
 
 export function normalizeProtectedPathname(

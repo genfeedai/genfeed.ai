@@ -104,7 +104,7 @@ describe('release-rail-row.helpers', () => {
         targetTone(
           buildTarget({
             executionState: TargetExecutionState.PUBLISHED,
-            isInboxDelivery: true,
+            isProviderDraft: true,
             platform: CredentialPlatform.TIKTOK,
           }),
         ),
@@ -206,7 +206,7 @@ describe('release-rail-row.helpers', () => {
           buildTarget({
             id: 't2',
             executionState: TargetExecutionState.PUBLISHED,
-            isInboxDelivery: true,
+            isProviderDraft: true,
             platform: CredentialPlatform.TIKTOK,
           }),
         ],

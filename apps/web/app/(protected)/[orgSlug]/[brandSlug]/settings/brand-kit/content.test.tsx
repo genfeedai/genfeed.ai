@@ -7,6 +7,7 @@ import BrandKitPage from './content';
 
 const mocks = vi.hoisted(() => ({
   role: 'owner',
+  isDirty: true,
   capture: vi.fn(),
   push: vi.fn(),
   upload: vi.fn(),
@@ -94,7 +95,7 @@ vi.mock('@/features/brands/components/brand-kit/BrandOsSettingsCard', () => ({
       history: <p>Revision picker</p>,
       share: <p>Export and publish</p>,
       policy: <p>Publishing policy editor</p>,
-      isDirty: true,
+      isDirty: mocks.isDirty,
       isLoading: false,
       isSaveDisabled: false,
       isReadOnly: false,
@@ -161,6 +162,7 @@ vi.mock('@ui/layout/container/Container', () => ({
 describe('Brand Kit workspace', () => {
   beforeEach(() => {
     mocks.role = 'owner';
+    mocks.isDirty = true;
   });
 
   it('shows every section on one page, with no tabs and no duplicate page heading', () => {
@@ -241,6 +243,22 @@ describe('Brand Kit workspace', () => {
     expect(
       subbar.getByRole('button', { name: 'Review changes' }),
     ).toBeInTheDocument();
+  });
+
+  it('keeps the scan close button in the header row, as the only one', () => {
+    mocks.isDirty = false;
+    render(<BrandKitPage />);
+    fireEvent.click(
+      within(screen.getByTestId('subbar')).getByRole('button', {
+        name: 'Scan website',
+      }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Scan website' });
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    const title = within(dialog).getByRole('heading', { name: 'Scan website' });
+    expect(close.previousElementSibling).toBe(title.parentElement);
+    fireEvent.click(close);
+    expect(dialog).not.toBeInTheDocument();
   });
 
   it('retains captured drafts and read-only member scan access without revision write callbacks', () => {

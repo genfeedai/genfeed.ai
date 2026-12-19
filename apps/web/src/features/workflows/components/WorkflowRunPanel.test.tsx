@@ -1,5 +1,16 @@
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  ContextSidebarOutlet,
+  ContextSidebarProvider,
+} from '@contexts/ui/context-sidebar-context';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { WorkflowRunPanel } from './WorkflowRunPanel';
 
@@ -30,11 +41,56 @@ function recordRuns() {
   };
 }
 
+function renderInSidebar(panel: ReactNode) {
+  return render(panel, {
+    wrapper: ({ children }) => (
+      <ContextSidebarProvider>
+        <ContextSidebarOutlet testId="context-sidebar" />
+        {children}
+      </ContextSidebarProvider>
+    ),
+  });
+}
+
 describe('WorkflowRunPanel', () => {
+  it('asks for the run inputs in the context sidebar, not in its own column', () => {
+    renderInSidebar(
+      <WorkflowRunPanel
+        inputVariables={[{ key: 'script', label: 'Script', type: 'text' }]}
+        isRunning={false}
+        onClose={vi.fn()}
+        onRun={vi.fn()}
+      />,
+    );
+
+    const sidebar = within(screen.getByTestId('context-sidebar'));
+    expect(sidebar.getByLabelText('Script')).toBeInTheDocument();
+    expect(sidebar.getByRole('button', { name: 'Run' })).toBeInTheDocument();
+  });
+
+  it('keeps entered values when a save echoes the same fields before launch fails', () => {
+    const panel = (isRunning: boolean) => (
+      <WorkflowRunPanel
+        inputVariables={[{ key: 'script', label: 'Script', type: 'text' }]}
+        isRunning={isRunning}
+        onClose={vi.fn()}
+        onRun={vi.fn()}
+      />
+    );
+    const { rerender } = renderInSidebar(panel(false));
+    fireEvent.change(screen.getByLabelText('Script'), {
+      target: { value: 'One brief' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    rerender(panel(true));
+    rerender(panel(false));
+    expect(screen.getByLabelText('Script')).toHaveValue('One brief');
+  });
+
   it('associates one visible label with a boolean input and submits its value', async () => {
     const { onRun, runs } = recordRuns();
 
-    render(
+    renderInSidebar(
       <WorkflowRunPanel
         inputVariables={[
           {
@@ -70,7 +126,7 @@ describe('WorkflowRunPanel', () => {
   it('runs only once every required input has a value', async () => {
     const { onRun, runs } = recordRuns();
 
-    render(
+    renderInSidebar(
       <WorkflowRunPanel
         inputVariables={[
           {

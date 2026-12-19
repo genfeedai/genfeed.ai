@@ -61,6 +61,7 @@ function build() {
   const content = {
     editPost: vi.fn().mockResolvedValue({
       description: 'Example content',
+      draftUrl: null,
       editedOnPlatform: true,
       label: null,
       platform: 'linkedin',
@@ -92,6 +93,7 @@ function build() {
       .mockResolvedValue({ assetId: 'input-private', verified: true }),
     deletePost: vi.fn().mockResolvedValue({
       deletedOnPlatform: false,
+      draftUrl: null,
       media: { deleted: [], kept: [] },
       platform: null,
       platformDeletion: 'not-requested',

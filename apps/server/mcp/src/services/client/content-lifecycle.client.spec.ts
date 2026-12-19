@@ -140,14 +140,14 @@ describe('reviewed article lifecycle', () => {
 });
 
 describe('post lists', () => {
-  it('carries the TikTok Inbox flag so a listed post is not read as published', async () => {
+  it('lists a post that is only a draft on its provider as a draft, with its draft link', async () => {
     const http = {
       get: async () => ({
         data: {
           data: [
             {
               attributes: {
-                isInboxDelivery: true,
+                isProviderDraft: true,
                 platform: 'tiktok',
                 targetExecutionState: 'published',
               },
@@ -155,7 +155,16 @@ describe('post lists', () => {
             },
             {
               attributes: {
-                isInboxDelivery: false,
+                isProviderDraft: true,
+                platform: 'devto',
+                targetExecutionState: 'published',
+                url: 'https://dev.to/brand/a-title-temp-slug-123',
+              },
+              id: 'devto-draft',
+            },
+            {
+              attributes: {
+                isProviderDraft: false,
                 platform: 'tiktok',
                 publishedAt: '2026-11-20T10:00:00.000Z',
                 targetExecutionState: 'published',
@@ -180,10 +189,21 @@ describe('post lists', () => {
     const posts = await client.listPosts();
 
     expect(
-      posts.map((post) => [post.id, post.executionState, post.isInboxDelivery]),
+      posts.map((post) => [
+        post.id,
+        post.executionState,
+        post.isProviderDraft,
+        post.draftUrl,
+      ]),
     ).toEqual([
-      ['inbox-post', 'published', true],
-      ['live-post', 'published', undefined],
+      ['inbox-post', 'draft', true, undefined],
+      [
+        'devto-draft',
+        'draft',
+        true,
+        'https://dev.to/brand/a-title-temp-slug-123',
+      ],
+      ['live-post', 'published', undefined, undefined],
     ]);
   });
 
@@ -191,6 +211,7 @@ describe('post lists', () => {
     const calls: { body: unknown; path: string }[] = [];
     const response = {
       description: 'Updated copy',
+      draftUrl: null,
       editedOnPlatform: false,
       label: null,
       platform: 'twitter',

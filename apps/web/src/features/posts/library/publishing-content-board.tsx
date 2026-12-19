@@ -13,6 +13,7 @@ import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
+import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
 import { usePublishingContentTime } from '../hooks/use-publishing-content-time/use-publishing-content-time';
 import {
   formatPublishingContentStatus,
@@ -68,10 +69,10 @@ export default function PublishingContentBoard({
   const [limits, setLimits] = useState<Record<string, number>>({});
   const board = useTranslations('pages.posts.board');
   const translate = useTranslations('pages.posts.list.collection');
-  const inbox = useTranslations('ui.postDetailInspector');
+  const providerDraftLabel = useProviderDraftLabel();
   const titles = new Map([
     ['attention', translate('needsYou')],
-    ['inbox', inbox('tiktokInboxDelivered')],
+    ['provider_draft', providerDraftLabel()],
     ['draft', board('columns.draft')],
     ['published', board('columns.published')],
     ['scheduled', board('columns.scheduled')],
@@ -82,8 +83,8 @@ export default function PublishingContentBoard({
   for (const item of items) {
     const key = isAttention(item)
       ? 'attention'
-      : item.isInboxDelivery
-        ? 'inbox'
+      : item.isProviderDraft
+        ? 'provider_draft'
         : item.status;
     const group = groups.get(key) ?? [];
     group.push(item);

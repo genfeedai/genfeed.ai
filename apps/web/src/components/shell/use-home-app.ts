@@ -17,10 +17,10 @@ import { useAvailableRailApps } from '@/components/shell/use-available-rail-apps
 const HOME_APP_RESOLUTION_TIMEOUT_MS = 2_000;
 
 /**
- * The app this member lands on: their own choice, else Workspace, skipping
- * a choice they cannot open right now. `isResolved`
- * is false while that answer is still loading, so a redirect can wait for it
- * instead of flashing Workspace first.
+ * The app this member lands on: their own choice, else Agent, else Workspace
+ * when Agent is off. A choice they cannot open right now is skipped.
+ * `isResolved` is false while that answer is still loading, so a redirect can
+ * wait for it instead of flashing another app first.
  */
 export function useHomeApp() {
   const { homeAppId: userHomeAppId, isLoaded } = useRailPreferencesContext();

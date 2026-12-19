@@ -64,7 +64,7 @@ test.describe('Workflow templates & executions interactions', () => {
     await expectNoErrorOverlay(authenticatedPage);
   });
 
-  test('templates can be filtered by category tabs', async ({
+  test('templates can be filtered by the category column', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(brandPath(WORKFLOW_TEMPLATES_ROUTE), {
@@ -75,10 +75,17 @@ test.describe('Workflow templates & executions interactions', () => {
       authenticatedPage.getByRole('link', { name: 'Templates' }).first(),
     ).toBeVisible();
 
-    // Click through a couple of category filter buttons, then back to All.
-    await tryClick(authenticatedPage, 'button:has-text("Social")');
-    await tryClick(authenticatedPage, 'button:has-text("Video")');
-    await tryClick(authenticatedPage, 'button:has-text("All")');
+    const column = authenticatedPage.getByTestId('templates-browse-section');
+    const tiles = authenticatedPage.getByTestId('workflow-template-card');
+    await expect(tiles.first()).toBeVisible();
+    const total = await tiles.count();
+
+    await column.getByRole('button', { name: /^Video/ }).click();
+    await expect(tiles).toHaveCount(1);
+    await expect(tiles.first()).toContainText(testWorkflowTemplates[1].name);
+
+    await column.getByRole('button', { name: /^All categories/i }).click();
+    await expect(tiles).toHaveCount(total);
 
     await expect(authenticatedPage.locator('body')).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);
@@ -97,15 +104,19 @@ test.describe('Workflow templates & executions interactions', () => {
 
     // A template that is also in the system catalog is one installable row
     // (#7065), so "Use template" is a button that installs and opens it.
-    await authenticatedPage
+    // Like every media tile, it shows its actions while hovered.
+    const tile = authenticatedPage
+      .getByTestId('workflow-template-card')
+      .first();
+    await tile.hover();
+    await tile
       .getByRole('button', { name: 'Use template', exact: true })
-      .first()
       .click();
     await expect
       .poll(() => new URL(authenticatedPage.url()).pathname)
       .toBe(brandPath(`${APP_ROUTES.AUTOMATION.WORKFLOWS}/workflow-new`));
     await expect(
-      authenticatedPage.getByTestId('workflow-editor-section-actions'),
+      authenticatedPage.getByTestId('workflow-editor-run'),
     ).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);
   });
@@ -124,7 +135,7 @@ test.describe('Workflow templates & executions interactions', () => {
       .poll(() => new URL(authenticatedPage.url()).pathname)
       .toBe(brandPath(`${APP_ROUTES.AUTOMATION.WORKFLOWS}/workflow-new`));
     await expect(
-      authenticatedPage.getByTestId('workflow-editor-section-actions'),
+      authenticatedPage.getByTestId('workflow-editor-run'),
     ).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);
   });
@@ -145,9 +156,7 @@ test.describe('Workflow templates & executions interactions', () => {
     await expectNoErrorOverlay(authenticatedPage);
   });
 
-  test('execution rows expose View Details deep links', async ({
-    authenticatedPage,
-  }) => {
+  test('execution rows link to the run page', async ({ authenticatedPage }) => {
     await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS), {
       waitUntil: 'domcontentloaded',
     });
@@ -170,7 +179,7 @@ test.describe('Workflow templates & executions interactions', () => {
     await expect(nameLink).toHaveAttribute('href', detailsHref);
 
     // Clicking the rest of the row opens the right sidebar, which exposes the
-    // "View Details" deep link. Click the first cell's padding so the click
+    // "Open full page" link. Click the first cell's padding so the click
     // lands on the row, not on the name link.
     await authenticatedPage
       .getByRole('row')
@@ -182,9 +191,13 @@ test.describe('Workflow templates & executions interactions', () => {
       .getByRole('cell')
       .first()
       .click({ position: { x: 4, y: 4 } });
-    const detailsLink = authenticatedPage
+    await authenticatedPage
       .getByRole('complementary', { name: 'Side panel' })
-      .getByRole('link', { name: 'View Details', exact: true });
+      .getByRole('button', { name: 'More actions' })
+      .click();
+    const detailsLink = authenticatedPage.getByRole('menuitem', {
+      name: 'Open full page',
+    });
     await expect(detailsLink).toBeVisible({ timeout: 10_000 });
     await expect(detailsLink).toHaveAttribute('href', detailsHref);
 

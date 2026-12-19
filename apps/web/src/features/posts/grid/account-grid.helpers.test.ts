@@ -225,24 +225,24 @@ describe('buildAccountGridLanes', () => {
       credentialId: 'credential-tt',
       platform: CredentialPlatform.TIKTOK,
     });
-    const inboxRelease = (isInboxDelivery: boolean) =>
+    const inboxRelease = (isProviderDraft: boolean) =>
       buildRelease({
         targets: [
           buildTarget({
             credentialId: 'credential-tt',
             executionState: TargetExecutionState.PUBLISHED,
-            isInboxDelivery,
+            isProviderDraft,
             platform: CredentialPlatform.TIKTOK,
             scheduledAt: null,
           }),
         ],
       });
-    const laneFor = (isInboxDelivery: boolean) =>
+    const laneFor = (isProviderDraft: boolean) =>
       buildAccountGridLanes({
         accounts: [tiktok],
         now: NOW,
         postingTimesByCredential: {},
-        releases: [inboxRelease(isInboxDelivery)],
+        releases: [inboxRelease(isProviderDraft)],
         selectedCredentialIds: [],
         timezone: 'UTC',
       })[0];

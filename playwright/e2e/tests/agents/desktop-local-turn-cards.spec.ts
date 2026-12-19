@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 const ORG = '/test-org/~';
@@ -155,33 +156,6 @@ async function fulfillJson(route: Route, body: unknown): Promise<void> {
     body: JSON.stringify(body),
     contentType: 'application/json',
     status: 200,
-  });
-}
-
-// The composer stays disabled until the agent socket connects: complete only
-// the socket.io handshake.
-async function mockAgentSocketHandshake(page: Page): Promise<void> {
-  await page.addInitScript(() =>
-    Object.assign(window, { __playwright_socket_fixture: true }),
-  );
-  await page.routeWebSocket('**/socket.io/**', (connection) => {
-    connection.send(
-      `0${JSON.stringify({
-        maxPayload: 1000000,
-        pingInterval: 25000,
-        pingTimeout: 20000,
-        sid: 'local-turn-e2e',
-        upgrades: [],
-      })}`,
-    );
-    connection.onMessage((message) => {
-      if (typeof message === 'string' && message.startsWith('40')) {
-        connection.send('40{"sid":"local-turn-e2e"}');
-      }
-      if (message === '2') {
-        connection.send('3');
-      }
-    });
   });
 }
 
@@ -344,7 +318,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockAgentSocketHandshake(page);
     await mockLocalThread(page);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     await expect(
@@ -365,7 +339,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockAgentSocketHandshake(page);
     await mockLocalThread(page, [IMAGE_CARD]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     for (const label of FOLLOW_UPS) {
@@ -387,7 +361,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockAgentSocketHandshake(page);
     await mockLocalThread(page, [WHAT_WORKED_CARD]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     const card = page.getByTestId('what-worked-card');
@@ -414,7 +388,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockAgentSocketHandshake(page);
     await mockLocalThread(page, [{ ...WHAT_WORKED_CARD, items: [] }]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     await expect(page.getByText('Nothing to learn from yet')).toBeVisible();
@@ -458,7 +432,7 @@ test.describe('Cards on a local runtime turn', () => {
       },
     ]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     const card = page.getByTestId('brief-card');
@@ -482,7 +456,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockAgentSocketHandshake(page);
     await mockLocalThread(page, [BRIEF_CARD]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     const card = page.getByTestId('brief-card');
@@ -523,7 +497,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockVersionAssets(page);
     await mockLocalThread(page, [VERSIONS_CARD]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     const card = page.getByTestId('versions-card');
@@ -561,7 +535,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockVersionAssets(page);
     await mockLocalThread(page, [VERSIONS_CARD]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     await page

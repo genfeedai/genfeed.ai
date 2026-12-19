@@ -104,6 +104,26 @@ describe('PostsGrid', () => {
     } as typeof ResizeObserver;
   });
 
+  it('says a scheduled card is still converting its video', () => {
+    render(
+      <PostsGrid
+        posts={[
+          {
+            ...basePost,
+            isConvertingVideo: true,
+            status: PostStatus.SCHEDULED,
+            targetExecutionState: TargetExecutionState.SCHEDULED,
+          } as IPost,
+        ]}
+        onPostEvaluated={vi.fn()}
+        primaryAction={primaryAction}
+        secondaryActions={[]}
+      />,
+    );
+
+    expect(screen.getByText('convertingBadge')).toBeInTheDocument();
+  });
+
   it('draws the card image from the refreshed grant, not the response URL', () => {
     mediaMocks.grants['ingredient-1'] = {
       expiresAt: '2026-12-04T09:00:00.000Z',
@@ -184,7 +204,7 @@ describe('PostsGrid', () => {
         posts={[
           {
             ...basePost,
-            isInboxDelivery: true,
+            isProviderDraft: true,
             platform: Platform.TIKTOK,
             status: PostStatus.PUBLIC,
             targetExecutionState: TargetExecutionState.PUBLISHED,
@@ -198,6 +218,29 @@ describe('PostsGrid', () => {
 
     // The stubbed translator in this file renders the message key.
     expect(screen.getByText('tiktokInboxDelivered')).toBeInTheDocument();
+    expect(screen.queryByText(/^posted$/i)).not.toBeInTheDocument();
+  });
+
+  it('reads as a provider draft, not Posted, for a Dev.to draft', () => {
+    render(
+      <PostsGrid
+        posts={[
+          {
+            ...basePost,
+            isProviderDraft: true,
+            platform: Platform.DEV_TO,
+            status: PostStatus.PUBLIC,
+            targetExecutionState: TargetExecutionState.PUBLISHED,
+          } as IPost,
+        ]}
+        onPostEvaluated={vi.fn()}
+        primaryAction={primaryAction}
+        secondaryActions={[]}
+      />,
+    );
+
+    // The stubbed translator in this file renders the message key.
+    expect(screen.getByText('providerDraft')).toBeInTheDocument();
     expect(screen.queryByText(/^posted$/i)).not.toBeInTheDocument();
   });
 

@@ -15,6 +15,7 @@ const user = {
 
 const removal: PostRemovalResult = {
   deletedOnPlatform: false,
+  draftUrl: null,
   media: { deleted: [], kept: [] },
   platform: null,
   platformDeletion: 'not-requested',

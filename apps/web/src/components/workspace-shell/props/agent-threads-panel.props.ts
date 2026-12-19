@@ -7,15 +7,11 @@ import type {
 /** The part of the agent API the Threads panel reads and writes. */
 export type AgentThreadsPanelApi = Pick<
   AgentApiService,
-  | 'acceptAgentTransfer'
-  | 'chatStream'
   | 'createAgentHandoff'
   | 'createThreadShare'
-  | 'declineAgentTransfer'
   | 'deleteThreadShare'
-  | 'getMessages'
+  | 'getMessagesPage'
   | 'getThreadShares'
-  | 'respondToUiAction'
 >;
 
 /** The part of the agent API the hand-off dialog writes. */
@@ -46,27 +42,31 @@ export interface AgentThreadMember {
 
 export interface AgentThreadsPanelProps {
   apiService: AgentThreadsPanelApi;
+  /** The assistant's own page; its row is pinned above the threads. */
+  assistantHref: string;
+  /** The assistant is the conversation on screen. */
+  isAssistantOpen?: boolean;
   /**
    * The workspace's current brand (the topbar's). The list shows only that
    * brand's threads and offers no filter of its own; leave out to list all.
    */
   brandId?: string | null;
   /**
-   * Where a row links to. A plain click opens the thread in the panel; a
-   * modified click (new tab) follows this link.
+   * Where a row links to. With `onOpenThread`, a plain click calls that
+   * instead; a modified click (new tab) always follows this link.
    */
   getThreadHref: (threadId: string) => string;
   isLoading?: boolean;
-  /** The thread open in the light view. Leave out to let the panel keep it. */
+  /** The thread on screen; its row is marked as the current one. */
   openThreadId?: string | null;
-  onOpenThreadChange?: (threadId: string | null) => void;
-  /** Opens a thread on its own full page. */
-  onOpenFullThread?: (threadId: string) => void;
+  onOpenThread?: (threadId: string) => void;
   /** Threads marked done that the list above may not carry. */
   resolvedThreads?: readonly AgentThread[];
   /** More resolved threads exist than `resolvedThreads` carries. */
   hasMoreResolved?: boolean;
   isLoadingMoreResolved?: boolean;
+  /** Starts a new thread. Leave out to hide the button. */
+  onNewThread?: () => void;
   /** Loads the next page of resolved threads. Leave out to hide the action. */
   onLoadMoreResolved?: () => void | Promise<void>;
   /** Threads with a resolve or reopen in flight. */
@@ -77,21 +77,16 @@ export interface AgentThreadsPanelProps {
   threads: readonly AgentThread[];
 }
 
-export interface AgentThreadLightViewProps {
+export interface AgentThreadShareActionDialogProps {
   apiService: AgentThreadsPanelApi;
-  /** Organization members by user id: names the owner and each author. */
-  membersById?: ReadonlyMap<string, AgentThreadMember>;
-  members?: readonly AgentThreadMember[];
-  /** The roster lookup failed, as opposed to loading or returning no one. */
-  isMembersFailed?: boolean;
-  isMembersLoading?: boolean;
-  onRetryMembers?: () => void;
-  isPending?: boolean;
-  /** Marked done: the thread cannot be steered until it is reopened. */
-  isResolved?: boolean;
-  onReopen?: () => void;
-  onResolve?: () => void;
-  onBack: () => void;
-  onOpenFullThread?: (threadId: string) => void;
+  isMembersFailed: boolean;
+  isMembersLoading: boolean;
+  members: readonly AgentThreadMember[];
+  onClose: () => void;
+  onRetryMembers: () => void;
+  thread: AgentThread;
+}
+
+export interface AgentThreadPictureProps {
   thread: AgentThread;
 }

@@ -7,6 +7,14 @@ import PublishingContentStatus from '@/features/posts/library/publishing-content
 import PublishingPostHoverPreview from '@/features/posts/library/publishing-post-hover-preview';
 import type { PublishingContentLibraryItem } from './publishing-content-library.helpers';
 
+/** The one platform every channel of this row is on, if there is one. */
+function sharedPlatform(
+  item: PublishingContentLibraryItem,
+): string | undefined {
+  const platforms = new Set(item.channels ?? [item.channel]);
+  return platforms.size === 1 ? [...platforms][0] : undefined;
+}
+
 export function usePublishingContentColumns(
   postsById: ReadonlyMap<string, IPost>,
   renderIdentity: (item: PublishingContentLibraryItem) => ReactNode,
@@ -26,7 +34,8 @@ export function usePublishingContentColumns(
           {renderIdentity(item)}
           <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
             <PublishingContentStatus
-              isInboxDelivery={item.isInboxDelivery}
+              isProviderDraft={item.isProviderDraft}
+              platform={sharedPlatform(item)}
               publishedAt={item.publishedAt}
               scheduledAt={item.scheduledAt}
               status={item.status}
@@ -45,7 +54,8 @@ export function usePublishingContentColumns(
       // it went out or when it goes out.
       render: (item) => (
         <PublishingContentStatus
-          isInboxDelivery={item.isInboxDelivery}
+          isProviderDraft={item.isProviderDraft}
+          platform={sharedPlatform(item)}
           publishedAt={item.publishedAt}
           scheduledAt={item.scheduledAt}
           status={item.status}

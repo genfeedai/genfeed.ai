@@ -160,12 +160,13 @@ export function buildPostsTableColumns({
       header: translate('status'),
       key: 'status',
       render: (post: IPost) => {
-        // An Inbox receipt is stored as published; it is not editable here.
-        if (post.isInboxDelivery) {
+        // A provider draft is stored as published; it is not editable here.
+        if (post.isProviderDraft) {
           return (
             <ReleaseTargetStateBadge
               executionState={post.targetExecutionState}
-              isInboxDelivery
+              isProviderDraft
+              platform={post.platform}
             />
           );
         }
@@ -182,7 +183,7 @@ export function buildPostsTableColumns({
 
         if (isEditable) {
           // Use DropdownStatus for editable posts
-          return (
+          const dropdown = (
             <DropdownStatus
               entity={post}
               onStatusChange={() => {
@@ -190,6 +191,17 @@ export function buildPostsTableColumns({
                 onStatusChanged();
               }}
             />
+          );
+          return post.isConvertingVideo ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {dropdown}
+              <ReleaseTargetStateBadge
+                executionState={post.targetExecutionState}
+                isConvertingVideo
+              />
+            </div>
+          ) : (
+            dropdown
           );
         }
 

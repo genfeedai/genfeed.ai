@@ -3,6 +3,12 @@ import type {
   SchedulerPostTarget,
 } from '@api/collections/post-groups/services/post-group.types';
 import { placedAtOrBeforePublish } from '@api/collections/post-groups/services/post-group-release-placement.util';
+import { TargetExecutionState } from '@genfeedai/contracts';
+import {
+  isProviderDraftDelivered,
+  releaseRollupTargetState,
+} from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import type { IReleaseTargetSummary } from '@genfeedai/contracts/interfaces';
 import { stripHtmlToPlainText } from '@genfeedai/helpers';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
@@ -77,4 +83,32 @@ export function toSyntheticReleaseGroup(
     title: deriveReleaseTitle(target.label, target.description),
     updatedAt: target.updatedAt,
   };
+}
+
+export function summarizeReleaseTargets(
+  targets: readonly SchedulerPostTarget[],
+): IReleaseTargetSummary {
+  const summary: IReleaseTargetSummary = { total: targets.length };
+  for (const target of targets) {
+    const state = releaseRollupTargetState(target) as TargetExecutionState;
+    summary[state] = (summary[state] ?? 0) + 1;
+  }
+  return summary;
+}
+
+/**
+ * A release whose only finished targets are provider drafts has nothing live,
+ * whatever time an earlier rollup stamped on it.
+ */
+export function releasePublishedAt(
+  group: SchedulerPostGroup,
+  targets: readonly SchedulerPostTarget[],
+): Date | null {
+  const isHeldAsDraft =
+    targets.some(isProviderDraftDelivered) &&
+    !targets.some(
+      (target) =>
+        releaseRollupTargetState(target) === TargetExecutionState.PUBLISHED,
+    );
+  return isHeldAsDraft ? null : group.publishedAt;
 }

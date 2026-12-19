@@ -350,6 +350,43 @@ describe('AppLayout', () => {
     );
   });
 
+  it('keeps the page header on phones, without pinning it', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      addEventListener: () => undefined,
+      matches: false,
+      media: query,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(
+        <AppLayout
+          railComponent={<RailComponent />}
+          topbarComponent={TopbarMock}
+        >
+          <Container
+            label="Inbox"
+            right={<button type="button">Filters</button>}
+            titleVisibility="sr-only"
+          >
+            <div>Rows</div>
+          </Container>
+        </AppLayout>,
+      );
+
+      const header = screen.getByTestId('page-header');
+      expect(
+        within(header).getByRole('heading', { level: 1, name: 'Inbox' }),
+      ).not.toHaveClass('sr-only');
+      expect(
+        within(header).getByRole('button', { name: 'Filters' }),
+      ).toBeInTheDocument();
+      expect(header).not.toHaveClass('sticky');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it("puts a page's controls on the title row when it has no search, and under it when it has one", () => {
     const { unmount } = render(
       <AppLayout railComponent={<RailComponent />} topbarComponent={TopbarMock}>

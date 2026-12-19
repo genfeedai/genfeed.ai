@@ -1,51 +1,45 @@
 import '@testing-library/jest-dom/vitest';
 import { WorkflowLifecycle } from '@genfeedai/contracts';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { useUIStore, useWorkflowStore } from '@genfeedai/workflows/ui/stores';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowEditorSectionTopbar } from './WorkflowEditorSectionTopbar';
 
 vi.mock('@genfeedai/contexts/ui/sidebar-navigation-context', () => ({
   useSidebarNavigation: () => ({ hasCanonicalBreadcrumb: true }),
 }));
 
-vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({
-    href: (route: string) => `/acme/moonrise${route}`,
-  }),
-}));
+const mocks = vi.hoisted(() => ({ notifyError: vi.fn() }));
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => {
-    const labels: Record<string, string> = {
-      archive: 'Archive',
-      menu: 'Workflow actions',
-      publish: 'Publish',
-      publishAlreadyPublished: 'This workflow is already published.',
-      publishArchived: 'Archived workflows cannot be published.',
-      publishRequiresNodes: 'Add at least one node before publishing.',
-      run: 'Run',
-      runRequiresNodes: 'Add at least one node before running.',
-      running: 'Running…',
-      schedule: 'Schedule',
-      scheduleTooltip: 'Set a recurring schedule',
-      title: 'Workflows',
-    };
-
-    return labels[key] ?? key;
+vi.mock('@services/core/notifications.service', () => ({
+  NotificationsService: {
+    getInstance: () => ({ error: mocks.notifyError }),
   },
 }));
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
 
 function renderTopbar(
   overrides: Partial<ComponentProps<typeof WorkflowEditorSectionTopbar>> = {},
 ) {
   const props = {
-    estimateLabel: 'Typical run ~2m',
     isRunning: false,
+    isSaving: false,
     lifecycle: WorkflowLifecycle.DRAFT,
     onArchive: vi.fn(),
     onPublish: vi.fn(),
+    onRename: vi.fn(),
     onRun: vi.fn(),
     onSchedule: vi.fn(),
     title: 'Launch workflow',
@@ -57,69 +51,91 @@ function renderTopbar(
 }
 
 describe('WorkflowEditorSectionTopbar', () => {
-  it('keeps route navigation and lifecycle actions in shared module chrome', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shows the name once, in one row, with Run last', () => {
     renderTopbar();
 
-    const topbar = screen.getByTestId('section-topbar');
-    const leading = screen.getByTestId('section-topbar-leading');
-    const actions = screen.getByTestId('section-topbar-actions');
-    const heading = screen.getByRole('heading', { name: 'Launch workflow' });
-    const workflowsLink = screen.getByRole('link', { name: 'Workflows' });
-
-    expect(topbar).toHaveClass('shrink-0');
-    expect(heading).toHaveClass('sr-only');
-    expect(leading).toContainElement(workflowsLink);
-    expect(screen.queryByTestId('section-topbar-tabs')).not.toBeInTheDocument();
-    expect(workflowsLink).toHaveAttribute(
-      'href',
-      '/acme/moonrise/automation/workflows',
-    );
-    expect(actions).toContainElement(
-      screen.getByRole('button', { name: 'Run' }),
-    );
-    expect(actions).toContainElement(
-      screen.getByRole('button', { name: 'Publish' }),
-    );
-    expect(actions).toContainElement(
-      screen.getByRole('button', { name: 'Schedule' }),
-    );
+    expect(screen.getAllByText('Launch workflow')).toHaveLength(1);
+    expect(
+      screen.queryByTestId('section-topbar-leading'),
+    ).not.toBeInTheDocument();
+    const actionNames = within(screen.getByTestId('section-topbar-actions'))
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+    expect(actionNames).toEqual([
+      'Workflow actions',
+      'Schedule',
+      'Publish',
+      'Run',
+    ]);
   });
 
-  it('renders graph authoring chrome in the same bar as lifecycle actions', () => {
-    renderTopbar({ graphChrome: <div>File menu</div> });
-
-    const topbar = screen.getByTestId('section-topbar');
-    const graphChrome = screen.getByTestId('workflow-editor-graph-chrome');
-
-    expect(topbar).toContainElement(graphChrome);
-    expect(graphChrome).toHaveTextContent('File menu');
-    expect(topbar).toContainElement(
-      screen.getByRole('button', { name: 'Run' }),
-    );
-  });
-
-  it('keeps dense actions on one row and moves Archive into overflow', () => {
+  it('offers the file, shortcuts and archive actions in the "..." menu', async () => {
+    const user = userEvent.setup();
     const props = renderTopbar();
 
-    // The "..." menu sits in the bar's overflow slot, first in the right cluster.
-    expect(screen.getByTestId('section-topbar-icon-actions')).toContainElement(
-      screen.getByRole('button', { name: 'Workflow actions' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Workflow actions' }));
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Rename', 'Export', 'Import', 'Keyboard shortcuts', 'Archive']);
 
-    expect(screen.getByTestId('workflow-editor-section-actions')).toHaveClass(
-      'flex-nowrap',
-    );
-    expect(screen.getByText('Typical run ~2m')).toHaveClass(
-      'hidden',
-      '2xl:inline-flex',
-    );
-
-    const trigger = screen.getByRole('button', { name: 'Workflow actions' });
-    fireEvent.pointerDown(trigger);
-    fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }));
-
+    await user.click(screen.getByRole('menuitem', { name: 'Archive' }));
     expect(props.onArchive).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the shortcuts help from the menu', async () => {
+    const user = userEvent.setup();
+    renderTopbar();
+
+    await user.click(screen.getByRole('button', { name: 'Workflow actions' }));
+    await user.click(screen.getByRole('menuitem', { name: /shortcuts/i }));
+
+    expect(useUIStore.getState().activeModal).toBe('shortcutHelp');
+  });
+
+  it('tells the user when the imported file is not a workflow', async () => {
+    const user = userEvent.setup();
+    renderTopbar();
+    await user.click(screen.getByRole('button', { name: 'Workflow actions' }));
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(
+      function choose(this: HTMLInputElement) {
+        Object.defineProperty(this, 'files', {
+          value: [new File(['not a workflow'], 'notes.json')],
+        });
+        this.dispatchEvent(new Event('change'));
+      },
+    );
+
+    await user.click(screen.getByRole('menuitem', { name: 'Import' }));
+
+    await waitFor(() =>
+      expect(mocks.notifyError).toHaveBeenCalledWith(
+        'This file could not be imported. Choose a workflow file exported from Genfeed.',
+      ),
+    );
+  });
+
+  it('renames the workflow from the menu and saves it', async () => {
+    const user = userEvent.setup();
+    useWorkflowStore.getState().setWorkflowName('Launch workflow');
+    let savedName = '';
+    renderTopbar({
+      onRename: async () => {
+        savedName = useWorkflowStore.getState().workflowName;
+      },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Workflow actions' }));
+    await user.click(screen.getByRole('menuitem', { name: /rename/i }));
+    const input = screen.getByRole('textbox');
+    await user.clear(input);
+    await user.type(input, 'Evening launch{Enter}');
+
+    await waitFor(() => expect(savedName).toBe('Evening launch'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('supports keyboard activation for Publish and the actions menu', async () => {
@@ -135,7 +151,7 @@ describe('WorkflowEditorSectionTopbar', () => {
     menu.focus();
     await user.keyboard('{Enter}');
     await screen.findByRole('menuitem', { name: 'Archive' });
-    await user.keyboard('{Enter}');
+    await user.keyboard('{End}{Enter}');
     expect(props.onArchive).toHaveBeenCalledTimes(1);
   });
 
