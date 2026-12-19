@@ -132,6 +132,12 @@ describe('SettingsProfilePage', () => {
     expect(screen.queryByText('Email Notifications')).not.toBeInTheDocument();
   });
 
+  it('offers no settings for the app rail, which the sidebar replaced', () => {
+    render(<SettingsProfilePage />);
+    expect(screen.getByText('Language')).toBeInTheDocument();
+    expect(screen.queryByText('Rail')).not.toBeInTheDocument();
+  });
+
   it('saves a personal default model and says so when it cannot', async () => {
     render(<SettingsProfilePage />);
     const pick = screen.getByRole('button', { name: 'Pick my image model' });

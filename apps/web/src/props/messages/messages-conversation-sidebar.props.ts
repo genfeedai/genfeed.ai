@@ -66,7 +66,7 @@ export interface MessagesConversationSidebarProps {
    * Closes the phone drawer the list is in. Called with what opens behind it:
    * a conversation or the sync details, never a filter or the search.
    */
-  onClose?: () => void;
+  onClose?: VoidFunction;
   onMarkAllRead?: () => void;
   onNextPage: () => void;
   onOpenSyncHealth?: () => void;
