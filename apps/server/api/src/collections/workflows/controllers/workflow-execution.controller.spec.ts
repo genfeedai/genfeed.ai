@@ -441,7 +441,7 @@ describe('WorkflowExecutionController', () => {
 
       const result = await controller.getCreditsEstimate(
         workflowId,
-        { nodeIds: ['image-1'] },
+        { nodeIds: ['image-1'], runId: 'run-1' },
         {
           ...mockUser,
           apiKeyId: 'key-1',
@@ -456,6 +456,7 @@ describe('WorkflowExecutionController', () => {
           apiKeyId: 'key-1',
           nodeIds: ['image-1'],
           organizationId: mockUser.organizationId,
+          runId: 'run-1',
           workflowId,
         },
       });

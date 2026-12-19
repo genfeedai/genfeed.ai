@@ -19,10 +19,11 @@ describe('WorkflowRunControlService.validateCredits', () => {
   const findOne = vi.fn();
   const getBalance = vi.fn();
   const quoteRun = vi.fn();
+  const findRun = vi.fn();
   const service = new WorkflowRunControlService(
     { findOne } as never,
     {} as never,
-    {} as never,
+    { findOne: findRun } as never,
     { getOrganizationCreditsBalance: getBalance } as never,
     { quoteRun } as never,
   );
@@ -117,5 +118,49 @@ describe('WorkflowRunControlService.validateCredits', () => {
     const result = await estimate(['image']);
     expect(result.totalCredits).toBe(12);
     expect(result.breakdown.map(({ nodeId }) => nodeId)).toEqual(['image']);
+  });
+
+  describe('when a saved run is started again', () => {
+    const estimateAgain = (organizationId = 'org-1') =>
+      service.validateCredits({
+        actorUserId: 'user-1',
+        organizationId,
+        runId: 'run-1',
+        workflowId: 'wf-1',
+      });
+
+    beforeEach(() => {
+      getBalance.mockResolvedValue(20);
+      saveWorkflow([step('image', 'imageGen')]);
+      // Four variations by default, 12 credits each.
+      quoteRun.mockImplementation(async ({ trigger }) => {
+        const credits = 12 * (trigger.data.variations ?? 4);
+        return {
+          breakdown: [{ credits, nodeId: 'image' }],
+          totalCredits: credits,
+        };
+      });
+      findRun.mockImplementation(async ({ id, organizationId, workflowId }) =>
+        id === 'run-1' && organizationId === 'org-1' && workflowId === 'wf-1'
+          ? { id, inputValues: { variations: 1 } }
+          : null,
+      );
+    });
+
+    it('prices the inputs of that run, not the defaults', async () => {
+      expect(await estimate()).toMatchObject({
+        hasInsufficientCredits: true,
+        totalCredits: 48,
+      });
+      expect(await estimateAgain()).toMatchObject({
+        hasInsufficientCredits: false,
+        totalCredits: 12,
+      });
+    });
+
+    it('does not price a run of another organization', async () => {
+      await expect(estimateAgain('org-2')).rejects.toThrow();
+      expect(quoteRun).not.toHaveBeenCalled();
+    });
   });
 });

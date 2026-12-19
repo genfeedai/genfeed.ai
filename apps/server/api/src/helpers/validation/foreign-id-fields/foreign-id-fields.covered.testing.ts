@@ -45,6 +45,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'services/router/media-task-model.service.spec.ts',
     },
     {
+      // An estimate stores nothing. The run is looked up inside the caller's
+      // organization and the named workflow: one of another organization is
+      // not found, so its saved inputs are never read or quoted.
+      fields: ['CreditEstimateQueryDto.runId'],
+      spec: 'collections/workflows/services/workflow-run-control.service.spec.ts',
+    },
+    {
       fields: ['CreateVideoDto.sourceVideoId'],
       spec: 'collections/videos/services/source-video-edit.util.spec.ts',
     },
