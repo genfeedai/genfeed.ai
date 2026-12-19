@@ -400,6 +400,9 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'analytics',
     'avgEngagementRate',
     'evalScore',
+    // Derived on read from the state and the linked media
+    // (isConvertingChannelVideo), never stored.
+    'isConvertingVideo',
     // Derived on read from state, externalId and the publish markers
     // (isProviderDraftDelivered), never stored.
     'isProviderDraft',

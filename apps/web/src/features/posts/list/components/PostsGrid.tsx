@@ -440,6 +440,11 @@ const PostsGrid = memo(
                       isProviderDraft
                       platform={post.platform}
                     />
+                  ) : post.isConvertingVideo ? (
+                    <ReleaseTargetStateBadge
+                      executionState={post.targetExecutionState}
+                      isConvertingVideo
+                    />
                   ) : (
                     <Badge
                       status={statusPresentation.canonicalStatus}

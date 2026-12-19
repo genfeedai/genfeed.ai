@@ -66,6 +66,7 @@ export const postAttributes = createEntityAttributes([
   'uploadedAt',
   'publishedAt',
   'status',
+  'isConvertingVideo',
   'targetExecutionState',
   'isProviderDraft',
   'visibility',

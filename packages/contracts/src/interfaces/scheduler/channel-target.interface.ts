@@ -114,6 +114,11 @@ export interface IChannelTarget extends IBaseEntity {
    * public scheduler response.
    */
   readiness?: IPublishingProviderReadiness | null;
+  /**
+   * Derived on the server: scheduled, but still waiting for the copy of its
+   * video that fits the channel. See `isConvertingChannelVideo`.
+   */
+  isConvertingVideo?: boolean;
   executionState: TargetExecutionState;
   /**
    * Derived on the server: `executionState` stays `published` because delivery

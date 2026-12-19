@@ -183,7 +183,7 @@ export function buildPostsTableColumns({
 
         if (isEditable) {
           // Use DropdownStatus for editable posts
-          return (
+          const dropdown = (
             <DropdownStatus
               entity={post}
               onStatusChange={() => {
@@ -191,6 +191,17 @@ export function buildPostsTableColumns({
                 onStatusChanged();
               }}
             />
+          );
+          return post.isConvertingVideo ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {dropdown}
+              <ReleaseTargetStateBadge
+                executionState={post.targetExecutionState}
+                isConvertingVideo
+              />
+            </div>
+          ) : (
+            dropdown
           );
         }
 

@@ -2,6 +2,7 @@
 
 import type { TargetExecutionState } from '@genfeedai/contracts';
 import { Badge } from '@ui/primitives/badge';
+import { useTranslations } from 'next-intl';
 import {
   badgeVariantForTone,
   targetStateBadge,
@@ -11,6 +12,8 @@ import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draf
 interface ReleaseTargetStateBadgeProps {
   className?: string;
   executionState: TargetExecutionState;
+  /** The target is scheduled but still waits for its converted video. */
+  isConvertingVideo?: boolean;
   /** The target reads `published` but the provider holds it as a draft. */
   isProviderDraft?: boolean;
   platform?: string | null;
@@ -23,15 +26,25 @@ interface ReleaseTargetStateBadgeProps {
 export default function ReleaseTargetStateBadge({
   className,
   executionState,
+  isConvertingVideo = false,
   isProviderDraft = false,
   platform,
 }: ReleaseTargetStateBadgeProps) {
   const providerDraftLabel = useProviderDraftLabel();
+  const translateVideo = useTranslations('ui.channelVideo');
 
   if (isProviderDraft) {
     return (
       <Badge className={className} variant="info">
         {providerDraftLabel(platform)}
+      </Badge>
+    );
+  }
+
+  if (isConvertingVideo) {
+    return (
+      <Badge className={className} variant="info">
+        {translateVideo('convertingBadge')}
       </Badge>
     );
   }

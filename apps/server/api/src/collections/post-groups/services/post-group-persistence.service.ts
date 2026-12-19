@@ -23,6 +23,10 @@ import {
 } from '@api/collections/post-groups/services/post-group-release-list.query';
 import { toSyntheticReleaseGroup } from '@api/collections/post-groups/services/post-group-release-projection.util';
 import { assertReleaseScheduleUnlocked } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
+import {
+  SCHEDULER_POST_GROUP_SELECT,
+  SCHEDULER_POST_TARGET_SELECT,
+} from '@api/collections/post-groups/services/post-group-scheduler-select.constant';
 import { retireSourceDraft } from '@api/collections/post-groups/services/post-group-source-draft.util';
 import { postCategoryForIngredientCategories } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import {
@@ -83,96 +87,6 @@ function isSchedulerPostTarget(
 ): target is SchedulerPostTarget {
   return Boolean(target.credentialId?.trim() && target.platform?.trim());
 }
-
-/** Exactly the columns the release projection consumes — nothing else. */
-const SCHEDULER_POST_GROUP_SELECT = {
-  attachments: true,
-  baseContent: true,
-  brandId: true,
-  campaignId: true,
-  createdAt: true,
-  id: true,
-  idempotencyKey: true,
-  isDeleted: true,
-  media: true,
-  organizationId: true,
-  ownerId: true,
-  postingSetId: true,
-  publishedAt: true,
-  rssFeedItemId: true,
-  rssSourceId: true,
-  recurrence: true,
-  scheduledAt: true,
-  status: true,
-  statusTransitions: true,
-  timezone: true,
-  title: true,
-  updatedAt: true,
-} satisfies Prisma.PostGroupSelect;
-
-/**
- * Exactly the `SchedulerPostTarget` columns; drops the heavy editorial and
- * review columns (`reviewEvents`, `seoBreakdown`, `promptUsed`, …) the
- * projection never reads.
- */
-const SCHEDULER_POST_TARGET_SELECT = {
-  agentContextSource: true,
-  agentContextVersion: true,
-  agentStrategyId: true,
-  agentThreadId: true,
-  analyticsCollectedAt: true,
-  analyticsCollectionAttemptKey: true,
-  analyticsCollectionError: true,
-  analyticsCollectionRequestedAt: true,
-  analyticsCollectionState: true,
-  brandId: true,
-  campaignId: true,
-  category: true,
-  createdAt: true,
-  credentialId: true,
-  description: true,
-  externalId: true,
-  externalShortcode: true,
-  groupId: true,
-  id: true,
-  isDeleted: true,
-  label: true,
-  lastAttemptAt: true,
-  order: true,
-  organizationId: true,
-  platform: true,
-  publicationDate: true,
-  publishApprovalId: true,
-  publishedAt: true,
-  retryCount: true,
-  scheduledDate: true,
-  status: true,
-  targetAttachments: true,
-  targetError: true,
-  targetExecutionState: true,
-  targetIdempotencyKey: true,
-  targetReadiness: true,
-  targetSettings: true,
-  targetValidationIssues: true,
-  targetValidationState: true,
-  tags: {
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    select: {
-      backgroundColor: true,
-      id: true,
-      isDeleted: true,
-      label: true,
-      textColor: true,
-    },
-    where: { isDeleted: false },
-  },
-  timezone: true,
-  updatedAt: true,
-  url: true,
-  userId: true,
-  visibility: true,
-  workflowExecutionId: true,
-} satisfies Prisma.PostSelect;
 
 /** Delivery history shown in the article and newsletter editors. */
 const SOURCE_RELEASE_LIMIT = 20;

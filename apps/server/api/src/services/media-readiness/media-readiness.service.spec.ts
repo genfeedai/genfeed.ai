@@ -1,9 +1,9 @@
-import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@api/services/channel-video/channel-video.constants';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { CredentialPlatform, IngredientCategory } from '@genfeedai/contracts';
 import type { MediaProbe } from '@genfeedai/contracts/api-types/contracts';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@genfeedai/contracts/constants/channel-video.constant';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { isAxiosError } from 'axios';

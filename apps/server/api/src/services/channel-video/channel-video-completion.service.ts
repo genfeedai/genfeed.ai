@@ -6,6 +6,8 @@ import {
 } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
+import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { createPublishFailedActivity } from '@api/services/activity-recording/publish-failed-activity.util';
 import {
   readChannelVideoConversion,
   readChannelVideoPlatform,
@@ -42,6 +44,7 @@ const PAUSE_BATCH_SIZE = 100;
 @Injectable()
 export class ChannelVideoCompletionService {
   constructor(
+    private readonly activityRecorder: ActivityRecorderService,
     private readonly ingredientsService: IngredientsService,
     private readonly mediaReadinessService: MediaReadinessService,
     private readonly metadataService: MetadataService,
@@ -171,7 +174,7 @@ export class ChannelVideoCompletionService {
     });
   }
 
-  /** Posts already scheduled with the copy stop, and say why. */
+  /** Posts already scheduled with the copy stop, and their owner is told why. */
   private async pausePosts(
     organizationId: string,
     copyId: string,
@@ -203,11 +206,12 @@ export class ChannelVideoCompletionService {
     postId: string,
     reason: string,
   ): Promise<void> {
-    await this.postLifecycleService.transition({
+    const message = `The video could not be converted for this channel. ${reason}`;
+    const result = await this.postLifecycleService.transition({
       error: {
         code: CONVERSION_FAILED_CODE,
         isRetryable: false,
-        message: `The video could not be converted for this channel. ${reason}`,
+        message,
       },
       guard: { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
       nextState: TargetExecutionState.PAUSED,
@@ -215,5 +219,19 @@ export class ChannelVideoCompletionService {
       postId,
       reason: CONVERSION_FAILED_CODE,
     });
+    if (result.kind !== 'transitioned') {
+      return;
+    }
+    try {
+      await this.activityRecorder.record(
+        createPublishFailedActivity(result.target, message),
+      );
+    } catch (error: unknown) {
+      // The post is already paused with the reason; the others still must be.
+      this.loggerService.error('Channel video failure alert failed', error, {
+        organizationId,
+        postId,
+      });
+    }
   }
 }

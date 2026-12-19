@@ -1878,6 +1878,7 @@
     "autoNote": "Beim Planen des Beitrags wird eine Kopie für diesen Kanal erstellt. Das Original bleibt unverändert.",
     "notConvertible": "Das lässt sich nicht konvertieren, ohne den Inhalt zu ändern. Wähle oder exportiere eine andere Version.",
     "unavailable": "Videos können für diesen Kanal noch nicht konvertiert werden. Wähle oder exportiere eine andere Version.",
+    "convertingBadge": "Video wird konvertiert",
     "processingTitle": "Video wird für {channel} konvertiert",
     "processing": "Du kannst weiterarbeiten. Der Beitrag wird erst gesendet, wenn die Kopie fertig ist.",
     "readyTitle": "Die Kopie für {channel} ist fertig",

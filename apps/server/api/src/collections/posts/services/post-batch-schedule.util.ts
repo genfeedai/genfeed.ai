@@ -10,12 +10,12 @@ import {
   replacePostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
-import { bindScheduledPublishApproval } from '@api/collections/posts/services/post-schedule-approval.util';
+import { bindScheduledPublishApprovals } from '@api/collections/posts/services/post-schedule-approval.util';
 import { assertStrategyCadenceAdmission } from '@api/collections/posts/services/post-strategy-cadence-admission.util';
 import type { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { EntityIdUtil } from '@api/helpers/utils/entity-id/entity-id.util';
-import { scopedWhere } from '@api/index';
+import { PostLifecycleService, scopedWhere } from '@api/index';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { TimezoneUtil } from '@api/shared/utils/timezone/timezone.util';
@@ -52,7 +52,7 @@ export interface PostBatchScheduleContext {
   actorUserId: string;
   cacheService?: Pick<CacheService, 'invalidateByTags'>;
   cacheTags: readonly string[];
-  logger: Pick<LoggerService, 'log'>;
+  logger: Pick<LoggerService, 'error' | 'log' | 'warn'>;
   normalizeData: (data: unknown) => Record<string, unknown>;
   normalizeDocument: (document: unknown) => PostDocument;
   scheduledPostWorkflowQueue?: Pick<
@@ -370,22 +370,30 @@ export async function batchSchedulePosts(
   if (results.length === 0)
     return { invalidTargetPostIds, missingPostIds, posts: [] };
 
-  if (context.cacheService)
-    await context.cacheService.invalidateByTags([...context.cacheTags]);
+  const invalidateCache = async () =>
+    context.cacheService?.invalidateByTags([...context.cacheTags]);
+  await invalidateCache();
   const posts = updateIndexes.map((index) =>
     context.normalizeDocument(results[index]),
   );
-  await Promise.all(
-    posts.map((post) =>
-      bindScheduledPublishApproval({
-        actorUserId: context.actorUserId,
-        post,
-        scheduledPostWorkflowQueue: context.scheduledPostWorkflowQueue,
-        provenanceSurface: 'posts-batch-schedule',
-        publishApprovalsService: context.publishApprovalsService,
-      }),
-    ),
-  );
+  try {
+    await bindScheduledPublishApprovals({
+      actorUserId: context.actorUserId,
+      logger: context.logger,
+      postLifecycleService: new PostLifecycleService(
+        context.prisma,
+        context.logger,
+      ),
+      posts,
+      scheduledPostWorkflowQueue: context.scheduledPostWorkflowQueue,
+      provenanceSurface: 'posts-batch-schedule',
+      publishApprovalsService: context.publishApprovalsService,
+    });
+  } catch (error: unknown) {
+    // Refused posts were paused after the first invalidation.
+    await invalidateCache();
+    throw error;
+  }
   context.logger.log('Batch scheduled posts', {
     invalid: invalidTargetPostIds.length,
     missing: missingPostIds.length,

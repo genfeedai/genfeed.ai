@@ -7,6 +7,7 @@ import { PostGroupContractService } from '@api/collections/post-groups/services/
 import {
   CredentialPlatform,
   IngredientCategory,
+  IngredientStatus,
   PostCategory,
   PostStatus,
   PostVisibility,
@@ -18,6 +19,7 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@genfeedai/contracts/constants/channel-video.constant';
 import { BadRequestException } from '@nestjs/common';
 
 describe('PostGroupContractService', () => {
@@ -127,6 +129,34 @@ describe('PostGroupContractService', () => {
         ],
       }),
     );
+  });
+
+  it('flags only the scheduled target whose channel video is still converting', () => {
+    const makeScheduled = (id: string, status: IngredientStatus) =>
+      makeTarget({
+        id,
+        ingredientLinks: [
+          {
+            ingredient: {
+              generationSource: CHANNEL_VIDEO_GENERATION_SOURCE,
+              status,
+            },
+          },
+        ],
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      });
+
+    const release = service.toReleaseGroup(makeGroup(), [
+      makeScheduled('converting', IngredientStatus.PROCESSING),
+      makeScheduled('ready', IngredientStatus.GENERATED),
+    ]);
+
+    expect(
+      (release.targets ?? []).map((t) => [t.id, t.isConvertingVideo]),
+    ).toEqual([
+      ['converting', true],
+      ['ready', false],
+    ]);
   });
 
   it('flags a published TikTok Inbox receipt on its target and rolls the release up as a draft', () => {

@@ -104,6 +104,26 @@ describe('PostsGrid', () => {
     } as typeof ResizeObserver;
   });
 
+  it('says a scheduled card is still converting its video', () => {
+    render(
+      <PostsGrid
+        posts={[
+          {
+            ...basePost,
+            isConvertingVideo: true,
+            status: PostStatus.SCHEDULED,
+            targetExecutionState: TargetExecutionState.SCHEDULED,
+          } as IPost,
+        ]}
+        onPostEvaluated={vi.fn()}
+        primaryAction={primaryAction}
+        secondaryActions={[]}
+      />,
+    );
+
+    expect(screen.getByText('convertingBadge')).toBeInTheDocument();
+  });
+
   it('draws the card image from the refreshed grant, not the response URL', () => {
     mediaMocks.grants['ingredient-1'] = {
       expiresAt: '2026-12-04T09:00:00.000Z',
