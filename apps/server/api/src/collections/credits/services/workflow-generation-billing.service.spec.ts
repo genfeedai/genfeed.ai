@@ -1,5 +1,6 @@
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
+import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { applyWorkflowOperationEvidence } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
@@ -357,9 +358,7 @@ describe('WorkflowGenerationBillingService recovery', () => {
         'video',
         'claim-a',
       ),
-    ).rejects.toMatchObject({
-      response: { detail: 'Workflow funding admission is closed' },
-    });
+    ).rejects.toBeInstanceOf(WorkflowFundingAdmissionClosedException);
   });
   it('refuses to fund a failed run whose plan is still preparing', async () => {
     const plan = withoutHold({ state: 'preparing' });
