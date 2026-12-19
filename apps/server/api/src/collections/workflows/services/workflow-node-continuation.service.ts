@@ -14,6 +14,7 @@ import {
   planInitialOutputAttach,
   validateActionOutput,
 } from '@api/collections/workflows/services/workflow-continuation-output.util';
+import { findFalMeasurementConflict } from '@api/helpers/utils/credits/fal-output-duration.util';
 import { workflowGenerationOperationId } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import {
   IngredientStatus,
@@ -282,10 +283,9 @@ export class WorkflowNodeContinuationService {
       if (accepted.externalId !== input.externalId)
         throw new Error('Fal accepted output identity changed');
       const reported = this.readProviderResult(accepted.completionQuantities);
-      for (const key of ['width', 'height', 'duration'] as const) {
-        if (reported[key] !== undefined && reported[key] !== measured[key])
-          throw new Error(`Fal measured ${key} disagrees with the provider`);
-      }
+      const conflict = findFalMeasurementConflict(reported, measured);
+      if (conflict)
+        throw new Error(`Fal measured ${conflict} disagrees with the provider`);
       const existing = this.readProviderResult(original.measuredFalOutput);
       if (
         original.measuredFalOutput !== undefined &&
