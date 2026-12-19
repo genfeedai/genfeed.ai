@@ -189,11 +189,14 @@ vi.mock('./AddAgentDialog', () => ({
     ) : null,
 }));
 
-vi.mock('./open-content-agent-conversation', () => ({
+vi.mock('./content-agent-prompts', () => ({
   buildContentAgentSetupPrompt: (brandId: string) =>
     `Set up a content agent for this brand. Brand id: ${brandId}.`,
-  useOpenContentAgentConversation: () => mocks.openConversation,
 }));
+vi.mock(
+  '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation',
+  () => ({ useOpenAgentConversation: () => mocks.openConversation }),
+);
 
 const MINUTE_MS = 60_000;
 

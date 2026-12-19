@@ -1,4 +1,5 @@
 import type { WorkflowTemplateExampleOutput } from '@genfeedai/contracts/interfaces';
+import type { ReactNode } from 'react';
 import type { WorkflowTemplateCardPreviewProps } from '@/features/workflows/props/workflow-template-card-preview.props';
 
 export type CatalogSource = 'all' | 'installed' | 'available';
@@ -8,7 +9,7 @@ export type DataSourceStatus = 'loading' | 'ready' | 'error';
 export type ActionErrorKey = 'bootstrap' | 'install' | 'copyFeatured';
 
 /** Copy is resolved at render, so a stored error follows the active locale. */
-type ActionError = {
+export type ActionError = {
   subscriptionScope?: string;
   detail?: string;
   key: ActionErrorKey;
@@ -126,4 +127,35 @@ export interface WorkflowTemplateItemActionsOptions<TItem, TSystemEntry> {
     isOpeningAfterInstall: boolean,
   ) => Promise<void>;
   setDetailsItem: (item: TItem | null) => void;
+}
+
+export interface WorkflowTemplatesPageOptions {
+  /** `push` keeps the opening page in history; `replace` drops it. */
+  navigation?: 'push' | 'replace';
+}
+
+export interface WorkflowTemplateSearchProps {
+  /** Adds a category filter; leave out where categories have their own list. */
+  categories?: TypeTile[];
+  onCategoryChange?: (category: string) => void;
+  onClear: () => void;
+  onSearch: (searchQuery: string) => void;
+  onSourceChange: (source: CatalogSource) => void;
+  searchQuery: string;
+  selectedCategory: string;
+  selectedSource: CatalogSource;
+}
+
+export interface WorkflowTemplateLoadErrorProps {
+  onRetry: (sources: readonly DataSource[]) => void;
+  sources: readonly DataSource[];
+}
+
+export interface WorkflowTemplateNoticeProps {
+  /** Hidden while a subscription notice explains the same failure. */
+  actionError: ActionError | null;
+  errorAction?: ReactNode;
+  isPreviewOnly: boolean;
+  previewAction?: ReactNode;
+  subscriptionHref: string;
 }
