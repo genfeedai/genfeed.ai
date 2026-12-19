@@ -162,6 +162,13 @@ describe('focused Playground iteration', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+  it('keeps the close button in one row with previous and next', () => {
+    renderPreview();
+    const close = screen.getByRole('button', { name: 'Close' });
+    const next = screen.getByRole('button', { name: 'Next asset' });
+    expect(close.parentElement).toBe(next.parentElement);
+    expect(next.nextElementSibling).toBe(close);
+  });
   it('leaves Escape to a text editor before closing', async () => {
     const onClose = vi.fn();
     render(

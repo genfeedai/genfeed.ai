@@ -134,6 +134,30 @@ describe('ReviewAssignmentPanel', () => {
     expect(screen.queryByText('Inactive Member')).not.toBeInTheDocument();
   });
 
+  it('lists a teammate without a name by handle, never by email', async () => {
+    mocks.findAllPages.mockResolvedValue([
+      {
+        isActive: true,
+        isDeleted: false,
+        user: { email: 'secret@example.com', handle: 'sam' },
+        userEmail: 'secret@example.com',
+        userFullName: 'secret@example.com',
+        userId: 'user-2',
+      },
+    ]);
+    render(
+      <ReviewAssignmentPanel
+        isActioning={false}
+        item={baseItem}
+        onAssign={vi.fn()}
+        onUnassign={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText('sam')).toBeInTheDocument();
+    expect(screen.queryByText(/secret@example\.com/)).not.toBeInTheDocument();
+  });
+
   it('assigns the selected teammate and unassigns without touching decision UI', async () => {
     const onAssign = vi.fn();
     const onUnassign = vi.fn();
