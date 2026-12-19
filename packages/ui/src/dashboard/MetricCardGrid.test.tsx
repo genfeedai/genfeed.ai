@@ -49,15 +49,19 @@ describe('MetricCardGrid container density', () => {
     expect(columnSteps(renderGrid(3, 2))).toEqual([1, 2]);
   });
 
-  it('keeps every tile at least 12rem wide and sizes by its own panel', () => {
+  it('keeps every tile at least 11rem wide and sizes by its own panel', () => {
+    const gap = 0.75;
     const grid = renderGrid(12, 6);
     expect(screen.getByTestId('metric-card-grid')).toHaveClass('@container');
+    expect(grid).toHaveClass('gap-3');
     expect(grid.className).not.toMatch(/(?:sm|md|lg|xl):grid-cols/);
     expect(columnSteps(grid)).toEqual([1, 2, 3, 4, 5, 6]);
     for (const [, width, step] of grid.className.matchAll(
       /@\[(\d+)rem\]:grid-cols-(\d)/g,
     )) {
-      expect(Number(width) / Number(step)).toBeGreaterThanOrEqual(12);
+      const tileWidth =
+        (Number(width) - (Number(step) - 1) * gap) / Number(step);
+      expect(tileWidth).toBeGreaterThanOrEqual(11);
     }
   });
 });

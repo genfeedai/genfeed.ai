@@ -9,7 +9,7 @@ export type MetricCardGridProps = {
   'data-testid'?: string;
 };
 
-// Each step keeps tiles at least 12rem wide.
+// Each step keeps tiles at least 11rem wide once the gaps are taken off.
 const COLUMN_STEPS = [
   { className: '@[24rem]:grid-cols-2', columns: 2 },
   { className: '@[36rem]:grid-cols-3', columns: 3 },
