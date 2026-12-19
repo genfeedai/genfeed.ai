@@ -182,6 +182,20 @@ function redirectDroppingSearch(req: NextRequest, pathname: string) {
 }
 
 /**
+ * Only a bare `/` on Genfeed Cloud opens the signed-out page. A query means the
+ * visit has a destination or a sign-in error, which the login page handles.
+ */
+function isPlainCloudRootVisit(req: NextRequest): boolean {
+  return (
+    req.nextUrl.pathname === APP_ROUTES.ROOT &&
+    !req.nextUrl.search &&
+    getDeploymentFromRequestHost(
+      req.headers.get('x-forwarded-host') ?? req.headers.get('host'),
+    ) === 'cloud'
+  );
+}
+
+/**
  * Bounce an unauthenticated request to `/login`, preserving the route the user
  * was actually heading to as a `callbackUrl` param so the login flow returns
  * them there after auth.
@@ -197,20 +211,6 @@ function redirectDroppingSearch(req: NextRequest, pathname: string) {
  * Better Auth later returns to the fixed root callback; this value is carried
  * as data and consumed only after the new session is confirmed.
  */
-/**
- * Only a bare `/` on Genfeed Cloud opens the signed-out page. A query means the
- * visit has a destination or a sign-in error, which the login page handles.
- */
-function isPlainCloudRootVisit(req: NextRequest): boolean {
-  return (
-    req.nextUrl.pathname === APP_ROUTES.ROOT &&
-    !req.nextUrl.search &&
-    getDeploymentFromRequestHost(
-      req.headers.get('x-forwarded-host') ?? req.headers.get('host'),
-    ) === 'cloud'
-  );
-}
-
 function redirectToLoginPreservingDestination(req: NextRequest) {
   const url = createSafeRedirectUrl(req, APP_ROUTES.LOGIN);
   const { pathname, search } = req.nextUrl;
