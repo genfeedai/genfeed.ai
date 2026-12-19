@@ -227,6 +227,82 @@ describe('recurrence preview contract', () => {
     });
   });
 
+  describe('a gap that ends at midnight (#13845)', () => {
+    // Greenland goes from 23:00 on 29 March 2025 straight to 00:00 on 30 March,
+    // so a 23:00 run on the 29th happens at 00:00 on the 30th.
+    const timezone = 'America/Godthab';
+    const movedAt = '2025-03-30T01:00:00.000Z';
+
+    test('runs the missing 23:00 at midnight and keeps every later run on its own day', () => {
+      const result = previewRecurrenceOccurrences({
+        recurrence: {
+          frequency: PostFrequency.DAILY,
+          interval: 4,
+          maxRepeats: 30,
+        },
+        startAt: '2024-12-16T01:00:00.000Z',
+        timezone,
+      });
+
+      expect(result.success).toBe(true);
+      if (!result.success) return;
+      expect(result.occurrences).toHaveLength(30);
+      expect(result.occurrences.slice(24, 28)).toEqual([
+        '2025-03-26T01:00:00.000Z', // 23:00 on the 25th
+        movedAt, // 00:00 on the 30th, for 23:00 on the 29th
+        '2025-04-03T00:00:00.000Z', // 23:00 on 2 April
+        '2025-04-07T00:00:00.000Z', // 23:00 on 6 April
+      ]);
+    });
+
+    test.each([
+      {
+        // Saturday the 29th, then Sunday the 30th: no run is skipped.
+        expected: ['2025-03-31T00:00:00.000Z', '2025-04-01T00:00:00.000Z'],
+        name: 'every day',
+        recurrence: { frequency: PostFrequency.DAILY, interval: 1 },
+      },
+      {
+        expected: ['2025-04-03T00:00:00.000Z', '2025-04-07T00:00:00.000Z'],
+        name: 'every 4 days',
+        recurrence: { frequency: PostFrequency.DAILY, interval: 4 },
+      },
+      {
+        // The moved run belongs to the week of the 23rd, so the next active
+        // week starts on 6 April.
+        expected: ['2025-04-07T00:00:00.000Z', '2025-04-13T00:00:00.000Z'],
+        name: 'every second week on Sunday and Saturday',
+        recurrence: {
+          frequency: PostFrequency.WEEKLY,
+          interval: 2,
+          weekdays: [0, 6],
+        },
+      },
+      {
+        expected: ['2025-04-30T00:00:00.000Z', '2025-05-30T00:00:00.000Z'],
+        name: 'every month on the 29th',
+        recurrence: { frequency: PostFrequency.MONTHLY, interval: 1 },
+      },
+      {
+        expected: ['2026-03-30T00:00:00.000Z', '2027-03-30T00:00:00.000Z'],
+        name: 'every year on 29 March',
+        recurrence: { frequency: PostFrequency.YEARLY, interval: 1 },
+      },
+    ])(
+      'continues from the moved run on the day it was meant for: $name',
+      ({ expected, recurrence }) => {
+        expect(
+          previewRecurrenceOccurrences({
+            anchorAt: '2024-12-16T01:00:00.000Z',
+            recurrence: { ...recurrence, maxRepeats: 2 },
+            startAt: movedAt,
+            timezone,
+          }),
+        ).toEqual({ isExhausted: true, occurrences: expected, success: true });
+      },
+    );
+  });
+
   test('caps previews without claiming the finite recurrence is exhausted', () => {
     const result = previewRecurrenceOccurrences({
       limit: 2,

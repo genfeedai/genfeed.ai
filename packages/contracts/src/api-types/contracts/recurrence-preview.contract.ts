@@ -9,10 +9,10 @@
  * A repeated wall time runs once at its first occurrence.
  * An occurrence whose local time does not exist (a daylight saving gap, such as
  * 02:30 on the spring-forward night) runs at the first minute that does exist,
- * and the series keeps its own local time afterwards. Pass `anchorAt`, the
- * series' first scheduled instant, when `startAt` is a previous occurrence:
+ * and the series keeps its own local time and days afterwards. Pass `anchorAt`,
+ * the series' first scheduled instant, when `startAt` is a previous occurrence:
  * that occurrence may itself have been moved out of a gap, and the series must
- * not adopt the moved time.
+ * not adopt the moved time, nor the next date when the gap ended at midnight.
  */
 
 import { z } from 'zod';
@@ -304,25 +304,36 @@ function firstExistingInstant(
 }
 
 /**
- * The series' own local time of day on the date of `local`. Without an anchor
- * the series keeps the time of `local` itself.
+ * The local date and time the series meant for the occurrence at `startAt`: the
+ * anchor's time of day, on the date of `startAt`. A gap that ends at midnight
+ * moves an occurrence to the next date (23:00 to 00:00 in Greenland), so such a
+ * moved occurrence still counts for the day before. Without an anchor the
+ * series keeps the date and time of `startAt` itself.
  */
-function withAnchoredTimeOfDay(
-  local: LocalDateTime,
+function intendedLocalDateTime(
+  startAt: Date,
   anchorAt: Date | undefined,
   formatter: Intl.DateTimeFormat,
 ): LocalDateTime {
+  const start = readLocalDateTime(formatter, startAt);
   if (!anchorAt) {
-    return local;
+    return start;
   }
   const anchor = readLocalDateTime(formatter, anchorAt);
-  return {
-    ...local,
+  const sameDay = {
+    ...start,
     hour: anchor.hour,
     millisecond: anchor.millisecond,
     minute: anchor.minute,
     second: anchor.second,
   };
+  if (localDateTimeValue(start) >= localDateTimeValue(sameDay)) {
+    return sameDay;
+  }
+  const dayBefore = addCalendarDays(sameDay, -1);
+  const isMovedFromDayBefore =
+    firstExistingInstant(dayBefore, formatter).getTime() === startAt.getTime();
+  return isMovedFromDayBefore ? dayBefore : sameDay;
 }
 
 function collectRecurrenceOccurrences(
@@ -345,8 +356,8 @@ function collectRecurrenceOccurrences(
     return { isExhausted: true, occurrences: [], success: true };
   }
 
-  const startLocal = withAnchoredTimeOfDay(
-    readLocalDateTime(formatter, startInstant),
+  const startLocal = intendedLocalDateTime(
+    startInstant,
     input.anchorAt ? new Date(input.anchorAt) : undefined,
     formatter,
   );
