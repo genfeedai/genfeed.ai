@@ -184,9 +184,10 @@ describe('OnboardingCreditGrantsService', () => {
     transaction.mockRejectedValueOnce({ code: 'P2034' });
     await service.completeMissions('org', ['complete_company_info']);
     expect(transaction).toHaveBeenCalledTimes(2);
-    expect(transaction).toHaveBeenCalledWith(expect.any(Function), {
-      isolationLevel: 'Serializable',
-    });
+    expect(transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ isolationLevel: 'Serializable' }),
+    );
     expect(balance).toBe(25);
   });
   it.each(['40001', '40P01'])(

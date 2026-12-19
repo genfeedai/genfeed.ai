@@ -287,10 +287,10 @@ export class CreditTransfersService {
   ): Promise<TransferOutcome> {
     for (let attempt = 1; ; attempt += 1) {
       try {
-        return await this.transactionUtil.runInTransaction(
-          work,
-          BALANCE_TX_OPTIONS,
-        );
+        return await this.transactionUtil.runInTransaction(work, {
+          ...BALANCE_TX_OPTIONS,
+          operation: 'credits.transfer',
+        });
       } catch (error: unknown) {
         // A taken key is retried once more: a concurrent retry by the same
         // payer is then found as a replay. If it is still taken, another

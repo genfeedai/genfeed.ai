@@ -287,126 +287,129 @@ export class GenerationHoldRecoveryService {
       },
     });
     if (group) return this.releaseGroup(group, input, reason);
-    const recovered = await this.reservations.runSerializable(async (tx) => {
-      const hold = await tx.creditReservation.findFirst({
-        where: {
-          id: input.reservationId,
-          organizationId: input.organizationId,
-          isDeleted: false,
-        },
-      });
-      if (!hold) throw new NotFoundException('Credit hold');
-      await this.assertEligible(hold, tx);
-      if (hold.expiresAt > new Date())
-        throw new BusinessLogicException('Credit hold is not stuck yet');
-      const ingredient = await tx.ingredient.findFirst({
-        where: {
-          id: hold.workloadId ?? '',
-          organizationId: input.organizationId,
-          isDeleted: false,
-        },
-        select: {
-          status: true,
-          userId: true,
-          metadata: { select: { duration: true, externalId: true } },
-        },
-      });
-      if (
-        input.expectedProviderExternalId !== undefined &&
-        input.expectedProviderExternalId !==
-          (ingredient?.metadata?.externalId ?? null)
-      )
-        throw new BusinessLogicException(
-          'Provider identity changed during recovery',
-        );
-      if (
-        input.action === CreditHoldRecoveryAction.RELEASE &&
-        ingredient &&
-        COMPLETED.includes(ingredient.status as IngredientStatus)
-      )
-        throw new BusinessLogicException('Completed output must be charged');
-      const charge =
-        input.action === CreditHoldRecoveryAction.CHARGE
-          ? this.recoveredCharge(
-              hold,
-              ingredient?.userId,
-              completion.durationSeconds ??
-                readPositiveSeconds(ingredient?.metadata?.duration),
-            )
-          : undefined;
-      const snapshot = charge
-        ? await this.reservations.settleInTransaction(
-            {
-              organizationId: input.organizationId,
-              reservationId: hold.id,
-              actualAmount: charge.amount,
-              actorUserId: charge.payerUserId,
-              description: hold.description ?? 'Recovered media generation',
-              source: charge.source,
-              metadata: {
-                recoveredReservationId: hold.id,
-                ...(charge.held
-                  ? {
-                      durationSettlement: durationSettlementMetadata(
-                        hold.amount,
-                        charge.held,
-                      ),
-                    }
-                  : {}),
-              },
-              expectedReservationMetadata: input.expectedReservationMetadata,
-              settlementIdempotencyKey: `${MEDIA_GENERATION_LATE_SETTLEMENT_KEY_PREFIX}:${hold.id}`,
-            },
-            tx,
-            true,
-          )
-        : await this.reservations.releaseInTransaction(
-            {
-              organizationId: input.organizationId,
-              reservationId: hold.id,
-              reason: input.expiry ? 'expiry' : 'release',
-              expectedReservationMetadata: input.expectedReservationMetadata,
-            },
-            tx,
+    const recovered = await this.reservations.runSerializable(
+      'reservation.recover',
+      async (tx) => {
+        const hold = await tx.creditReservation.findFirst({
+          where: {
+            id: input.reservationId,
+            organizationId: input.organizationId,
+            isDeleted: false,
+          },
+        });
+        if (!hold) throw new NotFoundException('Credit hold');
+        await this.assertEligible(hold, tx);
+        if (hold.expiresAt > new Date())
+          throw new BusinessLogicException('Credit hold is not stuck yet');
+        const ingredient = await tx.ingredient.findFirst({
+          where: {
+            id: hold.workloadId ?? '',
+            organizationId: input.organizationId,
+            isDeleted: false,
+          },
+          select: {
+            status: true,
+            userId: true,
+            metadata: { select: { duration: true, externalId: true } },
+          },
+        });
+        if (
+          input.expectedProviderExternalId !== undefined &&
+          input.expectedProviderExternalId !==
+            (ingredient?.metadata?.externalId ?? null)
+        )
+          throw new BusinessLogicException(
+            'Provider identity changed during recovery',
           );
-      const after = await tx.creditReservation.findFirst({
-        where: {
-          id: hold.id,
-          organizationId: input.organizationId,
-          isDeleted: false,
-        },
-        select: { status: true },
-      });
-      const recorded = await this.activities.recordInTransaction(tx, {
-        key:
+        if (
+          input.action === CreditHoldRecoveryAction.RELEASE &&
+          ingredient &&
+          COMPLETED.includes(ingredient.status as IngredientStatus)
+        )
+          throw new BusinessLogicException('Completed output must be charged');
+        const charge =
           input.action === CreditHoldRecoveryAction.CHARGE
-            ? ActivityKey.CREDITS_REMOVE
-            : ActivityKey.CREDITS_ADD,
-        organizationId: input.organizationId,
-        userId: input.operatorUserId ?? hold.actorUserId ?? undefined,
-        source: ActivitySource.SCRIPT,
-        // The ledger emits the monetary activity; this records the operator action.
-        value: JSON.stringify({
-          description: `Credit hold ${input.action}: ${reason}`,
-          value: 0,
-        }),
-        data: {
-          operation: 'media-credit-hold-recovery',
-          action: input.action,
-          reason,
-          reservationId: hold.id,
-          operatorUserId: input.operatorUserId ?? null,
-          payerUserId: hold.actorUserId ?? ingredient?.userId ?? null,
-          billingAccountId: hold.billingAccountId,
-          amount: hold.amount,
-          ...(charge ? { chargedAmount: charge.amount } : {}),
-          beforeStatus: hold.status,
-          afterStatus: after?.status,
-          wallet: snapshot,
-        },
-      });
-      return { charge, hold, recorded };
-    });
+            ? this.recoveredCharge(
+                hold,
+                ingredient?.userId,
+                completion.durationSeconds ??
+                  readPositiveSeconds(ingredient?.metadata?.duration),
+              )
+            : undefined;
+        const snapshot = charge
+          ? await this.reservations.settleInTransaction(
+              {
+                organizationId: input.organizationId,
+                reservationId: hold.id,
+                actualAmount: charge.amount,
+                actorUserId: charge.payerUserId,
+                description: hold.description ?? 'Recovered media generation',
+                source: charge.source,
+                metadata: {
+                  recoveredReservationId: hold.id,
+                  ...(charge.held
+                    ? {
+                        durationSettlement: durationSettlementMetadata(
+                          hold.amount,
+                          charge.held,
+                        ),
+                      }
+                    : {}),
+                },
+                expectedReservationMetadata: input.expectedReservationMetadata,
+                settlementIdempotencyKey: `${MEDIA_GENERATION_LATE_SETTLEMENT_KEY_PREFIX}:${hold.id}`,
+              },
+              tx,
+              true,
+            )
+          : await this.reservations.releaseInTransaction(
+              {
+                organizationId: input.organizationId,
+                reservationId: hold.id,
+                reason: input.expiry ? 'expiry' : 'release',
+                expectedReservationMetadata: input.expectedReservationMetadata,
+              },
+              tx,
+            );
+        const after = await tx.creditReservation.findFirst({
+          where: {
+            id: hold.id,
+            organizationId: input.organizationId,
+            isDeleted: false,
+          },
+          select: { status: true },
+        });
+        const recorded = await this.activities.recordInTransaction(tx, {
+          key:
+            input.action === CreditHoldRecoveryAction.CHARGE
+              ? ActivityKey.CREDITS_REMOVE
+              : ActivityKey.CREDITS_ADD,
+          organizationId: input.organizationId,
+          userId: input.operatorUserId ?? hold.actorUserId ?? undefined,
+          source: ActivitySource.SCRIPT,
+          // The ledger emits the monetary activity; this records the operator action.
+          value: JSON.stringify({
+            description: `Credit hold ${input.action}: ${reason}`,
+            value: 0,
+          }),
+          data: {
+            operation: 'media-credit-hold-recovery',
+            action: input.action,
+            reason,
+            reservationId: hold.id,
+            operatorUserId: input.operatorUserId ?? null,
+            payerUserId: hold.actorUserId ?? ingredient?.userId ?? null,
+            billingAccountId: hold.billingAccountId,
+            amount: hold.amount,
+            ...(charge ? { chargedAmount: charge.amount } : {}),
+            beforeStatus: hold.status,
+            afterStatus: after?.status,
+            wallet: snapshot,
+          },
+        });
+        return { charge, hold, recorded };
+      },
+    );
     await this.bootstrapCache.invalidateForOrganization(input.organizationId);
     await this.activities.afterCommit(recovered.recorded.commit);
     if (recovered.charge?.held)
