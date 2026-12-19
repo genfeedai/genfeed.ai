@@ -99,13 +99,13 @@ export interface AgentThreadShareActionDialogProps {
 }
 
 export interface AgentThreadsLoadFailedProps {
-  onRetry?: () => void;
+  onRetry?: VoidFunction;
 }
 
 export interface AgentThreadsLoadMoreProps {
   isLoading: boolean;
   label: string;
-  onLoadMore: () => void;
+  onLoadMore: VoidFunction;
 }
 
 export interface AgentThreadPictureProps {

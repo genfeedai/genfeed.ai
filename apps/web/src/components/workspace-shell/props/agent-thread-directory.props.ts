@@ -10,22 +10,24 @@ export interface ThreadListRequest {
   isAll: boolean;
 }
 
+type LoadMoreThreads = (brandId: string | null) => void;
+
 /** How a list of the active threads reaches the ones not loaded yet. */
 export interface AgentThreadListPaging {
   /** Active threads exist past the ones loaded so far. */
   hasMore: boolean;
   isLoadingMore: boolean;
   /** Reads every page that is left, so a search covers all threads. */
-  loadAll: () => void;
+  loadAll: VoidFunction;
   /** Reads on until the brand (or, with null, any brand) has another thread. */
-  loadMore: (brandId: string | null) => void;
+  loadMore: LoadMoreThreads;
 }
 
 export interface ThreadListPages {
   hasLoadFailed: boolean;
   isLoadingFirstPage: boolean;
   paging: AgentThreadListPaging;
-  retryLoad: () => void;
+  retryLoad: VoidFunction;
 }
 
 /** The one thread list the sidebar and the agent page both read. */
