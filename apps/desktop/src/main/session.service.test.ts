@@ -727,6 +727,47 @@ describe('DesktopSessionService', () => {
     );
   });
 
+  it('ends a sign-in cancelled in the browser, even after a restart', async () => {
+    const state = new URL(
+      createSessionService(kvService, cookieMock).getLoginUrl(),
+    ).searchParams.get('state');
+    const restarted = createSessionService(kvService, cookieMock);
+
+    await expect(
+      restarted.handleCallback(
+        `genfeedai-desktop://auth?error=access_denied&state=${state}`,
+      ),
+    ).resolves.toMatchObject({ isOk: false });
+
+    expect(
+      createSessionService(kvService, cookieMock).buildCallbackUrlFromPaste(
+        'desktop-code',
+      ),
+    ).toBe(null);
+  });
+
+  it('gives up on a code exchange the server never answers', async () => {
+    const service = createSessionService(kvService, cookieMock);
+    const state = new URL(service.getLoginUrl()).searchParams.get('state');
+    const originalTimeout = AbortSignal.timeout;
+    AbortSignal.timeout = () =>
+      AbortSignal.abort(new DOMException('Timed out', 'TimeoutError'));
+    globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) =>
+      init?.signal?.aborted
+        ? Promise.reject(init.signal.reason)
+        : new Promise<Response>(() => undefined)) as typeof fetch;
+
+    try {
+      await expect(
+        service.handleCallback(
+          `genfeedai-desktop://auth?code=desktop-code&state=${state}`,
+        ),
+      ).resolves.toMatchObject({ isOk: false });
+    } finally {
+      AbortSignal.timeout = originalTimeout;
+    }
+  });
+
   it('exchanges a pasted authorize code', async () => {
     const service = createSessionService(kvService, cookieMock);
     service.getLoginUrl();

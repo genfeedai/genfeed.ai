@@ -8,7 +8,6 @@ import {
   createLoginFlowState,
   getLoginErrorMessage,
   isLoginSubmitting,
-  isWaitingForDesktopSession,
   LOGIN_FLOW_IDLE,
   loginFlowReducer,
 } from './login-flow-state';
@@ -32,7 +31,7 @@ const WAITING_WITH_ERROR: LoginFlowState = {
   status: 'waiting_desktop_session',
 };
 const SUBMITTING_CODE: LoginFlowState = {
-  method: 'desktop_code',
+  method: 'desktop',
   status: 'submitting',
 };
 
@@ -70,6 +69,18 @@ describe('loginFlowReducer', () => {
       DESKTOP_ERROR,
       { type: 'wait_for_desktop_session' },
       WAITING,
+    ],
+    [
+      'a confirmed session moves the waiting screen to signing in',
+      WAITING,
+      { type: 'desktop_session_ready' },
+      SUBMITTING_CODE,
+    ],
+    [
+      'a session confirmed after going back changes nothing',
+      LOGIN_FLOW_IDLE,
+      { type: 'desktop_session_ready' },
+      LOGIN_FLOW_IDLE,
     ],
     [
       'a rejected code keeps waiting with its error',
@@ -132,17 +143,6 @@ describe('login flow selectors', () => {
       expect(getLoginErrorMessage(state, method)).toBe(expected);
     },
   );
-
-  it.each<[LoginFlowState, boolean]>([
-    [LOGIN_FLOW_IDLE, false],
-    [WAITING, true],
-    [WAITING_WITH_ERROR, true],
-    [SUBMITTING_CODE, true],
-    [{ method: 'password', status: 'submitting' }, false],
-    [DESKTOP_ERROR, false],
-  ])('shows the code form for %o: %s', (state, expected) => {
-    expect(isWaitingForDesktopSession(state)).toBe(expected);
-  });
 
   it.each<[LoginFlowState, boolean]>([
     [{ method: 'password', status: 'submitting' }, true],

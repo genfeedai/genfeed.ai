@@ -550,7 +550,7 @@ describe('CliAuthPage', () => {
     const { rerender } = render(<CliAuthPage />);
     await waitFor(() => expect(redirectToCallbackMock).toHaveBeenCalledOnce());
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(2_100);
+      await vi.advanceTimersByTimeAsync(600);
     });
     expect(statusSignals).toHaveLength(1);
     useUserMock.mockReturnValue({
@@ -570,7 +570,7 @@ describe('CliAuthPage', () => {
     expect(statusSignals[0].aborted).toBe(false);
     exchanged = true;
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(2_000);
+      await vi.advanceTimersByTimeAsync(500);
     });
     expect(await screen.findByText('Desktop connected')).toBeInTheDocument();
     expect(screen.queryByLabelText('Sign-in code')).not.toBeInTheDocument();

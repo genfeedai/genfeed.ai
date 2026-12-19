@@ -29,11 +29,15 @@ const desktopRuntimeMocks = vi.hoisted(() => ({
   getDesktopBridge: vi.fn(),
   login: vi.fn(),
   onDidChangeSession: vi.fn(),
+  onDidChangeSignInProgress: vi.fn(),
   unsubscribe: vi.fn(),
 }));
 
 let desktopSessionChangeCallback: ((session: object | null) => void) | null =
   null;
+let signInProgressCallback:
+  | ((progress: { status: string; message?: string }) => void)
+  | null = null;
 
 vi.mock('@genfeedai/auth-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@genfeedai/auth-client')>()),
@@ -85,6 +89,12 @@ vi.mock('@/components/layouts/auth/AuthFormLayout', () => ({
 }));
 
 const getEmailInput = () => screen.getByRole('textbox', { name: /^Email/ });
+const openCodeEntry = () =>
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Use a sign-in code instead' }),
+  );
+const startDesktopSignIn = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in with Genfeed' }));
 const absoluteCallback = (path: string) => {
   if (path === '/') {
     return `${window.location.origin}/`;
@@ -130,11 +140,21 @@ describe('LoginPage', () => {
     );
     desktopRuntimeMocks.unsubscribe.mockReset();
     desktopSessionChangeCallback = null;
+    signInProgressCallback = null;
+    desktopRuntimeMocks.onDidChangeSignInProgress.mockReset();
+    desktopRuntimeMocks.onDidChangeSignInProgress.mockImplementation(
+      (callback: NonNullable<typeof signInProgressCallback>) => {
+        signInProgressCallback = callback;
+        return vi.fn();
+      },
+    );
     desktopRuntimeMocks.getDesktopBridge.mockReturnValue({
       auth: {
         completeWithCode: desktopRuntimeMocks.completeWithCode,
         login: desktopRuntimeMocks.login,
         onDidChangeSession: desktopRuntimeMocks.onDidChangeSession,
+        onDidChangeSignInProgress:
+          desktopRuntimeMocks.onDidChangeSignInProgress,
       },
     });
     vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', undefined);
@@ -357,10 +377,7 @@ describe('LoginPage', () => {
     });
     expect(desktopRuntimeMocks.eventOrder).toEqual(['subscribe', 'login']);
     expect(screen.getByText('Waiting for the browser…')).toBeVisible();
-    expect(
-      screen.getByText(/Source checkouts cannot open automatically/i),
-    ).toBeVisible();
-    expect(screen.getByLabelText('Sign-in code')).toBeVisible();
+    expect(screen.queryByLabelText('Sign-in code')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
@@ -381,6 +398,7 @@ describe('LoginPage', () => {
       expect(desktopRuntimeMocks.login).toHaveBeenCalledOnce();
     });
 
+    openCodeEntry();
     const codeInput = screen.getByLabelText('Sign-in code');
     fireEvent.change(codeInput, { target: { value: ' desktop-code ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue with code' }));
@@ -408,6 +426,7 @@ describe('LoginPage', () => {
       expect(desktopRuntimeMocks.login).toHaveBeenCalledOnce();
     });
 
+    openCodeEntry();
     fireEvent.change(screen.getByLabelText('Sign-in code'), {
       target: { value: 'stale-code' },
     });
@@ -434,88 +453,113 @@ describe('LoginPage', () => {
     expect(desktopRuntimeMocks.unsubscribe).toHaveBeenCalledOnce();
   });
 
-  it('navigates only after the Better Auth browser session is confirmed', async () => {
+  it('replaces the waiting screen as soon as the browser hands back', () => {
     vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', '1');
-    window.history.replaceState(
-      {},
-      '',
-      '/login?callbackUrl=%2Fsettings%2Fcredits',
-    );
-    const locationAssignMock = vi.fn(() => {
-      desktopRuntimeMocks.eventOrder.push('navigate');
-    });
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: {
-        ...originalLocation,
-        assign: locationAssignMock,
-        origin: originalLocation.origin,
-        search: originalLocation.search,
-      },
-      writable: true,
-    });
-    let resolveSessionConfirmation:
-      | ((value: { data: { session: { id: string } }; error: null }) => void)
-      | undefined;
-    authClientMocks.getSession.mockImplementation(
-      () =>
-        new Promise<{
-          data: { session: { id: string } };
-          error: null;
-        }>((resolve) => {
-          resolveSessionConfirmation = resolve;
-        }),
-    );
-    desktopRuntimeMocks.unsubscribe.mockImplementation(() => {
-      desktopRuntimeMocks.eventOrder.push('unsubscribe');
-    });
     render(<LoginPage />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Sign in with Genfeed' }),
-    );
+    startDesktopSignIn();
+    openCodeEntry();
 
-    act(() => {
-      desktopSessionChangeCallback?.({ id: 'desktop-session' });
-    });
-
-    expect(locationAssignMock).not.toHaveBeenCalled();
-
-    resolveSessionConfirmation?.({
-      data: { session: { id: 'browser-session' } },
-      error: null,
-    });
-
-    await waitFor(() => {
-      expect(locationAssignMock).toHaveBeenCalledWith(
-        absoluteCallback('/settings/credits'),
-      );
-    });
-    expect(desktopRuntimeMocks.eventOrder).toEqual([
-      'subscribe',
-      'login',
-      'unsubscribe',
-      'navigate',
-    ]);
-  });
-
-  it('returns to idle with an error when browser session confirmation fails', async () => {
-    vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', '1');
-    authClientMocks.getSession.mockResolvedValue({ data: null, error: null });
-    render(<LoginPage />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Sign in with Genfeed' }),
-    );
-
-    act(() => {
-      desktopSessionChangeCallback?.({ id: 'desktop-session' });
-    });
+    act(() => signInProgressCallback?.({ status: 'signing-in' }));
 
     expect(
-      await screen.findByText(/browser session could not be confirmed/i),
+      screen.getByRole('heading', { name: 'Signing you in' }),
+    ).toBeVisible();
+    expect(screen.queryByLabelText('Sign-in code')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('leaves the loading state with the reason and a way to retry', () => {
+    vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', '1');
+    render(<LoginPage />);
+    startDesktopSignIn();
+
+    act(() => signInProgressCallback?.({ status: 'signing-in' }));
+    act(() =>
+      signInProgressCallback?.({
+        message: 'Desktop sign-in was cancelled or denied.',
+        status: 'failed',
+      }),
+    );
+
+    expect(
+      screen.getByText('Desktop sign-in was cancelled or denied.'),
     ).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Sign in with Genfeed' }),
     ).toBeEnabled();
+  });
+
+  it('stops loading when the shell never opens the app', () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', '1');
+      render(<LoginPage />);
+      startDesktopSignIn();
+      act(() => signInProgressCallback?.({ status: 'signing-in' }));
+
+      act(() => vi.advanceTimersByTime(60_000));
+
+      expect(screen.getByText(/Sign-in is taking too long/)).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: 'Sign in with Genfeed' }),
+      ).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  describe('in a shell without sign-in progress', () => {
+    beforeEach(() => {
+      vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', '1');
+      desktopRuntimeMocks.getDesktopBridge.mockReturnValue({
+        auth: {
+          completeWithCode: desktopRuntimeMocks.completeWithCode,
+          login: desktopRuntimeMocks.login,
+          onDidChangeSession: desktopRuntimeMocks.onDidChangeSession,
+        },
+      });
+    });
+
+    // Every shell announces a session change without the session itself.
+    it('shows the loading state once the window is signed in', async () => {
+      render(<LoginPage />);
+      startDesktopSignIn();
+
+      act(() => desktopSessionChangeCallback?.(null));
+
+      expect(
+        await screen.findByRole('heading', { name: 'Signing you in' }),
+      ).toBeVisible();
+    });
+
+    it('keeps waiting while the window is not signed in', async () => {
+      authClientMocks.getSession.mockResolvedValue({ data: null, error: null });
+      render(<LoginPage />);
+      startDesktopSignIn();
+
+      await act(async () => desktopSessionChangeCallback?.(null));
+
+      expect(screen.getByText('Waiting for the browser…')).toBeVisible();
+    });
+
+    it('stays on the start screen when the sign-in was cancelled meanwhile', async () => {
+      let confirm: (value: object) => void = () => undefined;
+      authClientMocks.getSession.mockReturnValue(
+        new Promise((resolve) => {
+          confirm = resolve;
+        }),
+      );
+      render(<LoginPage />);
+      startDesktopSignIn();
+      act(() => desktopSessionChangeCallback?.(null));
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+      await act(async () => confirm({ data: { session: { id: 's' } } }));
+
+      expect(
+        screen.getByRole('button', { name: 'Sign in with Genfeed' }),
+      ).toBeEnabled();
+    });
   });
 
   it('renders a disabled desktop state when the bridge is unavailable', () => {
@@ -931,6 +975,7 @@ describe('LoginPage', () => {
         expect(desktopRuntimeMocks.login).toHaveBeenCalledOnce();
       });
 
+      openCodeEntry();
       fireEvent.change(screen.getByLabelText('Sign-in code'), {
         target: { value: 'stale-code' },
       });
@@ -955,8 +1000,8 @@ describe('LoginPage', () => {
       });
       expect(screen.queryByText('Code expired.')).not.toBeInTheDocument();
       expect(
-        screen.getByRole('button', { name: 'Connecting…' }),
-      ).toBeDisabled();
+        screen.getByRole('heading', { name: 'Signing you in' }),
+      ).toBeVisible();
     });
 
     it('clears a code error when the user goes back', async () => {
@@ -972,6 +1017,7 @@ describe('LoginPage', () => {
       await waitFor(() => {
         expect(desktopRuntimeMocks.login).toHaveBeenCalledOnce();
       });
+      openCodeEntry();
       fireEvent.change(screen.getByLabelText('Sign-in code'), {
         target: { value: 'stale-code' },
       });
@@ -987,45 +1033,33 @@ describe('LoginPage', () => {
         screen.getByRole('button', { name: 'Sign in with Genfeed' }),
       ).toBeEnabled();
     });
-    it('re-enables the code form after a used code fails to confirm the browser session', async () => {
-      vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', '1');
-      authClientMocks.getSession.mockResolvedValue({ data: null, error: null });
-      render(<LoginPage />);
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Sign in with Genfeed' }),
-      );
-      await waitFor(() => {
-        expect(desktopRuntimeMocks.login).toHaveBeenCalledOnce();
-      });
-      fireEvent.change(screen.getByLabelText('Sign-in code'), {
-        target: { value: 'desktop-code' },
-      });
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Continue with code' }),
-      );
-      await waitFor(() => {
-        expect(desktopRuntimeMocks.completeWithCode).toHaveBeenCalledOnce();
-      });
+    it('offers the code form again after a used code never opened the app', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', '1');
+        render(<LoginPage />);
+        startDesktopSignIn();
+        openCodeEntry();
+        fireEvent.change(screen.getByLabelText('Sign-in code'), {
+          target: { value: 'desktop-code' },
+        });
+        await act(async () => {
+          fireEvent.click(
+            screen.getByRole('button', { name: 'Continue with code' }),
+          );
+        });
+        expect(
+          screen.getByRole('heading', { name: 'Signing you in' }),
+        ).toBeVisible();
 
-      act(() => {
-        desktopSessionChangeCallback?.({ id: 'desktop-session' });
-      });
-      expect(
-        await screen.findByText(/browser session could not be confirmed/i),
-      ).toBeVisible();
+        act(() => vi.advanceTimersByTime(60_000));
+        startDesktopSignIn();
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Sign in with Genfeed' }),
-      );
-      await waitFor(() => {
-        expect(desktopRuntimeMocks.login).toHaveBeenCalledTimes(2);
-      });
-
-      expect(screen.getByLabelText('Sign-in code')).toBeEnabled();
-      expect(
-        screen.queryByRole('button', { name: 'Connecting…' }),
-      ).not.toBeInTheDocument();
+        expect(screen.getByLabelText('Sign-in code')).toBeEnabled();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

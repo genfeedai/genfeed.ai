@@ -43,6 +43,11 @@ export function loginFlowReducer(
         errorMessage: action.errorMessage ?? null,
         status: 'waiting_desktop_session',
       };
+    case 'desktop_session_ready':
+      // The session check is async: a cancelled or failed attempt stays so.
+      return state.status === 'waiting_desktop_session'
+        ? { method: 'desktop', status: 'submitting' }
+        : state;
     case 'desktop_bridge_ready':
       if (state.status === 'error' && state.method === 'desktop') {
         return LOGIN_FLOW_IDLE;
@@ -61,14 +66,6 @@ export function isLoginSubmitting(
   method: LoginSubmitMethod,
 ): boolean {
   return state.status === 'submitting' && state.method === method;
-}
-
-/** The pasted-code form shows while waiting and while a code is submitted. */
-export function isWaitingForDesktopSession(state: LoginFlowState): boolean {
-  return (
-    state.status === 'waiting_desktop_session' ||
-    isLoginSubmitting(state, 'desktop_code')
-  );
 }
 
 /** The error a surface shows, or null when the flow's error is elsewhere. */

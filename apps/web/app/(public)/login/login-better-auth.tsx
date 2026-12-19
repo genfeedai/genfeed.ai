@@ -12,6 +12,7 @@ import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
+import Spinner from '@ui/primitives/spinner';
 import { KeyRound, Mail, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -59,7 +60,6 @@ import {
   createLoginFlowState,
   getLoginErrorMessage,
   isLoginSubmitting,
-  isWaitingForDesktopSession,
   loginFlowReducer,
 } from './login-flow-state';
 
@@ -67,8 +67,8 @@ const LOGIN_TITLE = 'Welcome back';
 const LOGIN_DESCRIPTION = 'Sign in to Genfeed';
 const DESKTOP_BRIDGE_UNAVAILABLE_MESSAGE =
   'Desktop sign-in is unavailable because the desktop bridge could not be loaded.';
-const DESKTOP_SESSION_UNCONFIRMED_MESSAGE =
-  'Your desktop sign-in completed, but the browser session could not be confirmed. Please try again.';
+/** Past the shell's own exchange and load limits, so it never cuts one short. */
+const DESKTOP_SIGN_IN_TIMEOUT_MS = 60_000;
 const DESKTOP_IPC_ERROR_PREFIX =
   /Error invoking remote method '[^']+':(?: Error:)?\s*/;
 
@@ -152,17 +152,16 @@ export default function LoginBetterAuth({
   const [isDesktopBridgeAvailable, setIsDesktopBridgeAvailable] =
     useState(false);
   const [desktopAuthCode, setDesktopAuthCode] = useState('');
+  const [isCodeEntryOpen, setIsCodeEntryOpen] = useState(false);
   const isSubmitting = isLoginSubmitting(flow, 'magic_link');
   const isPasswordSubmitting = isLoginSubmitting(flow, 'password');
   const isSocialSubmitting = isLoginSubmitting(flow, 'social');
-  const isSubmittingDesktopCode = isLoginSubmitting(flow, 'desktop_code');
-  const isWaitingForDesktopCode = isWaitingForDesktopSession(flow);
+  const isDesktopSigningIn = isLoginSubmitting(flow, 'desktop');
+  const isWaitingForBrowser = flow.status === 'waiting_desktop_session';
   const errorMessage = getLoginErrorMessage(flow, 'magic_link');
   const passwordErrorMessage = getLoginErrorMessage(flow, 'password');
   const socialErrorMessage = getLoginErrorMessage(flow, 'social');
   const desktopErrorMessage = getLoginErrorMessage(flow, 'desktop');
-  const desktopSessionUnsubscribeRef = useRef<(() => void) | null>(null);
-  const isWaitingForDesktopSessionRef = useRef(false);
   const callbackURL =
     resolveAuthContinuation(requestedCallbackURL ?? null) ??
     getAuthCallbackURL(searchParams);
@@ -191,6 +190,25 @@ export default function LoginBetterAuth({
     : {};
 
   const startGoogle = useEffectEvent(() => handleSocialSignIn('google'));
+  // A shell without sign-in progress only says that its session changed, so ask
+  // whether that left this window signed in. The shell opens the app itself.
+  const confirmDesktopSession = useEffectEvent(async () => {
+    if (!isWaitingForBrowser) {
+      return;
+    }
+
+    const result = await getSession().catch(() => null);
+    if (result?.data?.session) {
+      dispatchFlow({ type: 'desktop_session_ready' });
+    }
+  });
+  const failStalledDesktopSignIn = useEffectEvent(() => {
+    dispatchFlow({
+      message: translate('loginForm.signInStalled'),
+      method: 'desktop',
+      type: 'fail',
+    });
+  });
   const startedMobileLogin = useRef(false);
   const mobileGoogle =
     searchParams.get('provider') === 'google' &&
@@ -213,7 +231,6 @@ export default function LoginBetterAuth({
       return;
     }
 
-    const abortController = new AbortController();
     const bridge = getDesktopBridge();
 
     if (!bridge) {
@@ -223,76 +240,43 @@ export default function LoginBetterAuth({
         type: 'fail',
       });
       setIsDesktopBridgeAvailable(false);
-      return () => {
-        abortController.abort();
-      };
+      return;
     }
 
     dispatchFlow({ type: 'desktop_bridge_ready' });
     setIsDesktopBridgeAvailable(true);
 
-    const unsubscribe = bridge.auth.onDidChangeSession((session) => {
-      if (!session || !isWaitingForDesktopSessionRef.current) {
-        return;
-      }
-
-      const confirmBrowserSession = async (): Promise<void> => {
-        try {
-          const result = await getSession();
-
-          if (abortController.signal.aborted) {
-            return;
-          }
-
-          if (!result.data?.session) {
-            isWaitingForDesktopSessionRef.current = false;
-            dispatchFlow({
-              message: DESKTOP_SESSION_UNCONFIRMED_MESSAGE,
-              method: 'desktop',
-              type: 'fail',
-            });
-            return;
-          }
-
-          isWaitingForDesktopSessionRef.current = false;
-          const activeUnsubscribe = desktopSessionUnsubscribeRef.current;
-          desktopSessionUnsubscribeRef.current = null;
-          activeUnsubscribe?.();
-          window.location.assign(authCallbackURL);
-        } catch {
-          if (abortController.signal.aborted) {
-            return;
-          }
-
-          isWaitingForDesktopSessionRef.current = false;
-          dispatchFlow({
-            message: DESKTOP_SESSION_UNCONFIRMED_MESSAGE,
-            method: 'desktop',
-            type: 'fail',
-          });
-        }
-      };
-
-      void confirmBrowserSession();
+    const unsubscribeSession = bridge.auth.onDidChangeSession(() => {
+      void confirmDesktopSession();
     });
-
-    desktopSessionUnsubscribeRef.current = unsubscribe;
+    const unsubscribeProgress = bridge.auth.onDidChangeSignInProgress?.(
+      (progress) => {
+        dispatchFlow(
+          progress.status === 'failed'
+            ? { message: progress.message, method: 'desktop', type: 'fail' }
+            : { method: 'desktop', type: 'submit' },
+        );
+      },
+    );
 
     return () => {
-      abortController.abort();
-      isWaitingForDesktopSessionRef.current = false;
-      if (desktopSessionUnsubscribeRef.current === unsubscribe) {
-        desktopSessionUnsubscribeRef.current = null;
-        unsubscribe();
-      }
+      unsubscribeSession();
+      unsubscribeProgress?.();
     };
-  }, [
-    authCallbackURL,
-    isDesktop,
-    mobileGoogle,
-    isActionsDisabled,
-    isGoogleSignInAvailable,
-  ]);
+  }, [isDesktop, mobileGoogle, isActionsDisabled, isGoogleSignInAvailable]);
+
+  // use-effect-audit: ignore bounds how long the shell may take to open the app
+  useEffect(() => {
+    if (!isDesktopSigningIn) {
+      return;
+    }
+
+    const timer = window.setTimeout(
+      () => failStalledDesktopSignIn(),
+      DESKTOP_SIGN_IN_TIMEOUT_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [isDesktopSigningIn]);
 
   async function handleDesktopLogin() {
     const bridge = getDesktopBridge();
@@ -307,7 +291,6 @@ export default function LoginBetterAuth({
       return;
     }
 
-    isWaitingForDesktopSessionRef.current = true;
     dispatchFlow({ type: 'wait_for_desktop_session' });
 
     try {
@@ -315,7 +298,6 @@ export default function LoginBetterAuth({
       // the shell reopens this continuation once the callback lands.
       await bridge.auth.login(callbackURL === '/' ? undefined : callbackURL);
     } catch {
-      isWaitingForDesktopSessionRef.current = false;
       dispatchFlow({
         message: 'The system browser could not be opened. Please try again.',
         method: 'desktop',
@@ -325,9 +307,9 @@ export default function LoginBetterAuth({
   }
 
   function handleDesktopBack() {
-    isWaitingForDesktopSessionRef.current = false;
     dispatchFlow({ type: 'reset' });
     setDesktopAuthCode('');
+    setIsCodeEntryOpen(false);
   }
 
   async function handleDesktopCompleteWithCode(
@@ -353,12 +335,11 @@ export default function LoginBetterAuth({
       return;
     }
 
-    dispatchFlow({ method: 'desktop_code', type: 'submit' });
+    dispatchFlow({ method: 'desktop', type: 'submit' });
 
     try {
       await bridge.auth.completeWithCode(code);
     } catch (error) {
-      isWaitingForDesktopSessionRef.current = true;
       dispatchFlow({
         errorMessage: readDesktopBridgeError(
           error,
@@ -475,55 +456,81 @@ export default function LoginBetterAuth({
   if (isDesktop) {
     return (
       <AuthFormLayout
-        description={translate('loginForm.desktopDescription')}
+        description={
+          isDesktopSigningIn
+            ? translate('loginForm.signingInDescription')
+            : translate('loginForm.desktopDescription')
+        }
         logoSize="compact"
-        title={translate('loginForm.connectTitle')}
+        title={
+          isDesktopSigningIn
+            ? translate('loginForm.signingIn')
+            : translate('loginForm.connectTitle')
+        }
       >
         <AuthActionSurface
           actions={
-            isWaitingForDesktopCode ? (
-              <Form
-                onSubmit={(event) => void handleDesktopCompleteWithCode(event)}
-              >
-                <Field label={translate('loginForm.signInCode')}>
-                  <Input
-                    autoComplete="off"
-                    name="desktop-signin-code"
-                    placeholder={translate('loginForm.signInCodePlaceholder')}
-                    spellCheck={false}
-                    value={desktopAuthCode}
-                    isDisabled={isSubmittingDesktopCode}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                      setDesktopAuthCode(event.target.value)
-                    }
-                  />
-                </Field>
+            isDesktopSigningIn ? null : isWaitingForBrowser ? (
+              <>
                 <Button
-                  type="submit"
-                  variant={ButtonVariant.DEFAULT}
-                  isDisabled={
-                    !isDesktopBridgeAvailable ||
-                    isSubmittingDesktopCode ||
-                    desktopAuthCode.trim().length === 0
-                  }
-                  className={AUTH_PRIMARY_BUTTON_CLASS_NAME}
+                  type="button"
+                  variant={ButtonVariant.SECONDARY}
+                  onClick={() => void handleDesktopLogin()}
+                  className={AUTH_SECONDARY_BUTTON_CLASS_NAME}
                   withWrapper={false}
                 >
-                  {isSubmittingDesktopCode
-                    ? 'Connecting…'
-                    : 'Continue with code'}
+                  {translate('loginForm.openBrowserAgain')}
                 </Button>
                 <Button
                   type="button"
                   variant={ButtonVariant.SECONDARY}
                   onClick={handleDesktopBack}
-                  isDisabled={isSubmittingDesktopCode}
                   className={AUTH_SECONDARY_BUTTON_CLASS_NAME}
                   withWrapper={false}
                 >
                   {translate('loginForm.back')}
                 </Button>
-              </Form>
+                {isCodeEntryOpen ? (
+                  <Form
+                    onSubmit={(event) =>
+                      void handleDesktopCompleteWithCode(event)
+                    }
+                  >
+                    <Field label={translate('loginForm.signInCode')}>
+                      <Input
+                        autoComplete="off"
+                        name="desktop-signin-code"
+                        placeholder={translate(
+                          'loginForm.signInCodePlaceholder',
+                        )}
+                        spellCheck={false}
+                        value={desktopAuthCode}
+                        onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                          setDesktopAuthCode(event.target.value)
+                        }
+                      />
+                    </Field>
+                    <Button
+                      type="submit"
+                      variant={ButtonVariant.DEFAULT}
+                      isDisabled={desktopAuthCode.trim().length === 0}
+                      className={AUTH_PRIMARY_BUTTON_CLASS_NAME}
+                      withWrapper={false}
+                    >
+                      {translate('loginForm.continueWithCode')}
+                    </Button>
+                  </Form>
+                ) : (
+                  <Button
+                    type="button"
+                    variant={ButtonVariant.LINK}
+                    onClick={() => setIsCodeEntryOpen(true)}
+                    withWrapper={false}
+                  >
+                    {translate('loginForm.useCodeInstead')}
+                  </Button>
+                )}
+              </>
             ) : (
               <Button
                 type="button"
@@ -540,12 +547,20 @@ export default function LoginBetterAuth({
           error={desktopErrorMessage}
           hideHeading
           supportingCopy={
-            isWaitingForDesktopCode ? (
+            isDesktopSigningIn ? (
+              <div className="flex justify-center">
+                <Spinner ariaLabel={translate('loginForm.signingIn')} />
+              </div>
+            ) : isWaitingForBrowser ? (
               <div className="space-y-2">
                 <p aria-live="polite">
                   {translate('loginForm.waitingForBrowser')}
                 </p>
-                <p>{translate('desktopAuth.pasteCodeHint')}</p>
+                <p>
+                  {isCodeEntryOpen
+                    ? translate('desktopAuth.pasteCodeHint')
+                    : translate('loginForm.finishInBrowser')}
+                </p>
               </div>
             ) : null
           }

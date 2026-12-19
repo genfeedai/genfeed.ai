@@ -1571,16 +1571,19 @@
     "checkEmail": "Revisa tu correo electrónico",
     "clickEmailLink": "Haz clic en el enlace de tu correo para iniciar sesión.",
     "connectTitle": "Conectar con Genfeed",
+    "continueWithCode": "Continuar con el código",
     "desktopDescription": "Inicia sesión de forma segura en el navegador de tu sistema.",
     "email": "Correo electrónico",
     "emailPassword": "Correo electrónico / Contraseña",
     "emailPlaceholder": "tu@ejemplo.com",
+    "finishInBrowser": "Termina de iniciar sesión allí. Esta ventana continuará sola.",
     "forgotPassword": "¿Has olvidado tu contraseña?",
     "google": "Google",
     "magicLink": "Enlace mágico",
     "magicLinkDescription": "Introduce tu correo electrónico y te enviaremos un enlace seguro para iniciar sesión.",
     "magicLinkTitle": "Iniciar sesión con un enlace mágico",
     "noAccount": "¿No tienes una cuenta?",
+    "openBrowserAgain": "Abrir el navegador de nuevo",
     "password": "Contraseña",
     "passwordDescription": "Usa tu correo electrónico y tu contraseña de Genfeed.",
     "passwordPlaceholder": "Introduce tu contraseña",
@@ -1590,10 +1593,14 @@
     "signIn": "Iniciar sesión",
     "signInCode": "Código de inicio de sesión",
     "signInCodePlaceholder": "Pega el código del navegador",
+    "signingIn": "Iniciando sesión",
+    "signingInDescription": "Genfeed se abrirá en un momento.",
+    "signInStalled": "El inicio de sesión está tardando demasiado. Comprueba tu conexión e inicia sesión de nuevo.",
     "signInWithGenfeed": "Iniciar sesión con Genfeed",
     "signOutFailed": "No hemos podido cerrar tu sesión. Puede que siga activa en este dispositivo.",
     "signOutRetry": "Reintentar",
     "signUp": "Registrarse",
+    "useCodeInstead": "Usar un código de inicio de sesión",
     "waitingForBrowser": "Esperando al navegador…"
   },
   "authShowcase": {
@@ -1805,7 +1812,7 @@
     }
   },
   "desktopAuth": {
-    "pasteCodeHint": "Las copias de código fuente no se pueden abrir automáticamente. Copia el código de esa pestaña y pégalo aquí."
+    "pasteCodeHint": "Si Genfeed no se abrió, copia el código de la pestaña del navegador y pégalo aquí."
   },
   "oauth": {
     "platformCallback": {
