@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   findByIds: vi.fn(),
+  getTrendsDiscovery: vi.fn(),
   history: [] as string[],
 }));
 
@@ -38,6 +39,8 @@ vi.mock('@app-i18n/AppGlobalModalIntlBoundary', () => ({
   AppAnalyticsCatalogBoundary: ({ children }: { children: ReactNode }) =>
     children,
   AppAssetCatalogBoundary: ({ children }: { children: ReactNode }) => children,
+  AppDiscoveryCatalogBoundary: ({ children }: { children: ReactNode }) =>
+    children,
   AppPublishingCatalogBoundary: ({ children }: { children: ReactNode }) =>
     children,
 }));
@@ -55,7 +58,15 @@ vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
   }),
 }));
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
-  useAuthedService: () => async () => ({ findByIds: mocks.findByIds }),
+  useAuthedService: () => async () => ({
+    findByIds: mocks.findByIds,
+    getCorpusFreshnessHealth: async () => null,
+    getPreferences: async () => null,
+    getTrendingHashtags: async () => [],
+    getTrendingSounds: async () => [],
+    getTrendsDiscovery: mocks.getTrendsDiscovery,
+    getViralVideos: async () => [],
+  }),
 }));
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
   useAuthIdentity: (await import('@app-tests/query-client.harness'))
@@ -146,6 +157,19 @@ const asset = {
   isDeleted: false,
   metadataLabel: 'Sunrise',
   organizationId: 'org-1',
+};
+const trend = {
+  createdAt: '2026-12-18T10:00:00.000Z',
+  expiresAt: '2026-12-25T10:00:00.000Z',
+  growthRate: 12,
+  id: 'trend-1',
+  isCurrent: true,
+  mentions: 5400,
+  metadata: {},
+  platform: 'tiktok',
+  requiresAuth: false,
+  topic: 'Cozy gaming',
+  viralityScore: 72,
 };
 
 function renderModal() {
@@ -326,6 +350,73 @@ describe('AgentResultModal', () => {
 
     it('returns to the conversation with Done', () => {
       renderModal();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+      expect(mocks.history).toEqual([`${PAGE}?keep=1`]);
+    });
+  });
+
+  describe('with trends', () => {
+    beforeEach(() => {
+      mocks.getTrendsDiscovery
+        .mockReset()
+        .mockResolvedValue({ trends: [trend] });
+      mocks.history = [`${PAGE}?keep=1&result=trends%3Atiktok`];
+    });
+
+    it("lists the platform's trends, each linked to its page", async () => {
+      renderModal();
+
+      expect(
+        await screen.findByRole('link', { name: 'Open Cozy gaming' }),
+      ).toHaveAttribute('href', '/acme/moonrise/discovery/trends/trend-1');
+      expect(screen.getByRole('dialog', { name: 'Trends' })).toBeVisible();
+      expect(screen.getByRole('link', { name: 'Open trends' })).toHaveAttribute(
+        'href',
+        '/acme/moonrise/discovery/trends',
+      );
+      expect(mocks.getTrendsDiscovery.mock.lastCall?.[0]).toMatchObject({
+        brandId: 'brand-1',
+        platform: 'tiktok',
+        relevance: 'brand',
+      });
+    });
+
+    it('shows every platform for a card about all of them', async () => {
+      mocks.history = [`${PAGE}?result=trends%3Aall`];
+      renderModal();
+
+      await screen.findByRole('link', { name: 'Open Cozy gaming' });
+      expect(
+        mocks.getTrendsDiscovery.mock.lastCall?.[0].platform,
+      ).toBeUndefined();
+    });
+
+    it('says so when the trends shown are not matched to the brand', async () => {
+      mocks.getTrendsDiscovery.mockImplementation(
+        async ({ relevance }: { relevance: string }) => ({
+          trends: relevance === 'market' ? [trend] : [],
+        }),
+      );
+      renderModal();
+
+      await screen.findByRole('link', { name: 'Open Cozy gaming' });
+      expect(screen.getByText('Showing shared market trends')).toBeVisible();
+    });
+
+    it('reports a failed load instead of an empty list', async () => {
+      mocks.getTrendsDiscovery.mockRejectedValue(new Error('offline'));
+      renderModal();
+
+      expect(await screen.findByRole('alert')).toBeVisible();
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(screen.queryByText(/No trends match/)).toBeNull();
+    });
+
+    it('returns to the conversation with Done', async () => {
+      renderModal();
+      await screen.findByRole('link', { name: 'Open Cozy gaming' });
 
       fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 

@@ -9,6 +9,7 @@ import type { ReactElement } from 'react';
 import AnalyticsResultDetails from './AnalyticsResultDetails';
 import MediaResultDetails from './MediaResultDetails';
 import PostResultDetails from './PostResultDetails';
+import TrendsResultDetails from './TrendsResultDetails';
 import { useAgentResultModal } from './use-agent-result-modal';
 
 function ResultDetails({
@@ -30,6 +31,8 @@ function ResultDetails({
       return <MediaResultDetails assetId={target.id} onClose={onClose} />;
     case 'post':
       return <PostResultDetails onClose={onClose} postId={target.id} />;
+    case 'trends':
+      return <TrendsResultDetails onClose={onClose} platform={target.id} />;
   }
 }
 
