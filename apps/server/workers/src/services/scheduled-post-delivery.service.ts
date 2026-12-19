@@ -1,7 +1,6 @@
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { PostEntity } from '@api/collections/posts/entities/post.entity';
-import type { PostDocument } from '@api/collections/posts/post.schema';
 import {
   SCHEDULED_POST_ACTION_IDS,
   type ScheduledPostWorkflowInput,
@@ -704,24 +703,13 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
       return false;
     }
 
-    const children = (post.children || []) as unknown as PostDocument[];
-    if (isProviderDraft) {
-      this.followUps.holdThreadChildren(post, children, url);
-    } else if (prepared) {
-      await this.followUps.deliverThreadChildren(
-        post,
-        children,
-        prepared,
-        result,
-        publishedAt,
-        url,
-      );
-    } else if (children.length > 0) {
-      this.logger.warn(`${url} replayed publish without a publisher`, {
-        childrenCount: children.length,
-        postId: post.id.toString(),
-      });
-    }
+    await this.followUps.settleThreadChildren(
+      post,
+      prepared,
+      result,
+      publishedAt,
+      url,
+    );
 
     if (!isProviderDraft) {
       this.followUps.emitPublishPublishedWebhook(post, result, platform);
@@ -731,7 +719,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     this.logger.log(
       `${url} ${isProviderDraft ? 'created provider draft' : 'published post successfully'}`,
       {
-        childrenCount: children.length,
+        childrenCount: post.children?.length ?? 0,
         externalId: result.externalId,
         platform,
         postId: post.id.toString(),
