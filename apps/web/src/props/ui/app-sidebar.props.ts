@@ -1,5 +1,6 @@
 import type { IconComponent } from '@genfeedai/contracts/types/icon';
 import type { MouseEvent, ReactNode } from 'react';
+import type { UseAppRailNavigationOptions } from './app-rail.props';
 
 /** An unread count on one page, e.g. Messages. */
 export interface AppSidebarBadge {
@@ -60,6 +61,11 @@ export interface AppSidebarMoreProps {
   onKeepChange: (pageId: string, isKept: boolean) => void;
   pages: readonly AppSidebarMorePage[];
 }
+
+export type AppSidebarCommandsProps = Pick<
+  UseAppRailNavigationOptions,
+  'items' | 'navigate' | 'surface'
+>;
 
 export interface AppProtectedSidebarProps {
   brandSlug?: string;

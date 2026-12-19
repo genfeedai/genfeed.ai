@@ -11,8 +11,13 @@ import {
   createBrandAppRoute,
   createOrganizationAppRoute,
 } from '@genfeedai/contracts/constants';
-import type { AppRailItemConfig } from '@genfeedai/contracts/interfaces/ui/app-rail.interface';
+import type {
+  AppRailItemConfig,
+  AppRailNavigationItem,
+  AppRailNavigationVia,
+} from '@genfeedai/contracts/interfaces/ui/app-rail.interface';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { Button } from '@ui/primitives/button';
 import { ArrowLeft } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -29,6 +34,7 @@ import {
   isAppRailItemLocked,
 } from '@/components/shell/app-rail/app-rail.registry';
 import RailAccount from '@/components/shell/app-rail/RailAccount';
+import AppSidebarCommands from '@/components/shell/app-sidebar/AppSidebarCommands';
 import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
 import AppSidebarMore from '@/components/shell/app-sidebar/AppSidebarMore';
 import {
@@ -119,6 +125,9 @@ function AppProtectedSidebarContent({
     });
 
   const { apps } = useAvailableRailApps();
+  // Its pages answer 404 while the module is off, except to a super admin.
+  const isAgentAvailable =
+    isSuperAdmin || apps.some((app) => app.id === AGENT_APP_ID);
   const keptPages = useSidebarKeptPages();
   const workspaceCount = useWorkspaceInboxCount();
   const unseenGenerations = useUnseenGenerationCount();
@@ -139,9 +148,11 @@ function AppProtectedSidebarContent({
   const {
     agentApiService,
     buildThreadHref,
+    hasLoadFailed,
     isLoading: isLoadingThreads,
     lastConversationHref,
     resolution,
+    retryLoad,
   } = useAgentThreadDirectory();
   const { groups } = useAgentThreadGroups(threads, brandId || null, '');
   const needsYouCount = groups.needsYou.length;
@@ -150,14 +161,16 @@ function AppProtectedSidebarContent({
   // A page's own menu takes the place of the threads until the person asks for
   // them back, and again once they open a page.
   const sectionKey = activeAppId ?? pathname;
-  const [threadsShownOver, setThreadsShownOver] = useState<string | null>(null);
+  const [areThreadsShownOver, setAreThreadsShownOver] = useState(false);
+  useResetOnChange([sectionKey], () => setAreThreadsShownOver(false));
   const isModuleMenuShown =
-    Boolean(moduleMenu) && (isAdminRoute || threadsShownOver !== sectionKey);
+    Boolean(moduleMenu) && (isAdminRoute || !areThreadsShownOver);
 
   const assistantHref = activeHref(APP_ROUTES.AGENT.ROOT);
   const newThreadHref = activeHref(APP_ROUTES.AGENT.NEW);
   useKeepRoutesPrefetched([assistantHref, newThreadHref]);
 
+  const surface = onClose ? 'drawer' : 'desktop';
   const showAdmin = isSuperAdmin || isAdminInBrowser;
   useSidebarBootRecord({
     brandAwareSlug: brandAwareAppSlug,
@@ -244,11 +257,11 @@ function AppProtectedSidebarContent({
         ? translateRail('locked', { app: label })
         : undefined,
       onOpen: () => {
-        setThreadsShownOver(null);
+        setAreThreadsShownOver(false);
         if (app.id === LIBRARY_APP_ID) clearUnseenGenerations();
         captureAppRailNavigation({
           from_app: activeAppId,
-          surface: onClose ? 'drawer' : 'desktop',
+          surface,
           to_app: app.id,
           via: 'click',
         });
@@ -272,6 +285,7 @@ function AppProtectedSidebarContent({
     setSidebarPageKept(pageId, isKept);
     if (!isKept && pageId === MESSAGES_APP_ID && activeAppId === pageId) {
       openLastConversation();
+      onClose?.();
     }
   };
 
@@ -302,6 +316,46 @@ function AppProtectedSidebarContent({
     if (link.getAttribute('href') !== messagesHref) onClose();
   };
 
+  // "Go to Library" in Search, and the number shortcuts.
+  const commandApps = isAdminRoute
+    ? [ADMIN_RAIL_BACK_APP, ...ADMIN_RAIL_CATEGORIES]
+    : [...apps, ...(showAdmin ? [ADMIN_RAIL_APP] : [])];
+  const openFromCommand = (
+    { app, href }: AppRailNavigationItem,
+    via: AppRailNavigationVia,
+  ) => {
+    setAreThreadsShownOver(false);
+    if (app.id === LIBRARY_APP_ID) clearUnseenGenerations();
+    captureAppRailNavigation({
+      from_app: activeAppId,
+      surface,
+      to_app: app.id,
+      via,
+    });
+    onClose?.();
+    if (app.id === ADMIN_RAIL_APP.id && isAdminInBrowser) {
+      void getDesktopBridge()?.app.openExternalPath(href);
+      return;
+    }
+    router.push(href);
+  };
+  const commands = (
+    <AppSidebarCommands
+      items={commandApps.map((app) => {
+        const { href, label, lockedLabel } = toPage(app, false);
+        return {
+          app,
+          description: translateRail(app.description),
+          href,
+          isLocked: lockedLabel !== undefined,
+          label,
+        };
+      })}
+      navigate={openFromCommand}
+      surface={surface}
+    />
+  );
+
   const footer = <RailAccount orientation="row" />;
   const search = onClose ? (
     <SidebarSearchTrigger label={translateSidebar('search')} />
@@ -318,6 +372,7 @@ function AppProtectedSidebarContent({
     const activeCategoryId = getActiveAppId(ADMIN_RAIL_CATEGORIES, pathname);
     return (
       <div className="contents" onClickCapture={closeDrawerOnNavigation}>
+        {commands}
         <AppSidebarFrame
           footer={footer}
           label={translate('navigation')}
@@ -339,16 +394,21 @@ function AppProtectedSidebarContent({
 
   return (
     <div className="contents" onClickCapture={closeDrawerOnNavigation}>
+      {commands}
       <AppSidebarFrame
-        assistant={{
-          href: assistantHref,
-          isActive: agentPath === APP_ROUTES.AGENT.ROOT,
-          label: translateThreads('assistant'),
-          subtitle:
-            needsYouCount > 0
-              ? translate('needYou', { count: needsYouCount })
-              : translateThreads('assistantHint'),
-        }}
+        assistant={
+          isAgentAvailable
+            ? {
+                href: assistantHref,
+                isActive: agentPath === APP_ROUTES.AGENT.ROOT,
+                label: translateThreads('assistant'),
+                subtitle:
+                  needsYouCount > 0
+                    ? translate('needYou', { count: needsYouCount })
+                    : translateThreads('assistantHint'),
+              }
+            : undefined
+        }
         footer={footer}
         label={translate('navigation')}
         more={
@@ -358,11 +418,15 @@ function AppProtectedSidebarContent({
             pages={morePages}
           />
         }
-        newThread={{
-          href: newThreadHref,
-          isActive: agentPath === APP_ROUTES.AGENT.NEW,
-          label: translate('newThread'),
-        }}
+        newThread={
+          isAgentAvailable
+            ? {
+                href: newThreadHref,
+                isActive: agentPath === APP_ROUTES.AGENT.NEW,
+                label: translate('newThread'),
+              }
+            : undefined
+        }
         pages={morePages.filter((page) => page.isKept || page.isActive)}
         search={search}
       >
@@ -372,7 +436,7 @@ function AppProtectedSidebarContent({
               <Button
                 className="w-full"
                 data-testid="app-sidebar-back-to-threads"
-                onClick={() => setThreadsShownOver(sectionKey)}
+                onClick={() => setAreThreadsShownOver(true)}
                 size={ButtonSize.SM}
                 variant={ButtonVariant.GHOST}
                 withWrapper={false}
@@ -392,9 +456,11 @@ function AppProtectedSidebarContent({
             brandId={brandId || null}
             getThreadHref={buildThreadHref}
             hasMoreResolved={resolution.hasMoreResolved}
+            hasLoadFailed={hasLoadFailed}
             isLoading={isLoadingThreads}
             isLoadingMoreResolved={resolution.isLoadingMoreResolved}
             onLoadMoreResolved={resolution.loadMoreResolved}
+            onRetryLoad={retryLoad}
             onReopenThread={resolution.reopenThread}
             onResolveThread={resolution.resolveThread}
             openThreadId={extractAgentConversationId(pathname)}

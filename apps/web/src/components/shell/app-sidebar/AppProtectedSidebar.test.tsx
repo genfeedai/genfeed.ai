@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   prefetch: vi.fn(),
   push: vi.fn(),
   lastConversationHref: null as string | null,
+  unavailableAppIds: [] as string[],
 }));
 
 vi.mock('next-intl', async () => {
@@ -71,7 +72,9 @@ vi.mock('@/components/shell/use-available-rail-apps', async () => {
   );
   return {
     useAvailableRailApps: () => ({
-      apps: APP_RAIL_REGISTRY,
+      apps: APP_RAIL_REGISTRY.filter(
+        (app) => !state.unavailableAppIds.includes(app.id),
+      ),
       installedAppIds: ['library'],
       moduleAccess: {},
       modulePreferences: {},
@@ -120,6 +123,7 @@ vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
   }),
 }));
 
+import { CommandPaletteService } from '@genfeedai/services/core/command-palette.service';
 import { readBootRecordText } from '@/lib/boot-record/boot-record';
 import AppProtectedSidebar from './AppProtectedSidebar';
 
@@ -160,9 +164,21 @@ describe('AppProtectedSidebar', () => {
       pathname: '/acme/brand/agent/thread-1',
       platformRole: 'user',
       lastConversationHref: null,
+      unavailableAppIds: [],
     });
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        addEventListener: vi.fn(),
+        matches: true,
+        removeEventListener: vi.fn(),
+      })),
+    );
   });
-  afterEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it('records who uses this device, so the next person does not get their data', () => {
     document.cookie = 'genfeed_session_tag=tag-1; path=/';
@@ -251,7 +267,8 @@ describe('AppProtectedSidebar', () => {
   ])('goes back to %s when Messages is hidden while open', (last, href) => {
     state.pathname = MESSAGES_PATH;
     state.lastConversationHref = last;
-    renderSidebar({ moduleMenu: conversations });
+    const onClose = vi.fn();
+    renderSidebar({ moduleMenu: conversations, onClose });
     const menu = openMore();
     fireEvent.click(
       menu.getByRole('button', { name: 'Keep Messages in the sidebar' }),
@@ -262,6 +279,7 @@ describe('AppProtectedSidebar', () => {
     );
 
     expect(state.push).toHaveBeenCalledWith(href);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('closes the phone drawer on a page link, but not on Messages', () => {
@@ -312,5 +330,67 @@ describe('AppProtectedSidebar', () => {
     expect(screen.queryByTestId('app-sidebar-assistant')).toBeNull();
     expect(screen.queryByTestId('app-sidebar-back-to-threads')).toBeNull();
     expect(screen.getByTestId('account')).toBeInTheDocument();
+  });
+
+  it('shows the conversations again the next time Messages opens', () => {
+    const sidebar = (pathname: string) => {
+      state.pathname = pathname;
+      return (
+        <AppProtectedSidebar
+          brandSlug="brand"
+          isAdminRoute={false}
+          moduleMenu={pathname === MESSAGES_PATH ? conversations : undefined}
+          orgSlug="acme"
+        />
+      );
+    };
+    const { rerender } = render(sidebar(MESSAGES_PATH));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to threads' }));
+
+    rerender(sidebar('/acme/brand/library'));
+    rerender(sidebar(MESSAGES_PATH));
+
+    expect(screen.getByTestId('conversations')).toBeInTheDocument();
+  });
+
+  it('opens pages from Search', () => {
+    renderSidebar();
+    const goToLibrary = CommandPaletteService.getAllCommands().find(
+      (command) => command.label === 'Go to Library',
+    );
+
+    void goToLibrary?.action();
+
+    expect(state.push).toHaveBeenCalledWith(
+      expect.stringContaining('/library'),
+    );
+  });
+
+  it('opens Admin from Search in the browser on the desktop app', async () => {
+    const { PlatformRole } = await import('@genfeedai/contracts');
+    state.isDesktop = true;
+    state.platformRole = PlatformRole.SUPERADMIN;
+    renderSidebar();
+
+    void CommandPaletteService.getAllCommands()
+      .find((command) => command.label === 'Go to Admin')
+      ?.action();
+
+    expect(state.openExternalPath).toHaveBeenCalledWith(
+      expect.stringContaining('/admin'),
+    );
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it('offers no agent pages while the agent module is off', () => {
+    state.unavailableAppIds = ['agent'];
+    const { unmount } = renderSidebar();
+    expect(screen.queryByTestId('app-sidebar-assistant')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'New thread' })).toBeNull();
+    unmount();
+
+    state.access = { isAssetGateLocked: false, isSuperAdmin: true };
+    renderSidebar();
+    expect(screen.getByTestId('app-sidebar-assistant')).toBeInTheDocument();
   });
 });

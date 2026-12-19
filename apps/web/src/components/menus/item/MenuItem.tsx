@@ -28,6 +28,7 @@ export default function MenuItem({
   outline: OutlineIcon,
   solid: SolidIcon,
   isActive = false,
+  lockedLabel,
   onClick,
   variant = 'default',
   isCollapsed = false,
@@ -111,9 +112,9 @@ export default function MenuItem({
   );
 
   const accessibleLabel = isIconVariant
-    ? badgeKind === 'dot' && shouldRenderBadge && badgeLabel
-      ? label + ', ' + badgeLabel
-      : label
+    ? [lockedLabel ?? label, shouldRenderBadge ? badgeLabel : undefined]
+        .filter(Boolean)
+        .join(', ')
     : undefined;
   const contentClasses = cn(baseClasses, activeClasses);
 

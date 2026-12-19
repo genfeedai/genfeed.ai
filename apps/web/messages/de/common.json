@@ -2293,12 +2293,14 @@
       "title": "An ein Teammitglied übergeben"
     },
     "loadMoreResolved": "Weitere erledigte laden",
+    "loadFailed": "Deine Threads konnten nicht geladen werden.",
     "loading": "Threads werden geladen",
     "noMatches": "Keine passenden Threads.",
     "nothingNeedsYou": "Nichts braucht Sie.",
     "reopen": "Wieder öffnen",
     "resolve": "Erledigen",
     "resolved": "Erledigt",
+    "retryLoad": "Erneut versuchen",
     "search": "Threads durchsuchen",
     "selection": {
       "bulkFailed": "{count, plural, one {# Thread konnte nicht aktualisiert werden und bleibt ausgewählt.} other {# Threads konnten nicht aktualisiert werden und bleiben ausgewählt.}}",
@@ -3814,7 +3816,7 @@
         "views": "Aufrufe"
       },
       "remix": "Für meine Marke remixen",
-      "searchLabel": "Ausreißer durchsuchen",
+        "searchLabel": "Ausreißer durchsuchen",
       "searchPlaceholder": "Ausreißer durchsuchen",
       "tableLabel": "Ausreißer-Beiträge",
       "tiers": {

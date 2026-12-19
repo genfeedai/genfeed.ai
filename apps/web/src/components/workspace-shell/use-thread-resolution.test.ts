@@ -66,7 +66,7 @@ describe('useThreadResolution', () => {
         message: 'Failed to fetch',
       }),
     );
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
     await waitFor(() =>
       expect(result.current.isResolved('recovered')).toBe(true),
     );
@@ -82,7 +82,7 @@ describe('useThreadResolution', () => {
       }),
     ]);
 
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
 
     await waitFor(() =>
       expect(result.current.isResolved('shipped')).toBe(true),
@@ -95,7 +95,7 @@ describe('useThreadResolution', () => {
 
   it('resolves a thread for the panel and the cards alike, then reopens it', async () => {
     const api = makeApi();
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
 
     await act(() => result.current.resolveThread('review'));
 
@@ -123,7 +123,7 @@ describe('useThreadResolution', () => {
   it('leaves the thread active when the server refuses', async () => {
     const api = makeApi();
     api.archiveThread.mockRejectedValueOnce(new Error('offline'));
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
 
     await act(() => result.current.resolveThread('review'));
 
@@ -143,7 +143,7 @@ describe('useThreadResolution', () => {
       .mockResolvedValueOnce(fullPage)
       .mockResolvedValueOnce(lastPage);
 
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
 
     await waitFor(() =>
       expect(result.current.isResolved('page-2-0')).toBe(true),
@@ -160,7 +160,7 @@ describe('useThreadResolution', () => {
       makeArchivedPage(params?.page),
     );
 
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
 
     await waitFor(() =>
       expect(result.current.resolvedThreads).toHaveLength(5000),
@@ -182,7 +182,7 @@ describe('useThreadResolution', () => {
         ? [makeThread('page-102-0', { status: AgentThreadStatus.ARCHIVED })]
         : makeArchivedPage(params?.page),
     );
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
     await waitFor(() => expect(result.current.hasMoreResolved).toBe(true));
 
     await act(() => result.current.loadMoreResolved());
@@ -205,7 +205,7 @@ describe('useThreadResolution', () => {
     const api = makeApi([
       makeThread('only', { status: AgentThreadStatus.ARCHIVED }),
     ]);
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
     await waitFor(() => expect(result.current.isResolved('only')).toBe(true));
 
     await act(() => result.current.loadMoreResolved());
@@ -223,7 +223,7 @@ describe('useThreadResolution', () => {
       .mockResolvedValueOnce([
         makeThread('page-2-0', { status: AgentThreadStatus.ARCHIVED }),
       ]);
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
     await waitFor(() => expect(result.current.hasMoreResolved).toBe(true));
 
     await act(() => result.current.loadMoreResolved());
@@ -246,7 +246,7 @@ describe('useThreadResolution', () => {
       }
       return makeArchivedPage(params?.page);
     });
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
     await waitFor(() => expect(result.current.hasMoreResolved).toBe(true));
 
     await act(() => result.current.loadMoreResolved());
@@ -268,7 +268,7 @@ describe('useThreadResolution', () => {
       .mockResolvedValueOnce(makeArchivedPage(1))
       .mockRejectedValueOnce(new Error('offline'));
 
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
 
     await waitFor(() =>
       expect(error).toHaveBeenCalledWith('Failed to load resolved threads', {
@@ -286,7 +286,7 @@ describe('useThreadResolution', () => {
       makeThread('only', { status: AgentThreadStatus.ARCHIVED }),
     ]);
 
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
 
     await waitFor(() => expect(result.current.isResolved('only')).toBe(true));
     expect(api.getThreads).toHaveBeenCalledTimes(1);
@@ -305,7 +305,7 @@ describe('useThreadResolution', () => {
         }),
     );
 
-    const { unmount } = renderHook(() => useThreadResolution(api, true));
+    const { unmount } = renderHook(() => useThreadResolution(api, 'org-1'));
     unmount();
     await act(async () => releaseFirstPage(fullPage));
 
@@ -326,7 +326,7 @@ describe('useThreadResolution', () => {
       threads: [makeThread('page-2-0', { status: AgentThreadStatus.ACTIVE })],
     });
 
-    const { result } = renderHook(() => useThreadResolution(api, true));
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
 
     await waitFor(() => expect(api.getThreads).toHaveBeenCalledTimes(2));
     await waitFor(() =>
@@ -335,11 +335,99 @@ describe('useThreadResolution', () => {
     expect(result.current.isResolved('page-2-0')).toBe(false);
   });
 
-  it('loads nothing until it is enabled', () => {
+  it('loads nothing without an organization', () => {
     const api = makeApi();
 
-    renderHook(() => useThreadResolution(api, false));
+    renderHook(() => useThreadResolution(api, null));
 
     expect(api.getThreads).not.toHaveBeenCalled();
+  });
+
+  describe('in another organization', () => {
+    function renderInOrganization(api: ReturnType<typeof makeApi>) {
+      return renderHook(
+        ({ organizationId }) => useThreadResolution(api, organizationId),
+        { initialProps: { organizationId: 'org-1' } },
+      );
+    }
+
+    it('drops the resolved threads of the one left behind', async () => {
+      const api = makeApi();
+      api.getThreads.mockResolvedValueOnce([
+        makeThread('org-1-thread', { status: AgentThreadStatus.ARCHIVED }),
+      ]);
+      const { rerender, result } = renderInOrganization(api);
+      await waitFor(() =>
+        expect(result.current.isResolved('org-1-thread')).toBe(true),
+      );
+
+      rerender({ organizationId: 'org-2' });
+
+      expect(result.current.resolvedThreads).toEqual([]);
+      await waitFor(() => expect(api.getThreads).toHaveBeenCalledTimes(2));
+      expect(result.current.resolvedThreads).toEqual([]);
+    });
+
+    it('ignores a page that arrives late', async () => {
+      const error = vi
+        .spyOn(logger, 'error')
+        .mockImplementation(() => undefined);
+      const api = makeApi();
+      let finishPage: (threads: AgentThread[]) => void = () => undefined;
+      api.getThreads
+        .mockResolvedValueOnce(makeArchivedPage(1))
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockImplementationOnce(
+          () =>
+            new Promise<AgentThread[]>((resolve) => {
+              finishPage = resolve;
+            }),
+        );
+      const { rerender, result } = renderInOrganization(api);
+      await waitFor(() => expect(result.current.hasMoreResolved).toBe(true));
+      act(() => {
+        void result.current.loadMoreResolved();
+      });
+
+      rerender({ organizationId: 'org-2' });
+      await act(async () => finishPage(makeArchivedPage(2)));
+
+      expect(result.current.resolvedThreads).toEqual([]);
+      expect(result.current.hasMoreResolved).toBe(false);
+      expect(result.current.isLoadingMoreResolved).toBe(false);
+      error.mockRestore();
+    });
+
+    it.each([
+      ['resolve', 'archiveThread', 'resolveThread'],
+      ['reopen', 'unarchiveThread', 'reopenThread'],
+    ] as const)(
+      'ignores a %s that finishes late',
+      async (_name, request, action) => {
+        const api = makeApi();
+        let finish: (thread: AgentThread) => void = () => undefined;
+        api[request].mockImplementationOnce(
+          () =>
+            new Promise<AgentThread>((resolve) => {
+              finish = resolve;
+            }),
+        );
+        const { rerender, result } = renderInOrganization(api);
+        act(() => {
+          void result.current[action]('review');
+        });
+        expect(result.current.isPending('review')).toBe(true);
+
+        rerender({ organizationId: 'org-2' });
+        useAgentChatStore.setState({ threads: [] });
+        await act(async () =>
+          finish(makeThread('review', { status: AgentThreadStatus.ARCHIVED })),
+        );
+
+        expect(result.current.resolvedThreads).toEqual([]);
+        expect(result.current.isPending('review')).toBe(false);
+        expect(useAgentChatStore.getState().threads).toEqual([]);
+      },
+    );
   });
 });

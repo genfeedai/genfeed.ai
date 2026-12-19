@@ -29,6 +29,9 @@ import {
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import { useRegisterWorkspaceSurfaceAdapter } from './WorkspaceSurfaceAdapterContext';
 
+vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
+  useAgentThreadDirectory: () => ({ isLoading: false }),
+}));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../tests/next-intl.stub'

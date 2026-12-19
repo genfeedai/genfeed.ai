@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 
-import { type AgentApiService, useAgentChatStore } from '@genfeedai/agent';
+import {
+  type AgentApiService,
+  type AgentThread,
+  useAgentChatStore,
+} from '@genfeedai/agent';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -38,17 +42,14 @@ import {
 const getThreads = vi.fn();
 const agentApiService = { getThreads } as unknown as AgentApiService;
 
-function renderDirectory(shouldLoadThreads = false) {
+function renderDirectory() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return renderHook(() => useAgentThreadDirectory(), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
-        <AgentThreadDirectoryProvider
-          agentApiService={agentApiService}
-          shouldLoadThreads={shouldLoadThreads}
-        >
+        <AgentThreadDirectoryProvider agentApiService={agentApiService}>
           {children}
         </AgentThreadDirectoryProvider>
       </QueryClientProvider>
@@ -63,7 +64,7 @@ describe('AgentThreadDirectoryProvider', () => {
       organizationId: 'org-1',
       pathname: '/acme/brand/library',
     });
-    getThreads.mockReset();
+    getThreads.mockReset().mockResolvedValue([]);
     useAgentChatStore.setState({ threads: [] });
   });
 
@@ -95,23 +96,51 @@ describe('AgentThreadDirectoryProvider', () => {
     expect(result.current.lastConversationHref).toBeNull();
   });
 
-  it('loads the threads where no workspace shell does', async () => {
-    const threads = [{ id: 'thread-1' }];
-    getThreads.mockResolvedValue(threads);
-    const { result } = renderDirectory(true);
+  it.each(['/acme/brand/library', '/acme/brand/agent', '/acme/~/settings'])(
+    'loads the threads on %s',
+    async (pathname) => {
+      state.pathname = pathname;
+      const threads = [{ id: 'thread-1' }];
+      getThreads.mockResolvedValue(threads);
+      const { result } = renderDirectory();
 
-    expect(result.current.isLoading).toBe(true);
-    await waitFor(() =>
-      expect(useAgentChatStore.getState().threads).toEqual(threads),
-    );
+      expect(result.current.isLoading).toBe(true);
+      await waitFor(() =>
+        expect(useAgentChatStore.getState().threads).toEqual(threads),
+      );
+      expect(result.current.isLoading).toBe(false);
+    },
+  );
+
+  it('reports threads it cannot read, and reads them on retry', async () => {
+    getThreads.mockRejectedValueOnce(new Error('offline'));
+    const { result } = renderDirectory();
+    await waitFor(() => expect(result.current.hasLoadFailed).toBe(true));
     expect(result.current.isLoading).toBe(false);
+
+    getThreads.mockResolvedValue([{ id: 'thread-1' }]);
+    act(() => result.current.retryLoad());
+
+    await waitFor(() =>
+      expect(useAgentChatStore.getState().threads).toEqual([
+        { id: 'thread-1' },
+      ]),
+    );
+    expect(result.current.hasLoadFailed).toBe(false);
   });
 
-  it('stops loading when the threads cannot be read', async () => {
-    getThreads.mockRejectedValue(new Error('offline'));
-    const { result } = renderDirectory(true);
+  it('keeps an older thread the page opened while the list was loading', async () => {
+    const opened = { id: 'older-thread' } as AgentThread;
+    useAgentChatStore.setState({ threads: [opened] });
+    getThreads.mockResolvedValue([{ id: 'thread-1' }]);
+    renderDirectory();
 
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await waitFor(() =>
+      expect(useAgentChatStore.getState().threads).toEqual([
+        { id: 'thread-1' },
+        opened,
+      ]),
+    );
   });
 
   it('keeps a load the operator left behind out of the next organization', async () => {
@@ -124,7 +153,7 @@ describe('AgentThreadDirectoryProvider', () => {
           }),
       )
       .mockResolvedValue([{ id: 'other-thread' }]);
-    const { rerender } = renderDirectory(true);
+    const { rerender } = renderDirectory();
     await waitFor(() => expect(getThreads).toHaveBeenCalledTimes(1));
 
     state.organizationId = 'org-2';

@@ -2293,12 +2293,14 @@
       "title": "Traspasar a un compañero"
     },
     "loadMoreResolved": "Cargar más resueltos",
+    "loadFailed": "No se pudieron cargar tus hilos.",
     "loading": "Cargando hilos",
     "noMatches": "Ningún hilo coincide.",
     "nothingNeedsYou": "Nada te necesita.",
     "reopen": "Reabrir",
     "resolve": "Resolver",
     "resolved": "Resuelto",
+    "retryLoad": "Reintentar",
     "search": "Buscar hilos",
     "selection": {
       "bulkFailed": "{count, plural, one {# hilo no se pudo actualizar y sigue seleccionado.} other {# hilos no se pudieron actualizar y siguen seleccionados.}}",
@@ -3814,7 +3816,7 @@
         "views": "Visualizaciones"
       },
       "remix": "Remezclar para mi marca",
-      "searchLabel": "Buscar atípicos",
+        "searchLabel": "Buscar atípicos",
       "searchPlaceholder": "Buscar atípicos",
       "tableLabel": "Publicaciones atípicas",
       "tiers": {

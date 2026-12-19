@@ -7,6 +7,8 @@ export interface AgentThreadDirectory {
   /** Null until the session is known, and for a signed-out visitor. */
   agentApiService: AgentApiService | null;
   buildThreadHref: (threadId: string) => string;
+  /** The active threads could not be read; `retryLoad` asks again. */
+  hasLoadFailed: boolean;
   /** The first page of active threads has not arrived yet. */
   isLoading: boolean;
   /**
@@ -15,14 +17,10 @@ export interface AgentThreadDirectory {
    */
   lastConversationHref: string | null;
   resolution: ThreadResolutionState;
+  retryLoad: () => void;
 }
 
 export interface AgentThreadDirectoryProviderProps {
   agentApiService: AgentApiService | null;
   children: ReactNode;
-  /**
-   * The workspace shell already loads the active threads where it is mounted.
-   * Everywhere else (settings, admin) the sidebar has to ask for them.
-   */
-  shouldLoadThreads: boolean;
 }

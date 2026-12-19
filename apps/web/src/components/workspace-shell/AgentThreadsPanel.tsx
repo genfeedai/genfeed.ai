@@ -76,12 +76,14 @@ export default function AgentThreadsPanel({
   getThreadHref,
   hasMoreResolved = false,
   isAssistantOpen = false,
+  hasLoadFailed = false,
   isLoading = false,
   isLoadingMoreResolved = false,
   onLoadMoreResolved,
   onNewThread,
   onOpenThread,
   onReopenThread,
+  onRetryLoad,
   onResolveThread,
   openThreadId = null,
   pendingThreadIds,
@@ -510,7 +512,23 @@ export default function AgentThreadsPanel({
             />
           </ul>
         ) : null}
-        {isLoading && visibleCount === 0 ? (
+        {hasLoadFailed ? (
+          <div className="flex items-center gap-2 px-2" role="alert">
+            <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+              {translate('loadFailed')}
+            </p>
+            <Button
+              onClick={onRetryLoad}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+            >
+              {translate('retryLoad')}
+            </Button>
+          </div>
+        ) : null}
+        {hasLoadFailed && visibleCount === 0 ? null : isLoading &&
+          visibleCount === 0 ? (
           <p className="px-2 text-sm text-muted-foreground" role="status">
             {translate('loading')}
           </p>

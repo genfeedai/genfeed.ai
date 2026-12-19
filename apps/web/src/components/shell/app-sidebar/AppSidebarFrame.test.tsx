@@ -26,11 +26,9 @@ describe('AppSidebarFrame', () => {
     expect(
       screen.getByRole('navigation', { name: 'Main navigation' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Library/ })).toHaveAttribute(
-      'href',
-      '/login',
-    );
-    expect(screen.getByLabelText('Sign in to open Library')).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Sign in to open Library' }),
+    ).toHaveAttribute('href', '/login');
     expect(screen.getByTestId('app-sidebar-body')).toHaveTextContent(
       'Sign in to see your threads',
     );

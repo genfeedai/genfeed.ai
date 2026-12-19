@@ -2293,12 +2293,14 @@
       "title": "Transférer à un coéquipier"
     },
     "loadMoreResolved": "Charger plus de fils résolus",
+    "loadFailed": "Impossible de charger vos fils.",
     "loading": "Chargement des fils",
     "noMatches": "Aucun fil ne correspond.",
     "nothingNeedsYou": "Rien ne nécessite votre attention.",
     "reopen": "Rouvrir",
     "resolve": "Résoudre",
     "resolved": "Résolu",
+    "retryLoad": "Réessayer",
     "search": "Rechercher des fils",
     "selection": {
       "bulkFailed": "{count, plural, one {# fil n'a pas pu être mis à jour et reste sélectionné.} other {# fils n'ont pas pu être mis à jour et restent sélectionnés.}}",
@@ -3814,7 +3816,7 @@
         "views": "Vues"
       },
       "remix": "Remixer pour ma marque",
-      "searchLabel": "Rechercher des outliers",
+        "searchLabel": "Rechercher des outliers",
       "searchPlaceholder": "Rechercher des outliers",
       "tableLabel": "Publications outliers",
       "tiers": {

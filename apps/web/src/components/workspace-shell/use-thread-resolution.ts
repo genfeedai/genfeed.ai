@@ -7,6 +7,7 @@ import {
 } from '@genfeedai/agent';
 import { AgentThreadKind, AgentThreadStatus } from '@genfeedai/contracts';
 import { logger } from '@genfeedai/services/core/logger.service';
+import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ThreadResolutionApi,
@@ -46,11 +47,12 @@ async function readArchivedPage(
  * Which threads are resolved, for the master workspace: the Threads panel and
  * the cards in the master conversation both read this one state. Resolved is
  * the thread's archived status, so it survives a reload and needs no new
- * field; reopening makes the thread active again.
+ * field; reopening makes the thread active again. All of it belongs to one
+ * organization: a change drops it, with every request still in flight.
  */
 export function useThreadResolution(
   apiService: ThreadResolutionApi | null,
-  isEnabled: boolean,
+  organizationId: string | null,
 ): ThreadResolutionState {
   const updateThread = useAgentChatStore((state) => state.updateThread);
   const upsertThread = useAgentChatStore((state) => state.upsertThread);
@@ -65,7 +67,15 @@ export function useThreadResolution(
   // The next archived page to ask for, or null once a short page ended the list.
   const [nextResolvedPage, setNextResolvedPage] = useState<number | null>(null);
   const [isLoadingMoreResolved, setIsLoadingMoreResolved] = useState(false);
-  const loadMoreControllerRef = useRef<AbortController | null>(null);
+  // Cancels everything this organization still has in flight.
+  const scopeControllerRef = useRef<AbortController | null>(null);
+
+  useResetOnChange([organizationId], () => {
+    setResolvedById(new Map());
+    setPendingThreadIds(new Set());
+    setNextResolvedPage(null);
+    setIsLoadingMoreResolved(false);
+  });
 
   const mergeResolved = useCallback((loaded: readonly AgentThread[]) => {
     setResolvedById((current) => {
@@ -81,11 +91,12 @@ export function useThreadResolution(
 
   // use-effect-audit: ignore abortable request
   useEffect(() => {
-    if (!isEnabled || !apiService) {
+    if (!organizationId || !apiService) {
       return;
     }
 
     const controller = new AbortController();
+    scopeControllerRef.current = controller;
     const loadResolvedThreads = async (): Promise<void> => {
       for (let page = 1; page <= RESOLVED_LIST_MAX_PAGES; page += 1) {
         let loaded: AgentThread[];
@@ -113,25 +124,26 @@ export function useThreadResolution(
     void loadResolvedThreads();
 
     return () => controller.abort();
-  }, [apiService, isEnabled, mergeResolved]);
-
-  // use-effect-audit: ignore aborts the pending request when the page unmounts
-  useEffect(() => () => loadMoreControllerRef.current?.abort(), []);
+  }, [apiService, mergeResolved, organizationId]);
 
   const loadMoreResolved = useCallback(async () => {
-    if (!apiService || nextResolvedPage === null || isLoadingMoreResolved) {
+    const signal = scopeControllerRef.current?.signal;
+    if (
+      !apiService ||
+      !signal ||
+      nextResolvedPage === null ||
+      isLoadingMoreResolved
+    ) {
       return;
     }
-    const controller = new AbortController();
-    loadMoreControllerRef.current = controller;
     setIsLoadingMoreResolved(true);
     try {
       const loaded = await readArchivedPage(
         apiService,
         nextResolvedPage,
-        controller.signal,
+        signal,
       );
-      if (controller.signal.aborted) {
+      if (signal.aborted) {
         return;
       }
       mergeResolved(loaded);
@@ -139,14 +151,14 @@ export function useThreadResolution(
         loaded.length < RESOLVED_LIST_LIMIT ? null : nextResolvedPage + 1,
       );
     } catch (error: unknown) {
-      if (!controller.signal.aborted) {
+      if (!signal.aborted) {
         logger.error('Failed to load more resolved threads', {
           error,
           page: nextResolvedPage,
         });
       }
     } finally {
-      if (!controller.signal.aborted) {
+      if (!signal.aborted) {
         setIsLoadingMoreResolved(false);
       }
     }
@@ -190,12 +202,16 @@ export function useThreadResolution(
 
   const resolveThread = useCallback(
     async (threadId: string) => {
-      if (!apiService) {
+      const signal = scopeControllerRef.current?.signal;
+      if (!apiService || !signal) {
         return;
       }
       setPending(threadId, true);
       try {
         const archived = await apiService.archiveThread(threadId);
+        if (signal.aborted) {
+          return;
+        }
         const resolved: AgentThread = {
           ...archived,
           status: AgentThreadStatus.ARCHIVED,
@@ -205,7 +221,9 @@ export function useThreadResolution(
       } catch (error: unknown) {
         logger.error('Failed to resolve thread', { error, threadId });
       } finally {
-        setPending(threadId, false);
+        if (!signal.aborted) {
+          setPending(threadId, false);
+        }
       }
     },
     [apiService, setPending, updateThread],
@@ -213,12 +231,16 @@ export function useThreadResolution(
 
   const reopenThread = useCallback(
     async (threadId: string) => {
-      if (!apiService) {
+      const signal = scopeControllerRef.current?.signal;
+      if (!apiService || !signal) {
         return;
       }
       setPending(threadId, true);
       try {
         const restored = await apiService.unarchiveThread(threadId);
+        if (signal.aborted) {
+          return;
+        }
         setResolvedById((current) => {
           const next = new Map(current);
           next.delete(threadId);
@@ -228,7 +250,9 @@ export function useThreadResolution(
       } catch (error: unknown) {
         logger.error('Failed to reopen thread', { error, threadId });
       } finally {
-        setPending(threadId, false);
+        if (!signal.aborted) {
+          setPending(threadId, false);
+        }
       }
     },
     [apiService, setPending, upsertThread],

@@ -542,10 +542,7 @@ function AppLayoutWithDynamicMenu({
         });
       }}
     >
-      <AgentThreadDirectoryProvider
-        agentApiService={agentApiService}
-        shouldLoadThreads={!isWorkspaceShellMounted}
-      >
+      <AgentThreadDirectoryProvider agentApiService={agentApiService}>
         {mainLayout}
       </AgentThreadDirectoryProvider>
     </ErrorBoundary>

@@ -9,7 +9,8 @@ import type { AppSidebarFrameProps } from '@/props/ui/app-sidebar.props';
 /**
  * The app's one navigation column: the assistant, New thread, the pages the
  * person keeps, More, then whatever fills the rest. Everything it shows comes
- * in through props, so it draws the same signed in and signed out.
+ * in through props, so it draws the same signed in and signed out. On a short
+ * screen the pages scroll, so the body and the account stay in reach.
  */
 export default function AppSidebarFrame({
   assistant,
@@ -26,7 +27,10 @@ export default function AppSidebarFrame({
       className="flex h-full min-h-0 w-full flex-1 flex-col"
       data-testid="app-sidebar"
     >
-      <nav aria-label={label} className="shrink-0 px-1.5 pb-2 pt-1.5">
+      <nav
+        aria-label={label}
+        className="min-h-0 overflow-y-auto px-1.5 pb-2 pt-1.5"
+      >
         {search}
         {assistant ? (
           <ul className="pb-1">
@@ -68,13 +72,14 @@ export default function AppSidebarFrame({
                 href={page.href}
                 icon={
                   page.lockedLabel ? (
-                    <Lock aria-label={page.lockedLabel} className="size-4" />
+                    <Lock aria-hidden="true" className="size-4" />
                   ) : undefined
                 }
                 isActive={page.isActive}
                 isCollapsed={false}
                 key={page.id}
                 label={page.label}
+                lockedLabel={page.lockedLabel}
                 onClick={page.onOpen}
                 outline={page.icon}
                 testId={`app-sidebar-page-${page.id}`}
@@ -86,7 +91,7 @@ export default function AppSidebarFrame({
         {more}
       </nav>
       <div
-        className="flex min-h-0 flex-1 flex-col border-t border-border"
+        className="flex min-h-40 flex-1 flex-col border-t border-border"
         data-testid="app-sidebar-body"
       >
         {children}

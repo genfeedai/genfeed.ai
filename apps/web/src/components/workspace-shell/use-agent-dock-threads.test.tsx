@@ -29,15 +29,13 @@ function makeThread(id: string, title: string): AgentThread {
   };
 }
 const getMessages = vi.fn(async (): Promise<StoredMessage[]> => []);
-const getThreads = vi.fn(async (): Promise<AgentThread[]> => []);
-const apiService = { getMessages, getThreads } satisfies Parameters<
+const apiService = { getMessages } satisfies Parameters<
   typeof useAgentDockThreads
 >[0];
 describe('useAgentDockThreads history and lifecycle', () => {
   beforeEach(() => {
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
     getMessages.mockReset().mockResolvedValue([]);
-    getThreads.mockReset().mockResolvedValue([]);
     useAgentChatStore
       .getState()
       .setThreads([
@@ -51,21 +49,6 @@ describe('useAgentDockThreads history and lifecycle', () => {
       { id: 'thread-1', title: 'Spring launch plan' },
       { id: 'thread-2', title: 'Caption ideas' },
     ]);
-    expect(getThreads).not.toHaveBeenCalled();
-  });
-  it('loads real History and publishes its loading state', async () => {
-    getThreads.mockResolvedValue([makeThread('loaded', 'Loaded conversation')]);
-    const { result } = renderHook(() => useAgentDockThreads(apiService, true));
-    await waitFor(() =>
-      expect(result.current.threads).toEqual([
-        { id: 'loaded', title: 'Loaded conversation' },
-      ]),
-    );
-    expect(result.current.isThreadListLoading).toBe(false);
-    expect(getThreads).toHaveBeenCalledWith(
-      { limit: 30, status: AgentThreadStatus.ACTIVE },
-      expect.any(AbortSignal),
-    );
   });
   it('selects the actual thread and restores cached messages when revisiting it', async () => {
     const message: StoredMessage = {
@@ -107,7 +90,7 @@ describe('useAgentDockThreads history and lifecycle', () => {
       kind: AgentThreadKind.MASTER,
     };
     const getMasterThread = vi.fn(async (): Promise<AgentThread> => master);
-    const apiWithMaster = { getMasterThread, getMessages, getThreads };
+    const apiWithMaster = { getMasterThread, getMessages };
 
     beforeEach(() => {
       getMasterThread.mockClear();
@@ -132,7 +115,6 @@ describe('useAgentDockThreads history and lifecycle', () => {
       const apiWithIdlessMaster = {
         getMasterThread: idless,
         getMessages: getMessagesForIdless,
-        getThreads,
       };
 
       const { result } = renderHook(() =>
@@ -155,7 +137,7 @@ describe('useAgentDockThreads history and lifecycle', () => {
             resolveMaster = resolve;
           }),
       );
-      const slowApi = { getMasterThread: slowMaster, getMessages, getThreads };
+      const slowApi = { getMasterThread: slowMaster, getMessages };
 
       const { result, rerender } = renderHook(
         ({ shouldOpenMaster }) =>
@@ -178,7 +160,7 @@ describe('useAgentDockThreads history and lifecycle', () => {
 
     it('asks for the master once when the dock switches off and on again', async () => {
       const once = vi.fn(async (): Promise<AgentThread> => master);
-      const onceApi = { getMasterThread: once, getMessages, getThreads };
+      const onceApi = { getMasterThread: once, getMessages };
 
       const { result, rerender } = renderHook(
         ({ isEnabled }) => useAgentDockThreads(onceApi, isEnabled),
@@ -199,7 +181,7 @@ describe('useAgentDockThreads history and lifecycle', () => {
         .fn<() => Promise<AgentThread>>()
         .mockRejectedValueOnce(new Error('offline'))
         .mockResolvedValue(master);
-      const flakyApi = { getMasterThread: flaky, getMessages, getThreads };
+      const flakyApi = { getMasterThread: flaky, getMessages };
 
       const { result, rerender } = renderHook(
         ({ isEnabled }) => useAgentDockThreads(flakyApi, isEnabled),
@@ -221,7 +203,7 @@ describe('useAgentDockThreads history and lifecycle', () => {
 
       renderHook(() => useAgentDockThreads(apiWithMaster, true));
 
-      await waitFor(() => expect(getThreads).toHaveBeenCalled());
+      await act(async () => undefined);
       expect(getMasterThread).not.toHaveBeenCalled();
     });
 
@@ -242,10 +224,9 @@ describe('useAgentDockThreads history and lifecycle', () => {
     });
 
     it('leads the thread list with the master under its own name', async () => {
-      getThreads.mockResolvedValue([
-        makeThread('thread-1', 'Spring launch plan'),
-        master,
-      ]);
+      useAgentChatStore
+        .getState()
+        .setThreads([makeThread('thread-1', 'Spring launch plan'), master]);
 
       const { result } = renderHook(() =>
         useAgentDockThreads(apiWithMaster, true),
@@ -266,7 +247,7 @@ describe('useAgentDockThreads history and lifecycle', () => {
       kind: AgentThreadKind.MASTER,
     };
     const getMasterThread = vi.fn(async (): Promise<AgentThread> => master);
-    const apiWithMaster = { getMasterThread, getMessages, getThreads };
+    const apiWithMaster = { getMasterThread, getMessages };
 
     beforeEach(() => {
       getMasterThread.mockClear();
@@ -278,7 +259,7 @@ describe('useAgentDockThreads history and lifecycle', () => {
         useAgentDockThreads(apiWithMaster, true, true, 'post:post-1'),
       );
 
-      await waitFor(() => expect(getThreads).toHaveBeenCalled());
+      await act(async () => undefined);
       expect(getMasterThread).not.toHaveBeenCalled();
       expect(result.current.activeThreadId).toBeNull();
     });

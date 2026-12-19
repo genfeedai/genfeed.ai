@@ -4,7 +4,14 @@ import {
 } from '@app-tests/query-client.harness';
 import { type AgentThread, useAgentChatStore } from '@genfeedai/agent';
 import { AgentThreadKind, AgentThreadStatus } from '@genfeedai/contracts';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AgentThreadsPanel from './AgentThreadsPanel';
@@ -571,5 +578,17 @@ describe('AgentThreadsPanel', () => {
 
       expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
     });
+  });
+
+  it('says the threads could not be read, and asks again', () => {
+    const onRetryLoad = vi.fn();
+    renderPanel({ hasLoadFailed: true, onRetryLoad, threads: [] });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "Couldn't load your threads.",
+    );
+    expect(screen.queryByText('No active threads')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetryLoad).toHaveBeenCalledOnce();
   });
 });

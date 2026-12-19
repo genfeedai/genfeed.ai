@@ -1790,12 +1790,14 @@
       "title": "Hand off to a teammate"
     },
     "loadMoreResolved": "Load more resolved",
+    "loadFailed": "Couldn't load your threads.",
     "loading": "Loading threads",
     "noMatches": "No threads match.",
     "nothingNeedsYou": "Nothing needs you.",
     "reopen": "Reopen",
     "resolve": "Resolve",
     "resolved": "Resolved",
+    "retryLoad": "Try again",
     "search": "Search threads",
     "selection": {
       "bulkFailed": "{count, plural, one {# thread could not be updated and stays selected.} other {# threads could not be updated and stay selected.}}",
@@ -3311,7 +3313,7 @@
         "views": "Views"
       },
       "remix": "Remix for my brand",
-      "searchLabel": "Search outliers",
+        "searchLabel": "Search outliers",
       "searchPlaceholder": "Search outliers",
       "tableLabel": "Outlier posts",
       "tiers": {

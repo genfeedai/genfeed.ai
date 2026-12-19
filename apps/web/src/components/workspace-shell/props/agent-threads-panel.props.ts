@@ -60,6 +60,9 @@ export interface AgentThreadsPanelProps {
    */
   getThreadHref: (threadId: string) => string;
   isLoading?: boolean;
+  /** The threads could not be read. Needs `onRetryLoad`. */
+  hasLoadFailed?: boolean;
+  onRetryLoad?: () => void;
   /** The thread on screen; its row is marked as the current one. */
   openThreadId?: string | null;
   onOpenThread?: (threadId: string) => void;

@@ -9,7 +9,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { useQuery } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
-import { createContext, use, useMemo, useState } from 'react';
+import { createContext, use, useCallback, useMemo, useState } from 'react';
 import { extractAgentConversationId } from '@/components/layouts/protected/app-protected-layout.breadcrumb';
 import type {
   AgentThreadDirectory,
@@ -43,13 +43,11 @@ function isConversationPath(pathname: string): boolean {
 export function AgentThreadDirectoryProvider({
   agentApiService,
   children,
-  shouldLoadThreads,
 }: AgentThreadDirectoryProviderProps) {
   const { organizationId } = useBrand();
   useResetAgentOnOrganizationChange(organizationId);
   const threads = useAgentChatStore((state) => state.threads);
   const setThreads = useAgentChatStore((state) => state.setThreads);
-  const [initialThreads] = useState(threads);
   const pathname = usePathname();
   const { orgSlug } = useOrgUrl();
   const [lastConversationPath, setLastConversationPath] = useState(
@@ -65,12 +63,17 @@ export function AgentThreadDirectoryProvider({
     : null;
   const resolution = useThreadResolution(
     agentApiService,
-    agentApiService !== null,
+    organizationId || null,
   );
   const { buildThreadHref } = useAgentThreadLinks(resolution.resolvedThreads);
 
-  const { isError: hasFailed } = useQuery({
-    enabled: shouldLoadThreads && agentApiService !== null && !!organizationId,
+  const {
+    isError,
+    isFetching,
+    isPending,
+    refetch: reloadThreads,
+  } = useQuery({
+    enabled: agentApiService !== null && !!organizationId,
     queryFn: async ({ signal }) => {
       if (!agentApiService) throw new Error('Authentication required');
       const loaded = await agentApiService.getThreads(
@@ -80,29 +83,45 @@ export function AgentThreadDirectoryProvider({
       // The agent store is the list's one home; a load the operator already
       // left behind must not fill the next organization's.
       signal.throwIfAborted();
-      setThreads(loaded);
+      // A thread the page opened meanwhile may be older than this first page.
+      const loadedIds = new Set(loaded.map((thread) => thread.id));
+      setThreads([
+        ...loaded,
+        ...useAgentChatStore
+          .getState()
+          .threads.filter((thread) => !loadedIds.has(thread.id)),
+      ]);
       return loaded.length;
     },
     queryKey: ['agent-thread-directory', organizationId],
+    refetchOnWindowFocus: false,
     staleTime: 0,
   });
 
+  const hasLoadFailed = isError && !isFetching;
   const isLoading =
-    threads.length === 0 && threads === initialThreads && !hasFailed;
+    threads.length === 0 && !hasLoadFailed && (isPending || isFetching);
+  const retryLoad = useCallback(() => {
+    void reloadThreads();
+  }, [reloadThreads]);
   const directory = useMemo<AgentThreadDirectory>(
     () => ({
       agentApiService,
       buildThreadHref,
+      hasLoadFailed,
       isLoading,
       resolution,
       lastConversationHref,
+      retryLoad,
     }),
     [
       agentApiService,
       buildThreadHref,
+      hasLoadFailed,
       isLoading,
       lastConversationHref,
       resolution,
+      retryLoad,
     ],
   );
 

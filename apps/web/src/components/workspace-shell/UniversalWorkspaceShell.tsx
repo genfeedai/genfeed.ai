@@ -114,6 +114,7 @@ import { resolveWorkspaceSurfaceLaunch } from '@/lib/workspace-shell/workspace-s
 import AgentDock from './AgentDock';
 import AgentDockHistory from './AgentDockHistory';
 import AgentThreadsPanel from './AgentThreadsPanel';
+import { useAgentThreadDirectory } from './agent-thread-directory.provider';
 import { useAgentDockBridge } from './use-agent-dock-bridge';
 import { useAgentDockThreads } from './use-agent-dock-threads';
 import { useAgentFullPage } from './use-agent-full-page';
@@ -670,6 +671,7 @@ function UniversalWorkspaceShellContent({
     !normalizedPathname.endsWith('/new')
       ? `workflow:${rawPathname}`
       : null;
+  const { isLoading: isThreadListLoading } = useAgentThreadDirectory();
   const dockThreads = useAgentDockThreads(
     agentApiService,
     isConversationHost,
@@ -1206,7 +1208,7 @@ function UniversalWorkspaceShellContent({
         >
           <AgentDockHistory
             activeThreadId={dockThreads.activeThreadId}
-            isThreadListLoading={dockThreads.isThreadListLoading}
+            isThreadListLoading={isThreadListLoading}
             onSelectThread={handleSelectThread}
             threads={dockThreads.threads}
           />
@@ -1244,7 +1246,7 @@ function UniversalWorkspaceShellContent({
           apiService={agentApiService}
           assistantHref={orgHref(APP_ROUTES.AGENT.ROOT)}
           getThreadHref={getThreadHref}
-          isLoading={dockThreads.isThreadListLoading}
+          isLoading={isThreadListLoading}
           onNewThread={dockThreads.startThread}
           threads={threads}
         />
@@ -1254,7 +1256,7 @@ function UniversalWorkspaceShellContent({
     activeThread?.title,
     agentApiService,
     contextSidebar,
-    dockThreads.isThreadListLoading,
+    isThreadListLoading,
     dockThreads.startThread,
     getThreadHref,
     openFullConversation,
