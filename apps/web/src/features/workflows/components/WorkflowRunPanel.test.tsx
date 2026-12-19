@@ -31,6 +31,25 @@ function recordRuns() {
 }
 
 describe('WorkflowRunPanel', () => {
+  it('keeps entered values when a save echoes the same fields before launch fails', () => {
+    const panel = (isRunning: boolean) => (
+      <WorkflowRunPanel
+        inputVariables={[{ key: 'script', label: 'Script', type: 'text' }]}
+        isRunning={isRunning}
+        onClose={vi.fn()}
+        onRun={vi.fn()}
+      />
+    );
+    const { rerender } = render(panel(false));
+    fireEvent.change(screen.getByLabelText('Script'), {
+      target: { value: 'One brief' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    rerender(panel(true));
+    rerender(panel(false));
+    expect(screen.getByLabelText('Script')).toHaveValue('One brief');
+  });
+
   it('associates one visible label with a boolean input and submits its value', async () => {
     const { onRun, runs } = recordRuns();
 
