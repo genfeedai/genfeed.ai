@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 function renderWithVideo(): {
   play: ReturnType<typeof vi.fn>;
+  unmount: () => void;
   video: HTMLVideoElement;
 } {
   const video = document.createElement('video');
@@ -14,8 +15,8 @@ function renderWithVideo(): {
   const videoRef =
     createRef<HTMLVideoElement>() as RefObject<HTMLVideoElement | null>;
   (videoRef as { current: HTMLVideoElement | null }).current = video;
-  render(<VideoSoundToggle videoRef={videoRef} />);
-  return { play, video };
+  const { unmount } = render(<VideoSoundToggle videoRef={videoRef} />);
+  return { play, unmount, video };
 }
 
 describe('VideoSoundToggle', () => {
@@ -70,6 +71,33 @@ describe('VideoSoundToggle', () => {
     ).toBeInTheDocument();
     // The muted retry keeps the clip playing instead of leaving it paused.
     await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(2));
+  });
+
+  it('does not restart a preview that was paused before sound began', async () => {
+    const { play } = renderWithVideo();
+    const request = Promise.withResolvers<void>();
+    play.mockReturnValueOnce(request.promise);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Turn sound on' }));
+    // Pausing the clip is what makes the browser abort its pending play.
+    request.reject(new DOMException('Interrupted by pause()', 'AbortError'));
+    await request.promise.catch(() => undefined);
+    await Promise.resolve();
+
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a hidden preview silent and stopped when the browser refuses sound late', async () => {
+    const { play, unmount, video } = renderWithVideo();
+    const request = Promise.withResolvers<void>();
+    play.mockReturnValueOnce(request.promise);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Turn sound on' }));
+    unmount();
+    request.reject(new DOMException('Refused', 'NotAllowedError'));
+
+    await vi.waitFor(() => expect(video.muted).toBe(true));
+    expect(play).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the click away from the tile underneath it', () => {

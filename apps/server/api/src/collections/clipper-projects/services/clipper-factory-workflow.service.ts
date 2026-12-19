@@ -12,7 +12,6 @@ import type {
   ClipperHighlight,
   ClipperHookReviewContext,
 } from '@api/collections/clipper-projects/services/clipper-generation.service';
-import { toClipFailureMessage } from '@api/collections/clipper-projects/services/clipper-source-contract.util';
 import { assertClipperWorkflowActor } from '@api/collections/clipper-projects/services/clipper-workflow-actor.util';
 import { settleClipperWorkflowFailure } from '@api/collections/clipper-projects/services/clipper-workflow-terminal-failure.util';
 import { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
@@ -20,6 +19,7 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
+import { toWorkflowFailureReason } from '@api/collections/workflows/utils/workflow-failure-reason.util';
 import {
   type ClipperFactoryWorkflowInput,
   type ClipperSourceContract,
@@ -223,7 +223,7 @@ export class ClipperFactoryWorkflowService implements OnModuleInit {
     ) {
       return { projectId: data.projectId, status: 'failed' };
     }
-    const message = toClipFailureMessage(workflowError);
+    const message = toWorkflowFailureReason(workflowError);
     // The stored source keeps artifacts materialized by earlier nodes.
     const source = await this.failedSource(
       project?.source ?? data.source,

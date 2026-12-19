@@ -7,6 +7,7 @@ import type { AgentApiService } from '@genfeedai/agent/services/agent-api.servic
 import { PostVisibility } from '@genfeedai/contracts';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { metaLineText } from '@ui/typography/meta-line.testing';
+import * as navigation from 'next/navigation';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@hooks/data/content/use-posting-sets/use-posting-sets', () => ({
@@ -240,6 +241,49 @@ describe('SchedulePostCard', () => {
     expect(
       screen.queryByRole('button', { name: /schedule/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it('opens the details of a scheduled post over the conversation', () => {
+    const push = vi.fn();
+    vi.spyOn(navigation, 'useRouter').mockReturnValue({
+      push,
+    } as unknown as ReturnType<typeof navigation.useRouter>);
+    render(
+      <SchedulePostCard
+        action={makeAction({
+          ctas: [{ href: '/publishing/posts', label: 'Open posts' }],
+          id: 'scheduled-post-post-1',
+          platforms: undefined,
+          title: 'Post scheduled',
+        })}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+
+    expect(push).toHaveBeenCalledWith('/?result=post%3Apost-1', {
+      scroll: false,
+    });
+  });
+
+  it('warns and links onward when the post was not scheduled', () => {
+    render(
+      <SchedulePostCard
+        action={makeAction({
+          ctas: [{ href: '/publishing/posts/post-1', label: 'Open post' }],
+          id: 'schedule-post-failed-post-1',
+          platforms: undefined,
+          scheduledAt: undefined,
+          title: 'Scheduling needs attention',
+        })}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: 'Open post' })).toHaveAttribute(
+      'href',
+      '/test-org/test-brand/publishing/posts/post-1',
+    );
+    expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
   });
 
   it('toggles platforms before scheduling', () => {

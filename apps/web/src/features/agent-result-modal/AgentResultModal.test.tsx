@@ -35,6 +35,8 @@ vi.mock('next-intl', async () => {
 });
 vi.mock('@app-i18n/AppGlobalModalIntlBoundary', () => ({
   AppAssetCatalogBoundary: ({ children }: { children: ReactNode }) => children,
+  AppPublishingCatalogBoundary: ({ children }: { children: ReactNode }) =>
+    children,
 }));
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
@@ -73,6 +75,30 @@ vi.mock('@/components/ingredients/inspector/IngredientInspectorRail', () => ({
     </>
   ),
 }));
+
+vi.mock('@/features/posts/detail/PostDetailPanel', async () => {
+  const { ContextSidebarPanel } = await import(
+    '@contexts/ui/context-sidebar-context'
+  );
+  return {
+    default: ({ onClose, postId }: { onClose: () => void; postId: string }) => (
+      <ContextSidebarPanel
+        onClose={onClose}
+        selection={{
+          id: postId,
+          kind: 'post',
+          origin: 'user',
+          title: 'Launch post',
+        }}
+      >
+        <p>Details of {postId}</p>
+        <button onClick={onClose} type="button">
+          Delete
+        </button>
+      </ContextSidebarPanel>
+    ),
+  };
+});
 
 import AgentResultModal from './AgentResultModal';
 
@@ -178,5 +204,35 @@ describe('AgentResultModal', () => {
     });
 
     expect(mocks.history).toEqual([`${PAGE}?keep=1&result=media%3Aasset-1`]);
+  });
+
+  describe('with a post', () => {
+    beforeEach(() => {
+      mocks.history = [`${PAGE}?keep=1&result=post%3Apost-1`];
+    });
+
+    it('shows the post with a link to its page', async () => {
+      renderModal();
+
+      expect(await screen.findByText('Details of post-1')).toBeVisible();
+      expect(screen.getByRole('dialog', { name: 'Launch post' })).toBeVisible();
+      expect(screen.getByRole('link', { name: 'Open post' })).toHaveAttribute(
+        'href',
+        '/acme/moonrise/publishing/posts/post-1',
+      );
+      expect(mocks.findByIds).not.toHaveBeenCalled();
+    });
+
+    it.each(['Done', 'Close', 'Delete'])(
+      'returns to the conversation with %s',
+      async (name) => {
+        renderModal();
+        await screen.findByText('Details of post-1');
+
+        fireEvent.click(screen.getByRole('button', { name }));
+
+        expect(mocks.history).toEqual([`${PAGE}?keep=1`]);
+      },
+    );
   });
 });

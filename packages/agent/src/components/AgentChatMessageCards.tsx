@@ -1,5 +1,6 @@
 import { AgentMediaArtifactPreview } from '@genfeedai/agent/components/AgentMediaArtifactPreview';
 import { AgentTextArtifactPreview } from '@genfeedai/agent/components/AgentTextArtifactPreview';
+import { useOpenAgentResult } from '@genfeedai/agent/hooks/use-open-agent-result';
 import type {
   AgentUiActionHandler,
   AgentUiActionOf,
@@ -16,8 +17,8 @@ import {
   CardVariant,
 } from '@genfeedai/contracts';
 import {
+  type AgentResultTarget,
   APP_ROUTES,
-  buildAgentResultModalHref,
   buildResultFollowUps,
   CONNECT_ACCOUNT_DIALOG_PARAM,
   parseScopedAppPath,
@@ -37,6 +38,7 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
+import { readSavedPostId } from './post-result-card.helpers';
 
 const QUERY_OR_HASH_PATTERN = /[?#]/u;
 
@@ -229,9 +231,7 @@ function ContentPreview({
 }: ContentPreviewCardProps): ReactElement {
   const translate = useTranslations('agent.messageCards');
   const translateResult = useTranslations('agent.resultModal');
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const openResult = useOpenAgentResult();
   const { href: scopedHref } = useOrgUrl();
   const [reconciledUrl, setReconciledUrl] = useState<string>();
   const [assetStatus, setAssetStatus] = useState<string>();
@@ -373,14 +373,12 @@ function ContentPreview({
           (followUp) => !ownLabels.has(followUp.label),
         )
       : [];
-  const openDetails = (id: string) =>
-    router.push(
-      buildAgentResultModalHref(pathname, searchParams?.toString() ?? '', {
-        id,
-        kind: 'media',
-      }),
-      { scroll: false },
-    );
+  const savedPostId = readSavedPostId(action);
+  const resultTarget: AgentResultTarget | undefined = finishedAssetId
+    ? { id: finishedAssetId, kind: 'media' }
+    : savedPostId
+      ? { id: savedPostId, kind: 'post' }
+      : undefined;
 
   return (
     <div className="mt-2 space-y-2">
@@ -534,12 +532,12 @@ function ContentPreview({
           title={previewTitle}
         />
       )}
-      {finishedAssetId && (
+      {resultTarget && (
         <div className="flex flex-wrap gap-2">
           <Button
             variant={ButtonVariant.SECONDARY}
             size={ButtonSize.SM}
-            onClick={() => openDetails(finishedAssetId)}
+            onClick={() => openResult(resultTarget)}
           >
             {translateResult('details')}
           </Button>

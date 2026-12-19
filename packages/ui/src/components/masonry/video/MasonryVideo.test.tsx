@@ -1,5 +1,6 @@
 import useIngredientActions from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import MasonryConfirmBridge from '@ui/masonry/shared/MasonryConfirmBridge';
 import IngredientQuickActions from '@ui/quick-actions/actions/IngredientQuickActions';
 import type { RefObject } from 'react';
@@ -639,6 +640,66 @@ describe('MasonryVideo', () => {
 
       fireEvent.mouseLeave(tile);
       expect(screen.queryByTestId('video-sound-toggle')).toBeNull();
+    });
+
+    it('reaches the sound button from a named tile with Tab and Enter alone', async () => {
+      const user = userEvent.setup();
+      const onClickIngredient = vi.fn();
+      const stubPlayer = mockVideoPlayer.getMockImplementation();
+      // The default stub renders a div; this test needs the real element.
+      mockVideoPlayer.mockImplementation((props) => (
+        <video ref={props.videoRef}>
+          <track kind="captions" />
+        </video>
+      ));
+      try {
+        const { container } = render(
+          <MasonryVideo
+            video={{ ...mockVideo, metadataLabel: 'Harbour at dawn' } as IVideo}
+            onClickIngredient={onClickIngredient}
+          />,
+        );
+        const video = container.querySelector('video') as HTMLVideoElement;
+        video.muted = true;
+        video.play = vi.fn(() => Promise.resolve());
+
+        await user.tab();
+        expect(
+          screen.getByRole('button', { name: 'Harbour at dawn' }),
+        ).toHaveFocus();
+        await user.tab();
+        await user.tab();
+        expect(
+          screen.getByRole('button', { name: 'Turn sound on' }),
+        ).toHaveFocus();
+        await user.keyboard('{Enter}');
+
+        expect(video.muted).toBe(false);
+        expect(onClickIngredient).not.toHaveBeenCalled();
+      } finally {
+        if (stubPlayer) {
+          mockVideoPlayer.mockImplementation(stubPlayer);
+        }
+      }
+    });
+
+    it('opens the asset, where the full player has sound, when a finger taps the tile', async () => {
+      const user = userEvent.setup();
+      const onClickIngredient = vi.fn();
+      const video = {
+        ...mockVideo,
+        metadataLabel: 'Harbour at dawn',
+      } as IVideo;
+      render(
+        <MasonryVideo video={video} onClickIngredient={onClickIngredient} />,
+      );
+
+      await user.pointer({
+        keys: '[TouchA]',
+        target: screen.getByRole('button', { name: 'Harbour at dawn' }),
+      });
+
+      expect(onClickIngredient).toHaveBeenCalledExactlyOnceWith(video);
     });
 
     it('does not open the asset when the sound button is clicked', () => {

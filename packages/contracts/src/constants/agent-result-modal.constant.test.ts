@@ -39,6 +39,13 @@ describe('agent result modal', () => {
     );
   });
 
+  it('reads a post', () => {
+    expect(parseAgentResultTarget('post:p1')).toEqual({
+      id: 'p1',
+      kind: 'post',
+    });
+  });
+
   it.each([null, '', 'media', 'media:', 'other:a', 'media:a:b', 'media:../a'])(
     'ignores %s',
     (value) => {
