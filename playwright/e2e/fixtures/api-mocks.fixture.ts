@@ -3059,7 +3059,7 @@ export async function mockEmptyBrands(page: Page): Promise<void> {
 export async function mockAutomationData(page: Page): Promise<void> {
   const executionFixtures = [
     {
-      completedAt: '2026-03-26T10:15:00.000Z',
+      completedAt: '2026-03-26T10:01:18.000Z',
       createdAt: '2026-03-26T10:00:00.000Z',
       creditsUsed: 6,
       durationMs: 18000,
@@ -3084,7 +3084,7 @@ export async function mockAutomationData(page: Page): Promise<void> {
       workflowId: 'workflow-1',
     },
     {
-      completedAt: '2026-03-26T08:15:00.000Z',
+      completedAt: '2026-03-26T08:01:09.000Z',
       createdAt: '2026-03-26T08:00:00.000Z',
       creditsUsed: 3,
       durationMs: 9000,
