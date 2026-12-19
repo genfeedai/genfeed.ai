@@ -66,7 +66,7 @@ import {
   AnalyticsWorkspaceSurfaceAdapterProvider,
   useActiveAnalyticsWorkspaceSurfaceAdapter,
 } from '@/features/analytics/work-surface/analytics-workspace-surface-adapter-context';
-import { useCreativeToolPanel } from '@/features/creative-tools/use-creative-tool-panel';
+import { useConversationContextPane } from '@/features/creative-tools/use-conversation-context-pane';
 import { buildLibraryRemixIntentHref } from '@/features/library-remix/library-remix-reference';
 import {
   type ResearchWorkspaceSurfaceAdapterRegistration,
@@ -120,7 +120,6 @@ import { useAgentDockThreads } from './use-agent-dock-threads';
 import { useAgentFullPage } from './use-agent-full-page';
 import { useIsCompactViewport } from './use-compact-viewport';
 import { useConversationScopeControls } from './use-conversation-scope-controls';
-import { useOutputContextOpen } from './use-output-context-open';
 import WorkspaceAgentContext from './WorkspaceAgentContext';
 import { WorkspaceContextSidebarDrawerBody } from './WorkspaceContextSidebar';
 import WorkspaceOverlayHost from './WorkspaceOverlayHost';
@@ -745,26 +744,12 @@ function UniversalWorkspaceShellContent({
     }
   }, [isAgentDockHost, isCompactViewport, isMobileContextOpen, openAgentDock]);
 
-  const [isContextPaneOpen, setIsContextPaneOpen] = useOutputContextOpen(
-    normalizedPathname,
-    hasContextView,
-    isAgentRoute ? contextSidebar : null,
-  );
-  // A creative tool opened from the conversation takes the Context pane, so
-  // hiding the pane closes the tool too.
-  const { close: closeCreativeTool, project: creativeToolProject } =
-    useCreativeToolPanel();
-  const isCreativeToolOpen = Boolean(creativeToolProject);
-  const isOutputContextOpen = isContextPaneOpen || isCreativeToolOpen;
-  const setIsOutputContextOpen = useCallback(
-    (isOpen: boolean) => {
-      if (!isOpen && isCreativeToolOpen) {
-        closeCreativeTool();
-      }
-      setIsContextPaneOpen(isOpen);
-    },
-    [closeCreativeTool, isCreativeToolOpen, setIsContextPaneOpen],
-  );
+  const { isCreativeToolOpen, isOutputContextOpen, setIsOutputContextOpen } =
+    useConversationContextPane(
+      normalizedPathname,
+      hasContextView,
+      isAgentRoute ? contextSidebar : null,
+    );
 
   const handleSelectPanelTab = useCallback(
     (tab: WorkspacePanelTab) => {

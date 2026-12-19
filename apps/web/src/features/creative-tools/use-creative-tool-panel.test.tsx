@@ -24,6 +24,7 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ activeHref: (path: string) => `/acme/moonrise${path}` }),
 }));
 
+import { useConversationContextPane } from './use-conversation-context-pane';
 import { useCreativeToolPanel } from './use-creative-tool-panel';
 
 const CONVERSATION = '/acme/moonrise/agent/t1';
@@ -66,5 +67,22 @@ describe('useCreativeToolPanel', () => {
     const { result } = renderHook(() => useCreativeToolPanel());
 
     expect(result.current.project).toBeNull();
+  });
+});
+
+describe('useConversationContextPane', () => {
+  it('shows an open tool in the pane and closes it when the pane is hidden', () => {
+    history.entries = [`${CONVERSATION}?tool=clipper%3Ap1`];
+    const { result, rerender } = renderHook(() =>
+      useConversationContextPane(CONVERSATION, false, null),
+    );
+    expect(result.current.isCreativeToolOpen).toBe(true);
+    expect(result.current.isOutputContextOpen).toBe(true);
+
+    act(() => result.current.setIsOutputContextOpen(false));
+    rerender();
+
+    expect(history.entries).toEqual([CONVERSATION]);
+    expect(result.current.isOutputContextOpen).toBe(false);
   });
 });
