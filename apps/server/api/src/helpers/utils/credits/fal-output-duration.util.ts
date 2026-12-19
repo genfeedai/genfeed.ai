@@ -11,3 +11,26 @@ export function isWithinFundedFalDuration(
 ): boolean {
   return measuredSeconds <= fundedSeconds + FAL_DURATION_ROUNDING_SECONDS;
 }
+
+/**
+ * Names the size fal reported that the stored file contradicts. Fal may report
+ * the requested or video-stream duration while the file also counts its audio
+ * track, so only the duration gets the rounding allowance.
+ */
+export function findFalMeasurementConflict(
+  reported: Record<string, unknown>,
+  measured: Record<string, unknown>,
+): 'width' | 'height' | 'duration' | undefined {
+  return (['width', 'height', 'duration'] as const).find((key) => {
+    const reportedValue = reported[key];
+    const measuredValue = measured[key];
+    if (reportedValue === undefined || reportedValue === measuredValue)
+      return false;
+    return !(
+      key === 'duration' &&
+      typeof reportedValue === 'number' &&
+      typeof measuredValue === 'number' &&
+      Math.abs(measuredValue - reportedValue) <= FAL_DURATION_ROUNDING_SECONDS
+    );
+  });
+}

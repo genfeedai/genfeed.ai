@@ -139,6 +139,74 @@ describe('WorkflowNodeContinuationService', () => {
     );
   });
 
+  describe('when fal reports the size of its own output', () => {
+    const externalId = 'https://fal.example/output.mp4';
+    const measurement = {
+      width: 1280,
+      height: 720,
+      duration: 5.08,
+      framesPerSecond: 24,
+      assetHash: 'a'.repeat(64),
+      sizeBytes: 1000,
+      assetKey: 'org-1/ingredient-1/video.mp4',
+    };
+
+    async function recordAgainst(reported: Record<string, number>) {
+      const row = {
+        ...baseContinuation,
+        provider: 'fal',
+        externalId,
+        providerResult: {
+          acceptedFalOutput: { externalId, completionQuantities: reported },
+        } as Record<string, unknown>,
+      };
+      workflowNodeContinuation.findFirst.mockResolvedValue(row);
+      workflowNodeContinuation.updateMany.mockImplementation(
+        async ({ data }: { data: Partial<typeof row> }) => {
+          Object.assign(row, data);
+          return { count: 1 };
+        },
+      );
+      const outcome = await service
+        .recordFalOutputMeasurement({
+          continuationId: 'continuation-1',
+          organizationId: 'org-1',
+          ingredientId: 'ingredient-1',
+          externalId,
+          measurement,
+        })
+        .then(
+          () => 'recorded',
+          (error: Error) => error.message,
+        );
+      return { outcome, saved: row.providerResult.measuredFalOutput };
+    }
+
+    it.each([5, 5.041667, 5.08, 5.15])(
+      'records a file measuring 5.08 s when fal reports %s s',
+      async (duration) => {
+        expect(
+          await recordAgainst({ width: 1280, height: 720, duration }),
+        ).toEqual({
+          outcome: 'recorded',
+          saved: { externalId, measurement },
+        });
+      },
+    );
+
+    it.each([
+      ['duration', { width: 1280, height: 720, duration: 4.9 }],
+      ['duration', { width: 1280, height: 720, duration: 5.3 }],
+      ['width', { width: 1281, height: 720, duration: 5 }],
+      ['height', { width: 1280, height: 721, duration: 5 }],
+    ])('refuses a different %s: %o', async (key, reported) => {
+      expect(await recordAgainst(reported)).toEqual({
+        outcome: `Fal measured ${key} disagrees with the provider`,
+        saved: undefined,
+      });
+    });
+  });
+
   it.each([
     'missing-continuation',
     'different-accepted-url',

@@ -1,5 +1,8 @@
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
-import { isWithinFundedFalDuration } from '@api/helpers/utils/credits/fal-output-duration.util';
+import {
+  findFalMeasurementConflict,
+  isWithinFundedFalDuration,
+} from '@api/helpers/utils/credits/fal-output-duration.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { ModelBillableCompletionInput } from '@genfeedai/contracts/interfaces';
 import type { WorkflowGenerationNodeAllocation } from '@genfeedai/contracts/interfaces/billing';
@@ -63,13 +66,8 @@ export async function readWorkflowFalCompletionEvidence(
       !SHA256_HEX_PATTERN.test(quantities.assetHash)
     )
       unresolved();
-    for (const key of ['width', 'height', 'duration'] as const) {
-      if (
-        providerQuantities[key] !== undefined &&
-        providerQuantities[key] !== quantities[key]
-      )
-        unresolved();
-    }
+    if (findFalMeasurementConflict(providerQuantities, quantities))
+      unresolved();
   }
   const artifact = await tx.ingredient.findFirst({
     select: {
