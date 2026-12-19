@@ -1,5 +1,6 @@
 import {
   AdsPlatform,
+  type AdsReviewedValues,
   type ICredential,
   type UnifiedAdAccount,
   type UnifiedEntityResults,
@@ -267,6 +268,41 @@ export function reviewEntityDraft(
     else changes.endTime = endTime;
   }
   return { changes, errors };
+}
+
+/** What the form showed for each changed field, so a stale save is refused. */
+export function getReviewedValues(
+  row: AdsEntityRow,
+  changes: UpdateAdSetInput,
+): AdsReviewedValues {
+  return {
+    ...(changes.name !== undefined && { name: row.name }),
+    ...(changes.dailyBudget !== undefined && {
+      dailyBudget: row.dailyBudget ?? null,
+    }),
+    ...(changes.lifetimeBudget !== undefined && {
+      lifetimeBudget: row.lifetimeBudget ?? null,
+    }),
+    ...(changes.endTime !== undefined && { endTime: row.endDate ?? null }),
+  };
+}
+
+/** Keeps what was typed and moves every untouched field to the newer item. */
+export function rebaseEntityDraft(
+  draft: AdsEntityDraft,
+  row: AdsEntityRow,
+  newerRow: AdsEntityRow,
+  timezone: string,
+): AdsEntityDraft {
+  const initial = toEntityDraft(row, timezone);
+  const newer = toEntityDraft(newerRow, timezone);
+  const keep = (field: keyof AdsEntityDraft) =>
+    draft[field] === initial[field] ? newer[field] : draft[field];
+  return {
+    budget: keep('budget'),
+    endTime: keep('endTime'),
+    name: keep('name'),
+  };
 }
 
 /** Rows with their results, running ones first, in the order Meta listed them. */

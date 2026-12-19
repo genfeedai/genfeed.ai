@@ -191,4 +191,27 @@ describe('ads gateway write bodies', () => {
       await refuses(AdsGatewayCreateAdDto, { ...ad, ...patch });
     });
   });
+
+  it('takes the reviewed values of each level, with null for a value that was not set', async () => {
+    const adSet = {
+      ...context,
+      endTime: '2027-01-01T00:00:00Z',
+      expected: {
+        dailyBudget: null,
+        endTime: '2026-12-01T00:00:00+0000',
+        lifetimeBudget: 25,
+        name: 'Parents',
+      },
+    };
+    await expect(run(AdsGatewayUpdateAdSetDto, adSet)).resolves.toEqual(adSet);
+
+    for (const [dto, expected] of [
+      [AdsGatewayUpdateAdSetDto, { endTime: 'soon' }],
+      [AdsGatewayUpdateCampaignDto, { dailyBudget: '25' }],
+      [AdsGatewayUpdateCampaignDto, { status: 'ACTIVE' }],
+      [AdsGatewayUpdateAdDto, { name: 7 }],
+      [AdsGatewayUpdateAdDto, 'Parents'],
+    ] as const)
+      await refuses(dto, { ...context, expected, name: 'Parents' });
+  });
 });
