@@ -5,9 +5,13 @@ import {
   CardGap,
   CardVariant,
 } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { cn } from '@helpers/formatting/cn/cn.util';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
+import { buttonVariants } from '@ui/primitives/button.variants';
 import { Calendar, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
@@ -29,6 +33,7 @@ export function ContentCalendarCard({
   onFillGap,
 }: ContentCalendarCardProps): ReactElement {
   const translate = useTranslations('agent.contentCalendarCard');
+  const { href } = useOrgUrl();
   const days = action.calendarDays ?? [];
 
   return (
@@ -98,6 +103,19 @@ export function ContentCalendarCard({
           })}
         </div>
       )}
+
+      <a
+        href={href(APP_ROUTES.PUBLISHING.CALENDAR)}
+        className={cn(
+          buttonVariants({
+            size: ButtonSize.SM,
+            variant: ButtonVariant.SECONDARY,
+          }),
+          'inline-flex w-fit no-underline mt-3',
+        )}
+      >
+        {translate('openCalendar')}
+      </a>
     </Card>
   );
 }

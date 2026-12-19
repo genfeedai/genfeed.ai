@@ -633,7 +633,8 @@
     "enableStrategy": "Activar la estrategia"
   },
   "contentCalendarCard": {
-    "fillGap": "Rellenar el hueco"
+    "fillGap": "Rellenar el hueco",
+    "openCalendar": "Abrir calendario"
   },
   "pageControlChangeCard": {
     "apply": "Aplicar los cambios",
@@ -723,6 +724,7 @@
     "revealFailed": "No se pudo mostrar ese archivo."
   },
   "whatWorkedCard": {
+    "openAnalytics": "Abrir analíticas",
     "title": "Lo que funcionó · últimos {days} días",
     "titleOnPlatform": "Lo que funcionó · últimos {days} días en {platform}",
     "useAsReference": "Usar como referencia",
