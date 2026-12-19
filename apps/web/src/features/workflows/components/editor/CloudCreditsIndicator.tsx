@@ -1,66 +1,49 @@
 'use client';
 
-import { CREDIT_VALUE_DOLLARS } from '@genfeedai/pricing';
-import { NodeStatusEnum } from '@genfeedai/workflows/nodes';
-import { calculateWorkflowCost } from '@genfeedai/workflows/ui/lib';
 import {
-  selectNodes,
-  useExecutionStore,
+  selectIsDirty,
+  selectWorkflowId,
   useWorkflowStore,
 } from '@genfeedai/workflows/ui/stores';
 import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper';
-import { Badge } from '@ui/primitives/badge';
+import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { CreditCard } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
 import {
-  coerceWorkflowItems,
-  getWorkflowNodeConfig,
-  getWorkflowNodeLabel,
-  type WorkflowGraphNodeLike,
-} from '@/features/workflows/utils/workflow-graph';
+  createWorkflowApiService,
+  type WorkflowApiService,
+} from '@/features/workflows/services/workflow-api';
 
+/**
+ * What a run of the saved workflow costs. The server prices it, so the badge
+ * shows that price or nothing: never while there are unsaved changes, while a
+ * new price loads, or when a step has no known price.
+ */
 export function CloudCreditsIndicator() {
+  const isDirty = useWorkflowStore(selectIsDirty);
+
+  // Unmounting on a change cancels a price still loading, so a save asks again.
+  return isDirty ? null : <SavedWorkflowPrice />;
+}
+
+function SavedWorkflowPrice() {
   const translate = useTranslations('pages.workflows.status');
-  const nodes = useWorkflowStore(selectNodes);
-  const actualCostUsd = useExecutionStore((state) => state.actualCost);
-  const isRunning = useExecutionStore((state) => state.isRunning);
-  const safeNodes = coerceWorkflowItems<WorkflowGraphNodeLike>(nodes);
-  const costNodes = useMemo(
-    () =>
-      safeNodes.map((node) => ({
-        data: {
-          ...getWorkflowNodeConfig(node),
-          label: getWorkflowNodeLabel(node),
-          status: NodeStatusEnum.IDLE,
-        },
-        id: node.id,
-        position: {
-          x: typeof node.position?.x === 'number' ? node.position.x : 0,
-          y: typeof node.position?.y === 'number' ? node.position.y : 0,
-        },
-        type: node.type ?? 'unknown',
-      })),
-    [safeNodes],
-  );
+  const workflowId = useWorkflowStore(selectWorkflowId);
+  const { data, isError, isFetching } = useAuthedQuery({
+    enabled: Boolean(workflowId),
+    queryFn: (service: WorkflowApiService, signal) =>
+      service.getCreditsEstimate(workflowId ?? '', signal),
+    queryKey: ['workflow-credits-estimate', workflowId],
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    service: createWorkflowApiService,
+    staleTime: 0,
+  });
 
-  const breakdown = useMemo(
-    () =>
-      calculateWorkflowCost(
-        costNodes as Parameters<typeof calculateWorkflowCost>[0],
-      ),
-    [costNodes],
-  );
-  const hasBreakdown = breakdown.items.length > 0;
-
-  if (!hasBreakdown) {
+  if (!workflowId || isFetching || isError || !data?.totalCredits) {
     return null;
   }
-
-  const displayCostUsd =
-    isRunning && actualCostUsd > 0 ? actualCostUsd : breakdown.total;
-  const displayCredits = Math.ceil(displayCostUsd / CREDIT_VALUE_DOLLARS);
 
   return (
     <SimpleTooltip label={translate('estimatedCost')}>
@@ -68,12 +51,9 @@ export function CloudCreditsIndicator() {
         <CreditCard className="size-3.5" />
         <span className="font-mono text-xs">
           {translate('creditEstimate', {
-            credits: formatNumberWithCommas(displayCredits),
+            credits: formatNumberWithCommas(data.totalCredits),
           })}
         </span>
-        {isRunning && actualCostUsd > 0 ? (
-          <Badge status="running">{translate('running')}</Badge>
-        ) : null}
       </div>
     </SimpleTooltip>
   );
