@@ -3,8 +3,8 @@ import type {
   ActivityEntityModel,
   ActivityKey,
   ActivitySource,
-  ChargeOutputState,
 } from '@genfeedai/contracts';
+import type { ChargeOutputState } from '@genfeedai/contracts/enums';
 import type {
   IActivityPostGroup,
   IActivityPostPreview,
