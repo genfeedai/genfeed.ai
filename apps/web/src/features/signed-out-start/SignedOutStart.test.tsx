@@ -204,6 +204,17 @@ describe('SignedOutStart', () => {
     expect(screen.getByText('Make a reel')).toBeVisible();
   });
 
+  it('keeps an unsent draft while looking around', () => {
+    const { rerender } = render(<SignedOutStart />);
+    fireEvent.change(getComposer(), { target: { value: 'Half a thought' } });
+    navigationMock.search = 'section=library';
+    rerender(<SignedOutStart />);
+    navigationMock.search = '';
+    rerender(<SignedOutStart />);
+
+    expect(getComposer()).toHaveValue('Half a thought');
+  });
+
   it('closes the phone menu once a page is picked', () => {
     render(<SignedOutStart />);
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));

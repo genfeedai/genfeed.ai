@@ -22,6 +22,7 @@ import SignedOutTopbar from './SignedOutTopbar';
  */
 export default function SignedOutShell({ section }: SignedOutShellProps) {
   const [messages, setMessages] = useState<readonly string[]>([]);
+  const [draft, setDraft] = useState('');
   const [continuation, setContinuation] = useState<string>(APP_ROUTES.ROOT);
   const { isDesktop, isMacDesktop } = useDesktopWindowChrome();
   const signInHref = getAuthFlowHref(APP_ROUTES.LOGIN, continuation);
@@ -59,7 +60,9 @@ export default function SignedOutShell({ section }: SignedOutShellProps) {
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         {section === 'new' ? (
           <SignedOutThread
+            draft={draft}
             isDesktop={isDesktop}
+            onDraftChange={setDraft}
             messages={messages}
             onSend={sendMessage}
             signInHref={signInHref}

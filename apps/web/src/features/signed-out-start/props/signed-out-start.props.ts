@@ -27,7 +27,9 @@ export interface SignedOutSidebarProps extends SignedOutNavigationProps {
 }
 
 export interface SignedOutThreadProps extends SignedOutAccessProps {
+  draft: string;
   messages: readonly string[];
+  onDraftChange: (draft: string) => void;
   onSend: (message: string) => void;
 }
 
