@@ -1422,14 +1422,19 @@ describe('PersonasService', () => {
 
       it('rejects a handle that collides with a library element in the same brand', async () => {
         prisma.persona.findMany.mockResolvedValue([]);
-        prisma.libraryElement.findMany.mockResolvedValue([
-          {
-            availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
-            availableBrandIds: [],
-            brandId: 'brand-b',
-            label: 'Paris loft',
-          },
-        ]);
+        const element = {
+          availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
+          availableBrandIds: [],
+          brandId: 'brand-b',
+          label: 'Paris loft',
+        };
+        prisma.libraryElement.findMany.mockImplementation(
+          async ({ select }: { select: Record<string, boolean> }) => [
+            Object.fromEntries(
+              Object.entries(element).filter(([column]) => select[column]),
+            ),
+          ],
+        );
         prisma.brand.findMany.mockResolvedValue([
           { id: 'brand-b', label: 'Podcast' },
         ]);
