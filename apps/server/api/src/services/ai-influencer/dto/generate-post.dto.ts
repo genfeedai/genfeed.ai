@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
@@ -76,6 +77,7 @@ export class ListPostsQueryDto {
   })
   readonly platform?: string;
 
+  @Type(() => Number)
   @IsNumber()
   @IsOptional()
   @Min(1)
@@ -87,6 +89,7 @@ export class ListPostsQueryDto {
   })
   readonly limit?: number;
 
+  @Type(() => Number)
   @IsNumber()
   @IsOptional()
   @Min(1)

@@ -1,6 +1,7 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsNumber, IsOptional } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsEnum, IsNumber, IsOptional, Max, Min } from 'class-validator';
 
 export enum Platform {
   TIKTOK = 'tiktok',
@@ -25,10 +26,14 @@ export class GenerateTrendIdeasDto {
 
   @ApiProperty({
     description: 'Maximum number of trend ideas to generate',
+    maximum: 100,
     minimum: 1,
     required: false,
   })
+  @Type(() => Number)
   @IsNumber()
+  @Min(1)
+  @Max(100)
   @IsOptional()
   limit?: number;
 

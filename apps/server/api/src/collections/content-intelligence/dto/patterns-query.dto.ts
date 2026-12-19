@@ -5,6 +5,7 @@ import {
   TemplateCategory,
 } from '@genfeedai/contracts';
 import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsArray,
   IsEnum,
@@ -65,6 +66,7 @@ export class PatternsQueryDto {
   tags?: string[];
 
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   @Min(0)
   @Max(1)
@@ -77,6 +79,7 @@ export class PatternsQueryDto {
   minRelevanceWeight?: number;
 
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   @Min(0)
   @ApiProperty({
@@ -87,6 +90,7 @@ export class PatternsQueryDto {
   minEngagementRate?: number;
 
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   @Min(1)
   @Max(100)
@@ -100,6 +104,7 @@ export class PatternsQueryDto {
   limit?: number;
 
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   @Min(1)
   @ApiProperty({
@@ -159,6 +164,7 @@ export class CreatorsQueryDto {
   tags?: string[];
 
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   @Min(1)
   @Max(100)
@@ -172,6 +178,7 @@ export class CreatorsQueryDto {
   limit?: number;
 
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
   @Min(1)
   @ApiProperty({
