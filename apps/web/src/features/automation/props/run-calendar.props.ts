@@ -18,7 +18,7 @@ export type RunCalendarState =
   | 'upcoming';
 
 /** What a click on a calendar item opens. */
-export type RunCalendarTarget =
+type RunCalendarTarget =
   | { kind: 'day'; date: string }
   | { kind: 'run'; runId: string }
   | { kind: 'schedule'; schedule: ScheduledItem }
@@ -30,7 +30,7 @@ export interface RunCalendarItem extends CalendarItem {
   target: RunCalendarTarget;
 }
 
-export interface RunCalendarLabels {
+interface RunCalendarLabels {
   /** "12 completed", for a crowded day in month view. */
   aggregate: (state: RunCalendarState, count: number) => string;
   /** "Every 6 hours". */
