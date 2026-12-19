@@ -137,15 +137,25 @@ test.describe('Agent dock', () => {
     await openLibrary(page);
     await page.getByTestId('topbar-agent-dock-toggle').click();
 
-    const dock = page.getByRole('region', { name: 'Agent' });
+    // The agent page names its own conversation pane "Agent" too, so the dock
+    // is told apart by its test id.
+    const dock = page.getByTestId('agent-dock');
+    await expect(dock).toBeVisible();
     await page.getByTestId('workspace-panel-full-page').click();
 
     await expect(page).toHaveURL(/\/agent(\/|$)/);
+    // Wait for the page itself: before it renders, no dock proves nothing.
+    await expect(page.getByTestId('agent-output-agent-pane')).toBeVisible();
     await expect(dock).toHaveCount(0);
     await expect(page.getByTestId('topbar-agent-dock-toggle')).toHaveCount(0);
 
+    // Back on a product page the dock is ready but closed.
     await openLibrary(page);
-    await expect(dock).toHaveCount(0);
+    await expect(page.getByTestId('topbar-agent-dock-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await expect(page.getByRole('region', { name: 'Agent' })).toHaveCount(0);
   });
 
   test('stays a side panel at a narrow desktop width', async ({
