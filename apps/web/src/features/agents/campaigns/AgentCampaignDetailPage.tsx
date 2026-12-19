@@ -16,10 +16,10 @@ import { AgentCampaignsService } from '@services/automation/agent-campaigns.serv
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
-import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
+import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import { Button } from '@ui/primitives/button';
 import { ArrowLeft, Check, LayoutDashboard, Pause, Play } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -244,17 +244,10 @@ export default function AgentCampaignDetailPage() {
       refresh={
         <ButtonRefresh onClick={loadCampaign} isRefreshing={isRefetching} />
       }
-      right={
-        <SubbarControls
-          primaryAction={
-            <CollectionItemActions overflow={overflow} primary={primary} />
-          }
-        />
-      }
+      overflow={<SubbarOverflowMenu actions={overflow} />}
+      right={primary ? <SubbarControls primaryAction={primary} /> : undefined}
     >
       <div className="space-y-6">
-        <AgentCampaignDetailHeader campaign={campaign} status={status} />
-
         <RecordFactLine
           facts={buildAgentCampaignFacts(
             campaign,
@@ -270,6 +263,8 @@ export default function AgentCampaignDetailPage() {
           resumeLabel={translate('detail.needsYou.resume')}
           title={translate('detail.needsYou.title')}
         />
+
+        <AgentCampaignDetailHeader campaign={campaign} status={status} />
 
         {campaign.contentQuota && (
           <AgentCampaignContentQuota contentQuota={campaign.contentQuota} />

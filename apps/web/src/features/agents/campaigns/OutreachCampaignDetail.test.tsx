@@ -249,6 +249,50 @@ describe('OutreachCampaignDetail', () => {
     expect(factLine).toHaveTextContent('Active');
   });
 
+  it('keeps Complete in the header menu, before the main button', async () => {
+    const user = userEvent.setup();
+    const handleCompleteCampaign = vi.fn();
+    mockDetail({
+      campaignType: CampaignType.MANUAL,
+      label: 'Running sequence',
+      platform: CampaignPlatform.TWITTER,
+      status: CampaignStatus.ACTIVE,
+    });
+    mockUseOutreachCampaignDetail.mockReturnValue({
+      ...mockUseOutreachCampaignDetail(),
+      handleCompleteCampaign,
+    });
+
+    render(<OutreachCampaignDetail />);
+
+    const menu = screen.getByRole('button', { name: 'More actions' });
+    expect(
+      menu.compareDocumentPosition(
+        screen.getByRole('button', { name: 'Pause' }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await user.click(menu);
+    await user.click(screen.getByRole('menuitem', { name: 'Complete' }));
+    expect(handleCompleteCampaign).toHaveBeenCalledOnce();
+  });
+
+  it('states the status once, first among the facts', () => {
+    mockDetail({
+      campaignType: CampaignType.MANUAL,
+      label: 'X replies',
+      platform: CampaignPlatform.TWITTER,
+      status: CampaignStatus.ACTIVE,
+    });
+
+    render(<OutreachCampaignDetail />);
+
+    expect(screen.getAllByText(/^active$/i)).toHaveLength(1);
+    expect(screen.getByTestId('record-fact-line')).toHaveTextContent(
+      /^StatusActive·Platform/,
+    );
+  });
+
   it('disables Resume everywhere while a start call is already in flight', () => {
     mockDetail({
       campaignType: CampaignType.MANUAL,
