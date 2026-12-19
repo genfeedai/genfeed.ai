@@ -69,9 +69,8 @@ export default function SignedOutThread({
           {SUGGESTION_KEYS.map((key) => (
             <Button
               key={key}
-              className="h-auto justify-start whitespace-normal text-left"
+              className="h-auto min-h-9 justify-start whitespace-normal text-left"
               onClick={() => fillDraft(t(key))}
-              size={ButtonSize.SM}
               variant={ButtonVariant.SECONDARY}
               withWrapper={false}
             >
