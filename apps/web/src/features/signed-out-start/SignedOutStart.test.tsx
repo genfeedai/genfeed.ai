@@ -10,12 +10,23 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
+const navigationMock = vi.hoisted(() => ({ search: '' }));
+
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useSearchParams: () => new URLSearchParams(navigationMock.search),
+}));
+
 const desktopClientMock = vi.hoisted(() => ({ current: false }));
 
 vi.mock('@genfeedai/config/deployment', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@genfeedai/config/deployment')>()),
   isDesktopClient: () => desktopClientMock.current,
 }));
+
+// CSS hides one of the two on each screen width; jsdom applies no CSS.
+const getSidebar = () => within(screen.getByRole('complementary'));
+const getPhoneBar = () => within(screen.getByRole('banner'));
 
 const getComposer = () => screen.getByRole('textbox', { name: 'Message' });
 
@@ -30,6 +41,7 @@ describe('SignedOutStart', () => {
   beforeEach(() => {
     localStorage.clear();
     desktopClientMock.current = false;
+    navigationMock.search = '';
     fetchSpy.mockReset();
     vi.stubGlobal('fetch', fetchSpy);
     // jsdom has no layout, so it does not implement scrolling.
@@ -44,13 +56,18 @@ describe('SignedOutStart', () => {
   it('offers sign-in, an account and the Mac app before anything is typed', () => {
     render(<SignedOutStart />);
 
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
-      'href',
-      '/login',
-    );
+    for (const area of [getSidebar(), getPhoneBar()]) {
+      expect(area.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+        'href',
+        '/login',
+      );
+      expect(
+        area.getByRole('link', { name: 'Create account' }),
+      ).toHaveAttribute('href', '/sign-up');
+    }
     expect(
-      screen.getByRole('link', { name: 'Create account' }),
-    ).toHaveAttribute('href', '/sign-up');
+      getSidebar().getByRole('link', { name: 'Get the Mac app' }),
+    ).toHaveAttribute('href', DESKTOP_DOWNLOAD_URL);
     expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute(
       'href',
       DESKTOP_DOWNLOAD_URL,
@@ -68,12 +85,14 @@ describe('SignedOutStart', () => {
     expect(getComposer()).toHaveValue('');
     expect(readSignedOutMessage()).toBe('Make a secret reel');
 
-    for (const name of [
-      'Sign in and buy credits',
-      'Sign in',
-      'Create account',
-    ]) {
-      const href = screen.getByRole('link', { name }).getAttribute('href');
+    const links = [
+      screen.getByRole('link', { name: 'Sign in and buy credits' }),
+      ...screen.getAllByRole('link', { name: 'Sign in' }),
+      ...screen.getAllByRole('link', { name: 'Create account' }),
+    ];
+    expect(links).toHaveLength(5);
+    for (const link of links) {
+      const href = link.getAttribute('href');
       expect(decodeURIComponent(href ?? '')).toContain('/agent/new?kept=');
       expect(href).not.toContain('secret');
     }
@@ -87,15 +106,20 @@ describe('SignedOutStart', () => {
       for (const name of ['Download', 'Get the Mac app', 'Create account']) {
         expect(screen.queryByRole('link', { name })).toBeNull();
       }
-      expect(screen.getByRole('link', { name: 'Sign in' })).toBeVisible();
+      for (const area of [getSidebar(), getPhoneBar()]) {
+        expect(area.getByRole('link', { name: 'Sign in' })).toBeVisible();
+      }
     };
     expectOnlySignIn();
 
     send('Make a reel');
 
     expectOnlySignIn();
-    for (const name of ['Sign in and buy credits', 'Sign in']) {
-      const href = screen.getByRole('link', { name }).getAttribute('href');
+    for (const link of [
+      screen.getByRole('link', { name: 'Sign in and buy credits' }),
+      ...screen.getAllByRole('link', { name: 'Sign in' }),
+    ]) {
+      const href = link.getAttribute('href');
       expect(href).toMatch(/^\/login\?/);
       expect(decodeURIComponent(href ?? '')).toContain('/agent/new?kept=');
     }
@@ -131,30 +155,63 @@ describe('SignedOutStart', () => {
     expect(readSignedOutMessage()).toBeNull();
   });
 
-  it.each(['Library', 'Calendar', 'Analytics'])(
-    'labels what %s shows as a sample',
-    (name) => {
-      render(<SignedOutStart />);
-      fireEvent.click(screen.getByRole('button', { name }));
+  it.each([
+    ['Library', 'library'],
+    ['Calendar', 'calendar'],
+    ['Analytics', 'analytics'],
+  ])('labels what %s shows as a sample', (name, section) => {
+    const { rerender } = render(<SignedOutStart />);
+    const href = getSidebar().getByRole('link', { name }).getAttribute('href');
+    expect(href).toBe(`/login/start?section=${section}`);
 
-      const main = within(screen.getByRole('main'));
-      expect(main.getByRole('heading', { level: 1, name })).toBeVisible();
-      expect(
-        main.getByText('Sample content. Sign in to see yours.'),
-      ).toBeVisible();
-      expect(screen.getByRole('button', { name })).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
-    },
-  );
+    navigationMock.search = href?.split('?')[1] ?? '';
+    rerender(<SignedOutStart />);
+
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('heading', { level: 1, name })).toBeVisible();
+    expect(
+      main.getByText('Sample content. Sign in to see yours.'),
+    ).toBeVisible();
+    expect(getSidebar().getByRole('link', { name })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(
+      getSidebar().getByRole('link', { name: 'New thread' }),
+    ).not.toHaveAttribute('aria-current');
+  });
+
+  it('opens a new thread for a section it does not have', () => {
+    navigationMock.search = 'section=billing';
+    render(<SignedOutStart />);
+
+    expect(getComposer()).toBeVisible();
+    expect(
+      getSidebar().getByRole('link', { name: 'New thread' }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
 
   it('returns to the sent message after looking around', () => {
-    render(<SignedOutStart />);
+    const { rerender } = render(<SignedOutStart />);
     send('Make a reel');
-    fireEvent.click(screen.getByRole('button', { name: 'Library' }));
-    fireEvent.click(screen.getByRole('button', { name: 'New thread' }));
+    navigationMock.search = 'section=library';
+    rerender(<SignedOutStart />);
+    expect(screen.queryByText('Make a reel')).toBeNull();
+
+    navigationMock.search = '';
+    rerender(<SignedOutStart />);
 
     expect(screen.getByText('Make a reel')).toBeVisible();
+  });
+
+  it('closes the phone menu once a page is picked', () => {
+    render(<SignedOutStart />);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+
+    const menu = screen.getByRole('dialog', { name: 'Menu' });
+    expect(within(menu).getByText('Your threads show up here.')).toBeVisible();
+    fireEvent.click(within(menu).getByRole('link', { name: 'Library' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
