@@ -35,6 +35,8 @@ export type AgentChatContainerThreadViewProps = {
   isBusy: boolean;
   isCreatingFollowUpTasks: boolean;
   isGenerating: boolean;
+  /** Archived: the whole conversation is put aside. */
+  isDimmed: boolean;
   isReadOnly: boolean;
   isStreamingActive: boolean;
   isSubmittingInputRequest: boolean;
@@ -92,6 +94,7 @@ export function AgentChatContainerThreadView({
   isBusy,
   isCreatingFollowUpTasks,
   isGenerating,
+  isDimmed,
   isReadOnly,
   isStreamingActive,
   isSubmittingInputRequest,
@@ -160,7 +163,7 @@ export function AgentChatContainerThreadView({
         // message/code/card min-content blows the column and paints a
         // horizontal scrollbar on the page (hiding overflow is not a fix).
         'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
-        isReadOnly && 'opacity-60',
+        isDimmed && 'opacity-60',
       )}
     >
       {/* Scroll owns the full pane width so the scrollbar is flush to the

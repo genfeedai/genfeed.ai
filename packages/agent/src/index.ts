@@ -19,6 +19,7 @@ export {
 export { AgentIconStrip } from '@genfeedai/agent/components/AgentIconStrip';
 export { AgentInlineVariationStrip } from '@genfeedai/agent/components/AgentInlineVariationStrip';
 export { AgentInputRequestOverlay } from '@genfeedai/agent/components/AgentInputRequestOverlay';
+export { AgentMessageAuthorProvider } from '@genfeedai/agent/components/AgentMessageAuthorContext';
 export { AgentOutputsPanel } from '@genfeedai/agent/components/AgentOutputsPanel';
 export { AgentPanel } from '@genfeedai/agent/components/AgentPanel';
 export { AgentRunsList } from '@genfeedai/agent/components/AgentRunsList';
@@ -147,6 +148,10 @@ export {
   AgentWorkEventStatus,
   AgentWorkEventType,
 } from '@genfeedai/agent/models/agent-chat.model';
+export type {
+  AgentMessageAuthor,
+  AgentMessageAuthors,
+} from '@genfeedai/agent/models/agent-message-authors.model';
 export type {
   AgentStrategy,
   AgentStrategyRun,

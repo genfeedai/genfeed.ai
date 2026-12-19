@@ -161,6 +161,7 @@ export function ThreadListRow({
   actionsLabel,
   'data-testid': dataTestId,
   href,
+  isCurrent = false,
   leading,
   onSelect,
   selection,
@@ -181,11 +182,12 @@ export function ThreadListRow({
     <li
       className={cn(
         'group relative rounded-lg transition-colors focus-within:bg-hover hover:bg-hover',
-        isChecked && 'bg-hover',
+        (isChecked || isCurrent) && 'bg-hover',
       )}
       data-testid={dataTestId}
     >
       <Link
+        aria-current={isCurrent ? 'page' : undefined}
         className={cn(
           'flex items-start gap-2 rounded-lg px-2 py-1.5 outline-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           hasActions && 'pr-10',

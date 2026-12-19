@@ -47,6 +47,8 @@ interface AgentFullPageProps {
   /** Start screen under the centred prompt of an empty conversation. */
   renderStartScreen?: AgentChatContainerProps['renderStartScreen'];
   userRole?: MemberRole;
+  /** Why the viewer can read this thread but not write in it; it replaces the prompt bar. */
+  viewOnlyNotice?: string | null;
 }
 
 export function AgentFullPage({
@@ -64,6 +66,7 @@ export function AgentFullPage({
   emptyStateTitle = 'Start a chat',
   renderStartScreen,
   userRole,
+  viewOnlyNotice = null,
 }: AgentFullPageProps): ReactElement {
   const translate = useTranslations('agent.fullPage');
   const {
@@ -89,6 +92,7 @@ export function AgentFullPage({
     threadId,
     userRole,
   });
+  const isArchived = activeThreadStatus === AgentThreadStatus.ARCHIVED;
 
   const contextSidebar = useContextSidebar();
   // Coverage is requested for the thread's own brand, never the workspace's
@@ -130,17 +134,17 @@ export function AgentFullPage({
               <AgentThreadNotFound newChatHref={newChatHref} />
             ) : (
               <AgentChatContainer
-                archivedNotice={
-                  activeThreadStatus === AgentThreadStatus.ARCHIVED
+                readOnlyNotice={
+                  isArchived
                     ? 'This thread is archived. Unarchive it to continue the conversation.'
-                    : null
+                    : viewOnlyNotice
                 }
                 apiService={apiService}
                 knowledgeSelection={knowledgeSelection}
                 knowledgeSection={knowledgeSection}
                 isLoadingThread={isLoadingThread}
                 isStreaming
-                isReadOnly={activeThreadStatus === AgentThreadStatus.ARCHIVED}
+                isReadOnly={isArchived || Boolean(viewOnlyNotice)}
                 emptyStateTitle={emptyStateTitle}
                 renderStartScreen={renderStartScreen}
                 emptyStateDescription="Plan content, review drafts, or decide what to do next."
@@ -151,7 +155,11 @@ export function AgentFullPage({
                 onOAuthConnect={onOAuthConnect}
                 onBrandCreate={onBrandCreate}
                 onOpenInStudio={onOpenInStudio}
-                onUnarchive={handleUnarchiveActiveThread}
+                onUnarchive={
+                  isArchived && !viewOnlyNotice
+                    ? handleUnarchiveActiveThread
+                    : undefined
+                }
                 isWideLayout
                 promptBarLayoutMode="surface-fixed"
                 workspacePlanningTaskId={workspacePlanningTaskId}

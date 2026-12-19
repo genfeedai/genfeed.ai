@@ -38,6 +38,8 @@ export interface ThreadListRowProps {
   /** Everything the ⋯ menu offers; the menu is left out when empty. */
   actions?: CollectionOverflowAction[];
   href: string;
+  /** The thread open on the page now. */
+  isCurrent?: boolean;
   /** Shown after the status icon, for a thumbnail or an avatar. */
   leading?: ReactNode;
   /**

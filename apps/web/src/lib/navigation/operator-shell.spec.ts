@@ -46,17 +46,12 @@ describe('operator-shell helpers', () => {
   });
 
   it.each([
-    ['/agent', { layout: 'master', threadId: undefined }],
-    ['/agent/threads', { layout: 'master', threadId: undefined }],
-    ['/agent/thread-1', { layout: 'master', threadId: 'thread-1' }],
-    ['/agent/new', { layout: 'single', threadId: undefined }],
-    ['/agent/thread-1?view=full', { layout: 'single', threadId: 'thread-1' }],
-    ['/agent/threads?view=full', { layout: 'master', threadId: undefined }],
-  ])('resolves %s to the conversation layout it hosts', (url, expected) => {
-    const [path = '', search = ''] = url.split('?');
-    expect(
-      resolveAgentConversationRoute(path, new URLSearchParams(search)),
-    ).toEqual(expected);
+    ['/agent', { kind: 'assistant', threadId: undefined }],
+    ['/agent/threads', { kind: 'assistant', threadId: undefined }],
+    ['/agent/thread-1', { kind: 'thread', threadId: 'thread-1' }],
+    ['/agent/new', { kind: 'thread', threadId: undefined }],
+  ])('resolves %s to the conversation it hosts', (path, expected) => {
+    expect(resolveAgentConversationRoute(path)).toEqual(expected);
   });
 
   it('resolves a scoped thread path the same as a normalized one', () => {
@@ -64,23 +59,14 @@ describe('operator-shell helpers', () => {
       resolveAgentConversationRoute(
         normalizeProtectedPathname('/acme/~/agent/thread-1'),
       ),
-    ).toEqual({ layout: 'master', threadId: 'thread-1' });
+    ).toEqual({ kind: 'thread', threadId: 'thread-1' });
   });
 
   it('keeps malformed thread ids off the conversation surface', () => {
     // `/agent/undefined` from a stale link: the page redirects, the layout
     // must not fetch `/threads/undefined/*` in the meantime.
     expect(resolveAgentConversationRoute('/agent/undefined')).toEqual({
-      layout: 'master',
-      threadId: undefined,
-    });
-    expect(
-      resolveAgentConversationRoute(
-        '/agent/undefined',
-        new URLSearchParams('view=full'),
-      ),
-    ).toEqual({
-      layout: 'single',
+      kind: 'thread',
       threadId: undefined,
     });
   });
@@ -94,11 +80,8 @@ describe('operator-shell helpers', () => {
     expect(resolveAgentConversationRoute('/agents')).toBeNull();
   });
 
-  it('builds the thread href beside the master or full size', () => {
+  it('builds the thread href', () => {
     expect(buildAgentThreadHref('thread-1')).toBe('/agent/thread-1');
-    expect(buildAgentThreadHref('thread-1', { isFull: true })).toBe(
-      '/agent/thread-1?view=full',
-    );
   });
 
   it('never rewrites global admin / product roots as org/brand modules', () => {

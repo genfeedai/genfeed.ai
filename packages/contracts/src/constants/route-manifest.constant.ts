@@ -887,7 +887,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     switcherItems: ['agent'],
     pages: [
       { path: '/agent', title: 'New Conversation', isAgentOutput: true },
-      { path: '/agent/new', title: 'New Conversation' },
+      { path: '/agent/new', title: 'New Conversation', isAgentOutput: true },
       { path: '/agent/threads', isAgentOutput: true },
       { path: '/agent/:id', title: 'Conversation', isAgentOutput: true },
     ],

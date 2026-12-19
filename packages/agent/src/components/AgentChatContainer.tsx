@@ -36,7 +36,7 @@ export function AgentChatContainer({
   knowledgeSelection,
   knowledgeSection,
   apiService,
-  archivedNotice,
+  readOnlyNotice,
   isLoadingThread = false,
   isReadOnly = false,
   placeholder,
@@ -270,11 +270,10 @@ export function AgentChatContainer({
     : activeReviewActionId && reviewDockElement
       ? translateReviewDock('commentPlaceholder')
       : placeholder;
-  // Archived threads replace the prompt bar with restore chrome — always dock it
-  // so empty archived threads still get Unarchive instead of a dead input.
-  const isArchivedThread = Boolean(isReadOnly && archivedNotice);
-  const shouldShowDockedComposer = isComposerDocked || isArchivedThread;
-  const shouldShowArchivedComposer = isArchivedThread && Boolean(onUnarchive);
+  // An archived or view-only thread replaces the prompt bar with its notice.
+  // Always dock it, so an empty one says why instead of showing a dead input.
+  const hasReadOnlyNotice = Boolean(isReadOnly && readOnlyNotice);
+  const shouldShowDockedComposer = isComposerDocked || hasReadOnlyNotice;
   // Surface placement without a portal means the prompt bar is the column
   // footer. It does not cover the transcript, so the transcript does not
   // reserve overlay height.
@@ -299,13 +298,10 @@ export function AgentChatContainer({
   };
   const placeComposerInColumn = isColumnComposer && !container.isEmpty;
   const dockedComposer = shouldShowDockedComposer ? (
-    shouldShowArchivedComposer && onUnarchive ? (
+    hasReadOnlyNotice ? (
       <AgentArchivedComposerBar
         layoutMode={promptBarLayoutMode}
-        message={
-          archivedNotice ??
-          'This thread is archived. Unarchive it to continue the conversation.'
-        }
+        message={readOnlyNotice ?? undefined}
         onUnarchive={onUnarchive}
       />
     ) : (
@@ -426,9 +422,9 @@ export function AgentChatContainer({
               isBusy={container.isBusy}
               // The dock and overlays host the composer in a shell slot;
               // full-page empty keeps it inline and centered under the hero.
-              // Archived threads use the docked restore bar instead of a dead
+              // A read-only thread shows its docked notice instead of a dead
               // input.
-              isComposerVisible={!isArchivedThread && !isShellHostedComposer}
+              isComposerVisible={!hasReadOnlyNotice && !isShellHostedComposer}
               isReadOnly={isReadOnly}
               isRunActive={container.isRunActive}
               isWideLayout={isWideLayout}
@@ -462,6 +458,8 @@ export function AgentChatContainer({
               isBusy={container.isBusy}
               isCreatingFollowUpTasks={container.isCreatingFollowUpTasks}
               isGenerating={container.isGenerating}
+              // Only a thread put aside is dimmed; a viewer reads this one.
+              isDimmed={Boolean(isReadOnly && onUnarchive)}
               isReadOnly={isReadOnly}
               isStreamingActive={container.isStreamingActive}
               isSubmittingInputRequest={container.isSubmittingInputRequest}
@@ -480,7 +478,7 @@ export function AgentChatContainer({
               onSubmitInputRequest={container.handleSubmitInputRequest}
               onUiAction={container.handleUiAction}
               padBottomForComposer={
-                shouldShowDockedComposer && !shouldShowArchivedComposer
+                shouldShowDockedComposer && !hasReadOnlyNotice
               }
               composerTranscriptPaddingPx={composerTranscriptPaddingPx}
               pendingInputRequest={container.pendingInputRequest}
