@@ -16,6 +16,7 @@ type VideoActionHandlers = {
   handleExtend: (ingredient: IVideo) => void;
   handleClone: (ingredient: IVideo) => void;
   handleDelete: (ingredient: IVideo) => void;
+  handleRestore: (ingredient: IVideo) => void;
   handleConvertToGif: (ingredient: IVideo) => void;
   handlePortrait: (ingredient: IVideo) => void;
   handleSquare: (ingredient: IVideo) => void;
