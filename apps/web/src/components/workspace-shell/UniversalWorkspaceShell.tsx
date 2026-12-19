@@ -113,8 +113,8 @@ import {
 import { resolveWorkspaceSurfaceLaunch } from '@/lib/workspace-shell/workspace-surface-launcher';
 import AgentDock from './AgentDock';
 import AgentDockHistory from './AgentDockHistory';
-import AgentThreadsPanel from './AgentThreadsPanel';
 import { useAgentThreadDirectory } from './agent-thread-directory.provider';
+import DirectoryThreadsPanel from './DirectoryThreadsPanel';
 import { useAgentDockBridge } from './use-agent-dock-bridge';
 import { useAgentDockThreads } from './use-agent-dock-threads';
 import { useAgentFullPage } from './use-agent-full-page';
@@ -1242,11 +1242,10 @@ function UniversalWorkspaceShellContent({
       onOpenContext: () => setIsOutputContextOpen(true),
       onOpenFullPage: openFullConversation,
       threadsPanel: (
-        <AgentThreadsPanel
+        <DirectoryThreadsPanel
           apiService={agentApiService}
           assistantHref={orgHref(APP_ROUTES.AGENT.ROOT)}
           getThreadHref={getThreadHref}
-          isLoading={isThreadListLoading}
           onNewThread={dockThreads.startThread}
           threads={threads}
         />
@@ -1256,7 +1255,6 @@ function UniversalWorkspaceShellContent({
     activeThread?.title,
     agentApiService,
     contextSidebar,
-    isThreadListLoading,
     dockThreads.startThread,
     getThreadHref,
     openFullConversation,

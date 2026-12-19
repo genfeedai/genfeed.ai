@@ -1790,6 +1790,7 @@
       "title": "Hand off to a teammate"
     },
     "loadFailed": "Couldn't load your threads.",
+    "loadMore": "Load more",
     "loadMoreResolved": "Load more resolved",
     "loading": "Loading threads",
     "noMatches": "No threads match.",
@@ -1799,6 +1800,7 @@
     "resolved": "Resolved",
     "retryLoad": "Try again",
     "search": "Search threads",
+    "searching": "Searching all your threads…",
     "selection": {
       "bulkFailed": "{count, plural, one {# thread could not be updated and stays selected.} other {# threads could not be updated and stay selected.}}",
       "clear": "Clear",

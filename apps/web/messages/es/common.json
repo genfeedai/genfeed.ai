@@ -2293,6 +2293,7 @@
       "title": "Traspasar a un compañero"
     },
     "loadFailed": "No se pudieron cargar tus hilos.",
+    "loadMore": "Cargar más",
     "loadMoreResolved": "Cargar más resueltos",
     "loading": "Cargando hilos",
     "noMatches": "Ningún hilo coincide.",
@@ -2302,6 +2303,7 @@
     "resolved": "Resuelto",
     "retryLoad": "Reintentar",
     "search": "Buscar hilos",
+    "searching": "Buscando en todos tus hilos…",
     "selection": {
       "bulkFailed": "{count, plural, one {# hilo no se pudo actualizar y sigue seleccionado.} other {# hilos no se pudieron actualizar y siguen seleccionados.}}",
       "clear": "Borrar",

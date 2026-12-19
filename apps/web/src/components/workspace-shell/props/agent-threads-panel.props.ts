@@ -3,6 +3,7 @@ import type {
   AgentThread,
   AgentThreadShare,
 } from '@genfeedai/agent';
+import type { AgentThreadListPaging } from '@/components/workspace-shell/props/agent-thread-directory.props';
 
 /** The part of the agent API the Threads panel reads and writes. */
 export type AgentThreadsPanelApi = Pick<
@@ -63,6 +64,8 @@ export interface AgentThreadsPanelProps {
   /** The threads could not be read. Needs `onRetryLoad`. */
   hasLoadFailed?: boolean;
   onRetryLoad?: () => void;
+  /** Reaches the threads not loaded yet. Leave out when `threads` is complete. */
+  paging?: AgentThreadListPaging;
   /** The thread on screen; its row is marked as the current one. */
   openThreadId?: string | null;
   onOpenThread?: (threadId: string) => void;
@@ -71,6 +74,8 @@ export interface AgentThreadsPanelProps {
   /** More resolved threads exist than `resolvedThreads` carries. */
   hasMoreResolved?: boolean;
   isLoadingMoreResolved?: boolean;
+  /** The first read of the resolved threads is still running. */
+  isLoadingResolved?: boolean;
   /** Starts a new thread. Leave out to hide the button. */
   onNewThread?: () => void;
   /** Loads the next page of resolved threads. Leave out to hide the action. */
@@ -91,6 +96,16 @@ export interface AgentThreadShareActionDialogProps {
   onClose: () => void;
   onRetryMembers: () => void;
   thread: AgentThread;
+}
+
+export interface AgentThreadsLoadFailedProps {
+  onRetry?: VoidFunction;
+}
+
+export interface AgentThreadsLoadMoreProps {
+  isLoading: boolean;
+  label: string;
+  onLoadMore: VoidFunction;
 }
 
 export interface AgentThreadPictureProps {

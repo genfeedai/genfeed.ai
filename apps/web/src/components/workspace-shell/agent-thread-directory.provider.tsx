@@ -3,23 +3,20 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { useAgentChatStore } from '@genfeedai/agent';
 import { useResetAgentOnOrganizationChange } from '@genfeedai/agent/hooks/use-reset-agent-on-organization-change';
-import { AgentThreadStatus } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
-import { useQuery } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
-import { createContext, use, useCallback, useMemo, useState } from 'react';
+import { createContext, use, useMemo, useState } from 'react';
 import { extractAgentConversationId } from '@/components/layouts/protected/app-protected-layout.breadcrumb';
 import type {
   AgentThreadDirectory,
   AgentThreadDirectoryProviderProps,
 } from '@/components/workspace-shell/props/agent-thread-directory.props';
 import { useAgentThreadLinks } from '@/components/workspace-shell/use-agent-thread-links';
+import { useThreadListPages } from '@/components/workspace-shell/use-thread-list-pages';
 import { useThreadResolution } from '@/components/workspace-shell/use-thread-resolution';
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
-
-const THREAD_LIST_LIMIT = 30;
 
 const AgentThreadDirectoryContext = createContext<AgentThreadDirectory | null>(
   null,
@@ -47,7 +44,6 @@ export function AgentThreadDirectoryProvider({
   const { organizationId } = useBrand();
   useResetAgentOnOrganizationChange(organizationId);
   const threads = useAgentChatStore((state) => state.threads);
-  const setThreads = useAgentChatStore((state) => state.setThreads);
   const pathname = usePathname();
   const { orgSlug } = useOrgUrl();
   const [lastConversationPath, setLastConversationPath] = useState(
@@ -67,43 +63,10 @@ export function AgentThreadDirectoryProvider({
   );
   const { buildThreadHref } = useAgentThreadLinks(resolution.resolvedThreads);
 
-  const {
-    isError,
-    isFetching,
-    isPending,
-    refetch: reloadThreads,
-  } = useQuery({
-    enabled: agentApiService !== null && !!organizationId,
-    queryFn: async ({ signal }) => {
-      if (!agentApiService) throw new Error('Authentication required');
-      const loaded = await agentApiService.getThreads(
-        { limit: THREAD_LIST_LIMIT, status: AgentThreadStatus.ACTIVE },
-        signal,
-      );
-      // The agent store is the list's one home; a load the operator already
-      // left behind must not fill the next organization's.
-      signal.throwIfAborted();
-      // A thread the page opened meanwhile may be older than this first page.
-      const loadedIds = new Set(loaded.map((thread) => thread.id));
-      setThreads([
-        ...loaded,
-        ...useAgentChatStore
-          .getState()
-          .threads.filter((thread) => !loadedIds.has(thread.id)),
-      ]);
-      return loaded.length;
-    },
-    queryKey: ['agent-thread-directory', organizationId],
-    refetchOnWindowFocus: false,
-    staleTime: 0,
-  });
-
-  const hasLoadFailed = isError && !isFetching;
+  const { hasLoadFailed, isLoadingFirstPage, paging, retryLoad } =
+    useThreadListPages(agentApiService, organizationId);
   const isLoading =
-    threads.length === 0 && !hasLoadFailed && (isPending || isFetching);
-  const retryLoad = useCallback(() => {
-    void reloadThreads();
-  }, [reloadThreads]);
+    threads.length === 0 && !hasLoadFailed && isLoadingFirstPage;
   const directory = useMemo<AgentThreadDirectory>(
     () => ({
       agentApiService,
@@ -112,6 +75,7 @@ export function AgentThreadDirectoryProvider({
       isLoading,
       resolution,
       lastConversationHref,
+      paging,
       retryLoad,
     }),
     [
@@ -120,6 +84,7 @@ export function AgentThreadDirectoryProvider({
       hasLoadFailed,
       isLoading,
       lastConversationHref,
+      paging,
       resolution,
       retryLoad,
     ],

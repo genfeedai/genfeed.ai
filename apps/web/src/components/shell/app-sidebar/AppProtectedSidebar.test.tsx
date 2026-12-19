@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
 
 const state = vi.hoisted(() => ({
   access: { isAssetGateLocked: false, isSuperAdmin: false },
   groups: { needsYou: [] as { id: string }[] },
   isDesktop: false,
+  loadMore: vi.fn(),
   messagesUnread: 0,
   openExternalPath: vi.fn(),
   pathname: '/acme/brand/agent/thread-1',
@@ -108,7 +110,15 @@ vi.mock('@/components/shell/app-rail/RailAccount', () => ({
   default: () => <div data-testid="account" />,
 }));
 vi.mock('@/components/workspace-shell/AgentThreadsPanel', () => ({
-  default: () => <div data-testid="threads" />,
+  default: ({ brandId, paging }: AgentThreadsPanelProps) => (
+    <div data-testid="threads">
+      {paging?.hasMore ? (
+        <button onClick={() => paging.loadMore(brandId ?? null)} type="button">
+          Load more
+        </button>
+      ) : null}
+    </div>
+  ),
 }));
 vi.mock('@/components/workspace-shell/use-agent-thread-groups', () => ({
   useAgentThreadGroups: () => ({ groups: state.groups }),
@@ -118,8 +128,9 @@ vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
     agentApiService: {},
     buildThreadHref: (id: string) => `/acme/brand/agent/${id}`,
     isLoading: false,
-    resolution: {},
     lastConversationHref: state.lastConversationHref,
+    paging: { hasMore: true, loadMore: state.loadMore },
+    resolution: {},
   }),
 }));
 
@@ -216,6 +227,13 @@ describe('AppProtectedSidebar', () => {
     );
     expect(screen.getByTestId('threads')).toBeInTheDocument();
     expect(screen.getByTestId('account')).toBeInTheDocument();
+  });
+
+  it('reaches the brand threads past the loaded page', () => {
+    renderSidebar();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+    expect(state.loadMore).toHaveBeenCalledWith('brand-1');
   });
 
   it('says on the assistant how many threads need the person', () => {

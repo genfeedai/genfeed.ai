@@ -14,6 +14,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AgentThreadListPaging } from '@/components/workspace-shell/props/agent-thread-directory.props';
 import AgentThreadsPanel from './AgentThreadsPanel';
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
@@ -580,6 +581,120 @@ describe('AgentThreadsPanel', () => {
       expect(
         screen.getByRole('button', { name: 'Load more resolved' }),
       ).toBeDisabled();
+    });
+  });
+
+  describe('threads past the loaded ones', () => {
+    const makePaging = (fields: Partial<AgentThreadListPaging> = {}) => ({
+      hasMore: true,
+      isLoadingMore: false,
+      loadAll: vi.fn(),
+      loadMore: vi.fn(),
+      ...fields,
+    });
+    const search = () => screen.getByLabelText('Search threads');
+
+    it('offers Load more at the end of Earlier, for the brand on screen', async () => {
+      const paging = makePaging();
+      const user = userEvent.setup();
+      renderPanel({ brandId: 'brand-b', paging });
+      expect(section('Earlier')).toHaveTextContent('Earlier· 1+');
+
+      await user.click(section('Earlier'));
+      await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+      expect(paging.loadMore).toHaveBeenCalledExactlyOnceWith('brand-b');
+    });
+
+    it('offers no Load more once every thread is loaded', async () => {
+      const user = userEvent.setup();
+      renderPanel({ paging: makePaging({ hasMore: false }) });
+      await user.click(section('Earlier'));
+
+      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    });
+
+    it('offers Load more when no loaded thread belongs to the brand', async () => {
+      const paging = makePaging();
+      const user = userEvent.setup();
+      renderPanel({ brandId: 'brand-z', paging });
+
+      expect(screen.queryByText('No threads yet.')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+      expect(paging.loadMore).toHaveBeenCalledExactlyOnceWith('brand-z');
+    });
+
+    it('searches the pages that are left, and says so until they are read', async () => {
+      const paging = makePaging();
+      const user = userEvent.setup();
+      const { rerenderPanel } = renderPanel({ paging });
+
+      await user.type(search(), 'conversation 38');
+      expect(paging.loadAll).toHaveBeenCalled();
+
+      rerenderPanel({ paging: { ...paging, isLoadingMore: true } });
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Searching all your threads…',
+      );
+      expect(screen.queryByText('No threads match.')).toBeNull();
+
+      const finished = { ...paging, hasMore: false };
+      rerenderPanel({ paging: finished });
+      expect(screen.getByText('No threads match.')).toBeVisible();
+
+      rerenderPanel({
+        paging: finished,
+        threads: [...threads, makeThread('thread-38', 'Conversation 38')],
+      });
+      expect(
+        screen.getByRole('link', { name: /Conversation 38/ }),
+      ).toBeVisible();
+    });
+
+    it('keeps searching while the resolved threads are read', async () => {
+      const user = userEvent.setup();
+      renderPanel({ isLoadingResolved: true });
+
+      await user.type(search(), 'nothing like this');
+
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Searching all your threads…',
+      );
+      expect(screen.queryByText('No threads match.')).toBeNull();
+    });
+
+    it('offers a retry, not an empty result, when a search cannot read a page', async () => {
+      const onRetryLoad = vi.fn();
+      const user = userEvent.setup();
+      const { rerenderPanel } = renderPanel({ paging: makePaging() });
+      await user.type(search(), 'conversation 38');
+
+      rerenderPanel({ hasLoadFailed: true, onRetryLoad, paging: makePaging() });
+
+      expect(screen.queryByText('No threads match.')).toBeNull();
+      await user.click(
+        within(screen.getByRole('alert')).getByRole('button', {
+          name: 'Try again',
+        }),
+      );
+      expect(onRetryLoad).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers the retry where Load more was when the next page fails', async () => {
+      const user = userEvent.setup();
+      const { rerenderPanel } = renderPanel({ paging: makePaging() });
+      await user.click(section('Earlier'));
+
+      rerenderPanel({ hasLoadFailed: true, paging: makePaging() });
+
+      expect(
+        within(
+          screen.getByTestId('agent-threads-panel-group-recent'),
+        ).getByRole('alert'),
+      ).toBeVisible();
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
     });
   });
 

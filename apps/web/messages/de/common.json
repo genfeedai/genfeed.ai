@@ -2293,6 +2293,7 @@
       "title": "An ein Teammitglied übergeben"
     },
     "loadFailed": "Deine Threads konnten nicht geladen werden.",
+    "loadMore": "Mehr laden",
     "loadMoreResolved": "Weitere erledigte laden",
     "loading": "Threads werden geladen",
     "noMatches": "Keine passenden Threads.",
@@ -2302,6 +2303,7 @@
     "resolved": "Erledigt",
     "retryLoad": "Erneut versuchen",
     "search": "Threads durchsuchen",
+    "searching": "Alle Threads werden durchsucht…",
     "selection": {
       "bulkFailed": "{count, plural, one {# Thread konnte nicht aktualisiert werden und bleibt ausgewählt.} other {# Threads konnten nicht aktualisiert werden und bleiben ausgewählt.}}",
       "clear": "Zurücksetzen",
