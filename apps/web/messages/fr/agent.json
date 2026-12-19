@@ -633,7 +633,7 @@
     "enableStrategy": "Activer la stratégie"
   },
   "contentCalendarCard": {
-    "fillGap": "Combler le créneau"
+    "openCalendar": "Ouvrir le calendrier"
   },
   "pageControlChangeCard": {
     "apply": "Appliquer les modifications",
@@ -723,6 +723,7 @@
     "revealFailed": "Ce fichier n'a pas pu être affiché."
   },
   "whatWorkedCard": {
+    "openAnalytics": "Ouvrir Analytique",
     "title": "Ce qui a marché · {days} derniers jours",
     "titleOnPlatform": "Ce qui a marché · {days} derniers jours sur {platform}",
     "useAsReference": "Utiliser comme référence",

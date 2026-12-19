@@ -633,7 +633,7 @@
     "enableStrategy": "Enable strategy"
   },
   "contentCalendarCard": {
-    "fillGap": "Fill gap"
+    "openCalendar": "Open calendar"
   },
   "pageControlChangeCard": {
     "apply": "Apply changes",
@@ -723,6 +723,7 @@
     "revealFailed": "That file could not be shown."
   },
   "whatWorkedCard": {
+    "openAnalytics": "Open analytics",
     "title": "What worked · last {days} days",
     "titleOnPlatform": "What worked · last {days} days on {platform}",
     "useAsReference": "Use as reference",

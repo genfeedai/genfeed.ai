@@ -13,6 +13,13 @@ vi.mock('next-intl', async () => {
   return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({
+    href: (path: string) => `/test-org/test-brand${path}`,
+    orgHref: (path: string) => `/test-org/~${path}`,
+  }),
+}));
+
 // The shared thumbnail fetches a real grant; here it only shows the item.
 vi.mock('@ui/layouts/lightbox/LightboxMedia', () => ({
   LightboxThumbnail: ({ item }: { item: IIngredient }) => (
@@ -160,5 +167,16 @@ describe('WhatWorkedCard', () => {
       prompt: expect.stringContaining('without a reference'),
     });
     expect(screen.queryByTestId('what-worked-item')).toBeNull();
+  });
+
+  it.each([
+    ['with posts', card()],
+    ['with nothing to show', card({ items: [] })],
+  ])('links to the Analytics page %s', (_state, action) => {
+    render(<WhatWorkedCard action={action} />);
+
+    expect(
+      screen.getByRole('link', { name: 'Open analytics' }).getAttribute('href'),
+    ).toBe('/test-org/~/analytics/overview');
   });
 });
