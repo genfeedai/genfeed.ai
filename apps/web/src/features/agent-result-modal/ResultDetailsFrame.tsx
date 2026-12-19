@@ -48,7 +48,11 @@ export default function ResultDetailsFrame({
         <ContextSidebarHeaderOutlet className="flex shrink-0 items-center gap-1 empty:hidden" />
         <DialogHeaderClose ariaLabel={translateIcon('close')} />
       </DialogHeader>
-      <DialogBody>{children}</DialogBody>
+      {/* Panels paint their pinned parts in the page color; here the page is
+          the dialog. */}
+      <DialogBody className="[--background:var(--popover)]">
+        {children}
+      </DialogBody>
       <DialogFooter className="flex-row justify-between border-t border-border px-5 py-3 sm:justify-between">
         {page ? (
           <Button asChild variant={ButtonVariant.SECONDARY}>
