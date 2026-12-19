@@ -100,7 +100,11 @@ describe('ActivitiesService action origin', () => {
 
 describe('ActivitiesService tenant-scoped patch', () => {
   it('resolves the patch pre-read under the request tenant', async () => {
-    const activity = { findFirst: vi.fn(), update: vi.fn() };
+    const activity = {
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      update: vi.fn(),
+    };
     const row = {
       action: ActivityKey.POST_PUBLISHED,
       createdAt: new Date(),
@@ -127,6 +131,7 @@ describe('ActivitiesService tenant-scoped patch', () => {
       }),
     );
     expectCloudGuardPasses('Activity', 'findFirst', activity.findFirst);
+    expectCloudGuardPasses('Activity', 'findMany', activity.findMany);
   });
 });
 
@@ -540,12 +545,9 @@ describe('ActivitiesService unread count', () => {
             (where.data === undefined ||
               row.data?.[where.data.path[0]] === where.data.equals),
         ).length,
-      findFirst: async () => {
-        throw new Error('unread count must not read activity rows');
-      },
-      findMany: async () => {
-        throw new Error('unread count must not read activity rows');
-      },
+      // No charges and no post events, so nothing is folded away.
+      findMany: async () => [],
+      groupBy: async () => [],
     };
     return new ActivitiesService(
       { activity } as never,

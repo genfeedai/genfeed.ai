@@ -18,7 +18,7 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
   ) => data,
 }));
 
-const findAll = vi.fn().mockResolvedValue({ data: [] });
+const findVisible = vi.fn().mockResolvedValue({ data: [] });
 const foldGenerationCharges = vi.fn(async (docs: unknown) => docs);
 const controller = new ActivitiesController(
   createMockLogger(),
@@ -26,7 +26,7 @@ const controller = new ActivitiesController(
     attachDisplayContext: async (docs: unknown) => docs,
     collapsePostActivities: async (docs: unknown) => docs,
     foldGenerationCharges,
-    findAll,
+    findVisible,
   } as unknown as ActivitiesService,
   brandAccessFixture(),
 );
@@ -46,7 +46,7 @@ describe('credit activity tenant scope', () => {
       Object.assign(new ActivitiesQueryDto(), { brandId: 'brand-1' }),
       user,
     );
-    expect(findAll).toHaveBeenCalledWith(
+    expect(findVisible).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           isDeleted: false,
@@ -63,7 +63,7 @@ describe('credit activity tenant scope', () => {
 
   it('applies the same boundary to the implicit active-brand feed', async () => {
     await controller.findAll({} as Request, new ActivitiesQueryDto(), user);
-    expect(findAll.mock.calls[0][0].where).toEqual({
+    expect(findVisible.mock.calls[0][0].where).toEqual({
       isDeleted: false,
       organizationId: 'org-1',
       OR: [
@@ -78,7 +78,7 @@ describe('credit activity tenant scope', () => {
       ...user,
       brandId: '',
     });
-    expect(findAll.mock.calls[0][0].where).toEqual({
+    expect(findVisible.mock.calls[0][0].where).toEqual({
       isDeleted: false,
       organizationId: 'org-1',
     });
@@ -87,7 +87,7 @@ describe('credit activity tenant scope', () => {
   it("lists the folded rows, folded under the list's own scope", async () => {
     const generation = { id: 'generation' };
     const charge = { id: 'charge' };
-    findAll.mockResolvedValueOnce({ docs: [charge, generation] });
+    findVisible.mockResolvedValueOnce({ docs: [charge, generation] });
     foldGenerationCharges.mockResolvedValueOnce([generation]);
 
     const page = await controller.findAll(
@@ -99,7 +99,7 @@ describe('credit activity tenant scope', () => {
     expect(page).toEqual({ docs: [generation] });
     expect(foldGenerationCharges).toHaveBeenCalledWith(
       [charge, generation],
-      findAll.mock.calls[0]?.[0].where,
+      findVisible.mock.calls[0]?.[0].where,
     );
   });
 
@@ -111,6 +111,6 @@ describe('credit activity tenant scope', () => {
         user,
       ),
     ).rejects.toThrow();
-    expect(findAll).not.toHaveBeenCalled();
+    expect(findVisible).not.toHaveBeenCalled();
   });
 });

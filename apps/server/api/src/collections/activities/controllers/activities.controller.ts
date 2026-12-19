@@ -202,7 +202,7 @@ export class ActivitiesController {
     const load = async (): Promise<
       AggregatePaginateResult<ActivityDocument>
     > => {
-      const page = await this.activitiesService.findAll(aggregate, options);
+      const page = await this.activitiesService.findVisible(aggregate, options);
       page.docs = await this.activitiesService.attachDisplayContext(
         await this.activitiesService.foldGenerationCharges(
           await this.activitiesService.collapsePostActivities(

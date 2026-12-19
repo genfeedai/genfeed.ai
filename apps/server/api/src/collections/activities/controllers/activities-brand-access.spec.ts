@@ -82,7 +82,7 @@ const activitiesService = {
   foldGenerationCharges: async (docs: ActivityRow[]) => docs,
   countUnread: async (where: Condition) =>
     rows.filter((activity) => matches(activity, where)).length,
-  findAll: async ({ where }: { where: Condition }) => ({
+  findVisible: async ({ where }: { where: Condition }) => ({
     docs: rows.filter((activity) => matches(activity, where)),
   }),
 };

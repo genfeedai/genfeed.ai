@@ -35,7 +35,7 @@ const activitiesService = {
   attachDisplayContext: async (docs: ActivityRow[]) => docs,
   collapsePostActivities: async (docs: ActivityRow[]) => docs,
   foldGenerationCharges: async (docs: ActivityRow[]) => docs,
-  findAll: async ({ where }: { where: ActivityWhere }) => ({
+  findVisible: async ({ where }: { where: ActivityWhere }) => ({
     docs: rows.filter(
       (row) =>
         (where.organizationId === undefined ||

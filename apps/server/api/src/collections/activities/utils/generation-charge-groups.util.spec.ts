@@ -1,148 +1,22 @@
 import type { ActivityDocument } from '@api/collections/activities/schemas/activity.schema';
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import {
-  ActivityKey,
-  ActivitySource,
-  CreditTransactionCategory,
-} from '@genfeedai/contracts';
+  at,
+  charge,
+  chargeRow,
+  generationRow,
+  paidFor,
+  type Row,
+  table,
+  video,
+} from '@api/collections/activities/utils/activity-feed.fixture';
+import { ActivityKey, ActivitySource } from '@genfeedai/contracts';
 import {
   MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
   MEDIA_GENERATION_WORKLOAD_TYPE,
 } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
-
-type Row = Record<string, unknown>;
-
-const AT = new Date('2026-12-16T10:00:00Z');
-const at = (minutes: number) => new Date(AT.getTime() + minutes * 60_000);
-
-const isObject = (value: unknown): value is Row =>
-  typeof value === 'object' && value !== null && !(value instanceof Date);
-
-/** JSONB containment, as Postgres' `@>` does it. */
-function contains(actual: unknown, wanted: unknown): boolean {
-  if (Array.isArray(wanted))
-    return (
-      Array.isArray(actual) &&
-      wanted.every((item) => actual.some((other) => contains(other, item)))
-    );
-  if (isObject(wanted))
-    return (
-      isObject(actual) &&
-      Object.entries(wanted).every(([key, value]) =>
-        contains(actual[key], value),
-      )
-    );
-  return actual === wanted;
-}
-
-function matchesField(actual: unknown, filter: unknown): boolean {
-  if (!isObject(filter)) return (actual ?? null) === filter;
-  if (Array.isArray(filter.path)) {
-    const value = filter.path.reduce<unknown>(
-      (node, key) => (isObject(node) ? node[key] : undefined),
-      actual,
-    );
-    return 'equals' in filter
-      ? value === filter.equals
-      : contains(value, filter.array_contains);
-  }
-  const operators: Record<string, (bound: never) => boolean> = {
-    gt: (bound) => (actual as number) > bound,
-    gte: (bound) => (actual as number) >= bound,
-    in: (values: unknown[]) => values.includes(actual),
-    lte: (bound) => (actual as number) <= bound,
-  };
-  if (Object.keys(filter).every((key) => key in operators))
-    return Object.entries(filter).every(([key, bound]) =>
-      operators[key]?.(bound as never),
-    );
-  return isObject(actual) && matches(actual, filter);
-}
-
-function matches(row: Row, where: Row): boolean {
-  return Object.entries(where).every(([key, filter]) => {
-    if (key === 'AND')
-      return (filter as Row[]).every((part) => matches(row, part));
-    if (key === 'OR')
-      return (filter as Row[]).some((part) => matches(row, part));
-    return matchesField(row[key], filter);
-  });
-}
-
-const table = (rows: Row[]) => ({
-  findMany: async ({ where }: { where: Row }) =>
-    rows.filter((row) => matches(row, where)),
-});
-
-const video = (id: string, extra: Row = {}) => ({
-  brandId: 'brand-1',
-  category: 'VIDEO',
-  createdAt: AT,
-  id,
-  isDeleted: false,
-  organizationId: 'org-1',
-  sourceActionId: null,
-  status: 'GENERATED',
-  updatedAt: at(1),
-  ...extra,
-});
-
-const charge = (id: string, amount: number, extra: Row = {}) => ({
-  amount,
-  brandId: 'brand-1',
-  category: CreditTransactionCategory.DEDUCT,
-  createdAt: at(1),
-  id,
-  isDeleted: false,
-  metadata: {},
-  organizationId: 'org-1',
-  referenceId: null,
-  referenceType: null,
-  reservation: null,
-  source: ActivitySource.VIDEO_GENERATION,
-  ...extra,
-});
-
-function activity(id: string, key: string, entity: Row, extra: Row = {}) {
-  return {
-    brandId: 'brand-1',
-    createdAt: at(2),
-    data: {},
-    id,
-    isDeleted: false,
-    isRead: false,
-    key,
-    organizationId: 'org-1',
-    updatedAt: at(2),
-    value: null,
-    ...entity,
-    ...extra,
-  } as unknown as ActivityDocument;
-}
-
-const generationRow = (
-  asset: Row,
-  extra: Row = {},
-  key: string = ActivityKey.VIDEO_COMPLETED,
-) =>
-  activity(
-    `generation-${asset.id}`,
-    key,
-    { entityId: asset.id, entityModel: 'Ingredient', ingredient: asset },
-    extra,
-  );
-
-const chargeRow = (id: string, extra: Row = {}) =>
-  activity(
-    `charge-${id}`,
-    ActivityKey.CREDITS_REMOVE,
-    { entityId: id, entityModel: 'CreditTransaction' },
-    extra,
-  );
-
-const paidFor = (assetId: string) => ({ metadata: { assetId } });
 
 interface Feed {
   assets: Row[];

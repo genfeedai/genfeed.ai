@@ -12,7 +12,7 @@ import type {
 import { traced } from '@libs/tracing/traced';
 
 /** The events that tell one post's story; the feed folds them into one row. */
-const POST_EVENT_KEYS: readonly string[] = [
+export const POST_EVENT_KEYS: readonly string[] = [
   ActivityKey.POST_LIFECYCLE_TRANSITION,
   ActivityKey.POST_PUBLISHED,
 ];
@@ -49,8 +49,8 @@ function isPostEvent(activity: ActivityDocument): boolean {
 
 /** Feed order: newest first, ties broken by id so it never shuffles. */
 export function compareNewestFirst(
-  a: ActivityDocument,
-  b: ActivityDocument,
+  a: Pick<ActivityDocument, 'createdAt' | 'id'>,
+  b: Pick<ActivityDocument, 'createdAt' | 'id'>,
 ): number {
   const byTime = b.createdAt.getTime() - a.createdAt.getTime();
   if (byTime !== 0) return byTime;
