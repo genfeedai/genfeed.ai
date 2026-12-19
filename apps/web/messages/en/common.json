@@ -738,6 +738,7 @@
   "selectionActions": {
     "count": "{count} selected",
     "download": "Download",
+    "restore": "Restore",
     "merge": "Merge"
   },
   "sidebar": {
@@ -2920,6 +2921,7 @@
     "genericFailureReason": "Generation failed.",
     "retry": "Retry",
     "retryAriaLabel": "Retry generation",
+    "restore": "Restore",
     "moveToTrash": "Move to Trash"
   },
   "articleDetail": {

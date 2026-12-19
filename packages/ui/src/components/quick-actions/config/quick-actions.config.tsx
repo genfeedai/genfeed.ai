@@ -15,6 +15,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { isStoryboardEntryAsset } from '@hooks/ui/use-storyboard-entry/storyboard-entry-eligibility';
 import {
   Archive,
+  ArchiveRestore,
   ArrowLeftRight,
   CircleCheck,
   Clapperboard,
@@ -91,6 +92,7 @@ export const ACTION_SECTION_BY_ID: Partial<Record<string, QuickActionSection>> =
     'resize-landscape': 'Transform',
     'resize-portrait': 'Transform',
     'resize-square': 'Transform',
+    restore: 'Library',
     reverse: 'Transform',
     'set-as-banner': 'Branding',
     'set-as-logo': 'Branding',
@@ -744,7 +746,23 @@ export function buildGeneratedQuickActions({
           loadingStates.isReversing,
         )
       : null,
-    createDeleteAction(ingredient, handlers.onDelete, loadingStates.isDeleting),
+    ingredient.isDeleted && copy?.restore
+      ? createStandardAction(
+          ingredient,
+          handlers.onRestore,
+          {
+            icon: renderIcon(ArchiveRestore),
+            id: 'restore',
+            label: copy.restore.label,
+            tooltip: copy.restore.tooltip,
+          },
+          loadingStates.isRestoring,
+        )
+      : createDeleteAction(
+          ingredient,
+          handlers.onDelete,
+          loadingStates.isDeleting,
+        ),
   );
 
   return actions.filter((action): action is IQuickAction => action != null);

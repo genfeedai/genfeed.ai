@@ -177,7 +177,7 @@ describe('initSignupAttribution', () => {
       expect(url.searchParams.get('ref')).toBe('abcdef23jkmn');
       // The creator page stays the first touch.
       expect(url.searchParams.get('utm_source')).toBe('youtube');
-      expect(url.searchParams.get('signup_landing')).toBeNull();
+      expect(url.searchParams.get('signup_landing')).toBe('/@creator');
     });
 
     it('remembers the code after the visitor moves on to another page', () => {

@@ -368,6 +368,8 @@ export interface SelectionActionsBarProps {
   count: number;
   isMerging?: boolean;
   onBulkDelete: () => void;
+  /** Set inside Trash, where it takes the place of the delete action. */
+  onBulkRestore?: () => void;
   onClear: () => void;
   onDownload?: () => void;
   onMerge?: () => void;
