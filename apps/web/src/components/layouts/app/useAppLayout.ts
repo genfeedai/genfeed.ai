@@ -275,21 +275,15 @@ export function useAppLayout({
         sidebarWidth: sidebarExpandedWidth,
         // Only a menu that has something to close gets `onClose`: the desktop
         // rail has none, and a menu that is handed one renders its quick
-        // actions as rows (the mobile drawer, which has no strip).
+        // actions as rows (the mobile drawer, which has no strip). A single
+        // handler is passed as is, so it stays the same between renders.
         onClose:
-          extraOnClose || typeof originalOnClose === 'function'
+          extraOnClose && originalOnClose
             ? (...args: unknown[]) => {
-                if (extraOnClose) {
-                  extraOnClose(...args);
-                }
-
-                if (typeof originalOnClose === 'function') {
-                  (originalOnClose as (...innerArgs: unknown[]) => void)(
-                    ...args,
-                  );
-                }
+                extraOnClose(...args);
+                originalOnClose(...args);
               }
-            : undefined,
+            : (extraOnClose ?? originalOnClose),
         // The mobile drawer owns its close action and must not duplicate the
         // desktop collapse control inside its cloned menu tree.
         onToggleCollapse:

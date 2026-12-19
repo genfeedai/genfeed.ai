@@ -15,6 +15,7 @@ import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { type LucideIcon, Plug, Settings } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import UserDropdown from '@/components/menus/user-dropdown/UserDropdown';
+import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
 import { useConnectorsModal } from '@/features/connectors/modal/use-connectors-modal';
 import { useSettingsModal } from '@/features/settings/modal/use-settings-modal';
 
@@ -152,6 +153,7 @@ export default function RailAccount({
   const { brandSlug, orgSlug } = useOrgUrl();
   const connectors = useConnectorsModal();
   const settings = useSettingsModal();
+  const closeSidebar = useSidebarClose();
   // Socials are a brand's own accounts: Connectors opens on them once a brand is
   // in scope, and on Agents at organization scope, where Socials has no section.
   const hasBrandScope = Boolean(brandSlug);
@@ -169,7 +171,10 @@ export default function RailAccount({
         icon={Plug}
         isActive={connectors.section !== null}
         label={translate('connectors')}
-        onClick={() => connectors.open(hasBrandScope ? 'socials' : 'agents')}
+        onClick={() => {
+          connectors.open(hasBrandScope ? 'socials' : 'agents');
+          closeSidebar?.();
+        }}
         testId="app-rail-connectors"
         tooltipSide={side}
       />
@@ -178,9 +183,10 @@ export default function RailAccount({
         icon={Settings}
         isActive={settings.pageId !== null}
         label={translate('settings')}
-        onClick={() =>
-          settings.open(orgSlug ? 'organization/general' : 'personal/personal')
-        }
+        onClick={() => {
+          settings.open(orgSlug ? 'organization/general' : 'personal/personal');
+          closeSidebar?.();
+        }}
         testId="app-rail-settings"
         tooltipSide={side}
       />

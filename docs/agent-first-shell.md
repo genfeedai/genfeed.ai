@@ -22,6 +22,10 @@ and in the phone drawer. There is no app rail and no app switcher.
   always works.
 - The threads fill the rest. A page with its own menu takes their place, with
   Back to threads above it.
+- Opening a thread scrolls its row into view once, unless it is already visible
+  or the person is using the list.
+- In the phone drawer, whatever opens behind the drawer closes it: links, and
+  buttons through `useSidebarClose`.
 - Connectors, Settings and the account menu sit at the foot.
 
 ## Runtime contract

@@ -63,7 +63,6 @@ vi.mock('@contexts/user/user-context/user-context', () => ({
 
 // Covered by its own suite; it reads shell providers this page test does not mount.
 vi.mock('./settings-home-app-card', () => ({ default: () => null }));
-vi.mock('./settings-rail-card', () => ({ default: () => null }));
 vi.mock('./settings-mcp-approval-card', () => ({ default: () => null }));
 vi.mock('./settings-default-models-card', () => ({
   default: ({ onChange }: SettingsDefaultModelsCardProps) => (

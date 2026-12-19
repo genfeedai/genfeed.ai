@@ -35,6 +35,7 @@ import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/
 import { useAgentThreadGroups } from '@/components/workspace-shell/use-agent-thread-groups';
 import { useAgentThreadMembers } from '@/components/workspace-shell/use-agent-thread-members';
 import { useAgentThreadOwnerFilter } from '@/components/workspace-shell/use-agent-thread-owner-filter';
+import { useScrollToOpenThread } from '@/components/workspace-shell/use-scroll-to-open-thread';
 import AgentThreadHandoffDialog from './AgentThreadHandoffDialog';
 import AgentThreadPicture from './AgentThreadPicture';
 import AgentThreadShareActionDialog from './AgentThreadShareActionDialog';
@@ -189,6 +190,10 @@ export default function AgentThreadsPanel({
     : undefined;
   const visibleCount = countThreads(groups);
   const orderedIds = listedThreadIds(groups);
+  const listRef = useScrollToOpenThread(
+    openThreadId,
+    openThreadId !== null && orderedIds.includes(openThreadId),
+  );
   const threadsById = new Map(allThreads.map((thread) => [thread.id, thread]));
   const selectedThreads = [...selectedIds]
     .map((id) => threadsById.get(id))
@@ -493,7 +498,11 @@ export default function AgentThreadsPanel({
         ) : null}
       </div>
 
-      <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pb-2 pt-1">
+      <div
+        className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pb-2 pt-1"
+        data-testid="agent-threads-panel-list"
+        ref={listRef}
+      >
         {assistantHref ? (
           <ul className="pb-1">
             <ThreadListRow
