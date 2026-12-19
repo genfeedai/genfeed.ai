@@ -121,7 +121,7 @@ export default function BrandDetailIdentityCard({
   const catalogOptions = useMemo(
     () => [
       ...catalog.map((voice) => ({
-        label: `${getVoiceName(voice)} (${voice.provider})`,
+        label: `${getVoiceName(voice) || translateAsset('untitledVoice')} (${voice.provider})`,
         value: voice.id,
       })),
       ...heygen.voices.map((voice) => ({
@@ -129,7 +129,7 @@ export default function BrandDetailIdentityCard({
         value: heyGenVoiceValue(voice),
       })),
     ],
-    [catalog, heygen.voices],
+    [catalog, heygen.voices, translateAsset],
   );
 
   const selectedVoice = useMemo(
@@ -178,7 +178,7 @@ export default function BrandDetailIdentityCard({
         ),
       );
       return selectedVoice
-        ? `${getVoiceName(selectedVoice)} (${selectedVoice.provider})`
+        ? `${getVoiceName(selectedVoice) || translateAsset('untitledVoice')} (${selectedVoice.provider})`
         : 'Saved voice default';
     }
 
@@ -193,7 +193,7 @@ export default function BrandDetailIdentityCard({
         ),
       );
       return selectedVoice
-        ? `${getVoiceName(selectedVoice)} (${selectedVoice.provider})`
+        ? `${getVoiceName(selectedVoice) || translateAsset('untitledVoice')} (${selectedVoice.provider})`
         : 'Organization voice default';
     }
 
@@ -202,6 +202,7 @@ export default function BrandDetailIdentityCard({
     brand.agentConfig?.defaultVoiceId,
     brandDefaultVoiceRef,
     catalog,
+    translateAsset,
     orgSettings?.defaultVoiceId,
     orgDefaultVoiceRef,
     orgSettings?.defaultVoiceRef,

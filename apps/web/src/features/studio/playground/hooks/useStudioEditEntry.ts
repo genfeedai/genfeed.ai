@@ -3,6 +3,7 @@
 import { IngredientCategory } from '@genfeedai/contracts';
 import type { PromptEditorDocumentSeed } from '@genfeedai/props/prompt-bars/prompt-editor.props';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef } from 'react';
 import type { useStudioContinuation } from '@/features/studio/playground/hooks/useStudioContinuation';
 import {
@@ -83,6 +84,9 @@ export function useStudioEditEntry({
   const promptEntryRef = useRef<string | null>(null);
   const translateRef = useRef(translate);
   translateRef.current = translate;
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
+  const untitledLabelRef = useRef(untitledLabel);
+  untitledLabelRef.current = untitledLabel;
   const prepareContinuationRef = useRef(prepareContinuation);
   prepareContinuationRef.current = prepareContinuation;
   const editEntryRef = useRef<string | null>(null);
@@ -135,7 +139,11 @@ export function useStudioEditEntry({
           ingredient.category !== IngredientCategory.IMAGE
         )
           throw new Error('Editing source not found in this brand.');
-        const reference = toContentReference(ingredient, 'editSource');
+        const reference = toContentReference(
+          ingredient,
+          'editSource',
+          untitledLabelRef.current,
+        );
         if (!reference) throw new Error('Editing source has no preview.');
         // The entry is consumed once offered: a reload restores whichever
         // draft the creator kept instead of asking again.

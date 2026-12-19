@@ -37,6 +37,11 @@ vi.mock('@ui/lists/row-sound/ListRowSound', () => ({
   ),
 }));
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 vi.mock('@ui/media-player/MediaPlayer', () => ({
   default: ({ src, label }: { src: string | null; label: string }) => (
     <div>{`${label}:${src ?? 'no-preview'}`}</div>
@@ -70,6 +75,30 @@ function createVoice(overrides: Partial<Voice> = {}): Voice {
 }
 
 describe('VoiceCatalogRow', () => {
+  it('names an unnamed voice as untitled in its title, player and delete button', () => {
+    render(
+      <VoiceCatalogRow
+        isBrandDefault={false}
+        isOrgDefault={false}
+        isSavingBrandDefault={false}
+        isSavingOrgDefault={false}
+        onDelete={vi.fn()}
+        onSaveBrandDefault={vi.fn()}
+        onSaveOrganizationDefault={vi.fn()}
+        selectedBrandLabel="Acme"
+        voice={createVoice({ metadataLabel: undefined })}
+      />,
+    );
+
+    expect(screen.getByTestId('row-title')).toHaveTextContent('Untitled voice');
+    expect(screen.getByTestId('row-stats')).toHaveTextContent(
+      'Untitled voice:',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Delete Untitled voice' }),
+    ).toBeInTheDocument();
+  });
+
   it('renders provider, source, defaults, meta, and actions for a catalog voice', () => {
     const onDelete = vi.fn();
     const onSaveBrandDefault = vi.fn();
@@ -154,7 +183,7 @@ describe('VoiceCatalogRow', () => {
       />,
     );
 
-    expect(screen.getByTestId('row-title')).toHaveTextContent('voice-fallback');
+    expect(screen.getByTestId('row-title')).toHaveTextContent('Untitled voice');
     expect(screen.getByTestId('row-subtitle')).toHaveTextContent(
       'voice-fallback',
     );
@@ -162,7 +191,7 @@ describe('VoiceCatalogRow', () => {
     expect(screen.getByText('secondary:Cloned')).toBeInTheDocument();
     expect(screen.getByText('Not default selectable')).toBeInTheDocument();
     expect(screen.getByTestId('row-stats')).toHaveTextContent(
-      'voice-fallback:no-preview',
+      'Untitled voice:no-preview',
     );
 
     const orgButton = screen.getByRole('button', { name: 'Set Org Default' });

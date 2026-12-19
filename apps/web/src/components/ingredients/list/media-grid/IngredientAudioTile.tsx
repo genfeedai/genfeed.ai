@@ -8,6 +8,7 @@ import { getLibraryAssetTypeLabel } from '@genfeedai/utils/media/library-asset-t
 import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { Badge } from '@ui/primitives/badge';
 import { Mic, Music } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { IngredientTileProps } from '@/props/content/ingredient.props';
 import IngredientTileFrame from './IngredientTileFrame';
 import {
@@ -21,8 +22,9 @@ import {
  */
 export default function IngredientAudioTile(props: IngredientTileProps) {
   const { ingredient } = props;
+  const translate = useTranslations('ui.assetLabel');
   const grant = useAuthorizedMediaPreview(ingredient);
-  const label = getIngredientDisplayLabel(ingredient) || 'Untitled asset';
+  const label = getIngredientDisplayLabel(ingredient) || translate('untitled');
   const isVoice = ingredient.category === IngredientCategory.VOICE;
   const BadgeIcon = isVoice ? Mic : Music;
   // A PROCESSING or FAILED row still resolves `ingredientUrl` to a placeholder

@@ -173,6 +173,21 @@ describe('Studio identity gallery data', () => {
     });
   });
 
+  it('names an unnamed catalog voice as untitled', () => {
+    mocks.catalogVoices = [
+      {
+        ...makeCatalogVoice('voice-row-1', VoiceProvider.ELEVENLABS),
+        metadataLabel: undefined,
+      },
+    ];
+    const { result } = renderHook(() =>
+      useStudioPlaygroundIdentities({ modelKey: 'auto', type: 'voice' }),
+    );
+    expect(result.current.voiceOptions[0]).toMatchObject({
+      name: 'Untitled voice',
+    });
+  });
+
   it('does not invent an audio sample or choose an identity when none is returned', () => {
     mocks.voices = [
       {

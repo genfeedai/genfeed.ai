@@ -46,6 +46,7 @@ export function useStudioComposerContextGroups({
   const translateInspectorActions = useTranslations(
     'common.videoCreativeActions.inspector',
   );
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   return useMemo(() => {
     const selection: PromptBarContextItem[] = [];
     if (selectedJob && !isFocusedPreview) {
@@ -55,7 +56,7 @@ export function useStudioComposerContextGroups({
         icon: <ImageIcon className="size-3.5" />,
         id: `selected-${selectedJob.id}`,
         isIconOnly: Boolean(mention?.thumbnailUrl && isImage),
-        label: studioAssetAccessibleLabel(selectedJob),
+        label: studioAssetAccessibleLabel(selectedJob, untitledLabel),
         onRemove: handleCloseInspector,
         onSelect: handleOpenFocusedPreview,
         removeLabel: translate('composerContext.clearSelection'),
@@ -98,11 +99,11 @@ export function useStudioComposerContextGroups({
             .slice(0, COMPOSER_RECENT_LIMIT)
             .map(({ job, thumbnailUrl }) => ({
               ariaLabel: translate('composerContext.moreLikeAria', {
-                name: studioAssetAccessibleLabel(job),
+                name: studioAssetAccessibleLabel(job, untitledLabel),
               }),
               id: `recent-${job.id}`,
               isIconOnly: true,
-              label: studioAssetAccessibleLabel(job),
+              label: studioAssetAccessibleLabel(job, untitledLabel),
               onSelect: () => handleRemixJob(job),
               thumbnailUrl,
             }))
@@ -129,6 +130,7 @@ export function useStudioComposerContextGroups({
     translate,
     translateInspectorActions,
     type,
+    untitledLabel,
     visibleJobs,
   ]);
 }

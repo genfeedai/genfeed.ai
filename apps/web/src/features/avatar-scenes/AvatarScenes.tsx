@@ -77,6 +77,7 @@ function SceneList({
   playgroundHref,
 }: AvatarScenesProps) {
   const t = useTranslations('common.avatarScenes');
+  const translateAsset = useTranslations('ui.assetLabel');
   const { refreshBrands } = useBrand();
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -160,7 +161,8 @@ function SceneList({
                     ? image && url
                       ? selected === url
                         ? t('selected')
-                        : getLibrarySourceLabel(image)
+                        : getLibrarySourceLabel(image) ||
+                          translateAsset('untitled')
                       : t('unavailable')
                     : t('remove')
                 }
