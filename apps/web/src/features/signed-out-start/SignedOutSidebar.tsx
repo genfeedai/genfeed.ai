@@ -37,6 +37,7 @@ const NAV_ITEMS = [
 
 /** A left column on desktop; on a phone, a top bar over a scrolling row. */
 export default function SignedOutSidebar({
+  isDesktop,
   onSelect,
   section,
   signInHref,
@@ -67,30 +68,34 @@ export default function SignedOutSidebar({
         </SidebarHighlightGroup>
       </nav>
       <div className="ml-auto flex items-center gap-2 md:mt-auto md:ml-0 md:flex-col md:items-stretch">
-        <Button
-          asChild
-          className="hidden md:inline-flex"
-          size={ButtonSize.SM}
-          variant={ButtonVariant.GHOST}
-          withWrapper={false}
-        >
-          <a
-            href={DESKTOP_DOWNLOAD_URL}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            <Download aria-hidden="true" className="size-4" />
-            {t('getMacApp')}
-          </a>
-        </Button>
-        <Button
-          asChild
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-          withWrapper={false}
-        >
-          <Link href={signUpHref}>{t('createAccount')}</Link>
-        </Button>
+        {isDesktop ? null : (
+          <>
+            <Button
+              asChild
+              className="hidden md:inline-flex"
+              size={ButtonSize.SM}
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+            >
+              <a
+                href={DESKTOP_DOWNLOAD_URL}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                <Download aria-hidden="true" className="size-4" />
+                {t('getMacApp')}
+              </a>
+            </Button>
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+              withWrapper={false}
+            >
+              <Link href={signUpHref}>{t('createAccount')}</Link>
+            </Button>
+          </>
+        )}
         <Button
           asChild
           size={ButtonSize.SM}

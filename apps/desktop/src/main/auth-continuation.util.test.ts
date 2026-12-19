@@ -13,6 +13,12 @@ describe('resolveDesktopAuthLandingUrl (#6276)', () => {
     );
   });
 
+  it('returns to the message kept on the signed-out start page', () => {
+    expect(
+      resolveDesktopAuthLandingUrl(ORIGIN, '/agent/new?kept=message-1'),
+    ).toBe(`${ORIGIN}/agent/new?kept=message-1`);
+  });
+
   it('falls back to the app root without a continuation', () => {
     expect(resolveDesktopAuthLandingUrl(ORIGIN)).toBe(`${ORIGIN}/`);
     expect(resolveDesktopAuthLandingUrl(ORIGIN, null)).toBe(`${ORIGIN}/`);
