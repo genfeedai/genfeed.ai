@@ -68,6 +68,7 @@ function PatternCardSkeleton() {
 
 export default function PatternLabPage({ className }: PatternLabPageProps) {
   const translate = useTranslations('pages.analytics.performanceLab');
+  const translateTotal = useTranslations('ui.listTotals');
 
   const analyticsContext = useOptionalAnalyticsContext();
   const router = useRouter();
@@ -242,7 +243,13 @@ export default function PatternLabPage({ className }: PatternLabPageProps) {
 
       {!isLoading && !error && (patterns.length > 0 || currentPage > 1) && (
         <div className="mt-4">
-          <AutoPagination showTotal totalLabel="patterns" totals={pageTotals} />
+          <AutoPagination
+            showTotal
+            totalLabel={translateTotal('patterns', {
+              count: pageTotals.totalDocs,
+            })}
+            totals={pageTotals}
+          />
         </div>
       )}
     </div>

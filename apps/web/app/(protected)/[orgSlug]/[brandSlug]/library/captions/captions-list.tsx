@@ -36,6 +36,7 @@ const CAPTION_SORT_KEYS = ['format', 'createdAt'];
 function CaptionsListContent() {
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
+  const translateTotal = useTranslations('ui.listTotals');
   const notificationsService = NotificationsService.getInstance();
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -162,7 +163,9 @@ function CaptionsListContent() {
           <div className="mt-4">
             <AutoPagination
               showTotal
-              totalLabel="captions"
+              totalLabel={translateTotal('captions', {
+                count: captionsPage?.total ?? 0,
+              })}
               totals={
                 captionsPage
                   ? {

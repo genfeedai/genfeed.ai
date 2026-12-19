@@ -198,9 +198,9 @@ vi.mock('@ui/primitives/badge', () => ({
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <div data-testid="auto-pagination">
-      {totals?.totalDocs} voices / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </div>
   ),
 }));
@@ -771,6 +771,21 @@ describe('LibraryVoicesPage', () => {
     render(<LibraryVoicesPage />);
     expect(screen.getByTestId('auto-pagination')).toHaveTextContent(
       '61 voices / 5 pages',
+    );
+  });
+
+  it('counts a single voice in the singular', () => {
+    mockUseVoiceCatalog.mockReturnValue({
+      voices: [],
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+      pageTotals: { totalDocs: 1, totalPages: 1 },
+    });
+    render(<LibraryVoicesPage />);
+
+    expect(screen.getByTestId('auto-pagination')).toHaveTextContent(
+      '1 voice / 1 pages',
     );
   });
 });

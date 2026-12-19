@@ -332,6 +332,7 @@ function AgentHubRow({
 
 export default function AgentHubPage() {
   const translate = useTranslations('common.automation.agentHub');
+  const translateTotal = useTranslations('ui.listTotals');
   const collectionScope = useCollectionScope();
   const { brandId, isReady, organizationId, pageScope } = collectionScope;
   const isBrandReady = isBrandResourceReady(collectionScope);
@@ -657,7 +658,13 @@ export default function AgentHubPage() {
               skeletonCount={AGENT_HUB_SKELETON_COUNT}
             />
           </CollectionSection>
-          <AutoPagination showTotal totalLabel="agents" totals={pageTotals} />
+          <AutoPagination
+            showTotal
+            totalLabel={translateTotal('agents', {
+              count: pageTotals.totalDocs,
+            })}
+            totals={pageTotals}
+          />
         </div>
       )}
 

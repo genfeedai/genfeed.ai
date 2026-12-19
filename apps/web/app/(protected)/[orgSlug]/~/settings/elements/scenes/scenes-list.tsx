@@ -40,6 +40,7 @@ function ScenesListContent() {
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
   const searchT = useTranslations('common.listSearch');
+  const translateTotal = useTranslations('ui.listTotals');
   const { search, setSearch } = useAdminSearchParam();
   const { sort, sortKey, sortDirection, onSortChange } = useTableSort({
     allowedKeys: SCENE_SORT_KEYS,
@@ -130,7 +131,9 @@ function ScenesListContent() {
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="scenes"
+          totalLabel={translateTotal('scenes', {
+            count: scenesPage?.totals.totalDocs ?? 0,
+          })}
           totals={scenesPage?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

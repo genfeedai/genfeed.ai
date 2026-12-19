@@ -1913,17 +1913,27 @@
   },
   "listTotals": {
     "accounts": "{count, plural, one {compte} other {comptes}}",
+    "agents": "{count, plural, one {agent} other {agents}}",
     "brands": "{count, plural, one {marque} other {marques}}",
     "campaigns": "{count, plural, one {campagne} other {campagnes}}",
+    "captions": "{count, plural, one {sous-titre} other {sous-titres}}",
+    "characters": "{count, plural, one {personnage} other {personnages}}",
     "members": "{count, plural, one {membre} other {membres}}",
     "memories": "{count, plural, one {mémoire} other {mémoires}}",
     "models": "{count, plural, one {modèle} other {modèles}}",
+    "patterns": "{count, plural, one {modèle} other {modèles}}",
+    "plans": "{count, plural, one {plan} other {plans}}",
     "posts": "{count, plural, one {publication} other {publications}}",
     "programs": "{count, plural, one {programme} other {programmes}}",
+    "projects": "{count, plural, one {projet} other {projets}}",
     "runs": "{count, plural, one {exécution} other {exécutions}}",
+    "scenes": "{count, plural, one {scène} other {scènes}}",
     "sequences": "{count, plural, one {séquence} other {séquences}}",
     "skills": "{count, plural, one {compétence} other {compétences}}",
+    "subscribers": "{count, plural, one {abonné} other {abonnés}}",
     "targets": "{count, plural, one {cible} other {cibles}}",
+    "trainings": "{count, plural, one {entraînement} other {entraînements}}",
+    "voices": "{count, plural, one {voix} other {voix}}",
     "winners": "{count, plural, one {gagnant} other {gagnants}}"
   }
 }
