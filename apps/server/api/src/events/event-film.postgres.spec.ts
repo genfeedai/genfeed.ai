@@ -425,6 +425,152 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     ).rejects.toMatchObject({ status: 409 });
   });
 
+  it.each([
+    {
+      error: 'Service is temporarily unavailable. Please try again later.',
+      outcome: 'waits out a provider outage, then finishes the paid film',
+      isFinal: false,
+    },
+    {
+      error: 'The input was flagged as sensitive',
+      outcome: 'fails at once when the provider refuses the picture',
+      isFinal: true,
+    },
+  ])('$outcome', async ({ error, isFinal }) => {
+    const { token } = await preview(
+      `${isFinal ? 'refused' : 'outage'}${email}`,
+    );
+    const { id } = await prisma.eventOrder.findFirstOrThrow({
+      where: { tokenHash: links.hashToken(token) },
+    });
+    const count = CHRISTMAS_FILM.tiers.classic.scenes;
+    const scenes = Array.from({ length: count }, (_, i) => ({
+      narration: 'Snow falls.',
+      imagePrompt: `snow ${i}`,
+      motionPrompt: null,
+    }));
+    await prisma.eventOrder.update({
+      where: { id },
+      data: {
+        paidAt: new Date(),
+        status: 'generating',
+        film: {
+          update: {
+            phase: 'scenes',
+            nextRunAt: new Date(),
+            items: {
+              create: {
+                kind: 'script',
+                narration: JSON.stringify({ scenes }),
+                completedAt: new Date(),
+                workflowKey: 'story-film-script',
+                runId: 'script',
+                nodeId: 'script',
+              },
+            },
+          },
+        },
+      },
+    });
+    mediaStore.set(
+      'provider-output',
+      await sharp({
+        create: { width: 50, height: 60, channels: 3, background: 'blue' },
+      })
+        .jpeg()
+        .toBuffer(),
+    );
+    const replicate = createReplicateServiceMock();
+    const failing = new Set<string>();
+    let isDown = true;
+    replicate.state.failWith = ({ input, predictionId }) => {
+      if (!isDown || !JSON.stringify(input).includes('snow 8')) return null;
+      failing.add(predictionId);
+      return error;
+    };
+    const storage = {
+      ...files,
+      ...fakeFilesClient,
+      uploadToS3: async (
+        key: string,
+        type: string,
+        { data }: { data: Buffer },
+      ) => {
+        const s3Key = `ingredients/${type}/${key}`;
+        mediaStore.set(s3Key, data);
+        return { s3Key };
+      },
+    };
+    const worker = new EventFilmFulfilmentService(
+      db,
+      new EventFilmMediaService(
+        new EventFilmCheckpointService(db),
+        createMediaGenerationService(replicate.service),
+        storage as never,
+        {} as never,
+        {} as never,
+        { ingredientsEndpoint: 'https://test.invalid' } as never,
+      ),
+      { send: async () => undefined } as never,
+      storage as never,
+      { error: vi.fn() } as never,
+    );
+    const read = () =>
+      prisma.eventFilm.findUniqueOrThrow({
+        where: { orderId: id },
+        include: { order: true },
+      });
+    /** Runs the film now, and returns how long it then waits, in minutes. */
+    const run = async () => {
+      await prisma.eventFilm.update({
+        where: { orderId: id },
+        data: { nextRunAt: new Date() },
+      });
+      await worker.advance(id).catch(() => undefined);
+      const { nextRunAt } = await read();
+      return Math.round(((nextRunAt?.getTime() ?? 0) - Date.now()) / 60_000);
+    };
+
+    if (isFinal) {
+      await run();
+      expect(await read()).toMatchObject({
+        phase: 'failed',
+        order: { status: 'failed' },
+      });
+      expect((await service.view(token)).failureKind).toBe('photo');
+      expect(failing.size).toBe(1);
+      return;
+    }
+    expect([await run(), await run(), await run()]).toEqual([1, 5, 15]);
+    expect(await read()).toMatchObject({
+      phase: 'scenes',
+      order: { status: 'generating' },
+    });
+
+    isDown = false;
+    await run();
+    expect(await read()).toMatchObject({ phase: 'review', attempts: 0 });
+    // Every scene was paid for once, whatever failed around it.
+    expect(replicate.state.submissions.length - failing.size).toBe(count);
+
+    isDown = true;
+    await prisma.eventFilmItem.deleteMany({
+      where: { orderId: id, kind: 'still', position: 8 },
+    });
+    await prisma.eventFilm.update({
+      where: { orderId: id },
+      data: { phase: 'scenes' },
+    });
+    for (const minutes of [1, 5, 15, 30, 60]) {
+      expect(await run()).toBe(minutes);
+    }
+    await run();
+    expect(await read()).toMatchObject({
+      phase: 'failed',
+      order: { status: 'failed' },
+    });
+  });
+
   it.each(FILM_TIERS)(
     'resumes the %s workflow through review, approved extras and both exports',
     async (tier) => {
