@@ -3225,14 +3225,16 @@
         "completed": "Completada",
         "failed": "Fallida",
         "running": "En curso",
-        "upcoming": "Próxima"
+        "upcoming": "Próxima",
+        "waiting": "Esperando aprobación"
       },
       "counts": {
         "cancelled": "{count, plural, one {# cancelada} other {# canceladas}}",
         "completed": "{count, plural, one {# completada} other {# completadas}}",
         "failed": "{count, plural, one {# fallida} other {# fallidas}}",
         "running": "{count} en curso",
-        "upcoming": "{count, plural, one {# próxima} other {# próximas}}"
+        "upcoming": "{count, plural, one {# próxima} other {# próximas}}",
+        "waiting": "{count} esperando aprobación"
       },
       "notices": {
         "paused": "{count, plural, one {# horario en pausa no aparece} other {# horarios en pausa no aparecen}} en el calendario.",

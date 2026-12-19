@@ -3225,14 +3225,16 @@
         "completed": "Terminée",
         "failed": "Échouée",
         "running": "En cours",
-        "upcoming": "À venir"
+        "upcoming": "À venir",
+        "waiting": "En attente d’approbation"
       },
       "counts": {
         "cancelled": "{count, plural, one {# annulée} other {# annulées}}",
         "completed": "{count, plural, one {# terminée} other {# terminées}}",
         "failed": "{count, plural, one {# échouée} other {# échouées}}",
         "running": "{count} en cours",
-        "upcoming": "{count} à venir"
+        "upcoming": "{count} à venir",
+        "waiting": "{count} en attente d’approbation"
       },
       "notices": {
         "paused": "{count, plural, one {# planification en pause n’apparaît} other {# planifications en pause n’apparaissent}} pas dans le calendrier.",

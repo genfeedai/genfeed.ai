@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import type { AgentActivitySectionProps } from '@/features/automation/props/agent-activity-section.props';
 import type { AgentActivityFilter } from '@/features/automation/props/agent-activity-timeline.props';
+import { getRunStatusLabel } from '@/features/workflows/utils/workflow-run';
 import {
   filterAgentActivity,
   mergeAgentActivity,
@@ -41,6 +42,7 @@ export default function AgentActivitySection({
 }: AgentActivitySectionProps) {
   const translate = useTranslations('ui.recordDetail');
   const detail = useTranslations('common.automation.agentDetail');
+  const runStatus = useTranslations('common.automation.workflowExecutions');
   const { href } = useOrgUrl();
   const [filter, setFilter] = useState<AgentActivityFilter>('all');
 
@@ -70,11 +72,12 @@ export default function AgentActivitySection({
           executions,
           posts,
           detail,
+          (execution) => getRunStatusLabel(execution, runStatus),
           (threadId) => href(`${APP_ROUTES.AGENT.ROOT}/${threadId}`),
           (executionId) => href(`${APP_ROUTES.AUTOMATION.RUNS}/${executionId}`),
         ),
       ),
-    [detail, executions, href, posts, reports, runHistory],
+    [detail, executions, href, posts, reports, runHistory, runStatus],
   );
 
   const filteredEntries = useMemo(

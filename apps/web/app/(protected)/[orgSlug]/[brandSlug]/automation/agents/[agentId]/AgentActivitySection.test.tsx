@@ -311,4 +311,27 @@ describe('AgentActivitySection', () => {
       screen.getByText('google/gemini-2.5-flash via openai/gpt-5.6-terra'),
     ).toBeInTheDocument();
   });
+
+  it('names a run that waits for an approval, not a running one', () => {
+    const run = {
+      createdAt: '2026-03-26T10:00:00.000Z',
+      nodeResults: [],
+      status: 'RUNNING',
+    };
+    const executions = [
+      {
+        ...run,
+        id: 'execution-waiting',
+        metadata: { pendingApproval: { nodeId: 'finalCheck' } },
+      },
+      { ...run, id: 'execution-running', metadata: {} },
+    ] as unknown as IWorkflowExecution[];
+
+    render(<AgentActivitySection {...baseProps} executions={executions} />);
+
+    expect(
+      screen.getByText('Execution — statusAwaitingApproval'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Execution — statusRunning')).toBeInTheDocument();
+  });
 });

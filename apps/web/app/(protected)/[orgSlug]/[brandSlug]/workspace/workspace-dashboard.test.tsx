@@ -227,11 +227,13 @@ describe('workspace dashboard sections', () => {
     },
   );
 
-  it('renders agent cards with live, queued, completed, and view-all states', () => {
+  it('renders agent cards with waiting, pending, and failed states', () => {
     const { container } = render(
       <DashboardAgentCards
         activeExecutions={[
-          makeExecution(),
+          makeExecution({
+            metadata: { pendingApproval: { nodeId: 'finalCheck' } },
+          }),
           makeExecution({
             id: 'run-2',
             status: WorkflowExecutionStatus.PENDING,
@@ -259,8 +261,8 @@ describe('workspace dashboard sections', () => {
     );
 
     expect(screen.getByTestId('dashboard-agents')).toBeVisible();
-    expect(screen.getByText('Live now')).toBeVisible();
-    expect(screen.getByText('Queued')).toBeVisible();
+    expect(screen.getByText('Waiting for approval')).toBeVisible();
+    expect(screen.getByText('Pending')).toBeVisible();
     expect(screen.getByText('Failed')).toBeVisible();
     expect(screen.getByText('View all')).toHaveAttribute(
       'href',

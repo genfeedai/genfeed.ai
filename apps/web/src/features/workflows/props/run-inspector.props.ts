@@ -56,6 +56,12 @@ export interface RunApprovalProps extends RunSectionProps {
   onDecided?: VoidFunction;
 }
 
+/** What a run's status is read from, in a list or on its own page. */
+export interface RunStatusSource {
+  metadata?: Record<string, unknown>;
+  status: WorkflowExecutionStatus;
+}
+
 export interface RunStatusBadgeProps {
   isAwaitingApproval: boolean;
   status: WorkflowExecutionStatus;

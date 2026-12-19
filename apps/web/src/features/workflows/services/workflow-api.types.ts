@@ -188,11 +188,16 @@ export interface ExecutionEtaMetadata {
   criticalPathNodeIds?: string[];
 }
 
+/** The review step a person has to decide on before the run continues. */
+export interface PendingApproval {
+  nodeId: string;
+  requestedAt?: string;
+}
+
 interface ExecutionMetadata extends Record<string, unknown> {
   creditsUsed?: number;
   eta?: ExecutionEtaMetadata;
-  /** The review step a person has to decide on before the run continues. */
-  pendingApproval?: { nodeId: string; requestedAt?: string } | null;
+  pendingApproval?: PendingApproval | null;
 }
 
 /** Execution result returned from the API */
