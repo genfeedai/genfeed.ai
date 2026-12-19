@@ -358,7 +358,7 @@ describe('AgentDetailPage', () => {
     [{ isActive: true }, 'Active'],
     [{ isActive: false }, 'Inactive'],
     [
-      { isActive: true, pauseReason: 'insufficient_credits' },
+      { isActive: true, pauseReason: 'insufficient_credits' as const },
       'Paused: not enough credits',
     ],
   ])('shows the status among the facts for %o', (strategy, status) => {
