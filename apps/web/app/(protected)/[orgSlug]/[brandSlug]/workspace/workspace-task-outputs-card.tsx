@@ -26,8 +26,8 @@ export function WorkspaceTaskOutputsCard({
   outputType,
 }: WorkspaceTaskOutputsCardProps) {
   const { href } = useOrgUrl();
-  const translateAsset = useTranslations('pages.library.overview');
-  const untitledLabel = translateAsset('untitled');
+  const translate = useTranslations('pages.tasks.inspector');
+  const untitledLabel = translate('untitledOutput');
 
   return (
     <Card label="Generated outputs">
