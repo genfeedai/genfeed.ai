@@ -328,7 +328,7 @@ test.describe('Agent result details', () => {
     }, testInfo) => {
       await page.setViewportSize(viewport);
       await mockConversation(page, MUSIC_CARD);
-      await page.route(/\/v1\/ingredients(?:\?|$)/, (route) =>
+      await page.route(/\/v1\/ingredients(?:\/batch)?(?:\?|$)/, (route) =>
         route.fulfill({
           json: {
             data: [
