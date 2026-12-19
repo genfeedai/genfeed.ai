@@ -8,14 +8,15 @@ export type MetricCardGridProps = {
   'data-testid'?: string;
 };
 
-// Keep tiles at least 12rem wide, growing from one to six within their panel.
+// Keep tiles at least 12rem wide. Each count skips the steps that would leave one
+// tile alone on the last row (four tiles never sit three and one).
 const TILE_COLUMNS = {
   1: 'grid-cols-1',
   2: 'grid-cols-1 @[24rem]:grid-cols-2',
-  3: 'grid-cols-1 @[24rem]:grid-cols-2 @[36rem]:grid-cols-3',
-  4: 'grid-cols-1 @[24rem]:grid-cols-2 @[36rem]:grid-cols-3 @[48rem]:grid-cols-4',
-  5: 'grid-cols-1 @[24rem]:grid-cols-2 @[36rem]:grid-cols-3 @[48rem]:grid-cols-4 @[60rem]:grid-cols-5',
-  6: 'grid-cols-1 @[24rem]:grid-cols-2 @[36rem]:grid-cols-3 @[48rem]:grid-cols-4 @[60rem]:grid-cols-5 @[72rem]:grid-cols-6',
+  3: 'grid-cols-1 @[36rem]:grid-cols-3',
+  4: 'grid-cols-1 @[24rem]:grid-cols-2 @[48rem]:grid-cols-4',
+  5: 'grid-cols-1 @[36rem]:grid-cols-3 @[60rem]:grid-cols-5',
+  6: 'grid-cols-1 @[24rem]:grid-cols-2 @[36rem]:grid-cols-3 @[72rem]:grid-cols-6',
 } as const;
 
 export function MetricCardGrid({
