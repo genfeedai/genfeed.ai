@@ -1,6 +1,6 @@
 export type SignedOutSampleSection = 'library' | 'calendar' | 'analytics';
 
-export type SignedOutSection = 'new' | SignedOutSampleSection;
+type SignedOutSection = 'new' | SignedOutSampleSection;
 
 export interface SignedOutShellProps {
   section: SignedOutSection;
