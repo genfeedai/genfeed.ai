@@ -29,11 +29,7 @@
   },
   "automationRuns": {
     "title": "Runs",
-    "body": "Every workflow execution with status, duration, and credits. Open a run to inspect each node and its output."
-  },
-  "automationScheduled": {
-    "title": "Scheduled",
-    "body": "Everything that runs on a schedule: workflows with a cadence and your agents. See each next run, run one now, pause or resume it, or edit its schedule."
+    "body": "What has run and what is due, on one calendar. Open a past run to inspect it, or an upcoming one to change its schedule. The run history and schedules views list everything, with run now, pause and edit."
   },
   "automationAgents": {
     "title": "Agents",

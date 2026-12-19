@@ -356,7 +356,7 @@ export default function BrandRssSources() {
 
   if (!hasBrandId) {
     return (
-      <Container>
+      <Container fullWidth icon={Rss} label={t('rssSources')}>
         <Alert variant="destructive">{t('invalidBrandId')}</Alert>
       </Container>
     );

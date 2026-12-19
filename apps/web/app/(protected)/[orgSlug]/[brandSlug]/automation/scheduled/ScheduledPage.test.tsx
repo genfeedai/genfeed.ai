@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScheduledItem } from '@/features/automation/props/scheduled.props';
 import ScheduledPage from './ScheduledPage';
@@ -79,9 +79,7 @@ vi.mock('@/features/automation/components/ScheduledConversationDialog', () => ({
     conversation?: { label: string };
   }) => (
     <div role="dialog">
-      {conversation
-        ? `Edit conversation ${conversation.label}`
-        : 'New conversation dialog'}
+      {conversation ? `Edit conversation ${conversation.label}` : null}
     </div>
   ),
 }));
@@ -94,7 +92,7 @@ vi.mock('@ui/layout/subbar-controls/SubbarControls', () => ({
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ brandSlug: 'brand-one', orgSlug: 'org-one' }),
-  usePathname: () => '/org-one/brand-one/automation/scheduled',
+  usePathname: () => '/org-one/brand-one/automation/runs',
   useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
   useSearchParams: () => ({
     get: (key: string) => mocks.params.get(key) ?? null,
@@ -218,6 +216,22 @@ function rowOf(name: string): HTMLElement {
   return row;
 }
 
+/** The Runs page around it owns the header controls and the create dialog. */
+function Host() {
+  const [isCreating, setIsCreating] = useState(false);
+  return (
+    <>
+      <ScheduledPage
+        controls={<div>Page controls</div>}
+        onNewConversation={() => setIsCreating(true)}
+      />
+      {isCreating ? <div role="status">Creating</div> : null}
+    </>
+  );
+}
+
+const renderPage = () => render(<Host />);
+
 describe('ScheduledPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -229,11 +243,9 @@ describe('ScheduledPage', () => {
   });
 
   it('lists workflows and agents with cadence, status and next run in one table', () => {
-    render(<ScheduledPage />);
+    renderPage();
 
-    expect(
-      screen.getByRole('heading', { name: 'Scheduled' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Runs' })).toBeInTheDocument();
     expect(
       within(rowOf('Clip to Reel')).getByText('Every day at noon'),
     ).toBeInTheDocument();
@@ -255,7 +267,7 @@ describe('ScheduledPage', () => {
   });
 
   it('runs a schedule now from its row once the spend is confirmed', async () => {
-    render(<ScheduledPage />);
+    renderPage();
 
     fireEvent.click(
       within(rowOf('Trend scanner')).getByRole('button', { name: 'Run now' }),
@@ -270,7 +282,7 @@ describe('ScheduledPage', () => {
   });
 
   it('states the estimated price before a scheduled workflow runs', async () => {
-    render(<ScheduledPage />);
+    renderPage();
 
     fireEvent.click(
       within(rowOf('Clip to Reel')).getByRole('button', { name: 'Run now' }),
@@ -282,7 +294,7 @@ describe('ScheduledPage', () => {
 
   it('shows only the schedules matching the status filter in the URL', () => {
     mocks.params = new Map([['status', 'paused']]);
-    render(<ScheduledPage />);
+    renderPage();
 
     expect(screen.getByText('Newsletter draft')).toBeInTheDocument();
     expect(screen.queryByText('Clip to Reel')).not.toBeInTheDocument();
@@ -290,13 +302,16 @@ describe('ScheduledPage', () => {
   });
 
   it('writes a chosen filter to the URL and restarts from the first page', () => {
-    mocks.params = new Map([['page', '3']]);
-    render(<ScheduledPage />);
+    mocks.params = new Map([
+      ['view', 'schedules'],
+      ['page', '3'],
+    ]);
+    renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'type: Workflow' }));
 
     expect(mocks.replace).toHaveBeenCalledWith(
-      '/org-one/brand-one/automation/scheduled?type=workflow',
+      '/org-one/brand-one/automation/runs?view=schedules&type=workflow',
       { scroll: false },
     );
   });
@@ -306,7 +321,7 @@ describe('ScheduledPage', () => {
       ['type', 'agent'],
       ['status', 'paused'],
     ]);
-    render(<ScheduledPage />);
+    renderPage();
 
     expect(
       screen.getByText('No schedules match these filters'),
@@ -315,28 +330,14 @@ describe('ScheduledPage', () => {
 
   it('offers to schedule a conversation on an empty page', () => {
     mocks.items = [];
-    render(<ScheduledPage />);
+    renderPage();
 
     expect(screen.getByText('Nothing is scheduled')).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole('button', { name: 'Schedule a conversation' }),
     );
 
-    expect(screen.getByRole('dialog')).toHaveTextContent(
-      'New conversation dialog',
-    );
-  });
-
-  it('opens the create dialog from the header', () => {
-    render(<ScheduledPage />);
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Schedule a conversation' }),
-    );
-
-    expect(screen.getByRole('dialog')).toHaveTextContent(
-      'New conversation dialog',
-    );
+    expect(screen.getByRole('status')).toHaveTextContent('Creating');
   });
 
   it('lists a scheduled conversation among the other schedules', () => {
@@ -348,7 +349,7 @@ describe('ScheduledPage', () => {
         threadId: 'thread-1',
       }),
     ];
-    render(<ScheduledPage />);
+    renderPage();
 
     expect(
       within(rowOf('Weekly content plan')).getByText('Conversation'),
@@ -356,7 +357,7 @@ describe('ScheduledPage', () => {
   });
 
   it('reloads the schedules from the header Refresh button', async () => {
-    render(<ScheduledPage />);
+    renderPage();
     mocks.refresh.mockClear();
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
@@ -367,7 +368,7 @@ describe('ScheduledPage', () => {
   it('shows a retry when the list fails to load and nothing is on screen', () => {
     mocks.items = [];
     mocks.error = new Error('boom');
-    render(<ScheduledPage />);
+    renderPage();
 
     expect(screen.getByText("Schedules couldn't load.")).toBeInTheDocument();
   });

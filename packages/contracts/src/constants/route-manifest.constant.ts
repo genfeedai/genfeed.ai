@@ -761,11 +761,6 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
         title: 'Run',
       },
       {
-        path: '/automation/scheduled',
-        scopes: ['brand'],
-        help: 'automationScheduled',
-      },
-      {
         path: '/automation/campaigns',
         scopes: ['brand'],
         title: 'Programs',
@@ -917,21 +912,6 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     telemetryClass: 'management',
     fallback: '/agent',
     pages: ['/agent/journey'],
-  },
-  {
-    scopes: ['brand'],
-    surfaceKey: 'automation',
-    mode: 'canvas',
-    productClass: 'control-plane',
-    telemetryClass: 'product',
-    fallback: '/agent',
-    switcherItems: ['agent'],
-    pages: [
-      {
-        path: '/agent/scheduled',
-        title: 'Scheduled Jobs',
-      },
-    ],
   },
   {
     scopes: ['organization'],

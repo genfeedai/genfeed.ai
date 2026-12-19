@@ -384,8 +384,11 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.open(`${MODELS_ROUTE}?type=videos`);
 
       await expectModelCategoryChecked(settingsPage, /^Video\b/);
+      // Phones keep the page controls in the shared page header.
       await expect(
-        settingsPage.canvas.getByRole('button', { name: /^Filters/ }),
+        authenticatedPage
+          .getByTestId('page-header')
+          .getByRole('button', { name: /^Filters/ }),
       ).toBeVisible();
     });
   });
@@ -576,7 +579,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.open(BRANDS_ROUTE);
 
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        authenticatedPage.getByTestId('page-header').getByRole('heading', {
           exact: true,
           level: 1,
           name: 'Brands',

@@ -202,6 +202,15 @@ describe('PlatformHomePage', () => {
     mocks.connectPlatform.mockReset();
   });
 
+  it('keeps the page title when the brand is missing', () => {
+    mocks.brand = null;
+    render(<PlatformHomePage platform={Platform.INSTAGRAM} />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Instagram home' }),
+    ).toBeInTheDocument();
+  });
+
   it('shows the unconnected empty state with a Connect action', () => {
     render(<PlatformHomePage platform={Platform.INSTAGRAM} />);
 

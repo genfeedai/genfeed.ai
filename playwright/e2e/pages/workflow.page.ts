@@ -275,7 +275,7 @@ export class WorkflowPage {
   }
 
   async gotoExecutions(): Promise<void> {
-    await this.page.goto(this.runsPath);
+    await this.page.goto(`${this.runsPath}?view=runs`);
     await this.waitForPageLoad();
   }
 

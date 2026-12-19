@@ -22,7 +22,10 @@ import { assertRouteRenders } from '../../utils/route-assertions';
  */
 const LIST_ROUTES = [
   { name: 'Agents', route: brandPath(APP_ROUTES.AUTOMATION.AGENTS) },
-  { name: 'Scheduled', route: brandPath(APP_ROUTES.AUTOMATION.SCHEDULED) },
+  {
+    name: 'Scheduled',
+    route: brandPath(`${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`),
+  },
   { name: 'Tasks', route: orgPath(APP_ROUTES.WORKSPACE.TASKS) },
   { name: 'Brands', route: orgPath(APP_ROUTES.SETTINGS.BRANDS) },
   { name: 'Scenes', route: orgPath(APP_ROUTES.SETTINGS.ELEMENTS_SCENES) },

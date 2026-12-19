@@ -388,7 +388,7 @@
         "type": "Tipo"
       },
       "create": {
-        "description": "Una ubicación, un estilo o un accesorio reutilizable. Menciónalo con su @identificador en el Studio o con el agente, y su descripción y sus archivos acompañan a la generación.",
+        "description": "Una ubicación, un estilo o un accesorio reutilizable, guardado para esta marca con su descripción y sus archivos de referencia.",
         "save": "Crear elemento",
         "title": "Elemento nuevo"
       },
@@ -396,17 +396,18 @@
         "save": "Guardar cambios",
         "title": "Editar elemento"
       },
-      "empty": "Crea aquí una ubicación, un estilo o un accesorio y reutilízalo con @identificador en el Studio o con el agente.",
+      "empty": "Guarda aquí las ubicaciones, los estilos y los accesorios que esta marca reutiliza, cada uno con su descripción y sus archivos de referencia.",
       "errors": {
         "createFailed": "No se pudo crear el elemento. Comprueba que el identificador sea único en esta marca e inténtalo de nuevo.",
         "invalidHandle": "El identificador debe tener de 2 a 32 caracteres: letras minúsculas, números, guiones o guiones bajos.",
+        "loadFailed": "No se pudieron cargar los elementos",
         "missingName": "El nombre es obligatorio.",
         "removeFailed": "No se pudo quitar el elemento. Inténtalo de nuevo.",
         "updateFailed": "No se pudo guardar el elemento. Comprueba que el identificador sea único en esta marca e inténtalo de nuevo."
       },
       "fields": {
         "description": "Descripción",
-        "descriptionPlaceholder": "Lo que cada generación debería saber al respecto",
+        "descriptionPlaceholder": "Lo que conviene recordar al respecto",
         "handle": "Identificador",
         "handleHelp": "Se comparte con los personajes de esta marca, así que debe ser único.",
         "handlePlaceholder": "loft-studio",
@@ -442,7 +443,8 @@
         "STYLE": "Estilo"
       },
       "removed": "{name} quitado.",
-      "title": "Elementos"
+      "title": "Elementos",
+      "totalLabel": "elementos"
     }
   },
   "overview": {

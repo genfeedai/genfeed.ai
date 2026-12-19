@@ -28,7 +28,9 @@ const openPostBatchModal = vi.fn();
 const handleDownload = vi.fn();
 const handleShare = vi.fn();
 const handleDelete = vi.fn();
+const handleRestore = vi.fn();
 let finishDelete: ((ingredient: IIngredient) => void) | undefined;
+let finishRestore: ((ingredient: IIngredient) => void) | undefined;
 const push = vi.fn();
 
 vi.mock(
@@ -52,17 +54,21 @@ vi.mock(
     useIngredientActions: ({
       onDeleted,
       onPublishIngredient,
+      onRestored,
     }: {
       onDeleted?: (ingredient: IIngredient) => void;
+      onRestored?: (ingredient: IIngredient) => void;
       onPublishIngredient: (ingredient: IIngredient) => void;
     }) => {
       finishDelete = onDeleted;
+      finishRestore = onRestored;
       return {
         handlers: {
           handleDelete,
           handleDownload,
           handlePublish: (ingredient: IIngredient) =>
             onPublishIngredient(ingredient),
+          handleRestore,
           handleShare,
         },
         loadingStates: {
@@ -80,6 +86,7 @@ vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
     onDelete,
     onDownload,
     onPublish,
+    onRestore,
     onSeeDetails,
     onShare,
     onUsePrompt,
@@ -88,6 +95,7 @@ vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
     onDelete?: (ingredient: IIngredient) => void;
     onDownload?: (ingredient: IIngredient) => Promise<undefined>;
     onPublish?: (ingredient: IIngredient, platform: string) => void;
+    onRestore?: (ingredient: IIngredient) => void;
     onSeeDetails?: (ingredient: IIngredient) => void;
     onShare?: (ingredient: IIngredient) => void;
     onUsePrompt?: (ingredient: IIngredient) => void;
@@ -98,6 +106,12 @@ vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
         aria-label="delete-action"
         disabled={!onDelete}
         onClick={() => onDelete?.(selectedIngredient)}
+        type="checkbox"
+      />
+      <input
+        aria-label="restore-action"
+        disabled={!onRestore}
+        onClick={() => onRestore?.(selectedIngredient)}
         type="checkbox"
       />
       <input
@@ -715,6 +729,24 @@ describe('IngredientInspectorRail', () => {
     finishDelete?.(ingredient);
     expect(refreshed).toHaveBeenCalledTimes(1);
     expect(onDeleted).toHaveBeenCalledWith(ingredient);
+    window.removeEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refreshed);
+  });
+
+  it('restores a trashed asset, then refreshes the Library and closes', () => {
+    const trashed = { ...ingredient, isDeleted: true } as IIngredient;
+    const onDeleted = vi.fn();
+    const refreshed = vi.fn();
+    window.addEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refreshed);
+    render(
+      <IngredientInspectorRail ingredient={trashed} onDeleted={onDeleted} />,
+    );
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'restore-action' }));
+    expect(handleRestore).toHaveBeenCalledWith(trashed);
+
+    finishRestore?.(trashed);
+    expect(refreshed).toHaveBeenCalledTimes(1);
+    expect(onDeleted).toHaveBeenCalledWith(trashed);
     window.removeEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refreshed);
   });
 

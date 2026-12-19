@@ -1,4 +1,5 @@
 {
+  "pageTitle": "Soutenir un créateur",
   "title": "Offrir un pourboire à {creator}",
   "description": "Envoyez des crédits à @{handle}. Il ou elle les dépense en générations dans Genfeed.",
   "amountLabel": "Montant",
