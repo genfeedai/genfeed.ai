@@ -3,6 +3,7 @@
 import type { IMetadata, IVideo } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { resolveIngredientAspectRatio } from '@genfeedai/utils/media/ingredient-aspect-ratio.util';
+import { getIngredientDisplayLabel } from '@genfeedai/utils/media/ingredient-type.util';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import DropdownStatus from '@ui/dropdowns/status/DropdownStatus';
 import ExpiredVideoNotice from '@ui/masonry/shared/ExpiredVideoNotice';
@@ -61,8 +62,13 @@ export default function MasonryVideoMediaArea({
   onMediaError,
   onReprompt,
 }: MasonryVideoMediaAreaProps) {
+  const tileLabel =
+    accessibleLabel ||
+    metadataLabel ||
+    getIngredientDisplayLabel(video) ||
+    'Video';
   const sharedWrapperProps = {
-    'aria-label': accessibleLabel,
+    'aria-label': tileLabel,
     'data-testid': `masonry-ingredient-${video.id}`,
     role: 'button' as const,
     tabIndex: 0,
@@ -132,7 +138,7 @@ export default function MasonryVideoMediaArea({
           {posterImageUrl ? (
             <Image
               src={posterImageUrl}
-              alt={accessibleLabel || metadataLabel || 'Video'}
+              alt={tileLabel}
               fill
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               className={cn(

@@ -18,6 +18,7 @@
       "tags": "Tags",
       "type": "Type"
     },
+    "openVideoWithSound": "Ouvrir {label} : lecture avec le son",
     "toolbar": {
       "activeFilterCount": "{count, plural, one {# filtre appliqué} other {# filtres appliqués}}",
       "canvas": "Canevas",

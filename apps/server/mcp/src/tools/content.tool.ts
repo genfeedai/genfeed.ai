@@ -305,8 +305,10 @@ export async function handleContentTool(
             'scheduledDate',
           );
         }
+        const brandId = readOptionalBrandId(args);
         const release = await client.deliverArticle(articleId, {
           credentialId,
+          ...(brandId ? { brandId } : {}),
           ...(mode ? { mode } : {}),
           ...(scheduledDate ? { scheduledDate } : {}),
         });

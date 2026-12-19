@@ -155,7 +155,7 @@ export function filterScheduledItems(
   );
 }
 
-/** The next run in the schedule's own timezone, so "9:00 AM" matches the cadence. */
+/** The next run in the schedule's own timezone, so "9:00 AM" matches the cadence. Names the zone, as the calendar may use another. */
 export function formatScheduledTime(
   value: string | null,
   timezone: string,
@@ -173,6 +173,7 @@ export function formatScheduledTime(
     hour: 'numeric',
     minute: '2-digit',
     month: 'short',
+    timeZoneName: 'short',
     weekday: 'short',
   };
   try {

@@ -37,6 +37,7 @@ const PUBLIC_WORKFLOW_API_CONTRACTS = [
   'WebhookSecretResponse',
   'WorkflowActionContext',
   'WorkflowCreditsEstimate',
+  'WorkflowCreditsEstimateOptions',
   'WorkflowInputVariable',
   'WorkflowMetadata',
   'WorkflowScheduleInput',
@@ -251,6 +252,7 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
   WebhookSecretResponse: ['webhookSecret'],
   WorkflowActionContext: ['expectedContextVersion', 'threadId'],
   WorkflowCreditsEstimate: ['hasInsufficientCredits', 'totalCredits'],
+  WorkflowCreditsEstimateOptions: ['runId', 'signal'],
   WorkflowInputVariable: [
     'defaultValue',
     'description',
@@ -413,6 +415,7 @@ describe('workflow API contract exports', () => {
     expectTypeOf<CompatibilityApi.WebhookSecretResponse>().toEqualTypeOf<WorkflowApiContract.WebhookSecretResponse>();
     expectTypeOf<CompatibilityApi.WorkflowActionContext>().toEqualTypeOf<WorkflowApiContract.WorkflowActionContext>();
     expectTypeOf<CompatibilityApi.WorkflowCreditsEstimate>().toEqualTypeOf<WorkflowApiContract.WorkflowCreditsEstimate>();
+    expectTypeOf<CompatibilityApi.WorkflowCreditsEstimateOptions>().toEqualTypeOf<WorkflowApiContract.WorkflowCreditsEstimateOptions>();
     expectTypeOf<CompatibilityApi.WorkflowInputVariable>().toEqualTypeOf<WorkflowApiContract.WorkflowInputVariable>();
     expectTypeOf<CompatibilityApi.WorkflowMetadata>().toEqualTypeOf<WorkflowApiContract.WorkflowMetadata>();
     expectTypeOf<CompatibilityApi.WorkflowScheduleInput>().toEqualTypeOf<WorkflowApiContract.WorkflowScheduleInput>();

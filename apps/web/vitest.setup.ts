@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import './tests/restore-worker-globals';
 import { cleanup } from '@testing-library/react';
 import { preloadButtonTooltip } from '@ui/primitives/button-tooltip';
-import { afterEach, beforeAll, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 import './tests/get-animations.stub';
 import './tests/popover.stub';
 import './tests/image-loading.stub';
@@ -42,8 +42,8 @@ vi.hoisted(() => {
 // transform pipeline, once per test file in a fresh module graph. On a loaded CI
 // runner (hundreds of jsdom files contending for one Vite server) a single
 // import has taken longer than Vitest's 10s default hook timeout and failed the
-// whole file (#5571), so give this hook a budget that matches its cost.
-const TOOLTIP_PRELOAD_TIMEOUT_MS = 60_000;
+// whole file (#5571), so hooks that wait for imports get a budget to match.
+const IMPORT_HOOK_TIMEOUT_MS = 60_000;
 
 // The app renders every `Button` under the root `TooltipProvider`, where a
 // tooltip button renders its final node at once. Tests mount components
@@ -54,7 +54,16 @@ const TOOLTIP_PRELOAD_TIMEOUT_MS = 60_000;
 // module still applies.
 beforeAll(async () => {
   await preloadButtonTooltip();
-}, TOOLTIP_PRELOAD_TIMEOUT_MS);
+}, IMPORT_HOOK_TIMEOUT_MS);
+
+// Files share one module registry (`isolate: false`). A lazy import that a spec
+// leaves running would carry on while the next file sets up, after the registry
+// reset but before that file's `vi.mock` calls apply. The modules it loads then
+// keep the real dependency, and the next file gets them from the registry.
+// Waiting here keeps such an import inside the file that started it.
+afterAll(async () => {
+  await vi.dynamicImportSettled();
+}, IMPORT_HOOK_TIMEOUT_MS);
 
 // jsdom ships no IntersectionObserver, so anything rendering `LazyLoad` (via
 // `useIntersectionObserver`) throws on mount. Mirrors the stub in

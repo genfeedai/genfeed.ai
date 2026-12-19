@@ -615,6 +615,65 @@ describe('IngredientsListContent', () => {
       expect(video?.muted).toBe(true);
     });
 
+    describe('without a mouse', () => {
+      const openWithSound = {
+        name: 'Open A red apple on a table to play it with sound',
+      };
+
+      beforeEach(() => {
+        setSelectedAsset.mockClear();
+        revealSidebar.mockClear();
+        renderContent({
+          filteredIngredients: [videoIngredient],
+          singularType: IngredientCategory.INGREDIENT,
+          type: 'ingredients',
+        });
+      });
+
+      it('reaches the thumbnail with Tab and opens the inspector with Enter', async () => {
+        const user = userEvent.setup();
+        const thumbnail = screen.getByRole('button', openWithSound);
+        for (let step = 0; step < 20 && !thumbnail.matches(':focus'); step++) {
+          await user.tab();
+        }
+        expect(thumbnail).toHaveFocus();
+
+        await user.keyboard('{Enter}');
+
+        expect(setSelectedAsset).toHaveBeenCalledExactlyOnceWith(
+          videoIngredient,
+        );
+        expect(revealSidebar).toHaveBeenCalledTimes(1);
+      });
+
+      it('opens the inspector once when a finger taps the thumbnail', async () => {
+        const user = userEvent.setup();
+
+        await user.pointer({
+          keys: '[TouchA]',
+          target: screen.getByRole('button', openWithSound),
+        });
+
+        expect(setSelectedAsset).toHaveBeenCalledExactlyOnceWith(
+          videoIngredient,
+        );
+      });
+
+      it('opens no card on focus, whose sound button Tab could never reach', async () => {
+        vi.useFakeTimers();
+        try {
+          act(() => screen.getByRole('button', openWithSound).focus());
+          await act(() => vi.advanceTimersByTimeAsync(500));
+        } finally {
+          vi.useRealTimers();
+        }
+
+        expect(
+          screen.queryByTestId('ingredient-video-hover-preview'),
+        ).not.toBeInTheDocument();
+      });
+    });
+
     it('offers no preview for a video that is still generating or an image', () => {
       renderContent({
         filteredIngredients: [

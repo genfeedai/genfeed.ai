@@ -137,6 +137,74 @@ async function mockOrganizationAnalytics(page: Page): Promise<void> {
   );
 }
 
+/** An organization with one measured brand. */
+async function mockOrganizationAnalytics(page: Page): Promise<void> {
+  const totals = { totalEngagement: 310, totalPosts: 12, totalViews: 4200 };
+  await page.route(/\/organizations\/[^/]+\/analytics(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          attributes: { ...totals, totalBrands: 1, totalUsers: 2 },
+          id: 'organization-analytics',
+          type: 'analytics',
+        },
+      },
+    }),
+  );
+  await page.route(
+    /\/organizations\/[^/]+\/analytics\/platforms(?:\?|$)/,
+    (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              attributes: { platform: 'tiktok', postCount: 12, views: 4200 },
+              id: 'tiktok',
+              type: 'platform-comparison',
+            },
+          ],
+        },
+      }),
+  );
+  await page.route(/\/analytics\/overview(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: buildAnalyticsPeriodOverview({
+        ...totals,
+        coveredDestinations: 12,
+        eligibleDestinations: 12,
+        publishedDestinations: 12,
+        viewDestinations: 12,
+      }),
+    }),
+  );
+  await page.route(/\/analytics\/brands(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          attributes: {
+            data: [
+              {
+                ...totals,
+                activePlatforms: ['tiktok'],
+                avgEngagementRate: 7.4,
+                growth: 3,
+                id: 'brand-1',
+                name: 'Moonrise Studio',
+                organizationId: 'mock-org-id-e2e-test',
+                organizationName: 'Test Organization',
+              },
+            ],
+            pagination: { limit: 64, page: 1, total: 1, totalPages: 1 },
+            totals: { ...totals, growth: 3 },
+          },
+          id: 'brand-stats',
+          type: 'analytics-brand-stats',
+        },
+      },
+    }),
+  );
+}
+
 /** A thread whose reply holds one result card. */
 async function mockConversation(page: Page, card: object): Promise<void> {
   await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });

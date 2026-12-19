@@ -1212,6 +1212,7 @@ const UI_TEST_MESSAGES = {
           tags: 'Tags',
           type: 'Type',
         },
+        openVideoWithSound: 'Open {label} to play it with sound',
       },
       stack: {
         count: 'Carousel of {count} images',

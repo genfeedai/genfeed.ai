@@ -271,19 +271,19 @@ describe('filterScheduledItems', () => {
 });
 
 describe('formatScheduledTime', () => {
-  it('formats in the schedule timezone, not the viewer timezone', () => {
+  it('formats in the schedule timezone and names it', () => {
     const noonUtc = '2026-12-07T12:00:00.000Z';
     expect(formatScheduledTime(noonUtc, 'Europe/Paris')).toBe(
-      'Mon, Dec 7, 1:00 PM',
+      'Mon, Dec 7, 1:00 PM GMT+1',
     );
     expect(formatScheduledTime(noonUtc, 'America/Los_Angeles')).toBe(
-      'Mon, Dec 7, 4:00 AM',
+      'Mon, Dec 7, 4:00 AM PST',
     );
   });
 
   it('falls back to UTC for an unknown timezone and returns null for no date', () => {
     expect(formatScheduledTime('2026-12-07T12:00:00.000Z', 'Not/AZone')).toBe(
-      'Mon, Dec 7, 12:00 PM',
+      'Mon, Dec 7, 12:00 PM UTC',
     );
     expect(formatScheduledTime(null, 'UTC')).toBeNull();
     expect(formatScheduledTime('nope', 'UTC')).toBeNull();

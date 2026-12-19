@@ -1044,7 +1044,24 @@ describe('WorkflowApiService', () => {
     controller.abort();
 
     await expect(
-      service().getCreditsEstimate('workflow-1', controller.signal),
+      service().getCreditsEstimate('workflow-1', { signal: controller.signal }),
     ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('asks for the price of a saved run', async () => {
+    mocks.get.mockImplementationOnce(
+      async (_url: string, config?: { params?: { runId?: string } }) => ({
+        data: {
+          data: {
+            breakdown: [],
+            totalCredits: config?.params?.runId === 'run-1' ? 12 : 48,
+          },
+        },
+      }),
+    );
+
+    await expect(
+      service().getCreditsEstimate('workflow-1', { runId: 'run-1' }),
+    ).resolves.toMatchObject({ totalCredits: 12 });
   });
 });
