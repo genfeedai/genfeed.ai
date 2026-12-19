@@ -232,6 +232,34 @@ describe('Schedule', () => {
     expect(Linking.openURL).toHaveBeenCalledWith('https://x.com/post/1');
   });
 
+  it('shows a post the provider holds as a draft as a draft, not as published', async () => {
+    findScheduled.mockImplementation(async (_token, _scope, options) => ({
+      data: options.isNewestFirst
+        ? [
+            {
+              description: 'Waiting on the provider',
+              id: 'post-draft',
+              isProviderDraft: true,
+              platform: 'devto',
+              scheduledDate: '2026-12-16T09:00:00.000Z',
+              targetExecutionState: TargetExecutionState.PUBLISHED,
+              url: 'https://dev.to/brand/draft-1',
+            },
+          ]
+        : [],
+    }));
+    render(<Schedule />);
+
+    expect(await screen.findByText('Waiting on the provider')).toBeTruthy();
+    expect(screen.getByText(/, Draft on Dev\.to, not published$/)).toBeTruthy();
+    expect(screen.queryByText(/Published$/)).toBeNull();
+    expect(screen.queryByText('View post')).toBeNull();
+    fireEvent.click(screen.getByText('Open draft'));
+    expect(Linking.openURL).toHaveBeenCalledWith(
+      'https://dev.to/brand/draft-1',
+    );
+  });
+
   it('shows an error when nothing could be loaded', async () => {
     findScheduled.mockRejectedValue(new Error('Offline'));
     render(<Schedule />);

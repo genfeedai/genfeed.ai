@@ -10,6 +10,7 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { ContextsService } from '@api/collections/contexts/services/contexts.service';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import type { RouterService } from '@api/services/router/router.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -40,6 +41,7 @@ describe('ContextsService.autoCreateFromAccount', () => {
       },
     ];
     const embeddingRequests: unknown[] = [];
+    const postReads: Record<string, unknown>[] = [];
     const writes: ContextEmbeddingWriteInput[] = [];
     const prisma = {
       $executeRaw: async () => 1,
@@ -55,7 +57,12 @@ describe('ContextsService.autoCreateFromAccount', () => {
           );
         },
       },
-      post: { findMany: async () => posts },
+      post: {
+        findMany: async (args: { where: Record<string, unknown> }) => {
+          postReads.push(args.where);
+          return posts;
+        },
+      },
     };
     const embeddings = async (request: unknown) => {
       embeddingRequests.push(request);
@@ -115,5 +122,13 @@ describe('ContextsService.autoCreateFromAccount', () => {
       }),
     );
     expect(embeddingRequests).toEqual([]);
+    // Only live posts: one the provider still holds as a draft is left out.
+    expect(postReads).toEqual([
+      expect.objectContaining({
+        AND: expect.arrayContaining([PUBLISHED_AND_LIVE_WHERE]),
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+      }),
+    ]);
   });
 });

@@ -377,7 +377,10 @@ export function evaluatePostFollowUpSource(source: {
   switch (source.executionState) {
     case TargetExecutionState.PUBLISHED:
       return source.externalId
-        ? { kind: 'live', publishedAt: source.publishedAt ?? null }
+        ? {
+            kind: 'live',
+            publishedAt: source.publishedAt ?? source.publicationDate ?? null,
+          }
         : {
             kind: 'dead',
             reason:

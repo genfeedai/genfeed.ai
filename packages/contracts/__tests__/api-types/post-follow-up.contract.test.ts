@@ -310,12 +310,18 @@ describe('post follow-up source state', () => {
       externalId: '1850',
     };
     expect(evaluatePostFollowUpSource(delivered)).toEqual({ kind: 'pending' });
+  });
+
+  it('counts from the publication date when that is the only publish time', () => {
+    const publicationDate = new Date('2026-12-12T10:00:00Z');
     expect(
       evaluatePostFollowUpSource({
-        ...delivered,
-        publicationDate: new Date('2026-12-12T10:00:00Z'),
-      }).kind,
-    ).toBe('live');
+        ...base,
+        executionState: TargetExecutionState.PUBLISHED,
+        externalId: '1850',
+        publicationDate,
+      }),
+    ).toEqual({ kind: 'live', publishedAt: publicationDate });
   });
 
   it('holds a source that published without a provider id', () => {
