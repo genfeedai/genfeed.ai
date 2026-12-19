@@ -3339,6 +3339,7 @@
       "needsReview": "À examiner",
       "needsReviewCompact": "À examiner",
       "readOnly": "Lecture seule",
+      "viewOnlyAccess": "Vous avez un accès en consultation aux messages : vous ne pouvez pas répondre.",
       "review": "Examiner",
       "openExternal": "Ouvrir",
       "readSynced": "Lecture synchronisée",

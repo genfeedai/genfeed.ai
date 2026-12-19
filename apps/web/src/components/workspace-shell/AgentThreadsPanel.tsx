@@ -550,9 +550,11 @@ export default function AgentThreadsPanel({
                   currentRow={openThread ? renderRow(openThread) : undefined}
                   data-testid={`agent-threads-panel-group-${key}`}
                   hasMore={canLoadMore}
-                  isDefaultCollapsed={!isSearching}
+                  isDefaultCollapsed={!isSearching && !openThread}
                   itemCount={groups[key].length}
-                  key={sectionKey(key)}
+                  // Remounts when the open thread enters or leaves the group,
+                  // so opening a thread unfolds it and the user can still fold.
+                  key={`${sectionKey(key)}:${openThread ? 'open' : 'rest'}`}
                   selection={
                     isSelecting
                       ? groupSelection(foldTitles[key], groups[key])

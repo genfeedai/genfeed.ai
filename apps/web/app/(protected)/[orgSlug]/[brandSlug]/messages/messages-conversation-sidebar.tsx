@@ -7,13 +7,11 @@ import {
 import type { SocialPlatform } from '@genfeedai/contracts/interfaces';
 import { formatElapsedTime } from '@genfeedai/helpers/formatting/date/date.helper';
 import type { SocialConversationModel } from '@genfeedai/models/social/social-conversation.model';
-import {
-  ConversationSidebarSearch,
-  ConversationSidebarSection,
-  conversationSidebarRowClassName,
-} from '@genfeedai/ui';
+import { conversationSidebarRowClassName } from '@genfeedai/ui';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import SearchField from '@ui/content/search-field/SearchField';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
+import { ThreadListSection } from '@ui/lists/thread-list/ThreadList';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Avatar } from '@ui/primitives/avatar';
@@ -269,17 +267,20 @@ export function MessagesConversationSidebar({
   );
   const isBusy = Boolean(busyAction);
   const renderRow = (conversation: SocialConversationModel) => (
-    <ConversationRow
-      brandLabel={
-        conversation.brandId ? brandLabels.get(conversation.brandId) : undefined
-      }
-      conversation={conversation}
-      isDisabled={isBusy}
-      isSelected={conversation.id === selectedId}
-      key={conversation.id}
-      onPrefetch={onPrefetch}
-      onSelect={onSelect}
-    />
+    <li key={conversation.id}>
+      <ConversationRow
+        brandLabel={
+          conversation.brandId
+            ? brandLabels.get(conversation.brandId)
+            : undefined
+        }
+        conversation={conversation}
+        isDisabled={isBusy}
+        isSelected={conversation.id === selectedId}
+        onPrefetch={onPrefetch}
+        onSelect={onSelect}
+      />
+    </li>
   );
   // A reload keeps the rows on screen; the skeleton is only for a list that
   // has nothing to show yet.
@@ -422,13 +423,17 @@ export function MessagesConversationSidebar({
           {syncAction}
         </div>
       </div>
-      <ConversationSidebarSearch
-        action={filterAction}
-        ariaLabel={translate('sidebar.searchAria')}
-        placeholder={translate('sidebar.searchPlaceholder')}
-        value={search}
-        onChange={onSearchChange}
-      />
+      <div className="px-3 pb-2">
+        <SearchField
+          ariaLabel={translate('sidebar.searchAria')}
+          className="w-full"
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder={translate('sidebar.searchPlaceholder')}
+          value={search}
+        >
+          {filterAction}
+        </SearchField>
+      </div>
       {quickPlatforms.length > 0 ? (
         <div
           className="flex items-center justify-between gap-1.5 border-b border-border px-3 pb-2"
@@ -534,33 +539,34 @@ export function MessagesConversationSidebar({
             </div>
           </div>
         ) : singleSectionLabel ? (
-          <ConversationSidebarSection
-            count={conversations.length}
-            label={singleSectionLabel}
+          <ThreadListSection
+            itemCount={conversations.length}
+            key={view}
+            title={singleSectionLabel}
           >
             {conversations.map(renderRow)}
-          </ConversationSidebarSection>
+          </ThreadListSection>
         ) : (
           <div className="flex flex-col gap-2">
             {groups.needsYou.length > 0 ? (
-              <ConversationSidebarSection
-                count={groups.needsYou.length}
-                label={translate('sidebar.needsYou')}
+              <ThreadListSection
+                itemCount={groups.needsYou.length}
+                title={translate('sidebar.needsYou')}
               >
                 {groups.needsYou.map(renderRow)}
-              </ConversationSidebarSection>
+              </ThreadListSection>
             ) : null}
             {groups.inbox.length > 0 ? (
-              <ConversationSidebarSection
-                count={groups.inbox.length}
-                label={
+              <ThreadListSection
+                itemCount={groups.inbox.length}
+                title={
                   view === 'all'
                     ? translate('sidebar.other')
                     : translate('sidebar.views.inbox')
                 }
               >
                 {groups.inbox.map(renderRow)}
-              </ConversationSidebarSection>
+              </ThreadListSection>
             ) : null}
           </div>
         )}

@@ -2836,6 +2836,7 @@
       "needsReview": "Needs Review",
       "needsReviewCompact": "Needs review",
       "readOnly": "Read only",
+      "viewOnlyAccess": "You have view-only access to messages, so you can't reply.",
       "review": "Review",
       "openExternal": "Open",
       "readSynced": "Read synced",

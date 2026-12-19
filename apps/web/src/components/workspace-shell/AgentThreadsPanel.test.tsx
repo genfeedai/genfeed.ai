@@ -89,16 +89,26 @@ const getThreadHref = (threadId: string) => `/acme/~/agent/${threadId}`;
 function renderPanel(
   props: Partial<Parameters<typeof AgentThreadsPanel>[0]> = {},
 ) {
-  return render(
+  const panel = (
+    panelProps: Partial<Parameters<typeof AgentThreadsPanel>[0]>,
+  ) => (
     <AgentThreadsPanel
       apiService={apiService}
       assistantHref="/acme/~/agent"
       getThreadHref={getThreadHref}
       threads={threads}
-      {...props}
-    />,
-    { wrapper: queryClientWrapper(createTestQueryClient()) },
+      {...panelProps}
+    />
   );
+  const view = render(panel(props), {
+    wrapper: queryClientWrapper(createTestQueryClient()),
+  });
+
+  return {
+    ...view,
+    rerenderPanel: (nextProps: typeof props) =>
+      view.rerender(panel({ ...props, ...nextProps })),
+  };
 }
 
 const section = (name: string) =>
@@ -281,21 +291,39 @@ describe('AgentThreadsPanel', () => {
     ).toEqual([screen.getByRole('link', { name: /Spring captions/ })]);
   });
 
-  it('keeps the open thread in sight while its fold is closed', async () => {
+  it('unfolds the group of the open thread and highlights its row', async () => {
     const user = userEvent.setup();
     useAgentChatStore.getState().setThreadSnoozed('running', true);
     renderPanel({ openThreadId: 'running' });
 
-    expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'false');
-    expect(
-      screen.getByTestId('agent-threads-panel-thread-running'),
-    ).toBeVisible();
+    expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'true');
+    const openRow = screen.getByTestId('agent-threads-panel-thread-running');
+    expect(openRow).toBeVisible();
+    expect(within(openRow).getByRole('link')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(screen.queryByRole('link', { name: /Old idea/ })).toBeNull();
 
+    // Folding it by hand still leaves the open thread in sight, once.
     await user.click(section('Snoozed'));
+    expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'false');
     expect(
       screen.getAllByTestId('agent-threads-panel-thread-running'),
     ).toHaveLength(1);
+  });
+
+  it('unfolds a group when one of its threads is opened later', () => {
+    useAgentChatStore.getState().setThreadSnoozed('running', true);
+    const { rerenderPanel } = renderPanel();
+    expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'false');
+
+    rerenderPanel({ openThreadId: 'running' });
+
+    expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByTestId('agent-threads-panel-thread-running'),
+    ).toBeVisible();
   });
 
   it('shows what a thread made as its picture', () => {

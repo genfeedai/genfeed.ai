@@ -37,10 +37,17 @@ export default function TopbarBreadcrumbs({
   } = useSidebarNavigation();
   const { href } = useOrgUrl();
 
-  const groupLabel = rootLabel || breadcrumbRootLabel || fallbackRootLabel;
+  const rootSegmentLabel =
+    rootLabel || breadcrumbRootLabel || fallbackRootLabel;
   const canExitNestedGroup = Boolean(
     activeGroupId && breadcrumbPageLabel && nestedGroupId,
   );
+  // A section with a single page shares its name: show it once, as the page.
+  const isSinglePageSection =
+    !breadcrumbParentLabel &&
+    !canExitNestedGroup &&
+    breadcrumbPageLabel === rootSegmentLabel;
+  const groupLabel = isSinglePageSection ? undefined : rootSegmentLabel;
   // Admin pages live outside any organization or brand.
   const getCrumbHref = (path: string) =>
     path === APP_ROUTES.ADMIN.ROOT ||

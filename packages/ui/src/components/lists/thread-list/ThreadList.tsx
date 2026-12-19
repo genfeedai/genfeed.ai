@@ -194,7 +194,10 @@ export function ThreadListRow({
         aria-current={isCurrent ? 'page' : undefined}
         className={cn(
           'flex items-start gap-2 rounded-lg px-2 py-1.5 outline-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+          // The menu always shows on touch and keeps its own space there. With a
+          // hover pointer it covers the time, so the title gets that width.
           hasActions && 'pr-10',
+          hasActions && time && '[@media(hover:hover)]:pr-2',
         )}
         href={href}
         onClick={
@@ -243,7 +246,10 @@ export function ThreadListRow({
           <span
             className={cn(
               'mt-0.5 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground',
-              hasActions && hoverConcealClassName(),
+              hasActions && [
+                hoverConcealClassName(),
+                'min-w-8 text-right [@media(hover:none)]:hidden',
+              ],
             )}
           >
             {time}

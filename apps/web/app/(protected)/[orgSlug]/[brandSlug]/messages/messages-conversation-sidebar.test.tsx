@@ -1,9 +1,11 @@
 import type { SocialConversationModel } from '@genfeedai/models/social/social-conversation.model';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 import type { MessagesConversationSidebarProps } from '@/props/messages/messages-conversation-sidebar.props';
 import messages from '../../../../../messages/en/common.json';
+import uiMessages from '../../../../../messages/en/ui.json';
 import {
   groupMessageConversations,
   MessagesConversationSidebar,
@@ -51,7 +53,10 @@ function renderSidebar(
   overrides: Partial<MessagesConversationSidebarProps> = {},
 ) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ common: messages }}>
+    <NextIntlClientProvider
+      locale="en"
+      messages={{ common: messages, ui: uiMessages }}
+    >
       <MessagesConversationSidebar
         accounts={[]}
         automationState="all"
@@ -97,6 +102,24 @@ function renderSidebar(
 }
 
 describe('MessagesConversationSidebar', () => {
+  it('folds a group from its header, like the thread list', async () => {
+    const user = userEvent.setup();
+    renderSidebar({
+      conversations: [
+        conversation('c1', { participantName: 'maya', unreadCount: 2 }),
+        conversation('c2', { participantName: 'lena', unreadCount: 0 }),
+      ],
+      hasConnectedAccounts: true,
+    });
+
+    const header = screen.getByRole('button', { name: /needs you\s*· 1/i });
+    expect(header).toHaveAttribute('aria-expanded', 'true');
+    await user.click(header);
+
+    expect(screen.queryByRole('button', { name: /with maya/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /with lena/ })).toBeVisible();
+  });
+
   it('keeps names and previews as their author typed them', () => {
     renderSidebar({
       conversations: [

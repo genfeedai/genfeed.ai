@@ -3339,6 +3339,7 @@
       "needsReview": "Prüfung nötig",
       "needsReviewCompact": "Prüfung nötig",
       "readOnly": "Nur Lesen",
+      "viewOnlyAccess": "Sie können Nachrichten nur ansehen und daher nicht antworten.",
       "review": "Prüfen",
       "openExternal": "Öffnen",
       "readSynced": "Lesestatus synchronisiert",
