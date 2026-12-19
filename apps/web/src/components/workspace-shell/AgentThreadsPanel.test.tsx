@@ -281,6 +281,23 @@ describe('AgentThreadsPanel', () => {
     ).toEqual([screen.getByRole('link', { name: /Spring captions/ })]);
   });
 
+  it('keeps the open thread in sight while its fold is closed', async () => {
+    const user = userEvent.setup();
+    useAgentChatStore.getState().setThreadSnoozed('running', true);
+    renderPanel({ openThreadId: 'running' });
+
+    expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.getByTestId('agent-threads-panel-thread-running'),
+    ).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Old idea/ })).toBeNull();
+
+    await user.click(section('Snoozed'));
+    expect(
+      screen.getAllByTestId('agent-threads-panel-thread-running'),
+    ).toHaveLength(1);
+  });
+
   it('shows what a thread made as its picture', () => {
     renderPanel();
 

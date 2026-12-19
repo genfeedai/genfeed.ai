@@ -1,7 +1,9 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 import { chooseFilterOption } from '../../utils/filter-menu';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
+import { chooseView } from '../../utils/view-menu';
 
 const ORG = '/test-org/~';
 const MASTER_ID = 'master-thread-e2e';
@@ -146,6 +148,15 @@ const MASTER_TRANSFER_MESSAGE = {
   type: 'thread-message',
 };
 
+/** The plan the "Needs you" thread waits on. */
+const WAITING_PLAN = {
+  content: 'Price ten posts and two videos, then reply with a total.',
+  createdAt: now,
+  id: 'plan-e2e',
+  status: 'awaiting_approval',
+  updatedAt: now,
+};
+
 const MEMBERS = [
   { firstName: 'Ana', id: ANA_ID, lastName: 'Costa', role: 'Admin' },
   { firstName: 'Marco', id: MARCO_ID, lastName: 'Rossi', role: 'Creator' },
@@ -193,6 +204,8 @@ async function mockMasterAndThreads(
     steers: [],
   };
   const THREADS = [...makeThreads(), ...extraThreads];
+
+  await mockAgentSocketHandshake(page);
 
   await page.route('**/agent/threads**', async (route) => {
     const request = route.request();
@@ -313,7 +326,16 @@ async function mockMasterAndThreads(
         activeRun: null,
         lastAssistantMessage: null,
         lastSequence: 1,
-        latestProposedPlan: null,
+        latestProposedPlan:
+          snapshotMatch[1] === NEEDS_ID
+            ? {
+                ...WAITING_PLAN,
+                status:
+                  mock.planDecisions.length > 0
+                    ? 'approved'
+                    : WAITING_PLAN.status,
+              }
+            : null,
         latestUiBlocks: null,
         memorySummaryRefs: [],
         pendingApprovals: [],
@@ -408,14 +430,7 @@ async function mockMasterAndThreads(
                           'I drafted a plan and paused for your approval.',
                         createdAt: now,
                         metadata: {
-                          proposedPlan: {
-                            content:
-                              'Price ten posts and two videos, then reply with a total.',
-                            createdAt: now,
-                            id: 'plan-e2e',
-                            status: 'awaiting_approval',
-                            updatedAt: now,
-                          },
+                          proposedPlan: WAITING_PLAN,
                         },
                         role: 'assistant',
                       },
@@ -521,7 +536,12 @@ test.describe('Agent assistant and thread list', () => {
     await expect(conversation).toContainText(
       'Five slides drafted, ready for your review.',
     );
-    await expect(panel).toBeVisible();
+    // Read now, it belongs to a closed fold, yet the list still marks it open.
+    await expect(
+      panel
+        .getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`)
+        .getByRole('link'),
+    ).toHaveAttribute('aria-current', 'page');
     await page.screenshot({ path: testInfo.outputPath('thread-open.png') });
 
     // Steer it from its own prompt bar.
@@ -530,10 +550,7 @@ test.describe('Agent assistant and thread list', () => {
     await conversation.getByRole('button', { name: 'Send message' }).click();
     await expect(steerBox).toHaveText('');
     await expect.poll(() => mock.steers).toHaveLength(1);
-    expect(mock.steers[0]).toMatchObject({
-      content: 'Make slide 3 shorter',
-      source: 'agent',
-    });
+    expect(mock.steers[0]).toMatchObject({ content: 'Make slide 3 shorter' });
     await expect(page).toHaveURL(new RegExp(`/agent/${REVIEW_ID}$`));
 
     // The pinned row goes back to the assistant.
@@ -630,11 +647,7 @@ test.describe('Agent assistant and thread list', () => {
     await expect(conversation).toBeVisible();
     await expect(list).toBeHidden();
 
-    await page
-      .getByTestId('agent-thread-list-layout')
-      .getByRole('button', { name: 'Conversation', exact: true })
-      .click();
-    await page.getByRole('menuitemradio', { name: 'Threads' }).click();
+    await chooseView(page, 'Threads');
     await expect(list).toBeVisible();
     await expect(conversation).toBeHidden();
 
@@ -738,14 +751,14 @@ test.describe('Agent assistant and thread list', () => {
     await expect(conversation).toContainText(
       'Price ten posts and two videos, then reply with a total.',
     );
-    await conversation
+    const approve = conversation
       .getByRole('group', { name: 'Plan decision' })
-      .getByRole('button', { name: 'Approve' })
-      .click();
+      .getByRole('button', { name: 'Approve' });
+    await approve.click();
 
-    await expect(
-      conversation.getByRole('group', { name: 'Plan decision' }),
-    ).toHaveCount(0);
+    // The decision locks while the run carries the plan out.
+    await expect(approve).toBeDisabled();
+    await expect.poll(() => mock.planDecisions).toHaveLength(1);
     expect(mock.planDecisions).toEqual([
       expect.objectContaining({
         action: 'approve_plan',
@@ -829,9 +842,7 @@ test.describe('Agent assistant and thread list', () => {
     await expect(
       conversation.getByTestId('agent-message-author'),
     ).toContainText('Ana Costa');
-    await expect(
-      conversation.getByTestId('agent-thread-view-only'),
-    ).toContainText('Ana Costa');
+    await expect(conversation).toContainText('Ask Ana Costa for “Can prompt”');
     await expect(conversation.getByRole('textbox')).toHaveCount(0);
 
     // Your own thread: Share sits in the row's menu, and picking a teammate

@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 import { holdRequests } from '../../utils/block-skeleton-helpers';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
@@ -91,33 +92,6 @@ async function fulfillJson(route: Route, body: unknown): Promise<void> {
     body: JSON.stringify(body),
     contentType: 'application/json',
     status: 200,
-  });
-}
-
-// The composer stays disabled until the agent socket connects: complete only
-// the socket.io handshake.
-async function mockAgentSocketHandshake(page: Page): Promise<void> {
-  await page.addInitScript(() =>
-    Object.assign(window, { __playwright_socket_fixture: true }),
-  );
-  await page.routeWebSocket('**/socket.io/**', (connection) => {
-    connection.send(
-      `0${JSON.stringify({
-        maxPayload: 1000000,
-        pingInterval: 25000,
-        pingTimeout: 20000,
-        sid: 'layout-e2e',
-        upgrades: [],
-      })}`,
-    );
-    connection.onMessage((message) => {
-      if (typeof message === 'string' && message.startsWith('40')) {
-        connection.send('40{"sid":"layout-e2e"}');
-      }
-      if (message === '2') {
-        connection.send('3');
-      }
-    });
   });
 }
 
@@ -504,11 +478,14 @@ test.describe('Agent master conversation layout', () => {
     );
     expect(Math.round(Number(stored) * 100)).toBe(share);
 
-    // A reload keeps the split.
+    // Outputs start closed on a fresh load; opened again, they keep the split.
     await page.reload();
     await expect(
       page.getByText('Schedule my posts for the week, take 8'),
     ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Show outputs', exact: true })
+      .click();
     await expect(
       page.getByRole('button', { name: 'Hide outputs', exact: true }),
     ).toHaveAttribute('aria-expanded', 'true');

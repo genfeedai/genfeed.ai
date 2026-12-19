@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 const ORG = '/test-org/~';
@@ -60,33 +61,6 @@ async function fulfillJson(route: Route, body: unknown): Promise<void> {
     body: JSON.stringify(body),
     contentType: 'application/json',
     status: 200,
-  });
-}
-
-// The composer stays disabled until the agent socket connects: complete only
-// the socket.io handshake.
-async function mockAgentSocketHandshake(page: Page): Promise<void> {
-  await page.addInitScript(() =>
-    Object.assign(window, { __playwright_socket_fixture: true }),
-  );
-  await page.routeWebSocket('**/socket.io/**', (connection) => {
-    connection.send(
-      `0${JSON.stringify({
-        maxPayload: 1000000,
-        pingInterval: 25000,
-        pingTimeout: 20000,
-        sid: 'local-workspace-e2e',
-        upgrades: [],
-      })}`,
-    );
-    connection.onMessage((message) => {
-      if (typeof message === 'string' && message.startsWith('40')) {
-        connection.send('40{"sid":"local-workspace-e2e"}');
-      }
-      if (message === '2') {
-        connection.send('3');
-      }
-    });
   });
 }
 

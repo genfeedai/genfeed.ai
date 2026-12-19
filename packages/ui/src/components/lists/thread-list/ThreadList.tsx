@@ -49,11 +49,12 @@ const STATUS_ICONS: Record<ThreadListStatus, ReactElement> = {
 /**
  * One group of a flat thread list: a quiet header with the count, then plain
  * rows. The header folds the group away, and folded rows stay out of the
- * accessibility tree. A group with nothing in it, and nothing more to load,
+ * accessibility tree, except the row of the open thread. A group with nothing in it, and nothing more to load,
  * renders nothing.
  */
 export function ThreadListSection({
   children,
+  currentRow,
   hasMore = false,
   isDefaultCollapsed = false,
   itemCount,
@@ -67,6 +68,9 @@ export function ThreadListSection({
   if (itemCount === 0 && !hasMore) {
     return null;
   }
+
+  const isShowingOnlyCurrent = !isOpen && Boolean(currentRow);
+  const isListHidden = !isOpen && !isShowingOnlyCurrent;
 
   return (
     <section className="flex flex-col" data-testid={dataTestId}>
@@ -109,11 +113,11 @@ export function ThreadListSection({
         ) : null}
       </h3>
       <ul
-        className={cn('flex flex-col', !isOpen && 'hidden')}
-        hidden={!isOpen}
+        className={cn('flex flex-col', isListHidden && 'hidden')}
+        hidden={isListHidden}
         id={listId}
       >
-        {children}
+        {isShowingOnlyCurrent ? currentRow : children}
       </ul>
     </section>
   );

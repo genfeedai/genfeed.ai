@@ -540,8 +540,12 @@ export default function AgentThreadsPanel({
             ))}
             {FOLDED_GROUPS.map((key) => {
               const canLoadMore = key === 'resolved' && canLoadMoreResolved;
+              const openThread = groups[key].find(
+                (thread) => thread.id === openThreadId,
+              );
               return (
                 <ThreadListSection
+                  currentRow={openThread ? renderRow(openThread) : undefined}
                   data-testid={`agent-threads-panel-group-${key}`}
                   hasMore={canLoadMore}
                   isDefaultCollapsed={!isSearching}
