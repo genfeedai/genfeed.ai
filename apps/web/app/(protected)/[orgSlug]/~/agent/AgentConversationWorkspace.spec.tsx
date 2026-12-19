@@ -45,7 +45,10 @@ const sidebar = vi.hoisted(() => {
   };
   return state;
 });
-vi.mock('@contexts/ui/context-sidebar-context', () => ({
+vi.mock('@contexts/ui/context-sidebar-context', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@contexts/ui/context-sidebar-context')
+  >()),
   useContextSidebar: () => sidebar,
 }));
 
