@@ -357,4 +357,113 @@ describe('AcpStdioClient', () => {
 
     await expect(pending).rejects.toBeInstanceOf(AcpProcessError);
   });
+
+  it('rejects a complete multibyte frame over the byte limit and disposes the connection', async () => {
+    const mock = createMockChild();
+    const client = new AcpStdioClient({ child: mock.child });
+    const pending = client.initialize();
+    const sent = JSON.parse(await mock.waitForStdinLine(0)) as { id: number };
+
+    // Under the limit in characters, over it in UTF-8 bytes.
+    const frame = JSON.stringify({
+      id: sent.id,
+      jsonrpc: '2.0',
+      result: {
+        agentInfo: { name: 'é'.repeat(MAX_ACP_STDOUT_FRAME_BYTES / 2) },
+        protocolVersion: 1,
+      },
+    });
+    expect(frame.length).toBeLessThan(MAX_ACP_STDOUT_FRAME_BYTES);
+    mock.child.stdout?.emit('data', `${frame}\n`);
+
+    await expect(pending).rejects.toBeInstanceOf(AcpProcessError);
+    expect(client.isAlive()).toBe(false);
+  });
+
+  it('rejects an incomplete multibyte frame once its chunks pass the byte limit', async () => {
+    const mock = createMockChild();
+    const client = new AcpStdioClient({ child: mock.child });
+    const pending = client.initialize();
+    await mock.waitForStdinLine(0);
+
+    const chunk = 'é'.repeat(MAX_ACP_STDOUT_FRAME_BYTES / 8);
+    for (let sentChunks = 0; sentChunks < 4; sentChunks += 1) {
+      mock.child.stdout?.emit('data', chunk);
+    }
+    expect(client.isAlive()).toBe(true);
+
+    mock.child.stdout?.emit('data', 'é');
+    await expect(pending).rejects.toBeInstanceOf(AcpProcessError);
+    expect(client.isAlive()).toBe(false);
+  });
+
+  it('decodes a multibyte frame within the byte limit when it arrives in pieces', async () => {
+    const mock = createMockChild();
+    const client = new AcpStdioClient({ child: mock.child });
+    const pending = client.initialize();
+    const sent = JSON.parse(await mock.waitForStdinLine(0)) as { id: number };
+
+    const name = 'é🎬'.repeat(1000);
+    const bytes = Buffer.from(
+      `${JSON.stringify({
+        id: sent.id,
+        jsonrpc: '2.0',
+        result: { agentInfo: { name }, protocolVersion: 1 },
+      })}\n`,
+    );
+    // An odd piece size splits characters across writes.
+    for (let offset = 0; offset < bytes.length; offset += 777) {
+      (mock.child.stdout as PassThrough).write(
+        bytes.subarray(offset, offset + 777),
+      );
+    }
+
+    expect((await pending).agentInfo?.name).toBe(name);
+    expect(client.isAlive()).toBe(true);
+  });
+
+  it.each([
+    ['session/resume', 'resumeSession'],
+    ['session/load', 'loadSession'],
+  ] as const)(
+    'keeps the modes and configuration returned by %s',
+    async (method, call) => {
+      const mock = createMockChild();
+      const client = new AcpStdioClient({ child: mock.child });
+      const pending = client[call]({
+        cwd: '/workspace',
+        mcpServers: [],
+        sessionId: 'sess-restored',
+      });
+      const sent = JSON.parse(await mock.waitForStdinLine(0)) as {
+        id: number;
+        method: string;
+      };
+      expect(sent.method).toBe(method);
+
+      const restored = {
+        configOptions: [
+          {
+            category: 'model',
+            currentValue: 'pro',
+            id: 'model-choice',
+            options: [{ name: 'Pro', value: 'pro' }],
+          },
+        ],
+        modes: {
+          availableModes: [{ id: 'plan', name: 'Plan' }],
+          currentModeId: 'plan',
+        },
+      };
+      mock.child.stdout?.emit(
+        'data',
+        `${JSON.stringify({ id: sent.id, jsonrpc: '2.0', result: restored })}\n`,
+      );
+
+      expect(await pending).toEqual({
+        ...restored,
+        sessionId: 'sess-restored',
+      });
+    },
+  );
 });
