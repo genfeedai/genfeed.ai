@@ -6,8 +6,12 @@ import {
   ContextSidebarProvider,
   useContextSidebar,
 } from '@contexts/ui/context-sidebar-context';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
+import { Button } from '@ui/primitives/button';
 import {
   Dialog,
   DialogBody,
@@ -17,7 +21,9 @@ import {
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { PageHeaderSlotContext } from '@ui/primitives/page-header-slot.context';
+import { ExternalLink } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
@@ -75,7 +81,9 @@ function WorkflowCanvas({ workflowId }: { workflowId: string }): ReactElement {
 export default function WorkflowCanvasModal(): ReactElement | null {
   const { close, workflowId } = useWorkflowCanvasModal();
   const pathname = usePathname();
+  const { activeHref } = useOrgUrl();
   const translate = useTranslations('common.contextSidebar');
+  const translatePanel = useTranslations('common.sidePanel');
   const translateIcon = useTranslations('ui.iconLabels');
   const { refs, slot } = useModalHeaderSlot();
 
@@ -131,6 +139,22 @@ export default function WorkflowCanvasModal(): ReactElement | null {
             data-testid="page-header-primary"
             ref={refs.primaryElement}
           />
+          <Button
+            asChild
+            size={ButtonSize.ICON}
+            variant={ButtonVariant.GHOST}
+            withWrapper={false}
+          >
+            <Link
+              aria-label={translatePanel('openFullPage')}
+              href={activeHref(
+                `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${encodeURIComponent(workflowId)}`,
+              )}
+              title={translatePanel('openFullPage')}
+            >
+              <ExternalLink aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
           <DialogHeaderClose ariaLabel={translateIcon('close')} />
         </DialogHeader>
         <PageHeaderSlotContext.Provider value={slot}>

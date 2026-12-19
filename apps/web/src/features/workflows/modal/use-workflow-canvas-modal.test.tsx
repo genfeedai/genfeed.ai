@@ -52,8 +52,10 @@ describe('useWorkflowCanvasModal', () => {
     ]);
   });
 
-  it('closes Settings and Connectors when it opens and keeps the rest', () => {
-    history.entries = ['/x?connectors=agents&settings=brand%2Fprofile&keep=1'];
+  it('closes Settings, Connectors and a result when it opens and keeps the rest', () => {
+    history.entries = [
+      '/x?connectors=agents&settings=brand%2Fprofile&result=media%3Aa&keep=1',
+    ];
     const { result } = renderHook(() => useWorkflowCanvasModal());
 
     act(() => result.current.open('wf-1'));

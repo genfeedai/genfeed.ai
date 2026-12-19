@@ -12,6 +12,8 @@ type PlatformConfigEntry = {
 };
 
 export type Props = {
+  /** Whether a row opens the trend in the sidebar, or else its page. */
+  hasRowSidebar?: boolean;
   isLoadingTrends: boolean;
   relevance: 'brand' | 'market';
   trendingTopics: TrendItem[];

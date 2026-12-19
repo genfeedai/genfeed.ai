@@ -11,6 +11,7 @@ import {
   isProtectedBootstrapBypassed,
   loadServerAdminAccess,
 } from '@/server/protected-bootstrap.server';
+import AdminAccessRecovery from './admin-access-recovery';
 import AdminAccessRestricted from './admin-access-restricted';
 
 /**
@@ -32,7 +33,9 @@ import AdminAccessRestricted from './admin-access-restricted';
  * A visitor without admin access is redirected to the app root, which resolves
  * their workspace, instead of getting a 404 inside the admin chrome. A super
  * admin on a network outside `ADMIN_ALLOWED_IPS` is told so, with the address
- * to add, because a redirect looks the same as a missing role.
+ * to add, because a redirect looks the same as a missing role. When the token
+ * exchange failed in transit, nobody knows yet whether the visitor is an admin:
+ * the pages stay closed while the recovery asks the server again.
  */
 async function playwrightAdminAccess(): Promise<ServerAdminAccess> {
   if (await isPlaywrightAdminDenied()) {
@@ -53,6 +56,14 @@ export default async function AdminLayout({ children }: LayoutProps) {
     // Send the visitor back to their workspace. Rendering a 404 here would
     // leave the admin shell's rails around it.
     redirect(APP_ROUTES.ROOT);
+  }
+
+  if (access.status === 'unverified') {
+    return (
+      <AppPageIntlProvider pages={messages}>
+        <AdminAccessRecovery />
+      </AppPageIntlProvider>
+    );
   }
 
   if (access.status === 'ip-denied') {

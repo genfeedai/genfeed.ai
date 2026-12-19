@@ -21,6 +21,9 @@ vi.mock('./use-workflow-canvas-modal', () => ({
 vi.mock('./use-save-workflow-on-close', () => ({
   useSaveWorkflowOnClose: vi.fn(),
 }));
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ activeHref: (path: string) => `/acme/moonrise${path}` }),
+}));
 vi.mock('next/navigation', () => ({ usePathname: () => modal.pathname }));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -97,6 +100,14 @@ describe('WorkflowCanvasModal', () => {
         'Node settings',
       ),
     ).toBeInTheDocument();
+  });
+
+  it("links to the workflow's full page", () => {
+    render(<WorkflowCanvasModal />);
+
+    expect(
+      screen.getByRole('link', { name: 'Open full page' }),
+    ).toHaveAttribute('href', '/acme/moonrise/automation/workflows/wf-1');
   });
 
   it('closes from its button and with Escape, but not from a field', () => {

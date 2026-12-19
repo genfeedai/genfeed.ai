@@ -47,6 +47,27 @@ const ANALYTICS_CARD = {
   title: 'Analytics summary (30d)',
   type: 'analytics_snapshot_card',
 };
+const TRENDS_CARD = {
+  id: 'trends-tiktok-1766150000000',
+  outcomeBullets: ['Cozy gaming'],
+  primaryCta: { href: '/discovery/trends', label: 'Open trends' },
+  status: 'completed',
+  title: 'TikTok trends loaded',
+  type: 'completion_summary_card',
+};
+const TREND = {
+  createdAt: CREATED_AT,
+  expiresAt: '2026-12-31T10:00:00.000Z',
+  growthRate: 12,
+  id: 'trend-1',
+  isCurrent: true,
+  mentions: 5400,
+  metadata: { growthMeasured: true },
+  platform: 'tiktok',
+  requiresAuth: false,
+  topic: 'Cozy gaming',
+  viralityScore: 72,
+};
 
 /** An organization with one measured brand. */
 async function mockOrganizationAnalytics(page: Page): Promise<void> {
@@ -366,6 +387,57 @@ test.describe('Agent result details', () => {
         'href',
         /\/analytics\/overview\?startDate=[\d-]+&endDate=[\d-]+$/,
       );
+      const overflow = await dialog.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      const done = dialog.getByRole('button', { exact: true, name: 'Done' });
+      await expect(done).toBeInViewport({ ratio: 1 });
+      await done.click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText('Your result is ready.')).toBeVisible();
+    });
+
+    test(`opens trends over the conversation at ${viewport.width}`, async ({
+      authenticatedPage: page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await mockConversation(page, TRENDS_CARD);
+      await page.route('**/trends/discovery**', (route) =>
+        route.fulfill({
+          json: {
+            summary: {
+              connectedPlatforms: ['tiktok'],
+              lockedPlatforms: [],
+              totalTrends: 1,
+            },
+            trends: [TREND],
+          },
+        }),
+      );
+      await page.goto(brandPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
+        timeout: ROUTE_TIMEOUT_MS,
+        waitUntil: 'domcontentloaded',
+      });
+      await expect(page.getByText('Cozy gaming')).toBeVisible();
+      await testInfo.attach('trends-card', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await page.getByRole('button', { name: 'See all' }).click();
+
+      const dialog = page.getByRole('dialog', { name: 'Trends' });
+      await expect(
+        dialog.getByRole('link', { name: 'Open Cozy gaming' }),
+      ).toHaveAttribute('href', /\/discovery\/trends\/trend-1$/);
+      await testInfo.attach('trends-details', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await expect(
+        dialog.getByRole('link', { exact: true, name: 'Open trends' }),
+      ).toHaveAttribute('href', /\/discovery\/trends$/);
       const overflow = await dialog.evaluate(
         (element) => element.scrollWidth - element.clientWidth,
       );

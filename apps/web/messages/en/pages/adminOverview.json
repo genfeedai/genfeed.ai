@@ -63,5 +63,10 @@
     "yourAddress": "Your address: {ip}",
     "unknownAddress": "Your address could not be read from this request.",
     "backToWorkspace": "Back to workspace"
+  },
+  "accessUnverified": {
+    "checking": "Checking your admin access",
+    "title": "We could not check your admin access",
+    "description": "The connection failed before your session could be checked, so the admin pages stay closed. Try again in a moment."
   }
 }

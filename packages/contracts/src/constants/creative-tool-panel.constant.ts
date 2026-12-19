@@ -1,3 +1,4 @@
+import { AGENT_RESULT_MODAL_PARAM } from './agent-result-modal.constant';
 import { APP_ROUTES } from './routes.constant';
 
 /**
@@ -48,13 +49,17 @@ export function parseCreativeToolParam(
   return isCreativeTool(tool) && projectId ? { projectId, tool } : null;
 }
 
-/** `searchString` with the project open beside the conversation, or closed. */
+/**
+ * `searchString` with the project open beside the conversation, or closed. An
+ * open result would cover the tool, so opening a project closes it.
+ */
 export function withCreativeToolParam(
   searchString: string,
   project: CreativeToolProject | null,
 ): string {
   const params = new URLSearchParams(searchString);
   if (project) {
+    params.delete(AGENT_RESULT_MODAL_PARAM);
     params.set(CREATIVE_TOOL_PARAM, `${project.tool}:${project.projectId}`);
   } else {
     params.delete(CREATIVE_TOOL_PARAM);
