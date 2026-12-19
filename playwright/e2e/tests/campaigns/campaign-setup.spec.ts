@@ -92,9 +92,7 @@ test.describe('Campaign setup and responsive actions', () => {
           name: 'Generate content with AI',
           exact: true,
         }),
-        page.getByRole('button', { name: 'Start', exact: true }),
-        page.getByRole('button', { name: 'Archive', exact: true }),
-        page.getByRole('link', { name: 'Edit', exact: true }),
+        page.getByRole('button', { name: 'More actions', exact: true }),
       ]) {
         await expect(control).toBeVisible();
         const box = await control.boundingBox();
@@ -109,6 +107,21 @@ test.describe('Campaign setup and responsive actions', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+      // Everything but the main action sits behind the one "..." menu.
+      await page
+        .getByRole('button', { name: 'More actions', exact: true })
+        .click();
+      await expect(page.getByRole('menuitem')).toHaveText([
+        'Start',
+        'Edit',
+        'Archive',
+      ]);
+      await testInfo.attach(`campaign-menu-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toBeHidden();
       await page
         .getByRole('button', { name: 'Generate content with AI', exact: true })
         .click();
