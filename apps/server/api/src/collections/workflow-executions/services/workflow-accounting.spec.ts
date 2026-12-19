@@ -192,6 +192,28 @@ describe('workflow accounting', () => {
     expect(dynamic.estimatedCredits).toBeNull();
     expect(dynamic.nodes[0]?.unresolvedReason).toBe('runtime_duration');
   });
+  it('leaves the estimate open when a provider render has no model to price', async () => {
+    const estimate = await captureWorkflowCostEstimate(
+      asPrismaService(fixture()),
+      'org',
+      [
+        createExecutableActionNode({
+          actionId: 'talkingHeadScript',
+          id: 'script',
+        }),
+        createExecutableActionNode({ actionId: 'aiAvatarVideo', id: 'avatar' }),
+      ],
+    );
+
+    // Pricing the render at zero told the user "3" for a run that cost 65.
+    expect(estimate.estimatedCredits).toBeNull();
+    expect(estimate.nodes.find(({ nodeId }) => nodeId === 'avatar')).toEqual(
+      expect.objectContaining({
+        estimatedCredits: null,
+        unresolvedReason: 'model_unresolved',
+      }),
+    );
+  });
   it('keeps refunds fractional, node totals exact, and missing provider evidence unavailable', async () => {
     const db = fixture();
     db.workflowExecution.findMany.mockResolvedValue([

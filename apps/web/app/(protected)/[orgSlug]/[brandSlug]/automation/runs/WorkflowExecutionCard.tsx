@@ -16,6 +16,7 @@ import type { WorkflowExecutionCardProps } from '@/features/automation/props/wor
 import {
   formatExecutionDuration,
   formatExecutionRelativeTime,
+  getExecutionDurationMs,
   getExecutionStatusLabel,
 } from '@/features/automation/utils/workflow-execution.helpers';
 
@@ -31,13 +32,8 @@ export default function WorkflowExecutionCard({
   const isActive =
     execution.status === WorkflowExecutionStatus.PENDING ||
     execution.status === WorkflowExecutionStatus.RUNNING;
-  const actionIds = Array.from(
-    new Set(
-      (execution.nodeResults ?? [])
-        .map((result) => result.actionId)
-        .filter((actionId): actionId is string => Boolean(actionId)),
-    ),
-  );
+
+  const durationMs = getExecutionDurationMs(execution);
 
   return (
     <div className="gen-card flex flex-col gap-3 p-4">
@@ -59,16 +55,11 @@ export default function WorkflowExecutionCard({
               {execution.creditsUsed} {translate('creditsSuffix')}
             </span>
           ) : null}
-          {execution.durationMs ? (
-            <span>{formatExecutionDuration(execution.durationMs)}</span>
+          {durationMs ? (
+            <span>{formatExecutionDuration(durationMs)}</span>
           ) : null}
           <span>
-            {formatExecutionRelativeTime(
-              execution.completedAt ??
-                execution.startedAt ??
-                execution.createdAt,
-              translate,
-            )}
+            {formatExecutionRelativeTime(execution.createdAt, translate)}
           </span>
           <Button asChild size={ButtonSize.XS} variant={ButtonVariant.GHOST}>
             <Link href={href(`${APP_ROUTES.AUTOMATION.RUNS}/${execution.id}`)}>
@@ -95,26 +86,6 @@ export default function WorkflowExecutionCard({
           tone="info"
           value={execution.progress}
         />
-      ) : null}
-
-      {actionIds.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
-          {actionIds.map((actionId) => (
-            <span
-              className="bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground"
-              key={actionId}
-            >
-              {actionId}
-            </span>
-          ))}
-        </div>
-      ) : null}
-
-      {execution.error ? (
-        <div className="truncate text-xs text-destructive">
-          {execution.failedNodeId ? `${execution.failedNodeId}: ` : ''}
-          {execution.error}
-        </div>
       ) : null}
     </div>
   );

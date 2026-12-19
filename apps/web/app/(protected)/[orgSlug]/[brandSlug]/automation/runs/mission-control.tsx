@@ -13,6 +13,7 @@ import SearchField from '@ui/content/search-field/SearchField';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
 import Container from '@ui/layout/container/Container';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
@@ -25,6 +26,7 @@ import RunStatsStrip from './RunStatsStrip';
 const RUN_SORT_KEYS = ['status', 'durationMs', 'createdAt'];
 
 export default function MissionControl() {
+  const translate = useTranslations('common.automation.workflowExecutions');
   const collectionScope = useCollectionScope();
   const isReady = isCollectionFetchReady(collectionScope);
   const brandParams = toBrandListParams(collectionScope);
@@ -59,11 +61,7 @@ export default function MissionControl() {
     if (!query) return executions;
     return executions.filter((execution) => {
       const label = getWorkflowExecutionLabel(execution);
-      return (
-        label.toLowerCase().includes(query) ||
-        execution.id.toLowerCase().includes(query) ||
-        execution.error?.toLowerCase().includes(query)
-      );
+      return label.toLowerCase().includes(query);
     });
   }, [executions, searchQuery]);
 
@@ -85,7 +83,7 @@ export default function MissionControl() {
       leading={
         <SearchField
           onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Search runs"
+          placeholder={translate('searchPlaceholder')}
           value={searchQuery}
         />
       }
@@ -95,13 +93,13 @@ export default function MissionControl() {
         {isError && executions.length > 0 ? (
           <ErrorFallback
             compact
-            title="Workflow executions could not be refreshed."
+            title={translate('refreshFailed')}
             resetErrorBoundary={refresh}
           />
         ) : null}
         {isError && executions.length === 0 ? (
           <ErrorFallback
-            title="Workflow executions could not be loaded."
+            title={translate('loadFailed')}
             resetErrorBoundary={() => refresh()}
           />
         ) : (

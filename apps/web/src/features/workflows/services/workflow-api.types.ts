@@ -1,9 +1,11 @@
 import type {
+  AgentFailureReason,
   IngredientStatus,
   WorkflowExecutionStatus,
   WorkflowNodeResultStatus,
 } from '@genfeedai/contracts';
 import type {
+  IAgentFailure,
   IFeaturedWorkflowSummary,
   SystemWorkflowDuplicateMetadata,
   SystemWorkflowMetadata,
@@ -207,6 +209,9 @@ export interface ExecutionResult {
   durationMs?: number;
   creditsUsed?: number;
   failedNodeId?: string | null;
+  failure?: IAgentFailure | null;
+  failureReason?: AgentFailureReason | null;
+  isResumable?: boolean;
   error?: string;
   metadata?: ExecutionMetadata;
   createdAt: string;

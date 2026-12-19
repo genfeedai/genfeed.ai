@@ -1,5 +1,6 @@
 'use client';
 
+import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
@@ -18,8 +19,14 @@ import {
   formatExecutionDuration,
   formatExecutionRelativeTime,
   getExecutionCredits,
+  getExecutionDurationMs,
   getExecutionStatusLabel,
 } from '@/features/automation/utils/workflow-execution.helpers';
+import { failureMessageKey } from '@/features/home/workflow-run-presentation';
+
+function isFailedRun(execution: IWorkflowExecution): boolean {
+  return execution.status === WorkflowExecutionStatus.FAILED;
+}
 
 export default function RunHistoryList({
   executions,
@@ -32,6 +39,7 @@ export default function RunHistoryList({
   sortKey,
 }: RunHistoryListProps) {
   const translate = useTranslations('common.automation.workflowExecutions');
+  const translateCommon = useTranslations('common');
   const translateExecutions = useTranslations(
     'common.automation.workflows.executions',
   );
@@ -53,18 +61,15 @@ export default function RunHistoryList({
             <p className="truncate text-sm font-medium text-foreground">
               {getRunLabel(execution)}
             </p>
-            {execution.error ? (
-              <SimpleTooltip label={execution.error}>
-                <InlineMessage
-                  className="truncate"
-                  role="none"
-                  size="xs"
-                  tone="error"
-                >
-                  {execution.failedNodeId ? `${execution.failedNodeId}: ` : ''}
-                  {execution.error}
-                </InlineMessage>
-              </SimpleTooltip>
+            {isFailedRun(execution) ? (
+              <InlineMessage
+                className="truncate"
+                role="none"
+                size="xs"
+                tone="error"
+              >
+                {translateCommon(failureMessageKey(execution))}
+              </InlineMessage>
             ) : null}
           </div>
         ),
@@ -105,7 +110,8 @@ export default function RunHistoryList({
         header: translate('columnDuration'),
         key: 'durationMs',
         sortable: true,
-        render: (execution) => formatExecutionDuration(execution.durationMs),
+        render: (execution) =>
+          formatExecutionDuration(getExecutionDurationMs(execution)),
       },
       {
         className: 'w-28 text-right',
@@ -113,13 +119,10 @@ export default function RunHistoryList({
         key: 'createdAt',
         sortable: true,
         render: (execution) =>
-          formatExecutionRelativeTime(
-            execution.completedAt ?? execution.startedAt ?? execution.createdAt,
-            translate,
-          ),
+          formatExecutionRelativeTime(execution.createdAt, translate),
       },
     ],
-    [getRunLabel, translate],
+    [getRunLabel, translate, translateCommon],
   );
 
   const renderRunSummary = (execution: IWorkflowExecution) => {
@@ -148,25 +151,20 @@ export default function RunHistoryList({
           {
             id: 'duration',
             label: translate('columnDuration'),
-            value: execution.durationMs
-              ? formatExecutionDuration(execution.durationMs)
+            value: getExecutionDurationMs(execution)
+              ? formatExecutionDuration(getExecutionDurationMs(execution))
               : undefined,
           },
           {
             id: 'started',
             label: translate('columnStarted'),
-            value: formatExecutionRelativeTime(
-              execution.completedAt ??
-                execution.startedAt ??
-                execution.createdAt,
-              translate,
-            ),
+            value: formatExecutionRelativeTime(execution.createdAt, translate),
           },
           {
             id: 'error',
             label: translateExecutions('accounting.error'),
-            value: execution.error
-              ? `${execution.failedNodeId ? `${execution.failedNodeId}: ` : ''}${execution.error}`
+            value: isFailedRun(execution)
+              ? translateCommon(failureMessageKey(execution))
               : undefined,
           },
         ]}
