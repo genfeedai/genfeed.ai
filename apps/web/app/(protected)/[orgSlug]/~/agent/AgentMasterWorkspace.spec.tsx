@@ -130,7 +130,14 @@ vi.mock('./AgentWorkspacePageShell', () => ({
 }));
 
 vi.mock('@/components/workspace-shell/AgentThreadsPanel', () => ({
-  default: () => <div data-testid="agent-threads-panel">Threads</div>,
+  default: ({ onNewThread }: { onNewThread?: () => void }) => (
+    <div data-testid="agent-threads-panel">
+      Threads
+      <button onClick={onNewThread} type="button">
+        New thread
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('@ui/layout/agent-output-layout/AgentOutputLayout', () => ({
@@ -225,6 +232,15 @@ describe('AgentMasterWorkspace', () => {
       'data-active-tab',
       'closed',
     );
+  });
+
+  it('starts a new thread from the list', () => {
+    mocks.pathname = '/acme/moonrise/agent/threads';
+    render(<AgentMasterWorkspace openThreadId={null} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'New thread' }));
+
+    expect(mocks.push).toHaveBeenCalledWith('/acme/moonrise/agent/new');
   });
 
   describe('the top bar panel toggle', () => {
