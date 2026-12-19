@@ -1,4 +1,7 @@
-import { parseReferralCode } from '@genfeedai/contracts/constants';
+import {
+  isValidBrandHandle,
+  parseReferralCode,
+} from '@genfeedai/contracts/constants';
 import type { ISignupAttribution } from '@genfeedai/contracts/interfaces';
 import { extractBrandDomain } from './signup-brand-domain.helper';
 
@@ -33,6 +36,10 @@ export const SIGNUP_REFERRAL_QUERY_PARAM = 'ref';
 // be smuggled into storage as a UTM tag or landing path.
 const ATTRIBUTION_VALUE_PATTERN = /^[\p{L}\p{N} ._+~-]+$/u;
 const LANDING_PATH_PATTERN = /^(?!.*\/\/)\/[\p{L}\p{N}._~/-]*$/u;
+// The only paths that may hold an `@`: a creator's public pages. Any other page
+// under a handle stays out, because a lead invite link carries its key there.
+const CREATOR_PATH_PATTERN =
+  /^\/@([^/]+)(?:\/(?:wall|analytics|(?:posts|articles)(?:\/[\p{L}\p{N}_-]+)?))?\/?$/u;
 const DOMAIN_PATTERN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 
 type SignupAttributionKey = keyof ISignupAttribution;
@@ -64,6 +71,11 @@ export function normalizeSignupAttributionValue(
   return normalized;
 }
 
+function isCreatorLandingPath(path: string): boolean {
+  const handle = CREATOR_PATH_PATTERN.exec(path)?.[1];
+  return handle !== undefined && isValidBrandHandle(handle);
+}
+
 /** Path only: the query string and fragment never survive. */
 export function normalizeSignupLandingPath(
   value?: string | null,
@@ -73,7 +85,7 @@ export function normalizeSignupLandingPath(
   if (
     !path ||
     path.length > SIGNUP_ATTRIBUTION_MAX_PATH_LENGTH ||
-    !LANDING_PATH_PATTERN.test(path)
+    !(LANDING_PATH_PATTERN.test(path) || isCreatorLandingPath(path))
   ) {
     return undefined;
   }

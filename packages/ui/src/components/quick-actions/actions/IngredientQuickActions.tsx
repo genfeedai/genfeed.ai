@@ -88,6 +88,7 @@ function pickActionHandlers(
     onRename: props.onRename,
     onRepostVariant: props.onRepostVariant,
     onResize: props.onResize,
+    onRestore: props.onRestore,
     onReverse: props.onReverse,
     onSeeDetails: props.onSeeDetails,
     onSetAsBanner: props.onSetAsBanner,
@@ -127,6 +128,7 @@ function pickLoadingStates(
     isPortraiting: props.isPortraiting ?? false,
     isPublishing: props.isPublishing ?? false,
     isResizing: props.isResizing ?? false,
+    isRestoring: props.isRestoring ?? false,
     isReversing: props.isReversing ?? false,
     isSettingAsBanner: props.isSettingAsBanner ?? false,
     isSettingAsLogo: props.isSettingAsLogo ?? false,
@@ -236,6 +238,10 @@ function IngredientQuickActionsContent(
       repostVariant: {
         label: translate('repostVariant'),
         tooltip: translate('repostVariantTooltip'),
+      },
+      restore: {
+        label: translate('restore'),
+        tooltip: translate('restoreTooltip'),
       },
       resize: {
         [IngredientFormat.LANDSCAPE]: resizeTo(IngredientFormat.LANDSCAPE),

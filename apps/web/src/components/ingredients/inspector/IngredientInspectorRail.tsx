@@ -196,17 +196,19 @@ export default function IngredientInspectorRail({
   // run the same handlers the asset cards do. Without them the quick actions
   // render as locked placeholders or drop out of the menu.
   const { openPostBatchModal } = usePostModal();
-  const handleDeleted = useCallback(
-    (deleted: IIngredient) => {
+  const handleLeftListing = useCallback(
+    (moved: IIngredient) => {
       // The rail lives in the shell, outside the Library list's tree: the list
-      // refetches on this event, and the panel closes on the trashed asset.
+      // refetches on this event, and the panel closes on an asset that moved
+      // into or out of Trash.
       dispatchLibraryAssetsRefresh({ isListRefresh: true });
-      onDeleted?.(deleted);
+      onDeleted?.(moved);
     },
     [onDeleted],
   );
   const { handlers, loadingStates } = useIngredientActions({
-    onDeleted: handleDeleted,
+    onDeleted: handleLeftListing,
+    onRestored: handleLeftListing,
     onPublishIngredient: openPostBatchModal,
   });
   const handleSeeDetails = useCallback(() => {
@@ -323,7 +325,9 @@ export default function IngredientInspectorRail({
           isDownloading={loadingStates.isDownloading}
           isHeaderEmbedded
           isPublishing={loadingStates.isPublishing}
+          isRestoring={loadingStates.isRestoring}
           onDelete={handlers.handleDelete}
+          onRestore={handlers.handleRestore}
           onDownload={handlers.handleDownload}
           onCreateVariation={
             isPlaygroundAvailable &&

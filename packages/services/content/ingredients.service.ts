@@ -18,6 +18,7 @@ import {
 import type {
   IBulkDeleteRequest,
   IBulkDeleteResult,
+  IBulkRestoreResult,
   IBulkTagResult,
   IIngredient,
   IIngredientGenerationCost,
@@ -619,6 +620,14 @@ export class IngredientsService<
           ? res.data
           : this.extractResource<IBulkDeleteResult>(res.data),
       );
+  }
+
+  /** Takes assets back out of Trash; ids that could not move are in `failed`. */
+  public async bulkRestore(ids: string[]): Promise<IBulkRestoreResult> {
+    const response = await this.instance.post<IBulkRestoreResult>('restore', {
+      ids,
+    });
+    return response.data;
   }
 
   /**

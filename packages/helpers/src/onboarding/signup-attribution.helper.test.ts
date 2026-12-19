@@ -50,6 +50,55 @@ describe('normalizeSignupLandingPath', () => {
     ).toBeUndefined();
     expect(normalizeSignupLandingPath('/a//b')).toBeUndefined();
   });
+
+  it.each([
+    '/@genfeedai',
+    '/@genfeedai/',
+    '/@my-brand-2/wall',
+    '/@genfeedai/analytics',
+    '/@genfeedai/posts',
+    '/@genfeedai/posts/cm4x8k2p90001',
+    '/@genfeedai/articles',
+    '/@genfeedai/articles/invite-your-team',
+  ])('keeps the public creator page %s', (path) => {
+    expect(normalizeSignupLandingPath(`${path}?type=images#top`)).toBe(path);
+  });
+
+  it.each([
+    '/@',
+    '/@/posts',
+    '/@a',
+    '/@Genfeedai',
+    '/@-genfeedai',
+    '/@evil.test',
+    '/@@genfeedai',
+    '/@genfeedai@evil.test',
+    '/@genfeedai:pw@evil.test',
+    `/@${'a'.repeat(49)}`,
+    '/genfeedai@evil.test',
+    '/pricing/@genfeedai',
+    '/@genfeedai/posts/@evil.test',
+    '@genfeedai',
+    '//@genfeedai',
+    '/@genfeedai//posts',
+    '/@genfeedai//evil.test',
+    '/@genfeedai/posts//evil.test',
+    '/@genfeedai/https://evil.test',
+    '/@genfeedai/posts/https:evil.test',
+    'https://genfeed.ai/@genfeedai',
+  ])('rejects %s, where the @ is not a creator address', (path) => {
+    expect(normalizeSignupLandingPath(path)).toBeUndefined();
+  });
+
+  it.each([
+    '/@genfeedai/invite/secret-key',
+    '/@genfeedai/invite',
+    '/@genfeedai/INVITE/secret-key',
+    '/@genfeedai/unknown/secret-key',
+    '/@genfeedai/posts/../invite/secret-key',
+  ])('rejects %s, which is not a public creator page', (path) => {
+    expect(normalizeSignupLandingPath(path)).toBeUndefined();
+  });
 });
 
 describe('resolveExternalReferrerDomain', () => {
