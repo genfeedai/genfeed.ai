@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useWorkflowStore } from '@genfeedai/workflows/ui/stores';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCloudWorkflowStore } from '@/features/workflows/stores/cloud-workflow-store';
 import { useSaveWorkflowOnClose } from './use-save-workflow-on-close';
@@ -20,8 +20,12 @@ vi.mock('@services/core/logger.service', () => ({
   logger: { error: vi.fn(), warn: vi.fn() },
 }));
 
+function Canvas() {
+  return <div ref={useSaveWorkflowOnClose('wf-1')} />;
+}
+
 async function closeCanvas(): Promise<void> {
-  const { unmount } = renderHook(() => useSaveWorkflowOnClose('wf-1'));
+  const { unmount } = render(<Canvas />);
   await act(async () => {
     unmount();
     await vi.advanceTimersByTimeAsync(0);
