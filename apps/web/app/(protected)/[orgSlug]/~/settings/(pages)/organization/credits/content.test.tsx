@@ -106,9 +106,7 @@ describe('SettingsCreditsPage', () => {
 
     renderCreditsPage();
 
-    expect(screen.getByRole('heading', { name: 'Credits' })).toHaveClass(
-      'sr-only',
-    );
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     expect(screen.getByTestId('managed-credits-card')).toBeInTheDocument();
     expect(screen.getByTestId('credits-balance-loading')).toBeInTheDocument();
     expect(screen.queryByText('Credits Left')).not.toBeInTheDocument();
@@ -117,9 +115,7 @@ describe('SettingsCreditsPage', () => {
   it('renders managed credits for self-hosted installs', () => {
     renderCreditsPage();
 
-    expect(screen.getByRole('heading', { name: 'Credits' })).toHaveClass(
-      'sr-only',
-    );
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     expect(screen.getByTestId('managed-credits-card')).toBeInTheDocument();
     expect(screen.queryByTestId('hosted-credits-card')).not.toBeInTheDocument();
   });
@@ -387,9 +383,7 @@ describe('desktop Credits route boundary', () => {
     expect(status).toHaveTextContent(
       'Credits are unavailable for the current runtime.',
     );
-    expect(
-      screen.getByRole('heading', { name: 'Credits', level: 1 }),
-    ).toHaveClass('sr-only');
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     expect(useSubscriptionMock).not.toHaveBeenCalled();
     expect(hostedCheckoutMock).not.toHaveBeenCalled();
     expect(managedCheckoutMock).not.toHaveBeenCalled();

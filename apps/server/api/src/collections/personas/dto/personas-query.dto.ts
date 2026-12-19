@@ -45,6 +45,16 @@ export class PersonasQueryDto extends BaseQueryDto {
 
   @ApiProperty({
     description:
+      'Match characters whose handle or label contains this text. A leading @ ' +
+      'is ignored.',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiProperty({
+    description:
       'When true, only active, non-archived personas with a handle are returned',
     required: false,
   })

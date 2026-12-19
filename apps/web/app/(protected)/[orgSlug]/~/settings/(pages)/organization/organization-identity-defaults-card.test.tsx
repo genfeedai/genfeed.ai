@@ -314,6 +314,24 @@ describe('OrganizationIdentityDefaultsCard', () => {
     ).toBeInTheDocument();
   });
 
+  it('reads an unnamed default voice as untitled, not as its ID', () => {
+    mocks.voices = [
+      {
+        externalVoiceId: 'external-1',
+        id: 'voice-1',
+        metadataLabel: '',
+        provider: 'elevenlabs',
+      },
+    ];
+    render(<OrganizationIdentityDefaultsCard />, {
+      wrapper: queryClientWrapper(),
+    });
+
+    expect(
+      screen.getByText(/Current voice: Untitled voice/),
+    ).toBeInTheDocument();
+  });
+
   it('offers a reconnect link when HeyGen rejects the saved credentials', async () => {
     const credentialsInvalid = {
       errors: [{ code: 'HEYGEN_CREDENTIALS_INVALID', status: '502' }],

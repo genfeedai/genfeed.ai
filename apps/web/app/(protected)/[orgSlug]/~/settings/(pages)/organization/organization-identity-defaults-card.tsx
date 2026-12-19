@@ -110,7 +110,7 @@ export default function OrganizationIdentityDefaultsCard() {
   const catalogOptions = useMemo(
     () => [
       ...catalog.map((voice) => ({
-        label: `${getVoiceName(voice)} (${voice.provider})`,
+        label: `${getVoiceName(voice) || translateAsset('untitledVoice')} (${voice.provider})`,
         value: voice.id,
       })),
       ...heygen.voices.map((voice) => ({
@@ -118,7 +118,7 @@ export default function OrganizationIdentityDefaultsCard() {
         value: heyGenVoiceValue(voice),
       })),
     ],
-    [catalog, heygen.voices],
+    [catalog, heygen.voices, translateAsset],
   );
 
   const currentVoiceSummary = useMemo(() => {
@@ -133,7 +133,7 @@ export default function OrganizationIdentityDefaultsCard() {
         ),
       );
       return selectedVoice
-        ? `${getVoiceName(selectedVoice)} (${selectedVoice.provider})`
+        ? `${getVoiceName(selectedVoice) || translateAsset('untitledVoice')} (${selectedVoice.provider})`
         : 'Saved voice default';
     }
 
@@ -143,6 +143,7 @@ export default function OrganizationIdentityDefaultsCard() {
     settings?.defaultVoiceId,
     orgDefaultVoiceRef,
     settings?.defaultVoiceRef,
+    translateAsset,
   ]);
 
   const selectedAvatar = useMemo(

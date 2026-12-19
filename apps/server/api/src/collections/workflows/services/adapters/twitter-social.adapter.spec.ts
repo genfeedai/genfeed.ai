@@ -68,7 +68,8 @@ describe('TwitterSocialAdapter', () => {
         platform: 'twitter',
         recipientId: 'user456',
         text: 'Hello!',
-        userId: 'brand1',
+        brandId: 'brand1',
+        userId: 'user1',
         workflowRunId: 'workflow-run-1',
       });
 
@@ -92,7 +93,8 @@ describe('TwitterSocialAdapter', () => {
         platform: 'twitter',
         postId: 'tweet_original',
         text: 'Nice tweet!',
-        userId: 'brand1',
+        brandId: 'brand1',
+        userId: 'user1',
         workflowRunId: 'workflow-run-1',
         workflowId: 'workflow-1',
         workflowVersionId: 'workflow-version-1',
@@ -123,7 +125,8 @@ describe('TwitterSocialAdapter', () => {
         platform: 'twitter',
         postId: 'tweet_original',
         text: 'Nice tweet!',
-        userId: 'brand1',
+        brandId: 'brand1',
+        userId: 'user1',
         workflowRunId: 'workflow-run-1',
         workflowId: 'workflow-1',
         workflowVersionId: 'workflow-version-1',
@@ -150,7 +153,8 @@ describe('TwitterSocialAdapter', () => {
         platform: 'twitter',
         postId: 'tweet_original',
         text: 'Nice tweet!',
-        userId: 'brand1',
+        brandId: 'brand1',
+        userId: 'user1',
         workflowRunId: 'workflow-run-1',
         workflowId: 'workflow-1',
         workflowVersionId: 'workflow-version-1',
@@ -201,6 +205,7 @@ describe('TwitterSocialAdapter', () => {
     it('should return null when no credentials found', async () => {
       const checker = adapter.createMentionChecker();
       const result = await checker({
+        brandId: 'brand1',
         lastMentionId: null,
         organizationId: organizationId,
         platform: 'twitter',
@@ -210,7 +215,7 @@ describe('TwitterSocialAdapter', () => {
     });
 
     it('should search for mentions and return newest', async () => {
-      mockCredentialsService.findOne.mockResolvedValue({
+      mockCredentialsService.resolveBrandAccount.mockResolvedValue({
         externalHandle: 'testuser',
       });
       mockTwitterService.searchRecentTweets.mockResolvedValue([
@@ -224,6 +229,7 @@ describe('TwitterSocialAdapter', () => {
 
       const checker = adapter.createMentionChecker();
       const result = await checker({
+        brandId: 'brand1',
         lastMentionId: null,
         organizationId: organizationId,
         platform: 'twitter',
@@ -236,7 +242,7 @@ describe('TwitterSocialAdapter', () => {
     });
 
     it('should return null when no new mentions since lastMentionId', async () => {
-      mockCredentialsService.findOne.mockResolvedValue({
+      mockCredentialsService.resolveBrandAccount.mockResolvedValue({
         externalHandle: 'testuser',
       });
       mockTwitterService.searchRecentTweets.mockResolvedValue([
@@ -250,6 +256,7 @@ describe('TwitterSocialAdapter', () => {
 
       const checker = adapter.createMentionChecker();
       const result = await checker({
+        brandId: 'brand1',
         lastMentionId: '999',
         organizationId: organizationId,
         platform: 'twitter',
@@ -294,7 +301,7 @@ describe('TwitterSocialAdapter', () => {
     });
 
     it('createFollowerChecker should return newest follower', async () => {
-      mockCredentialsService.findOne.mockResolvedValue({
+      mockCredentialsService.resolveBrandAccount.mockResolvedValue({
         externalHandle: 'brand_handle',
       });
       mockTwitterService.getUserByUsername.mockResolvedValue({
@@ -312,6 +319,7 @@ describe('TwitterSocialAdapter', () => {
 
       const checker = adapter.createFollowerChecker();
       const result = await checker({
+        brandId: 'brand1',
         lastFollowerId: null,
         minFollowerCount: 100,
         organizationId: organizationId,
@@ -588,46 +596,68 @@ describe('TwitterSocialAdapter', () => {
     });
   });
 
-  describe('brandId fallback logic', () => {
-    it('should use explicit brandId when provided', async () => {
-      const sender = adapter.createDmSender();
-      await sender({
-        brandId: 'explicit-brand',
-        organizationId: organizationId,
-        platform: 'twitter',
-        recipientId: 'user456',
-        text: 'Hello!',
-        userId: 'legacy-user',
-        workflowRunId: 'workflow-run-1',
-      });
+  describe('steps without a brand', () => {
+    const run = {
+      organizationId,
+      platform: 'twitter' as const,
+      text: 'Hello!',
+      userId: 'user1',
+      workflowRunId: 'workflow-run-1',
+    };
 
-      expect(mockTwitterService.sendCommentReplyDm).toHaveBeenCalledWith(
-        organizationId,
-        'explicit-brand',
-        'user456',
-        'Hello!',
-        undefined,
-      );
+    beforeEach(() => {
+      // The organization does hold an X account, of some other brand.
+      mockCredentialsService.findOne.mockResolvedValue({
+        externalHandle: 'other_brand',
+      });
     });
 
-    it('should fall back to userId when brandId is not provided', async () => {
-      const sender = adapter.createDmSender();
-      await sender({
-        organizationId: organizationId,
-        platform: 'twitter',
-        recipientId: 'user456',
-        text: 'Hello!',
-        userId: 'legacy-user',
-        workflowRunId: 'workflow-run-1',
-      });
+    it('refuses to send a DM', async () => {
+      await expect(
+        adapter.createDmSender()({ ...run, recipientId: 'user456' }),
+      ).rejects.toThrow('brandId is required for Twitter DM sending');
+      expect(mockTwitterService.sendCommentReplyDm).not.toHaveBeenCalled();
+    });
 
-      expect(mockTwitterService.sendCommentReplyDm).toHaveBeenCalledWith(
-        organizationId,
-        'legacy-user',
-        'user456',
-        'Hello!',
-        undefined,
-      );
+    it.each([undefined, 'https://example.com/image.jpg'])(
+      'refuses to publish a reply (media: %s)',
+      async (mediaUrl) => {
+        await expect(
+          adapter.createReplyPublisher()({
+            ...run,
+            isAutoSendEnabled: true,
+            mediaUrl,
+            postId: 'tweet_original',
+            workflowId: 'workflow-1',
+            workflowVersionId: 'workflow-version-1',
+          }),
+        ).rejects.toThrow('brandId is required for Twitter reply publishing');
+        expect(mockTwitterService.postTweet).not.toHaveBeenCalled();
+        expect(mockTwitterService.uploadMedia).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses to watch mentions of another brand', async () => {
+      await expect(
+        adapter.createMentionChecker()({
+          lastMentionId: null,
+          organizationId,
+          platform: 'twitter',
+        }),
+      ).rejects.toThrow('brandId is required to watch an X account');
+      expect(mockTwitterService.searchRecentTweets).not.toHaveBeenCalled();
+    });
+
+    it('refuses to watch followers of another brand', async () => {
+      await expect(
+        adapter.createFollowerChecker()({
+          credentialId: 'credential-1',
+          lastFollowerId: null,
+          organizationId,
+          platform: 'twitter',
+        }),
+      ).rejects.toThrow('brandId is required to watch an X account');
+      expect(mockTwitterService.getFollowers).not.toHaveBeenCalled();
     });
   });
 });

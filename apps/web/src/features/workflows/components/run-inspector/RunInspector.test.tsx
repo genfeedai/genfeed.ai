@@ -190,6 +190,20 @@ describe('RunInspector', () => {
     });
   });
 
+  it('states no price when the run cannot be priced', async () => {
+    mocks.service.getCreditsEstimate.mockResolvedValue({
+      hasInsufficientCredits: false,
+      totalCredits: null,
+    });
+    renderInspector();
+    await userEvent.click(await primary('Run again'));
+
+    await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
+    const { message } = mocks.openConfirm.mock.calls[0][0];
+    expect(message).toContain('may use credits');
+    expect(message).not.toMatch(/\d/);
+  });
+
   it('refuses to run again when the credits do not cover it', async () => {
     mocks.service.getCreditsEstimate.mockResolvedValue({
       hasInsufficientCredits: true,

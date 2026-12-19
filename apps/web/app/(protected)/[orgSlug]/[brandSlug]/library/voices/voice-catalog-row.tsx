@@ -6,6 +6,7 @@ import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Trash2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import type { VoiceCatalogRowProps } from '@/features/library/props/voice-catalog-row.props';
 
@@ -68,6 +69,8 @@ export default function VoiceCatalogRow({
   selectedBrandLabel,
   voice,
 }: VoiceCatalogRowProps) {
+  const translateAsset = useTranslations('ui.assetLabel');
+  const name = getVoiceName(voice) || translateAsset('untitledVoice');
   const badges = useMemo(
     () => (
       <>
@@ -103,17 +106,17 @@ export default function VoiceCatalogRow({
   const stats = useMemo(
     () => (
       <div className="flex flex-wrap items-center gap-2">
-        <MediaPlayer src={getVoicePreview(voice)} label={getVoiceName(voice)} />
+        <MediaPlayer src={getVoicePreview(voice)} label={name} />
       </div>
     ),
-    [voice],
+    [name, voice],
   );
 
   return (
     <ListRowSound
       className="grid-cols-1 items-start gap-3 lg:grid-cols-[auto_minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] lg:items-center"
       isActive={isOrgDefault || isBrandDefault}
-      title={getVoiceName(voice)}
+      title={name}
       subtitle={getVoiceSubtitle(voice)}
       badges={badges}
       metaPrimary={metaPrimary}
@@ -155,7 +158,7 @@ export default function VoiceCatalogRow({
 
           {onDelete ? (
             <Button
-              ariaLabel={`Delete ${getVoiceName(voice)}`}
+              ariaLabel={`Delete ${name}`}
               className="hover:text-destructive"
               onClick={onDelete}
               size={ButtonSize.XS}

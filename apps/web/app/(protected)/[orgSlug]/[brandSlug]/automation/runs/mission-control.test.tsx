@@ -88,7 +88,7 @@ describe('MissionControl', () => {
   });
   it('requests the server page named in the URL instead of a fixed cap', () => {
     state.searchParams = new URLSearchParams('page=4');
-    render(<MissionControl />);
+    render(<MissionControl controls={<div>Page controls</div>} />);
     expect(state.params[0]).toMatchObject({
       brandId: 'brand-1',
       limit: ITEMS_PER_PAGE,
@@ -102,17 +102,17 @@ describe('MissionControl', () => {
     ['createdAt', 'createdAt: 1'],
   ])('sorts the run history by ?sort=%s', (urlSort, apiSort) => {
     state.searchParams = new URLSearchParams(`sort=${urlSort}`);
-    render(<MissionControl />);
+    render(<MissionControl controls={<div>Page controls</div>} />);
     expect(state.params[0]).toMatchObject({ sort: apiSort });
   });
   it('ignores a sort on a column the API cannot order by', () => {
     state.searchParams = new URLSearchParams('sort=-credits');
-    render(<MissionControl />);
+    render(<MissionControl controls={<div>Page controls</div>} />);
     expect(state.params[0]).toMatchObject({ sort: 'createdAt: -1' });
   });
   it('keeps header tools available and offers retry without an empty-list message on failure', async () => {
     state.isError = true;
-    render(<MissionControl />);
+    render(<MissionControl controls={<div>Page controls</div>} />);
     expect(screen.getByRole('heading', { name: 'Runs' })).toBeInTheDocument();
     expect(
       screen.getByPlaceholderText('Search runs').closest('header'),
@@ -137,14 +137,14 @@ describe('MissionControl', () => {
       workflow: { id: 'wf-1', label },
       workflowId: 'wf-1',
     }));
-    render(<MissionControl />);
+    render(<MissionControl controls={<div>Page controls</div>} />);
     expect(screen.getAllByRole('table')).toHaveLength(1);
     const table = within(screen.getByRole('table'));
     expect(table.getByText('Live render')).toBeInTheDocument();
     expect(table.getByText('Weekly recap')).toBeInTheDocument();
   });
   it('distinguishes a filtered empty result and lets the user clear it', () => {
-    render(<MissionControl />);
+    render(<MissionControl controls={<div>Page controls</div>} />);
     fireEvent.change(screen.getByPlaceholderText('Search runs'), {
       target: { value: 'missing' },
     });

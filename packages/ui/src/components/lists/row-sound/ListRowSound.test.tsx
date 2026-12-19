@@ -8,6 +8,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import ListRowSound from '@ui/lists/row-sound/ListRowSound';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 const mockIngredient: IMusic = {
   ...createIngredientFixture({
     category: IngredientCategory.MUSIC,
@@ -28,6 +33,17 @@ describe('ListRowSound', () => {
     );
     expect(container.firstChild).toBeInTheDocument();
     expect(screen.getByText('Test Sound')).toBeInTheDocument();
+  });
+
+  it('names an unnamed sound as untitled instead of showing its ID', () => {
+    const { container } = render(
+      <ListRowSound
+        ingredient={{ ...mockIngredient, metadata: undefined }}
+        index={0}
+      />,
+    );
+    expect(screen.getByText('Untitled asset')).toBeInTheDocument();
+    expect(container).not.toHaveTextContent('test-id');
   });
 
   it('handles legacy row click interactions', () => {

@@ -253,6 +253,32 @@ describe('BrandDetailIdentityCard.tsx', () => {
     );
   });
 
+  it('names an unnamed voice in the picker and in its preview', () => {
+    mockDefaults();
+    mockUseVoiceCatalog.mockReturnValue({
+      isLoading: false,
+      voices: [
+        createVoice({
+          id: 'voice-1',
+          metadataLabel: undefined,
+          sampleAudioUrl: 'https://example.com/voice.mp3',
+        }),
+      ],
+    });
+    render(
+      <BrandDetailIdentityCard
+        {...props}
+        brand={{ ...props.brand, agentConfig: { defaultVoiceId: 'voice-1' } }}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: /^Untitled voice/ }),
+    ).toHaveAttribute('data-value', 'voice-1');
+    expect(
+      screen.getByTestId('brand-default-voice-preview-label'),
+    ).toHaveTextContent('Untitled voice (heygen)');
+  });
+
   it('shows no reconnect link for a plain catalogue outage', () => {
     mockDefaults();
     mockUseHeyGenCatalog.mockReturnValue({

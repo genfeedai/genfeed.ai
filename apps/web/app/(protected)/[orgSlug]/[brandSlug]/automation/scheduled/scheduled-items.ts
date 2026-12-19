@@ -45,6 +45,18 @@ export function toWorkflowScheduledItem(
   };
 }
 
+/** The scheduler skips an agent after this many failures in a row. */
+const MAX_CONSECUTIVE_FAILURES = 5;
+
+/** False when the scheduler will not start the agent, whatever its next run says. */
+function willAgentRun(strategy: AgentStrategy): boolean {
+  return (
+    strategy.isActive &&
+    !strategy.requiresManualReactivation &&
+    strategy.consecutiveFailures < MAX_CONSECUTIVE_FAILURES
+  );
+}
+
 /**
  * An agent runs on its own frequency. `consecutiveFailures` resets to 0 on a
  * successful run, so any positive count means the latest run failed; a paused
@@ -64,7 +76,7 @@ export function toAgentScheduledItem(strategy: AgentStrategy): ScheduledItem {
     kind: 'agent',
     lastRunAt: strategy.lastRunAt ?? null,
     name: strategy.label,
-    nextRunAt: strategy.isActive ? (strategy.nextRunAt ?? null) : null,
+    nextRunAt: willAgentRun(strategy) ? (strategy.nextRunAt ?? null) : null,
     status,
     timezone: strategy.timezone?.trim() || DEFAULT_TIMEZONE,
   };

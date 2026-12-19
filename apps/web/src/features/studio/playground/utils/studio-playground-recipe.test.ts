@@ -445,17 +445,20 @@ describe('resolveRecipeForJob', () => {
       status: IngredientStatus.UPLOADED,
       metadataLabel: label,
     } as IIngredient;
-    expect(studioIngredientAccessibleLabel(uploaded)).toBe(
+    expect(studioIngredientAccessibleLabel(uploaded, 'Untitled asset')).toBe(
       `${label.slice(0, 99)}…`,
     );
     expect(
-      studioIngredientAccessibleLabel({
-        ...uploaded,
-        status: IngredientStatus.GENERATED,
-        metadataLabel: undefined,
-        promptText: label,
-      }),
-    ).toBe('Asset source-1');
+      studioIngredientAccessibleLabel(
+        {
+          ...uploaded,
+          status: IngredientStatus.GENERATED,
+          metadataLabel: undefined,
+          promptText: label,
+        },
+        'Untitled asset',
+      ),
+    ).toBe('Untitled asset');
     expect(uploaded.metadataLabel).toBe(label);
   });
 

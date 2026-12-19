@@ -53,13 +53,46 @@ export class ScheduledPostPublishFollowUps {
   }
 
   /**
+   * Decide what happens to the replies of a parent that was just persisted:
+   * held behind a provider draft, or delivered. A replayed publish whose
+   * delivery could not be prepared has no publisher, so its replies are only
+   * reported.
+   */
+  async settleThreadChildren(
+    post: PostEntity,
+    prepared: PreparedPostDelivery | null,
+    result: PublishResult,
+    publishedAt: Date,
+    url: string,
+  ): Promise<void> {
+    const children = (post.children || []) as unknown as PostDocument[];
+    if (result.isProviderDraft === true) {
+      this.holdThreadChildren(post, children, url);
+    } else if (prepared) {
+      await this.deliverThreadChildren(
+        post,
+        children,
+        prepared,
+        result,
+        publishedAt,
+        url,
+      );
+    } else if (children.length > 0) {
+      this.logger.warn(`${url} replayed publish without a publisher`, {
+        childrenCount: children.length,
+        postId: post.id.toString(),
+      });
+    }
+  }
+
+  /**
    * Send the follow-ups that go out with the parent and park the rest.
    *
    * A delayed comment keeps its SCHEDULED state and gains a due date; the
    * thread-comment sweep publishes it once that time arrives, using the same
    * publisher against the parent's provider id.
    */
-  async deliverThreadChildren(
+  private async deliverThreadChildren(
     post: PostEntity,
     children: PostDocument[],
     prepared: PreparedPostDelivery,
@@ -90,7 +123,7 @@ export class ScheduledPostPublishFollowUps {
   }
 
   /** Nothing is live to reply to, so the thread waits with its parent. */
-  holdThreadChildren(
+  private holdThreadChildren(
     post: PostEntity,
     children: PostDocument[],
     url: string,

@@ -15,7 +15,9 @@ import {
  * `overflow`, the first control of the bar's right cluster. So a page that
  * hands one of them a refresh button, a Filters menu or a date range picker in
  * a free-form controls prop (`right`, `actions`, ...) has drifted from the
- * shared design. A `Container` with `headerTabs` also needs its `label`: the
+ * shared design. `leading` (`search` on `AdminPageShell`) is the search row
+ * under the title: anything but a search there adds a second row of controls.
+ * A `Container` with `headerTabs` also needs its `label`: the
  * tabs sit on the title row, which otherwise reads "Page".
  */
 
@@ -60,6 +62,23 @@ const DATE_RANGE_COMPONENTS = new Set([
   'FormDateRangePicker',
 ]);
 
+/** The search row under the title, by the prop each bar takes it in. */
+const SEARCH_PROPS = new Set(['leading', 'search']);
+
+/** Their children are attached to the search input, so they belong to it. */
+const SEARCH_COMPONENTS = new Set(['FiltersSearch', 'SearchField']);
+
+/** Controls that need a slot on the title row. */
+const NON_SEARCH_COMPONENTS = new Set([
+  ...DATE_RANGE_COMPONENTS,
+  ...FILTER_COMPONENTS,
+  'Button',
+  'ButtonRefresh',
+  'Select',
+  'SubbarControls',
+  'ViewMenu',
+]);
+
 export interface SubbarSlotViolation {
   file: string;
   line: number;
@@ -82,6 +101,21 @@ function collectTags(node: ts.Node, tags: string[]): void {
     tags.push(tagName);
   }
   ts.forEachChild(node, (child) => collectTags(child, tags));
+}
+
+/** Finds the first control that sits in a search prop outside the search. */
+function findNonSearchControl(node: ts.Node): string | undefined {
+  if (
+    ts.isJsxElement(node) &&
+    SEARCH_COMPONENTS.has(node.openingElement.tagName.getText())
+  ) {
+    return undefined;
+  }
+  const tagName = tagNameOf(node);
+  if (tagName && NON_SEARCH_COMPONENTS.has(tagName)) {
+    return tagName;
+  }
+  return ts.forEachChild(node, findNonSearchControl);
 }
 
 export function findSubbarSlotViolations(
@@ -125,11 +159,23 @@ export function findSubbarSlotViolations(
         const propName = ts.isJsxAttribute(attribute)
           ? attribute.name.getText()
           : '';
-        if (
-          !ts.isJsxAttribute(attribute) ||
-          !attribute.initializer ||
-          !DATE_RANGE_FORBIDDEN_PROPS.has(propName)
-        ) {
+        if (!ts.isJsxAttribute(attribute) || !attribute.initializer) {
+          continue;
+        }
+        if (SEARCH_PROPS.has(propName)) {
+          const control = findNonSearchControl(attribute.initializer);
+          if (control) {
+            violations.push({
+              file,
+              line:
+                sourceFile.getLineAndCharacterOfPosition(attribute.getStart())
+                  .line + 1,
+              message: `<${barName} ${propName}> holds a ${control}. That row is for the search only. Pass other controls through the slots of SubbarControls.`,
+            });
+          }
+          continue;
+        }
+        if (!DATE_RANGE_FORBIDDEN_PROPS.has(propName)) {
           continue;
         }
 

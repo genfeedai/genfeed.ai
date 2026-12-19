@@ -99,6 +99,35 @@ describe('normalizeSignupLandingPath', () => {
   ])('rejects %s, which is not a public creator page', (path) => {
     expect(normalizeSignupLandingPath(path)).toBeUndefined();
   });
+
+  it.each([
+    '/u/acme/invite/key',
+    '/creator-profile/acme/invite/key',
+    '/creator-profile/acme/articles/launch/preview',
+    '/christmas/film/key',
+    '/christmas/photos/key/film',
+    '/christmas/thanks',
+    '/de/christmas/photos/key',
+    '/locales/fr/christmas/film/key',
+    '/wedding/film/key',
+    '/fr/valentines-day/photos/key',
+    '/gift-pages/en/wedding/film/key',
+    '/Christmas/Film/key',
+  ])('refuses the private path %s whole', (path) => {
+    expect(normalizeSignupLandingPath(path)).toBeUndefined();
+    expect(normalizeSignupLandingPath(`${path}/?type=images#top`)).toBe(
+      undefined,
+    );
+  });
+
+  it.each([
+    '/christmas',
+    '/de/christmas/parents',
+    '/wedding',
+    '/articles/film',
+  ])('keeps the public page %s', (path) => {
+    expect(normalizeSignupLandingPath(path)).toBe(path);
+  });
 });
 
 describe('resolveExternalReferrerDomain', () => {
@@ -129,6 +158,16 @@ describe('resolveExternalReferrerDomain', () => {
 });
 
 describe('readSignupAttributionParams', () => {
+  it('drops a private landing path and keeps the rest of the link', () => {
+    expect(
+      readSignupAttributionParams(
+        new URLSearchParams(
+          'utm_source=google&signup_landing=%2Fchristmas%2Ffilm%2Fkey',
+        ),
+      ),
+    ).toEqual({ utmSource: 'google' });
+  });
+
   it('reads UTM tags, referrer and landing path from a sign-up URL', () => {
     const params = new URLSearchParams(
       'utm_source=ChatGPT&utm_medium=referral&utm_term=secret+search&signup_referrer=chatgpt.com&signup_landing=%2Fstudio',

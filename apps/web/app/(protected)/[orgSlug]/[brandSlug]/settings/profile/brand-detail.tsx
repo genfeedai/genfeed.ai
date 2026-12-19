@@ -73,7 +73,7 @@ export default function BrandDetail() {
 
   if (!hasBrandId) {
     return (
-      <Container>
+      <Container icon={IdCard} label={t('profileTitle')}>
         <Alert variant="destructive">Error! Invalid brand ID.</Alert>
       </Container>
     );

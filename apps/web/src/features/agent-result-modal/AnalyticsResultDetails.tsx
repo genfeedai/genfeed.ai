@@ -41,6 +41,7 @@ export default function AnalyticsResultDetails({
         href: orgHref(`${APP_ROUTES.ANALYTICS.OVERVIEW}?${pageQuery}`),
         label: translate('openAnalytics'),
       }}
+      size="xl"
       title={translate('analyticsTitle', { days })}
     >
       <AppAnalyticsCatalogBoundary>

@@ -86,6 +86,7 @@ describe('organization memory pagination', () => {
     rerender(<SettingsOrganizationMemoryPage />);
     expect(screen.getByText('51 memories')).toBeVisible();
     expect(screen.queryByText('900 memories')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
 
   it('does not show another list total while the request is pending', async () => {

@@ -3,6 +3,7 @@
 import { ComponentSize } from '@genfeedai/contracts';
 import Container from '@ui/layout/container/Container';
 import Loading from '@ui/loading/default/Loading';
+import { useTranslations } from 'next-intl';
 import type { IngredientDetailProps } from '@/props/content/ingredient.props';
 import IngredientDetailBody from './ingredient-detail-body';
 import IngredientDetailCacheAlert from './ingredient-detail-cache-alert';
@@ -30,12 +31,14 @@ export default function IngredientDetail({ type, id }: IngredientDetailProps) {
     handleUpdateMetadata,
   } = useIngredientDetail({ type, id });
 
+  const translate = useTranslations('pages.adminTitles');
+
   if (!isLoading && !ingredient) {
     return <IngredientDetailNotFound type={type} />;
   }
 
   return (
-    <Container>
+    <Container label={ingredient?.metadataLabel || translate('asset')}>
       {isUsingCache && ingredient && (
         <IngredientDetailCacheAlert
           cachedLabel={cachedLabel}

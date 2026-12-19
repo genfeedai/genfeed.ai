@@ -1,3 +1,4 @@
+import { MEMBER_APPROVAL_VIOLATION } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import { testId } from '@helpers/testing/test-id.helper';
 import { describe, expect, it } from 'vitest';
 import {
@@ -96,7 +97,8 @@ describe('workflowFailureFingerprint', () => {
 
 describe('isExpectedPublishRefusal', () => {
   it.each([
-    'Nodes failed: claim-publish: Branded Publish Hold Exception',
+    'Nodes failed: claim-publish: This post is held because the brand Policy check is unavailable. Resume the existing release to check again.',
+    `Nodes failed: claim-publish: ${MEMBER_APPROVAL_VIOLATION.detail}`,
     'Nodes failed: claim-publish: This post is held: it breaks the brand Policy. A member must approve it in the app before it can publish.',
     'Nodes failed: claim-publish: Publish approval is not queued.',
     'Nodes failed: claim-publish: Publish approval cannot transition from invalidated to queued.',
@@ -106,7 +108,7 @@ describe('isExpectedPublishRefusal', () => {
 
   it.each([
     'Nodes failed: claim-publish: connect ECONNRESET',
-    'Nodes failed: publish: Branded Publish Hold Exception',
+    'Nodes failed: publish: This post is held: it breaks the brand Policy.',
     'Nodes failed: claim-publish: Conflict Exception',
   ])('still reports a failure that may be ours: %s', (message) => {
     expect(isExpectedPublishRefusal(new Error(message))).toBe(false);

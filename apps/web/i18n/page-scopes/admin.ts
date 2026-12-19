@@ -17,6 +17,7 @@ import adminOrganizations from '../../messages/en/pages/adminOrganizations.json'
 import adminOverview from '../../messages/en/pages/adminOverview.json';
 import adminPlatform from '../../messages/en/pages/adminPlatform.json';
 import adminTemplates from '../../messages/en/pages/adminTemplates.json';
+import adminTitles from '../../messages/en/pages/adminTitles.json';
 import adminTrainings from '../../messages/en/pages/adminTrainings.json';
 import adminUsers from '../../messages/en/pages/adminUsers.json';
 import adminVoices from '../../messages/en/pages/adminVoices.json';
@@ -75,6 +76,7 @@ const messages = {
   adminUsers,
   unitEconomics,
   adminTemplates,
+  adminTitles: { asset: adminTitles.asset },
   adminTrainings,
   adminCreditHolds,
   adminEconomics,

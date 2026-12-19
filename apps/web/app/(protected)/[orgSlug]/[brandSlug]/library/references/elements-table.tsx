@@ -20,10 +20,12 @@ const VISIBLE_REFERENCE_THUMBNAILS = 4;
 
 export default function ElementsTable({
   elements,
+  isLoadFailed,
   isLoading,
   onCreate,
   onEdit,
   onRemove,
+  onRetry,
 }: ElementsTableProps) {
   const translate = useTranslations('pages.library.references.elements');
   const ingredients = useIngredientsById(
@@ -172,6 +174,11 @@ export default function ElementsTable({
           icon={Mountain}
           title={translate('title')}
         />
+      }
+      error={
+        isLoadFailed
+          ? { onRetry, title: translate('errors.loadFailed') }
+          : undefined
       }
       getRowKey={(element) => element.id}
       isLoading={isLoading}

@@ -283,7 +283,9 @@ function IngredientLedgerAssetCell({
   ingredient: IIngredient;
 }) {
   const grant = useAuthorizedMediaPreview(ingredient);
+  const translateAsset = useTranslations('ui.assetLabel');
   const label = getIngredientDisplayLabel(ingredient);
+  const displayLabel = label || translateAsset('untitled');
   const failureReason = getIngredientFailureReason(ingredient);
   const promptText = ingredient.promptText?.trim();
   const isAudio = getIngredientTileKind(ingredient) === 'audio';
@@ -298,13 +300,11 @@ function IngredientLedgerAssetCell({
             prefetch={false}
             title={label || undefined}
           >
-            {label || 'Untitled asset'}
+            {displayLabel}
           </Link>
         ) : (
           <SimpleTooltip label={label || undefined}>
-            <span className="truncate text-sm font-medium">
-              {label || 'Untitled asset'}
-            </span>
+            <span className="truncate text-sm font-medium">{displayLabel}</span>
           </SimpleTooltip>
         )}
         {failureReason ? (
@@ -337,7 +337,7 @@ function IngredientLedgerAssetCell({
                 : ingredient.ingredientUrl
               : undefined
           }
-          label={label || 'Untitled asset'}
+          label={displayLabel}
           stopOnUnmount
         />
       ) : null}

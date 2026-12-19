@@ -1,3 +1,4 @@
+import { describeTransactionFailure } from '@api/helpers/utils/transaction/transaction-failure.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
 import type { Prisma } from '@genfeedai/prisma';
@@ -6,7 +7,25 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 export type PrismaTransactionClient = Prisma.TransactionClient;
+
+/** Every transaction a report can name. Add the caller here, never its input. */
+export type TransactionOperation =
+  | 'credits.add'
+  | 'credits.deduct'
+  | 'credits.refund'
+  | 'credits.reset'
+  | 'credits.transfer'
+  | 'onboarding.answers'
+  | 'onboarding.missions'
+  | 'reservation.bind'
+  | 'reservation.recover'
+  | 'reservation.release'
+  | 'reservation.reserve'
+  | 'reservation.settle';
+
 type PrismaTransactionOptions = {
+  /** Names the caller in the report of an aborted transaction. */
+  operation: TransactionOperation;
   isolationLevel?: Prisma.TransactionIsolationLevel;
   maxWait?: number;
   timeout?: number;
@@ -22,7 +41,7 @@ type PrismaTransactionOptions = {
  * await this.transactionUtil.runInTransaction(async (tx) => {
  *   await this.usersService.create(userData, tx);
  *   await this.creditsService.create(creditData, tx);
- * });
+ * }, { operation: 'credits.add' });
  * ```
  */
 @Traced()
@@ -38,37 +57,32 @@ export class TransactionUtil {
    * Automatically commits on success or rolls back on error.
    *
    * @param fn - Function to execute within the transaction
-   * @param options - Optional Prisma transaction options
+   * @param options - Operation name and Prisma transaction options
    * @returns Result of the function
    * @throws Error if transaction fails
    */
   async runInTransaction<T>(
     fn: (tx: PrismaTransactionClient) => Promise<T>,
-    options?: PrismaTransactionOptions,
+    options: PrismaTransactionOptions,
   ): Promise<T> {
     try {
-      return await this.prismaService.$transaction(
-        (tx) => fn(tx),
-        options
-          ? {
-              isolationLevel: options.isolationLevel,
-              maxWait: options.maxWait,
-              timeout: options.timeout,
-            }
-          : undefined,
-      );
+      return await this.prismaService.$transaction((tx) => fn(tx), {
+        isolationLevel: options.isolationLevel,
+        maxWait: options.maxWait,
+        timeout: options.timeout,
+      });
     } catch (error) {
       // A write conflict, an exhausted pool or a dropped connection goes away
       // on its own, and the caller (a webhook Replicate delivers again, a
       // queued job) retries it, so it is not a fault of this code.
-      const log =
-        (options?.willRetry?.(error) ?? isTransientDatabaseFailure(error))
-          ? this.loggerService.warn.bind(this.loggerService)
-          : this.loggerService.error.bind(this.loggerService);
-      log('Transaction aborted', {
-        error: (error as Error)?.message,
-        stack: (error as Error)?.stack,
-      });
+      const failure = describeTransactionFailure(error);
+      const message = `Transaction aborted: ${options.operation} (${failure.reason})`;
+      const context = { ...failure, operation: options.operation };
+      if (options.willRetry?.(error) ?? isTransientDatabaseFailure(error)) {
+        this.loggerService.warn(message, context);
+      } else {
+        this.loggerService.error(message, undefined, context);
+      }
 
       throw error;
     }

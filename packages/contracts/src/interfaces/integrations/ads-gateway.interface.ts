@@ -120,9 +120,19 @@ export interface AdsUpdateResult<TEntity, TChanges> {
   record: TEntity | null;
 }
 
+/** The values the editor showed for the fields it changes. Null: none was set. */
+export interface AdsReviewedValues {
+  name?: string;
+  dailyBudget?: number | null;
+  lifetimeBudget?: number | null;
+  endTime?: string | null;
+}
+
 export interface UpdateAdInput {
   name?: string;
   status?: string;
+  /** With it, a field that changed since the review is a conflict, not a write. */
+  expected?: AdsReviewedValues;
 }
 
 export interface UpdateAdSetInput extends UpdateCampaignInput {

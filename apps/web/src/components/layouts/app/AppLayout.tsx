@@ -302,6 +302,7 @@ export default function AppLayout({
             <div
               className={cn(
                 'flex flex-1 flex-col',
+                lockViewportHeight && 'min-h-0',
                 hasChrome &&
                   'md:min-h-0 md:pr-2 md:pb-2 md:pl-[var(--desktop-rail-width)]',
               )}
@@ -310,6 +311,7 @@ export default function AppLayout({
                 data-testid="app-content-panel"
                 className={cn(
                   'flex flex-1 flex-col bg-background',
+                  lockViewportHeight && 'min-h-0',
                   // Menu, page and side panel share one rounded panel; 1px
                   // lines divide them.
                   hasChrome &&

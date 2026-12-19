@@ -1,7 +1,6 @@
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import type { ResearchScanLimitMeta } from '@api/helpers/exceptions/research-scan-limit/research-scan-limit.exception';
-import { redactEmailTrackingUrl } from '@api/helpers/utils/email-tracking-url.util';
 import {
   isOAuthErrorPath,
   isOAuthRegistrationPath,
@@ -10,6 +9,7 @@ import {
 } from '@api/oauth/filters/oauth-exception.filter';
 import { getDeploymentFromReader } from '@genfeedai/config';
 import type { WorkflowMissingInput } from '@genfeedai/contracts/interfaces';
+import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { recordWideEventError } from '@libs/logger/wide-event/wide-event.context';
@@ -128,7 +128,7 @@ export class AllExceptionFilter implements ExceptionFilter {
         exception instanceof PersistedVideoGenerationException
           ? exception.persistedVideoIngredientIds
           : undefined,
-      pointer: redactEmailTrackingUrl(req.originalUrl),
+      pointer: redactSensitiveString(req.originalUrl),
       status,
       title,
     });

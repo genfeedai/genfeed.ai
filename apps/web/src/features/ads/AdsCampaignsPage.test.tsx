@@ -326,6 +326,7 @@ describe('AdsCampaignsPage', () => {
     await confirm();
     expect(state.gateway.updateCampaign).toHaveBeenCalledWith(account, 'c1', {
       dailyBudget: 40,
+      expected: { dailyBudget: 25 },
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -540,7 +541,7 @@ describe('AdsCampaignsPage', () => {
     expect(state.gateway.updateCampaign).toHaveBeenCalledWith(
       expectedScope,
       'g1',
-      { dailyBudget: 75 },
+      { dailyBudget: 75, expected: { dailyBudget: 50 } },
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));

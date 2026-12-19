@@ -90,7 +90,7 @@ vi.mock('@/features/posts/detail/PostDetailPanel', async () => {
         selection={{
           id: postId,
           kind: 'post',
-          origin: 'test',
+          origin: 'user',
           title: 'Launch post',
         }}
       >

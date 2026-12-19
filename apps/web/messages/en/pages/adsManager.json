@@ -122,6 +122,7 @@
     "save": "Review changes",
     "success": "{name} is updated",
     "error": "Could not confirm that the changes were saved. Check them before trying again.",
+    "conflict": "This changed on the ad platform after you opened it, so nothing was saved. Check the current values, then review your changes again.",
     "invalid": {
       "name": "Enter a name",
       "budget": "Enter an amount above zero",

@@ -4,6 +4,8 @@ import {
 } from '@genfeedai/agent/stores/conversation-composer-draft.store';
 import {
   clearSignedOutMessage,
+  dropUnclaimedSignedOutMessage,
+  getSignedOutMessageContinuation,
   keepSignedOutMessage,
   moveSignedOutMessageToDraft,
   readSignedOutMessage,
@@ -78,6 +80,19 @@ describe('signed-out message', () => {
 
     keepSignedOutMessage('Make a reel');
     clearSignedOutMessage();
+    expect(readSignedOutMessage()).toBeNull();
+  });
+
+  it('survives only the sign-in of the visitor who typed it', () => {
+    const id = keepSignedOutMessage('Make a reel') ?? '';
+    dropUnclaimedSignedOutMessage(getSignedOutMessageContinuation(id));
+    expect(readSignedOutMessage()).toBe('Make a reel');
+
+    dropUnclaimedSignedOutMessage('/');
+    expect(localStorage).toHaveLength(0);
+
+    keepSignedOutMessage('Make another reel');
+    dropUnclaimedSignedOutMessage(getSignedOutMessageContinuation(id));
     expect(readSignedOutMessage()).toBeNull();
   });
 

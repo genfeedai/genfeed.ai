@@ -365,11 +365,21 @@ export class ReplyPollingWorkflowService {
 
     switch (node.type as SocialTriggerType) {
       case 'mentionTrigger':
-        return this.checkMentionTrigger(orgId, platform, config, lastEventId);
+        return this.checkMentionTrigger(
+          workflow,
+          platform,
+          config,
+          lastEventId,
+        );
       case 'newLikeTrigger':
         return this.checkLikeTrigger(orgId, platform, config, lastEventId);
       case 'newFollowerTrigger':
-        return this.checkFollowerTrigger(orgId, platform, config, lastEventId);
+        return this.checkFollowerTrigger(
+          workflow,
+          platform,
+          config,
+          lastEventId,
+        );
       case 'newRepostTrigger':
         return this.checkRepostTrigger(orgId, platform, config, lastEventId);
       case 'commentTrigger':
@@ -393,8 +403,19 @@ export class ReplyPollingWorkflowService {
     }
   }
 
+  /** Whose account a trigger watches: the step's brand, else the workflow's. */
+  private watchedAccount(workflow: Workflow, config: Record<string, unknown>) {
+    return {
+      brandId:
+        this.optionalString(config.brandId) ??
+        this.optionalString(workflow.brandId),
+      credentialId: this.optionalString(config.credentialId),
+      organizationId: workflow.organizationId,
+    };
+  }
+
   private async checkMentionTrigger(
-    orgId: string,
+    workflow: Workflow,
     platform: string,
     config: Record<string, unknown>,
     lastEventId: string | null,
@@ -416,7 +437,7 @@ export class ReplyPollingWorkflowService {
       excludeKeywords: (config.excludeKeywords as string[]) || [],
       keywords: (config.keywords as string[]) || [],
       lastMentionId: lastEventId,
-      organizationId: orgId,
+      ...this.watchedAccount(workflow, config),
       platform: platform as 'twitter' | 'instagram' | 'threads',
     });
 
@@ -465,7 +486,7 @@ export class ReplyPollingWorkflowService {
   }
 
   private async checkFollowerTrigger(
-    orgId: string,
+    workflow: Workflow,
     platform: string,
     config: Record<string, unknown>,
     lastEventId: string | null,
@@ -482,7 +503,7 @@ export class ReplyPollingWorkflowService {
     const result = await checker({
       lastFollowerId: lastEventId,
       minFollowerCount: (config.minFollowerCount as number) || undefined,
-      organizationId: orgId,
+      ...this.watchedAccount(workflow, config),
       platform: platform as 'twitter' | 'instagram',
     });
 

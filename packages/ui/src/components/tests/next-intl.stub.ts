@@ -551,6 +551,7 @@ const UI_TEST_MESSAGES = {
     },
   },
   ui: {
+    assetLabel: { untitled: 'Untitled asset' },
     modelSelector: {
       clear: 'Clear',
       clearFilters: 'Clear filters',
