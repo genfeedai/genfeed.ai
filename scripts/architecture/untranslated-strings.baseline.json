@@ -303,7 +303,7 @@
     "packages/workflows/src/ui/nodes/input/CastPromptNode.tsx": 3,
     "packages/workflows/src/ui/nodes/input/PromptConstructorNode.tsx": 8,
     "packages/workflows/src/ui/nodes/NegativePromptSelector.tsx": 12,
-    "packages/workflows/src/ui/nodes/NodeDetailModal.tsx": 10,
+    "packages/workflows/src/ui/nodes/NodeDetailModal.tsx": 9,
     "packages/workflows/src/ui/nodes/NodeErrorBoundary.tsx": 2,
     "packages/workflows/src/ui/nodes/output/OutputNode.tsx": 7,
     "packages/workflows/src/ui/nodes/PreviewTooltip.tsx": 2,
