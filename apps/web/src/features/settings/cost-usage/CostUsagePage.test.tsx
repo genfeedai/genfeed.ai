@@ -8,6 +8,8 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
+const entries = vi.hoisted(() => ({ total: 53 }));
+
 const { mockExportUsageCsv, mockGetEntriesPage, mockUseQuery } = vi.hoisted(
   () => ({
     mockExportUsageCsv: vi.fn(),
@@ -50,6 +52,7 @@ vi.mock('@services/core/notifications.service', () => ({
 describe('CostUsagePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    entries.total = 53;
     mockExportUsageCsv.mockResolvedValue(new ArrayBuffer(4));
     mockUseQuery.mockImplementation((options: { queryKey: unknown[] }) => {
       if (String(options.queryKey[0]).includes('summary')) {
@@ -93,7 +96,7 @@ describe('CostUsagePage', () => {
           options.queryKey[0] === 'settings-workflow-costs'
             ? []
             : {
-                total: 53,
+                total: entries.total,
                 limit: 25,
                 skip: 0,
                 docs: [
@@ -207,6 +210,14 @@ describe('CostUsagePage', () => {
     expect(
       screen.getByRole('radiogroup', { name: 'Sections' }),
     ).not.toHaveClass('mr-auto');
+  });
+
+  it('counts one ledger entry in the singular', () => {
+    entries.total = 1;
+    render(<CostUsagePage lockedBrandId="brand-1" />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Generations' }));
+
+    expect(screen.getByText('1 entry')).toBeInTheDocument();
   });
 
   it('paginates the ledger and resets the page when the brand changes', async () => {

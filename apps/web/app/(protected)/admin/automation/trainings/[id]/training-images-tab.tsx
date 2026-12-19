@@ -32,6 +32,7 @@ export default function TrainingImagesTab({
   scope?: PageScope;
 }) {
   const translate = useTranslations('pages.adminTrainings.imagesTab');
+  const translateTotal = useTranslations('ui.listTotals');
   const { training } = useTraining();
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -130,7 +131,9 @@ export default function TrainingImagesTab({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="images"
+          totalLabel={translateTotal('images', {
+            count: imagesPage?.total ?? 0,
+          })}
           totals={
             imagesPage
               ? {

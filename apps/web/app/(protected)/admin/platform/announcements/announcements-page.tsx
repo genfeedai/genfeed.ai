@@ -97,6 +97,7 @@ export default function AnnouncementsPage({
   const currentPage = Number(useSearchParams().get('page')) || 1;
   const searchT = useTranslations('common.adminSearch');
   const translate = useTranslations('pages.adminPlatform.announcements');
+  const translateTotal = useTranslations('ui.listTotals');
   const { search, setSearch } = useAdminSearchParam();
 
   const notificationsService = NotificationsService.getInstance();
@@ -263,7 +264,9 @@ export default function AnnouncementsPage({
           <div className="mt-4">
             <AutoPagination
               showTotal
-              totalLabel="announcements"
+              totalLabel={translateTotal('announcements', {
+                count: pageTotals.totalDocs,
+              })}
               totals={pageTotals}
             />
           </div>

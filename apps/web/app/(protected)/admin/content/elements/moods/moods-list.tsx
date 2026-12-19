@@ -223,7 +223,9 @@ function MoodsListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={elementCopy.plural}
+          totalLabel={elementCopy.totalLabel(
+            moodsQuery.data?.totals.totalDocs ?? 0,
+          )}
           totals={moodsQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

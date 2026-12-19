@@ -2,7 +2,6 @@
   "affiliateRewards": {
     "title": "Affiliate Rewards",
     "empty": "No referral rewards found",
-    "totalLabel": "rewards",
     "credits": "{count} credits",
     "columns": {
       "status": "Status",

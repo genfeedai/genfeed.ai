@@ -79,6 +79,7 @@ export default function TrendsOutliers({
 }: TrendsOutliersProps) {
   const translate = useTranslations('common.trends.outliers');
   const translateDesk = useTranslations('common.trends.desk');
+  const translateTotal = useTranslations('ui.listTotals');
 
   const remix = useOptionalDiscoveryRemix();
   const [search, setSearch] = useResearchQueryState();
@@ -469,7 +470,7 @@ export default function TrendsOutliers({
         currentPage={page}
         onPageChange={(nextPage) => setPageState({ filterKey, page: nextPage })}
         totalItems={total}
-        totalLabel={translate('totalLabel')}
+        totalLabel={translateTotal('outliers', { count: total })}
         totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))}
       />
       <p className="text-xs text-muted-foreground">{translate('footnote')}</p>

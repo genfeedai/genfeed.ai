@@ -235,7 +235,7 @@ describe('Library References search and pages', () => {
 
     search('loft');
     expect(await screen.findByText('Loft')).toBeInTheDocument();
-    expect(await screen.findByText('1 elements')).toBeInTheDocument();
+    expect(await screen.findByText('1 element')).toBeInTheDocument();
   });
 
   it('steps back when the last row of the last page is removed', async () => {

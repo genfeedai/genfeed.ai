@@ -495,7 +495,6 @@
     "inbox": {
       "needsYou": "Votre action est requise",
       "ariaLabel": "Approbations en attente",
-      "totalLabel": "approbations",
       "noPreview": "Aucun aperçu",
       "previewImage": "Aperçu du média que cette demande utiliserait",
       "previewVideo": "Aperçu de la vidéo que cette demande utiliserait",

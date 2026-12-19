@@ -59,7 +59,6 @@
     },
     "ledger": {
       "label": "Generierungsverlauf",
-      "entries": "Einträge",
       "creditNotice": "Credit-Abbuchungen werden separat erfasst. „Nicht erfasst“ bedeutet, dass eine Generierung keinen verknüpften Credit-Betrag hat. Exporte enthalten bis zu 10.000 Einträge."
     }
   },

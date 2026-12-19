@@ -29,8 +29,7 @@
       "views": "Views",
       "engagement": "Engagement",
       "score": "Score"
-    },
-    "totalLabel": "videos"
+    }
   },
   "metricDefinitions": {
     "comments": "Comments recorded across the selected published content.",
@@ -224,7 +223,6 @@
     "window": "Window",
     "youtubeMultipleNote": "This multiple is calculated by Genfeed from YouTube view counts. It is not a metric provided by YouTube.",
     "postsLabel": "Outlier posts",
-    "postsTotalLabel": "posts",
     "loadError": "Unable to load outlier posts"
   },
   "accounts": {
@@ -508,8 +506,7 @@
         "ledger_usage_unavailable": "Current spending or reserved credits could not be verified.",
         "policy_unreadable": "The agent budget or posting policy could not be verified."
       }
-    },
-    "totalLabel": "responses"
+    }
   },
   "winners": {
     "allPosts": "All posts",

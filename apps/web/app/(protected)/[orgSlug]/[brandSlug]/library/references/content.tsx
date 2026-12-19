@@ -241,7 +241,9 @@ export default function LibraryCharactersPage({
                   currentPage={elementControls.currentPage}
                   onPageChange={elementControls.setPage}
                   totalItems={elementControls.pageTotals.totalDocs}
-                  totalLabel={translateElements('totalLabel')}
+                  totalLabel={translateTotal('elements', {
+                    count: elementControls.pageTotals.totalDocs,
+                  })}
                   totalPages={elementControls.pageTotals.totalPages}
                 />
               ) : null}

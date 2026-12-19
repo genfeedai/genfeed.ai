@@ -29,8 +29,7 @@
       "views": "Visualizaciones",
       "engagement": "Interacción",
       "score": "Puntuación"
-    },
-    "totalLabel": "vídeos"
+    }
   },
   "metricDefinitions": {
     "comments": "Comentarios registrados en todos los contenidos publicados seleccionados.",
@@ -224,7 +223,6 @@
     "window": "Ventana",
     "youtubeMultipleNote": "Este múltiplo lo calcula Genfeed a partir de las visualizaciones de YouTube. No es una métrica proporcionada por YouTube.",
     "postsLabel": "Publicaciones atípicas",
-    "postsTotalLabel": "publicaciones",
     "loadError": "No se pudieron cargar las publicaciones atípicas"
   },
   "accounts": {
@@ -508,8 +506,7 @@
         "ledger_usage_unavailable": "No se pudo verificar el gasto actual ni los créditos reservados.",
         "policy_unreadable": "No se pudo verificar el presupuesto del agente ni la política de publicación."
       }
-    },
-    "totalLabel": "respuestas"
+    }
   },
   "winners": {
     "allPosts": "Todas las publicaciones",

@@ -28,11 +28,9 @@
       "revenue": "Revenue",
       "revenueDescription": "{turns} agent turns in this period"
     },
-    "tableLabel": "Spending by user",
-    "totalLabel": "users"
+    "tableLabel": "Spending by user"
   },
   "tableLabel": "Unit economics",
   "title": "Unit Economics",
-  "total": "Total",
-  "totalLabel": "organizations"
+  "total": "Total"
 }

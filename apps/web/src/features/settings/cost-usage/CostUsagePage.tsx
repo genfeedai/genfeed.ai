@@ -70,6 +70,7 @@ function downloadCsv(csv: string | ArrayBuffer, filename: string): void {
 
 export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
   const translate = useTranslations('pages.costUsage');
+  const translateTotal = useTranslations('ui.listTotals');
   const { brands, isReady, organizationId } = useBrand();
   const [selectedBrandId, setSelectedBrandId] = useState('');
   const [rangeDays, setRangeDays] = useState(DEFAULT_RANGE_DAYS);
@@ -390,7 +391,7 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
               currentPage={page}
               totalPages={Math.max(1, Math.ceil(totalEntries / PAGE_SIZE))}
               totalItems={totalEntries}
-              totalLabel={translate('tables.ledger.entries')}
+              totalLabel={translateTotal('entries', { count: totalEntries })}
               onPageChange={(nextPage) =>
                 setPageState({ scope, page: nextPage })
               }

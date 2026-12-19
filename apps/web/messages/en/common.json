@@ -2303,7 +2303,6 @@
         "reviewContext": "Review context",
         "reviewContextDescription": "Opened from the publishing inbox with agent opportunity context.",
         "status": "Status",
-        "totalLabel": "opportunities",
         "unavailable": "Unavailable"
       }
     },
@@ -3317,7 +3316,6 @@
         "breakout": "Breakout, 10x or more",
         "outlier": "Outlier, 3x or more"
       },
-      "totalLabel": "outliers",
       "postBy": "Post by {handle}",
       "niches": {
         "ai": "AI",

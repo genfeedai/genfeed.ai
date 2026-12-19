@@ -2794,7 +2794,6 @@
         "reviewContext": "Prüfkontext",
         "reviewContextDescription": "Aus dem Veröffentlichungs-Posteingang mit dem Chancenkontext des Agenten geöffnet.",
         "status": "Status",
-        "totalLabel": "Chancen",
         "unavailable": "Nicht verfügbar"
       }
     },
@@ -3808,7 +3807,6 @@
         "breakout": "Breakout, 10x oder mehr",
         "outlier": "Ausreißer, 3x oder mehr"
       },
-      "totalLabel": "Ausreißer",
       "postBy": "Beitrag von {handle}",
       "niches": {
         "ai": "KI",
