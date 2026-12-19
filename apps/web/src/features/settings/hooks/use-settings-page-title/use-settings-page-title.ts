@@ -1,5 +1,6 @@
 'use client';
 
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useSelectedLayoutSegment } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { translateMenuLabel } from '@/config/menu-labels';
@@ -19,7 +20,7 @@ export function useSettingsPageTitle(scope: SettingsScope): string | undefined {
     isDesktop: true,
     isEnterprise: true,
     scope,
-  }).find(({ href }) => href === `/settings/${segment}`);
+  }).find(({ href }) => href === `${APP_ROUTES.SETTINGS.ROOT}/${segment}`);
 
   return item ? translateMenuLabel(item.label, translateMenu) : undefined;
 }
