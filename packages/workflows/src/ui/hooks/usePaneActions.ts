@@ -12,6 +12,7 @@ export function usePaneActions() {
   const reactFlow = useReactFlow();
   const fitViewTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  // use-effect-audit: ignore releases the pending fit timer on unmount
   useEffect(() => () => clearTimeout(fitViewTimer.current), []);
 
   const addNodeAtPosition = useCallback(
