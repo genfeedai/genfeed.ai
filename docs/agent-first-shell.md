@@ -33,6 +33,8 @@ and in the phone drawer. There is no app rail and no app switcher.
   matches.
 - In the phone drawer, whatever opens behind the drawer closes it: links, and
   buttons through `useSidebarClose`.
+- Search lists the sidebar's pages as "Go to …" at every width, whether the
+  phone drawer is open or closed.
 - Connectors, Settings and the account menu sit at the foot.
 
 ## Runtime contract

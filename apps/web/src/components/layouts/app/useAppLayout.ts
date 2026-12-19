@@ -12,9 +12,12 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import { useDesktopWindowChrome } from '@/hooks/ui/use-desktop-window-chrome/use-desktop-window-chrome';
+import {
+  DESKTOP_NAVIGATION_QUERY,
+  useIsDesktopNavigation,
+} from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 import type { AppLayoutProps } from '@/props/layout/app-layout.props';
 import {
   clampSidebarWidth,
@@ -28,28 +31,6 @@ import {
 } from './app-layout.utils';
 
 const SIDEBAR_COLLAPSED_WIDTH = 0;
-/** Tailwind `md`: the width where the inline rail replaces the drawer. */
-const DESKTOP_NAVIGATION_QUERY = '(min-width: 48rem)';
-
-function subscribeDesktopNavigation(onChange: () => void): () => void {
-  if (typeof window.matchMedia !== 'function') {
-    return () => undefined;
-  }
-  const query = window.matchMedia(DESKTOP_NAVIGATION_QUERY);
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
-}
-
-function getIsDesktopNavigation(): boolean {
-  return typeof window.matchMedia === 'function'
-    ? window.matchMedia(DESKTOP_NAVIGATION_QUERY).matches
-    : true;
-}
-
-/** Server render assumes the desktop layout; phones correct it on hydration. */
-function getServerIsDesktopNavigation(): boolean {
-  return true;
-}
 /** Window chrome: one 32px control with equal 8px padding on each side. */
 const SHELL_CONTROL_SIZE = 32;
 const SHELL_CONTROL_INSET = 8;
@@ -216,11 +197,7 @@ export function useAppLayout({
 
   const hasMobileNavigation = Boolean(menuComponent || railComponent);
   // From `md` the rail and menu render inline; below it the drawer takes over.
-  const isDesktopNavigation = useSyncExternalStore(
-    subscribeDesktopNavigation,
-    getIsDesktopNavigation,
-    getServerIsDesktopNavigation,
-  );
+  const isDesktopNavigation = useIsDesktopNavigation();
 
   // The drawer is phone-only: close it when the viewport grows to the desktop
   // layout, where the rail and sidebar render inline.
@@ -429,7 +406,7 @@ export function useAppLayout({
     [],
   );
 
-  const desktopMenuContent = renderMenu();
+  const desktopMenuContent = renderMenu({ onCloseDrawer: handleCloseSidebar });
   const mobileMenuContent = renderMenu({
     isCollapsed: false,
     onClose: handleCloseSidebar,
