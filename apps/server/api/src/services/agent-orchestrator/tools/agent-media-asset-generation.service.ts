@@ -875,7 +875,7 @@ export class AgentMediaAssetGenerationService {
     assetUrl?: string;
     billingDelegated: boolean;
     description: string;
-    endpoint: 'image' | 'music' | 'voice';
+    endpoint: 'image' | 'music';
     id?: string;
     idPrefix?: string;
     mediaKey: 'audio' | 'images';
@@ -898,6 +898,8 @@ export class AgentMediaAssetGenerationService {
       nextActions: id
         ? [
             {
+              assetId: id,
+              assetKind: params.endpoint,
               ctas: [
                 {
                   href: createLibraryAssetRoute(
@@ -968,13 +970,11 @@ export class AgentMediaAssetGenerationService {
 }
 
 function mediaAssetLibraryCategory(
-  endpoint: 'image' | 'music' | 'voice',
+  endpoint: 'image' | 'music',
 ): IngredientCategory {
   switch (endpoint) {
     case 'music':
       return IngredientCategory.MUSIC;
-    case 'voice':
-      return IngredientCategory.VOICE;
     default:
       return IngredientCategory.IMAGE;
   }
