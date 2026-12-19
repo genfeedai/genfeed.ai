@@ -159,9 +159,12 @@ export class WorkflowGenerationBillingService {
   private async fundPreparedPlan(
     plan: WorkflowExecutionGenerationBilling,
   ): Promise<WorkflowExecutionGenerationBilling> {
-    if (plan.state === 'funded' && plan.reservationId) return plan;
-    const { executionId, organizationId, actorUserId } = plan.manifest;
     const amount = workflowGenerationHoldAmount(plan);
+    // A zero-hold plan never gets a reservation. Funding it again would refuse a
+    // terminal run on every late callback, and reconciliation would never end.
+    if (plan.state === 'funded' && (plan.reservationId || amount.isZero()))
+      return plan;
+    const { executionId, organizationId, actorUserId } = plan.manifest;
     // A closure may race reserve(). Its hold is reattached and reconciled, never orphaned or admitted.
     const canCreateHold =
       !plan.dispatchClosed && new Date(plan.expiresAt) > new Date();

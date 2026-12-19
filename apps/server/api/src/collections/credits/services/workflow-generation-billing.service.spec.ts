@@ -1,5 +1,7 @@
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
+import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
+import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { applyWorkflowOperationEvidence } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import {
@@ -107,6 +109,22 @@ function preparing(): WorkflowExecutionGenerationBilling {
     ...workflowFundingFixture(),
     state: 'preparing',
     reservationId: null,
+  };
+}
+/** A run whose media funds its own output holds, so its run-level hold is zero. */
+function withoutHold(
+  changes: Partial<WorkflowExecutionGenerationBilling> = {},
+): WorkflowExecutionGenerationBilling {
+  const funding = workflowFundingFixture();
+  const manifest = { ...funding.manifest, allocations: [] };
+  return {
+    ...funding,
+    manifest,
+    manifestHash: quoteSnapshotHash(manifest),
+    holdAmount: '0',
+    operations: [],
+    reservationId: null,
+    ...changes,
   };
 }
 function submitted(): WorkflowExecutionGenerationBilling {
@@ -317,4 +335,44 @@ describe('WorkflowGenerationBillingService recovery', () => {
       expect(state.prisma.creditReservation.updateMany).not.toHaveBeenCalled();
     },
   );
+  it('returns the funded plan of a failed run that holds no credits, without reopening dispatch', async () => {
+    const plan = withoutHold({ dispatchClosed: true });
+    const state = fixture(plan);
+    state.setLive();
+    state.execution.status = WorkflowExecutionStatus.FAILED;
+
+    await expect(
+      state.service.recoverPreparation('execution-a', 'org-a'),
+    ).resolves.toEqual(plan);
+
+    expect(state.execution).toMatchObject({
+      generationBilling: plan,
+      status: WorkflowExecutionStatus.FAILED,
+    });
+    // Nothing new can be claimed, so a late callback cannot start paid work.
+    await expect(
+      state.service.admitNode(
+        state.tx,
+        'execution-a',
+        'org-a',
+        'video',
+        'claim-a',
+      ),
+    ).rejects.toBeInstanceOf(WorkflowFundingAdmissionClosedException);
+  });
+  it('refuses to fund a failed run whose plan is still preparing', async () => {
+    const plan = withoutHold({ state: 'preparing' });
+    const state = fixture(plan);
+    state.setLive();
+    state.execution.status = WorkflowExecutionStatus.FAILED;
+
+    await expect(
+      state.service.recoverPreparation('execution-a', 'org-a'),
+    ).rejects.toMatchObject({
+      response: {
+        detail: 'Workflow funding execution identity is unavailable',
+      },
+    });
+    expect(state.execution.generationBilling).toEqual(plan);
+  });
 });
