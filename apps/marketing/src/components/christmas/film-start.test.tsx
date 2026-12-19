@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { CHRISTMAS_RECIPIENTS } from '@genfeedai/contracts/constants';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { filmCopy } from './film-copy';
 import {
   clearFilmDraft,
@@ -8,7 +9,13 @@ import {
   readFilmDraft,
   saveFilmDraft,
 } from './film-draft';
+import FilmQuestionnaire from './film-questionnaire';
 import { FilmStart } from './film-start';
+
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 const draft: FilmDraft = {
   answers: { recipient: 'mum' },
@@ -91,5 +98,44 @@ describe('starting the Christmas film', () => {
     expect(new Set(keys).size).toBe(4);
     expect(keys.join()).not.toContain('secret');
     expect(filmDraftKey('christmas', 'kids', 'secret-a')).toBe(keys[2]);
+  });
+
+  it.each(['en', 'de', 'fr', 'es'] as const)(
+    'shows a decorative picture on every gift and none on the next question (%s)',
+    (locale) => {
+      vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      render(
+        <FilmQuestionnaire isStandalone locale={locale} slug="christmas" />,
+      );
+      const { recipient } = filmCopy(locale);
+      const pictures = CHRISTMAS_RECIPIENTS.map((who) => {
+        // The exact name: the picture adds nothing for a screen reader.
+        const tile = screen.getByRole('radio', { name: recipient(who) });
+        const picture = tile.querySelector('img');
+        expect(tile.firstElementChild).toBe(picture);
+        expect(picture).toHaveAttribute('alt', '');
+        return picture?.getAttribute('src');
+      });
+      expect(new Set(pictures).size).toBe(6);
+
+      const partner = screen.getByRole('radio', { name: recipient('partner') });
+      fireEvent.click(partner.querySelector('img') ?? partner, { detail: 1 });
+      expect(
+        screen.queryByRole('radio', { name: recipient('mum') }),
+      ).toBeNull();
+      for (const tile of screen.getAllByRole('radio')) {
+        expect(tile.querySelector('img')).toBeNull();
+      }
+    },
+  );
+
+  it('keeps another occasion’s gifts free of Christmas pictures', () => {
+    render(
+      <FilmQuestionnaire isStandalone locale="en" slug="valentines-day" />,
+    );
+    const partner = screen.getByRole('radio', {
+      name: filmCopy('en', 'valentines-day').recipient('partner'),
+    });
+    expect(partner.querySelector('img')).toBeNull();
   });
 });

@@ -743,17 +743,17 @@ test.describe('Agent master thread and Threads panel', () => {
       { status: 'archived', threadId: REVIEW_ID },
     ]);
 
-    // The panel moved it under Earlier: the same state, not a second copy.
-    // Earlier starts folded with its count; open it to see the resolved row.
+    // The panel moved it under Resolved: the same state, not a second copy.
+    // Resolved starts folded with its count; open it to see the resolved row.
     await expect(
       panel.getByTestId('agent-threads-panel-group-readyForReview'),
     ).toHaveCount(0);
-    const earlierToggle = panel.getByRole('button', { name: /^Earlier/ });
-    await expect(earlierToggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(earlierToggle).toHaveText(/^Earlier\s*·\s*1$/);
-    await earlierToggle.click();
+    const resolvedToggle = panel.getByRole('button', { name: /^Resolved/ });
+    await expect(resolvedToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(resolvedToggle).toHaveText(/^Resolved\s*·\s*1$/);
+    await resolvedToggle.click();
     const resolvedRow = panel
-      .getByTestId('agent-threads-panel-group-earlier')
+      .getByTestId('agent-threads-panel-group-resolved')
       .getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`);
     await expect(resolvedRow).toBeVisible();
     await expect(

@@ -997,7 +997,6 @@
   },
   "batch": {
     "pageTitle": "Scheduled posts",
-    "back": "Back to approvals",
     "title": "{count, plural, one {Schedule # post} other {Schedule # posts}}",
     "requestedBy": "Requested by {name} over MCP",
     "requestedByMcp": "Requested by an MCP client",

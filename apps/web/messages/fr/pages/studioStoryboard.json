@@ -309,7 +309,6 @@
     }
   },
   "runPage": {
-    "allRuns": "Tous les storyboards",
     "loadFailed": "Cette exécution de storyboard n’a pas pu être chargée.",
     "loading": "Chargement de l’exécution du storyboard…",
     "loadingDraft": "Chargement du storyboard…",

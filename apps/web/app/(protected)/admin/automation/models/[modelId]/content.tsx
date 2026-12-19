@@ -395,12 +395,6 @@ export default function ModelDetailContent() {
   return (
     <main className="mx-auto w-full max-w-7xl space-y-8 p-6">
       <header className="space-y-3">
-        <Link
-          className="text-sm text-muted-foreground hover:text-foreground"
-          href={APP_ROUTES.ADMIN.AUTOMATION.MODELS}
-        >
-          {t('backToModels')}
-        </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold">{model.label}</h1>

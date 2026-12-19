@@ -95,7 +95,6 @@ test.describe('Campaign setup and responsive actions', () => {
         page.getByRole('button', { name: 'Start', exact: true }),
         page.getByRole('button', { name: 'Archive', exact: true }),
         page.getByRole('link', { name: 'Edit', exact: true }),
-        page.getByRole('link', { name: /Back to campaigns/i, exact: true }),
       ]) {
         await expect(control).toBeVisible();
         const box = await control.boundingBox();

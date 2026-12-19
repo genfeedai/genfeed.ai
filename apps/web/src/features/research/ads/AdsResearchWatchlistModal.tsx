@@ -7,6 +7,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
+  DialogHeaderClose,
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { useTranslations } from 'next-intl';
@@ -38,12 +39,19 @@ export function AdsResearchWatchlistModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl" showCloseButton={!scanStatus}>
         <DialogHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
-            <DialogTitle>{translate('title')}</DialogTitle>
-            {scanStatus ? <ResearchScanBadge status={scanStatus} /> : null}
-          </div>
+          {scanStatus ? (
+            <div className="flex items-start gap-2">
+              <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+                <DialogTitle>{translate('title')}</DialogTitle>
+                <ResearchScanBadge status={scanStatus} />
+              </div>
+              <DialogHeaderClose />
+            </div>
+          ) : (
+            <DialogTitle className="pr-6">{translate('title')}</DialogTitle>
+          )}
           <DialogDescription>{translate('description')}</DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">

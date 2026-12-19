@@ -125,6 +125,8 @@ async function createWorkflowFromTemplate(
     .getByText(WORKFLOW_TEMPLATE_TITLE)
     .first()
     .locator('xpath=ancestor::*[.//button][1]');
+  // The tile shows its actions while hovered.
+  await card.hover();
   await card.getByRole('button', { name: 'Use Template' }).click();
   // The Templates tab lives at /automation/workflows/templates; wait for the
   // new workflow's own editor route instead.

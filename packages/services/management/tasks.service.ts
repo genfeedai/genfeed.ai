@@ -78,7 +78,8 @@ export interface TaskEvent {
 
 export interface CreateTaskInput {
   assigneeAgentId?: string;
-  assigneeUserId?: string;
+  /** `null` leaves the task with nobody, or takes the person off it. */
+  assigneeUserId?: string | null;
   brandId?: string;
   description?: string;
   goalId?: string;
@@ -129,7 +130,7 @@ export class Task {
   parentId?: string;
   projectId?: string;
   goalId?: string;
-  assigneeUserId?: string;
+  assigneeUserId?: string | null;
   assigneeAgentId?: string;
   checkoutRunId?: string;
   checkoutAgentId?: string;
@@ -253,8 +254,14 @@ export class TasksService extends BaseService<
     return this.post(input);
   }
 
+  /** `patch` drops null values, so unassigning a task needs its own request. */
   async updateTask(id: string, input: Partial<CreateTaskInput>): Promise<Task> {
-    return this.patch(id, input);
+    return this.executeWithErrorHandling(
+      `PATCH ${this.baseURL}/${id}`,
+      this.instance
+        .patch<JsonApiResponseDocument>(`/${id}`, input)
+        .then((response) => this.mapOne(response.data)),
+    );
   }
 
   async findInboxReadState(

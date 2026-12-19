@@ -9,6 +9,7 @@ import {
   getEventCurrency,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import { Button } from '@ui/primitives/button';
 import {
   Collapsible,
@@ -25,11 +26,13 @@ import type { FilmFunnelProperties } from '@website-src/analytics/film-funnel';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
 import dynamic from 'next/dynamic';
+import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { useState, useSyncExternalStore } from 'react';
 import { EventApiError, previewFilm, uploadEventPhoto } from './christmas-api';
 import { readEventAttribution } from './christmas-attribution';
 import { EMAIL_PATTERN, formatPrice } from './christmas-format';
+import { christmasMedia, type Scene, scenePath } from './christmas-media';
 import { trackChristmas, WEBSITE_ANALYTICS_EVENTS } from './christmas-track';
 import { filmFailure, useFilmAnalytics } from './film-analytics';
 import { FilmChoiceField } from './film-choice-field';
@@ -75,6 +78,24 @@ const FilmNarratorField = dynamic(() => import('./film-narrator-field'), {
 const TOGETHER = 'together';
 
 const readNoStep = () => null;
+
+/** A film scene for each Christmas gift; other occasions have no pictures. */
+const RECIPIENT_SCENES: Partial<Record<FilmRecipient, Scene>> =
+  christmasMedia.recipientScenes;
+
+/** Decorative: the tile's title already names the gift. */
+function RecipientThumbnail({ recipient }: { recipient: FilmRecipient }) {
+  const scene = RECIPIENT_SCENES[recipient];
+  return scene ? (
+    <Image
+      alt=""
+      className="-my-1 size-11 shrink-0 rounded-lg object-cover"
+      height={44}
+      src={cdnAsset(scenePath(scene))}
+      width={44}
+    />
+  ) : null;
+}
 
 /** Films for two open with a row for each; a kids' film has one hero. */
 const castFor = (type: FilmType, cast: FilmDraft['cast'] = []) => {
@@ -447,7 +468,17 @@ export default function FilmQuestionnaire({
           onValueTap={(value) => advance(withRecipient(value))}
         >
           {config.recipients.map((r) => (
-            <OptionTile key={r} size="lg" title={recipient(r)} value={r} />
+            <OptionTile
+              icon={
+                slug === 'christmas' ? (
+                  <RecipientThumbnail recipient={r} />
+                ) : undefined
+              }
+              key={r}
+              size="lg"
+              title={recipient(r)}
+              value={r}
+            />
           ))}
         </OptionTileGroup>
       )}

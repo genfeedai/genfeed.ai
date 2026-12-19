@@ -2,6 +2,7 @@
 
 import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-context';
 import { ButtonVariant } from '@genfeedai/contracts';
+import { APP_ROUTE_PREFIXES, APP_ROUTES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
@@ -40,11 +41,17 @@ export default function TopbarBreadcrumbs({
   const canExitNestedGroup = Boolean(
     activeGroupId && breadcrumbPageLabel && nestedGroupId,
   );
+  // Admin pages live outside any organization or brand.
+  const getCrumbHref = (path: string) =>
+    path === APP_ROUTES.ADMIN.ROOT ||
+    path.startsWith(`${APP_ROUTE_PREFIXES.ADMIN}/`)
+      ? path
+      : href(path);
   const rootLinkHref = breadcrumbRootHref
-    ? href(breadcrumbRootHref)
+    ? getCrumbHref(breadcrumbRootHref)
     : undefined;
   const parentLinkHref = breadcrumbParentHref
-    ? href(breadcrumbParentHref)
+    ? getCrumbHref(breadcrumbParentHref)
     : undefined;
 
   if (!groupLabel && !breadcrumbParentLabel && !breadcrumbPageLabel) {

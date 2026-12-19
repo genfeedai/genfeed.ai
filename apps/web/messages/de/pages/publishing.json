@@ -997,7 +997,6 @@
   },
   "batch": {
     "pageTitle": "Geplante Beiträge",
-    "back": "Zurück zu Genehmigungen",
     "title": "{count, plural, one {# Beitrag planen} other {# Beiträge planen}}",
     "requestedBy": "Angefragt von {name} über MCP",
     "requestedByMcp": "Angefragt von einem MCP-Client",

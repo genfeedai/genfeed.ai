@@ -100,6 +100,16 @@ describe('TasksService', () => {
     });
   });
 
+  it('updateTask sends null so an assigned task can be unassigned', async () => {
+    mockTaskResponse('patch');
+
+    await service.updateTask(taskId, { assigneeUserId: null });
+
+    expect(http.patch).toHaveBeenCalledWith(`/${taskId}`, {
+      assigneeUserId: null,
+    });
+  });
+
   it('getInbox lists the inbox view with a limit', async () => {
     http.get.mockResolvedValue(axiosResponse(collectionDocument([])));
 

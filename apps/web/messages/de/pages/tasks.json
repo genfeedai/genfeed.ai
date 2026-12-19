@@ -89,6 +89,7 @@
     "assignee": "Zugewiesen an",
     "assigneeSelect": "Zuweisen an",
     "unassigned": "Nicht zugewiesen",
+    "unavailableAssignee": "Mitglied nicht verfügbar",
     "agentAssignee": "Agent",
     "brand": "Marke",
     "brandNone": "-",

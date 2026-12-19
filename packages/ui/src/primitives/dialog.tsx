@@ -1,5 +1,6 @@
 'use client';
 
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Slot } from '@radix-ui/react-slot';
@@ -14,6 +15,7 @@ import {
   useId,
 } from 'react';
 import { useModalContentGlobalSideEffectCleanup } from '../utils/modal-global-side-effects';
+import { Button } from './button';
 
 /**
  * Inside a modal that shows pages (the Connectors modal), a dialog opened by
@@ -290,6 +292,33 @@ const DialogHeader = ({
 DialogHeader.displayName = 'DialogHeader';
 
 /**
+ * The close control of a header that has other controls: the last one in their
+ * row, so it shares their line, size and spacing. Pair it with
+ * `showCloseButton={false}`. A title-only dialog keeps the corner button.
+ */
+function DialogHeaderClose({
+  ariaLabel = 'Close',
+  className,
+}: {
+  ariaLabel?: string;
+  className?: string;
+}) {
+  return (
+    <DialogClose asChild>
+      <Button
+        ariaLabel={ariaLabel}
+        className={cn('shrink-0', className)}
+        icon={<X aria-hidden="true" className="size-4" />}
+        size={ButtonSize.ICON}
+        type="button"
+        variant={ButtonVariant.GHOST}
+        withWrapper={false}
+      />
+    </DialogClose>
+  );
+}
+
+/**
  * Scrolling region between header and footer. The content constrains itself to
  * the viewport, so only the body scrolls and the header and footer stay put.
  * Pass `scrollable={false}` when the children own their scrolling.
@@ -395,6 +424,7 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogHeaderClose,
   DialogInlineProvider,
   DialogOverlay,
   DialogPortal,

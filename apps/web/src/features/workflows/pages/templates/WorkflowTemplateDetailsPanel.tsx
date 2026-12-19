@@ -75,16 +75,6 @@ export function WorkflowTemplateDetailsPanel({
         {changeSummary ? (
           <p className="text-sm text-foreground/80">{changeSummary}</p>
         ) : null}
-        {preview ? (
-          <WorkflowTemplateCardPreview
-            inDetails
-            previewId={preview.previewId}
-            name={preview.name}
-            exampleOutput={preview.exampleOutput}
-            nodes={preview.nodes}
-            edges={preview.edges}
-          />
-        ) : null}
         {onInstall ? (
           <Button
             variant={ButtonVariant.DEFAULT}
@@ -92,7 +82,7 @@ export function WorkflowTemplateDetailsPanel({
             disabled={isInstalling}
             onClick={onInstall}
           >
-            {isInstalling ? 'Installing…' : actionLabel}
+            {isInstalling ? translate('actions.installing') : actionLabel}
           </Button>
         ) : href ? (
           <Button
@@ -103,6 +93,17 @@ export function WorkflowTemplateDetailsPanel({
           >
             <Link href={href}>{actionLabel}</Link>
           </Button>
+        ) : null}
+        {preview ? (
+          <WorkflowTemplateCardPreview
+            inDetails
+            isNaturalAspect
+            previewId={preview.previewId}
+            name={preview.name}
+            exampleOutput={preview.exampleOutput}
+            nodes={preview.nodes}
+            edges={preview.edges}
+          />
         ) : null}
       </div>
     </ContextSidebarPanel>

@@ -148,7 +148,7 @@ describe('StoryboardRunPage', () => {
     mocks.state = { error: null, run: null, status: 'loading' };
   });
 
-  it('loads the routed run and links back to the runs list', () => {
+  it('loads the routed run and leaves the way back to the breadcrumb', () => {
     render(<StoryboardRunPage runId="run-1" />);
 
     expect(mocks.useStoryboardRun).toHaveBeenCalledWith('run-1');
@@ -156,8 +156,8 @@ describe('StoryboardRunPage', () => {
       'Loading storyboard run…',
     );
     expect(
-      screen.getByRole('link', { name: 'All storyboards' }),
-    ).toHaveAttribute('href', '/acme/northstar/storyboard');
+      screen.queryAllByRole('link').map((link) => link.getAttribute('href')),
+    ).not.toContain('/acme/northstar/storyboard');
   });
 
   it('keeps a failed load recoverable', () => {

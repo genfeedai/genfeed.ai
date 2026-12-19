@@ -2705,7 +2705,6 @@
       "activityRunGenerated": "{count} générés · {credits} crédits",
       "activityRunPosts": "{count, plural, one {# publication} other {# publications}} : {titles}{more, plural, =0 {} other { et # de plus}}",
       "activityWeeklyReport": "Rapport hebdomadaire",
-      "agents": "Agents",
       "attributed": "Attribué au contenu de cet agent.",
       "backToHub": "Retour à l'Agent Hub",
       "deactivate": "Désactiver",
@@ -2997,9 +2996,6 @@
       "title": "Exécuter le workflow"
     },
     "workflows": {
-      "bot": {
-        "backToAutomation": "Retour à l'automatisation"
-      },
       "actions": {
         "archive": "Archiver",
         "delete": "Supprimer",
@@ -3109,7 +3105,6 @@
         "title": "Planifier le workflow"
       },
       "runDetail": {
-        "backToRuns": "Exécutions",
         "viewWorkflow": "Voir le workflow",
         "resume": "Reprendre l’exécution",
         "resumeFailed": "Impossible de reprendre cette exécution. Réessayez.",

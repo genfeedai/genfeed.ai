@@ -30,7 +30,7 @@ import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Skeleton } from '@ui/primitives/skeleton';
 import DateText from '@ui/time/DateText';
-import { ArrowLeft, Download, Play, Workflow } from 'lucide-react';
+import { Download, Play, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -63,28 +63,8 @@ function ExecutionDetailFrame({
   controls,
   label,
 }: ExecutionDetailFrameProps) {
-  const translate = useTranslations('common.automation.workflows.runDetail');
-  const { href } = useOrgUrl();
-
   return (
-    <Container
-      label={label}
-      left={
-        <Button
-          asChild
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-          withWrapper={false}
-        >
-          <Link href={href(APP_ROUTES.AUTOMATION.RUNS)}>
-            <ArrowLeft aria-hidden="true" className="size-4" />
-            {translate('backToRuns')}
-          </Link>
-        </Button>
-      }
-      right={controls}
-      moduleChrome
-    >
+    <Container label={label} right={controls} moduleChrome>
       {children}
     </Container>
   );

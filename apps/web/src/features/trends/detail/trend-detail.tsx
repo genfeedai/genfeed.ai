@@ -66,10 +66,7 @@ const TREND_KPI_METRICS = [
   },
 ] as const;
 
-export default function TrendDetail({
-  backHref = APP_ROUTES.DISCOVERY.TRENDS,
-  trendId,
-}: TrendDetailProps) {
+export default function TrendDetail({ trendId }: TrendDetailProps) {
   const router = useRouter();
   const { href } = useOrgUrl();
   const translate = useTranslations('pages.analytics.trends.detail');
@@ -196,11 +193,7 @@ export default function TrendDetail({
       className="py-6"
       left={
         trend ? (
-          <TrendDetailHeader
-            backHref={backHref}
-            trend={trend}
-            onBack={() => router.push(backHref)}
-          />
+          <TrendDetailHeader trend={trend} />
         ) : (
           <div className="flex items-center gap-3">
             <Flame className="size-5 text-foreground/60" />
