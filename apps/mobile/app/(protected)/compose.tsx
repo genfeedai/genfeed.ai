@@ -1,9 +1,11 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import {
   Alert,
+  AppState,
+  Linking,
   Pressable,
   ScrollView,
   Text,
@@ -12,6 +14,7 @@ import {
 } from 'react-native';
 import { ActionButton } from '@/components/ActionButton';
 import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles';
+import { WEB_LINKS } from '@/constants/web-links';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useStudio } from '@/contexts/studio-context';
 import { useAsyncList } from '@/hooks/use-async-data';
@@ -84,6 +87,15 @@ export default function Compose() {
     'social accounts',
   );
   useRefreshOnFocus(refresh);
+  // Accounts are connected on the web, so check again when the user is back.
+  useFocusEffect(
+    useCallback(() => {
+      const listener = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void refresh();
+      });
+      return () => listener.remove();
+    }, [refresh]),
+  );
   const [id, select] = useState('');
   const { caption, setCaption: edit, getSession } = useStudio();
   const [date, setDate] = useState(() => initialDate(day));
@@ -151,11 +163,24 @@ export default function Compose() {
       {isLoading ? (
         <Text style={styles.meta}>Loading accounts…</Text>
       ) : (
-        ready.length === 0 && (
-          <Text style={styles.meta}>
-            {error?.message ?? 'No accounts are ready to publish.'}
-          </Text>
-        )
+        ready.length === 0 &&
+        (error ? (
+          <Text style={styles.errorText}>{error.message}</Text>
+        ) : (
+          <View>
+            <Text style={styles.meta}>
+              {data.length === 0
+                ? 'No social account is connected to this brand. Connect one on the web, then come back.'
+                : 'Your social accounts need attention before they can publish. Fix them on the web, then come back.'}
+            </Text>
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(WEB_LINKS.socialAccounts)}
+            >
+              <Text style={styles.link}>Open social accounts on the web</Text>
+            </Pressable>
+          </View>
+        ))
       )}
       {ready.map((a) => (
         <Pressable
@@ -171,9 +196,6 @@ export default function Compose() {
           </Text>
         </Pressable>
       ))}
-      <Pressable onPress={() => router.push('/connections')}>
-        <Text style={styles.link}>Manage social accounts</Text>
-      </Pressable>
       <TextInput
         multiline
         value={caption}

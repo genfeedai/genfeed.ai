@@ -1,3 +1,5 @@
+import { WEB_LINKS } from '@/constants/web-links';
+
 export interface NotificationData {
   type?: string;
   topic?: string;
@@ -8,7 +10,7 @@ export interface NotificationData {
 
 export type NotificationRoute =
   | { path: `/ingredient/${string}` }
-  | { path: '/analytics' }
+  | { url: string }
   | { path: '/content' }
   | { path: '/review' }
   | { path: '/schedule' }
@@ -24,7 +26,7 @@ export function getNotificationRoute(
     case 'analytics_update':
     case 'analytics.daily_brief':
     case 'trends.summary':
-      return { path: '/analytics' };
+      return { url: WEB_LINKS.analytics };
     case 'publishing.drafts_ready':
     case 'discovery.news':
       return { path: '/content' };

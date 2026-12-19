@@ -180,7 +180,7 @@ it('keeps the guest conversation separate from the image prompt across sign-in',
       <Guest />
     </GuestProvider>,
   );
-  fireEvent.change(screen.getByPlaceholderText('Ask Genfeed…'), {
+  fireEvent.change(screen.getByPlaceholderText('Describe it'), {
     target: { value: 'Plan my week' },
   });
   fireEvent.click(screen.getByText('Create'));
