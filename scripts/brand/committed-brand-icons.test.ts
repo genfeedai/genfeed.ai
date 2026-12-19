@@ -4,15 +4,25 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import {
+  APP_TILE_MARK_RATIO,
+  APP_TILE_PATH,
+  appTileSvg,
   BRAND_RASTER_FILES,
-  BRAND_RASTER_SPECS,
+  BRAND_TILE_SPECS,
+  type BrandRasterId,
   CANONICAL_LOGO_PATH,
   extractMarkPath,
+  FAVICON_FILES,
+  FAVICON_SIZES,
   FORBIDDEN_MOBILE_FAVICON_ICO,
   FORBIDDEN_PUBLIC_LOADER_FILES,
+  loadCanonicalSvg,
   MARK_SOURCE_FILES,
-  PWA_ANY_ICON_FILES,
-  PWA_MASKABLE_MARK_RATIO,
+  MCP_ICON_FILE,
+  MCP_ICON_TILES,
+  readInlinedIcon,
+  renderAppTile,
+  renderBrandRaster,
 } from './render-brand-icons';
 
 const REPO_ROOT = path.resolve(
@@ -21,12 +31,12 @@ const REPO_ROOT = path.resolve(
 );
 
 const MOBILE_RASTER_FILES = [
-  BRAND_RASTER_FILES.mobileAppIcon,
+  BRAND_TILE_SPECS.mobileAppIcon.file,
   BRAND_RASTER_FILES.mobileAdaptiveIcon,
   BRAND_RASTER_FILES.mobileSplashLight,
   BRAND_RASTER_FILES.mobileSplashDark,
   BRAND_RASTER_FILES.mobileNotification,
-  BRAND_RASTER_FILES.mobileFavicon,
+  BRAND_TILE_SPECS.mobileFavicon.file,
 ] as const;
 
 async function countMintPixels(png: Buffer): Promise<number> {
@@ -63,6 +73,40 @@ async function samplePng(
   ];
 }
 
+/** Mean channel difference, so codec or CPU rounding does not count as drift. */
+async function meanDifference(left: Buffer, right: Buffer): Promise<number> {
+  const [a, b] = await Promise.all(
+    [left, right].map((png) =>
+      sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true }),
+    ),
+  );
+  expect([a.info.width, a.info.height]).toEqual([b.info.width, b.info.height]);
+  let total = 0;
+  for (let index = 0; index < a.data.length; index += 1) {
+    total += Math.abs(a.data[index] - b.data[index]);
+  }
+  return total / a.data.length;
+}
+
+/** Width of the white G in pixels. */
+async function markWidth(png: Buffer): Promise<number> {
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({
+    resolveWithObject: true,
+  });
+  let left = info.width;
+  let right = -1;
+  for (let index = 0; index < data.length; index += 4) {
+    if (data[index] > 128 && data[index + 3] > 128) {
+      const x = (index / 4) % info.width;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+    }
+  }
+  return right - left + 1;
+}
+
+const MAX_MEAN_DIFFERENCE = 0.5;
+
 describe('committed brand icons', () => {
   it('keeps every inlined mark on the canonical SVG path', () => {
     const canonical = extractMarkPath(
@@ -98,7 +142,7 @@ describe('committed brand icons', () => {
 
   it('renders the mobile app icon as a white official G on opaque black', async () => {
     const png = readFileSync(
-      path.join(REPO_ROOT, BRAND_RASTER_FILES.mobileAppIcon),
+      path.join(REPO_ROOT, BRAND_TILE_SPECS.mobileAppIcon.file),
     );
     const metadata = await sharp(png).metadata();
 
@@ -133,56 +177,75 @@ describe('committed brand icons', () => {
     expect(adaptive[3]).toBe(0);
   });
 
-  it('ships a white toolbar mark on a transparent canvas for dark browser chrome', async () => {
-    const png = readFileSync(
-      path.join(REPO_ROOT, BRAND_RASTER_FILES.extensionToolbar),
-    );
-    const center = await samplePng(png, 250, 250);
-    const corner = await samplePng(png, 0, 0);
-    expect(center.slice(0, 3)).toEqual([255, 255, 255]);
-    expect(center[3]).toBe(255);
-    expect(corner[3]).toBe(0);
-    expect(BRAND_RASTER_SPECS.extensionToolbar.fill).toBe('#ffffff');
-  });
-
-  it('keeps PWA maskable marks inside the 80% crop circle', () => {
-    expect(PWA_MASKABLE_MARK_RATIO).toBeLessThanOrEqual(0.8);
-    expect(BRAND_RASTER_SPECS.pwaMaskable192.markSize).toBe(
-      Math.round(192 * PWA_MASKABLE_MARK_RATIO),
-    );
-    expect(BRAND_RASTER_SPECS.pwaMaskable512.markSize).toBe(
-      Math.round(512 * PWA_MASKABLE_MARK_RATIO),
+  it('keeps the vector tile in step with the generator', () => {
+    expect(readFileSync(path.join(REPO_ROOT, APP_TILE_PATH), 'utf8')).toBe(
+      appTileSvg(loadCanonicalSvg(REPO_ROOT)),
     );
   });
 
-  it('does not reuse the square PWA icons as maskable', async () => {
-    const pairs = [
-      {
-        anyPath: PWA_ANY_ICON_FILES[192],
-        maskablePath: BRAND_RASTER_FILES.pwaMaskable192,
-        size: 192,
-      },
-      {
-        anyPath: PWA_ANY_ICON_FILES[512],
-        maskablePath: BRAND_RASTER_FILES.pwaMaskable512,
-        size: 512,
-      },
-    ] as const;
+  it.each(Object.values(BRAND_TILE_SPECS))(
+    'draws $file from the app tile',
+    async (spec) => {
+      const committed = readFileSync(path.join(REPO_ROOT, spec.file));
+      const rendered = await renderAppTile(loadCanonicalSvg(REPO_ROOT), spec);
+      expect(await meanDifference(committed, rendered)).toBeLessThan(
+        MAX_MEAN_DIFFERENCE,
+      );
 
-    for (const pair of pairs) {
-      const anyPng = readFileSync(path.join(REPO_ROOT, pair.anyPath));
-      const maskablePng = readFileSync(path.join(REPO_ROOT, pair.maskablePath));
-      expect(anyPng.equals(maskablePng), pair.maskablePath).toBe(false);
+      const tileSize = spec.tileSize ?? spec.canvas;
+      const share = (await markWidth(committed)) / tileSize;
+      expect(Math.abs(share - APP_TILE_MARK_RATIO)).toBeLessThanOrEqual(
+        1.5 / tileSize,
+      );
+    },
+  );
 
-      const metadata = await sharp(maskablePng).metadata();
-      expect(metadata.width).toBe(pair.size);
-      expect(metadata.height).toBe(pair.size);
+  it.each(Object.keys(BRAND_RASTER_FILES) as BrandRasterId[])(
+    'draws %s from the canonical mark',
+    async (id) => {
+      const committed = readFileSync(
+        path.join(REPO_ROOT, BRAND_RASTER_FILES[id]),
+      );
+      const rendered = await renderBrandRaster(loadCanonicalSvg(REPO_ROOT), id);
+      expect(await meanDifference(committed, rendered)).toBeLessThan(
+        MAX_MEAN_DIFFERENCE,
+      );
+    },
+  );
 
-      const corner = await samplePng(maskablePng, 2, 2);
-      expect(corner[0]).toBeLessThan(20);
-      expect(corner[1]).toBeLessThan(20);
-      expect(corner[2]).toBeLessThan(20);
-      expect(corner[3]).toBe(255);
+  it('fills the square where the platform applies its own mask', async () => {
+    for (const spec of Object.values(BRAND_TILE_SPECS)) {
+      const png = readFileSync(path.join(REPO_ROOT, spec.file));
+      expect(await samplePng(png, 0, 0), spec.file).toEqual(
+        'tileSize' in spec ? [0, 0, 0, 0] : [0, 0, 0, 255],
+      );
+    }
+  });
+
+  it.each(FAVICON_FILES)('draws every size in %s', async (relativePath) => {
+    const ico = readFileSync(path.join(REPO_ROOT, relativePath));
+    expect(ico.readUInt16LE(4)).toBe(FAVICON_SIZES.length);
+
+    for (const [index, size] of FAVICON_SIZES.entries()) {
+      const entry = 6 + index * 16;
+      const offset = ico.readUInt32LE(entry + 12);
+      const png = ico.subarray(offset, offset + ico.readUInt32LE(entry + 8));
+      const rendered = await renderAppTile(loadCanonicalSvg(REPO_ROOT), {
+        canvas: size,
+      });
+      expect(await meanDifference(png, rendered)).toBeLessThan(
+        MAX_MEAN_DIFFERENCE,
+      );
+    }
+  });
+
+  it('serves the same tiles from the MCP server', () => {
+    const source = readFileSync(path.join(REPO_ROOT, MCP_ICON_FILE), 'utf8');
+    for (const [name, id] of Object.entries(MCP_ICON_TILES)) {
+      const png = readFileSync(path.join(REPO_ROOT, BRAND_TILE_SPECS[id].file));
+      expect(readInlinedIcon(source, name) === png.toString('base64')).toBe(
+        true,
+      );
     }
   });
 });

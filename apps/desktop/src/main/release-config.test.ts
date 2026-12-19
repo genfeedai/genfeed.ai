@@ -98,7 +98,7 @@ describe('desktop release config', () => {
     expect(mac?.target).toContain('zip');
     expect(mac?.icon).toBe('build/icon.icns');
     const iconScript = readReleaseScript('generate-macos-icon.sh');
-    expect(iconScript).toContain('assets/app-icon.jpg');
+    expect(iconScript).toContain('assets/app-icon.png');
     expect(iconScript).toContain('../web/public/logo.svg');
     expect(iconScript).toContain('assets/tray-icon.png');
     expect(iconScript).toContain('assets/tray-icon@2x.png');
