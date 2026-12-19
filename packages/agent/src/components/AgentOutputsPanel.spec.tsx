@@ -1,7 +1,9 @@
 import '@agent-tests/media-preview-mocks';
+import { AgentInlineVariationStrip } from '@genfeedai/agent/components/AgentInlineVariationStrip';
 import { AgentOutputsPanel } from '@genfeedai/agent/components/AgentOutputsPanel';
 import type { AgentChatMessage } from '@genfeedai/agent/models/agent-chat.model';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
@@ -34,20 +36,47 @@ const defaultMessages: AgentChatMessage[] = [
     threadId: 'thread-1',
   },
 ];
-let messages = defaultMessages;
+function showMessages(messages: AgentChatMessage[]): void {
+  act(() => useAgentChatStore.setState({ messages }));
+}
 
-vi.mock('@genfeedai/agent/stores/agent-chat.store', () => ({
-  useAgentChatStore: (selector: (state: Record<string, unknown>) => unknown) =>
-    selector({
-      activeThreadId: 'thread-1',
-      messages,
-      seedComposer,
-    }),
-}));
+function textVariantsMessage(
+  id: string,
+  title: string,
+  variants: string[],
+): AgentChatMessage {
+  return {
+    content: 'assistant',
+    createdAt: '2026-12-19T10:00:00.000Z',
+    id,
+    metadata: {
+      uiActions: [
+        {
+          id: 'summary',
+          outputVariants: variants.map((textContent, index) => ({
+            id: `v${index + 1}`,
+            kind: 'text' as const,
+            textContent,
+            title: 'Caption',
+          })),
+          title,
+          type: 'completion_summary_card',
+        },
+      ],
+    },
+    role: 'assistant',
+    threadId: 'thread-1',
+  };
+}
 
 describe('AgentOutputsPanel', () => {
   beforeEach(() => {
-    messages = defaultMessages;
+    useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
+    useAgentChatStore.setState({
+      activeThreadId: 'thread-1',
+      messages: defaultMessages,
+      seedComposer,
+    });
     seedComposer.mockReset();
   });
 
@@ -72,7 +101,7 @@ describe('AgentOutputsPanel', () => {
   it('keeps the selected output when older outputs load in ahead of it', () => {
     const { rerender } = render(<AgentOutputsPanel />);
 
-    messages = [
+    showMessages([
       {
         content: 'assistant',
         createdAt: '2026-03-19T10:00:00.000Z',
@@ -91,7 +120,7 @@ describe('AgentOutputsPanel', () => {
         threadId: 'thread-1',
       },
       ...defaultMessages,
-    ];
+    ]);
     rerender(<AgentOutputsPanel />);
     fireEvent.click(screen.getByRole('button', { name: 'Refine' }));
 
@@ -118,7 +147,7 @@ describe('AgentOutputsPanel', () => {
   });
 
   it('renders every segment of a generated thread and refines it by its hook', () => {
-    messages = [
+    showMessages([
       {
         content: 'assistant',
         createdAt: '2026-08-05T10:00:00.000Z',
@@ -139,7 +168,7 @@ describe('AgentOutputsPanel', () => {
         role: 'assistant',
         threadId: 'thread-1',
       },
-    ];
+    ]);
 
     render(<AgentOutputsPanel />);
 
@@ -157,7 +186,7 @@ describe('AgentOutputsPanel', () => {
 
   it('truncates a long text output to a one-line excerpt', () => {
     const longPost = `Most AI content tools are toys.\n\nWe built an OS. ${'Friday. '.repeat(20)}`;
-    messages = [
+    showMessages([
       {
         content: 'assistant',
         createdAt: '2026-10-03T10:00:00.000Z',
@@ -177,7 +206,7 @@ describe('AgentOutputsPanel', () => {
         role: 'assistant',
         threadId: 'thread-1',
       },
-    ];
+    ]);
 
     render(<AgentOutputsPanel />);
     fireEvent.click(screen.getByRole('button', { name: 'Refine' }));
@@ -193,7 +222,7 @@ describe('AgentOutputsPanel', () => {
   });
 
   it('switches to a side-by-side 3-up compare view for multi-variation visual groups and picks a winner', () => {
-    messages = [
+    showMessages([
       {
         content: 'assistant',
         createdAt: '2026-12-08T10:00:00.000Z',
@@ -215,7 +244,7 @@ describe('AgentOutputsPanel', () => {
         role: 'assistant',
         threadId: 'thread-1',
       },
-    ];
+    ]);
 
     render(<AgentOutputsPanel />);
     fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
@@ -231,6 +260,67 @@ describe('AgentOutputsPanel', () => {
     expect(seedComposer).toHaveBeenCalledWith(
       'Use Variant 2 · YouTube Thumbnails (https://cdn.test/thumb-2.png): ',
       'thread-1',
+    );
+  });
+
+  it('opens the exact variation named by the focused output', () => {
+    showMessages([
+      textVariantsMessage('m1', 'Launch captions', ['First', 'Second']),
+    ]);
+    useAgentChatStore.setState({ focusedOutputId: 'm1:summary:output:v2' });
+
+    render(<AgentOutputsPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Refine' }));
+
+    expect(seedComposer).toHaveBeenCalledWith(
+      'Refine the Caption ("Second"): ',
+      'thread-1',
+    );
+  });
+
+  it('lets a later panel choice replace the chip, and a chip replace that choice', () => {
+    showMessages([
+      textVariantsMessage('m1', 'Launch captions', ['First', 'Second']),
+      textVariantsMessage('m2', 'Follow-up captions', ['Third', 'Fourth']),
+    ]);
+    render(
+      <>
+        <AgentInlineVariationStrip />
+        <AgentOutputsPanel />
+      </>,
+    );
+    const chips = within(screen.getByTestId('agent-inline-output-chips'));
+    const chip = chips.getByRole('button', { name: /Launch captions/ });
+    const heading = () => screen.getByRole('heading', { level: 2 });
+
+    fireEvent.click(chip);
+    expect(heading()).toHaveTextContent('Launch captions');
+
+    const panelRow = screen
+      .getAllByRole('button', { name: /Follow-up captions/ })
+      .find((button) => button.hasAttribute('data-active'));
+    fireEvent.click(panelRow as HTMLElement);
+    expect(heading()).toHaveTextContent('Follow-up captions');
+
+    fireEvent.click(chip);
+    expect(heading()).toHaveTextContent('Launch captions');
+  });
+
+  it('names the variation when its siblings read the same in a refine request', () => {
+    const opening = 'The same opening line for every caption. '.repeat(3);
+    showMessages([
+      textVariantsMessage('m1', 'Launch captions', [
+        `${opening}One`,
+        `${opening}Two`,
+      ]),
+    ]);
+    useAgentChatStore.setState({ focusedOutputId: 'm1:summary:output:v2' });
+
+    render(<AgentOutputsPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Refine' }));
+
+    expect(seedComposer.mock.calls[0]?.[0]).toMatch(
+      /^Refine variant 2 of the Caption \("The same opening/,
     );
   });
 });
