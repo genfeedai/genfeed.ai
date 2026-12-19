@@ -49,8 +49,8 @@ const STATUS_ICONS: Record<ThreadListStatus, ReactElement> = {
 /**
  * One group of a flat thread list: a quiet header with the count, then plain
  * rows. The header folds the group away, and folded rows stay out of the
- * accessibility tree, except the row of the open thread. A group with nothing in it, and nothing more to load,
- * renders nothing.
+ * accessibility tree, except the row of the open thread. A group with nothing
+ * in it, and nothing more to load, renders nothing.
  */
 export function ThreadListSection({
   children,
