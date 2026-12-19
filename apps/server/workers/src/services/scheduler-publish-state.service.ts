@@ -278,45 +278,10 @@ export class SchedulerPublishStateService {
         before.targetExecutionState === TargetExecutionState.PUBLISHED &&
         before.visibility === PostVisibility.PUBLIC
       );
-    let associationInserted = false;
-    let finalizationCreated = false;
-    if (newPublic && input.finalization) {
-      const result = this.publicationResult(input.finalization.result);
-      const existing = await tx.postPublishFinalization.findUnique({
-        where: {
-          organizationId_postId: {
-            organizationId: input.organizationId,
-            postId: input.postId,
-          },
-        },
-        select: { id: true },
-      });
-      if (
-        !existing &&
-        result &&
-        result.externalId === after.externalId &&
-        result.platform === fromPrismaCredentialPlatform(after.platform ?? '')
-      ) {
-        const association = await loadLearningPublicationAssociationV1(
-          tx,
-          input.organizationId,
-          input.postId,
-        );
-        await tx.postPublishFinalization.create({
-          data: {
-            organizationId: input.organizationId,
-            postId: input.postId,
-            result: {
-              ...result,
-              ...(association ? { learningPublication: association } : {}),
-            },
-            source: input.finalization.source,
-          },
-        });
-        associationInserted = association !== null;
-        finalizationCreated = true;
-      }
-    }
+    const { associationInserted, finalizationCreated } =
+      newPublic && input.finalization
+        ? await this.createFinalization(input, input.finalization, after, tx)
+        : { associationInserted: false, finalizationCreated: false };
     if (
       associationInserted ||
       this.factualTuple(before) !== this.factualTuple(after)
@@ -348,6 +313,53 @@ export class SchedulerPublishStateService {
       );
     }
     return { applied: true, finalizationCreated };
+  }
+
+  /** Records a newly public post once, only when the provider result matches it. */
+  private async createFinalization(
+    input: SchedulerPublishStateInput,
+    finalization: SchedulerPublishFinalizationInput,
+    after: LearningPublicationPostRow,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ associationInserted: boolean; finalizationCreated: boolean }> {
+    const result = this.publicationResult(finalization.result);
+    const existing = await tx.postPublishFinalization.findUnique({
+      where: {
+        organizationId_postId: {
+          organizationId: input.organizationId,
+          postId: input.postId,
+        },
+      },
+      select: { id: true },
+    });
+    if (
+      existing ||
+      !result ||
+      result.externalId !== after.externalId ||
+      result.platform !== fromPrismaCredentialPlatform(after.platform ?? '')
+    ) {
+      return { associationInserted: false, finalizationCreated: false };
+    }
+    const association = await loadLearningPublicationAssociationV1(
+      tx,
+      input.organizationId,
+      input.postId,
+    );
+    await tx.postPublishFinalization.create({
+      data: {
+        organizationId: input.organizationId,
+        postId: input.postId,
+        result: {
+          ...result,
+          ...(association ? { learningPublication: association } : {}),
+        },
+        source: finalization.source,
+      },
+    });
+    return {
+      associationInserted: association !== null,
+      finalizationCreated: true,
+    };
   }
 
   /**
