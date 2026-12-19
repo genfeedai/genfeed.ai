@@ -235,11 +235,15 @@ describe('app next.config', () => {
   it.each([
     // The API prefix would otherwise match `/:orgSlug/:brandSlug/library`.
     '/v1/tags/library',
+    // Desktop calls the API through this origin, so these must reach it too.
+    '/v1/trends/discovery',
+    '/v1/subscriptions/admin/billing',
+    '/v1/referrals/admin',
     // The admin analytics page would otherwise match
     // `/:orgSlug/:brandSlug/analytics` and land on `/admin/overview/analytics/overview`.
     '/admin/overview/analytics',
   ])(
-    'never redirects %s, which only looks like a brand app home',
+    'never redirects %s, which only looks like a brand route',
     async (source) => {
       const response = await unstable_getResponseFromNextConfig({
         url: `https://example.com${source}`,
@@ -248,6 +252,50 @@ describe('app next.config', () => {
       expect(response.headers.get('location')).toBeNull();
     },
   );
+
+  it('redirects no API path, whichever brand redirect it resembles', async () => {
+    const redirects = (await config.redirects?.()) ?? [];
+    // Fill each brand-scoped source the way an API path would: `v1` as the
+    // organization. Organization sources need a `~` segment, which no API
+    // route has.
+    const apiPaths = redirects
+      .map((redirect) => redirect.source)
+      .filter((source) => /^\/:orgSlug.*\/:brandSlug/.test(source))
+      .map(
+        (source) =>
+          `/v1/trends${source
+            .slice(source.indexOf('/:brandSlug') + '/:brandSlug'.length)
+            .replace(/:\w+\*?/g, 'item')}`,
+      );
+    expect(apiPaths).toContain('/v1/trends/discovery');
+    expect(apiPaths).toContain('/v1/trends/admin/item');
+
+    const redirected: string[] = [];
+    for (const path of apiPaths) {
+      const response = await unstable_getResponseFromNextConfig({
+        url: `https://example.com${path}`,
+        nextConfig: { redirects: config.redirects },
+      });
+      if (response.headers.get('location')) {
+        redirected.push(path);
+      }
+    }
+    expect(redirected).toEqual([]);
+  });
+
+  it.each([
+    ['/acme/brand/discovery', '/acme/brand/discovery/feed'],
+    ['/acme/brand/admin', APP_ROUTES.ADMIN.OVERVIEW.ROOT],
+    ['/acme/brand/admin/users', APP_ROUTES.ADMIN.OVERVIEW.ROOT],
+  ])('still redirects the brand page %s', async (source, destination) => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: `https://example.com${source}`,
+      nextConfig: { redirects: config.redirects },
+    });
+    expect(response.headers.get('location')).toBe(
+      `https://example.com${destination}`,
+    );
+  });
 
   it('still redirects a real brand app home to its overview', async () => {
     const response = await unstable_getResponseFromNextConfig({
@@ -287,12 +335,12 @@ describe('app next.config', () => {
     expect(redirects).toContainEqual({
       destination: '/admin/overview',
       permanent: true,
-      source: '/:orgSlug/:brandSlug/admin',
+      source: `/${GUARDED_ORG_SLUG}/:brandSlug/admin`,
     });
     expect(redirects).toContainEqual({
       destination: '/admin/overview',
       permanent: true,
-      source: '/:orgSlug/:brandSlug/admin/:path*',
+      source: `/${GUARDED_ORG_SLUG}/:brandSlug/admin/:path*`,
     });
     expect(redirects).toContainEqual({
       destination: '/admin/overview',
@@ -472,7 +520,7 @@ describe('app next.config', () => {
       (redirect) =>
         redirect.source ===
         createBrandAppRoute(
-          ':orgSlug',
+          GUARDED_ORG_SLUG,
           ':brandSlug',
           APP_ROUTES.DISCOVERY.ROOT,
         ),
@@ -486,7 +534,7 @@ describe('app next.config', () => {
       ),
       permanent: false,
       source: createBrandAppRoute(
-        ':orgSlug',
+        GUARDED_ORG_SLUG,
         ':brandSlug',
         APP_ROUTES.DISCOVERY.ROOT,
       ),

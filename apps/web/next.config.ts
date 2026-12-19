@@ -257,7 +257,7 @@ const config = createAppNextConfig({
       destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
       permanent: true,
       source: createBrandAppRoute(
-        ':orgSlug',
+        GUARDED_ORG_SLUG,
         ':brandSlug',
         APP_ROUTES.ADMIN.ROOT,
       ),
@@ -266,7 +266,7 @@ const config = createAppNextConfig({
       destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
       permanent: true,
       source: createBrandAppRoute(
-        ':orgSlug',
+        GUARDED_ORG_SLUG,
         ':brandSlug',
         `${APP_ROUTES.ADMIN.ROOT}/:path*`,
       ),
@@ -297,7 +297,7 @@ const config = createAppNextConfig({
       ),
       permanent: false,
       source: createBrandAppRoute(
-        ':orgSlug',
+        GUARDED_ORG_SLUG,
         ':brandSlug',
         APP_ROUTES.DISCOVERY.ROOT,
       ),
