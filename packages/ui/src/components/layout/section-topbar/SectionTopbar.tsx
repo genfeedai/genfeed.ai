@@ -22,7 +22,7 @@ import { createPortal } from 'react-dom';
  * - when title is visible: title row (Refresh, ghost actions, controls),
  *   then the tab strip under it
  *
- * From `md` up the shell has a page header ({@link usePageHeaderSlot}): the
+ * The shell has a page header ({@link usePageHeaderSlot}): the
  * title on the left with all of the page's buttons to its right (the "..." menu
  * and Refresh, then `SubbarControls` `secondaryActions` and `primaryAction`),
  * and one full-width row under it for the search with its Filters, the views

@@ -3,14 +3,14 @@
 import { createContext, useContext } from 'react';
 
 /**
- * Where a page's title and controls render. From `md` up the shell has a page
- * header at the top of the page: the title on the left with every button of
+ * Where a page's title and controls render. The shell has a page header
+ * at the top of the page: the title on the left with every button of
  * the page to the right of it (the "..." menu and Refresh, the secondary
  * actions, the main button last), then one full-width row for the page's
  * search with its Filters, and the views and date range. A `SectionTopbar`
  * renders into these elements instead of painting a bar of its own.
  *
- * `null` means "no page header" (phones, or a shell without one), and
+ * `null` means "no page header" (a page without the shell), and
  * `SectionTopbar` keeps its own bar. An element is `null` until it mounts, and
  * the page paints nothing meanwhile.
  */

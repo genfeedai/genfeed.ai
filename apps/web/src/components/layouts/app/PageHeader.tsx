@@ -1,8 +1,10 @@
 'use client';
 
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useLayoutEffect, useRef } from 'react';
 
 type PageHeaderProps = {
+  isPinned: boolean;
   onControlsElement: (element: HTMLElement | null) => void;
   onIconActionsElement: (element: HTMLElement | null) => void;
   onPrimaryElement: (element: HTMLElement | null) => void;
@@ -12,7 +14,7 @@ type PageHeaderProps = {
 };
 
 /**
- * The top of every page, from `md` up: the page's title on the left with all
+ * The top of every page: the page's title on the left with all
  * of its buttons to the right, always in the same order ("..." menu and
  * Refresh, secondary actions, then tabs, Filters, views and date range when
  * the page has no search, main button last). A page with a search gets one full-width
@@ -21,15 +23,17 @@ type PageHeaderProps = {
  * `page-header-slot.context`); it paints nothing for a page without a title.
  * The title gives way first, down to a readable width; buttons that still do
  * not fit move under it and wrap, so none is ever cut off at the page's edge.
- * When the page narrows (the side panel opens) the
+ * When the page narrows (a phone, or the side panel opens) the
  * controls row stacks: the search takes the full width and the controls sit
  * under it.
  *
- * The header sticks to the top of the scrolling panel, so it publishes its
+ * From `md` up (`isPinned`) the header sticks to the top of the scrolling
+ * panel. On phones it scrolls away with the page. While pinned it publishes its
  * height as `--pinned-topbar-height` on that panel. A table's pinned column
  * header (`AppTable`) stops right under it instead of sliding beneath it.
  */
 export default function PageHeader({
+  isPinned,
   onControlsElement,
   onIconActionsElement,
   onPrimaryElement,
@@ -42,7 +46,7 @@ export default function PageHeader({
   useLayoutEffect(() => {
     const bar = rootRef.current;
     const panel = bar?.parentElement;
-    if (!bar || !panel) {
+    if (!isPinned || !bar || !panel) {
       return;
     }
 
@@ -64,7 +68,7 @@ export default function PageHeader({
       observer.disconnect();
       panel.style.removeProperty('--pinned-topbar-height');
     };
-  }, []);
+  }, [isPinned]);
 
   // Next 16 cacheComponents keeps the previous route mounted in a hidden
   // React Activity; React hides its portaled title and tools here with an
@@ -73,7 +77,10 @@ export default function PageHeader({
   return (
     <div
       ref={rootRef}
-      className="@container sticky top-0 z-20 hidden shrink-0 bg-background px-5 pb-1 pt-5 sm:px-6 md:has-[[data-testid=page-header-title]:not([style*='display:_none'])]:block"
+      className={cn(
+        "@container hidden shrink-0 bg-background px-5 pb-1 pt-5 sm:px-6 has-[[data-testid=page-header-title]:not([style*='display:_none'])]:block",
+        isPinned && 'sticky top-0 z-20',
+      )}
       data-testid="page-header"
     >
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">

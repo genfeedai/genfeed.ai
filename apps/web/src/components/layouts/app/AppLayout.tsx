@@ -99,8 +99,8 @@ export default function AppLayout({
   // scroll (desktop only; mobile keeps document scrolling under the fixed
   // topbar).
   const hasChrome = Boolean(railComponent);
-  // From `md` up every page starts with a header: its title, its main button
-  // and one row of controls. Phones keep the page's own bar.
+  // Every page starts with a header: its title, its main button and one row
+  // of controls.
   const [titleElement, setTitleElement] = useState<HTMLElement | null>(null);
   const [iconActionsElement, setIconActionsElement] =
     useState<HTMLElement | null>(null);
@@ -114,8 +114,7 @@ export default function AppLayout({
     null,
   );
   const [toolsElement, setToolsElement] = useState<HTMLElement | null>(null);
-  const hasPageHeader =
-    hasChrome && Boolean(topbarComponent) && isDesktopNavigation;
+  const hasPageHeader = hasChrome && Boolean(topbarComponent);
   const pageHeaderSlotValue = useMemo(
     () =>
       hasPageHeader
@@ -353,6 +352,7 @@ export default function AppLayout({
                   ) : null}
                   {hasPageHeader ? (
                     <PageHeader
+                      isPinned={isDesktopNavigation}
                       onControlsElement={setControlsElement}
                       onIconActionsElement={setIconActionsElement}
                       onPrimaryElement={setPrimaryElement}
