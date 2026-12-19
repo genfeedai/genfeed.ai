@@ -344,22 +344,23 @@ function WorkflowTemplatesPageContent() {
                 <Masonry>{visibleItems.map(renderTemplateTile)}</Masonry>
               </div>
             ) : (
-              <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 text-center">
-                <p className="text-sm text-foreground/50">
-                  {translate('noMatches')}
-                </p>
-                <Button
-                  variant={ButtonVariant.SECONDARY}
-                  onClick={clearFilters}
-                >
-                  {translate('clearFilters')}
-                </Button>
-              </div>
+              <EmptyState
+                surface="card"
+                title={translate('noMatches')}
+                actions={
+                  <Button
+                    variant={ButtonVariant.SECONDARY}
+                    onClick={clearFilters}
+                  >
+                    {translate('clearFilters')}
+                  </Button>
+                }
+              />
             )}
           </CollectionSection>
 
           {isCatalogEmpty ? (
-            <EmptyState title={translate('emptyCatalog')} />
+            <EmptyState surface="card" title={translate('emptyCatalog')} />
           ) : null}
         </div>
       </div>
