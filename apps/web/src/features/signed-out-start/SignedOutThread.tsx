@@ -13,7 +13,7 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import type { SignedOutThreadProps } from './props/signed-out-start.props';
 import SignedOutComposer from './SignedOutComposer';
@@ -30,31 +30,32 @@ function scrollReplyIntoView(reply: HTMLDivElement | null) {
 }
 
 export default function SignedOutThread({
+  draft,
   isDesktop,
   messages,
+  onDraftChange,
   onSend,
   signInHref,
 }: SignedOutThreadProps) {
   const t = useTranslations('common.signedOutStart');
-  const [draft, setDraft] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   function sendDraft() {
     const message = draft.trim();
     if (message) {
       onSend(message);
-      setDraft('');
+      onDraftChange('');
     }
   }
 
   function fillDraft(suggestion: string) {
-    setDraft(suggestion);
+    onDraftChange(suggestion);
     textareaRef.current?.focus();
   }
 
   const composer = (
     <SignedOutComposer
-      onChange={setDraft}
+      onChange={onDraftChange}
       onSend={sendDraft}
       textareaRef={textareaRef}
       value={draft}
