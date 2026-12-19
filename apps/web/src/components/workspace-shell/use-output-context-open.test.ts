@@ -5,7 +5,7 @@ import type {
   ContextSidebarSelectionOrigin,
 } from '@props/ui/context-sidebar.props';
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useOutputContextOpen } from './use-output-context-open';
 
 interface HookProps {
@@ -50,7 +50,34 @@ function renderContextOpen() {
   );
 }
 
+function showOnePane() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    addEventListener: () => undefined,
+    matches: query === '(max-width: 1279px)',
+    removeEventListener: () => undefined,
+  }));
+}
+
 describe('useOutputContextOpen', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps the conversation in front where only one pane fits', () => {
+    showOnePane();
+    const view = renderContextOpen();
+    view.rerender({ selection: outputs('thread-1') });
+    expect(view.result.current[0]).toBe(false);
+
+    act(() => view.result.current[1](true));
+    expect(view.result.current[0]).toBe(true);
+  });
+
+  it('still opens a picked record where only one pane fits', () => {
+    showOnePane();
+    const view = renderContextOpen();
+    view.rerender({ selection: record('user') });
+    expect(view.result.current[0]).toBe(true);
+  });
+
   it.each([
     { expected: true, name: 'a picked record', selection: record('user') },
     {
