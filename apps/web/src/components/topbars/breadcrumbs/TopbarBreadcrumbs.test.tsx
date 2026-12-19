@@ -8,7 +8,9 @@ let mockNavigationState: {
   activeGroupId: string;
   activePageLabel: string;
   breadcrumbPageLabel?: string;
+  breadcrumbParentHref?: string;
   breadcrumbParentLabel?: string;
+  breadcrumbRootHref?: string;
   breadcrumbRootLabel?: string;
   exitNestedGroup: typeof mockExitNestedGroup;
   nestedGroupId?: string | null;
@@ -25,9 +27,9 @@ vi.mock('@genfeedai/contexts/ui/sidebar-navigation-context', () => ({
     breadcrumbPageLabel:
       mockNavigationState.breadcrumbPageLabel ??
       mockNavigationState.activePageLabel,
-    breadcrumbParentHref: '',
+    breadcrumbParentHref: mockNavigationState.breadcrumbParentHref ?? '',
     breadcrumbParentLabel: mockNavigationState.breadcrumbParentLabel ?? '',
-    breadcrumbRootHref: '',
+    breadcrumbRootHref: mockNavigationState.breadcrumbRootHref ?? '',
     breadcrumbRootLabel:
       mockNavigationState.breadcrumbRootLabel ??
       mockNavigationState.activeGroupId,
@@ -40,7 +42,7 @@ vi.mock('@genfeedai/contexts/ui/sidebar-navigation-context', () => ({
 
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
-    href: (path: string) => path,
+    href: (path: string) => `/acme/moonrise${path}`,
   }),
 }));
 
@@ -120,6 +122,49 @@ describe('TopbarBreadcrumbs', () => {
     expect(screen.getByText('Ads')).toBeInTheDocument();
     expect(screen.getByText('Google')).toBeInTheDocument();
     expect(screen.getAllByText('/')).toHaveLength(2);
+  });
+
+  it('links the root and parent segments inside the active workspace', () => {
+    mockNavigationState = {
+      activeGroupId: 'Automation',
+      activePageLabel: 'Runs',
+      breadcrumbPageLabel: 'Podcast engine selector',
+      breadcrumbParentHref: '/automation/runs',
+      breadcrumbParentLabel: 'Runs',
+      breadcrumbRootHref: '/automation/overview',
+      breadcrumbRootLabel: 'Automation',
+      exitNestedGroup: mockExitNestedGroup,
+    };
+
+    render(<TopbarBreadcrumbs />);
+
+    expect(screen.getByRole('link', { name: 'Automation' })).toHaveAttribute(
+      'href',
+      '/acme/moonrise/automation/overview',
+    );
+    expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute(
+      'href',
+      '/acme/moonrise/automation/runs',
+    );
+  });
+
+  it('links an admin parent outside any organization or brand', () => {
+    mockNavigationState = {
+      activeGroupId: 'Admin',
+      activePageLabel: 'Models',
+      breadcrumbPageLabel: 'Model Details',
+      breadcrumbParentHref: '/admin/automation/models',
+      breadcrumbParentLabel: 'Models',
+      breadcrumbRootLabel: 'Admin',
+      exitNestedGroup: mockExitNestedGroup,
+    };
+
+    render(<TopbarBreadcrumbs rootLabel="Admin" />);
+
+    expect(screen.getByRole('link', { name: 'Models' })).toHaveAttribute(
+      'href',
+      '/admin/automation/models',
+    );
   });
 
   it('uses a fallback root label when the active page has no group', () => {

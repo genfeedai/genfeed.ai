@@ -1,19 +1,12 @@
 'use client';
 
-import {
-  ButtonSize,
-  ButtonVariant,
-  CampaignPlatform,
-  CampaignStatus,
-} from '@genfeedai/contracts';
+import { CampaignPlatform, CampaignStatus } from '@genfeedai/contracts';
 import {
   InstagramIcon,
   RedditIcon,
   XTwitterIcon,
 } from '@genfeedai/helpers/ui/icons/brands';
 import { Badge } from '@ui/primitives/badge';
-import { Button } from '@ui/primitives/button';
-import { ArrowLeft } from 'lucide-react';
 
 const platformIcons: Record<CampaignPlatform, React.ReactNode> = {
   [CampaignPlatform.TWITTER]: <XTwitterIcon className="text-foreground/70" />,
@@ -41,26 +34,16 @@ function getCampaignStatusVariant(
 type Props = {
   platform: CampaignPlatform;
   status: CampaignStatus;
-  onBack: () => void;
 };
 
 export default function OutreachCampaignDetailHeader({
   platform,
   status,
-  onBack,
 }: Props) {
   return (
-    <div className="flex items-center gap-4">
-      <Button
-        label={<ArrowLeft />}
-        variant={ButtonVariant.SECONDARY}
-        onClick={onBack}
-        size={ButtonSize.SM}
-      />
-      <div className="flex items-center gap-2">
-        {platformIcons[platform]}
-        <Badge variant={getCampaignStatusVariant(status)}>{status}</Badge>
-      </div>
+    <div className="flex items-center gap-2">
+      {platformIcons[platform]}
+      <Badge variant={getCampaignStatusVariant(status)}>{status}</Badge>
     </div>
   );
 }

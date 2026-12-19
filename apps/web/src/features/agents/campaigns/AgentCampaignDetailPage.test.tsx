@@ -227,8 +227,9 @@ describe('AgentCampaignDetailPage', () => {
     expect(screen.getByText('Short Creator')).toBeInTheDocument();
     expect(screen.getByText('agent-1')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Programs' }));
-    expect(pushMock).toHaveBeenCalledWith('/acme/demo/automation/campaigns');
+    expect(
+      screen.queryByRole('button', { name: 'Back to Programs' }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows exactly one primary action — Pause — for a running program, with Complete in overflow', async () => {

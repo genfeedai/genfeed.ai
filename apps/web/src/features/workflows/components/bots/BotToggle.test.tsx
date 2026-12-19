@@ -62,7 +62,7 @@ describe('BotToggle', () => {
     expect(screen.getByText('Offline')).toBeVisible();
   });
 
-  it('links back to the automation overview', () => {
+  it('leaves the way back to the breadcrumb', () => {
     render(
       <BotToggle
         title="Twitter/X Reply Bot"
@@ -76,8 +76,8 @@ describe('BotToggle', () => {
     );
 
     expect(
-      screen.getByRole('link', { name: 'Back to automation' }),
-    ).toHaveAttribute('href', '/acme/moonrise/automation/overview');
+      screen.queryAllByRole('link').map((link) => link.getAttribute('href')),
+    ).not.toContain('/acme/moonrise/automation/overview');
   });
 
   it('scopes the editor link to the active org and brand', () => {

@@ -309,7 +309,6 @@
     }
   },
   "runPage": {
-    "allRuns": "All storyboards",
     "loadFailed": "This storyboard run could not be loaded.",
     "loading": "Loading storyboard run…",
     "loadingDraft": "Loading storyboard…",

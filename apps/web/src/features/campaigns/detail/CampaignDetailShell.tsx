@@ -4,7 +4,6 @@ import { PostsLayoutContext } from '@contexts/posts/posts-layout-context';
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
-  APP_ROUTES,
   createPublishingCampaignRoute,
   type PublishingCampaignSection,
 } from '@genfeedai/contracts/constants';
@@ -304,15 +303,6 @@ export default function CampaignDetailShell({
                     variant={ButtonVariant.GHOST}
                   />
                 ) : null}
-                <Button
-                  asChild
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.GHOST}
-                >
-                  <Link href={href(APP_ROUTES.PUBLISHING.CAMPAIGNS)}>
-                    {translate('backToCampaigns')}
-                  </Link>
-                </Button>
                 {section === 'overview' ? (
                   <Button
                     asChild

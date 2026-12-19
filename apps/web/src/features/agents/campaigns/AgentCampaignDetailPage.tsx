@@ -253,11 +253,7 @@ export default function AgentCampaignDetailPage() {
       }
     >
       <div className="space-y-6">
-        <AgentCampaignDetailHeader
-          campaign={campaign}
-          onBack={() => router.push(href(APP_ROUTES.AUTOMATION.CAMPAIGNS))}
-          status={status}
-        />
+        <AgentCampaignDetailHeader campaign={campaign} status={status} />
 
         <RecordFactLine
           facts={buildAgentCampaignFacts(

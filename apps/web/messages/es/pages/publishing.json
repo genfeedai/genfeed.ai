@@ -997,7 +997,6 @@
   },
   "batch": {
     "pageTitle": "Publicaciones programadas",
-    "back": "Volver a aprobaciones",
     "title": "{count, plural, one {Programar # publicación} other {Programar # publicaciones}}",
     "requestedBy": "Solicitado por {name} mediante MCP",
     "requestedByMcp": "Solicitado por un cliente MCP",
