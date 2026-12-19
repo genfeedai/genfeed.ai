@@ -84,6 +84,27 @@ describe('buildRunCalendarItems', () => {
     ]);
   });
 
+  it('tells a run that waits for approval from one that is working', () => {
+    const metadata = { pendingApproval: { nodeId: 'finalCheck' } };
+    const items = build({
+      executions: [
+        run({ metadata, status: WorkflowExecutionStatus.RUNNING }),
+        run({
+          id: 'run-2',
+          metadata,
+          status: WorkflowExecutionStatus.CANCELLED,
+        }),
+        run({ id: 'run-3', status: WorkflowExecutionStatus.RUNNING }),
+      ],
+    });
+
+    expect(items.map(({ status }) => status)).toEqual([
+      'waiting',
+      'cancelled',
+      'running',
+    ]);
+  });
+
   it('shows every recurrence still to come, and none in the past', () => {
     const items = build({ schedules: [schedule()] });
 

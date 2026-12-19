@@ -35,6 +35,8 @@ import {
   failureMessageKey,
   getExecutionTimestamp,
 } from '@/features/home/workflow-run-presentation';
+import RunStatusBadge from '@/features/workflows/components/run-inspector/RunStatusBadge';
+import { getPendingApproval } from '@/features/workflows/utils/workflow-run';
 import type {
   DashboardProps,
   ReviewInboxSummary,
@@ -43,24 +45,6 @@ import type { WorkspaceTranslate } from '@/props/workspace/workspace-task.props'
 import { WorkspaceTaskRowsSkeleton } from './workspace-task-loading';
 
 const DASHBOARD_ROW_LIMIT = 5;
-
-/** Key under `pages.workspaceOverview.runCards.status` for a run's badge. */
-function getRunStatusKey(
-  status: WorkflowExecutionStatus,
-): 'cancelled' | 'completed' | 'failed' | 'live' | 'queued' {
-  switch (status) {
-    case WorkflowExecutionStatus.RUNNING:
-      return 'live';
-    case WorkflowExecutionStatus.PENDING:
-      return 'queued';
-    case WorkflowExecutionStatus.COMPLETED:
-      return 'completed';
-    case WorkflowExecutionStatus.FAILED:
-      return 'failed';
-    case WorkflowExecutionStatus.CANCELLED:
-      return 'cancelled';
-  }
-}
 
 /** Pass a `pages.workspaceOverview.relativeTime`-scoped translate. */
 function formatRunTime(
@@ -88,7 +72,6 @@ function WorkflowExecutionCard({
   const translateTime = useTranslations('pages.workspaceOverview.relativeTime');
   const common = useTranslations('common');
   const isRunning = execution.status === WorkflowExecutionStatus.RUNNING;
-  const statusLabel = translate(`status.${getRunStatusKey(execution.status)}`);
 
   const label = getWorkflowExecutionLabel(execution);
   const failureMessage =
@@ -120,7 +103,10 @@ function WorkflowExecutionCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <Badge status={execution.status.toLowerCase()}>{statusLabel}</Badge>
+          <RunStatusBadge
+            isAwaitingApproval={getPendingApproval(execution) !== null}
+            status={execution.status}
+          />
           <p className="truncate text-sm font-semibold text-foreground">
             {label}
           </p>

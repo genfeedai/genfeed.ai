@@ -56,6 +56,7 @@ import { useAgentThreadGroups } from '@/components/workspace-shell/use-agent-thr
 import { useWorkspaceInboxCount } from '@/hooks/data/tasks/use-workspace-inbox-count';
 import { useKeepRoutesPrefetched } from '@/hooks/navigation/use-keep-routes-prefetched/use-keep-routes-prefetched';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
+import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 import { captureAppRailNavigation } from '@/lib/analytics/app-rail-analytics';
 import { getDesktopBridge } from '@/lib/desktop/runtime';
 import {
@@ -90,6 +91,7 @@ function AppProtectedSidebarContent({
   isAdminRoute,
   moduleMenu,
   onClose,
+  onCloseDrawer,
   orgSlug,
 }: AppProtectedSidebarProps) {
   const translate = useTranslations('common.appSidebar');
@@ -164,7 +166,7 @@ function AppProtectedSidebarContent({
   const newThreadHref = activeHref(APP_ROUTES.AGENT.NEW);
   useKeepRoutesPrefetched([assistantHref, newThreadHref]);
 
-  const surface = onClose ? 'drawer' : 'desktop';
+  const surface = useIsDesktopNavigation() ? 'desktop' : 'drawer';
   const showAdmin = isSuperAdmin || isAdminInBrowser;
   useSidebarBootRecord({
     brandAwareSlug: brandAwareAppSlug,
@@ -341,14 +343,14 @@ function AppProtectedSidebarContent({
       to_app: app.id,
       via,
     });
-    onClose?.();
+    onCloseDrawer?.();
     if (app.id === ADMIN_RAIL_APP.id && isAdminInBrowser) {
       void getDesktopBridge()?.app.openExternalPath(href);
       return;
     }
     router.push(href);
   };
-  const commands = (
+  const commands = onClose ? null : (
     <AppSidebarCommands
       items={commandApps.map((app) => {
         const { href, label, lockedLabel } = toPage(app, false);

@@ -457,6 +457,36 @@ describe('AppProtectedSidebar', () => {
     );
   });
 
+  it('opens pages from Search on a phone, with the drawer closed or open', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        addEventListener: vi.fn(),
+        matches: false,
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const goToLibrary = () =>
+      CommandPaletteService.getAllCommands().filter(
+        (command) => command.label === 'Go to Library',
+      );
+    const onCloseDrawer = vi.fn();
+    // The column is mounted but hidden; the drawer only while it is open.
+    renderSidebar({ onCloseDrawer });
+    expect(goToLibrary()).toHaveLength(1);
+
+    const drawer = renderSidebar({ onClose: vi.fn() });
+    expect(goToLibrary()).toHaveLength(1);
+    void goToLibrary()[0]?.action();
+    expect(state.push).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('/library'),
+    );
+    expect(onCloseDrawer).toHaveBeenCalledOnce();
+
+    drawer.unmount();
+    expect(goToLibrary()).toHaveLength(1);
+  });
+
   it('opens Admin from Search in the browser on the desktop app', async () => {
     const { PlatformRole } = await import('@genfeedai/contracts');
     state.isDesktop = true;

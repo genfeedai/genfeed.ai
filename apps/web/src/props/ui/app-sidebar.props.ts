@@ -82,6 +82,8 @@ export interface AppProtectedSidebarProps {
   moduleMenu?: ReactNode;
   /** Set by AppLayout in the phone drawer only. */
   onClose?: () => void;
+  /** Set by AppLayout outside the drawer only. Closes a drawer that is open. */
+  onCloseDrawer?: AppProtectedSidebarProps['onClose'];
   orgSlug: string;
 }
 

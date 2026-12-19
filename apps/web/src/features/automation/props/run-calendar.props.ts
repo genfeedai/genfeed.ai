@@ -9,13 +9,14 @@ import type {
 /** The calendar's views on the Runs page; its lists are the app's own tables. */
 export type RunCalendarView = Exclude<CalendarViewKey, 'list'>;
 
-/** A past run's outcome, or `upcoming` for one a schedule will start. */
+/** A run's state (`waiting` needs an approval), or `upcoming` for one a schedule will start. */
 export type RunCalendarState =
   | 'cancelled'
   | 'completed'
   | 'failed'
   | 'running'
-  | 'upcoming';
+  | 'upcoming'
+  | 'waiting';
 
 /** What a click on a calendar item opens. */
 type RunCalendarTarget =

@@ -2722,14 +2722,16 @@
         "completed": "Completed",
         "failed": "Failed",
         "running": "Running",
-        "upcoming": "Upcoming"
+        "upcoming": "Upcoming",
+        "waiting": "Waiting for approval"
       },
       "counts": {
         "cancelled": "{count} cancelled",
         "completed": "{count} completed",
         "failed": "{count} failed",
         "running": "{count} running",
-        "upcoming": "{count} upcoming"
+        "upcoming": "{count} upcoming",
+        "waiting": "{count} waiting for approval"
       },
       "notices": {
         "paused": "{count, plural, one {# paused schedule is} other {# paused schedules are}} not on the calendar.",

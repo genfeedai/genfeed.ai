@@ -53,13 +53,6 @@
     "open": "Ouvrir",
     "openLabel": "Ouvrir {label}",
     "progress": "{percent} % effectué",
-    "status": {
-      "cancelled": "Annulée",
-      "completed": "Terminée",
-      "failed": "Échouée",
-      "live": "En direct",
-      "queued": "En file d’attente"
-    },
     "title": "Agents en cours d’exécution",
     "viewAll": "Tout voir"
   },

@@ -46,6 +46,7 @@ const STATE_COLORS: Record<RunCalendarState, string> = {
   failed: '#ef4444',
   running: '#0ea5e9',
   upcoming: '#8b5cf6',
+  waiting: '#f59e0b',
 };
 
 /** A completed run is the normal outcome and needs no badge. */
@@ -56,6 +57,7 @@ const STATE_BADGE_TONES: Partial<
   failed: 'danger',
   running: 'info',
   upcoming: 'muted',
+  waiting: 'warning',
 };
 
 const getEventColor = (item: RunCalendarItem) => STATE_COLORS[item.status];
