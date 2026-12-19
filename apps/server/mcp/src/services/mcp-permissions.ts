@@ -6,6 +6,7 @@ import {
   type McpToolOutput,
 } from '@genfeedai/actions';
 import type { McpAccessMode } from '@genfeedai/mcp-kit';
+import type { UngrantedTool } from '@mcp/shared/interfaces/tool-discovery.interface';
 import type { McpToolError } from '@mcp/tools/mcp-tool-error';
 
 export interface McpPermissions {
@@ -111,6 +112,13 @@ const modules: Readonly<Record<string, string>> = {
   generation: 'playground',
   'visual-code': 'motion',
 };
+function missingScopeMessage(name: string, required: readonly string[]) {
+  // Reconnecting never grants operator access, so it is not suggested there.
+  const grantable = required.filter((scope) => scope !== 'admin');
+  if (!grantable.length) return `This connection cannot use ${name}.`;
+  return `This connection does not have permission to use ${name}. It needs ${grantable.join(' or ')}. Ask the person to reconnect Genfeed and allow it, or to use an API key that has it.`;
+}
+
 export function permissionDenial(
   name: string,
   permissions: McpPermissions,
@@ -144,7 +152,7 @@ export function permissionDenial(
   )
     return {
       code: 'insufficient_scope',
-      message: `This key lacks a required scope for ${canonical}.`,
+      message: missingScopeMessage(canonical, required ?? []),
     };
   if (
     (permissions.canManageSettings === false &&
@@ -209,5 +217,27 @@ export function visibleTools(
         },
       },
     ];
+  });
+}
+
+/** The tools left out of {@link visibleTools} only for want of a grantable scope. */
+export function ungrantedTools(
+  tools: McpToolOutput[],
+  permissions: McpPermissions,
+  mode: McpAccessMode,
+): UngrantedTool[] {
+  if (permissions.anonymous) return [];
+  const visible = new Set(
+    visibleTools(tools, permissions, mode).map((tool) => tool.name),
+  );
+  return tools.flatMap((tool) => {
+    if (visible.has(tool.name)) return [];
+    const operations = getMcpCatalogOperations(tool.name)
+      .map((op) => op.executionName)
+      .filter((name) => isToolAllowedInMcpAccessMode(mode, name));
+    const denial = (operations.length ? operations : [tool.name])
+      .map((name) => permissionDenial(name, permissions))
+      .find((item) => item?.code === 'insufficient_scope');
+    return denial ? [{ reason: denial.message, tool }] : [];
   });
 }

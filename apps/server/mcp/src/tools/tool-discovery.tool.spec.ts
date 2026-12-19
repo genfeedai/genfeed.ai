@@ -60,6 +60,7 @@ function expectError(
 
 describe('handleToolDiscoveryTool', () => {
   const registry: ToolDiscoverySource = {
+    getUngrantedTools: () => [],
     getTools: () => [
       tool({ description: 'Create a post', name: 'save_post' }),
       tool({
@@ -93,6 +94,7 @@ describe('handleToolDiscoveryTool', () => {
 
     it('does not cap the full list at the search limit', () => {
       const many: ToolDiscoverySource = {
+        getUngrantedTools: () => [],
         getTools: () =>
           Array.from({ length: 30 }, (_, index) =>
             tool({ name: `tool_${index}` }),
@@ -175,6 +177,7 @@ describe('handleToolDiscoveryTool', () => {
 
   describe('find_tools with name (describe)', () => {
     const registry: ToolDiscoverySource = {
+      getUngrantedTools: () => [],
       getTools: () => [
         tool({ description: 'Create a post', name: 'save_post' }),
         tool({
@@ -241,7 +244,10 @@ describe('handleToolDiscoveryTool', () => {
   });
 
   it('throws for an unrouted discovery tool name', () => {
-    const registry: ToolDiscoverySource = { getTools: () => [] };
+    const registry: ToolDiscoverySource = {
+      getUngrantedTools: () => [],
+      getTools: () => [],
+    };
 
     expect(() =>
       handleToolDiscoveryTool(registry, 'not_a_discovery_tool', {}),
@@ -252,6 +258,7 @@ describe('handleToolDiscoveryTool', () => {
 describe('retired tool discovery', () => {
   it('returns the already discoverable canonical descriptor and fixed action guidance', () => {
     const registry = {
+      getUngrantedTools: () => [],
       getTools: () => toMcpTools(getToolsForSurface('mcp')),
     };
     const result = handleToolDiscoveryTool(registry, 'find_tools', {
@@ -266,7 +273,7 @@ describe('retired tool discovery', () => {
     );
   });
   it('does not reveal retired names whose canonical tool is unavailable', () => {
-    const registry = { getTools: () => [] };
+    const registry = { getUngrantedTools: () => [], getTools: () => [] };
     const result = handleToolDiscoveryTool(registry, 'find_tools', {
       name: 'request_media_upload',
     });
@@ -278,6 +285,7 @@ describe('retired tool discovery', () => {
 describe('retired tool search', () => {
   it('finds the merged tool by a retired tool name and lists its actions', () => {
     const registry = {
+      getUngrantedTools: () => [],
       getTools: () => toMcpTools(getToolsForSurface('mcp')),
     };
     const result = handleToolDiscoveryTool(registry, 'find_tools', {

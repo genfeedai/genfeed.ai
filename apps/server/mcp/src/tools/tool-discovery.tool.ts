@@ -80,25 +80,30 @@ function handleSearchTools(
   const limit = Math.min(Math.max(Math.trunc(rawLimit), 1), MAX_SEARCH_LIMIT);
   const retired = getRetiredMcpCatalogTool(needle);
 
-  const entries = registry.getTools().map(toDiscoveryEntry);
-  const matches = (
-    needle
-      ? entries.filter(
-          (entry) =>
-            entry.name === retired?.canonicalName ||
-            entry.name.toLowerCase().includes(needle) ||
-            entry.description.toLowerCase().includes(needle) ||
-            entry.actions.some((action) =>
-              action.toLowerCase().includes(needle),
-            ),
-        )
-      : entries
-  ).slice(0, needle ? limit : entries.length);
+  const isMatch = (entry: ToolDiscoveryEntry) =>
+    !needle ||
+    entry.name === retired?.canonicalName ||
+    entry.name.toLowerCase().includes(needle) ||
+    entry.description.toLowerCase().includes(needle) ||
+    entry.actions.some((action) => action.toLowerCase().includes(needle));
 
-  return textResult(
+  const entries = registry.getTools().map(toDiscoveryEntry);
+  const matches = entries
+    .filter(isMatch)
+    .slice(0, needle ? limit : entries.length);
+  const ungranted = registry
+    .getUngrantedTools()
+    .filter(({ tool }) => isMatch(toDiscoveryEntry(tool)))
+    .slice(0, needle ? limit : undefined);
+
+  const found =
     matches.length > 0
       ? `${needle ? `Found ${matches.length} tool(s)` : `${matches.length} tool(s)`}:\n\n${matches.map(describeEntry).join('\n')}`
-      : 'No matching tools found.',
+      : 'No matching tools found.';
+  return textResult(
+    ungranted.length > 0
+      ? `${found}\n\nNot available on this connection:\n${ungranted.map(({ reason }) => `- ${reason}`).join('\n')}`
+      : found,
     { tools: matches },
   );
 }
@@ -115,6 +120,12 @@ function handleDescribeTool(
   );
 
   if (!tool || (retired && !listedActions(tool).includes(retired.action))) {
+    const ungranted = registry
+      .getUngrantedTools()
+      .find(
+        (candidate) => candidate.tool.name === (retired?.canonicalName ?? name),
+      );
+    if (ungranted) return errorResult(ungranted.reason);
     const closest = closestMatches(name, tools);
     return errorResult(
       closest.length > 0
