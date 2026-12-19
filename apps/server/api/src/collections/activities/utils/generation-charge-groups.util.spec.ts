@@ -185,7 +185,11 @@ describe('foldGenerationCharges', () => {
   });
 
   it.each<[string, Row, Row]>([
-    ['its reference', { referenceId: 'video-1', referenceType: 'brand' }, {}],
+    [
+      'its reference',
+      { referenceId: 'video-1', referenceType: 'agent-media:generation' },
+      {},
+    ],
     [
       'the media hold it settled',
       {
