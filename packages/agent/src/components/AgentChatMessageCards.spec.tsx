@@ -603,6 +603,40 @@ describe('ContentPreviewCard', () => {
       });
     });
 
+    it.each([
+      ['social_post', 1],
+      ['article', 0],
+      ['newsletter', 0],
+    ] as const)(
+      'offers post details for a saved %s: %i',
+      async (contentFormat, count) => {
+        const push = vi.fn();
+        vi.spyOn(navigation, 'useRouter').mockReturnValue({
+          push,
+        } as unknown as ReturnType<typeof navigation.useRouter>);
+        render(
+          <ContentPreviewCard
+            action={{
+              contentFormat,
+              id: 'saved-post-post-1',
+              textContent: 'Hello',
+              title: 'Draft saved',
+              type: 'content_preview_card',
+            }}
+          />,
+        );
+
+        const details = screen.queryAllByRole('button', { name: 'Details' });
+        expect(details).toHaveLength(count);
+        for (const button of details) {
+          await userEvent.click(button);
+          expect(push).toHaveBeenCalledWith('/?result=post%3Apost-1', {
+            scroll: false,
+          });
+        }
+      },
+    );
+
     it.each(['processing', 'failed'])(
       'offers no details while the image is %s',
       (status) => {
