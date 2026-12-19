@@ -154,7 +154,7 @@
     },
     {
       "path": "story-credits-song/workflow.json",
-      "sha256": "f9ed010d55f09d6f6793b67ed8acbb4eda21f9d3f455908ac53be9257428c370"
+      "sha256": "58a8bd931328397c618145c6614217bf352523775ad5da631c8e50f8f3cc2c83"
     },
     {
       "path": "story-film-illustration/workflow.json",
@@ -178,7 +178,7 @@
     },
     {
       "path": "story-film-script/workflow.json",
-      "sha256": "cb04f3fe64b052856a2c67169f988228670c05d9a89a1ba8de5882266626471c"
+      "sha256": "4d5ac5a19f6ddcdb9f2cc22f57135f33fb5d37a62fae43d5764511f04f04e811"
     },
     {
       "path": "story-film-speech/workflow.json",
@@ -190,7 +190,7 @@
     },
     {
       "path": "story-radio-play/workflow.json",
-      "sha256": "15211a3e0314099aa3eb8c1831989e768f309860cf062fffbdb65007e18838fa"
+      "sha256": "5039d4c5fa9407c6108fb4eaef5eddcea6cf277b9ee6b19d096904437e0170dc"
     },
     {
       "path": "talking-influencer-reel/workflow.json",
@@ -238,7 +238,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "42b1d1e2fc6d1c86c68b0f9698f8e1e9e39664b4",
-  "sourceCommittedAt": "2026-12-19T08:43:25.000Z",
+  "sourceCommit": "96ad3d2ee61a0ed348b30acea1d4668fc08d3e15",
+  "sourceCommittedAt": "2026-12-19T09:37:40.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

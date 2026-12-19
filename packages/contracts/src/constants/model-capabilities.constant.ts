@@ -1622,12 +1622,6 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       maxOutputs: 1,
       maxReferences: 10,
     },
-    [MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_2_5_FLASH]: {
-      category: ModelCategory.TEXT,
-      isBatchSupported: false,
-      maxOutputs: 1,
-      maxReferences: 10,
-    },
     [MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO]: {
       category: ModelCategory.TEXT,
       isBatchSupported: false,
