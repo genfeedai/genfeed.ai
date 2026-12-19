@@ -1976,15 +1976,24 @@
           "ads": "Publicités",
           "analytics": "Analytique",
           "articles": "Articles",
+          "brandKit": "Kit de marque",
           "brands": "Marques",
+          "chat": "Chat de l’agent",
+          "clips": "Clips",
           "credits": "Crédits",
           "drafts": "Brouillons",
           "images": "Images",
+          "inbox": "Boîte de réception",
+          "knowledge": "Connaissances",
+          "motion": "Motion",
           "prompts": "Prompts",
           "publishing": "Publication",
           "scheduling": "Planification",
+          "settings": "Paramètres",
+          "skills": "Compétences",
           "trends": "Tendances",
-          "videos": "Vidéos"
+          "videos": "Vidéos",
+          "workflows": "Workflows"
         }
       },
       "result": {

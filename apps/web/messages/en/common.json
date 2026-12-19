@@ -514,15 +514,24 @@
           "ads": "Ads",
           "analytics": "Analytics",
           "articles": "Articles",
+          "brandKit": "Brand kit",
           "brands": "Brands",
+          "chat": "Agent chat",
+          "clips": "Clips",
           "credits": "Credits",
           "drafts": "Drafts",
           "images": "Images",
+          "inbox": "Inbox",
+          "knowledge": "Knowledge",
+          "motion": "Motion",
           "prompts": "Prompts",
           "publishing": "Publishing",
           "scheduling": "Scheduling",
+          "settings": "Settings",
+          "skills": "Skills",
           "trends": "Trends",
-          "videos": "Videos"
+          "videos": "Videos",
+          "workflows": "Workflows"
         }
       },
       "result": {

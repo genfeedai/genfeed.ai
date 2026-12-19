@@ -2,6 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
+import { getMcpSupportedScopes } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -466,7 +467,7 @@ describe('OAuthConsentPage', () => {
     render(<OAuthConsentPage />);
     await screen.findByText('First workspace');
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(12);
+    expect(screen.getAllByRole('listitem')).toHaveLength(21);
     expect(screen.getByText('Drafts').closest('li')).not.toHaveAttribute(
       'aria-disabled',
     );
@@ -475,6 +476,49 @@ describe('OAuthConsentPage', () => {
       'true',
     );
   });
+
+  it.each(getMcpSupportedScopes('standard'))(
+    'shows what it grants when a client asks for %s',
+    async (scope) => {
+      useSearchParamsMock.mockReturnValue(oauthParams({ scope }));
+      render(<OAuthConsentPage />);
+      await screen.findByText('First workspace');
+
+      expect(
+        screen
+          .getAllByRole('listitem')
+          .filter((tile) => !tile.hasAttribute('aria-disabled')),
+      ).not.toHaveLength(0);
+    },
+  );
+
+  it.each([
+    [
+      'drafts',
+      'posts:draft brand-kit:write workflows:read social-inbox:read knowledge:write',
+    ],
+    ['read', 'workflows:read social-inbox:read'],
+  ])(
+    'keeps the module access that fits the %s level and drops what acts outside Genfeed',
+    async (level, expected) => {
+      useSearchParamsMock.mockReturnValue(
+        oauthParams({
+          scope:
+            'posts:draft posts:schedule brand-kit:write brand-settings:write organization-settings:write ads:write workflows:read workflows:write social-inbox:read social-inbox:write knowledge:write agent-chat:write',
+        }),
+      );
+      mockDecisionResponse();
+      render(<OAuthConsentPage />);
+      await screen.findByText('First workspace');
+      fireEvent.change(screen.getByLabelText('Access level'), {
+        target: { value: level },
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Authorize' }));
+      await waitFor(() => expect(redirectMock).toHaveBeenCalled());
+      expect(lastDecisionBody()).toMatchObject({ scope: expected });
+    },
+  );
 
   it('greys out the media tiles on the Claude connector and invites to the full connection', async () => {
     useSearchParamsMock.mockReturnValue(
