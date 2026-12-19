@@ -16,6 +16,7 @@ function buildCard(id: string): AgentUiActionOf<'completion_summary_card'> {
     id,
     outcomeBullets: ['Cozy gaming', 'Desk setups'],
     primaryCta: { href: '/discovery/trends', label: 'Open trends' },
+    summaryText: 'Two trends are rising.',
     title: 'TikTok trends loaded',
     type: 'completion_summary_card',
   };
