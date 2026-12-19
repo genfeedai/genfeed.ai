@@ -576,6 +576,7 @@ export class GenerationQuoteGroupService {
           .parse(hold.source ?? ActivitySource.SCRIPT),
         metadata: {
           ...metadata,
+          ...(completedIds.size === 1 ? { assetId: [...completedIds][0] } : {}),
           completedOutputs: completedCount,
           billableProviderCostUsd: completion.billableProviderCostUsd,
         },
