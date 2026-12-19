@@ -274,13 +274,30 @@ export class LibraryElementsService {
 
     try {
       await this.personas.withHandleLock(actor.organizationId, async (tx) => {
+        // Re-read under the lock so a concurrent change cannot slip past.
+        const locked = await tx.libraryElement.findFirst({
+          select: {
+            availabilityMode: true,
+            availableBrandIds: true,
+            brandId: true,
+            handle: true,
+          },
+          where: scopedWhere(actor.organizationId, { id }),
+        });
+        if (
+          locked?.brandId !== owningBrandId ||
+          !isPersonaAvailableToBrand(locked, actor.brandId)
+        ) {
+          throw new NotFoundException('LibraryElement', id);
+        }
+        await this.assertCanModify(actor, locked);
         await assertOwningBrandLive(tx, owningBrandId, actor.organizationId);
         if (handle !== undefined || availability) {
           await this.personas.assertNoHandleCollision({
-            availability: availability ?? existing,
+            availability: availability ?? locked,
             client: tx,
             excludeElementId: id,
-            handle: handle ?? existing.handle,
+            handle: handle ?? locked.handle,
             organizationId: actor.organizationId,
             owningBrandId,
           });
@@ -289,7 +306,7 @@ export class LibraryElementsService {
           data: {
             ...availability,
             ...(dto.description !== undefined
-              ? { description: dto.description.trim() || null }
+              ? { description: dto.description?.trim() || null }
               : {}),
             ...(handle !== undefined ? { handle } : {}),
             ...(dto.label !== undefined ? { label: dto.label.trim() } : {}),
