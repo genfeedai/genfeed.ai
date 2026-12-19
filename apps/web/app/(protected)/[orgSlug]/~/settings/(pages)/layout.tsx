@@ -2,10 +2,10 @@
 
 import type { LayoutProps } from '@props/layout/layout.props';
 import Container from '@ui/layout/container/Container';
+import { useSettingsPageTitle } from '@/features/settings/hooks/use-settings-page-title/use-settings-page-title';
 
 export default function SettingsLayout({ children }: LayoutProps) {
-  // No title here: the breadcrumb ("Settings / <Page>") plus each page's own
-  // Container heading already name the page. Rendering a "Settings" title here
-  // stacked a redundant second heading above the page title.
-  return <Container>{children}</Container>;
+  const title = useSettingsPageTitle('personal');
+
+  return <Container label={title}>{children}</Container>;
 }

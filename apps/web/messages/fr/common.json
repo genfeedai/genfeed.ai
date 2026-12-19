@@ -189,7 +189,6 @@
       "referralTitle": "Gagnez 10 % en crédits",
       "resets": "Réinitialisation",
       "retryBalance": "Réessayer le solde",
-      "title": "Crédits",
       "viewReferrals": "Voir les affiliés"
     },
     "members": {
@@ -633,7 +632,6 @@
         "load": "Impossible de charger la mémoire de l'organisation",
         "update": "Impossible de mettre à jour cette entrée de mémoire"
       },
-      "heading": "Mémoire de l'organisation",
       "notifications": {
         "archived": "Mémoire archivée",
         "corrected": "Mémoire corrigée",

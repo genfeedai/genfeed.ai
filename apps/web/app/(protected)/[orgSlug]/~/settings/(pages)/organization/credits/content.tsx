@@ -45,7 +45,6 @@ export default function SettingsCreditsPage() {
   if (!showCredits) {
     return (
       <div className="flex flex-col gap-4 pb-10">
-        <h1 className="sr-only">{translate('title')}</h1>
         <Alert>
           <AlertTitle>{translate('unavailableTitle')}</AlertTitle>
           <AlertDescription>
@@ -99,8 +98,6 @@ function SettingsCreditsContent() {
 
   return (
     <div className="flex flex-col gap-4 pb-10">
-      <h1 className="sr-only">{translate('title')}</h1>
-
       {isLoading ? (
         <Card
           label={translate('balance')}

@@ -18,7 +18,6 @@
   "desktopVersion": "Desktop version",
   "documentation": "Documentation",
   "release": "Release",
-  "title": "About Genfeed",
   "unavailable": "Unavailable",
   "unreleased": "unreleased build",
   "updateError": "Could not check for updates. Try again later.",

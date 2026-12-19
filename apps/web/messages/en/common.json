@@ -767,7 +767,6 @@
       "referralTitle": "Earn 10% in credits",
       "resets": "Resets",
       "retryBalance": "Retry balance",
-      "title": "Credits",
       "viewReferrals": "View affiliates"
     },
     "members": {
@@ -1211,7 +1210,6 @@
         "load": "Could not load organization memory",
         "update": "Could not update that memory entry"
       },
-      "heading": "Organization memory",
       "notifications": {
         "archived": "Memory archived",
         "corrected": "Memory corrected",

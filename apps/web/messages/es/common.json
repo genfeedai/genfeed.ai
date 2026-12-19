@@ -189,7 +189,6 @@
       "referralTitle": "Gana un 10 % en créditos",
       "resets": "Se restablece",
       "retryBalance": "Reintentar el saldo",
-      "title": "Créditos",
       "viewReferrals": "Ver afiliados"
     },
     "members": {
@@ -633,7 +632,6 @@
         "load": "No se pudo cargar la memoria de la organización",
         "update": "No se pudo actualizar esa entrada de memoria"
       },
-      "heading": "Memoria de la organización",
       "notifications": {
         "archived": "Memoria archivada",
         "corrected": "Memoria corregida",
