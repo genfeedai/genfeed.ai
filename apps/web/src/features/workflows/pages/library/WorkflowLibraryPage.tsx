@@ -20,7 +20,6 @@ import {
   StarOff,
   Trash2,
 } from 'lucide-react';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { WorkflowScheduleDialog } from '@/features/workflows/components/schedule/WorkflowScheduleDialog';
@@ -31,6 +30,7 @@ import {
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import WorkflowGallery from '../WorkflowGallery';
 import { workflowCollectionHeaderTabs } from '../workflow-library-tabs';
+import AddWorkflowDialog from './AddWorkflowDialog';
 import EmptyWorkflowState from './EmptyWorkflowState';
 import { useWorkflowLibraryHighlights } from './useWorkflowLibraryHighlights';
 import { useWorkflowLibraryPage } from './useWorkflowLibraryPage';
@@ -72,6 +72,7 @@ export default function WorkflowLibraryPage() {
     onWorkflowRemoved: highlights.removeWorkflow,
   });
   const isDesktopShell = useIsDesktopClient();
+  const [isAddOpen, setIsAddOpen] = useState(false);
   const [schedulingWorkflowId, setSchedulingWorkflowId] = useState<
     string | null
   >(null);
@@ -287,16 +288,12 @@ export default function WorkflowLibraryPage() {
       <div className="flex items-center gap-2">
         {isEmpty ? null : (
           <Button
-            asChild
+            icon={<Plus className="size-4" />}
+            label={translate('library.newWorkflow')}
+            onClick={() => setIsAddOpen(true)}
             size={ButtonSize.SM}
             variant={ButtonVariant.DEFAULT}
-            withWrapper={false}
-          >
-            <Link href={href(APP_ROUTES.AUTOMATION.WORKFLOWS_NEW)}>
-              <Plus className="size-4" />
-              {translate('library.newWorkflow')}
-            </Link>
-          </Button>
+          />
         )}
       </div>
     ),
@@ -319,10 +316,15 @@ export default function WorkflowLibraryPage() {
     </div>
   ) : null;
 
+  const addDialog = (
+    <AddWorkflowDialog isOpen={isAddOpen} onOpenChange={setIsAddOpen} />
+  );
+
   if (isEmpty) {
     return (
       <Container {...libraryChrome}>
-        <EmptyWorkflowState />
+        <EmptyWorkflowState onCreate={() => setIsAddOpen(true)} />
+        {addDialog}
       </Container>
     );
   }
@@ -416,6 +418,7 @@ export default function WorkflowLibraryPage() {
         ) : null}
       </div>
 
+      {addDialog}
       {schedulingWorkflowId ? (
         <WorkflowScheduleDialog
           isOpen

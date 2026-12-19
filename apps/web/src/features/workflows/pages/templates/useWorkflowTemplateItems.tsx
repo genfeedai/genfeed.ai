@@ -157,6 +157,7 @@ export function useWorkflowTemplateItems({
 
   return {
     sourceLabel,
+    renderPrimaryAction,
     renderTemplateTile,
     detailsInstallAction,
   };
