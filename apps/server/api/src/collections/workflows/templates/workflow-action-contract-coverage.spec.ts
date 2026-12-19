@@ -33,6 +33,12 @@ type ContractGap = {
   field: string;
 };
 
+type UndeclaredDelivery = {
+  actionId: string;
+  edgeId: string;
+  input: string;
+};
+
 type DanglingEdge = {
   edgeId: string;
   endpoint: string;
@@ -122,6 +128,18 @@ function declaredInputFields(actionId: string): Set<string> | undefined {
   return new Set(isRecord(properties) ? Object.keys(properties) : []);
 }
 
+/** Whether a closed contract accepts `input`, by name or by pattern. */
+function contractAccepts(actionId: string, input: string): boolean {
+  const declared = declaredInputFields(actionId);
+  if (!declared || declared.has(input)) return true;
+  const schema = getActionDefinition(actionId)?.inputSchema;
+  const patterns = isRecord(schema) ? schema.patternProperties : undefined;
+  return (
+    isRecord(patterns) &&
+    Object.keys(patterns).some((pattern) => new RegExp(pattern).test(input))
+  );
+}
+
 describe('shipped workflow graphs honour published action input contracts', () => {
   const envelopes: Array<{
     actionId: string;
@@ -175,6 +193,43 @@ describe('shipped workflow graphs honour published action input contracts', () =
     }
 
     expect(dangling).toEqual([]);
+  });
+
+  // The engine hands each edge to its target as `targetHandle ?? source`, after
+  // the upstream (often paid) nodes have run. An input the closed contract does
+  // not declare then fails the node, so it has to be caught here.
+  it('delivers every edge into an input the target action declares', () => {
+    const graphs: Array<{ edges: unknown[]; nodes: unknown[] }> = [];
+    for (const source of SHIPPED_GRAPH_SOURCES) collectGraphs(source, graphs);
+
+    let checked = 0;
+    const undeclared: UndeclaredDelivery[] = [];
+    for (const graph of graphs) {
+      const actionIds = new Map<unknown, string>();
+      for (const node of graph.nodes.filter(isRecord)) {
+        const envelope = isRecord(node.data)
+          ? readActionEnvelope(node.data.config)
+          : undefined;
+        if (envelope) actionIds.set(node.id, envelope.actionId);
+      }
+
+      for (const edge of graph.edges.filter(isRecord)) {
+        const actionId = actionIds.get(edge.target);
+        if (!actionId) continue;
+        // Orders two steps; no output carries this handle, so no input arrives.
+        if (edge.sourceHandle === '__sequence__') continue;
+        checked += 1;
+        const input = String(edge.targetHandle ?? edge.source);
+        // These two replace the parameter envelope instead of naming an input.
+        if (input === 'parameters' || input === 'payload') continue;
+        if (!contractAccepts(actionId, input)) {
+          undeclared.push({ actionId, edgeId: String(edge.id), input });
+        }
+      }
+    }
+
+    expect(checked).toBeGreaterThan(0);
+    expect(undeclared).toEqual([]);
   });
 
   it('authors no parameter the action input contract would reject', () => {
