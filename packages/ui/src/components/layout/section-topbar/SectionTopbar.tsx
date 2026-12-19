@@ -188,7 +188,12 @@ export default function SectionTopbar({
                 >
                   {leading}
                   {hasTabs ? (
-                    <div data-testid="section-topbar-tabs">{tabs}</div>
+                    <div
+                      className="min-w-0 max-w-full"
+                      data-testid="section-topbar-tabs"
+                    >
+                      {tabs}
+                    </div>
                   ) : null}
                 </div>
                 {hasActionControls ? (

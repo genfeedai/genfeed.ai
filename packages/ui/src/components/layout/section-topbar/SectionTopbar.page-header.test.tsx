@@ -134,6 +134,23 @@ describe('SectionTopbar in the page header', () => {
     ).toBeNull();
   });
 
+  it('lets a long tab strip shrink beside the search', () => {
+    renderInPageHeader(
+      <SectionTopbar
+        title="Cameras"
+        leading={<input aria-label="Search elements" />}
+        tabs={<nav aria-label="Elements">Cameras</nav>}
+      />,
+      slots,
+    );
+
+    const tabs = within(slots.tools).getByTestId('section-topbar-tabs');
+    expect(tabs).toHaveClass('min-w-0', 'max-w-full');
+    expect(tabs).toContainElement(
+      screen.getByRole('navigation', { name: 'Elements' }),
+    );
+  });
+
   it('puts the controls in the controls row under the title', () => {
     const { container } = renderInPageHeader(
       <SectionTopbar
