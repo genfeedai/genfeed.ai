@@ -1515,6 +1515,9 @@ describe('SocialMessagesPage', () => {
     expect(
       within(sidebarEmpty).getByText('Connect your social accounts'),
     ).toBeInTheDocument();
+    expect(
+      within(sidebarEmpty).queryByText(/^Choose a brand in the conversation/),
+    ).not.toBeInTheDocument();
     // One connect button, on the page: the list beside it only explains.
     expect(
       screen.getAllByRole('button', { name: 'Connect a social channel' }),
@@ -1532,6 +1535,16 @@ describe('SocialMessagesPage', () => {
         'Connect accounts to start your inbox',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('shows a message preview as its author typed it', async () => {
+    render(<SocialMessagesPage />);
+
+    const [row] = await screen.findAllByRole('button', {
+      name: /^Open social conversation with/,
+    });
+    expect(row).toHaveClass('normal-case');
+    expect(row).not.toHaveClass('capitalize');
   });
 
   it('projects the conversation list into the Messages navigation column', async () => {

@@ -64,6 +64,7 @@ export interface MessagesConversationSidebarProps {
   onCredentialIdChange: (credentialId: string) => void;
   onMarkAllRead?: () => void;
   onNextPage: () => void;
+  onOAuthConnect?: (platform: string) => void | Promise<void>;
   onOpenSyncHealth?: () => void;
   onPlatformChange: (platform: SocialPlatform | 'all') => void;
   /** A row's pointer or focus intent to open it; null when it leaves the row. */

@@ -108,6 +108,8 @@ const ConversationRow = memo(function ConversationRow({
       aria-pressed={isSelected}
       ariaLabel={`Open social conversation with ${getParticipantLabel(conversation)}`}
       isDisabled={isDisabled}
+      // The row quotes what other people wrote; buttons title-case by default.
+      textTransform="none"
       variant={ButtonVariant.UNSTYLED}
       withWrapper={false}
       className={cn(
