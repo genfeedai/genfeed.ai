@@ -1567,6 +1567,7 @@
     "choose": "Choose a result",
     "conversationScope": "Your pick applies to this conversation.",
     "description": "Pick the result. Genfeed keeps the best model behind each choice.",
+    "descriptionModels": "The models you can use here.",
     "done": "Done",
     "favorites": "Favorites",
     "groupAria": "Result",

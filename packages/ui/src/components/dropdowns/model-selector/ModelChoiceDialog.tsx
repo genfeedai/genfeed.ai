@@ -60,6 +60,7 @@ export default function ModelChoiceDialog({
   const choices = choiceType
     ? resolveGenerationChoices(choiceType, models, { hasImageInput })
     : [];
+  const hasChoices = choices.length > 0;
   const selectedModel = findModelByKey(models, selection.modelKey);
   const isAuto = !selection.choiceId && !selection.modelKey;
   // Auto only routes between recommended, priced models.
@@ -77,98 +78,104 @@ export default function ModelChoiceDialog({
     onChange({ choiceId: value === AUTO_VALUE ? '' : value, modelKey: '' });
   }
 
+  const modelList = (
+    <ModelChoiceModelList
+      creditsAvailable={creditsAvailable}
+      favoriteModelKeys={favoriteModelKeys}
+      models={models}
+      onFavoriteToggle={onFavoriteToggle}
+      onSelect={(modelKey) => onChange({ choiceId: '', modelKey })}
+      selectedModelKey={selectedModel?.key ?? ''}
+    />
+  );
+
   return (
     <Dialog onOpenChange={onOpenChange} open={isOpen}>
       <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>
-            {choiceType
+            {choiceType && hasChoices
               ? translate(`title.${choiceType}`)
               : translate('title.other')}
           </DialogTitle>
           <DialogDescription>
-            {translate('description')}
+            {translate(hasChoices ? 'description' : 'descriptionModels')}
             {isConversationScoped ? ` ${translate('conversationScope')}` : null}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="-mx-1 flex flex-col gap-3 px-1 py-1">
-          <OptionTileGroup
-            ariaLabel={translate('groupAria')}
-            columns={1}
-            onValueChange={handleChoice}
-            value={selection.choiceId || (isAuto ? AUTO_VALUE : undefined)}
-          >
-            {isAutoAvailable ? (
-              <OptionTile
-                description={translate('autoDescription')}
-                title={translate('auto')}
-                value={AUTO_VALUE}
-              />
-            ) : null}
-            {choiceType
-              ? choices.map(({ id, model }) => {
-                  const lockReason = getModelCreditLockReason(
-                    model.cost,
-                    creditsAvailable,
-                  );
-                  return (
-                    <OptionTile
-                      description={
-                        <>
-                          <span className="block">
-                            {translate(`choices.${choiceType}.${id}`)}
+          {isAutoAvailable || hasChoices ? (
+            <OptionTileGroup
+              ariaLabel={translate('groupAria')}
+              columns={1}
+              onValueChange={handleChoice}
+              value={selection.choiceId || (isAuto ? AUTO_VALUE : undefined)}
+            >
+              {isAutoAvailable ? (
+                <OptionTile
+                  description={translate('autoDescription')}
+                  title={translate('auto')}
+                  value={AUTO_VALUE}
+                />
+              ) : null}
+              {choiceType
+                ? choices.map(({ id, model }) => {
+                    const lockReason = getModelCreditLockReason(
+                      model.cost,
+                      creditsAvailable,
+                    );
+                    return (
+                      <OptionTile
+                        description={
+                          <>
+                            <span className="block">
+                              {translate(`choices.${choiceType}.${id}`)}
+                            </span>
+                            <span className="block truncate">
+                              {lockReason ??
+                                translate('now', { model: model.label })}
+                            </span>
+                          </>
+                        }
+                        isUnavailable={Boolean(lockReason)}
+                        key={id}
+                        title={translate(`names.${id}`)}
+                        trailing={
+                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                            {formatModelCostLabel(model)}
                           </span>
-                          <span className="block truncate">
-                            {lockReason ??
-                              translate('now', { model: model.label })}
-                          </span>
-                        </>
-                      }
-                      isUnavailable={Boolean(lockReason)}
-                      key={id}
-                      title={translate(`names.${id}`)}
-                      trailing={
-                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                          {formatModelCostLabel(model)}
-                        </span>
-                      }
-                      value={id}
-                    />
-                  );
-                })
-              : null}
-          </OptionTileGroup>
+                        }
+                        value={id}
+                      />
+                    );
+                  })
+                : null}
+            </OptionTileGroup>
+          ) : null}
 
-          <Collapsible
-            defaultOpen={Boolean(selection.modelKey) || choices.length === 0}
-          >
-            <CollapsibleTrigger className="py-2 text-xs text-muted-foreground hover:text-foreground hover:no-underline">
-              <span className="truncate">
-                {selectedModel
-                  ? translate('specificModelSelected', {
-                      model: selectedModel.label,
-                    })
-                  : translate('specificModel')}
-              </span>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <div className="flex flex-col gap-2">
-                {choices.length > 0 ? (
+          {hasChoices ? (
+            <Collapsible defaultOpen={Boolean(selection.modelKey)}>
+              <CollapsibleTrigger className="py-2 text-xs text-muted-foreground hover:text-foreground hover:no-underline">
+                <span className="truncate">
+                  {selectedModel
+                    ? translate('specificModelSelected', {
+                        model: selectedModel.label,
+                      })
+                    : translate('specificModel')}
+                </span>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="flex flex-col gap-2">
                   <p className="text-xs text-muted-foreground">
                     {translate('specificModelHint')}
                   </p>
-                ) : null}
-                <ModelChoiceModelList
-                  creditsAvailable={creditsAvailable}
-                  favoriteModelKeys={favoriteModelKeys}
-                  models={models}
-                  onFavoriteToggle={onFavoriteToggle}
-                  onSelect={(modelKey) => onChange({ choiceId: '', modelKey })}
-                  selectedModelKey={selectedModel?.key ?? ''}
-                />
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
+                  {modelList}
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
+          ) : (
+            modelList
+          )}
         </DialogBody>
         <DialogFooter>
           {onReset ? (

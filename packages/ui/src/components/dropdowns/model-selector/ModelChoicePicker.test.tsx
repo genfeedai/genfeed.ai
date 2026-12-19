@@ -168,6 +168,29 @@ describe('ModelChoicePicker', () => {
     expect(dialog.getByText('Lyria 3 Pro')).toBeInTheDocument();
   });
 
+  it('never asks for a result when a type has none to offer', async () => {
+    const editModel = createModel({
+      category: ModelCategory.IMAGE_EDIT,
+      cost: 0,
+      key: 'google/edit',
+      label: 'Edit One',
+    });
+    const { user } = renderPicker({
+      models: [editModel],
+      selection: { choiceId: '', modelKey: editModel.key },
+      type: ModelCategory.IMAGE_EDIT,
+    });
+    const dialog = await openDialog(user);
+
+    expect(dialog.getByText('Choose a model')).toBeInTheDocument();
+    expect(dialog.queryByText(/^Pick the result/)).not.toBeInTheDocument();
+    expect(dialog.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(
+      dialog.queryByRole('button', { name: /specific model/i }),
+    ).not.toBeInTheDocument();
+    expect(dialog.getByRole('option', { name: /Edit One/ })).toBeVisible();
+  });
+
   it('says how long the pick lasts only when it is kept on a conversation', async () => {
     const { user } = renderPicker({ isConversationScoped: true });
     const dialog = await openDialog(user);
