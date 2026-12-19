@@ -175,7 +175,7 @@ const UI_TEST_MESSAGES = {
       homeDescription: 'The app you land on after signing in.',
       homeDefault: 'Default ({app})',
       saveFailed:
-        'Could not save your rail changes. They will be sent again on your next change.',
+        'Could not save your pinned apps. They will be sent again on your next change.',
       reordered: '{app} moved to position {position} of {total}.',
       navigation: 'App navigation',
       goTo: 'Go to {app}',

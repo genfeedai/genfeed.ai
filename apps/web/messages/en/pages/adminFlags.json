@@ -35,7 +35,7 @@
     },
     "library": {
       "label": "Library",
-      "description": "The Library module in the app rail. Asset storage stays available to every other module."
+      "description": "The Library module in the sidebar. Asset storage stays available to every other module."
     },
     "library_canvas": {
       "label": "Library canvas",

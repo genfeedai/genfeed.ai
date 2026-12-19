@@ -9,7 +9,7 @@
   },
   "workspaceTasks": {
     "title": "Tâches",
-    "body": "Chaque unité de travail de cet espace. Passez de la liste au tableau, filtrez par statut et ouvrez une tâche pour la modifier dans le panneau latéral."
+    "body": "Chaque unité de travail de cet espace. Passez de la liste au tableau, filtrez par statut et ouvrez une tâche pour la modifier."
   },
   "workspaceActivity": {
     "title": "Activité",
