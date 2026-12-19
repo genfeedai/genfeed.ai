@@ -571,6 +571,28 @@ export default function IssuesList() {
     />
   ) : undefined;
 
+  const renderStatusSelect = (issue: Task) => (
+    <TaskStatusSelect
+      ariaLabel={translate('statusForTask', {
+        title: issue.title,
+      })}
+      isDisabled={savingId === issue.id}
+      value={issue.status}
+      onChange={(status) => void updateIssue(issue, { status })}
+    />
+  );
+
+  const renderPrioritySelect = (issue: Task) => (
+    <TaskPrioritySelect
+      ariaLabel={translate('priorityForTask', {
+        title: issue.title,
+      })}
+      isDisabled={savingId === issue.id}
+      value={issue.priority}
+      onChange={(priority) => void updateIssue(issue, { priority })}
+    />
+  );
+
   return (
     <Container
       fullWidth
@@ -614,6 +636,7 @@ export default function IssuesList() {
           sortKey={sortKey}
           columns={[
             {
+              className: 'w-full md:w-auto',
               key: 'title',
               header: translate('taskColumn'),
               sortable: true,
@@ -630,37 +653,25 @@ export default function IssuesList() {
                       {issue.description}
                     </span>
                   ) : null}
+                  <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
+                    {renderStatusSelect(issue)}
+                    {renderPrioritySelect(issue)}
+                  </div>
                 </div>
               ),
             },
             {
+              className: 'hidden md:table-cell',
               key: 'status',
               header: translate('statusColumn'),
               sortable: true,
-              render: (issue) => (
-                <TaskStatusSelect
-                  ariaLabel={translate('statusForTask', {
-                    title: issue.title,
-                  })}
-                  isDisabled={savingId === issue.id}
-                  value={issue.status}
-                  onChange={(status) => void updateIssue(issue, { status })}
-                />
-              ),
+              render: renderStatusSelect,
             },
             {
+              className: 'hidden md:table-cell',
               key: 'priority',
               header: translate('priorityColumn'),
-              render: (issue) => (
-                <TaskPrioritySelect
-                  ariaLabel={translate('priorityForTask', {
-                    title: issue.title,
-                  })}
-                  isDisabled={savingId === issue.id}
-                  value={issue.priority}
-                  onChange={(priority) => void updateIssue(issue, { priority })}
-                />
-              ),
+              render: renderPrioritySelect,
             },
           ]}
         />
