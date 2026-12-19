@@ -1988,15 +1988,24 @@
           "ads": "Publicités",
           "analytics": "Analytique",
           "articles": "Articles",
+          "brandKit": "Kit de marque",
           "brands": "Marques",
+          "chat": "Chat de l’agent",
+          "clips": "Clips",
           "credits": "Crédits",
           "drafts": "Brouillons",
           "images": "Images",
+          "inbox": "Boîte de réception",
+          "knowledge": "Connaissances",
+          "motion": "Motion",
           "prompts": "Prompts",
           "publishing": "Publication",
           "scheduling": "Planification",
+          "settings": "Paramètres",
+          "skills": "Compétences",
           "trends": "Tendances",
-          "videos": "Vidéos"
+          "videos": "Vidéos",
+          "workflows": "Workflows"
         }
       },
       "result": {
@@ -3017,6 +3026,7 @@
         "duplicate": "Dupliquer",
         "export": "Exporter",
         "import": "Importer",
+        "importFailed": "Impossible d’importer ce fichier. Choisissez un fichier de workflow exporté depuis Genfeed.",
         "menu": "Actions du workflow",
         "open": "Ouvrir",
         "publish": "Publier",
@@ -3172,6 +3182,16 @@
         "unpriced": "Exécuter {name} peut utiliser des crédits.",
         "insufficient": "Exécuter {name} nécessite environ {credits} crédits et votre solde est inférieur.",
         "confirm": "Exécuter"
+      },
+      "creation": {
+        "allWorkflows": "Tous les workflows",
+        "browseTemplates": "Voir tous les modèles",
+        "customDescription": "Besoin de quelque chose de sur mesure ? Partez de zéro, ou décrivez-le et l’agent le crée avec vous.",
+        "describeInChat": "Décrire dans le chat",
+        "description": "Partez d’un workflow prêt à l’emploi en un clic, ou créez le vôtre.",
+        "moreWorkflows": "Plus de workflows",
+        "startFromScratch": "Partir de zéro",
+        "title": "Nouveau workflow"
       }
     }
   },

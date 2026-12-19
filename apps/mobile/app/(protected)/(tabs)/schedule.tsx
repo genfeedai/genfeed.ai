@@ -346,6 +346,29 @@ export default function Schedule() {
           <Text style={styles.link}>＋ New post</Text>
         </Pressable>
       </View>
+      <Pressable
+        accessibilityLabel="Review posts"
+        accessibilityRole="button"
+        onPress={() => router.push('/review')}
+        style={{
+          alignItems: 'center',
+          flexDirection: 'row',
+          gap: 10,
+          paddingHorizontal: 22,
+        }}
+      >
+        <SymbolView
+          name="checkmark.circle"
+          size={20}
+          tintColor={colors.primary}
+        />
+        <Text style={[styles.link, { flex: 1 }]}>Review posts</Text>
+        <SymbolView
+          name="chevron.right"
+          size={14}
+          tintColor={colors.textMuted}
+        />
+      </Pressable>
       {monthly ? (
         <Month
           key={`${day.getFullYear()}-${day.getMonth()}`}

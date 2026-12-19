@@ -3,34 +3,25 @@ import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
 import CollectionSection from '@ui/collection/CollectionSection';
-import SearchField from '@ui/content/search-field/SearchField';
 import Masonry from '@ui/display/masonry/Masonry';
 import Container from '@ui/layout/container/Container';
-import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Suspense, useMemo } from 'react';
+import { Suspense } from 'react';
 import type { DataSource } from '@/features/workflows/props/workflow-templates-page.props';
 import { workflowCollectionHeaderTabs } from '../workflow-library-tabs';
+import { useWorkflowTemplateCatalog } from './useWorkflowTemplateCatalog';
 import { useWorkflowTemplateItems } from './useWorkflowTemplateItems';
 import { useWorkflowTemplatesPage } from './useWorkflowTemplatesPage';
 import WorkflowTemplateCategories from './WorkflowTemplateCategories';
 import { WorkflowTemplateDetailsPanel } from './WorkflowTemplateDetailsPanel';
-import {
-  buildCatalogItems,
-  buildFeaturedItems,
-  buildTypeTiles,
-  CATALOG_SOURCES,
-  cadenceLabel,
-  categoryLabel,
-  filterCatalogItems,
-  isCatalogSource,
-} from './workflow-template-catalog';
-import { CATALOG_DATA_SOURCES, DATA_SOURCES } from './workflow-template-state';
+import WorkflowTemplateLoadError from './WorkflowTemplateLoadError';
+import WorkflowTemplateNotice from './WorkflowTemplateNotice';
+import WorkflowTemplateSearch from './WorkflowTemplateSearch';
+import { cadenceLabel, categoryLabel } from './workflow-template-catalog';
+import { DATA_SOURCES } from './workflow-template-state';
 
 const MIN_CATEGORIES = 2;
 const LOADING_TILES = 12;
@@ -67,9 +58,6 @@ function WorkflowTemplatesPageContent() {
     retryBootstrap,
   } = page;
   const {
-    templates,
-    systemCatalog,
-    featured,
     sourceStatus,
     hasSettled,
     selectedCategory,
@@ -89,84 +77,25 @@ function WorkflowTemplatesPageContent() {
       installSystemEntry: page.installSystemEntry,
       setDetailsItem,
     });
-  const isAnySourceLoading = CATALOG_DATA_SOURCES.some(
-    (source) => sourceStatus[source] === 'loading',
-  );
-  const catalogItems = useMemo(
-    () =>
-      buildCatalogItems({
-        href,
-        systemCatalog,
-        templates,
-      }),
-    [href, systemCatalog, templates],
-  );
-
-  const visibleItems = useMemo(
-    () =>
-      filterCatalogItems(catalogItems, {
-        category: selectedCategory,
-        searchQuery,
-        source: selectedSource,
-      }),
-    [catalogItems, searchQuery, selectedCategory, selectedSource],
-  );
-
-  const featuredItems = useMemo(
-    () =>
-      buildFeaturedItems(featured, translate('untitledWorkflow'), {
-        category: selectedCategory,
-        searchQuery,
-        source: selectedSource,
-      }),
-    [featured, searchQuery, selectedCategory, selectedSource, translate],
-  );
-
-  const categories = useMemo(
-    () => buildTypeTiles(catalogItems, translate),
-    [catalogItems, translate],
-  );
-
-  const failedSources = CATALOG_DATA_SOURCES.filter(
-    (source) => sourceStatus[source] === 'error',
-  );
-  const isFeaturedLoading =
-    isBootstrapping || sourceStatus.featured === 'loading';
-  // A retry keeps whatever already loaded on screen; only an empty All
-  // falls back to skeletons while a request is in flight.
-  const isAllLoading =
-    isBootstrapping ||
-    !hasSettled ||
-    (catalogItems.length === 0 && isAnySourceLoading);
+  const {
+    catalogItems,
+    categories,
+    failedSources,
+    featuredItems,
+    isAllLoading,
+    isAnySourceLoading,
+    isFeaturedLoading,
+    visibleItems,
+  } = useWorkflowTemplateCatalog(state, href);
   const hasLoadFailure = failedSources.length > 0;
   const hasCategories = isAllLoading || categories.length >= MIN_CATEGORIES;
 
-  function loadErrorMessage(sources: readonly DataSource[]): string {
-    if (sources.length > 1) {
-      return translate('errors.load');
-    }
-    switch (sources[0]) {
-      case 'featured':
-        return translate('errors.loadFeatured');
-      case 'templates':
-        return translate('errors.loadTemplates');
-      default:
-        return translate('errors.loadCatalog');
-    }
-  }
-
   function renderLoadError(sources: readonly DataSource[]) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span>{loadErrorMessage(sources)}</span>
-        <Button
-          variant={ButtonVariant.SECONDARY}
-          size={ButtonSize.SM}
-          onClick={() => void loadSources(sources)}
-        >
-          {translate('retry')}
-        </Button>
-      </div>
+      <WorkflowTemplateLoadError
+        onRetry={(failed) => void loadSources(failed)}
+        sources={sources}
+      />
     );
   }
 
@@ -176,36 +105,16 @@ function WorkflowTemplatesPageContent() {
     headerTabs: workflowCollectionHeaderTabs(href),
     label: translateWorkflows('library.title'),
     leading: (
-      <SearchField
+      <WorkflowTemplateSearch
+        onClear={clearFilters}
         onSearch={(value) =>
           dispatch({ type: 'SET_SEARCH', searchQuery: value })
         }
-        placeholder={translate('searchPlaceholder')}
-        value={searchQuery}
-      >
-        <FilterMenu
-          isAttached
-          facets={[
-            {
-              defaultValue: 'all',
-              key: 'source',
-              label: translate('source'),
-              onChange: (value) => {
-                if (isCatalogSource(value)) {
-                  dispatch({ type: 'SET_SOURCE', source: value });
-                }
-              },
-              options: CATALOG_SOURCES.map((source) => ({
-                label: sourceLabel(source),
-                value: source,
-              })),
-              selection: 'single',
-              value: selectedSource,
-            },
-          ]}
-          onClear={clearFilters}
-        />
-      </SearchField>
+        onSourceChange={(source) => dispatch({ type: 'SET_SOURCE', source })}
+        searchQuery={searchQuery}
+        selectedCategory={selectedCategory}
+        selectedSource={selectedSource}
+      />
     ),
     refresh: (
       <ButtonRefresh
@@ -233,42 +142,35 @@ function WorkflowTemplatesPageContent() {
       : undefined;
   return (
     <Container {...catalogChrome}>
-      {previewOnly ? (
-        <div className="mb-4 flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <InlineMessage className="sm:min-w-56 sm:flex-1" tone="muted">
-            {translate('subscriptionRequired')}
-          </InlineMessage>
-          {selection ? (
-            <Button
-              variant={ButtonVariant.SECONDARY}
-              size={ButtonSize.SM}
-              onClick={() => setDetailsItem(selection)}
-            >
-              {translate('actions.preview', { name: selection.title })}
-            </Button>
-          ) : null}
-          <Button size={ButtonSize.SM} asChild withWrapper={false}>
-            <Link href={subscriptionHref}>
-              {translate('actions.manageSubscription')}
-            </Link>
-          </Button>
-        </div>
-      ) : !isBootstrapping && actionError && !actionError.subscriptionScope ? (
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <InlineMessage tone="error">
-            {actionError.detail ?? translate(`errors.${actionError.key}`)}
-          </InlineMessage>
-          {actionError.key === 'bootstrap' && templateId ? (
-            <Button
-              variant={ButtonVariant.SECONDARY}
-              size={ButtonSize.SM}
-              onClick={retryBootstrap}
-            >
-              {translate('actions.tryAgain')}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      <div className="mb-4 empty:hidden">
+        <WorkflowTemplateNotice
+          actionError={isBootstrapping ? null : actionError}
+          errorAction={
+            actionError?.key === 'bootstrap' && templateId ? (
+              <Button
+                variant={ButtonVariant.SECONDARY}
+                size={ButtonSize.SM}
+                onClick={retryBootstrap}
+              >
+                {translate('actions.tryAgain')}
+              </Button>
+            ) : null
+          }
+          isPreviewOnly={previewOnly}
+          previewAction={
+            selection ? (
+              <Button
+                variant={ButtonVariant.SECONDARY}
+                size={ButtonSize.SM}
+                onClick={() => setDetailsItem(selection)}
+              >
+                {translate('actions.preview', { name: selection.title })}
+              </Button>
+            ) : null
+          }
+          subscriptionHref={subscriptionHref}
+        />
+      </div>
 
       <div
         className={
@@ -344,22 +246,23 @@ function WorkflowTemplatesPageContent() {
                 <Masonry>{visibleItems.map(renderTemplateTile)}</Masonry>
               </div>
             ) : (
-              <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 text-center">
-                <p className="text-sm text-foreground/50">
-                  {translate('noMatches')}
-                </p>
-                <Button
-                  variant={ButtonVariant.SECONDARY}
-                  onClick={clearFilters}
-                >
-                  {translate('clearFilters')}
-                </Button>
-              </div>
+              <EmptyState
+                surface="card"
+                title={translate('noMatches')}
+                actions={
+                  <Button
+                    variant={ButtonVariant.SECONDARY}
+                    onClick={clearFilters}
+                  >
+                    {translate('clearFilters')}
+                  </Button>
+                }
+              />
             )}
           </CollectionSection>
 
           {isCatalogEmpty ? (
-            <EmptyState title={translate('emptyCatalog')} />
+            <EmptyState surface="card" title={translate('emptyCatalog')} />
           ) : null}
         </div>
       </div>

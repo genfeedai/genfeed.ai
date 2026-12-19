@@ -35,6 +35,7 @@ export function WorkflowEditorShell({
         {showSmallGraphViewportGuard && <SmallGraphViewportGuard />}
         <WorkflowCanvas
           hasBottomBar={showBottomBar}
+          hasCanvasTools={Boolean(canvasTools)}
           nodeTypes={nodeTypes}
           onDownloadAsZip={onDownloadAsZip}
         />

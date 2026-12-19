@@ -1,5 +1,6 @@
 'use client';
 
+import { clearSignedOutMessage } from '@genfeedai/agent/stores/signed-out-message.store';
 import { signOut } from '@genfeedai/auth-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { resetAnalytics } from '@/lib/analytics';
@@ -55,6 +56,7 @@ export function useSignOut(): { phase: SignOutPhase; retry: () => void } {
     // does next.
     resetAnalytics();
     void wipeDeviceStores();
+    clearSignedOutMessage();
     void run();
 
     return () => {

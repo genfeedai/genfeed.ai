@@ -22,6 +22,7 @@ import type {
   ActionErrorKey,
   BootstrapAttempt,
   DataSource,
+  WorkflowTemplatesPageOptions,
 } from '@/features/workflows/props/workflow-templates-page.props';
 import {
   createWorkflowApiService,
@@ -57,7 +58,9 @@ function templateActionError(
   return { key, detail: getJsonApiErrorMessage(error, '') || undefined };
 }
 
-export function useWorkflowTemplatesPage() {
+export function useWorkflowTemplatesPage({
+  navigation = 'replace',
+}: WorkflowTemplatesPageOptions = {}) {
   const { href, orgHref, orgSlug, brandSlug } = useOrgUrl();
   const { isLoaded, userId } = useAuthIdentity();
   const {
@@ -107,7 +110,8 @@ export function useWorkflowTemplatesPage() {
 
   const mountedRef = useRef(true);
   const getService = useAuthedService(createWorkflowApiService);
-  const { replace } = useRouter();
+  const { push, replace } = useRouter();
+  const openWorkflow = navigation === 'push' ? push : replace;
   const searchParams = useSearchParams();
   const templateId = searchParams.get('template');
   const source = cameraSource(searchParams.get('utm_source'));
@@ -398,7 +402,7 @@ export function useWorkflowTemplatesPage() {
     ) => {
       if (entry.installed && entry.installedWorkflowId) {
         if (isOpeningAfterInstall) {
-          replace(
+          openWorkflow(
             href(
               `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${entry.installedWorkflowId}`,
             ),
@@ -418,7 +422,9 @@ export function useWorkflowTemplatesPage() {
           installedWorkflowId: workflow.id,
         });
         if (isOpeningAfterInstall) {
-          replace(href(`${APP_ROUTES.AUTOMATION.WORKFLOWS}/${workflow.id}`));
+          openWorkflow(
+            href(`${APP_ROUTES.AUTOMATION.WORKFLOWS}/${workflow.id}`),
+          );
         }
       } catch (err) {
         logger.error('Failed to install system workflow', {
@@ -431,7 +437,7 @@ export function useWorkflowTemplatesPage() {
         });
       }
     },
-    [getService, href, replace, scopeKey],
+    [getService, href, openWorkflow, scopeKey],
   );
 
   /**
@@ -445,7 +451,7 @@ export function useWorkflowTemplatesPage() {
       try {
         const service = await getService();
         const workflow = await service.copyFeatured(workflowId);
-        replace(href(`${APP_ROUTES.AUTOMATION.WORKFLOWS}/${workflow.id}`));
+        openWorkflow(href(`${APP_ROUTES.AUTOMATION.WORKFLOWS}/${workflow.id}`));
       } catch (err) {
         logger.error('Failed to use featured workflow', {
           error: err,
@@ -457,7 +463,7 @@ export function useWorkflowTemplatesPage() {
         });
       }
     },
-    [getService, href, replace, scopeKey],
+    [getService, href, openWorkflow, scopeKey],
   );
 
   function retryBootstrap() {

@@ -10,8 +10,9 @@ import { clearPersistedQueryCache } from '@/lib/query-cache/persisted-query-cach
  * Kept on purpose, because they hold a layout or UI preference and nothing a
  * workspace returned: the theme, `genfeed:sidebar:*` (width, collapsed
  * groups), `genfeed-agent-panel-open`, `genfeed:connect-card-dismissed:*` (one
- * timestamp), `genfeed-session-id` (a random id) and the onboarding handoff
- * keys (they belong to a visitor who has no workspace yet).
+ * timestamp), `genfeed-session-id` (a random id), the onboarding handoff keys
+ * and `genfeed:signed-out-message` (they belong to a visitor who has no
+ * workspace yet; sign-out clears the message itself).
  */
 export const WIPED_LOCAL_STORAGE_PREFIXES = [
   // The boot record, any version.

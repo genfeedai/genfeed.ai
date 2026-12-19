@@ -399,7 +399,7 @@ async function mockTasksArea(page: Page) {
         (request.postDataJSON() as Record<string, string> | null) ?? {};
       const updatedTask = {
         ...(tasks.find((task) => task.id === 'task-101') ?? TASK_ONE),
-        status: payload.status ?? 'todo',
+        ...payload,
         updatedAt: '2026-04-01T10:10:00.000Z',
       };
 
@@ -518,6 +518,45 @@ test.describe('Tasks', () => {
       waitUntil: 'domcontentloaded',
     });
     await expect(authenticatedPage.getByRole('dialog')).toBeVisible();
+  });
+
+  test('fits the task modal on a phone and assigns a teammate from it', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.setViewportSize({ height: 844, width: 390 });
+    await authenticatedPage.goto(
+      `${orgPath(APP_ROUTES.WORKSPACE.TASKS)}?taskId=task-101`,
+      { waitUntil: 'domcontentloaded' },
+    );
+    const modal = authenticatedPage.getByRole('dialog');
+    const commentButton = modal.getByRole('button', {
+      exact: true,
+      name: 'Comment',
+    });
+    await expect(commentButton).toBeVisible();
+
+    // Nothing in the body runs past the right edge of the screen.
+    await expect
+      .poll(async () => {
+        const box = await commentButton.boundingBox();
+        return box ? box.x + box.width : Number.POSITIVE_INFINITY;
+      })
+      .toBeLessThanOrEqual(390);
+
+    const assignee = modal.getByRole('combobox', { name: 'Assign to' });
+    await assignee.click();
+    const [request] = await Promise.all([
+      authenticatedPage.waitForRequest(
+        (candidate) =>
+          candidate.method() === 'PATCH' &&
+          candidate.url().includes('/tasks/task-101'),
+      ),
+      authenticatedPage.getByRole('option', { name: /Marco Rossi/ }).click(),
+    ]);
+    expect(request.postDataJSON()).toMatchObject({
+      assigneeUserId: MENTIONABLE_MEMBER.userId,
+    });
+    await expect(assignee).toContainText('Marco Rossi');
   });
 
   test('creates a new task from the list view', async ({

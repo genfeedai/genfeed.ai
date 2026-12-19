@@ -40,15 +40,18 @@ vi.mock('./AgentLatestReport', () => ({
 
 const openConversation = vi.hoisted(() => vi.fn());
 
-vi.mock('../open-content-agent-conversation', () => ({
+vi.mock('../content-agent-prompts', () => ({
   buildContentAgentUpdatePrompt: (input: {
     brandId?: string;
     id: string;
     label: string;
   }) =>
     `Update the content agent "${input.label}" (id: ${input.id}). Brand id: ${input.brandId}.`,
-  useOpenContentAgentConversation: () => openConversation,
 }));
+vi.mock(
+  '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation',
+  () => ({ useOpenAgentConversation: () => openConversation }),
+);
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({ listOpportunities }),

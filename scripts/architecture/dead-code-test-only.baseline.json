@@ -14,7 +14,6 @@
     "apps/server/api/src/collections/skills/services/skill-authorized-version.ts",
     "apps/server/api/src/collections/tags/entities/tag.entity.ts",
     "apps/server/api/src/collections/videos/tenant-read-content.registry.ts",
-    "apps/server/api/src/endpoints/mcp/mcp.controller.ts",
     "apps/server/api/src/helpers/exceptions/base/base.exception.ts",
     "apps/server/api/src/helpers/utils/brand-filter/brand-filter.util.ts",
     "apps/server/api/src/helpers/utils/credits/storyboard-prepared-media.schema.ts",

@@ -2,6 +2,7 @@ import { isCreditTransactionConflict } from '@api/collections/credits/services/c
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
 import { RetryCreditBackService } from '@api/collections/credits/services/retry-credit-back.service';
+import { billedOutputBrandId } from '@api/collections/credits/services/strategy-budget-attribution.context';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { isWithinFundedFalDuration } from '@api/helpers/utils/credits/fal-output-duration.util';
 import type { GenerationCreditReservationRequest } from '@api/helpers/utils/credits/generation-credit-reservation.util';
@@ -198,7 +199,7 @@ export class GenerationQuoteGroupService {
         isDeleted: false,
         workloadType: MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
       },
-      select: { expiresAt: true, metadata: true, status: true },
+      select: { brandId: true, expiresAt: true, metadata: true, status: true },
     });
     if (!hold || hold.status !== CreditReservationStatus.RESERVED)
       throw new BusinessLogicException('Generation quote hold has ended');
@@ -239,6 +240,10 @@ export class GenerationQuoteGroupService {
       throw new BusinessLogicException(
         'Generation output already has another billing owner',
       );
+    const output = await tx.ingredient.findFirst({
+      select: { brandId: true },
+      where: { id: ingredientId, organizationId, isDeleted: false },
+    });
     await tx.creditReservation.updateMany({
       where: {
         id: reservationId,
@@ -247,6 +252,7 @@ export class GenerationQuoteGroupService {
         status: CreditReservationStatus.RESERVED,
       },
       data: {
+        brandId: billedOutputBrandId(hold, output?.brandId),
         metadata: toPrismaJson({
           ...metadata,
           boundOutputIds: [...metadata.boundOutputIds, ingredientId],

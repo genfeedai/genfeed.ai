@@ -48,6 +48,7 @@ import {
   writeConversationComposerContentReferences,
   writeDismissedSurfaceReferenceKeys,
 } from '@genfeedai/agent/stores/conversation-composer-draft.store';
+import { moveSignedOutMessageToDraft } from '@genfeedai/agent/stores/signed-out-message.store';
 import type { ContentMentionItem } from '@genfeedai/agent/types/mention.types';
 import { applyComposerDocument } from '@genfeedai/agent/utils/apply-composer-document.util';
 import { isTypingOutside } from '@genfeedai/agent/utils/is-typing-outside.util';
@@ -533,6 +534,7 @@ export function useAgentChatInput({
       return;
     }
 
+    moveSignedOutMessageToDraft(draftScopeKey);
     const draft = readConversationComposerDraft(draftScopeKey);
     const cleanedDocument = draft.document
       ? stripRedundantContextMentionNodes(draft.document)

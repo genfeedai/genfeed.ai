@@ -56,14 +56,12 @@ import type {
   AgentHubRowProps,
   AgentHubStatusBadgeProps,
 } from '@/features/automation/props/agent-hub.props';
+import { useOpenAgentConversation } from '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation';
 import AddAgentDialog from './AddAgentDialog';
 import AgentWorkflowRunDialog from './AgentWorkflowRunDialog';
 import { isPausedForLowCredits } from './agent-credit-pause';
 import { getAgentTypeIcon, getAgentTypeLabel } from './agent-type-display';
-import {
-  buildContentAgentSetupPrompt,
-  useOpenContentAgentConversation,
-} from './open-content-agent-conversation';
+import { buildContentAgentSetupPrompt } from './content-agent-prompts';
 
 /** Per-viewer list/grid preference key for this collection. */
 
@@ -395,7 +393,7 @@ export default function AgentHubPage() {
   const [isSubmittingWorkflow, setIsSubmittingWorkflow] = useState(false);
   const [isMarketplaceOpen, setIsMarketplaceOpen] = useState(false);
   const addIntent = searchParams.get('add');
-  const openContentAgentConversation = useOpenContentAgentConversation();
+  const openAgentConversation = useOpenAgentConversation();
 
   // use-effect-audit: ignore consumes the one-shot ?add= intent and removes it from the route
   useEffect(() => {
@@ -406,10 +404,10 @@ export default function AgentHubPage() {
     if (addIntent === MARKETPLACE_ADD_INTENT) {
       setIsMarketplaceOpen(true);
     } else {
-      openContentAgentConversation(buildContentAgentSetupPrompt(brandId));
+      openAgentConversation(buildContentAgentSetupPrompt(brandId));
     }
     router.replace(pathname, { scroll: false });
-  }, [addIntent, brandId, openContentAgentConversation, pathname, router]);
+  }, [addIntent, brandId, openAgentConversation, pathname, router]);
 
   useVisiblePolling(refresh, { intervalMs: AGENT_HUB_POLL_INTERVAL_MS });
 
@@ -513,8 +511,8 @@ export default function AgentHubPage() {
     if (!brandId) {
       return;
     }
-    openContentAgentConversation(buildContentAgentSetupPrompt(brandId));
-  }, [brandId, openContentAgentConversation]);
+    openAgentConversation(buildContentAgentSetupPrompt(brandId));
+  }, [brandId, openAgentConversation]);
 
   const hasStrategies = pagedStrategies.length > 0 || allStrategies.length > 0;
   // A failed poll keeps showing the agents already loaded; only a failure

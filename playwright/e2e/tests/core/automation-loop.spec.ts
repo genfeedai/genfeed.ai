@@ -74,9 +74,18 @@ test.describe('Core Automation Loop', () => {
       'href',
       `${WORKFLOWS_ROUTE}/${workflow.id}`,
     );
+    await automationPage
+      .getByRole('button', { name: 'New Workflow' })
+      .first()
+      .click();
+    const addWorkflow = automationPage.getByRole('dialog', {
+      name: 'New workflow',
+    });
     await expect(
-      automationPage.getByRole('link', { name: 'New Workflow' }).first(),
+      addWorkflow.getByRole('link', { name: 'Start from scratch' }),
     ).toHaveAttribute('href', /\/automation\/workflows\/new$/);
+    await automationPage.keyboard.press('Escape');
+    await expect(addWorkflow).toBeHidden();
     await expect(
       automationPage.getByRole('link', { name: 'Templates' }).first(),
     ).toBeVisible();
@@ -105,9 +114,11 @@ test.describe('Core Automation Loop', () => {
     ).toBeVisible();
     // A template that is also in the system catalog is one installable row
     // (#7065), so "Use template" is a button that installs and opens it.
-    await automationPage
+    // Like every media tile, it shows its actions while hovered.
+    const tile = automationPage.getByTestId('workflow-template-card').first();
+    await tile.hover();
+    await tile
       .getByRole('button', { name: 'Use template', exact: true })
-      .first()
       .click();
 
     await expect(automationPage).toHaveURL(

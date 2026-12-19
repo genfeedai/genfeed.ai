@@ -6,6 +6,7 @@ import {
 } from '@api/collections/workflows/templates/workflow-template-example-outputs';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { MediaType } from '@genfeedai/contracts';
+import { WORKFLOW_PICTURE_SIZES } from '@genfeedai/contracts/constants';
 import {
   parseWorkflowTemplateExampleOutput,
   type WorkflowTemplateExampleOutput,
@@ -37,6 +38,12 @@ describe('workflow template example outputs', () => {
       (templateId) => !SYSTEM_TEMPLATES.has(templateId),
     );
     expect(unknownIds).toEqual([]);
+  });
+
+  it('gives every system template its own picture, and no picture a missing template', () => {
+    expect(Object.keys(WORKFLOW_PICTURE_SIZES).sort()).toEqual(
+      [...SYSTEM_TEMPLATES.keys()].sort(),
+    );
   });
 
   it('points every example output at a well-formed public asset', () => {
