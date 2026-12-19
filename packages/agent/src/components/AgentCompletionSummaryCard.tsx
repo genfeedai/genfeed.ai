@@ -5,6 +5,7 @@ import {
   AGENT_CONVERSATION_SURFACE_CLASS,
 } from '@genfeedai/agent/constants/conversation-layout.constant';
 import { useOpenAgentResult } from '@genfeedai/agent/hooks/use-open-agent-result';
+import { useWorkflowCanvasHref } from '@genfeedai/agent/hooks/use-workflow-canvas-href';
 import type {
   AgentUiActionCta,
   AgentUiActionHandler,
@@ -35,6 +36,7 @@ import {
   ThumbsUp,
   Video,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo, useState } from 'react';
 
@@ -92,6 +94,7 @@ function CompletionActionButton({
   onUiAction?: AgentUiActionHandler;
   size?: 'default' | 'compact';
 }): ReactElement {
+  const toCanvasHref = useWorkflowCanvasHref();
   // Always go through Button so global `a { color }` rules cannot paint
   // black text on dark card chrome (raw anchors were unreadable).
   const buttonSize = size === 'compact' ? ButtonSize.SM : ButtonSize.DEFAULT;
@@ -102,7 +105,7 @@ function CompletionActionButton({
   );
 
   if (cta.href) {
-    const href = normalizeAgentAppHref(cta.href) ?? cta.href;
+    const href = toCanvasHref(normalizeAgentAppHref(cta.href) ?? cta.href);
     return (
       <Button
         asChild
@@ -111,7 +114,7 @@ function CompletionActionButton({
         withWrapper={false}
         className={className}
       >
-        <a href={href}>{cta.label}</a>
+        <Link href={href}>{cta.label}</Link>
       </Button>
     );
   }

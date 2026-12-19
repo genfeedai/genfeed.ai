@@ -743,7 +743,10 @@ describe('AgentChatMessage', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Use in Workflow' }),
-    ).toHaveAttribute('href', '/automation/workflows/workflow-1');
+    ).toHaveAttribute(
+      'href',
+      '/test-org/~/agent?view=full&workflow-canvas=workflow-1',
+    );
     expect(screen.queryByTestId('masonry-image')).not.toBeInTheDocument();
   });
 

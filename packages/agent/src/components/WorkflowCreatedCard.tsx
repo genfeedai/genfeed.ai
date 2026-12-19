@@ -1,4 +1,5 @@
 import { useAgentUiActionRequest } from '@genfeedai/agent/hooks/use-agent-ui-action-request';
+import { useWorkflowCanvasHref } from '@genfeedai/agent/hooks/use-workflow-canvas-href';
 import type {
   AgentUiActionHandler,
   AgentUiActionOf,
@@ -27,6 +28,7 @@ export function WorkflowCreatedCard({
   onUiAction,
 }: WorkflowCreatedCardProps): ReactElement {
   const request = useAgentUiActionRequest(onUiAction);
+  const toCanvasHref = useWorkflowCanvasHref();
   const isAnyInFlight = (action.ctas ?? []).some((cta) => {
     if (!cta.action) return false;
     const phase = request.getPhase(cta.action, cta.payload);
@@ -93,7 +95,7 @@ export function WorkflowCreatedCard({
                 return (
                   <Link
                     key={`${action.id}-workflow-created-cta-${cta.label}`}
-                    href={cta.href}
+                    href={toCanvasHref(cta.href)}
                     className="inline-flex items-center gap-1.5 border border-border px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent"
                   >
                     <span>{cta.label}</span>

@@ -85,7 +85,7 @@ describe('AdsAgentCards', () => {
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open workflow' })).toHaveAttribute(
       'href',
-      '/automation/workflows/wf-ads-1',
+      '/?workflow-canvas=wf-ads-1',
     );
   });
 });

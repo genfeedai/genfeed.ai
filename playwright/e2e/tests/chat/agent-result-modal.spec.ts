@@ -7,9 +7,12 @@ import type { Page } from '@playwright/test';
 import {
   generateMockPost,
   mockActiveSubscription,
+  mockNodeTypes,
   mockPostDetail,
+  mockWorkflowCrud,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { testNodeTypes, testWorkflows } from '../../fixtures/test-data.fixture';
 import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 import { buildAnalyticsPeriodOverview } from '../../utils/api-interceptor';
 
@@ -54,6 +57,21 @@ const TRENDS_CARD = {
   status: 'completed',
   title: 'TikTok trends loaded',
   type: 'completion_summary_card',
+};
+const WORKFLOW = testWorkflows[0];
+const WORKFLOW_CARD = {
+  ctas: [
+    {
+      href: brandPath(`${APP_ROUTES.AUTOMATION.WORKFLOWS}/${WORKFLOW.id}`),
+      label: 'Open workflow',
+    },
+    { href: brandPath(APP_ROUTES.AUTOMATION.RUNS), label: 'Open executions' },
+  ],
+  id: 'workflow-created-1',
+  title: 'Automation created',
+  type: 'workflow_created_card',
+  workflowId: WORKFLOW.id,
+  workflowName: WORKFLOW.name,
 };
 const TREND = {
   createdAt: CREATED_AT,
@@ -138,7 +156,11 @@ async function mockOrganizationAnalytics(page: Page): Promise<void> {
 }
 
 /** A thread whose reply holds one result card. */
-async function mockConversation(page: Page, card: object): Promise<void> {
+async function mockConversation(
+  page: Page,
+  card: object,
+  content = 'Your result is ready.',
+): Promise<void> {
   await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
   await mockAgentSocketHandshake(page);
   await page.route(VIDEO_URL, (route) =>
@@ -178,7 +200,7 @@ async function mockConversation(page: Page, card: object): Promise<void> {
         data: [
           {
             attributes: {
-              content: 'Your result is ready.',
+              content,
               createdAt: CREATED_AT,
               metadata: {
                 uiActions: [card],
@@ -448,6 +470,50 @@ test.describe('Agent result details', () => {
       await done.click();
       await expect(dialog).toBeHidden();
       await expect(page.getByText('Your result is ready.')).toBeVisible();
+    });
+
+    test(`opens a workflow over the conversation at ${viewport.width}`, async ({
+      authenticatedPage: page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      // Long enough to scroll, so a jump on opening or closing would show.
+      await mockConversation(
+        page,
+        WORKFLOW_CARD,
+        [
+          ...Array.from({ length: 40 }, (_, i) => `Step ${i + 1} is done.`),
+          'Your result is ready.',
+        ].join('\n\n'),
+      );
+      await mockWorkflowCrud(page, testWorkflows);
+      await mockNodeTypes(page, testNodeTypes);
+      const conversationPath = brandPath(
+        `${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`,
+      );
+      await page.goto(conversationPath, {
+        timeout: ROUTE_TIMEOUT_MS,
+        waitUntil: 'domcontentloaded',
+      });
+      const openWorkflow = page.getByRole('link', { name: 'Open workflow' });
+      await openWorkflow.click();
+
+      const canvas = page.getByTestId('workflow-canvas-modal');
+      // The editor asks for a wider screen on a phone, as its own page does.
+      await expect(
+        viewport.width < 1024
+          ? canvas.getByText('Desktop Required')
+          : canvas.getByRole('heading', { name: WORKFLOW.name }),
+      ).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe(conversationPath);
+      await testInfo.attach('workflow-canvas', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await canvas.getByRole('button', { name: 'Close' }).click();
+      await expect(canvas).toBeHidden();
+      await expect(openWorkflow).toBeInViewport();
+      await expect(page.getByText('Step 1 is done.')).not.toBeInViewport();
     });
   }
 });
