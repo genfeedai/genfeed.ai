@@ -21,7 +21,7 @@ export interface CreativeToolProject {
 }
 
 export function isCreativeTool(value: string): value is CreativeTool {
-  return Object.hasOwn(CREATIVE_TOOL_ROUTES, value);
+  return Object.keys(CREATIVE_TOOL_ROUTES).includes(value);
 }
 
 /** Whether a URL path is a conversation's page, with or without its scope. */
