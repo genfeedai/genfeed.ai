@@ -143,7 +143,7 @@ describe('BrandPolicyJudgeService', () => {
     const reasoningTokens = 2500;
     const answerTokens = 600;
     llm.completeStructured.mockImplementation(
-      async ({ max_tokens }: { max_tokens: number }) => {
+      async ({ max_tokens = 0 }: { max_tokens?: number }) => {
         if (max_tokens < reasoningTokens + answerTokens) {
           throw new Error('Empty structured response');
         }

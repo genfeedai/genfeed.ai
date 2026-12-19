@@ -28,13 +28,13 @@ import {
   type ClipperHighlightBrandContext,
   ClipperHighlightDetector,
 } from '@api/collections/clipper-projects/services/clipper-highlight-detector.service';
+import { toClipFailureMessage } from '@api/collections/clipper-projects/services/clipper-source-contract.util';
 import { buildSpokenScript } from '@api/collections/clipper-projects/services/clipper-spoken-script.util';
 import { settleClipperWorkflowFailure } from '@api/collections/clipper-projects/services/clipper-workflow-terminal-failure.util';
 import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
-import { toWorkflowFailureReason } from '@api/collections/workflows/utils/workflow-failure-reason.util';
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import {
@@ -540,7 +540,7 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
       // materialized by earlier nodes instead of restoring that old snapshot.
       data.source = project?.source ?? data.source;
     }
-    const failureMessage = toWorkflowFailureReason(errorMessage);
+    const failureMessage = toClipFailureMessage(errorMessage);
     await this.updateProject(
       data.projectId,
       { error: failureMessage, status: 'failed' },
