@@ -126,6 +126,16 @@ const desktopBridge: IGenfeedDesktopBridge = {
         ipcRenderer.off(DESKTOP_IPC_CHANNELS.authChanged, listener);
       };
     },
+    onDidChangeSignInProgress: (callback) => {
+      const listener = (_event: unknown, progress: unknown) => {
+        callback(progress as Parameters<typeof callback>[0]);
+      };
+      ipcRenderer.on(DESKTOP_IPC_CHANNELS.authProgress, listener);
+
+      return () => {
+        ipcRenderer.off(DESKTOP_IPC_CHANNELS.authProgress, listener);
+      };
+    },
   },
   cloud: {
     generateContent: async (params) =>

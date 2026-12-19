@@ -83,16 +83,19 @@
     "checkEmail": "Check your email",
     "clickEmailLink": "Click the link in your email to sign in.",
     "connectTitle": "Connect to Genfeed",
+    "continueWithCode": "Continue with code",
     "desktopDescription": "Sign in securely in your system browser.",
     "email": "Email",
     "emailPassword": "Email / Password",
     "emailPlaceholder": "you@example.com",
+    "finishInBrowser": "Finish signing in there. This window continues on its own.",
     "forgotPassword": "Forgot password?",
     "google": "Google",
     "magicLink": "Magic Link",
     "magicLinkDescription": "Enter your email and we'll send you a secure sign-in link.",
     "magicLinkTitle": "Sign in with a magic link",
     "noAccount": "Don't have an account?",
+    "openBrowserAgain": "Open the browser again",
     "password": "Password",
     "passwordDescription": "Use your Genfeed email and password.",
     "passwordPlaceholder": "Enter your password",
@@ -102,10 +105,14 @@
     "signIn": "Sign in",
     "signInCode": "Sign-in code",
     "signInCodePlaceholder": "Paste the code from the browser",
+    "signingIn": "Signing you in",
+    "signingInDescription": "Genfeed opens in a moment.",
+    "signInStalled": "Sign-in is taking too long. Check your connection, then sign in again.",
     "signInWithGenfeed": "Sign in with Genfeed",
     "signOutFailed": "We could not end your session. It may still be active on this device.",
     "signOutRetry": "Try again",
     "signUp": "Sign up",
+    "useCodeInstead": "Use a sign-in code instead",
     "waitingForBrowser": "Waiting for the browser…"
   },
   "signUpForm": {
@@ -343,7 +350,7 @@
     }
   },
   "desktopAuth": {
-    "pasteCodeHint": "Source checkouts cannot open automatically. Copy the code from that tab and paste it here."
+    "pasteCodeHint": "If Genfeed did not open, copy the code from the browser tab and paste it here."
   },
   "oauth": {
     "platformCallback": {

@@ -79,6 +79,7 @@ export const DESKTOP_IPC_CHANNELS = {
   authGetSession: 'desktop:auth:getSession',
   authLogin: 'desktop:auth:login',
   authLogout: 'desktop:auth:logout',
+  authProgress: 'desktop:auth:progress',
   bootstrapChanged: 'desktop:bootstrap:changed',
   cloudGenerateContent: 'desktop:cloud:generateContent',
   cloudGenerateHooks: 'desktop:cloud:generateHooks',
@@ -170,6 +171,11 @@ export interface IDesktopTrayStatus {
 export interface IDesktopNotificationOptions {
   href?: string | null;
 }
+
+/** Where a sign-in stands once the browser has handed back to the shell. */
+export type IDesktopSignInProgress =
+  | { status: 'signing-in' }
+  | { status: 'failed'; message: string };
 
 export interface IDesktopLoginItemSettings {
   openAtLogin: boolean;
@@ -1104,6 +1110,10 @@ export interface IGenfeedDesktopBridge {
     logout: () => Promise<void>;
     onDidChangeSession: (
       callback: (session: IDesktopSession | null) => void,
+    ) => () => void;
+    /** Absent in shells released before the sign-in progress channel. */
+    onDidChangeSignInProgress?: (
+      callback: (progress: IDesktopSignInProgress) => void,
     ) => () => void;
   };
   cloud: {
