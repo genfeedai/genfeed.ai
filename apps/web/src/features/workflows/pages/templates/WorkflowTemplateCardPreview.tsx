@@ -93,9 +93,9 @@ function WorkflowTemplateExampleVideo({
 }
 
 /**
- * Template card preview: the template's example output when it has one,
- * otherwise its workflow graph. Media that fails to load falls back to the
- * graph as well.
+ * Template card preview: the template's verified example output when it has
+ * one, then its own picture, then its workflow graph. Media that fails to load
+ * falls back to the graph as well.
  */
 export default function WorkflowTemplateCardPreview({
   edges,
@@ -113,7 +113,6 @@ export default function WorkflowTemplateCardPreview({
   const illustration = verifiedOutput
     ? undefined
     : templateIllustration(previewId);
-  const tile = illustration?.tile;
   const exampleOutput = verifiedOutput ?? illustration;
   if (!exampleOutput || exampleOutput.url === failedUrl) {
     return <WorkflowCardPreview name={name} nodes={nodes} edges={edges} />;
@@ -135,8 +134,8 @@ export default function WorkflowTemplateCardPreview({
       setNaturalAspect(`${width} / ${height}`);
     }
   };
-  // An atlas tile is always a square crop; its image size says nothing.
-  const outputAspect = tile ? '1 / 1' : (naturalAspect ?? UNKNOWN_ASPECT);
+  const outputAspect =
+    illustration?.aspectRatio ?? naturalAspect ?? UNKNOWN_ASPECT;
 
   return (
     <div
@@ -168,33 +167,6 @@ export default function WorkflowTemplateCardPreview({
           onError={markFailed}
           shouldLoadMetadata={isNaturalAspect}
         />
-      ) : tile ? (
-        <div
-          data-rows={tile.rows}
-          className={cn(
-            'absolute aspect-square w-full overflow-hidden motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105',
-            isNaturalAspect
-              ? 'top-0'
-              : 'top-1/2 -translate-y-[36%] data-[rows=8]:-translate-y-1/2',
-          )}
-        >
-          <Image
-            unoptimized
-            src={tile.atlasUrl}
-            alt={label}
-            loading="lazy"
-            width={tile.columns * 256}
-            height={tile.rows * 256}
-            className="absolute max-w-none"
-            style={{
-              height: `${tile.rows * 100}%`,
-              left: `${-tile.column * 100}%`,
-              top: `${-tile.row * 100}%`,
-              width: `${tile.columns * 100}%`,
-            }}
-            onError={markFailed}
-          />
-        </div>
       ) : (
         <Image
           unoptimized={
