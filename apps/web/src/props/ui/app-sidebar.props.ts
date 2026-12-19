@@ -22,6 +22,12 @@ export interface AppSidebarPage {
   onOpen?: () => void;
 }
 
+/** Holds a page's place until it is known whether the person has the page. */
+export interface AppSidebarPendingPage {
+  id: string;
+  isPending: true;
+}
+
 interface AppSidebarAssistant {
   href: string;
   isActive: boolean;
@@ -40,7 +46,7 @@ export interface AppSidebarFrameProps {
   /** The "More" entry, under the pages. */
   more?: ReactNode;
   newThread?: Pick<AppSidebarPage, 'href' | 'isActive' | 'label' | 'onOpen'>;
-  pages: readonly AppSidebarPage[];
+  pages: readonly (AppSidebarPage | AppSidebarPendingPage)[];
   /** Shown first, for the phone drawer's search row. */
   search?: ReactNode;
 }

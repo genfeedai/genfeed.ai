@@ -2,9 +2,27 @@
 
 import { ThreadListRow } from '@ui/lists/thread-list/ThreadList';
 import { SidebarHighlightGroup } from '@ui/primitives/sidebar-active-highlight';
+import { Skeleton } from '@ui/primitives/skeleton';
 import { Lock, Sparkles, SquarePen } from 'lucide-react';
 import MenuItem from '@/components/menus/item/MenuItem';
-import type { AppSidebarFrameProps } from '@/props/ui/app-sidebar.props';
+import type {
+  AppSidebarFrameProps,
+  AppSidebarPendingPage,
+} from '@/props/ui/app-sidebar.props';
+
+/** The height and insets of a `MenuItem` row, with nothing to open. */
+function PendingPageRow({ id }: Pick<AppSidebarPendingPage, 'id'>) {
+  return (
+    <li
+      aria-hidden="true"
+      className="flex h-8 shrink-0 list-none items-center gap-3 px-2.5"
+      data-testid={`app-sidebar-page-pending-${id}`}
+    >
+      <Skeleton className="size-5 shrink-0" />
+      <Skeleton className="h-4 w-20" />
+    </li>
+  );
+}
 
 /**
  * The app's one navigation column: the assistant, New thread, the pages the
@@ -64,28 +82,32 @@ export default function AppSidebarFrame({
                 variant="icon"
               />
             ) : null}
-            {pages.map((page) => (
-              <MenuItem
-                badgeCount={page.badge?.count}
-                badgeKind={page.badge?.kind}
-                badgeLabel={page.badge?.label}
-                href={page.href}
-                icon={
-                  page.lockedLabel ? (
-                    <Lock aria-hidden="true" className="size-4" />
-                  ) : undefined
-                }
-                isActive={page.isActive}
-                isCollapsed={false}
-                key={page.id}
-                label={page.label}
-                lockedLabel={page.lockedLabel}
-                onClick={page.onOpen}
-                outline={page.icon}
-                testId={`app-sidebar-page-${page.id}`}
-                variant="icon"
-              />
-            ))}
+            {pages.map((page) =>
+              'isPending' in page ? (
+                <PendingPageRow id={page.id} key={page.id} />
+              ) : (
+                <MenuItem
+                  badgeCount={page.badge?.count}
+                  badgeKind={page.badge?.kind}
+                  badgeLabel={page.badge?.label}
+                  href={page.href}
+                  icon={
+                    page.lockedLabel ? (
+                      <Lock aria-hidden="true" className="size-4" />
+                    ) : undefined
+                  }
+                  isActive={page.isActive}
+                  isCollapsed={false}
+                  key={page.id}
+                  label={page.label}
+                  lockedLabel={page.lockedLabel}
+                  onClick={page.onOpen}
+                  outline={page.icon}
+                  testId={`app-sidebar-page-${page.id}`}
+                  variant="icon"
+                />
+              ),
+            )}
           </ul>
         </SidebarHighlightGroup>
         {more}
