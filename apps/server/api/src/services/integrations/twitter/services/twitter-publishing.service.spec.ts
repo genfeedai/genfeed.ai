@@ -40,7 +40,7 @@ import {
 } from '@api/services/integrations/twitter/services/twitter-publishing.service';
 import { TwitterResponseMapper } from '@api/services/integrations/twitter/services/twitter-response.mapper';
 import { XArticleValidationError } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
 describe('TwitterPublishingService (X Articles)', () => {
@@ -244,10 +244,10 @@ describe('TwitterPublishingService (X Articles)', () => {
       } as unknown as CredentialsService;
       const adapter = new TwitterSocialAdapter(
         new TwitterService(
-          {
+          asConfigService({
             get: vi.fn(),
             ingredientsEndpoint: 'https://api.test/ingredients',
-          } as unknown as ConfigService,
+          }),
           logger,
           {} as ActivityRecorderService,
           credentials,
