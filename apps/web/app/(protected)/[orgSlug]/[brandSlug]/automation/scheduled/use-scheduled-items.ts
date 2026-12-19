@@ -195,6 +195,7 @@ export function useScheduledItems({
     conversations,
     // A failed refresh keeps the rows already loaded; only an empty list shows the failure.
     error: hasItems ? null : error,
+    hasPartialError: hasItems && Boolean(error),
     isLoading:
       workflowsQuery.isLoading ||
       agentsQuery.isLoading ||
