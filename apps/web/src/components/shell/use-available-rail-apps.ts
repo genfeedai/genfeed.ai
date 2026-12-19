@@ -33,7 +33,7 @@ const APP_PATH_ROOTS: readonly AppRailPathRoots[] = ROUTE_MANIFEST_APPS.map(
 );
 
 function useOrganizationModuleView() {
-  const { settings, settingsLoading } = useBrand();
+  const { isBrandScopeResolved, settings, settingsLoading } = useBrand();
   const { flags: platformFlags } = useFeatureFlagContext();
   const modulePreferences = resolveOrganizationModulePreferences(
     settingsLoading ? null : settings,
@@ -59,6 +59,9 @@ function useOrganizationModuleView() {
   );
 
   return {
+    // Settings are read per organization, so they cannot be known, and are not
+    // loading yet either, until the brand list says which organization it is.
+    areSettingsPending: settingsLoading || !isBrandScopeResolved,
     moduleAccess,
     modulePreferences,
     platformFlags,
@@ -143,10 +146,19 @@ export function useIsHrefAvailable(): (href: string) => boolean {
  * `isReady` is false while organization settings or installs are still
  * loading; `moduleAccess` is null in that window, which keeps launcher apps
  * hidden instead of guessing.
+ *
+ * `possibleApps` is `apps` plus every app that may still join once those reads
+ * end, so a list can hold its place. Never link to one that is not in `apps`.
+ * A failed read ends the wait, and the two lists are the same from then on.
  */
 export function useAvailableRailApps() {
-  const { moduleAccess, modulePreferences, platformFlags, settingsLoading } =
-    useOrganizationModuleView();
+  const {
+    areSettingsPending,
+    moduleAccess,
+    modulePreferences,
+    platformFlags,
+    settingsLoading,
+  } = useOrganizationModuleView();
   const installedApps = useInstalledApps();
   const installedAppIds =
     installedApps.status === 'ready'
@@ -162,12 +174,36 @@ export function useAvailableRailApps() {
       }),
     [installedAppIds, moduleAccess, modulePreferences, platformFlags],
   );
+  const areInstallsPending = installedApps.status === 'loading';
+  const possibleApps = useMemo(
+    () =>
+      areSettingsPending || areInstallsPending
+        ? resolveAvailableRailApps({
+            flags: platformFlags,
+            installedAppIds: areInstallsPending ? undefined : installedAppIds,
+            moduleAccess: areSettingsPending ? undefined : moduleAccess,
+            modulePreferences: areSettingsPending
+              ? undefined
+              : modulePreferences,
+          })
+        : apps,
+    [
+      apps,
+      areInstallsPending,
+      areSettingsPending,
+      installedAppIds,
+      moduleAccess,
+      modulePreferences,
+      platformFlags,
+    ],
+  );
 
   return {
     apps,
     installedAppIds,
-    isReady: !settingsLoading && installedApps.status !== 'loading',
+    isReady: !settingsLoading && !areInstallsPending,
     moduleAccess,
     modulePreferences,
+    possibleApps,
   };
 }

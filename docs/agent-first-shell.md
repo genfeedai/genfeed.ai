@@ -20,6 +20,10 @@ and in the phone drawer. There is no app rail and no app switcher.
   page stays in the sidebar. Library, Calendar and Analytics are kept by
   default; Messages is not. A hidden page shows while it is open, and its URL
   always works.
+- Until the organization's settings are read, a kept page that depends on them
+  holds its place with a placeholder that opens nothing, so the rows under it
+  do not move. A page the organization does not have, or a failed read, closes
+  the gap.
 - The threads fill the rest. A page with its own menu takes their place, with
   Back to threads above it.
 - Opening a thread scrolls its row into view once, unless it is already visible

@@ -125,7 +125,7 @@ function AppProtectedSidebarContent({
       selectedBrand,
     });
 
-  const { apps } = useAvailableRailApps();
+  const { apps, possibleApps } = useAvailableRailApps();
   // Its pages answer 404 while the module is off, except to a super admin.
   const isAgentAvailable =
     isSuperAdmin || apps.some((app) => app.id === AGENT_APP_ID);
@@ -270,6 +270,21 @@ function AppProtectedSidebarContent({
       ...toPage(app, app.id === activeAppId),
       isKept: keptPages[app.id] ?? false,
     }));
+
+  // A page that may still turn out to be there holds its place, so the rows
+  // under it do not move once it is known.
+  const possibleActiveAppId = getActiveAppId(possibleApps, pathname);
+  const sidebarPages = possibleApps
+    .filter((app) => app.id !== AGENT_APP_ID)
+    .toSorted((a, b) => getPageRank(a.id) - getPageRank(b.id))
+    .filter((app) => keptPages[app.id] || app.id === possibleActiveAppId)
+    .map(
+      (app) =>
+        morePages.find((page) => page.id === app.id) ?? {
+          id: app.id,
+          isPending: true as const,
+        },
+    );
 
   const openLastConversation = () => {
     router.push(lastConversationHref ?? assistantHref);
@@ -421,7 +436,7 @@ function AppProtectedSidebarContent({
               }
             : undefined
         }
-        pages={morePages.filter((page) => page.isKept || page.isActive)}
+        pages={sidebarPages}
         search={search}
       >
         {isModuleMenuShown ? (

@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   loadMore: vi.fn(),
   messagesUnread: 0,
   openExternalPath: vi.fn(),
+  pendingAppIds: [] as string[],
   pathname: '/acme/brand/agent/thread-1',
   platformRole: 'user',
   prefetch: vi.fn(),
@@ -75,11 +76,16 @@ vi.mock('@/components/shell/use-available-rail-apps', async () => {
   return {
     useAvailableRailApps: () => ({
       apps: APP_RAIL_REGISTRY.filter(
-        (app) => !state.unavailableAppIds.includes(app.id),
+        (app) =>
+          !state.unavailableAppIds.includes(app.id) &&
+          !state.pendingAppIds.includes(app.id),
       ),
       installedAppIds: ['library'],
       moduleAccess: {},
       modulePreferences: {},
+      possibleApps: APP_RAIL_REGISTRY.filter(
+        (app) => !state.unavailableAppIds.includes(app.id),
+      ),
     }),
   };
 });
@@ -182,6 +188,7 @@ describe('AppProtectedSidebar', () => {
       groups: { needsYou: [] },
       isDesktop: false,
       messagesUnread: 0,
+      pendingAppIds: [],
       pathname: '/acme/brand/agent/thread-1',
       platformRole: 'user',
       lastConversationHref: null,
@@ -227,6 +234,48 @@ describe('AppProtectedSidebar', () => {
     );
     expect(screen.getByTestId('threads')).toBeInTheDocument();
     expect(screen.getByTestId('account')).toBeInTheDocument();
+  });
+
+  describe('while the pages the organization has are not known', () => {
+    /** Every row in order: its name, or the place it holds. */
+    const rows = () =>
+      within(screen.getByTestId('app-sidebar-pages'))
+        .getAllByRole('listitem', { hidden: true })
+        .map((row) => row.textContent || row.dataset.testid);
+
+    it('holds the places of the kept pages, and only those', () => {
+      state.pendingAppIds = ['publishing', 'analytics', 'messages'];
+      renderSidebar();
+
+      expect(rows()).toEqual([
+        'New thread',
+        'Library',
+        'app-sidebar-page-pending-publishing',
+        'app-sidebar-page-pending-analytics',
+      ]);
+    });
+
+    it('offers nothing to open in a held place, under More or in Search', () => {
+      state.pendingAppIds = ['publishing', 'analytics'];
+      renderSidebar();
+
+      const held = screen.getByTestId('app-sidebar-page-pending-publishing');
+      expect(held).toHaveAttribute('aria-hidden', 'true');
+      expect(held.querySelector('a, button, input, [tabindex]')).toBeNull();
+      expect(pageNames()).toEqual(['New thread', 'Library']);
+      expect(openMore().queryByRole('link', { name: 'Calendar' })).toBeNull();
+      expect(
+        CommandPaletteService.getAllCommands().map(({ label }) => label),
+      ).not.toContain('Go to Calendar');
+    });
+
+    it('holds the place of a hidden page while it is open', () => {
+      state.pendingAppIds = ['messages'];
+      state.pathname = MESSAGES_PATH;
+      renderSidebar({ moduleMenu: conversations });
+
+      expect(rows()).toContain('app-sidebar-page-pending-messages');
+    });
   });
 
   it('reaches the brand threads past the loaded page', () => {

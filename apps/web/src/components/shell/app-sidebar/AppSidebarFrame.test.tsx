@@ -35,6 +35,21 @@ describe('AppSidebarFrame', () => {
     expect(screen.queryByTestId('app-sidebar-assistant')).toBeNull();
   });
 
+  it('holds a place that nobody can open or hear read out', () => {
+    render(
+      <AppSidebarFrame
+        label="Main navigation"
+        pages={[{ id: 'publishing', isPending: true }]}
+      />,
+    );
+
+    expect(
+      screen.getByTestId('app-sidebar-page-pending-publishing'),
+    ).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('shows the assistant with its own icon only, not an empty thread status', () => {
     render(
       <AppSidebarFrame
