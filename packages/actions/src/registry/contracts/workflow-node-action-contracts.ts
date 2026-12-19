@@ -18,6 +18,7 @@ import {
   nullableSchema,
   STRING_SCHEMA,
 } from './schema-builders';
+import { ITERATIVE_SEO_REFINE_OUTPUT_SCHEMA } from './seo-refine-action-contract';
 import { STORY_ACTION_CONTRACTS } from './story-action-contracts';
 
 type InputField =
@@ -789,24 +790,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         'targetScore',
         'title',
       ]),
-      outputSchema: objectOutput({
-        breakdown: nullableSchema(JSON_DOCUMENT_SCHEMA),
-        converged: BOOLEAN_SCHEMA,
-        history: arraySchema(
-          objectOutput({
-            iteration: INTEGER_SCHEMA,
-            rewritten: BOOLEAN_SCHEMA,
-            score: NUMBER_SCHEMA,
-          }),
-        ),
-        iterations: INTEGER_SCHEMA,
-        rating: nullableSchema(STRING_SCHEMA),
-        score: NUMBER_SCHEMA,
-        suggestions: arraySchema(STRING_SCHEMA),
-        targetKeyword: nullableSchema(STRING_SCHEMA),
-        text: STRING_SCHEMA,
-        title: nullableSchema(STRING_SCHEMA),
-      }),
+      outputSchema: ITERATIVE_SEO_REFINE_OUTPUT_SCHEMA,
     },
     lensEffects: {
       inputSchema: inputSchema(['video']),
