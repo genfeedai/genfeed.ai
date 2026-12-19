@@ -203,6 +203,22 @@ describe('RunsCalendar', () => {
     );
   });
 
+  it('says when a run waits for approval', () => {
+    mocks.runs.executions = [
+      run({
+        metadata: { pendingApproval: { nodeId: 'finalCheck' } },
+        status: WorkflowExecutionStatus.RUNNING,
+      }),
+    ];
+    renderCalendar();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Podcast clips · Waiting for approval',
+      }),
+    ).toBeVisible();
+  });
+
   it('opens the run page from a past run', () => {
     mocks.runs.executions = [run()];
     renderCalendar();

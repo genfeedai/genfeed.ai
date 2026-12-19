@@ -16,6 +16,7 @@ import type {
   RunCalendarView,
 } from '@/features/automation/props/run-calendar.props';
 import type { ScheduledItem } from '@/features/automation/props/scheduled.props';
+import { getPendingApproval } from '@/features/workflows/utils/workflow-run';
 
 const MINUTE_MS = 60_000;
 const DAY_MINUTES = 24 * 60;
@@ -31,6 +32,7 @@ const MAX_OCCURRENCES_PER_DAY: Record<RunCalendarView, number> = {
 const MAX_MONTH_DAY_ITEMS = 4;
 
 const STATE_ORDER: readonly RunCalendarState[] = [
+  'waiting',
   'failed',
   'running',
   'completed',
@@ -91,7 +93,9 @@ function toRunItem(execution: IWorkflowExecution): RunCalendarItem {
   return {
     id: `run:${execution.id}`,
     scheduledDate: execution.createdAt,
-    status: EXECUTION_STATES[execution.status],
+    status: getPendingApproval(execution)
+      ? 'waiting'
+      : EXECUTION_STATES[execution.status],
     target: { kind: 'run', runId: execution.id },
     title: getWorkflowExecutionLabel(execution),
   };

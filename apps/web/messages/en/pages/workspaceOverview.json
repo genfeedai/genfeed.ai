@@ -53,13 +53,6 @@
     "open": "Open",
     "openLabel": "Open {label}",
     "progress": "{percent}% done",
-    "status": {
-      "cancelled": "Cancelled",
-      "completed": "Completed",
-      "failed": "Failed",
-      "live": "Live now",
-      "queued": "Queued"
-    },
     "title": "Running agents",
     "viewAll": "View all"
   },

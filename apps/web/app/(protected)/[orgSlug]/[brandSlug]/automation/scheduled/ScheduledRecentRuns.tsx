@@ -2,25 +2,24 @@
 
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import { Badge } from '@ui/primitives/badge';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
 import DateText from '@ui/time/DateText';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ScheduledItemProps } from '@/features/automation/props/scheduled.props';
-import { getExecutionStatusLabel } from '@/features/automation/utils/workflow-execution.helpers';
+import RunStatusBadge from '@/features/workflows/components/run-inspector/RunStatusBadge';
 import { createWorkflowApiService } from '@/features/workflows/services/workflow-api';
-import { getRunPath } from '@/features/workflows/utils/workflow-run';
+import {
+  getPendingApproval,
+  getRunPath,
+} from '@/features/workflows/utils/workflow-run';
 
 const RECENT_RUNS_LIMIT = 10;
 
 /** The latest runs of a scheduled workflow or agent, each linked to its page. */
 export default function ScheduledRecentRuns({ item }: ScheduledItemProps) {
   const translate = useTranslations('common.automation.scheduled.panel');
-  const translateStatus = useTranslations(
-    'common.automation.workflowExecutions',
-  );
   const { href } = useOrgUrl();
   // Runs of a conversation are threads, which the run list does not hold.
   const hasRunList = item.kind !== 'conversation';
@@ -65,9 +64,10 @@ export default function ScheduledRecentRuns({ item }: ScheduledItemProps) {
             href={href(getRunPath(run.id))}
           >
             <DateText value={run.createdAt} />
-            <Badge status={run.status.toLowerCase()}>
-              {getExecutionStatusLabel(run.status, translateStatus)}
-            </Badge>
+            <RunStatusBadge
+              isAwaitingApproval={getPendingApproval(run) !== null}
+              status={run.status}
+            />
           </Link>
         </li>
       ))}

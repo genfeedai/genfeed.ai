@@ -3225,14 +3225,16 @@
         "completed": "Abgeschlossen",
         "failed": "Fehlgeschlagen",
         "running": "Läuft",
-        "upcoming": "Anstehend"
+        "upcoming": "Anstehend",
+        "waiting": "Wartet auf Freigabe"
       },
       "counts": {
         "cancelled": "{count} abgebrochen",
         "completed": "{count} abgeschlossen",
         "failed": "{count} fehlgeschlagen",
         "running": "{count} laufend",
-        "upcoming": "{count} anstehend"
+        "upcoming": "{count} anstehend",
+        "waiting": "{count, plural, one {# wartet} other {# warten}} auf Freigabe"
       },
       "notices": {
         "paused": "{count, plural, one {# pausierter Zeitplan steht} other {# pausierte Zeitpläne stehen}} nicht im Kalender.",
