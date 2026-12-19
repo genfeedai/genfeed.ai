@@ -606,6 +606,31 @@ test.describe('Tasks', () => {
     await expect(assignee).toContainText('Marco Rossi');
   });
 
+  test('gives the task title the width of the list on a phone', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.setViewportSize({ height: 844, width: 390 });
+    await authenticatedPage.goto(orgPath('/workspace/tasks'), {
+      waitUntil: 'domcontentloaded',
+    });
+
+    const table = authenticatedPage.getByRole('table', { name: 'Tasks' });
+    const row = table.getByRole('row', { name: /Analytics export is failing/ });
+    await expect(row).toBeVisible();
+
+    const tableBox = await table.boundingBox();
+    const titleCellBox = await row.getByRole('cell').first().boundingBox();
+    expect(titleCellBox?.width).toBeGreaterThan((tableBox?.width ?? 0) * 0.9);
+
+    // One select each: the copies in their own columns are for wide screens.
+    await expect(
+      row.getByRole('combobox', { name: /^Status for/ }),
+    ).toBeVisible();
+    await expect(
+      row.getByRole('combobox', { name: /^Priority for/ }),
+    ).toBeVisible();
+  });
+
   test('creates a new task from the list view', async ({
     authenticatedPage,
   }) => {
