@@ -116,7 +116,7 @@ test.describe('Workflow templates & executions interactions', () => {
       .poll(() => new URL(authenticatedPage.url()).pathname)
       .toBe(brandPath(`${APP_ROUTES.AUTOMATION.WORKFLOWS}/workflow-new`));
     await expect(
-      authenticatedPage.getByTestId('workflow-editor-section-actions'),
+      authenticatedPage.getByTestId('workflow-editor-run'),
     ).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);
   });
@@ -135,7 +135,7 @@ test.describe('Workflow templates & executions interactions', () => {
       .poll(() => new URL(authenticatedPage.url()).pathname)
       .toBe(brandPath(`${APP_ROUTES.AUTOMATION.WORKFLOWS}/workflow-new`));
     await expect(
-      authenticatedPage.getByTestId('workflow-editor-section-actions'),
+      authenticatedPage.getByTestId('workflow-editor-run'),
     ).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);
   });

@@ -3,7 +3,6 @@
     "account": "Konto",
     "accounts": "Konten",
     "brand": "Marke",
-    "close": "Konfiguration schließen",
     "connectAccounts": "Verbinden Sie X oder LinkedIn für diese Marke, um Konten auszuwählen.",
     "minScore": "Mindestscore",
     "minScorePlaceholder": "Unterhalb dieses Scores zurückhalten",
@@ -45,8 +44,17 @@
     "searchLabel": "Knoten suchen",
     "searchPlaceholder": "Knoten suchen"
   },
-  "agentLayout": {
-    "canvas": "Canvas"
+  "canvasControls": {
+    "autoLayout": "Knoten automatisch anordnen",
+    "cannotRun": "Workflow kann nicht ausgeführt werden",
+    "debug": "Debug",
+    "debugHint": "Debug-Modus aktiv: API-Aufrufe werden simuliert",
+    "dismissErrors": "Probleme ausblenden",
+    "moreErrors": "+{count} weitere Fehler",
+    "redo": "Wiederholen",
+    "redoHint": "Wiederholen (Strg+Umschalt+Z)",
+    "undo": "Rückgängig",
+    "undoHint": "Rückgängig (Strg+Z)"
   },
   "nodePalette": {
     "image": {
@@ -310,11 +318,9 @@
       "groupLabel": "Annotationen",
       "title": "Annotation"
     },
-    "closeInspector": "Konfiguration schließen",
     "connectImage": "Verbinden Sie zuerst ein Bild.",
     "expandPreview": "Vorschau vergrößern",
     "inputImageAlt": "Eingabebild",
-    "inspectorLabel": "Konfiguration von {title}",
     "moreInInspector": "Mehr im Inspektor: Dauer, Seitenverhältnis, Stärke.",
     "moreIssues": "{first} (+{count} weitere)",
     "motion": {

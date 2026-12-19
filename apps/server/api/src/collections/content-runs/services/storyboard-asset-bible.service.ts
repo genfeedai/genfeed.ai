@@ -721,6 +721,9 @@ export class StoryboardAssetBibleService {
         actualAmount: operation.credits,
         brandId,
         description: 'Storyboard asset bible image',
+        ...(operation.assetId
+          ? { metadata: { assetId: operation.assetId } }
+          : {}),
       });
       return 'settled';
     } catch (error: unknown) {

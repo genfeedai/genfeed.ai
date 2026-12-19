@@ -290,6 +290,7 @@ describe('WorkflowGenerationBillingService recovery', () => {
         reservationId: state.hold.id,
         organizationId: 'org-a',
         metadata: expect.objectContaining({
+          assetId: 'asset-a',
           workflowOperations: [
             expect.objectContaining({ nodeId: 'video', credits: 5 }),
             expect.objectContaining({ nodeId: 'image', credits: 0 }),

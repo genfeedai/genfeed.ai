@@ -6,7 +6,6 @@ import WorkflowDetailPageClient from './WorkflowDetailPageClient';
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 vi.mock('@genfeedai/workflows/ui', () => ({
-  GeometryNodeInspector: () => null,
   useGeometryRunGuard: () => () => true,
 }));
 vi.mock(
@@ -19,9 +18,6 @@ vi.mock(
     ),
   }),
 );
-vi.mock('@/features/workflows/components/editor/WorkflowAgentLayout', () => ({
-  WorkflowAgentLayout: () => null,
-}));
 vi.mock('@/features/workflows/hooks/useCloudWorkflow', () => ({
   useCloudWorkflow: () => ({ inputVariables: [] }),
 }));
@@ -43,17 +39,11 @@ vi.mock('@/features/workflows/nodes/merged-node-types', () => ({
   cloudNodeTypes: {},
 }));
 vi.mock(
-  '@/features/workflows/components/editor/CloudActionNodeInspector',
-  () => ({ CloudActionNodeInspector: () => null }),
+  '@/features/workflows/components/editor/WorkflowEditorContextPanel',
+  () => ({ WorkflowEditorContextPanel: () => null }),
 );
-vi.mock('@/features/workflows/components/editor/CloudWorkflowToolbar', () => ({
-  CloudWorkflowToolbar: () => null,
-}));
-vi.mock('@/features/workflows/components/editor/AddNodeMenu', () => ({
-  AddNodeMenu: () => null,
-}));
-vi.mock('@/features/workflows/components/editor/CloudCreditsIndicator', () => ({
-  CloudCreditsIndicator: () => null,
+vi.mock('@/features/workflows/components/editor/WorkflowCanvasTools', () => ({
+  WorkflowCanvasTools: () => null,
 }));
 
 it('reports a refused workflow launch to the operator', async () => {

@@ -123,6 +123,7 @@ export class BrandRemixSceneBillingService {
     line: BrandRemixSceneQuote['items'][number],
     image = false,
     clipDurationSeconds?: number,
+    assetId?: string,
   ) {
     const { brandId, config } = await this.store.read(organizationId, runId);
     const pipeline = config.scenePipeline;
@@ -152,6 +153,7 @@ export class BrandRemixSceneBillingService {
           image,
           receipt?.reservationId,
           clipDurationSeconds,
+          assetId,
         );
       } catch (error: unknown) {
         if (!(error instanceof UnsettleableReservationException)) throw error;
@@ -170,6 +172,7 @@ export class BrandRemixSceneBillingService {
     image: boolean,
     reservationId: string | undefined,
     clipDurationSeconds: number | undefined,
+    assetId: string | undefined,
   ): Promise<number> {
     if (line.stage === 'video' && !image) {
       const settled = await settleReservationAtDuration(
@@ -179,6 +182,7 @@ export class BrandRemixSceneBillingService {
           ...(clipDurationSeconds !== undefined
             ? { actualSeconds: clipDurationSeconds }
             : {}),
+          ...(assetId ? { assetId } : {}),
           brandId,
           description: `Remix ${line.stage}`,
           fallbackCredits: line.credits,
@@ -197,6 +201,7 @@ export class BrandRemixSceneBillingService {
       actualAmount: line.credits,
       brandId,
       description: `Remix ${line.stage}`,
+      ...(assetId ? { metadata: { assetId } } : {}),
     });
     return line.credits;
   }

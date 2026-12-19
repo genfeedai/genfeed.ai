@@ -14,7 +14,7 @@ import { persistCreatedWorkflowExecutionWithAdmission } from '@api/collections/w
 import { recordProactiveRunCompletion } from '@api/collections/workflow-executions/services/proactive-run-accounting';
 import { readWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting';
 import { captureMissingWorkflowCostEstimate } from '@api/collections/workflow-executions/services/workflow-cost-estimate';
-import { readWorkflowExecutionCharges } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
+import { withLedgerCredits } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
 import { findWorkflowExecutionCompletionRow } from '@api/collections/workflow-executions/services/workflow-execution-completion-row.util';
 import { logWorkflowExecutionEtaComparison } from '@api/collections/workflow-executions/services/workflow-execution-eta-log.util';
 import {
@@ -27,11 +27,7 @@ import {
   buildWorkflowOutcomeInput,
   suppressWorkflowOutcomeNotification,
 } from '@api/collections/workflow-executions/services/workflow-execution-outcome.util';
-import {
-  buildCustomerExecutionSql,
-  buildCustomerExecutionWhere,
-  resolveCustomerExecutionWorkflowIds,
-} from '@api/collections/workflow-executions/services/workflow-execution-query.util';
+import { resolveCustomerExecutionScope } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
 import {
   composeEtaMetadata,
   readOptionalNumber,
@@ -954,15 +950,12 @@ export class WorkflowExecutionsService extends BaseService<
     organizationId: string,
     query: WorkflowExecutionQueryDto,
   ) {
-    return buildCustomerExecutionWhere(
+    const scope = await resolveCustomerExecutionScope(
+      this.prisma,
       organizationId,
       query,
-      await resolveCustomerExecutionWorkflowIds(
-        this.prisma,
-        organizationId,
-        query,
-      ),
     );
+    return scope.where;
   }
 
   async getCustomerSummary(
@@ -971,18 +964,10 @@ export class WorkflowExecutionsService extends BaseService<
     dayStart: Date,
     dayEnd: Date,
   ) {
-    const workflowIds = await resolveCustomerExecutionWorkflowIds(
-      this.prisma,
-      organizationId,
-      query,
-    );
     return readWorkflowExecutionSummary(
       this.prisma,
       organizationId,
-      {
-        sql: buildCustomerExecutionSql(organizationId, query, workflowIds),
-        where: buildCustomerExecutionWhere(organizationId, query, workflowIds),
-      },
+      await resolveCustomerExecutionScope(this.prisma, organizationId, query),
       dayStart,
       dayEnd,
     );
@@ -998,17 +983,9 @@ export class WorkflowExecutionsService extends BaseService<
     options: AggregationOptions,
   ): Promise<AggregatePaginateResult<WorkflowExecutionDocument>> {
     const page = await this.findAll(input, options);
-    const charged = await readWorkflowExecutionCharges(
-      this.prisma,
-      organizationId,
-      page.docs.map(({ id }) => id),
-    );
     return {
       ...page,
-      docs: page.docs.map((execution) => ({
-        ...execution,
-        creditsUsed: charged.get(execution.id) ?? 0,
-      })),
+      docs: await withLedgerCredits(this.prisma, organizationId, page.docs),
     };
   }
 

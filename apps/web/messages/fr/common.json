@@ -1571,16 +1571,19 @@
     "checkEmail": "Vérifiez votre e-mail",
     "clickEmailLink": "Cliquez sur le lien dans votre e-mail pour vous connecter.",
     "connectTitle": "Se connecter à Genfeed",
+    "continueWithCode": "Continuer avec le code",
     "desktopDescription": "Connectez-vous en toute sécurité dans le navigateur de votre système.",
     "email": "E-mail",
     "emailPassword": "E-mail / Mot de passe",
     "emailPlaceholder": "vous@exemple.com",
+    "finishInBrowser": "Terminez la connexion dans le navigateur. Cette fenêtre continuera toute seule.",
     "forgotPassword": "Mot de passe oublié ?",
     "google": "Google",
     "magicLink": "Lien magique",
     "magicLinkDescription": "Saisissez votre e-mail et nous vous enverrons un lien de connexion sécurisé.",
     "magicLinkTitle": "Se connecter avec un lien magique",
     "noAccount": "Vous n'avez pas de compte ?",
+    "openBrowserAgain": "Rouvrir le navigateur",
     "password": "Mot de passe",
     "passwordDescription": "Utilisez votre e-mail et votre mot de passe Genfeed.",
     "passwordPlaceholder": "Saisissez votre mot de passe",
@@ -1590,10 +1593,14 @@
     "signIn": "Se connecter",
     "signInCode": "Code de connexion",
     "signInCodePlaceholder": "Collez le code depuis le navigateur",
+    "signingIn": "Connexion en cours",
+    "signingInDescription": "Genfeed s’ouvre dans un instant.",
+    "signInStalled": "La connexion prend trop de temps. Vérifiez votre réseau, puis reconnectez-vous.",
     "signInWithGenfeed": "Se connecter avec Genfeed",
     "signOutFailed": "Nous n'avons pas pu mettre fin à votre session. Elle est peut-être encore active sur cet appareil.",
     "signOutRetry": "Réessayer",
     "signUp": "S'inscrire",
+    "useCodeInstead": "Utiliser un code de connexion",
     "waitingForBrowser": "En attente du navigateur…"
   },
   "authShowcase": {
@@ -1805,7 +1812,7 @@
     }
   },
   "desktopAuth": {
-    "pasteCodeHint": "Les copies sources ne peuvent pas s'ouvrir automatiquement. Copiez le code depuis cet onglet et collez-le ici."
+    "pasteCodeHint": "Si Genfeed ne s’est pas ouvert, copiez le code depuis l’onglet du navigateur et collez-le ici."
   },
   "oauth": {
     "platformCallback": {
@@ -2336,6 +2343,7 @@
     "empty": "Sélectionnez un élément pour voir les détails",
     "label": "Détails de la sélection",
     "resize": "Redimensionner les détails",
+    "runWorkflow": "Exécuter le workflow",
     "workflow": "Workflow",
     "workflowRun": "Exécution de workflow"
   },
@@ -2987,18 +2995,26 @@
         "delete": "Supprimer",
         "disableSchedule": "Désactiver la planification",
         "duplicate": "Dupliquer",
+        "export": "Exporter",
+        "import": "Importer",
         "menu": "Actions du workflow",
         "open": "Ouvrir",
         "publish": "Publier",
         "publishAlreadyPublished": "Ce workflow est déjà publié.",
         "publishArchived": "Les workflows archivés ne peuvent pas être publiés.",
         "publishRequiresNodes": "Ajoutez au moins un nœud avant de publier.",
+        "rename": "Renommer",
+        "renameCancel": "Annuler",
+        "renameLabel": "Nom du workflow",
+        "renameSave": "Enregistrer",
+        "renameTitle": "Renommer le workflow",
         "retry": "Réessayer",
         "run": "Exécuter",
         "runRequiresNodes": "Ajoutez au moins un nœud avant d'exécuter.",
         "running": "Exécution…",
         "schedule": "Planifier",
-        "scheduleTooltip": "Définir une planification récurrente"
+        "scheduleTooltip": "Définir une planification récurrente",
+        "shortcuts": "Raccourcis clavier"
       },
       "detail": {
         "loadingEditor": "Chargement de l'éditeur…"

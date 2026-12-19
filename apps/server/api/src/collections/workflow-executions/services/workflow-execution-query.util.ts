@@ -317,3 +317,20 @@ export function buildCustomerExecutionWhere(
     ],
   };
 }
+
+/** The same customer activity as a Prisma filter and as a SQL predicate. */
+export async function resolveCustomerExecutionScope(
+  prisma: PrismaService,
+  organizationId: string,
+  query: CustomerExecutionQuery,
+): Promise<{ sql: Prisma.Sql; where: Prisma.WorkflowExecutionWhereInput }> {
+  const ids = await resolveCustomerExecutionWorkflowIds(
+    prisma,
+    organizationId,
+    query,
+  );
+  return {
+    sql: buildCustomerExecutionSql(organizationId, query, ids),
+    where: buildCustomerExecutionWhere(organizationId, query, ids),
+  };
+}

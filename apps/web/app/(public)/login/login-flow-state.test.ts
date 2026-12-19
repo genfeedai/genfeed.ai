@@ -8,7 +8,6 @@ import {
   createLoginFlowState,
   getLoginErrorMessage,
   isLoginSubmitting,
-  isWaitingForDesktopSession,
   LOGIN_FLOW_IDLE,
   loginFlowReducer,
 } from './login-flow-state';
@@ -32,7 +31,7 @@ const WAITING_WITH_ERROR: LoginFlowState = {
   status: 'waiting_desktop_session',
 };
 const SUBMITTING_CODE: LoginFlowState = {
-  method: 'desktop_code',
+  method: 'desktop',
   status: 'submitting',
 };
 
@@ -69,6 +68,30 @@ describe('loginFlowReducer', () => {
       'opening the system browser waits for the desktop session',
       DESKTOP_ERROR,
       { type: 'wait_for_desktop_session' },
+      WAITING,
+    ],
+    [
+      'a confirmed session moves the waiting screen to signing in',
+      WAITING,
+      { type: 'desktop_session_ready' },
+      SUBMITTING_CODE,
+    ],
+    [
+      'a session confirmed after going back changes nothing',
+      LOGIN_FLOW_IDLE,
+      { type: 'desktop_session_ready' },
+      LOGIN_FLOW_IDLE,
+    ],
+    [
+      'a stalled sign-in ends the loading state with its error',
+      SUBMITTING_CODE,
+      { message: 'Too long.', type: 'desktop_sign_in_stalled' },
+      { message: 'Too long.', method: 'desktop', status: 'error' },
+    ],
+    [
+      'the limit of an ended sign-in leaves a new attempt waiting',
+      WAITING,
+      { message: 'Too long.', type: 'desktop_sign_in_stalled' },
       WAITING,
     ],
     [
@@ -132,17 +155,6 @@ describe('login flow selectors', () => {
       expect(getLoginErrorMessage(state, method)).toBe(expected);
     },
   );
-
-  it.each<[LoginFlowState, boolean]>([
-    [LOGIN_FLOW_IDLE, false],
-    [WAITING, true],
-    [WAITING_WITH_ERROR, true],
-    [SUBMITTING_CODE, true],
-    [{ method: 'password', status: 'submitting' }, false],
-    [DESKTOP_ERROR, false],
-  ])('shows the code form for %o: %s', (state, expected) => {
-    expect(isWaitingForDesktopSession(state)).toBe(expected);
-  });
 
   it.each<[LoginFlowState, boolean]>([
     [{ method: 'password', status: 'submitting' }, true],

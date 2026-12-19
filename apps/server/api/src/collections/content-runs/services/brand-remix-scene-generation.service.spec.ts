@@ -383,6 +383,7 @@ describe('canonical generated still to avatar boundary', () => {
       expect.objectContaining({ key: 'scene-video-1' }),
       false,
       6,
+      'clip',
     );
     expect(config.scenePipeline?.scenes.scene.video.state).toBe('ready');
     expect(config.scenePipeline?.scenes.scene.actualDurationSeconds).toBe(6);
@@ -418,6 +419,7 @@ describe('canonical generated still to avatar boundary', () => {
       expect.objectContaining({ key: 'scene-video-1' }),
       false,
       25,
+      'clip',
     );
     expect(config.scenePipeline?.scenes.scene.video.state).toBe('failed');
   });

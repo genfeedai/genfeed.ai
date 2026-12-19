@@ -28,7 +28,6 @@ function renderApproval() {
     <ClipperProgressView
       clipsService={clipsService as unknown as ClipperApiService}
       isRetrying={false}
-      onReset={vi.fn()}
       onRetryFailedClips={vi.fn()}
       onRetrySource={vi.fn()}
       project={{
@@ -59,7 +58,6 @@ describe('ClipperProgressView hook approval', () => {
         <ClipperProgressView
           clipsService={{} as ClipperApiService}
           isRetrying={false}
-          onReset={vi.fn()}
           onRetryFailedClips={vi.fn()}
           onRetrySource={onRetrySource}
           project={{
@@ -146,7 +144,6 @@ describe('ClipperProgressView hook approval', () => {
         <ClipperProgressView
           clipsService={{} as ClipperApiService}
           isRetrying={false}
-          onReset={vi.fn()}
           onRetryFailedClips={vi.fn()}
           onRetrySource={vi.fn()}
           project={{

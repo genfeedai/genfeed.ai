@@ -100,22 +100,8 @@ export {
   configureWorkflowPersistence,
   getWorkflowPersistence,
 } from './stores/workflow/workflowPersistence';
-export type {
-  DropdownItem,
-  OverflowMenuProps,
-  SaveIndicatorProps,
-  ToolbarDropdownProps,
-  ToolbarMenu,
-  ToolbarProps,
-} from './toolbar';
+export type { SaveIndicatorProps } from './toolbar';
 // Toolbar
-export {
-  BottomBar,
-  CostIndicator,
-  OverflowMenu,
-  SaveIndicator,
-  Toolbar,
-  ToolbarDropdown,
-} from './toolbar';
+export { BottomBar, SaveIndicator } from './toolbar';
 // Types
 export * from './types/groups';

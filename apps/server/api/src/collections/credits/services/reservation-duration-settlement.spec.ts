@@ -197,6 +197,30 @@ describe('settleReservationAtDuration', () => {
     ]);
   });
 
+  it('records the clip on both the hold and its top-up', async () => {
+    await settleReservationAtDuration(deps, {
+      ...input,
+      actualSeconds: 20,
+      assetId: 'clip-1',
+    });
+
+    expect(ledger).toEqual([
+      expect.objectContaining({
+        kind: 'settle',
+        metadata: expect.objectContaining({ assetId: 'clip-1' }),
+      }),
+      expect.objectContaining({
+        kind: 'top-up',
+        options: expect.objectContaining({
+          metadata: {
+            assetId: 'clip-1',
+            durationTopUpOfReservationId: 'reservation-1',
+          },
+        }),
+      }),
+    ]);
+  });
+
   it('caps the overrun at twice the hold and reports the excess', async () => {
     const logger = createMockLogger({
       error: (message: string, context: unknown) => {

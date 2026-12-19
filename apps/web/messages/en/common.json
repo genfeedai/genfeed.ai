@@ -83,16 +83,19 @@
     "checkEmail": "Check your email",
     "clickEmailLink": "Click the link in your email to sign in.",
     "connectTitle": "Connect to Genfeed",
+    "continueWithCode": "Continue with code",
     "desktopDescription": "Sign in securely in your system browser.",
     "email": "Email",
     "emailPassword": "Email / Password",
     "emailPlaceholder": "you@example.com",
+    "finishInBrowser": "Finish signing in there. This window continues on its own.",
     "forgotPassword": "Forgot password?",
     "google": "Google",
     "magicLink": "Magic Link",
     "magicLinkDescription": "Enter your email and we'll send you a secure sign-in link.",
     "magicLinkTitle": "Sign in with a magic link",
     "noAccount": "Don't have an account?",
+    "openBrowserAgain": "Open the browser again",
     "password": "Password",
     "passwordDescription": "Use your Genfeed email and password.",
     "passwordPlaceholder": "Enter your password",
@@ -102,10 +105,14 @@
     "signIn": "Sign in",
     "signInCode": "Sign-in code",
     "signInCodePlaceholder": "Paste the code from the browser",
+    "signingIn": "Signing you in",
+    "signingInDescription": "Genfeed opens in a moment.",
+    "signInStalled": "Sign-in is taking too long. Check your connection, then sign in again.",
     "signInWithGenfeed": "Sign in with Genfeed",
     "signOutFailed": "We could not end your session. It may still be active on this device.",
     "signOutRetry": "Try again",
     "signUp": "Sign up",
+    "useCodeInstead": "Use a sign-in code instead",
     "waitingForBrowser": "Waiting for the browser…"
   },
   "signUpForm": {
@@ -343,7 +350,7 @@
     }
   },
   "desktopAuth": {
-    "pasteCodeHint": "Source checkouts cannot open automatically. Copy the code from that tab and paste it here."
+    "pasteCodeHint": "If Genfeed did not open, copy the code from the browser tab and paste it here."
   },
   "oauth": {
     "platformCallback": {
@@ -1845,6 +1852,7 @@
     "empty": "Select an item to see details",
     "label": "Selection details",
     "resize": "Resize details",
+    "runWorkflow": "Run workflow",
     "workflow": "Workflow",
     "workflowRun": "Workflow run"
   },
@@ -2496,18 +2504,26 @@
         "delete": "Delete",
         "disableSchedule": "Disable schedule",
         "duplicate": "Duplicate",
+        "export": "Export",
+        "import": "Import",
         "menu": "Workflow actions",
         "open": "Open",
         "publish": "Publish",
         "publishAlreadyPublished": "This workflow is already published.",
         "publishArchived": "Archived workflows cannot be published.",
         "publishRequiresNodes": "Add at least one node before publishing.",
+        "rename": "Rename",
+        "renameCancel": "Cancel",
+        "renameLabel": "Workflow name",
+        "renameSave": "Save",
+        "renameTitle": "Rename workflow",
         "retry": "Retry",
         "run": "Run",
         "runRequiresNodes": "Add at least one node before running.",
         "running": "Running…",
         "schedule": "Schedule",
-        "scheduleTooltip": "Set a recurring schedule"
+        "scheduleTooltip": "Set a recurring schedule",
+        "shortcuts": "Keyboard shortcuts"
       },
       "detail": {
         "loadingEditor": "Loading editor…"

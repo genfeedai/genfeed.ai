@@ -144,10 +144,6 @@
 }
 
 .workflow-scope.workflow-editor-shell {
-  .cloud-workflow-title {
-    letter-spacing: -0.01em;
-  }
-
   .fixed.bottom-5 > div {
     border-color: color-mix(in oklab, hsl(var(--border)) 85%, transparent);
     background: color-mix(

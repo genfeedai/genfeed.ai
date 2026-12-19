@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 
-import { render, screen } from '@testing-library/react';
+import {
+  ContextSidebarOutlet,
+  ContextSidebarProvider,
+} from '@contexts/ui/context-sidebar-context';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CloudActionNodeInspector } from './CloudActionNodeInspector';
 
@@ -90,6 +94,15 @@ vi.mock('@genfeedai/workflows/ui/stores', () => ({
     }),
 }));
 
+function renderInspector() {
+  return render(
+    <ContextSidebarProvider>
+      <ContextSidebarOutlet testId="context-sidebar" />
+      <CloudActionNodeInspector />
+    </ContextSidebarProvider>,
+  );
+}
+
 describe('CloudActionNodeInspector', () => {
   beforeEach(() => {
     mocks.selectNode.mockClear();
@@ -97,8 +110,18 @@ describe('CloudActionNodeInspector', () => {
     mocks.nodeData = DAILY_PUBLISHING_NODE_DATA;
   });
 
+  it('shows the node settings in the context sidebar, not in its own column', () => {
+    renderInspector();
+
+    expect(
+      within(screen.getByTestId('context-sidebar')).getByRole('combobox', {
+        name: 'Brand',
+      }),
+    ).toBeTruthy();
+  });
+
   it('shows a brand dropdown and account picker instead of id text fields', () => {
-    render(<CloudActionNodeInspector />);
+    renderInspector();
 
     expect(screen.getByRole('combobox', { name: 'Brand' })).toBeTruthy();
     expect(screen.getByText('Shipshit')).toBeTruthy();
@@ -122,7 +145,7 @@ describe('CloudActionNodeInspector', () => {
       },
     };
 
-    render(<CloudActionNodeInspector />);
+    renderInspector();
 
     expect(
       screen.getByText('Write {{name}} to greet the commenter by name.'),
@@ -134,7 +157,7 @@ describe('CloudActionNodeInspector', () => {
   });
 
   it('shows no reply notices on steps that do not reply', () => {
-    render(<CloudActionNodeInspector />);
+    renderInspector();
 
     expect(screen.queryByText(/to greet the commenter by name/)).toBeNull();
   });

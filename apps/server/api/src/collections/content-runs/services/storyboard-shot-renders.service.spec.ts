@@ -426,6 +426,9 @@ describe('StoryboardShotRendersService render', () => {
     await finish(context);
     await finish(context);
     expect(context.credits.settleReservation).toHaveBeenCalledTimes(1);
+    expect(context.credits.settleReservation).toHaveBeenCalledWith(
+      expect.objectContaining({ metadata: { assetId: 'clip-1' } }),
+    );
     expect(context.publicConfig().shotRenders).toEqual([
       expect.objectContaining({
         shotId: 'shot-1',

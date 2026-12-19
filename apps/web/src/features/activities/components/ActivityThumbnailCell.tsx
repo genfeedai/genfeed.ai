@@ -15,9 +15,9 @@ import { useState } from 'react';
 import {
   getActivityIngredientPreviewUrl,
   getActivityMediaPreviewUrl,
+  getActivityResultType,
   getActivityVideoUrl,
   getBackgroundTaskStatus,
-  getResultTypeFromActivityKey,
 } from '@/features/activities/activities-list.utils';
 
 type Props = {
@@ -48,7 +48,8 @@ function ActivityAssetPreview({
   ingredient: unknown;
   onViewIngredient?: (ingredient: unknown) => void;
   resultType: IngredientCategory | undefined;
-  src: string;
+  /** Absent for a video with no still, which shows its first frame. */
+  src?: string;
 }) {
   // Rows are keyed by activity id, so this stays mounted across a refetch that
   // swaps in a new preview URL. Remember which URL failed rather than latching
@@ -56,7 +57,8 @@ function ActivityAssetPreview({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [failedVideoSrc, setFailedVideoSrc] = useState<string | null>(null);
   const videoSrc = getActivityVideoUrl(activity);
-  if (failedSrc === src && (!videoSrc || failedVideoSrc === videoSrc)) {
+  const stillSrc = failedSrc === src ? undefined : src;
+  if (!stillSrc && (!videoSrc || failedVideoSrc === videoSrc)) {
     return null;
   }
 
@@ -65,7 +67,7 @@ function ActivityAssetPreview({
 
   return (
     <div className="group relative size-10 shrink-0 overflow-hidden bg-background">
-      {failedSrc === src && videoSrc ? (
+      {!stillSrc && videoSrc ? (
         <VideoPlayer
           ariaLabel={activity.label || 'Generated video preview'}
           className="size-full"
@@ -83,17 +85,17 @@ function ActivityAssetPreview({
             onError: () => setFailedVideoSrc(videoSrc),
           }}
         />
-      ) : (
+      ) : stillSrc ? (
         <Image
-          src={src}
+          src={stillSrc}
           alt={activity.label || 'Activity asset'}
           fill
           className="object-cover"
           sizes="48px"
           unoptimized
-          onError={() => setFailedSrc(src)}
+          onError={() => setFailedSrc(stillSrc)}
         />
-      )}
+      ) : null}
       {isVideo ? (
         <div
           className={
@@ -156,7 +158,7 @@ function ActivityAssetPreview({
 export default function ActivityThumbnailCell({
   activity,
   status = getBackgroundTaskStatus(activity.key),
-  resultType = getResultTypeFromActivityKey(activity.key),
+  resultType = getActivityResultType(activity),
   parsedMediaUrl,
   resultId,
   getPreviewUrl = getActivityIngredientPreviewUrl,
@@ -172,7 +174,7 @@ export default function ActivityThumbnailCell({
   const ingredient = (activity as IActivityPopulated).ingredient;
 
   // Only real image/video previews render; other rows take no space.
-  if (!previewUrl) {
+  if (!previewUrl && !getActivityVideoUrl(activity)) {
     return null;
   }
 

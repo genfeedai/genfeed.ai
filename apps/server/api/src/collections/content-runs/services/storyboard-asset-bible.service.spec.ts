@@ -271,6 +271,10 @@ describe('StoryboardAssetBibleService', () => {
     expect(context.credits.settleReservation).toHaveBeenCalledTimes(2);
     await context.service.reconcile('org-1', 'brand-1', 'run-1');
     expect(context.credits.settleReservation).toHaveBeenCalledTimes(2);
+    for (const assetId of ['image-1', 'image-2'])
+      expect(context.credits.settleReservation).toHaveBeenCalledWith(
+        expect.objectContaining({ metadata: { assetId } }),
+      );
     expect(context.publicConfig().assetGenerations).toMatchObject([
       { entryId: 'mia-body', state: 'ready', assetId: 'image-1', credits: 4 },
       { entryId: 'mia-body', state: 'ready', assetId: 'image-2', credits: 4 },
