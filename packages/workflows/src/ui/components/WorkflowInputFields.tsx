@@ -134,13 +134,14 @@ export function useWorkflowInputForm(
 ): WorkflowInputForm {
   const translate = useTranslations('pages.workflows.inputForm');
   const initialValues = useMemo(() => buildInitialValues(fields), [fields]);
-  const [previousInitialValues, setPreviousInitialValues] =
-    useState(initialValues);
+  // A pre-run save returns new field objects even when the schema is unchanged.
+  const schema = useMemo(() => JSON.stringify(fields), [fields]);
+  const [previousSchema, setPreviousSchema] = useState(schema);
   const [values, setValues] = useState<WorkflowInputFormValues>(initialValues);
   const [errors, setErrors] = useState<WorkflowInputFormErrors>({});
 
-  if (previousInitialValues !== initialValues) {
-    setPreviousInitialValues(initialValues);
+  if (previousSchema !== schema) {
+    setPreviousSchema(schema);
     setValues(initialValues);
     setErrors({});
   }

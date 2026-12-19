@@ -651,11 +651,18 @@ function UniversalWorkspaceShellContent({
   // The split pages list threads and take attached records without the dock.
   const isConversationHost =
     isAgentDockHost || (Boolean(agentDock) && isAgentOutputSurface);
+  // The editor sends its conversation with Run. Keep each saved workflow
+  // on its own conversation, scoped by the organization and brand in the URL.
+  const workflowThreadKey =
+    surfaceKey === 'automation-workflows-editor' &&
+    !normalizedPathname.endsWith('/new')
+      ? `workflow:${rawPathname}`
+      : null;
   const dockThreads = useAgentDockThreads(
     agentApiService,
     isConversationHost,
     !isAgentRoute,
-    productSurfaceAdapter?.threadKey ?? null,
+    productSurfaceAdapter?.threadKey ?? workflowThreadKey,
   );
   const closeAgentDock = agentDock?.close;
   const openAgentDock = agentDock?.open;

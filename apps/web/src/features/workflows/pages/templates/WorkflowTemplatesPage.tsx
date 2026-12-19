@@ -4,20 +4,21 @@ import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
 import CollectionSection from '@ui/collection/CollectionSection';
 import SearchField from '@ui/content/search-field/SearchField';
+import Masonry from '@ui/display/masonry/Masonry';
 import Container from '@ui/layout/container/Container';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { SegmentedControl } from '@ui/primitives/segmented-control';
+import { Skeleton } from '@ui/primitives/skeleton';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Suspense, useMemo } from 'react';
 import type { DataSource } from '@/features/workflows/props/workflow-templates-page.props';
-import WorkflowGallery from '../WorkflowGallery';
 import { workflowCollectionHeaderTabs } from '../workflow-library-tabs';
 import { useWorkflowTemplateItems } from './useWorkflowTemplateItems';
 import { useWorkflowTemplatesPage } from './useWorkflowTemplatesPage';
+import WorkflowTemplateCategories from './WorkflowTemplateCategories';
 import { WorkflowTemplateDetailsPanel } from './WorkflowTemplateDetailsPanel';
 import {
   buildCatalogItems,
@@ -31,7 +32,23 @@ import {
 } from './workflow-template-catalog';
 import { CATALOG_DATA_SOURCES, DATA_SOURCES } from './workflow-template-state';
 
-const MIN_TYPE_TILES = 2;
+const MIN_CATEGORIES = 2;
+const LOADING_TILES = 12;
+
+function WorkflowTemplatesSkeleton() {
+  return (
+    <Masonry>
+      {Array.from({ length: LOADING_TILES }).map((_, index) => (
+        <Skeleton
+          // biome-ignore lint/suspicious/noArrayIndexKey: Fixed loading slots have positional identity.
+          key={index}
+          className="aspect-[4/5] w-full rounded-card"
+          variant="rounded"
+        />
+      ))}
+    </Masonry>
+  );
+}
 
 function WorkflowTemplatesPageContent() {
   const translate = useTranslations('pages.workflows.templates');
@@ -63,19 +80,15 @@ function WorkflowTemplatesPageContent() {
     installingCanonicalId,
     copyingFeaturedWorkflowId,
   } = state;
-  const {
-    sourceLabel,
-    renderTemplateCard,
-
-    detailsInstallAction,
-  } = useWorkflowTemplateItems({
-    previewOnly,
-    copyingFeaturedWorkflowId,
-    installingCanonicalId,
-    copyFeaturedWorkflow: page.copyFeaturedWorkflow,
-    installSystemEntry: page.installSystemEntry,
-    setDetailsItem,
-  });
+  const { sourceLabel, renderTemplateTile, detailsInstallAction } =
+    useWorkflowTemplateItems({
+      previewOnly,
+      copyingFeaturedWorkflowId,
+      installingCanonicalId,
+      copyFeaturedWorkflow: page.copyFeaturedWorkflow,
+      installSystemEntry: page.installSystemEntry,
+      setDetailsItem,
+    });
   const isAnySourceLoading = CATALOG_DATA_SOURCES.some(
     (source) => sourceStatus[source] === 'loading',
   );
@@ -109,7 +122,7 @@ function WorkflowTemplatesPageContent() {
     [featured, searchQuery, selectedCategory, selectedSource, translate],
   );
 
-  const typeTiles = useMemo(
+  const categories = useMemo(
     () => buildTypeTiles(catalogItems, translate),
     [catalogItems, translate],
   );
@@ -126,6 +139,7 @@ function WorkflowTemplatesPageContent() {
     !hasSettled ||
     (catalogItems.length === 0 && isAnySourceLoading);
   const hasLoadFailure = failedSources.length > 0;
+  const hasCategories = isAllLoading || categories.length >= MIN_CATEGORIES;
 
   function loadErrorMessage(sources: readonly DataSource[]): string {
     if (sources.length > 1) {
@@ -155,11 +169,6 @@ function WorkflowTemplatesPageContent() {
       </div>
     );
   }
-
-  const categoryOptions = [
-    { id: 'all', label: categoryLabel('all', translate) },
-    ...typeTiles.map((tile) => ({ id: tile.id, label: tile.label })),
-  ];
 
   const clearFilters = () => dispatch({ type: 'CLEAR_FILTERS' });
 
@@ -192,19 +201,6 @@ function WorkflowTemplatesPageContent() {
               })),
               selection: 'single',
               value: selectedSource,
-            },
-            {
-              defaultValue: 'all',
-              key: 'category',
-              label: translate('category'),
-              onChange: (value) =>
-                dispatch({ type: 'SET_CATEGORY', category: value }),
-              options: categoryOptions.map((option) => ({
-                label: option.label,
-                value: option.id,
-              })),
-              selection: 'single',
-              value: selectedCategory,
             },
           ]}
           onClear={clearFilters}
@@ -275,85 +271,79 @@ function WorkflowTemplatesPageContent() {
       ) : null}
 
       <div
-        className="flex min-w-0 flex-col gap-4"
-        data-testid="templates-content"
+        className={
+          hasCategories
+            ? 'grid gap-6 xl:grid-cols-[minmax(13rem,14rem)_minmax(0,1fr)]'
+            : undefined
+        }
       >
-        <span
-          className="sr-only"
-          aria-live="polite"
-          aria-atomic="true"
-          data-testid="workflow-template-result-count"
-        >
-          {!isAllLoading && !isFeaturedLoading && !hasLoadFailure
-            ? translate('templateCount', {
-                count: visibleItems.length + featuredItems.length,
-              })
-            : null}
-        </span>
-        {!isBootstrapping && typeTiles.length >= MIN_TYPE_TILES ? (
-          <section
-            aria-label={translate('sections.browseByType')}
-            data-testid="templates-browse-section"
-            className="overflow-x-auto pb-1"
-          >
-            <SegmentedControl
-              ariaLabel={translate('sections.browseByType')}
-              onValueChange={(category) =>
-                dispatch({ type: 'SET_CATEGORY', category })
-              }
-              options={categoryOptions.map((option) => ({
-                label: option.label,
-                testId:
-                  option.id === 'all'
-                    ? undefined
-                    : 'workflow-template-type-tile',
-                value: option.id,
-              }))}
-              value={selectedCategory}
-            />
-          </section>
-        ) : null}
-        <CollectionSection
-          title={translate('sections.featured')}
-          itemCount={isFeaturedLoading ? 0 : featuredItems.length}
-          error={
-            !isBootstrapping && sourceStatus.featured === 'error'
-              ? renderLoadError(['featured'])
-              : undefined
-          }
-          data-testid="templates-featured-section"
-        >
-          <WorkflowGallery
-            items={featuredItems}
-            renderItem={renderTemplateCard}
-          />
-        </CollectionSection>
-
-        <CollectionSection
-          title={translate('sections.all')}
-          itemCount={catalogItems.length}
-          isLoading={isAllLoading}
-          error={
-            !isAllLoading && hasLoadFailure && catalogItems.length === 0
-              ? renderLoadError(failedSources)
-              : undefined
-          }
-          data-testid="templates-all-section"
-        >
-          {hasLoadFailure && !isAllLoading ? (
-            <div role="alert">
-              <Card padding={CardPadding.SM}>
-                <p className="text-sm text-muted-foreground">
-                  {renderLoadError(failedSources)}
-                </p>
-              </Card>
-            </div>
-          ) : null}
-          <WorkflowGallery
-            items={visibleItems}
-            renderItem={renderTemplateCard}
+        {hasCategories ? (
+          <WorkflowTemplateCategories
+            categories={categories}
             isLoading={isAllLoading}
-            emptyState={
+            onSelect={(category) =>
+              dispatch({ type: 'SET_CATEGORY', category })
+            }
+            selectedCategory={selectedCategory}
+            totalCount={catalogItems.length}
+          />
+        ) : null}
+        <div
+          className="flex min-w-0 flex-col gap-4"
+          data-testid="templates-content"
+        >
+          <span
+            className="sr-only"
+            aria-live="polite"
+            aria-atomic="true"
+            data-testid="workflow-template-result-count"
+          >
+            {!isAllLoading && !isFeaturedLoading && !hasLoadFailure
+              ? translate('templateCount', {
+                  count: visibleItems.length + featuredItems.length,
+                })
+              : null}
+          </span>
+          <CollectionSection
+            title={translate('sections.featured')}
+            itemCount={isFeaturedLoading ? 0 : featuredItems.length}
+            error={
+              !isBootstrapping && sourceStatus.featured === 'error'
+                ? renderLoadError(['featured'])
+                : undefined
+            }
+            data-testid="templates-featured-section"
+          >
+            <Masonry>{featuredItems.map(renderTemplateTile)}</Masonry>
+          </CollectionSection>
+
+          <CollectionSection
+            title={translate('sections.all')}
+            itemCount={catalogItems.length}
+            isLoading={isAllLoading}
+            error={
+              !isAllLoading && hasLoadFailure && catalogItems.length === 0
+                ? renderLoadError(failedSources)
+                : undefined
+            }
+            data-testid="templates-all-section"
+          >
+            {hasLoadFailure && !isAllLoading ? (
+              <div role="alert">
+                <Card padding={CardPadding.SM}>
+                  <p className="text-sm text-muted-foreground">
+                    {renderLoadError(failedSources)}
+                  </p>
+                </Card>
+              </div>
+            ) : null}
+            {isAllLoading ? (
+              <WorkflowTemplatesSkeleton />
+            ) : visibleItems.length > 0 ? (
+              <div data-testid="templates-all-collection">
+                <Masonry>{visibleItems.map(renderTemplateTile)}</Masonry>
+              </div>
+            ) : (
               <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 text-center">
                 <p className="text-sm text-foreground/50">
                   {translate('noMatches')}
@@ -365,14 +355,13 @@ function WorkflowTemplatesPageContent() {
                   {translate('clearFilters')}
                 </Button>
               </div>
-            }
-            data-testid="templates-all-collection"
-          />
-        </CollectionSection>
+            )}
+          </CollectionSection>
 
-        {isCatalogEmpty ? (
-          <EmptyState title={translate('emptyCatalog')} />
-        ) : null}
+          {isCatalogEmpty ? (
+            <EmptyState title={translate('emptyCatalog')} />
+          ) : null}
+        </div>
       </div>
       <WorkflowTemplateDetailsPanel
         actionLabel={translate('actions.useTemplate')}
