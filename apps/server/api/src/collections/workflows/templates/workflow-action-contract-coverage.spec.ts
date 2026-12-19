@@ -220,8 +220,6 @@ describe('shipped workflow graphs honour published action input contracts', () =
         if (edge.sourceHandle === '__sequence__') continue;
         checked += 1;
         const input = String(edge.targetHandle ?? edge.source);
-        // These two replace the parameter envelope instead of naming an input.
-        if (input === 'parameters' || input === 'payload') continue;
         if (!contractAccepts(actionId, input)) {
           undeclared.push({ actionId, edgeId: String(edge.id), input });
         }
