@@ -71,6 +71,8 @@ export function useCanvasKeyboardShortcuts({
       }
 
       const isMod = e.ctrlKey || e.metaKey;
+      // Shift and Caps Lock report letters in upper case; match on one case
+      const key = e.key.toLowerCase();
 
       // Delete/Backspace - Delete selected elements
       if (e.key === 'Delete' || e.key === 'Backspace') {
@@ -80,7 +82,7 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // F - Fit view to selection (or all nodes if none selected)
-      if (e.key === 'f' && !isMod && !e.shiftKey) {
+      if (key === 'f' && !isMod && !e.shiftKey) {
         e.preventDefault();
         if (selectedNodeIds.length > 0) {
           const selectedNodes = filterItemsByIdLookup(
@@ -105,13 +107,13 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // Ctrl/Cmd+F - Open node search
-      if (e.key === 'f' && isMod && !e.shiftKey) {
+      if (key === 'f' && isMod && !e.shiftKey) {
         e.preventDefault();
         openNodeSearch();
       }
 
       // L - Toggle lock on selected nodes
-      if (e.key === 'l' && !isMod && !e.shiftKey) {
+      if (key === 'l' && !isMod && !e.shiftKey) {
         e.preventDefault();
         for (const nodeId of selectedNodeIds) {
           toggleNodeLock(nodeId);
@@ -119,7 +121,7 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // Ctrl+G - Create group from selected nodes
-      if (e.key === 'g' && isMod && !e.shiftKey) {
+      if (key === 'g' && isMod && !e.shiftKey) {
         e.preventDefault();
         if (selectedNodeIds.length > 1) {
           createGroup(selectedNodeIds);
@@ -127,7 +129,7 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // Ctrl+Shift+G - Ungroup (delete group containing selected nodes)
-      if (e.key === 'g' && isMod && e.shiftKey) {
+      if (key === 'g' && isMod && e.shiftKey) {
         e.preventDefault();
         const group = groups.find((candidate) =>
           hasSomeId(candidate.nodeIds, selectedNodeIdLookup),
@@ -138,13 +140,13 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // Ctrl+Shift+L - Unlock all nodes
-      if (e.key === 'l' && isMod && e.shiftKey) {
+      if (key === 'l' && isMod && e.shiftKey) {
         e.preventDefault();
         unlockAllNodes();
       }
 
       // Shift+I - Add image generator node at viewport center
-      if (e.key === 'I' && e.shiftKey && !isMod) {
+      if (key === 'i' && e.shiftKey && !isMod) {
         e.preventDefault();
         const position = {
           x: window.innerWidth / 2 - 150,
@@ -154,7 +156,7 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // Shift+V - Add video generator node at viewport center
-      if (e.key === 'V' && e.shiftKey && !isMod) {
+      if (key === 'v' && e.shiftKey && !isMod) {
         e.preventDefault();
         const position = {
           x: window.innerWidth / 2 - 150,
@@ -164,7 +166,7 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // Shift+P - Add prompt node at viewport center
-      if (e.key === 'P' && e.shiftKey && !isMod) {
+      if (key === 'p' && e.shiftKey && !isMod) {
         e.preventDefault();
         const position = {
           x: window.innerWidth / 2 - 150,
@@ -174,7 +176,7 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // Shift+L - Add LLM node at viewport center
-      if ((e.key === 'L' || e.key === 'l') && e.shiftKey && !isMod) {
+      if (key === 'l' && e.shiftKey && !isMod) {
         e.preventDefault();
         const position = {
           x: window.innerWidth / 2 - 150,
@@ -184,13 +186,13 @@ export function useCanvasKeyboardShortcuts({
       }
 
       // Cmd/Ctrl+Z - Undo
-      if (e.key === 'z' && isMod && !e.shiftKey) {
+      if (key === 'z' && isMod && !e.shiftKey) {
         e.preventDefault();
         useWorkflowStore.temporal.getState().undo();
       }
 
       // Cmd/Ctrl+Shift+Z - Redo
-      if (e.key === 'z' && isMod && e.shiftKey) {
+      if (key === 'z' && isMod && e.shiftKey) {
         e.preventDefault();
         useWorkflowStore.temporal.getState().redo();
       }
