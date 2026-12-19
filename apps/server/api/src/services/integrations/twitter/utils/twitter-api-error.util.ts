@@ -237,10 +237,15 @@ export function isTwitterRateLimitResponse(error: unknown): boolean {
   );
 }
 
+/**
+ * X sends quota headers with an out-of-credits answer too, but waiting does not
+ * clear that one, so it is never a rate limit.
+ */
 export function isTwitterRateLimitError(error: unknown): boolean {
   return (
-    isTwitterRateLimitResponse(error) ||
-    (isObjectLike(error) && isObjectLike(error.rateLimit))
+    !isTwitterCreditsDepletedError(error) &&
+    (isTwitterRateLimitResponse(error) ||
+      (isObjectLike(error) && isObjectLike(error.rateLimit)))
   );
 }
 
@@ -290,6 +295,10 @@ export function getTwitterRetryAfterMs(
  * Never collapse tier, rate-limit, or credential errors into an empty success.
  */
 export function mapTwitterApiError(error: unknown): string {
+  if (isTwitterCreditsDepletedError(error)) {
+    return X_CREDITS_DEPLETED_ERROR;
+  }
+
   const message = readMessage(error);
   const lower = message.toLowerCase();
   const status = readStatus(error);

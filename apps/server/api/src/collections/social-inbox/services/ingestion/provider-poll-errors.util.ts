@@ -1,3 +1,4 @@
+import { isTwitterCreditsDepletedError } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import {
   isObjectLike,
   readNonEmptyString,
@@ -58,7 +59,7 @@ export function isProviderForbidden(error: unknown): boolean {
 }
 
 export function isProviderRateLimit(error: unknown): boolean {
-  if (!isObjectLike(error)) {
+  if (!isObjectLike(error) || isTwitterCreditsDepletedError(error)) {
     return false;
   }
 

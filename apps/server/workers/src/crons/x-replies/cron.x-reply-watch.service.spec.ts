@@ -569,6 +569,22 @@ describe('CronXReplyWatchService', () => {
     ).not.toHaveBeenCalled();
   });
 
+  it('backs off an account whose X credits are depleted', async () => {
+    context.prisma.credential.findMany.mockResolvedValue([credential('a')]);
+    context.prisma.post.findMany.mockResolvedValue([
+      post('p1', 'a', '1800000000000000100'),
+    ]);
+    context.twitterService.listMentionsPage.mockRejectedValue(
+      Object.assign(new Error('credits depleted'), { code: 402 }),
+    );
+
+    await context.service.watchRecentPostReplies(NOW);
+    const second = await context.service.watchRecentPostReplies(NOW);
+
+    expect(second.skipped).toBe(1);
+    expect(context.twitterService.listMentionsPage).toHaveBeenCalledOnce();
+  });
+
   it('backs off a tier or scope refusal for the whole window', async () => {
     context.prisma.credential.findMany.mockResolvedValue([credential('a')]);
     context.prisma.post.findMany.mockResolvedValue([

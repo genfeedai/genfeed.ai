@@ -102,6 +102,19 @@ function executeAction(
 }
 
 describe('formatSocialReadProviderError', () => {
+  it('keeps the out-of-credits reason when X also sends quota headers', () => {
+    const error = formatSocialReadProviderError({
+      code: 402,
+      data: { type: 'https://api.x.com/2/problems/credits-depleted' },
+      message: 'Payment Required: credits depleted',
+      rateLimit: { reset: 1_797_634_919 },
+    });
+
+    expect(error.message).toBe(
+      'socialRead twitter provider failed: Payment Required: credits depleted',
+    );
+  });
+
   it('names twitter and includes reset timing for 429s', () => {
     const error = formatSocialReadProviderError({
       code: 429,

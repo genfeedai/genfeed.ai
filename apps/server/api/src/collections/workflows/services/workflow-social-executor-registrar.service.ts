@@ -6,6 +6,7 @@ import { YoutubeSocialAdapter } from '@api/collections/workflows/services/adapte
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
+import { isTwitterCreditsDepletedError } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import { buildTwitterStatusUrl } from '@api/services/integrations/twitter/utils/twitter-post-id.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -635,9 +636,10 @@ export function formatSocialReadProviderError(error: unknown): Error {
   ) as TwitterProviderErrorShape;
   const message = readProviderErrorMessage(error);
   const isRateLimit =
-    shape.code === 429 ||
-    Boolean(shape.rateLimit) ||
-    RATE_LIMIT_ERROR_PATTERN.test(message);
+    !isTwitterCreditsDepletedError(error) &&
+    (shape.code === 429 ||
+      Boolean(shape.rateLimit) ||
+      RATE_LIMIT_ERROR_PATTERN.test(message));
 
   if (isRateLimit) {
     const resetIso = readRateLimitResetIso(shape);
