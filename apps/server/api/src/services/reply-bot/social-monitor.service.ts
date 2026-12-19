@@ -22,6 +22,7 @@ import type {
 import { ApifyService } from '@api/services/integrations/apify/services/apify.service';
 import { runWithDefaultApifyCaller } from '@api/services/integrations/apify/utils/apify-caller.context';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
+import { isTwitterCreditsDepletedError } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import {
   ReplyBotPlatform,
   ReplyBotType,
@@ -387,7 +388,7 @@ export class SocialMonitorService {
       ? [brandAccessToken, undefined]
       : [undefined];
 
-    let lastError: unknown;
+    const failures: unknown[] = [];
     for (const accessToken of tokenAttempts) {
       try {
         const replies = await this.twitterService.getTweetReplies(tweetId, {
@@ -420,7 +421,7 @@ export class SocialMonitorService {
           text: reply.text,
         }));
       } catch (error: unknown) {
-        lastError = error;
+        failures.push(error);
         this.loggerService.warn(
           `${this.constructorName} official X replies failed`,
           {
@@ -432,7 +433,12 @@ export class SocialMonitorService {
       }
     }
 
-    throw lastError;
+    // X is out of credits only when every credential says so. A rate limit or
+    // an outage on either one can clear on its own, so that failure wins.
+    const otherFailures = failures.filter(
+      (error) => !isTwitterCreditsDepletedError(error),
+    );
+    throw otherFailures.at(-1) ?? failures.at(-1);
   }
 
   private async getTwitterMentions(
