@@ -13,6 +13,7 @@ import { UpdateTaskDto } from '@api/collections/tasks/dto/update-task.dto';
 import { UpdateTaskOutputDto } from '@api/collections/tasks/dto/update-task-output.dto';
 import { type TaskDocument } from '@api/collections/tasks/schemas/task.schema';
 import { TaskReviewAccessService } from '@api/collections/tasks/services/task-review-access.service';
+import { applyTaskReviewTransition } from '@api/collections/tasks/services/task-review-transition.util';
 import { TasksService } from '@api/collections/tasks/services/tasks.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -37,9 +38,7 @@ import type {
   JsonApiSingleResponse,
   SortObject,
 } from '@genfeedai/contracts/interfaces';
-import { buildReviewInboxItemId } from '@genfeedai/contracts/interfaces';
 import { TaskSerializer } from '@genfeedai/serializers';
-import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   BadRequestException,
@@ -318,7 +317,18 @@ export class TasksController extends BaseCRUDController<
     @Body() updateDto: UpdateTaskDto,
   ): Promise<JsonApiSingleResponse> {
     if (updateDto.reviewState) {
-      return this.applyReviewTransition(request, user, id, updateDto);
+      const doc = await applyTaskReviewTransition(
+        {
+          tasksService: this.tasksService,
+          taskReviewAccess: this.taskReviewAccess,
+          moduleRef: this.moduleRef,
+        },
+        request,
+        user,
+        id,
+        updateDto,
+      );
+      return serializeSingle(request, TaskSerializer, doc);
     }
 
     await this.taskReviewAccess.assertCanPatchTask(
@@ -352,120 +362,6 @@ export class TasksController extends BaseCRUDController<
     }
 
     return result;
-  }
-
-  /** Review transition driven by `reviewState` on `PATCH /tasks/:id`; exclusive with other field updates. */
-  private async applyReviewTransition(
-    request: Request,
-    user: User,
-    id: string,
-    updateDto: UpdateTaskDto,
-  ): Promise<JsonApiSingleResponse> {
-    const { reviewState, reason, ...rest } = updateDto;
-    // Fields the request left out still arrive as own `undefined` properties.
-    if (Object.values(rest).some((value) => value !== undefined)) {
-      throw new BadRequestException(
-        'A reviewState transition cannot be combined with other field updates.',
-      );
-    }
-
-    const organization = user.organizationId;
-    const userId = user.userId ?? user.id;
-    await this.taskReviewAccess.assertCanDecideTask(user, id, reviewState);
-
-    const task = await this.tasksService.findOneSelect(
-      scopedWhere(organization, { id }),
-      { config: true },
-    );
-    const config = task?.config;
-    if (isRecord(config) && config.source === 'review-gate') {
-      const { workflowId, workflowExecutionId: executionId, nodeId } = config;
-      if (
-        typeof workflowId !== 'string' ||
-        typeof executionId !== 'string' ||
-        typeof nodeId !== 'string'
-      ) {
-        throw new BadRequestException('Missing workflow review link.');
-      }
-      // The workflow notifier already depends on tasks. Resolve the inbox
-      // lazily so task-only workers need no dependency on the execution graph.
-      const { ReviewInboxService } = await import(
-        '@api/collections/review-inbox/services/review-inbox.service'
-      );
-      const { ReviewInboxDecisionService } = await import(
-        '@api/collections/review-inbox/services/review-inbox-decision.service'
-      );
-      const inbox = this.moduleRef.get(ReviewInboxService, { strict: false });
-      const decisions = this.moduleRef.get(ReviewInboxDecisionService, {
-        strict: false,
-      });
-      const access = await inbox.resolveViewerAccess(
-        Object.assign(request, { user }),
-        resolveTenantReadScope(user),
-      );
-      const approved = reviewState === 'approved';
-      const result = await decisions.decide(
-        user,
-        access,
-        {
-          decision: approved ? 'approve' : 'reject',
-          itemId: buildReviewInboxItemId({
-            kind: 'workflow_review_gate',
-            executionId,
-            nodeId,
-          }),
-          reason,
-        },
-        { taskId: id, workflowId },
-      );
-      // The gate owns task closure. Never apply a second task transition.
-      const closed = await this.tasksService.findOne(
-        scopedWhere(organization, { id }),
-      );
-      if (
-        result.status !== (approved ? 'approved' : 'rejected') ||
-        closed?.reviewState !== (approved ? 'approved' : 'dismissed')
-      ) {
-        throw new ConflictException(
-          'Workflow and task review states do not match. Refresh before continuing.',
-        );
-      }
-      return serializeSingle(request, TaskSerializer, closed);
-    }
-
-    let doc: TaskDocument;
-    switch (reviewState) {
-      case 'approved':
-        doc = await this.tasksService.approve(
-          id,
-          organization,
-          userId,
-          toWorkflowActor(resolveKnowledgeActor(user)),
-        );
-        break;
-      case 'changes_requested':
-        doc = await this.tasksService.requestChanges(
-          id,
-          organization,
-          userId,
-          reason ?? '',
-          toWorkflowActor(resolveKnowledgeActor(user)),
-        );
-        break;
-      case 'dismissed':
-        doc = await this.tasksService.dismiss(
-          id,
-          organization,
-          userId,
-          reason,
-          toWorkflowActor(resolveKnowledgeActor(user)),
-        );
-        break;
-      default:
-        throw new BadRequestException('Unsupported reviewState transition.');
-    }
-
-    return serializeSingle(request, TaskSerializer, doc);
   }
 
   /** Keep or un-keep a task output: `isKept: true` marks an approved keeper. */
