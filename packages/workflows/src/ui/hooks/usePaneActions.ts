@@ -54,10 +54,8 @@ export function usePaneActions() {
         })),
       );
 
-      // Fit view after layout with a small delay to allow DOM update
-      setTimeout(() => {
-        void reactFlow.fitView({ padding: FIT_PADDING.graph });
-      }, 50);
+      // React Flow queues this behind setNodes, so it fits the new positions
+      void reactFlow.fitView({ padding: FIT_PADDING.graph });
     },
     [reactFlow],
   );
