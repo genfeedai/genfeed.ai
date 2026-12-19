@@ -175,10 +175,9 @@ describe('Studio identity gallery data', () => {
 
   it('names an unnamed catalog voice as untitled', () => {
     mocks.catalogVoices = [
-      {
-        ...makeCatalogVoice('voice-row-1', VoiceProvider.ELEVENLABS),
+      Object.assign(makeCatalogVoice('voice-row-1', VoiceProvider.ELEVENLABS), {
         metadataLabel: undefined,
-      },
+      }),
     ];
     const { result } = renderHook(() =>
       useStudioPlaygroundIdentities({ modelKey: 'auto', type: 'voice' }),
