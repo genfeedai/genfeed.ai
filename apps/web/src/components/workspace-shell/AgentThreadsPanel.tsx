@@ -18,19 +18,17 @@ import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/co
 import type { ThreadListStatus } from '@genfeedai/props/ui/lists/thread-list.props';
 import { NotificationsService } from '@services/core/notifications.service';
 import SearchField from '@ui/content/search-field/SearchField';
-import { formatThreadTime } from '@ui/lists/thread-list/group-by-recency';
 import {
   ThreadListRow,
   ThreadListSection,
   ThreadListSubtitle,
-  useLocalDayClock,
 } from '@ui/lists/thread-list/ThreadList';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Sparkles, SquarePen } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
 import { useAgentThreadGroups } from '@/components/workspace-shell/use-agent-thread-groups';
@@ -44,6 +42,7 @@ import {
   AgentThreadsLoadFailed,
   AgentThreadsLoadMore,
 } from './AgentThreadsPaging';
+import AgentThreadTime from './AgentThreadTime';
 import { reloadOpenThreadMessages } from './reload-open-thread-messages.util';
 
 /** Open by default: what needs the operator, what runs, what just finished. */
@@ -100,8 +99,6 @@ export default function AgentThreadsPanel({
 }: AgentThreadsPanelProps) {
   const translate = useTranslations('common.agentThreads');
   const translateOutput = useTranslations('common.agentOutput');
-  const locale = useLocale();
-  const now = useLocalDayClock();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -426,11 +423,9 @@ export default function AgentThreadsPanel({
             ]}
           />
         }
-        time={formatThreadTime(
-          thread.lastActivityAt ?? thread.updatedAt,
-          locale,
-          now,
-        )}
+        time={
+          <AgentThreadTime value={thread.lastActivityAt ?? thread.updatedAt} />
+        }
         title={title}
       />
     );

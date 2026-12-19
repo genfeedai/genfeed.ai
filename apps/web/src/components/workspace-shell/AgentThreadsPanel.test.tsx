@@ -127,6 +127,29 @@ describe('AgentThreadsPanel', () => {
     useAgentChatStore.setState({ snoozedThreadIds: new Set<string>() });
   });
 
+  it('says how long ago a thread moved today, and keeps counting', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 10, 5, 9, 10));
+      renderPanel({
+        threads: [
+          makeThread('running', 'Cut the trailer', {
+            lastActivityAt: new Date(2026, 10, 5, 9, 5).toISOString(),
+            runStatus: 'running',
+          }),
+        ],
+      });
+      const row = screen.getByTestId('agent-threads-panel-thread-running');
+      expect(row).toHaveTextContent('5m');
+      expect(row).not.toHaveTextContent('AM');
+
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(row).toHaveTextContent('6m');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows what needs the operator, what runs and what is ready, and never the master', () => {
     renderPanel();
 
