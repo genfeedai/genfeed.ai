@@ -6,7 +6,6 @@ import type { ContextSidebarContextValue } from '@props/ui/context-sidebar.props
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
 import type { AgentConversationWorkspaceProps } from '@/features/agents/props/agent-conversation-workspace.props';
 
 const mocks = vi.hoisted(() => ({
@@ -92,21 +91,12 @@ vi.mock('./use-master-thread', () => ({
   }),
 }));
 
-vi.mock('./use-thread-resolution', () => ({
-  useThreadResolution: () => ({
-    hasMoreResolved: false,
-    isLoadingMoreResolved: false,
-    loadMoreResolved: vi.fn(),
-    pendingThreadIds: new Set<string>(),
-    reopenThread: vi.fn(),
-    resolveThread: vi.fn(),
-    resolvedThreads: [],
-  }),
-}));
-
-vi.mock('./use-agent-thread-links', () => ({
-  useAgentThreadLinks: () => ({
+vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
+  useAgentThreadDirectory: () => ({
+    agentApiService: null,
     buildThreadHref: (id: string) => `/acme/moonrise/agent/${id}`,
+    isLoading: false,
+    resolution: {},
   }),
 }));
 
@@ -127,30 +117,6 @@ vi.mock('./AgentWorkspacePageShell', () => ({
       data-testid="agent-workspace-shell"
     >
       Shell:{threadId}
-    </div>
-  ),
-}));
-
-vi.mock('@/components/workspace-shell/AgentThreadsPanel', () => ({
-  default: ({
-    assistantHref,
-    isAssistantOpen,
-    onNewThread,
-    onOpenThread,
-    openThreadId,
-  }: AgentThreadsPanelProps) => (
-    <div
-      data-assistant-href={assistantHref}
-      data-assistant-open={String(Boolean(isAssistantOpen))}
-      data-open-thread={openThreadId ?? ''}
-      data-testid="agent-threads-panel"
-    >
-      <button onClick={onNewThread} type="button">
-        New thread
-      </button>
-      <button onClick={() => onOpenThread?.('thread-2')} type="button">
-        Open thread 2
-      </button>
     </div>
   ),
 }));
@@ -222,45 +188,17 @@ describe('AgentConversationWorkspace', () => {
       </ShellPanelToggleProvider>,
     );
 
-  it('lists the threads beside the assistant on its own page', () => {
-    renderInShell();
-
+  it('gives the page to the assistant, then to the picked thread', () => {
+    const assistant = renderInShell();
     expect(screen.getByTestId('agent-workspace-shell')).toHaveTextContent(
       'Shell:master-1',
     );
-    const panel = screen.getByTestId('agent-threads-panel');
-    expect(panel).toHaveAttribute('data-assistant-open', 'true');
-    expect(panel).toHaveAttribute(
-      'data-assistant-href',
-      '/acme/moonrise/agent',
-    );
-    expect(panel).toHaveAttribute('data-open-thread', '');
-  });
+    assistant.unmount();
 
-  it('gives the page to the picked thread and keeps the list', () => {
     renderInShell({ kind: 'thread', threadId: 'thread-1' });
-
     expect(screen.getByTestId('agent-workspace-shell')).toHaveTextContent(
       'Shell:thread-1',
     );
-    const panel = screen.getByTestId('agent-threads-panel');
-    expect(panel).toHaveAttribute('data-assistant-open', 'false');
-    expect(panel).toHaveAttribute('data-open-thread', 'thread-1');
-  });
-
-  it('navigates to a picked thread and closes the last one’s outputs', () => {
-    renderInShell();
-    fireEvent.click(screen.getByRole('button', { name: 'Open thread 2' }));
-
-    expect(mocks.push).toHaveBeenCalledWith('/acme/moonrise/agent/thread-2');
-    expect(mocks.host.onCloseContext).toHaveBeenCalled();
-  });
-
-  it('starts a new thread from the list', () => {
-    renderInShell();
-    fireEvent.click(screen.getByRole('button', { name: 'New thread' }));
-
-    expect(mocks.push).toHaveBeenCalledWith('/acme/moonrise/agent/new');
   });
 
   it('waits for the assistant instead of showing an empty chat in its place', () => {

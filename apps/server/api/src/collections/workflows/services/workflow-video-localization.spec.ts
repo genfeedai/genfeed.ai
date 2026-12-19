@@ -1,6 +1,7 @@
 import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-generation-executor-registrar.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
+import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
 import type {
   INodeExecutor,
   NodeExecutor,
@@ -85,6 +86,14 @@ describe('Text-to-speech workflow input ports', () => {
         undefined,
       ),
       { generateAndUploadAudio } as unknown as Arguments[3],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      createStepChargeLedger().stepCharge,
     ).register({
       registerExecutor: (name: string, handler: NodeExecutor) =>
         handlers.set(name, handler),

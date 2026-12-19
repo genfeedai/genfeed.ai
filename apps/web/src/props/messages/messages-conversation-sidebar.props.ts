@@ -62,9 +62,13 @@ export interface MessagesConversationSidebarProps {
   onClearFilters: () => void;
   onConversationTypeChange: (conversationType: MessagesSurface) => void;
   onCredentialIdChange: (credentialId: string) => void;
+  /**
+   * Closes the phone drawer the list is in. Called with what opens behind it:
+   * a conversation or the sync details, never a filter or the search.
+   */
+  onClose?: VoidFunction;
   onMarkAllRead?: () => void;
   onNextPage: () => void;
-  onOAuthConnect?: (platform: string) => void | Promise<void>;
   onOpenSyncHealth?: () => void;
   onPlatformChange: (platform: SocialPlatform | 'all') => void;
   /** A row's pointer or focus intent to open it; null when it leaves the row. */

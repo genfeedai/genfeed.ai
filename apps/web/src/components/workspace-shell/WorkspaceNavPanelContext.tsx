@@ -8,10 +8,15 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
+import type { WorkspaceNavPanelPortalTarget } from '@/props/ui/app-sidebar.props';
 
 type WorkspaceNavPanelContextValue = {
-  readonly portalTargets: readonly HTMLElement[];
-  readonly registerPortalTarget: (target: HTMLElement) => () => void;
+  readonly portalTargets: readonly WorkspaceNavPanelPortalTarget[];
+  readonly registerPortalTarget: (
+    element: HTMLElement,
+    onClose?: () => void,
+  ) => () => void;
 };
 
 const WorkspaceNavPanelContext =
@@ -30,16 +35,22 @@ export function WorkspaceNavPanelProvider({
 }: {
   readonly children: ReactNode;
 }) {
-  const [portalTargets, setPortalTargets] = useState<HTMLElement[]>([]);
-  const registerPortalTarget = useCallback((target: HTMLElement) => {
-    setPortalTargets((previous) =>
-      previous.includes(target) ? previous : [...previous, target],
-    );
-    return () =>
-      setPortalTargets((previous) =>
-        previous.filter((entry) => entry !== target),
-      );
-  }, []);
+  const [portalTargets, setPortalTargets] = useState<
+    readonly WorkspaceNavPanelPortalTarget[]
+  >([]);
+  const registerPortalTarget = useCallback(
+    (element: HTMLElement, onClose?: () => void) => {
+      setPortalTargets((previous) => [
+        ...previous.filter((entry) => entry.element !== element),
+        { element, onClose },
+      ]);
+      return () =>
+        setPortalTargets((previous) =>
+          previous.filter((entry) => entry.element !== element),
+        );
+    },
+    [],
+  );
   const value = useMemo(
     () => ({ portalTargets, registerPortalTarget }),
     [portalTargets, registerPortalTarget],
@@ -58,11 +69,12 @@ export function useWorkspaceNavPanel(): WorkspaceNavPanelContextValue | null {
 
 export function WorkspaceNavPanelTarget() {
   const register = useWorkspaceNavPanel()?.registerPortalTarget;
+  const onClose = useSidebarClose();
   const ref = useCallback(
-    (target: HTMLDivElement | null) => {
-      if (target && register) return register(target);
+    (element: HTMLDivElement | null) => {
+      if (element && register) return register(element, onClose);
     },
-    [register],
+    [onClose, register],
   );
   return (
     <div

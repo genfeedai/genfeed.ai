@@ -49,6 +49,17 @@ function RailComponent({
   );
 }
 
+function ClosableMenu({
+  onClose,
+  onRender,
+}: {
+  onClose?: () => void;
+  onRender: (onClose?: () => void) => void;
+}): ReactElement {
+  onRender(onClose);
+  return <div data-testid="closable-menu">Menu</div>;
+}
+
 function MenuToggleTopbar({ onMenuToggle }: TopbarProps): ReactElement {
   return (
     <button type="button" onClick={onMenuToggle}>
@@ -558,6 +569,68 @@ describe('AppLayout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('mobile-app-rail')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('menu-component')).toHaveLength(1);
+  });
+
+  it('gives the phone menu the same close handler on every render', () => {
+    const closeHandlers: unknown[] = [];
+    const renderLayout = (content: string) => (
+      <AppLayout
+        menuComponent={
+          <ClosableMenu onRender={(onClose) => closeHandlers.push(onClose)} />
+        }
+        topbarComponent={MenuToggleTopbar}
+      >
+        <div>{content}</div>
+      </AppLayout>
+    );
+    const { rerender } = render(renderLayout('First'));
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    rerender(renderLayout('Second'));
+
+    // The desktop menu gets no handler; the open drawer's is always the same.
+    const phoneHandlers = closeHandlers.filter(Boolean);
+    expect(phoneHandlers.length).toBeGreaterThan(1);
+    expect(new Set(phoneHandlers).size).toBe(1);
+  });
+
+  it('lets the mobile menu shrink to the drawer instead of its longest line', () => {
+    render(
+      <AppLayout
+        menuComponent={<MenuComponent />}
+        topbarComponent={MenuToggleTopbar}
+      >
+        <div>Content</div>
+      </AppLayout>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+
+    // Every flex item between the drawer and the menu needs min-w-0: one
+    // without it takes the width of its longest unwrapped line.
+    const drawer = screen.getByRole('dialog', { name: 'Navigation' });
+    const menu = drawer.querySelector('[data-testid="menu-component"]');
+    const menuColumn = menu?.parentElement;
+    expect(menuColumn).toHaveClass('min-w-0');
+    expect(menuColumn?.parentElement).toHaveClass('min-w-0');
+    expect(menuColumn?.parentElement?.parentElement).toBe(drawer);
+  });
+
+  it('sizes the mobile drawer from variables set on the drawer itself', () => {
+    render(
+      <AppLayout
+        menuComponent={<MenuComponent />}
+        topbarComponent={MenuToggleTopbar}
+      >
+        <div>Content</div>
+      </AppLayout>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+
+    // The drawer is portalled out of the layout root, so it inherits nothing.
+    const drawer = screen.getByRole('dialog', { name: 'Navigation' });
+    expect(drawer.style.getPropertyValue('--shell-topbar-height')).toBe('48px');
+    expect(drawer.style.getPropertyValue('--desktop-rail-width')).toBe('0px');
   });
 
   it('closes the mobile drawer on Escape', () => {

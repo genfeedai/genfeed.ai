@@ -105,7 +105,7 @@ This decision was checked against the repository and live issue state on
   artifact/version store; `Asset.sha256` exists, while publish review currently
   uses `Post.reviewDecision`, `reviewEvents`, and a free-form status string.
 - Product modules are Admin flags (#5468): switching one off hides it from the
-  app rail and answers 404 on its routes and API, except for superadmins. The
+  sidebar and answers 404 on its routes and API, except for superadmins. The
   agent-first shell is not a flag and cannot be disabled by configuration.
 
 ## Optimization Target And Considered Approaches
@@ -462,7 +462,7 @@ Demoting the conversation from a state to a surface removes no route: the
 accepted Library compatibility hard cut reduces the current executable
 baseline by one.
 
-The app rail is discovery for nine primary modules, not the inventory.
+The sidebar is discovery for the primary pages, not the inventory.
 
 | Route family                                                           | Required availability   | Allowed shell treatment                            | Important non-switcher coverage                                                                                                                                                      |
 | ---------------------------------------------------------------------- | ----------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -106,9 +106,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} trainings / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -365,5 +365,16 @@ describe('TrainingsList', () => {
     expect(
       screen.getByRole('navigation', { name: 'pagination' }),
     ).toHaveTextContent('61 trainings / 5 pages');
+  });
+
+  it('counts a single training in the singular', async () => {
+    mockFindAllPage.mockResolvedValue(
+      paginatedResponse([buildTraining()], { totalDocs: 1, totalPages: 1 }),
+    );
+    renderTrainingsList();
+    await screen.findByText('Brand Style v1');
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent('1 training / 1 pages');
   });
 });

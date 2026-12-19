@@ -943,8 +943,9 @@
     },
     "organizationModules": {
       "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier les paramètres des modules.",
+      "manageApps": "Gérer les applications",
       "paidPlan": "Forfait payant",
-      "subscriptionRequired": "Nécessite un abonnement mensuel. Reste hors de la barre tant que vous ne vous abonnez pas.",
+      "subscriptionRequired": "Nécessite un abonnement mensuel. N’apparaît pas dans la barre latérale tant que vous ne vous abonnez pas.",
       "subscriptionAction": "S'abonner",
       "shown": "Affiché",
       "hidden": "Masqué",
@@ -1129,6 +1130,18 @@
     "subscribers": "Abonnés",
     "forYou": "Pour vous"
   },
+  "appSidebar": {
+    "navigation": "Navigation principale",
+    "newThread": "Nouveau fil",
+    "calendar": "Calendrier",
+    "more": "Plus",
+    "keep": "Garder",
+    "hide": "Masquer",
+    "keepPage": "Garder {page} dans la barre latérale",
+    "hidePage": "Masquer {page} de la barre latérale",
+    "backToThreads": "Retour aux fils",
+    "needYou": "{count, plural, one {# fil a besoin de vous} other {# fils ont besoin de vous}}"
+  },
   "appRail": {
     "apps": "Applications",
     "allApps": "Toutes les applications",
@@ -1145,7 +1158,7 @@
     "homeTitle": "Application d’accueil",
     "homeDescription": "L’application qui s’ouvre après la connexion.",
     "homeDefault": "Par défaut ({app})",
-    "saveFailed": "Impossible d’enregistrer les modifications de votre barre. Elles seront renvoyées à votre prochaine modification.",
+    "saveFailed": "Impossible d’enregistrer vos applications épinglées. Elles seront renvoyées à votre prochaine modification.",
     "reordered": "{app} déplacé à la position {position} sur {total}.",
     "navigation": "Navigation des applications",
     "goTo": "Aller à {app}",
@@ -1744,7 +1757,7 @@
     "posts": "Publications"
   },
   "listSearch": {
-    "captions": "Rechercher des légendes",
+    "captions": "Rechercher des sous-titres",
     "scenes": "Rechercher des scènes",
     "brands": "Rechercher des marques",
     "programs": "Rechercher des programmes"
@@ -1968,6 +1981,7 @@
         "returnsTo": "Retourne vers {host}",
         "adminNotice": "Il s'agit de la connexion d'administration du personnel Genfeed. Ce client peut aussi effectuer des actions d'administration dans cette organisation et approuver lui-même ses actions en attente.",
         "scopesLabel": "{clientName} peut",
+        "addHint": "{clientName} n'a pas demandé les autorisations non cochées. Cochez celles que vous voulez ajouter.",
         "mediaInvite": "Besoin d'images, de vidéo ou d'audio ?",
         "mediaInviteAction": "Connecter tous les outils",
         "tiles": {
@@ -2279,6 +2293,8 @@
       "teammate": "Coéquipier",
       "title": "Transférer à un coéquipier"
     },
+    "loadFailed": "Impossible de charger vos fils.",
+    "loadMore": "Charger plus",
     "loadMoreResolved": "Charger plus de fils résolus",
     "loading": "Chargement des fils",
     "noMatches": "Aucun fil ne correspond.",
@@ -2286,7 +2302,9 @@
     "reopen": "Rouvrir",
     "resolve": "Résoudre",
     "resolved": "Résolu",
+    "retryLoad": "Réessayer",
     "search": "Rechercher des fils",
+    "searching": "Recherche dans tous vos fils…",
     "selection": {
       "bulkFailed": "{count, plural, one {# fil n'a pas pu être mis à jour et reste sélectionné.} other {# fils n'ont pas pu être mis à jour et restent sélectionnés.}}",
       "clear": "Effacer",
@@ -2794,7 +2812,6 @@
         "reviewContext": "Contexte de relecture",
         "reviewContextDescription": "Ouvert depuis la boîte de publication avec le contexte d'opportunité de l'agent.",
         "status": "Statut",
-        "totalLabel": "opportunités",
         "unavailable": "Indisponible"
       }
     },
@@ -2973,6 +2990,7 @@
       "statusCompleted": "Terminée",
       "statusFailed": "Échouée",
       "statusPending": "En attente",
+      "statusAwaitingApproval": "En attente d’approbation",
       "statusRunning": "En cours",
       "justNow": "à l'instant",
       "minutesAgo": "il y a {minutes} min",
@@ -3163,6 +3181,10 @@
         "noOutputsYet": "Les médias apparaissent ici à mesure que les étapes se terminent.",
         "summary": "Résumé",
         "details": "Détails",
+        "awaitingApproval": "Cette exécution attend une approbation",
+        "approve": "Approuver",
+        "reject": "Rejeter",
+        "approvalFailed": "Votre décision n’a pas pu être enregistrée. Réessayez.",
         "panelTabs": "Sections de l’exécution"
       },
       "runConfirm": {
@@ -3203,14 +3225,16 @@
         "completed": "Terminée",
         "failed": "Échouée",
         "running": "En cours",
-        "upcoming": "À venir"
+        "upcoming": "À venir",
+        "waiting": "En attente d’approbation"
       },
       "counts": {
         "cancelled": "{count, plural, one {# annulée} other {# annulées}}",
         "completed": "{count, plural, one {# terminée} other {# terminées}}",
         "failed": "{count, plural, one {# échouée} other {# échouées}}",
         "running": "{count} en cours",
-        "upcoming": "{count} à venir"
+        "upcoming": "{count} à venir",
+        "waiting": "{count} en attente d’approbation"
       },
       "notices": {
         "paused": "{count, plural, one {# planification en pause n’apparaît} other {# planifications en pause n’apparaissent}} pas dans le calendrier.",
@@ -3326,6 +3350,7 @@
       "needsReview": "À examiner",
       "needsReviewCompact": "À examiner",
       "readOnly": "Lecture seule",
+      "viewOnlyAccess": "Vous avez un accès en consultation aux messages : vous ne pouvez pas répondre.",
       "review": "Examiner",
       "openExternal": "Ouvrir",
       "readSynced": "Lecture synchronisée",
@@ -3372,7 +3397,7 @@
       },
       "previousPage": "Page précédente des conversations",
       "searchAria": "Rechercher dans les conversations sociales",
-      "searchPlaceholder": "Rechercher des messages",
+      "searchPlaceholder": "Rechercher",
       "status": "Statut",
       "surfaces": {
         "all": "Tous",
@@ -3808,7 +3833,6 @@
         "breakout": "Breakout, 10x ou plus",
         "outlier": "Outlier, 3x ou plus"
       },
-      "totalLabel": "outliers",
       "postBy": "Publication de {handle}",
       "niches": {
         "ai": "IA",
@@ -4144,7 +4168,7 @@
     "library": "Bibliothèque",
     "calendar": "Calendrier",
     "analytics": "Analytique",
-    "threads": "Fils",
+    "menu": "Menu",
     "threadsEmpty": "Vos fils apparaîtront ici.",
     "signIn": "Se connecter",
     "createAccount": "Créer un compte",

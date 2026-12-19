@@ -208,6 +208,7 @@ describe('BrandTopVideosSection', () => {
     renderSection();
 
     expect(await screen.findByText('Launch hook')).toBeInTheDocument();
+    expect(screen.getByText('1 video')).toBeInTheDocument();
     expect(mocks.findAllVideos).toHaveBeenCalledWith(
       {
         brand: 'brand-1',

@@ -224,7 +224,9 @@ function ScenesListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={elementCopy.plural}
+          totalLabel={elementCopy.totalLabel(
+            scenesQuery.data?.totals.totalDocs ?? 0,
+          )}
           totals={scenesQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

@@ -68,7 +68,8 @@ export function useOutputContextOpen(
   useResetOnChange([hasContextView, agentRequest, pathname], () => {
     if (agentRequest) {
       setOpenPath(pathname);
-    } else if (!hasContextView) {
+    } else if (!hasContextView || openPath !== pathname) {
+      // Leaving the page closes it, so coming back does not find it open.
       setOpenPath(null);
     }
   });

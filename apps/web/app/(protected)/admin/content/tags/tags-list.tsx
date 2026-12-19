@@ -25,6 +25,7 @@ function TagsListContent(props: TagsListProps) {
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
   const translate = useTranslations('pages.adminContent.tags');
+  const translateTotal = useTranslations('ui.listTotals');
   const {
     canEditTag,
     filteredAndSortedTags,
@@ -255,7 +256,11 @@ function TagsListContent(props: TagsListProps) {
       />
 
       <div className="mt-4">
-        <AutoPagination showTotal totalLabel="tags" totals={pageTotals} />
+        <AutoPagination
+          showTotal
+          totalLabel={translateTotal('tags', { count: pageTotals.totalDocs })}
+          totals={pageTotals}
+        />
       </div>
 
       <TagsListModals

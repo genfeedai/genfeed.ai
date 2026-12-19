@@ -767,6 +767,29 @@ describe('AgentChatInput', () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
+  it('adds a line break instead of sending on Cmd/Ctrl+Enter', async () => {
+    const onSend = vi.fn();
+    storeState.composerSeed = {
+      content: 'First line',
+      nonce: 1,
+      threadId: null,
+    };
+
+    render(<AgentChatInput onSend={onSend} />);
+
+    const composer = screen.getByRole('textbox');
+    await waitFor(() => expect(composer).toHaveTextContent('First line'));
+    const breaksBefore = composer.querySelectorAll('br').length;
+
+    // The editor reads "Mod" as Ctrl outside macOS, which is what jsdom reports.
+    fireEvent.keyDown(composer, { ctrlKey: true, key: 'Enter' });
+
+    expect(onSend).not.toHaveBeenCalled();
+    expect(composer.querySelectorAll('br').length).toBeGreaterThan(
+      breaksBefore,
+    );
+  });
+
   it('does not send on Enter when the composer is empty', () => {
     const onSend = vi.fn();
 

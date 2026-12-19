@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   getService: vi.fn(),
   notifyError: vi.fn(),
   resumeExecution: vi.fn(),
+  submitApproval: vi.fn(),
   listExecutionOutputs: vi.fn(),
   href: vi.fn((path: string) => `/demo/FUDNEWS${path}`),
 }));
@@ -117,6 +118,32 @@ const failedRun = {
   status: 'FAILED',
 };
 
+const waitingRun = {
+  ...completedRun,
+  completedAt: undefined,
+  metadata: {
+    eta: {
+      currentPhase: 'Waiting for approval: Review',
+      estimatedDurationMs: 90_000,
+      etaConfidence: 'low',
+    },
+    pendingApproval: {
+      nodeId: 'finalCheck',
+      requestedAt: '2026-08-19T09:03:00.000Z',
+    },
+  },
+  nodeResults: [
+    {
+      nodeId: 'finalCheck',
+      nodeType: 'reviewGate',
+      startedAt: '2026-08-19T09:03:00.000Z',
+      status: 'RUNNING',
+    },
+  ],
+  progress: 60,
+  status: 'RUNNING',
+};
+
 function renderRun(executionId = 'exec-1', client = createTestQueryClient()) {
   return render(<ExecutionDetailPage executionId={executionId} />, {
     wrapper: queryClientWrapper(client),
@@ -137,6 +164,7 @@ describe('ExecutionDetailPage', () => {
       getExecution: mocks.getExecution,
       listExecutionOutputs: mocks.listExecutionOutputs,
       resumeExecution: mocks.resumeExecution,
+      submitApproval: mocks.submitApproval,
     });
   });
 
@@ -223,6 +251,88 @@ describe('ExecutionDetailPage', () => {
       screen.getByText('This run could not be loaded'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Run not found')).toBeNull();
+  });
+
+  it('says the run waits for approval instead of running with time left', async () => {
+    mocks.getExecution.mockResolvedValue(waitingRun);
+    renderRun();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This run is waiting for approval',
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Final Check');
+    // The run and the step it stopped at.
+    expect(screen.getAllByText('Waiting for approval')).toHaveLength(2);
+    expect(screen.queryByText('Running')).toBeNull();
+    expect(screen.queryByText(/Usually takes/)).toBeNull();
+  });
+
+  it('still shows the time left of a run that is working', async () => {
+    mocks.getExecution.mockResolvedValue({
+      ...waitingRun,
+      metadata: { ...waitingRun.metadata, pendingApproval: null },
+    });
+    renderRun();
+
+    expect(await screen.findByText(/Usually takes/)).toBeInTheDocument();
+    expect(screen.getAllByText('Running')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+  });
+
+  it.each([
+    { button: 'Approve', isApproved: true, reason: undefined },
+    { button: 'Reject', isApproved: false, reason: 'Rejected by a reviewer' },
+  ])(
+    '$button on the page sends the decision and shows the run move on',
+    async ({ button, isApproved, reason }) => {
+      mocks.getExecution.mockResolvedValue(waitingRun);
+      mocks.submitApproval.mockImplementation(async () => {
+        mocks.getExecution.mockResolvedValue(completedRun);
+      });
+      renderRun();
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: button }),
+      );
+
+      expect(await screen.findByText('Completed')).toBeInTheDocument();
+      expect(mocks.submitApproval).toHaveBeenCalledWith(
+        'wf-1',
+        'exec-1',
+        'finalCheck',
+        isApproved,
+        reason,
+        undefined,
+      );
+      expect(screen.queryByRole('button', { name: button })).toBeNull();
+    },
+  );
+
+  it('says why a decision was not saved and lets the person try again', async () => {
+    mocks.getExecution.mockResolvedValue(waitingRun);
+    mocks.submitApproval.mockRejectedValue({
+      errors: [{ status: '403', detail: 'Access denied' }],
+    });
+    renderRun();
+
+    const approve = await screen.findByRole('button', { name: 'Approve' });
+    await userEvent.click(approve);
+
+    await waitFor(() =>
+      expect(mocks.notifyError).toHaveBeenCalledWith('Access denied'),
+    );
+    await waitFor(() => expect(approve).toBeEnabled());
+  });
+
+  it('asks for no decision on a run cancelled while it waited', async () => {
+    mocks.getExecution.mockResolvedValue({
+      ...waitingRun,
+      status: 'CANCELLED',
+    });
+    renderRun();
+
+    expect(await screen.findByText('Cancelled')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
   it('links a finished run to its workflow and offers no resume', async () => {

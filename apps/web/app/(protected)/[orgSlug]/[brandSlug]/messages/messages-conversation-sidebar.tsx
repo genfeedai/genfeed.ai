@@ -7,13 +7,11 @@ import {
 import type { SocialPlatform } from '@genfeedai/contracts/interfaces';
 import { formatElapsedTime } from '@genfeedai/helpers/formatting/date/date.helper';
 import type { SocialConversationModel } from '@genfeedai/models/social/social-conversation.model';
-import {
-  ConversationSidebarSearch,
-  ConversationSidebarSection,
-  conversationSidebarRowClassName,
-} from '@genfeedai/ui';
+import { conversationSidebarRowClassName } from '@genfeedai/ui';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import SearchField from '@ui/content/search-field/SearchField';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
+import { ThreadListSection } from '@ui/lists/thread-list/ThreadList';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Avatar } from '@ui/primitives/avatar';
@@ -30,7 +28,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import type {
   MessagesBrandFilterOption,
   MessagesConversationSidebarProps,
@@ -239,6 +237,7 @@ export function MessagesConversationSidebar({
   onAutomationStateChange,
   onBrandFilterChange,
   onClearFilters,
+  onClose,
   onConversationTypeChange,
   onCredentialIdChange,
   onMarkAllRead,
@@ -268,18 +267,33 @@ export function MessagesConversationSidebar({
     [brandOptions],
   );
   const isBusy = Boolean(busyAction);
+  // Stable, so the memoized rows do not all render again with the page.
+  const handleSelect = useCallback(
+    (conversationId: string) => {
+      onSelect(conversationId);
+      onClose?.();
+    },
+    [onClose, onSelect],
+  );
+  const handleOpenSyncHealth = () => {
+    onOpenSyncHealth?.();
+    onClose?.();
+  };
   const renderRow = (conversation: SocialConversationModel) => (
-    <ConversationRow
-      brandLabel={
-        conversation.brandId ? brandLabels.get(conversation.brandId) : undefined
-      }
-      conversation={conversation}
-      isDisabled={isBusy}
-      isSelected={conversation.id === selectedId}
-      key={conversation.id}
-      onPrefetch={onPrefetch}
-      onSelect={onSelect}
-    />
+    <li key={conversation.id}>
+      <ConversationRow
+        brandLabel={
+          conversation.brandId
+            ? brandLabels.get(conversation.brandId)
+            : undefined
+        }
+        conversation={conversation}
+        isDisabled={isBusy}
+        isSelected={conversation.id === selectedId}
+        onPrefetch={onPrefetch}
+        onSelect={handleSelect}
+      />
+    </li>
   );
   // A reload keeps the rows on screen; the skeleton is only for a list that
   // has nothing to show yet.
@@ -406,7 +420,7 @@ export function MessagesConversationSidebar({
                   : translate('sidebar.syncStatusAria')
               }
               icon={<AlertTriangle className="size-3.5" />}
-              onClick={onOpenSyncHealth}
+              onClick={handleOpenSyncHealth}
               size={ButtonSize.MICRO}
               tooltip={
                 hasSyncIssue
@@ -422,13 +436,17 @@ export function MessagesConversationSidebar({
           {syncAction}
         </div>
       </div>
-      <ConversationSidebarSearch
-        action={filterAction}
-        ariaLabel={translate('sidebar.searchAria')}
-        placeholder={translate('sidebar.searchPlaceholder')}
-        value={search}
-        onChange={onSearchChange}
-      />
+      <div className="px-2 pb-2">
+        <SearchField
+          ariaLabel={translate('sidebar.searchAria')}
+          className="w-full"
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder={translate('sidebar.searchPlaceholder')}
+          value={search}
+        >
+          {filterAction}
+        </SearchField>
+      </div>
       {quickPlatforms.length > 0 ? (
         <div
           className="flex items-center justify-between gap-1.5 border-b border-border px-3 pb-2"
@@ -436,12 +454,15 @@ export function MessagesConversationSidebar({
         >
           <div className="flex min-w-0 items-center gap-1 overflow-x-auto scrollbar-none">
             <Toggle
+              aria-label={translate('sidebar.platforms.all')}
+              className="shrink-0 whitespace-nowrap"
               onPressedChange={() => onPlatformChange('all')}
               pressed={platform === 'all'}
               size="sm"
+              title={translate('sidebar.platforms.all')}
               variant="outline"
             >
-              {translate('sidebar.platforms.all')}
+              {translate('sidebar.views.all')}
             </Toggle>
             {quickPlatforms.map((connectedPlatform) => {
               const isActive = platform === connectedPlatform;
@@ -450,6 +471,7 @@ export function MessagesConversationSidebar({
                   aria-label={translate(
                     `sidebar.platforms.${connectedPlatform}`,
                   )}
+                  className="shrink-0"
                   key={connectedPlatform}
                   onPressedChange={(pressed) =>
                     onPlatformChange(pressed ? connectedPlatform : 'all')
@@ -469,7 +491,7 @@ export function MessagesConversationSidebar({
             })}
           </div>
           <Toggle
-            className="shrink-0 gap-1.5"
+            className="shrink-0 gap-1.5 whitespace-nowrap"
             onPressedChange={(pressed) =>
               onViewChange(pressed ? 'unread' : 'inbox')
             }
@@ -488,7 +510,7 @@ export function MessagesConversationSidebar({
       <div
         aria-busy={isLoading}
         className={cn(
-          'min-h-0 flex-1 overflow-y-auto pb-3 scrollbar-thin transition-opacity',
+          'min-h-0 flex-1 overflow-y-auto px-1.5 pb-3 scrollbar-thin transition-opacity',
           isLoading && conversations.length > 0 && 'opacity-60',
         )}
       >
@@ -534,33 +556,34 @@ export function MessagesConversationSidebar({
             </div>
           </div>
         ) : singleSectionLabel ? (
-          <ConversationSidebarSection
-            count={conversations.length}
-            label={singleSectionLabel}
+          <ThreadListSection
+            itemCount={conversations.length}
+            key={view}
+            title={singleSectionLabel}
           >
             {conversations.map(renderRow)}
-          </ConversationSidebarSection>
+          </ThreadListSection>
         ) : (
           <div className="flex flex-col gap-2">
             {groups.needsYou.length > 0 ? (
-              <ConversationSidebarSection
-                count={groups.needsYou.length}
-                label={translate('sidebar.needsYou')}
+              <ThreadListSection
+                itemCount={groups.needsYou.length}
+                title={translate('sidebar.needsYou')}
               >
                 {groups.needsYou.map(renderRow)}
-              </ConversationSidebarSection>
+              </ThreadListSection>
             ) : null}
             {groups.inbox.length > 0 ? (
-              <ConversationSidebarSection
-                count={groups.inbox.length}
-                label={
+              <ThreadListSection
+                itemCount={groups.inbox.length}
+                title={
                   view === 'all'
                     ? translate('sidebar.other')
                     : translate('sidebar.views.inbox')
                 }
               >
                 {groups.inbox.map(renderRow)}
-              </ConversationSidebarSection>
+              </ThreadListSection>
             ) : null}
           </div>
         )}

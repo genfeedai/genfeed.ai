@@ -53,13 +53,6 @@
     "open": "Öffnen",
     "openLabel": "{label} öffnen",
     "progress": "{percent} % erledigt",
-    "status": {
-      "cancelled": "Abgebrochen",
-      "completed": "Abgeschlossen",
-      "failed": "Fehlgeschlagen",
-      "live": "Läuft gerade",
-      "queued": "In Warteschlange"
-    },
     "title": "Laufende Agenten",
     "viewAll": "Alle ansehen"
   },

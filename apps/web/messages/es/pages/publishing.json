@@ -495,7 +495,6 @@
     "inbox": {
       "needsYou": "Te necesita",
       "ariaLabel": "Aprobaciones pendientes",
-      "totalLabel": "aprobaciones",
       "noPreview": "Sin vista previa",
       "previewImage": "Vista previa del medio que usaría esta solicitud",
       "previewVideo": "Vista previa del vídeo que usaría esta solicitud",

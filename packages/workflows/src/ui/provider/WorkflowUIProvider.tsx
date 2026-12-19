@@ -6,6 +6,7 @@ import {
   configureExecutionApiBaseUrl,
   configureExecutionHeaders,
   configureExecutionHttpClient,
+  configureRunConfirmation,
 } from '../stores/execution/executionApi';
 import { configureWorkflowLogger } from '../stores/executionLogger';
 import { configureSettingsSync } from '../stores/settingsStore';
@@ -34,6 +35,7 @@ export function WorkflowUIProvider({
   // no-op edit applier, and device-local settings.
   const {
     applyEditOperations,
+    confirmRun,
     executionApiBaseUrl,
     executionHeaders,
     executionHttpClient,
@@ -45,6 +47,7 @@ export function WorkflowUIProvider({
   // use-effect-audit: ignore configures module-level services outside React
   useEffect(() => {
     configureWorkflowLogger(logger);
+    configureRunConfirmation(confirmRun);
     configureExecutionHttpClient(executionHttpClient);
     configureExecutionApiBaseUrl(executionApiBaseUrl);
     configureExecutionHeaders(executionHeaders);
@@ -54,6 +57,7 @@ export function WorkflowUIProvider({
     configureSettingsSync(settingsSync);
   }, [
     applyEditOperations,
+    confirmRun,
     executionApiBaseUrl,
     executionHeaders,
     executionHttpClient,

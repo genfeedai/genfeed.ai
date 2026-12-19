@@ -448,6 +448,12 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
   ],
   [
     'collections/workflows/controllers/workflow-execution.controller.ts',
+    'Post',
+    "':workflowId/credits-estimate'",
+    'quote',
+  ],
+  [
+    'collections/workflows/controllers/workflow-execution.controller.ts',
     'Get',
     "':workflowId/credits-estimate'",
     'quote',

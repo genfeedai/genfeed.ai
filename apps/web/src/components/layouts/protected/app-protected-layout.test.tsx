@@ -194,6 +194,36 @@ vi.mock('@/components/layouts/app/AppLayout', () => ({
   },
 }));
 
+vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
+  AgentThreadDirectoryProvider: ({ children }: { children: ReactNode }) => (
+    <>{children}</>
+  ),
+}));
+
+// The app's sidebar has its own suite; here it only shows what the layout hands
+// it: the open page's own menu, or nothing (then it lists the threads).
+vi.mock('@/components/shell/app-sidebar/AppProtectedSidebar', () => ({
+  default: ({
+    moduleMenu,
+    ...props
+  }: {
+    collapsedSidebarWidth?: number;
+    isAdminRoute: boolean;
+    moduleMenu?: ReactNode;
+    onClose?: () => void;
+  }) => {
+    return (
+      <nav data-testid="protected-sidebar">
+        {isValidElement(moduleMenu)
+          ? cloneElement(moduleMenu as ReactElement<{ onClose?: () => void }>, {
+              onClose: props.onClose,
+            })
+          : null}
+      </nav>
+    );
+  },
+}));
+
 vi.mock('@/components/shell/menus/AppSidebar', () => ({
   default: (props: {
     conversationActions?: ReactNode;
@@ -886,7 +916,7 @@ describe('AppProtectedLayout', () => {
       </AppProtectedLayout>,
     );
 
-    // Organization scope has no brand to switch; the org avatar on the rail
+    // Organization scope has no brand to switch; the organization menu
     // is the switcher there.
     expect(
       screen.queryByTestId('sidebar-brand-switcher'),
@@ -962,7 +992,7 @@ describe('AppProtectedLayout', () => {
     expect(dispatchOpenTaskComposerSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the permanent topbar and app rail on Studio routes', () => {
+  it('keeps the permanent topbar and sidebar on Studio routes', () => {
     mockPathname.value = '/storyboard';
 
     render(
@@ -974,7 +1004,7 @@ describe('AppProtectedLayout', () => {
     expect(appLayoutSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         bannerComponent: expect.anything(),
-        railComponent: expect.anything(),
+        hasShellChrome: true,
         topbarComponent: expect.any(Function),
       }),
     );
@@ -995,7 +1025,7 @@ describe('AppProtectedLayout', () => {
     expect(appLayoutSpy).toHaveBeenCalledWith(
       expect.objectContaining({ isWorkspaceShell: true }),
     );
-    // Storyboard is a single-page app: no nav column, the rail stays.
+    // Storyboard is a single-page app: no menu of its own, the threads stay.
     expect(appSidebarSpy).not.toHaveBeenCalled();
     expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
   });
@@ -1049,7 +1079,7 @@ describe('AppProtectedLayout', () => {
     expect(appLayoutSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         bannerComponent: expect.anything(),
-        railComponent: expect.anything(),
+        hasShellChrome: true,
         topbarComponent: expect.any(Function),
       }),
     );
@@ -1322,7 +1352,7 @@ describe('AppProtectedLayout', () => {
 
   it('keeps the topbar frame on a canvas route while the shell body is still booting', () => {
     // No auth yet means no agent API service, so the shell body cannot mount.
-    // Canvas routes still own the left rail, while the application keeps the
+    // Canvas routes add no menu to the sidebar, while the application keeps the
     // shared topbar visible during this boot window.
     shellState.isAuthLoaded = false;
     mockPathname.value = '/org-123/brand-123/editor/project-1';
@@ -1336,15 +1366,14 @@ describe('AppProtectedLayout', () => {
     expect(
       screen.queryByTestId('universal-workspace-shell'),
     ).not.toBeInTheDocument();
-    // The module sidebar is deliberately suppressed on canvas routes; the frame
-    // that has to survive the booting window is the layout, its topbar, and
-    // the app rail (the only way to switch apps).
+    // The frame that has to survive the booting window is the layout, its
+    // topbar, and the sidebar (the only way to switch pages).
     expect(screen.getByTestId('app-layout')).toBeInTheDocument();
     expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
     expect(appLayoutSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         isWorkspaceShell: false,
-        railComponent: expect.anything(),
+        hasShellChrome: true,
         topbarComponent: expect.any(Function),
       }),
     );
@@ -1500,7 +1529,7 @@ describe('AppProtectedLayout', () => {
     expect(screen.queryByTestId('agent-thread-list')).not.toBeInTheDocument();
   });
 
-  it('gives a single-page Studio app no nav column, only the rail (#5502)', () => {
+  it('gives a single-page Studio app no menu of its own (#5502)', () => {
     mockPathname.value = '/org-123/brand-123/storyboard';
 
     render(
@@ -1513,11 +1542,11 @@ describe('AppProtectedLayout', () => {
     expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
     expect(screen.getByText('Protected content')).toBeInTheDocument();
     expect(appLayoutSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ railComponent: expect.anything() }),
+      expect.objectContaining({ hasShellChrome: true }),
     );
   });
 
-  it('gives Apps no module nav column', () => {
+  it('gives Apps no menu of its own', () => {
     mockPathname.value = '/org-123/~/apps';
 
     render(
@@ -1530,12 +1559,12 @@ describe('AppProtectedLayout', () => {
     expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
     expect(screen.getByText('Apps content')).toBeInTheDocument();
     expect(appLayoutSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ railComponent: expect.anything() }),
+      expect.objectContaining({ hasShellChrome: true }),
     );
   });
 
   it.each(['/org-123/brand-123/storyboard', '/org-123/brand-123/turbo'])(
-    'keeps the %s rail app surface without a module nav column',
+    'keeps the threads in the sidebar on %s',
     (pathname) => {
       mockPathname.value = pathname;
 
@@ -1560,7 +1589,7 @@ describe('AppProtectedLayout', () => {
     ['/org-123/brand-123/automation/workflows', 'automation', 'Automation'],
     ['/org-123/brand-123/publishing/remix', 'publishing', 'Publishing'],
   ])(
-    'keeps the %s rail app surface on its own module nav',
+    'hands the sidebar the own menu of %s',
     (pathname, currentApp, sectionLabel) => {
       mockPathname.value = pathname;
 
@@ -1997,7 +2026,7 @@ describe('AppProtectedLayout', () => {
     expect(appLayoutSpy).toHaveBeenCalledWith(
       expect.objectContaining({ isWorkspaceShell: true }),
     );
-    // Canvas routes own their left rail, so the module sidebar stays out while
+    // Canvas routes bring their own tools, so the module menu stays out while
     // the shell frame itself remains.
     expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
     expect(screen.getByTestId('app-layout')).toBeInTheDocument();
@@ -2020,7 +2049,7 @@ describe('AppProtectedLayout', () => {
       expect.objectContaining({ isWorkspaceShell: true }),
     );
     expect(screen.getByText('Workflow editor')).toBeInTheDocument();
-    // Canvas route: the graph editor owns the left rail, so no module sidebar.
+    // Canvas route: the graph editor brings its own tools, so no module menu.
     expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
     expect(screen.getByTestId('app-layout')).toBeInTheDocument();
     expect(screen.queryByTestId('agent-panel')).not.toBeInTheDocument();

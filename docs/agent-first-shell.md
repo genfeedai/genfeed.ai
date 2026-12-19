@@ -9,6 +9,32 @@ agent onboarding flow. Community and Desktop retain their local form onboarding
 only where the managed orchestrator is unavailable; after onboarding, their
 protected application routes use the same agent-first shell.
 
+## Navigation
+
+One sidebar (`app-sidebar/AppSidebarFrame`) carries the whole app, on desktop
+and in the phone drawer. There is no app rail and no app switcher.
+
+- The assistant stays at the top, then New thread, the pages the person keeps,
+  and More.
+- More lists every available page. Keep or Hide decides, per device, whether a
+  page stays in the sidebar. Library, Calendar and Analytics are kept by
+  default; Messages is not. A hidden page shows while it is open, and its URL
+  always works.
+- Until the organization's settings are read, a kept page that depends on them
+  holds its place with a placeholder that opens nothing, so the rows under it
+  do not move. A page the organization does not have, or a failed read, closes
+  the gap.
+- The threads fill the rest. A page with its own menu takes their place, with
+  Back to threads above it.
+- Opening a thread scrolls its row into view once, unless it is already visible
+  or the person is using the list.
+- The list starts with the newest threads. Load more at the end of Earlier reads
+  on, and a search reads every thread that is left before it says nothing
+  matches.
+- In the phone drawer, whatever opens behind the drawer closes it: links, and
+  buttons through `useSidebarClose`.
+- Connectors, Settings and the account menu sit at the foot.
+
 ## Runtime contract
 
 - There is no `conversation_shell` configuration key.

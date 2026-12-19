@@ -8,7 +8,13 @@ import { viewMenuTrigger } from '@app-tests/view-menu.helpers';
 import '@testing-library/jest-dom/vitest';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type { QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -263,21 +269,20 @@ it('keeps failed tasks visible in the shared table and opens their details', asy
   expect(
     screen.queryByRole('columnheader', { name: 'Updated' }),
   ).not.toBeInTheDocument();
+  // Wide screens read status and priority from their own columns; a phone has
+  // no room for those, so the task cell repeats both.
+  const statuses = screen.getAllByRole('combobox', {
+    name: 'Status for Recover the failed publish',
+  });
+  expect(statuses).toHaveLength(2);
+  for (const status of statuses) {
+    expect(status).toHaveTextContent('Failed');
+  }
   expect(
-    screen.getByRole('combobox', {
-      name: 'Status for Recover the failed publish',
-    }),
-  ).toBeVisible();
-  expect(
-    screen.getByRole('combobox', {
+    screen.getAllByRole('combobox', {
       name: 'Priority for Recover the failed publish',
     }),
-  ).toBeVisible();
-  expect(
-    screen.getByRole('combobox', {
-      name: 'Status for Recover the failed publish',
-    }),
-  ).toHaveTextContent('Failed');
+  ).toHaveLength(2);
   fireEvent.click(title);
   expect(mocks.replace).not.toHaveBeenCalled();
   fireEvent.click(
@@ -289,6 +294,17 @@ it('keeps failed tasks visible in the shared table and opens their details', asy
     scroll: false,
   });
 });
+
+/** The select in its own column, not the copy phones show under the title. */
+async function findColumnSelect(name: string): Promise<HTMLElement> {
+  const selects = await screen.findAllByRole('combobox', { name });
+  const columnSelect = selects.at(-1);
+  if (!columnSelect) {
+    throw new Error(`No select named "${name}".`);
+  }
+
+  return columnSelect;
+}
 
 describe('IssuesList inline editing and deep links', () => {
   const failedTask = {
@@ -457,9 +473,7 @@ describe('IssuesList inline editing and deep links', () => {
     renderIssuesList();
 
     await user.click(
-      await screen.findByRole('combobox', {
-        name: 'Status for Recover the failed publish',
-      }),
+      await findColumnSelect('Status for Recover the failed publish'),
     );
     await user.click(await screen.findByRole('option', { name: 'Done' }));
 
@@ -471,15 +485,39 @@ describe('IssuesList inline editing and deep links', () => {
     await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
   });
 
+  it('updates status from under the title, where phones show it', async () => {
+    const user = userEvent.setup();
+    renderIssuesList();
+
+    const title = await screen.findByRole('link', {
+      name: 'Recover the failed publish',
+    });
+    const titleCell = title.closest('td');
+    if (!titleCell) {
+      throw new Error('The task title is not in a table cell.');
+    }
+
+    await user.click(
+      within(titleCell).getByRole('combobox', {
+        name: 'Status for Recover the failed publish',
+      }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'Done' }));
+
+    await waitFor(() =>
+      expect(mocks.updateTask).toHaveBeenCalledWith('failed-task', {
+        status: 'done',
+      }),
+    );
+  });
+
   it('surfaces a failed inline update', async () => {
     mocks.updateTask.mockRejectedValue(new Error('boom'));
     const user = userEvent.setup();
     renderIssuesList();
 
     await user.click(
-      await screen.findByRole('combobox', {
-        name: 'Priority for Recover the failed publish',
-      }),
+      await findColumnSelect('Priority for Recover the failed publish'),
     );
     await user.click(await screen.findByRole('option', { name: 'Critical' }));
 

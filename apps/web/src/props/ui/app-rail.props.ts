@@ -182,14 +182,6 @@ export interface UseAppRailNavigationOptions {
   navigate: (item: AppRailNavigationItem, via: AppRailNavigationVia) => void;
 }
 
-export interface AppProtectedRailProps {
-  brandSlug?: string;
-  isAdminChrome?: boolean;
-  /** Injected by AppLayout into the drawer copy. */
-  onNavigate?: () => void;
-  orgSlug?: string;
-}
-
 /** One rail app that can open a hover preview. */
 export interface AppRailPreviewApp {
   description: string;

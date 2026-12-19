@@ -21,6 +21,7 @@ export const workflowAdmissionExecutableSchema = z
     organizationId: identity,
     userId: identity,
     brandId: identity.optional(),
+    creditCosts: z.record(identity, z.number().nonnegative()).optional(),
     emitSharedEvents: z.boolean().optional(),
     isCustomerWorkflow: z.boolean().optional(),
     nodes: z

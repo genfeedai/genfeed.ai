@@ -49,6 +49,7 @@ export default function ReferralRewardsList() {
   const referralT = useTranslations('ui.rowSidebar.referral');
   const currentPage = Number(useSearchParams().get('page')) || 1;
   const searchT = useTranslations('common.adminSearch');
+  const translateTotal = useTranslations('ui.listTotals');
   const { search, setSearch } = useAdminSearchParam();
   const { sort, sortKey, sortDirection, onSortChange } = useTableSort({
     allowedKeys: REFERRAL_REWARD_SORT_KEYS,
@@ -247,7 +248,9 @@ export default function ReferralRewardsList() {
         <div className="mt-4">
           <AutoPagination
             showTotal
-            totalLabel={rewardsT('totalLabel')}
+            totalLabel={translateTotal('rewards', {
+              count: data?.totals.totalDocs ?? 0,
+            })}
             totals={data?.totals ?? EMPTY_PAGE_TOTALS}
           />
         </div>

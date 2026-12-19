@@ -10,14 +10,17 @@ import {
   formatPlatformLabel,
 } from '@genfeedai/contracts';
 import {
+  APP_ROUTES,
   buildWhatWorkedAnalyzePrompt,
   buildWhatWorkedReferencePrompt,
   WHAT_WORKED_CONTINUE_WITHOUT_PROMPT,
 } from '@genfeedai/contracts/constants';
 import type { AgentWhatWorkedItem } from '@genfeedai/contracts/interfaces';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { buttonVariants } from '@ui/primitives/button.variants';
 import { MetaLine } from '@ui/typography/meta-line';
 import { ExternalLink } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -158,6 +161,7 @@ export function WhatWorkedCard({
   onUiAction,
 }: WhatWorkedCardProps): ReactElement {
   const translate = useTranslations('agent.whatWorkedCard');
+  const { orgHref } = useOrgUrl();
   const [chosenId, setChosenId] = useState<string | null>(null);
   const platform = action.platform
     ? (formatPlatformLabel(action.platform) ?? action.platform)
@@ -235,6 +239,20 @@ export function WhatWorkedCard({
           />
         </div>
       )}
+      <div className="border-t border-border/50 px-3 py-2.5">
+        <a
+          href={orgHref(APP_ROUTES.ANALYTICS.OVERVIEW)}
+          className={cn(
+            buttonVariants({
+              size: ButtonSize.SM,
+              variant: ButtonVariant.SECONDARY,
+            }),
+            'inline-flex w-fit no-underline',
+          )}
+        >
+          {translate('openAnalytics')}
+        </a>
+      </div>
     </div>
   );
 }

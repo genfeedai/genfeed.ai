@@ -29,6 +29,27 @@ import {
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import { useRegisterWorkspaceSurfaceAdapter } from './WorkspaceSurfaceAdapterContext';
 
+vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
+  useAgentThreadDirectory: () => threadDirectory,
+}));
+const threadDirectory = vi.hoisted(() => ({
+  hasLoadFailed: false,
+  isLoading: false,
+  paging: {
+    hasMore: false,
+    isLoadingMore: false,
+    loadAll: vi.fn(),
+    loadMore: vi.fn(),
+  },
+  resolution: {
+    hasMoreResolved: false,
+    isLoadingMoreResolved: false,
+    isLoadingResolved: false,
+    loadMoreResolved: vi.fn(),
+    resolvedThreads: [],
+  },
+  retryLoad: vi.fn(),
+}));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../tests/next-intl.stub'
@@ -1304,6 +1325,22 @@ describe('UniversalWorkspaceShell', () => {
     expect(agentState.activeThreadId).toBeNull();
   });
 
+  it('pins nothing inside the canvas below the page header it already starts under', () => {
+    navigation.pathname = '/acme/moonrise/workspace/tasks';
+    navigation.searchParams = new URLSearchParams();
+
+    render(
+      <UniversalWorkspaceShell agentApiService={agentApiService}>
+        <div>Task list</div>
+      </UniversalWorkspaceShell>,
+    );
+
+    const canvas = screen.getByTestId('workspace-canvas-layout');
+    expect(canvas).toHaveClass('overflow-auto');
+    expect(canvas).toHaveClass('[--pinned-topbar-height:0px]');
+    expect(canvas).toContainElement(screen.getByText('Task list'));
+  });
+
   it('gives canonical workflow editors focused canvas overflow ownership', () => {
     navigation.pathname = '/acme/moonrise/automation/workflows/workflow-1';
     navigation.searchParams = new URLSearchParams();
@@ -1633,6 +1670,34 @@ describe('UniversalWorkspaceShell', () => {
       // selected: there is nothing to show in it.
       expect(within(outputPane).queryByRole('tab')).toBeNull();
       expect(dock?.panel?.canShowContext).toBe(false);
+    });
+
+    it('reaches the threads past the loaded page from the list of a split page', async () => {
+      navigation.pathname = '/acme/moonrise/storyboard/run-1';
+      threadDirectory.paging.hasMore = true;
+      try {
+        renderWithDock(
+          <AgentOutputShell>
+            <p>Board output</p>
+          </AgentOutputShell>,
+        );
+        fireEvent.click(
+          await screen.findByTestId('agent-output-threads-toggle'),
+        );
+
+        fireEvent.click(
+          await screen.findByRole('button', { name: /^Earlier/ }),
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+        expect(threadDirectory.paging.loadMore).toHaveBeenCalledWith(null);
+
+        fireEvent.change(screen.getByLabelText('Search threads'), {
+          target: { value: 'conversation 38' },
+        });
+        expect(threadDirectory.paging.loadAll).toHaveBeenCalledTimes(1);
+      } finally {
+        threadDirectory.paging.hasMore = false;
+      }
     });
 
     it('opens a selected record inside the output pane of a split page', async () => {

@@ -237,7 +237,9 @@ function LightingsListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={elementCopy.plural}
+          totalLabel={elementCopy.totalLabel(
+            lightingsQuery.data?.totals.totalDocs ?? 0,
+          )}
           totals={lightingsQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

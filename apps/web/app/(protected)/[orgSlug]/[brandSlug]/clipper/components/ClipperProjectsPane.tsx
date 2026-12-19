@@ -22,6 +22,7 @@ import ClipperProjectList from './ClipperProjectList';
  */
 export default function ClipperProjectsPane() {
   const t = useTranslations('pages.studioClipper');
+  const translateTotal = useTranslations('ui.listTotals');
   const {
     deleteProject,
     error,
@@ -91,7 +92,13 @@ export default function ClipperProjectsPane() {
           />
         ) : null}
         {hasProjects && !isLoading ? (
-          <AutoPagination showTotal totalLabel="projects" totals={pageTotals} />
+          <AutoPagination
+            showTotal
+            totalLabel={translateTotal('projects', {
+              count: pageTotals.totalDocs,
+            })}
+            totals={pageTotals}
+          />
         ) : null}
       </div>
     </Container>

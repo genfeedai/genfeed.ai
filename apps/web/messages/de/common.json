@@ -943,8 +943,9 @@
     },
     "organizationModules": {
       "adminOnly": "Nur Inhaber und Admins können Moduleinstellungen ändern.",
+      "manageApps": "Apps verwalten",
       "paidPlan": "Bezahlter Tarif",
-      "subscriptionRequired": "Erfordert ein Monatsabo. Bleibt aus der Leiste, bis Sie abonnieren.",
+      "subscriptionRequired": "Erfordert ein Monatsabo. Erscheint erst nach dem Abonnieren in der Seitenleiste.",
       "subscriptionAction": "Abonnieren",
       "shown": "Angezeigt",
       "hidden": "Ausgeblendet",
@@ -1129,6 +1130,18 @@
     "subscribers": "Abonnenten",
     "forYou": "Für dich"
   },
+  "appSidebar": {
+    "navigation": "Hauptnavigation",
+    "newThread": "Neuer Thread",
+    "calendar": "Kalender",
+    "more": "Mehr",
+    "keep": "Behalten",
+    "hide": "Ausblenden",
+    "keepPage": "{page} in der Seitenleiste behalten",
+    "hidePage": "{page} aus der Seitenleiste ausblenden",
+    "backToThreads": "Zurück zu den Threads",
+    "needYou": "{count, plural, one {# Thread braucht dich} other {# Threads brauchen dich}}"
+  },
   "appRail": {
     "apps": "Apps",
     "allApps": "Alle Apps",
@@ -1145,7 +1158,7 @@
     "homeTitle": "Start-App",
     "homeDescription": "Die App, die sich nach der Anmeldung öffnet.",
     "homeDefault": "Standard ({app})",
-    "saveFailed": "Die Änderungen an Ihrer Leiste konnten nicht gespeichert werden. Sie werden bei Ihrer nächsten Änderung erneut gesendet.",
+    "saveFailed": "Ihre angehefteten Apps konnten nicht gespeichert werden. Sie werden bei Ihrer nächsten Änderung erneut gesendet.",
     "reordered": "{app} wurde an Position {position} von {total} verschoben.",
     "navigation": "App-Navigation",
     "goTo": "Zu {app}",
@@ -1744,7 +1757,7 @@
     "posts": "Beiträge"
   },
   "listSearch": {
-    "captions": "Bildunterschriften durchsuchen",
+    "captions": "Untertitel durchsuchen",
     "scenes": "Szenen durchsuchen",
     "brands": "Marken durchsuchen",
     "programs": "Programme durchsuchen"
@@ -1968,6 +1981,7 @@
         "returnsTo": "Leitet zurück zu {host}",
         "adminNotice": "Dies ist die Admin-Verbindung für Genfeed-Mitarbeitende. Dieser Client kann in dieser Organisation auch administrative Aktionen ausführen und seine eigenen wartenden Aktionen freigeben.",
         "scopesLabel": "{clientName} kann",
+        "addHint": "{clientName} hat die nicht angekreuzten Berechtigungen nicht angefordert. Kreuzen Sie an, was Sie hinzufügen möchten.",
         "mediaInvite": "Sie brauchen Bilder, Video oder Audio?",
         "mediaInviteAction": "Alle Tools verbinden",
         "tiles": {
@@ -2279,6 +2293,8 @@
       "teammate": "Teammitglied",
       "title": "An ein Teammitglied übergeben"
     },
+    "loadFailed": "Deine Threads konnten nicht geladen werden.",
+    "loadMore": "Mehr laden",
     "loadMoreResolved": "Weitere erledigte laden",
     "loading": "Threads werden geladen",
     "noMatches": "Keine passenden Threads.",
@@ -2286,7 +2302,9 @@
     "reopen": "Wieder öffnen",
     "resolve": "Erledigen",
     "resolved": "Erledigt",
+    "retryLoad": "Erneut versuchen",
     "search": "Threads durchsuchen",
+    "searching": "Alle Threads werden durchsucht…",
     "selection": {
       "bulkFailed": "{count, plural, one {# Thread konnte nicht aktualisiert werden und bleibt ausgewählt.} other {# Threads konnten nicht aktualisiert werden und bleiben ausgewählt.}}",
       "clear": "Zurücksetzen",
@@ -2794,7 +2812,6 @@
         "reviewContext": "Prüfkontext",
         "reviewContextDescription": "Aus dem Veröffentlichungs-Posteingang mit dem Chancenkontext des Agenten geöffnet.",
         "status": "Status",
-        "totalLabel": "Chancen",
         "unavailable": "Nicht verfügbar"
       }
     },
@@ -2973,6 +2990,7 @@
       "statusCompleted": "Abgeschlossen",
       "statusFailed": "Fehlgeschlagen",
       "statusPending": "Ausstehend",
+      "statusAwaitingApproval": "Wartet auf Freigabe",
       "statusRunning": "Läuft",
       "justNow": "gerade eben",
       "minutesAgo": "vor {minutes} Min.",
@@ -3163,6 +3181,10 @@
         "noOutputsYet": "Medien erscheinen hier, sobald Schritte fertig sind.",
         "summary": "Übersicht",
         "details": "Einzelheiten",
+        "awaitingApproval": "Diese Ausführung wartet auf Freigabe",
+        "approve": "Genehmigen",
+        "reject": "Ablehnen",
+        "approvalFailed": "Deine Entscheidung konnte nicht gespeichert werden. Versuche es erneut.",
         "panelTabs": "Bereiche der Ausführung"
       },
       "runConfirm": {
@@ -3203,14 +3225,16 @@
         "completed": "Abgeschlossen",
         "failed": "Fehlgeschlagen",
         "running": "Läuft",
-        "upcoming": "Anstehend"
+        "upcoming": "Anstehend",
+        "waiting": "Wartet auf Freigabe"
       },
       "counts": {
         "cancelled": "{count} abgebrochen",
         "completed": "{count} abgeschlossen",
         "failed": "{count} fehlgeschlagen",
         "running": "{count} laufend",
-        "upcoming": "{count} anstehend"
+        "upcoming": "{count} anstehend",
+        "waiting": "{count, plural, one {# wartet} other {# warten}} auf Freigabe"
       },
       "notices": {
         "paused": "{count, plural, one {# pausierter Zeitplan steht} other {# pausierte Zeitpläne stehen}} nicht im Kalender.",
@@ -3326,6 +3350,7 @@
       "needsReview": "Prüfung nötig",
       "needsReviewCompact": "Prüfung nötig",
       "readOnly": "Nur Lesen",
+      "viewOnlyAccess": "Sie können Nachrichten nur ansehen und daher nicht antworten.",
       "review": "Prüfen",
       "openExternal": "Öffnen",
       "readSynced": "Lesestatus synchronisiert",
@@ -3372,7 +3397,7 @@
       },
       "previousPage": "Vorherige Seite der Unterhaltungen",
       "searchAria": "Social-Unterhaltungen durchsuchen",
-      "searchPlaceholder": "Nachrichten durchsuchen",
+      "searchPlaceholder": "Suchen",
       "status": "Status",
       "surfaces": {
         "all": "Alle",
@@ -3808,7 +3833,6 @@
         "breakout": "Breakout, 10x oder mehr",
         "outlier": "Ausreißer, 3x oder mehr"
       },
-      "totalLabel": "Ausreißer",
       "postBy": "Beitrag von {handle}",
       "niches": {
         "ai": "KI",
@@ -4144,7 +4168,7 @@
     "library": "Bibliothek",
     "calendar": "Kalender",
     "analytics": "Analysen",
-    "threads": "Threads",
+    "menu": "Menü",
     "threadsEmpty": "Ihre Threads erscheinen hier.",
     "signIn": "Anmelden",
     "createAccount": "Konto erstellen",

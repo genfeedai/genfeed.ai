@@ -41,6 +41,14 @@ describe('WorkflowExecutionController RBAC', () => {
     expect(metadata).toEqual(['owner', 'admin', 'creator']);
   });
 
+  it('should require owner, admin, or creator role for getCreditsEstimateForInputs', () => {
+    const metadata = Reflect.getMetadata(
+      'roles',
+      WorkflowExecutionController.prototype.getCreditsEstimateForInputs,
+    );
+    expect(metadata).toEqual(['owner', 'admin', 'creator']);
+  });
+
   it('should not require a role for getCreditsEstimate or getExecutionLogs', () => {
     expect(
       Reflect.getMetadata(

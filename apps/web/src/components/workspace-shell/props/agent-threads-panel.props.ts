@@ -3,6 +3,7 @@ import type {
   AgentThread,
   AgentThreadShare,
 } from '@genfeedai/agent';
+import type { AgentThreadListPaging } from '@/components/workspace-shell/props/agent-thread-directory.props';
 
 /** The part of the agent API the Threads panel reads and writes. */
 export type AgentThreadsPanelApi = Pick<
@@ -42,8 +43,11 @@ export interface AgentThreadMember {
 
 export interface AgentThreadsPanelProps {
   apiService: AgentThreadsPanelApi;
-  /** The assistant's own page; its row is pinned above the threads. */
-  assistantHref: string;
+  /**
+   * The assistant's own page; its row is pinned above the threads. Leave out
+   * where the assistant has a row of its own.
+   */
+  assistantHref?: string;
   /** The assistant is the conversation on screen. */
   isAssistantOpen?: boolean;
   /**
@@ -57,6 +61,11 @@ export interface AgentThreadsPanelProps {
    */
   getThreadHref: (threadId: string) => string;
   isLoading?: boolean;
+  /** The threads could not be read. Needs `onRetryLoad`. */
+  hasLoadFailed?: boolean;
+  onRetryLoad?: () => void;
+  /** Reaches the threads not loaded yet. Leave out when `threads` is complete. */
+  paging?: AgentThreadListPaging;
   /** The thread on screen; its row is marked as the current one. */
   openThreadId?: string | null;
   onOpenThread?: (threadId: string) => void;
@@ -65,6 +74,8 @@ export interface AgentThreadsPanelProps {
   /** More resolved threads exist than `resolvedThreads` carries. */
   hasMoreResolved?: boolean;
   isLoadingMoreResolved?: boolean;
+  /** The first read of the resolved threads is still running. */
+  isLoadingResolved?: boolean;
   /** Starts a new thread. Leave out to hide the button. */
   onNewThread?: () => void;
   /** Loads the next page of resolved threads. Leave out to hide the action. */
@@ -87,6 +98,20 @@ export interface AgentThreadShareActionDialogProps {
   thread: AgentThread;
 }
 
+export interface AgentThreadsLoadFailedProps {
+  onRetry?: VoidFunction;
+}
+
+export interface AgentThreadsLoadMoreProps {
+  isLoading: boolean;
+  label: string;
+  onLoadMore: VoidFunction;
+}
+
 export interface AgentThreadPictureProps {
   thread: AgentThread;
+}
+
+export interface AgentThreadTimeProps {
+  value: AgentThread['updatedAt'];
 }

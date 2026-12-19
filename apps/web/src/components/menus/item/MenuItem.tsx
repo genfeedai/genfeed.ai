@@ -28,9 +28,11 @@ export default function MenuItem({
   outline: OutlineIcon,
   solid: SolidIcon,
   isActive = false,
+  lockedLabel,
   onClick,
   variant = 'default',
   isCollapsed = false,
+  testId,
 }: MenuItemProps) {
   const isIconVariant = variant === 'icon';
   const shouldRenderBadge = typeof badgeCount === 'number' && badgeCount > 0;
@@ -110,9 +112,9 @@ export default function MenuItem({
   );
 
   const accessibleLabel = isIconVariant
-    ? badgeKind === 'dot' && shouldRenderBadge && badgeLabel
-      ? label + ', ' + badgeLabel
-      : label
+    ? [lockedLabel ?? label, shouldRenderBadge ? badgeLabel : undefined]
+        .filter(Boolean)
+        .join(', ')
     : undefined;
   const contentClasses = cn(baseClasses, activeClasses);
 
@@ -194,6 +196,7 @@ export default function MenuItem({
 
   const content: ReactElement = href ? (
     <Link
+      data-testid={testId}
       href={href}
       onClick={onClick}
       onBlur={hoverProps.onBlur}
@@ -213,6 +216,7 @@ export default function MenuItem({
     </Link>
   ) : (
     <Button
+      data-testid={testId}
       variant={ButtonVariant.UNSTYLED}
       withWrapper={false}
       onClick={onClick}

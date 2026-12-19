@@ -16,5 +16,6 @@ export type {
   WorkflowUIConfig,
   WorkflowUIHttpClient,
   WorkflowUILogger,
+  WorkflowUIRunRequest,
 } from './types';
 export { useWorkflowUIConfig, WorkflowUIProvider } from './WorkflowUIProvider';

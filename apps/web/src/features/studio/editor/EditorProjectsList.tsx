@@ -62,6 +62,7 @@ import { useCreativeAppAgentContext } from '@/hooks/agent/use-creative-app-agent
  */
 export default function EditorProjectsList() {
   const translate = useTranslations('pages.studioEditor');
+  const translateTotal = useTranslations('ui.listTotals');
   const locale = useLocale();
   const { href } = useOrgUrl();
   const notificationsService = NotificationsService.getInstance();
@@ -301,7 +302,13 @@ export default function EditorProjectsList() {
               renderRow={renderProjectRow}
             />
           </div>
-          <AutoPagination showTotal totalLabel="projects" totals={pageTotals} />
+          <AutoPagination
+            showTotal
+            totalLabel={translateTotal('projects', {
+              count: pageTotals.totalDocs,
+            })}
+            totals={pageTotals}
+          />
         </div>
       ) : search ? (
         <CreativeProjectsEmptyState

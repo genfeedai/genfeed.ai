@@ -15,6 +15,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FirstDraftsInterviewProps } from '@/features/onboarding/props/first-drafts.props';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
@@ -174,7 +176,7 @@ vi.mock('@contexts/user/user-context/user-context', () => ({
   }),
 }));
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
-  useAuthIdentity: () => ({ getToken: vi.fn() }),
+  useAuthIdentity: () => ({ getToken: vi.fn(), isSignedIn: true }),
 }));
 vi.mock('@hooks/auth/use-authed-query/use-authed-query', async () => {
   const { useEffect, useState } = await import('react');
@@ -256,8 +258,6 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mocks.replace }),
   useSearchParams: () => mocks.search,
 }));
-// The rail and its account menu have their own tests; here they only mark
-// where they sit.
 vi.mock('./onboarding-interview-turn', () => ({
   default: ({ onComplete }: FirstDraftsInterviewProps) => {
     mocks.renderInterview(onComplete);
@@ -279,9 +279,30 @@ vi.mock('./onboarding-interview-turn', () => ({
     );
   },
 }));
-vi.mock('./onboarding-rail', () => ({
+// The old rail is only a marker here, so a test can tell whether the page still
+// renders it. The account menu is the real one.
+vi.mock('./onboarding-rail', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./onboarding-rail')>()),
   default: () => <aside data-testid="onboarding-rail" />,
-  OnboardingAccountMenu: () => <span data-testid="onboarding-account-menu" />,
+}));
+vi.mock('@providers/access-state/access-state.provider', () => ({
+  AccessStateProvider: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock('@genfeedai/hooks/auth/use-auth-user/use-auth-user', () => ({
+  useAuthUser: () => ({
+    user: {
+      fullName: 'Ada Owner',
+      imageUrl: null,
+      primaryEmailAddress: { emailAddress: mocks.email },
+    },
+  }),
+}));
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({
+    brandSlug: '',
+    orgHref: (href: string) => `/acme/~${href}`,
+    orgSlug: 'acme',
+  }),
 }));
 vi.mock('../../_expert/use-complete-onboarding.hook', () => ({
   readIsNeverPaid: () => Promise.resolve(mocks.isNeverPaid),
@@ -539,6 +560,36 @@ describe('FirstDraftsOnboarding', () => {
       screen.queryByRole('button', { name: 'Your first posts' }),
     ).not.toBeInTheDocument();
     expect(mocks.generateDrafts).not.toHaveBeenCalled();
+  });
+
+  it('shows no app rail and no Apps button', async () => {
+    render(<FirstDraftsOnboarding />);
+    await screen.findByRole('textbox');
+    const topbar = screen.getByTestId('onboarding-topbar');
+    expect(screen.queryByTestId('onboarding-rail')).not.toBeInTheDocument();
+    expect(
+      within(topbar).queryByRole('button', { name: 'Apps' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(topbar).getByRole('button', { name: 'Notifications' }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the account menu with Sign out from the top bar at every width', async () => {
+    const user = userEvent.setup();
+    render(<FirstDraftsOnboarding />);
+    await screen.findByRole('textbox');
+    const trigger = within(screen.getByTestId('onboarding-topbar')).getByRole(
+      'button',
+      { name: 'Open account menu' },
+    );
+    // jsdom applies no Tailwind CSS, so a class that hides the menu on a wide
+    // screen has to be looked for by name.
+    expect(trigger.closest('[class*="md:hidden"]')).toBeNull();
+    await user.click(trigger);
+    expect(
+      await screen.findByRole('menuitem', { name: 'Sign out' }),
+    ).toHaveAttribute('href', '/logout');
   });
 
   it('asks for a real web address instead of scanning a typo', async () => {
@@ -1039,7 +1090,9 @@ describe('FirstDraftsOnboarding', () => {
       expect(
         screen.queryByRole('button', { name: 'Skip' }),
       ).not.toBeInTheDocument();
-      expect(screen.getByTestId('onboarding-account-menu')).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Open account menu' }),
+      ).toBeEnabled();
       expect(
         screen.queryByRole('button', { name: 'Continue' }),
       ).not.toBeInTheDocument();

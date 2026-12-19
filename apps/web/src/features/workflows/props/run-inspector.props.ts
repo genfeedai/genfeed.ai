@@ -1,5 +1,7 @@
+import type { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
 import type { ExecutionResult } from '@/features/workflows/services/workflow-api';
+import type { WorkflowActionContext } from '@/features/workflows/services/workflow-api.types';
 
 export type WorkflowRunBusyAction = 'cancel' | 'resume' | 'run-again';
 
@@ -22,10 +24,18 @@ export interface WorkflowRunState {
 }
 
 export interface ConfirmWorkflowRunInput {
+  /** Prices a run that starts with these inputs. Needs `workflowId`. */
+  inputValues?: Record<string, unknown>;
   name: string;
+  /** Prices only these steps. Needs `inputValues`. */
+  nodeIds?: string[];
+  /** The run was turned down, or there are not enough credits for it. */
+  onCancel?: () => void;
   onConfirm: () => void | Promise<void>;
   /** Prices the inputs of this saved run. Needs `workflowId`. */
   runId?: string;
+  /** How many times the workflow runs on this one answer. One by default. */
+  runs?: number;
   /** Prices the question. Leave out for work without an estimate. */
   workflowId?: string;
 }
@@ -38,6 +48,23 @@ export interface RunInspectorProps {
 
 export interface RunSectionProps {
   execution: ExecutionResult;
+}
+
+export interface RunApprovalProps extends RunSectionProps {
+  /** The conversation the decision is made from, when there is one. */
+  actionContext?: WorkflowActionContext;
+  onDecided?: VoidFunction;
+}
+
+/** What a run's status is read from, in a list or on its own page. */
+export interface RunStatusSource {
+  metadata?: Record<string, unknown>;
+  status: WorkflowExecutionStatus;
+}
+
+export interface RunStatusBadgeProps {
+  isAwaitingApproval: boolean;
+  status: WorkflowExecutionStatus;
 }
 
 export interface RunFailureProps extends RunSectionProps {

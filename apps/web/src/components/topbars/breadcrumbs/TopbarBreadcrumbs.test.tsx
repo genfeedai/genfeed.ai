@@ -62,6 +62,20 @@ describe('TopbarBreadcrumbs', () => {
     expect(container.firstChild).toBeNull();
   });
 
+  it('names a single-page section once, as the current page', () => {
+    mockNavigationState = {
+      activeGroupId: 'Messages',
+      activePageLabel: 'Messages',
+      breadcrumbRootHref: '/messages',
+      exitNestedGroup: mockExitNestedGroup,
+    };
+
+    render(<TopbarBreadcrumbs />);
+
+    expect(screen.getByRole('navigation').textContent).toBe('Messages');
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('renders group and page without a leading slash', () => {
     mockNavigationState = {
       activeGroupId: 'Library',

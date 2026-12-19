@@ -183,12 +183,24 @@ export default function SectionTopbar({
           ? createPortal(
               <>
                 <div
-                  className="flex min-w-0 flex-1 items-center gap-2 [&>*:first-child]:w-full @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:[&>*:first-child]:max-w-none @max-[640px]:[&>*:first-child]:flex-1"
+                  className={cn(
+                    'flex min-w-0 flex-1 items-center gap-2 @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:[&>*:first-child]:max-w-none',
+                    // The search keeps a usable width: tabs that do not fit
+                    // beside it take their own line.
+                    hasTabs
+                      ? 'flex-wrap [&>*:first-child]:flex-[1_1_20rem]'
+                      : '[&>*:first-child]:w-full @max-[640px]:[&>*:first-child]:flex-1',
+                  )}
                   data-testid="section-topbar-leading"
                 >
                   {leading}
                   {hasTabs ? (
-                    <div data-testid="section-topbar-tabs">{tabs}</div>
+                    <div
+                      className="min-w-0 max-w-full"
+                      data-testid="section-topbar-tabs"
+                    >
+                      {tabs}
+                    </div>
                   ) : null}
                 </div>
                 {hasActionControls ? (

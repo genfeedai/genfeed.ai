@@ -48,9 +48,10 @@ export function useElementCopy(entity: ElementCopyEntity) {
     deleteFailed: translate('notifications.deleteFailed', { lower }),
     emptyLabel: translate('empty', { plural }),
     loadFailed: translate('notifications.loadFailed', { plural }),
-    plural,
     title,
     titlePlural,
+    totalLabel: (count: number) =>
+      translate(`entities.${entity}.total`, { count }),
     updated: translate('notifications.updated', { sentence }),
     updateFailed: translate('notifications.updateFailed', { lower }),
   };

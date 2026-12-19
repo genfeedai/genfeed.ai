@@ -19,22 +19,21 @@ import {
   RecordInspectorHeader,
   RecordInspectorTabs,
 } from '@/components/record-detail/RecordInspector';
-import { getExecutionStatusLabel } from '@/features/automation/utils/workflow-execution.helpers';
+import RunApproval from '@/features/workflows/components/run-inspector/RunApproval';
 import RunFactLine from '@/features/workflows/components/run-inspector/RunFactLine';
 import RunFailure from '@/features/workflows/components/run-inspector/RunFailure';
 import RunOutputs from '@/features/workflows/components/run-inspector/RunOutputs';
+import RunStatusBadge from '@/features/workflows/components/run-inspector/RunStatusBadge';
 import RunStepList from '@/features/workflows/components/run-inspector/RunStepList';
 import { useWorkflowRun } from '@/features/workflows/hooks/use-workflow-run';
 import type { RunInspectorProps } from '@/features/workflows/props/run-inspector.props';
+import { getPendingApproval } from '@/features/workflows/utils/workflow-run';
 
 const TEST_ID = 'run-inspector';
 
 /** One run in the context sidebar: what it made, its steps and its actions. */
 export default function RunInspector({ label, runId }: RunInspectorProps) {
   const translate = useTranslations('common.automation.workflows.runDetail');
-  const translateStatus = useTranslations(
-    'common.automation.workflowExecutions',
-  );
   const { actions, busyAction, error, execution, isLoading } =
     useWorkflowRun(runId);
 
@@ -75,9 +74,10 @@ export default function RunInspector({ label, runId }: RunInspectorProps) {
       <RecordInspectorHeader
         badges={
           <>
-            <Badge status={execution.status.toLowerCase()}>
-              {getExecutionStatusLabel(execution.status, translateStatus)}
-            </Badge>
+            <RunStatusBadge
+              isAwaitingApproval={getPendingApproval(execution) !== null}
+              status={execution.status}
+            />
             <Badge variant="secondary">
               {formatEnumLabel(execution.trigger)}
             </Badge>
@@ -118,6 +118,7 @@ export default function RunInspector({ label, runId }: RunInspectorProps) {
           {
             content: (
               <div className="space-y-4 p-6">
+                <RunApproval execution={execution} />
                 <RunFailure
                   execution={execution}
                   isResumable={Boolean(resume)}

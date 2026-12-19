@@ -12,6 +12,7 @@ export {
   buildClipChainIdentityReferences,
   buildClipChainVideoTemplate,
   buildVideoExtensionTemplate,
+  CLIP_CHAIN_STEP_CREDIT_COSTS,
   CLIP_CHAIN_VIDEO_TEMPLATE,
   CLIP_CHAIN_VIDEO_TEMPLATE_ID,
   composeClipChainSegmentPrompt,

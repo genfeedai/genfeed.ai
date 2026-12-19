@@ -60,6 +60,7 @@ function LibraryVoicesContent() {
   const connectorsHref = useConnectorsModalHref();
   const isAgentAvailable = useIsAppAvailable('agent');
   const translateAccountVoices = useTranslations('pages.library.accountVoices');
+  const translateTotal = useTranslations('ui.listTotals');
   const { organizationId, refreshBrands, selectedBrand } = useBrand();
   const { brandId } = useCollectionScope();
   const selectedBrandState = selectedBrand as SelectedBrandState | undefined;
@@ -417,7 +418,13 @@ function LibraryVoicesContent() {
 
       {!voicesError ? (
         <div className="mt-4">
-          <AutoPagination showTotal totalLabel="voices" totals={pageTotals} />
+          <AutoPagination
+            showTotal
+            totalLabel={translateTotal('voices', {
+              count: pageTotals.totalDocs,
+            })}
+            totals={pageTotals}
+          />
         </div>
       ) : null}
     </div>

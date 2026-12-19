@@ -33,6 +33,7 @@ const EMPTY_TEMPLATES: IContentTemplate[] = [];
 
 function TemplatesPageContent() {
   const t = useTranslations('pages.adminTemplates');
+  const translateTotal = useTranslations('ui.listTotals');
   const notificationsService = useMemo(
     () => NotificationsService.getInstance(),
     [],
@@ -180,7 +181,9 @@ function TemplatesPageContent() {
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={t('totalLabel')}
+          totalLabel={translateTotal('templates', {
+            count: templatesQuery.data?.totals.totalDocs ?? 0,
+          })}
           totals={templatesQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

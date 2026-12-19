@@ -188,9 +188,16 @@ export interface ExecutionEtaMetadata {
   criticalPathNodeIds?: string[];
 }
 
+/** The review step a person has to decide on before the run continues. */
+export interface PendingApproval {
+  nodeId: string;
+  requestedAt?: string;
+}
+
 interface ExecutionMetadata extends Record<string, unknown> {
   creditsUsed?: number;
   eta?: ExecutionEtaMetadata;
+  pendingApproval?: PendingApproval | null;
 }
 
 /** Execution result returned from the API */
@@ -225,12 +232,17 @@ export interface ExecutionOutput {
 }
 
 export interface WorkflowCreditsEstimate {
+  availableCredits: number;
   hasInsufficientCredits: boolean;
   /** `null` when at least one step has no known price. */
   totalCredits: number | null;
 }
 
 export interface WorkflowCreditsEstimateOptions {
+  /** Price a run that starts with these inputs. */
+  inputValues?: Record<string, unknown>;
+  /** Price only these steps. Needs `inputValues`. */
+  nodeIds?: string[];
   /** Price the inputs of this saved run, for running it again. */
   runId?: string;
   signal?: AbortSignal;

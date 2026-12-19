@@ -4,9 +4,17 @@ import {
 } from '@app-tests/query-client.harness';
 import { type AgentThread, useAgentChatStore } from '@genfeedai/agent';
 import { AgentThreadKind, AgentThreadStatus } from '@genfeedai/contracts';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AgentThreadListPaging } from '@/components/workspace-shell/props/agent-thread-directory.props';
 import AgentThreadsPanel from './AgentThreadsPanel';
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
@@ -89,16 +97,26 @@ const getThreadHref = (threadId: string) => `/acme/~/agent/${threadId}`;
 function renderPanel(
   props: Partial<Parameters<typeof AgentThreadsPanel>[0]> = {},
 ) {
-  return render(
+  const panel = (
+    panelProps: Partial<Parameters<typeof AgentThreadsPanel>[0]>,
+  ) => (
     <AgentThreadsPanel
       apiService={apiService}
       assistantHref="/acme/~/agent"
       getThreadHref={getThreadHref}
       threads={threads}
-      {...props}
-    />,
-    { wrapper: queryClientWrapper(createTestQueryClient()) },
+      {...panelProps}
+    />
   );
+  const view = render(panel(props), {
+    wrapper: queryClientWrapper(createTestQueryClient()),
+  });
+
+  return {
+    ...view,
+    rerenderPanel: (nextProps: typeof props) =>
+      view.rerender(panel({ ...props, ...nextProps })),
+  };
 }
 
 const section = (name: string) =>
@@ -108,6 +126,52 @@ describe('AgentThreadsPanel', () => {
   beforeEach(() => {
     useAgentChatStore.setState({ snoozedThreadIds: new Set<string>() });
   });
+
+  it('says how long ago a thread moved today, and keeps counting', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 10, 5, 9, 10));
+      renderPanel({
+        threads: [
+          makeThread('running', 'Cut the trailer', {
+            lastActivityAt: new Date(2026, 10, 5, 9, 5).toISOString(),
+            runStatus: 'running',
+          }),
+        ],
+      });
+      const row = screen.getByTestId('agent-threads-panel-thread-running');
+      expect(row).toHaveTextContent('5m');
+      expect(row).not.toHaveTextContent('AM');
+
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(row).toHaveTextContent('6m');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['invalid', 'not a date'],
+  ])(
+    'gives the title the whole row when the date is %s',
+    (_case, updatedAt) => {
+      renderPanel({
+        threads: [
+          {
+            ...makeThread('running', 'Cut the trailer', {
+              runStatus: 'running',
+            }),
+            // The type requires a date, but nothing checks the response for one.
+            updatedAt: updatedAt as string,
+          },
+        ],
+      });
+
+      const link = screen.getByRole('link', { name: /Cut the trailer/ });
+      expect(link.lastElementChild).toHaveTextContent('Cut the trailer');
+    },
+  );
 
   it('shows what needs the operator, what runs and what is ready, and never the master', () => {
     renderPanel();
@@ -281,21 +345,113 @@ describe('AgentThreadsPanel', () => {
     ).toEqual([screen.getByRole('link', { name: /Spring captions/ })]);
   });
 
-  it('keeps the open thread in sight while its fold is closed', async () => {
+  it('unfolds the group of the open thread and highlights its row', async () => {
     const user = userEvent.setup();
     useAgentChatStore.getState().setThreadSnoozed('running', true);
     renderPanel({ openThreadId: 'running' });
 
-    expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'false');
-    expect(
-      screen.getByTestId('agent-threads-panel-thread-running'),
-    ).toBeVisible();
+    expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'true');
+    const openRow = screen.getByTestId('agent-threads-panel-thread-running');
+    expect(openRow).toBeVisible();
+    expect(within(openRow).getByRole('link')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(screen.queryByRole('link', { name: /Old idea/ })).toBeNull();
 
+    // Folding it by hand still leaves the open thread in sight, once.
     await user.click(section('Snoozed'));
+    expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'false');
     expect(
       screen.getAllByTestId('agent-threads-panel-thread-running'),
     ).toHaveLength(1);
+  });
+
+  it('unfolds a group when one of its threads is opened later', () => {
+    useAgentChatStore.getState().setThreadSnoozed('running', true);
+    const { rerenderPanel } = renderPanel();
+    expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'false');
+
+    rerenderPanel({ openThreadId: 'running' });
+
+    expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByTestId('agent-threads-panel-thread-running'),
+    ).toBeVisible();
+  });
+
+  describe('bringing the open thread into view', () => {
+    const LIST_HEIGHT = 600;
+
+    /** Lays the list out at 0–600 with every row at `rowTop`, less its scroll. */
+    function layOutRowsAt(rowTop: number) {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          const list = this.closest('[data-testid="agent-threads-panel-list"]');
+          return this === list
+            ? new DOMRect(0, 0, 280, LIST_HEIGHT)
+            : new DOMRect(0, rowTop - (list?.scrollTop ?? 0), 280, 56);
+        },
+      );
+    }
+    const list = () => screen.getByTestId('agent-threads-panel-list');
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('scrolls to a thread opened below the fold', () => {
+      layOutRowsAt(1246);
+      const { rerenderPanel } = renderPanel();
+      expect(list().scrollTop).toBe(0);
+
+      rerenderPanel({ openThreadId: 'old' });
+
+      expect(list().scrollTop).toBe(1246 + 56 - LIST_HEIGHT);
+    });
+
+    it('scrolls once the open thread arrives in the list', () => {
+      layOutRowsAt(1246);
+      const { rerenderPanel } = renderPanel({
+        openThreadId: 'old',
+        threads: threads.filter((thread) => thread.id !== 'old'),
+      });
+      expect(list().scrollTop).toBe(0);
+
+      rerenderPanel({ threads });
+
+      expect(list().scrollTop).toBe(702);
+    });
+
+    it('leaves the list alone when the row is already visible', () => {
+      layOutRowsAt(300);
+      renderPanel({ openThreadId: 'old' });
+
+      expect(list().scrollTop).toBe(0);
+    });
+
+    it('does not pull the list back after the person scrolls away', () => {
+      layOutRowsAt(1246);
+      const { rerenderPanel } = renderPanel({ openThreadId: 'old' });
+      list().scrollTop = 40;
+
+      rerenderPanel({ threads: [...threads] });
+
+      expect(list().scrollTop).toBe(40);
+    });
+
+    it('does not move a list the person is already scrolling when the row arrives', () => {
+      layOutRowsAt(1246);
+      const { rerenderPanel } = renderPanel({
+        openThreadId: 'old',
+        threads: threads.filter((thread) => thread.id !== 'old'),
+      });
+      fireEvent.wheel(list());
+
+      rerenderPanel({ threads });
+
+      expect(list().scrollTop).toBe(0);
+    });
   });
 
   it('shows what a thread made as its picture', () => {
@@ -474,6 +630,120 @@ describe('AgentThreadsPanel', () => {
     });
   });
 
+  describe('threads past the loaded ones', () => {
+    const makePaging = (fields: Partial<AgentThreadListPaging> = {}) => ({
+      hasMore: true,
+      isLoadingMore: false,
+      loadAll: vi.fn(),
+      loadMore: vi.fn(),
+      ...fields,
+    });
+    const search = () => screen.getByLabelText('Search threads');
+
+    it('offers Load more at the end of Earlier, for the brand on screen', async () => {
+      const paging = makePaging();
+      const user = userEvent.setup();
+      renderPanel({ brandId: 'brand-b', paging });
+      expect(section('Earlier')).toHaveTextContent('Earlier· 1+');
+
+      await user.click(section('Earlier'));
+      await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+      expect(paging.loadMore).toHaveBeenCalledExactlyOnceWith('brand-b');
+    });
+
+    it('offers no Load more once every thread is loaded', async () => {
+      const user = userEvent.setup();
+      renderPanel({ paging: makePaging({ hasMore: false }) });
+      await user.click(section('Earlier'));
+
+      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    });
+
+    it('offers Load more when no loaded thread belongs to the brand', async () => {
+      const paging = makePaging();
+      const user = userEvent.setup();
+      renderPanel({ brandId: 'brand-z', paging });
+
+      expect(screen.queryByText('No threads yet.')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+      expect(paging.loadMore).toHaveBeenCalledExactlyOnceWith('brand-z');
+    });
+
+    it('searches the pages that are left, and says so until they are read', async () => {
+      const paging = makePaging();
+      const user = userEvent.setup();
+      const { rerenderPanel } = renderPanel({ paging });
+
+      await user.type(search(), 'conversation 38');
+      expect(paging.loadAll).toHaveBeenCalled();
+
+      rerenderPanel({ paging: { ...paging, isLoadingMore: true } });
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Searching all your threads…',
+      );
+      expect(screen.queryByText('No threads match.')).toBeNull();
+
+      const finished = { ...paging, hasMore: false };
+      rerenderPanel({ paging: finished });
+      expect(screen.getByText('No threads match.')).toBeVisible();
+
+      rerenderPanel({
+        paging: finished,
+        threads: [...threads, makeThread('thread-38', 'Conversation 38')],
+      });
+      expect(
+        screen.getByRole('link', { name: /Conversation 38/ }),
+      ).toBeVisible();
+    });
+
+    it('keeps searching while the resolved threads are read', async () => {
+      const user = userEvent.setup();
+      renderPanel({ isLoadingResolved: true });
+
+      await user.type(search(), 'nothing like this');
+
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Searching all your threads…',
+      );
+      expect(screen.queryByText('No threads match.')).toBeNull();
+    });
+
+    it('offers a retry, not an empty result, when a search cannot read a page', async () => {
+      const onRetryLoad = vi.fn();
+      const user = userEvent.setup();
+      const { rerenderPanel } = renderPanel({ paging: makePaging() });
+      await user.type(search(), 'conversation 38');
+
+      rerenderPanel({ hasLoadFailed: true, onRetryLoad, paging: makePaging() });
+
+      expect(screen.queryByText('No threads match.')).toBeNull();
+      await user.click(
+        within(screen.getByRole('alert')).getByRole('button', {
+          name: 'Try again',
+        }),
+      );
+      expect(onRetryLoad).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers the retry where Load more was when the next page fails', async () => {
+      const user = userEvent.setup();
+      const { rerenderPanel } = renderPanel({ paging: makePaging() });
+      await user.click(section('Earlier'));
+
+      rerenderPanel({ hasLoadFailed: true, paging: makePaging() });
+
+      expect(
+        within(
+          screen.getByTestId('agent-threads-panel-group-recent'),
+        ).getByRole('alert'),
+      ).toBeVisible();
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    });
+  });
+
   describe('selecting threads', () => {
     it('resolves every selected thread from one bar, then clears the selection', async () => {
       const onResolveThread = vi.fn();
@@ -571,5 +841,17 @@ describe('AgentThreadsPanel', () => {
 
       expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
     });
+  });
+
+  it('says the threads could not be read, and asks again', () => {
+    const onRetryLoad = vi.fn();
+    renderPanel({ hasLoadFailed: true, onRetryLoad, threads: [] });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "Couldn't load your threads.",
+    );
+    expect(screen.queryByText('No active threads')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetryLoad).toHaveBeenCalledOnce();
   });
 });

@@ -118,7 +118,8 @@ interface ContainerBaseProps {
   refresh?: ReactNode;
   /**
    * Keep the module bar pinned to the top of the scrolling canvas, and
-   * publish its height as `--pinned-topbar-height` for sticky descendants.
+   * publish its height as `--pinned-topbar-height` for sticky descendants. An
+   * empty bar publishes nothing.
    */
   isTopbarPinned?: boolean;
   /** Row rendered inside the pinned module bar, under the filters. */

@@ -15,6 +15,7 @@ import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { type LucideIcon, Plug, Settings } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import UserDropdown from '@/components/menus/user-dropdown/UserDropdown';
+import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
 import { useConnectorsModal } from '@/features/connectors/modal/use-connectors-modal';
 import { useSettingsModal } from '@/features/settings/modal/use-settings-modal';
 
@@ -41,11 +42,13 @@ function resolveDisplayName(
 
 interface RailAccountProps {
   isOnboarding?: boolean;
+  /** `row`: side by side, for the foot of a full-width sidebar. */
+  orientation?: 'column' | 'row';
 }
 
 interface RailAccountAvatarProps {
   isOnboarding?: boolean;
-  side: 'bottom' | 'right';
+  side: 'bottom' | 'right' | 'top';
 }
 
 interface RailLinkProps {
@@ -56,6 +59,7 @@ interface RailLinkProps {
   label: string;
   onClick?: () => void;
   testId: string;
+  tooltipSide?: 'right' | 'top';
 }
 
 /** One icon button in the rail's bottom group, with its label as the tooltip. */
@@ -66,6 +70,7 @@ function RailLink({
   label,
   onClick,
   testId,
+  tooltipSide = 'right',
 }: RailLinkProps) {
   const className = cn(
     'inline-flex size-8 shrink-0 items-center justify-center rounded-lg',
@@ -94,7 +99,7 @@ function RailLink({
           {icon}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="right" sideOffset={10}>
+      <TooltipContent side={tooltipSide} sideOffset={10}>
         {isDisabled ? translate('onboardingLockedLink', { label }) : label}
       </TooltipContent>
     </Tooltip>
@@ -141,18 +146,24 @@ export function RailAccountAvatar({
  */
 export default function RailAccount({
   isOnboarding = false,
+  orientation = 'column',
 }: RailAccountProps = {}) {
+  const side = orientation === 'row' ? 'top' : 'right';
   const translate = useTranslations('common.appRail');
   const { brandSlug, orgSlug } = useOrgUrl();
   const connectors = useConnectorsModal();
   const settings = useSettingsModal();
+  const closeSidebar = useSidebarClose();
   // Socials are a brand's own accounts: Connectors opens on them once a brand is
   // in scope, and on Agents at organization scope, where Socials has no section.
   const hasBrandScope = Boolean(brandSlug);
 
   return (
     <div
-      className="flex flex-col items-center gap-1"
+      className={cn(
+        'flex items-center gap-1',
+        orientation === 'column' && 'flex-col',
+      )}
       data-testid="app-rail-account"
     >
       <RailLink
@@ -160,20 +171,26 @@ export default function RailAccount({
         icon={Plug}
         isActive={connectors.section !== null}
         label={translate('connectors')}
-        onClick={() => connectors.open(hasBrandScope ? 'socials' : 'agents')}
+        onClick={() => {
+          connectors.open(hasBrandScope ? 'socials' : 'agents');
+          closeSidebar?.();
+        }}
         testId="app-rail-connectors"
+        tooltipSide={side}
       />
       <RailLink
         isDisabled={isOnboarding}
         icon={Settings}
         isActive={settings.pageId !== null}
         label={translate('settings')}
-        onClick={() =>
-          settings.open(orgSlug ? 'organization/general' : 'personal/personal')
-        }
+        onClick={() => {
+          settings.open(orgSlug ? 'organization/general' : 'personal/personal');
+          closeSidebar?.();
+        }}
         testId="app-rail-settings"
+        tooltipSide={side}
       />
-      <RailAccountAvatar isOnboarding={isOnboarding} side="right" />
+      <RailAccountAvatar isOnboarding={isOnboarding} side={side} />
     </div>
   );
 }

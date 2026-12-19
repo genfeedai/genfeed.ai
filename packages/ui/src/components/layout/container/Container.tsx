@@ -159,6 +159,12 @@ export default function Container({
     }
 
     const publishHeight = () => {
+      // With a page header the bar's controls render there and leave it empty.
+      // The header's own offset must then reach the content unchanged.
+      if (bar.offsetHeight === 0) {
+        host.style.removeProperty('--pinned-topbar-height');
+        return;
+      }
       host.style.setProperty('--pinned-topbar-height', `${bar.offsetHeight}px`);
     };
     publishHeight();

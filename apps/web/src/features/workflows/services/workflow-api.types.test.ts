@@ -30,6 +30,7 @@ const PUBLIC_WORKFLOW_API_CONTRACTS = [
   'ExecutionResult',
   'FeaturedWorkflow',
   'ListExecutionsParams',
+  'PendingApproval',
   'ResumeExecutionResult',
   'SystemWorkflowCatalogEntry',
   'UpdateWorkflowInput',
@@ -205,6 +206,7 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
     'trigger',
     'workflowId',
   ],
+  PendingApproval: ['nodeId', 'requestedAt'],
   ResumeExecutionResult: ['message', 'runId', 'status'],
   SystemWorkflowCatalogEntry: [
     'canonicalId',
@@ -251,8 +253,12 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
   ],
   WebhookSecretResponse: ['webhookSecret'],
   WorkflowActionContext: ['expectedContextVersion', 'threadId'],
-  WorkflowCreditsEstimate: ['hasInsufficientCredits', 'totalCredits'],
-  WorkflowCreditsEstimateOptions: ['runId', 'signal'],
+  WorkflowCreditsEstimate: [
+    'availableCredits',
+    'hasInsufficientCredits',
+    'totalCredits',
+  ],
+  WorkflowCreditsEstimateOptions: ['inputValues', 'nodeIds', 'runId', 'signal'],
   WorkflowInputVariable: [
     'defaultValue',
     'description',

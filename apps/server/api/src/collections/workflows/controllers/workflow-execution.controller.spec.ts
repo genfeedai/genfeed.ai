@@ -461,5 +461,27 @@ describe('WorkflowExecutionController', () => {
         },
       });
     });
+
+    it('prices the inputs a run is about to start with', async () => {
+      mockWorkflowRunControlService.validateCredits.mockImplementation(
+        async (input) => ({ pricedFor: input }),
+      );
+
+      const result = await controller.getCreditsEstimateForInputs(
+        workflowId,
+        { inputValues: { count: 2 }, selectedNodeIds: ['image-1'] },
+        mockUser,
+      );
+
+      expect(result.data).toMatchObject({
+        pricedFor: {
+          actorUserId: mockUser.userId,
+          inputValues: { count: 2 },
+          nodeIds: ['image-1'],
+          organizationId: mockUser.organizationId,
+          workflowId,
+        },
+      });
+    });
   });
 });

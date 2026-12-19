@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { formatThreadTime, groupThreadsByRecency } from './group-by-recency';
+import {
+  formatThreadAge,
+  formatThreadTime,
+  groupThreadsByRecency,
+} from './group-by-recency';
 
 const NOW = new Date(2026, 10, 5, 15, 30);
 
@@ -52,5 +56,34 @@ describe('formatThreadTime', () => {
       'Oct 21',
     );
     expect(formatThreadTime(null, 'en-US', NOW)).toBe('');
+  });
+});
+
+describe('formatThreadAge', () => {
+  const now = new Date(2026, 10, 5, 14, 30);
+
+  it('shows how long ago for today, in minutes and then hours', () => {
+    const age = (hours: number, minutes: number) =>
+      formatThreadAge(new Date(2026, 10, 5, hours, minutes), 'en-US', now);
+
+    expect(age(14, 30)).toBe('1m');
+    expect(age(14, 5)).toBe('25m');
+    expect(age(13, 31)).toBe('59m');
+    expect(age(13, 30)).toBe('1h');
+    expect(age(0, 0)).toBe('14h');
+  });
+
+  it('shows the day for older dates, and nothing without a usable date', () => {
+    expect(formatThreadAge(new Date(2026, 10, 4, 23, 59), 'en-US', now)).toBe(
+      'Nov 4',
+    );
+    expect(formatThreadAge(null, 'en-US', now)).toBe('');
+    expect(formatThreadAge('not a date', 'en-US', now)).toBe('');
+  });
+
+  it('follows the reader language', () => {
+    const value = new Date(2026, 10, 5, 14, 5);
+    expect(formatThreadAge(value, 'fr', now)).toBe('25min');
+    expect(formatThreadAge(value, 'de', now)).toBe('25 Min.');
   });
 });

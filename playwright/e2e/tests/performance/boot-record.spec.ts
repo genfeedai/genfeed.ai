@@ -12,6 +12,7 @@ import {
 } from '../../utils/block-skeleton-helpers';
 
 const BOOT_RECORD_KEY = 'genfeed:boot:v2';
+const MOCK_USER_ID = 'mock-user-id-e2e-test';
 const MEMBERSHIP = createPlaywrightApiRoutePattern('organizations');
 
 const isApiRead = (url: URL): boolean => url.pathname.startsWith('/v1/');
@@ -23,16 +24,28 @@ async function storedBootRecord(page: Page): Promise<string | null> {
   );
 }
 
+/** An earlier version of the app left this record on the device. */
+async function storeBootRecord(page: Page, userId: string): Promise<void> {
+  await page.evaluate(
+    ([key, storedUserId]) => {
+      window.localStorage.setItem(
+        key,
+        JSON.stringify({ userId: storedUserId }),
+      );
+    },
+    [BOOT_RECORD_KEY, userId] as const,
+  );
+}
+
 /**
- * A reload drew a placeholder rail until three calls in a row (session, token,
- * membership) had answered (epic #10926, #10931). The rail the server last
- * confirmed is kept on the device, so the real navigation is drawn at once and
- * the checks run behind it.
+ * The record of the last confirmed workspace is kept on the device (epic
+ * #10926, #10931). It must never outlive the member's access, and a reload
+ * shows none of it as navigation until the checks have answered.
  */
 test.describe('Workspace frame — boot record', () => {
   test.setTimeout(90_000);
 
-  test('draws the real rail before any API request has answered', async ({
+  test('a reload draws a neutral sidebar until the API has answered', async ({
     authenticatedPage: page,
   }) => {
     await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
@@ -41,73 +54,21 @@ test.describe('Workspace frame — boot record', () => {
 
     await dashboardPage.goto();
     await expect(page.getByTestId('app-content-shell')).toBeVisible();
-    await expect.poll(() => storedBootRecord(page)).not.toBeNull();
+    await storeBootRecord(page, MOCK_USER_ID);
 
     const held = await holdRequests(page, isApiRead);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await held.whenHeld;
 
-    const frameRail = page
-      .getByTestId('workspace-frame-skeleton-rail')
-      .getByTestId('app-rail');
-    await expect(frameRail).toBeVisible();
-    await expect(
-      frameRail.locator('[data-app-rail-app]').first(),
-    ).toBeVisible();
+    const placeholder = page.getByTestId('workspace-frame-skeleton-sidebar');
+    await expect(placeholder).toBeVisible();
+    await expect(placeholder.getByRole('link')).toHaveCount(0);
     await expect(page.getByTestId('app-content-shell')).toHaveCount(0);
-    const drawn = await page.evaluate(() => {
-      const element = document.querySelector(
-        '[data-testid="workspace-frame-skeleton-rail"] [data-app-rail-app]',
-      );
-      const rect = element?.getBoundingClientRect();
-      if (!element || !rect || rect.width === 0 || rect.height === 0) {
-        throw new Error('Stored rail first app has no layout box');
-      }
-      return {
-        appId: element.getAttribute('data-app-rail-app'),
-        x: rect.x,
-        y: rect.y,
-      };
-    });
-    if (!drawn.appId) {
-      throw new Error('Stored rail first app has no identity');
-    }
 
     held.release();
     await expect(page.getByTestId('app-content-shell')).toBeVisible();
-    const liveFirstApp = page
-      .getByTestId('desktop-app-rail')
-      .locator('[data-app-rail-app]')
-      .first();
-    await expect(liveFirstApp).toHaveAttribute(
-      'data-app-rail-app',
-      drawn.appId,
-    );
-    // Resolve the item and measure it in one browser task: settings can add
-    // an app above an ElementHandle between lookup and boundingBox().
-    const live = await page.evaluate(() => {
-      const element = document.querySelector(
-        '[data-testid="desktop-app-rail"] [data-app-rail-app]',
-      );
-      const rect = element?.getBoundingClientRect();
-      if (!element || !rect || rect.width === 0 || rect.height === 0) {
-        throw new Error('Live rail first app has no layout box');
-      }
-      return {
-        appId: element.getAttribute('data-app-rail-app'),
-        x: rect.x,
-        y: rect.y,
-      };
-    });
-
-    // The live rail takes the stored one's place: the first app does not move.
-    expect(live.appId).toBe(drawn.appId);
-    expect(Math.abs(live.x - drawn.x)).toBeLessThanOrEqual(
-      BLOCK_SHIFT_BUDGET_PX,
-    );
-    expect(Math.abs(live.y - drawn.y)).toBeLessThanOrEqual(
-      BLOCK_SHIFT_BUDGET_PX,
-    );
+    await expect(page.getByTestId('app-sidebar')).toBeVisible();
+    await expect(placeholder).toHaveCount(0);
   });
 
   test('wipes the record and fetches nothing for the organization once the membership is gone', async ({
@@ -119,7 +80,7 @@ test.describe('Workspace frame — boot record', () => {
 
     await dashboardPage.goto();
     await expect(page.getByTestId('app-content-shell')).toBeVisible();
-    await expect.poll(() => storedBootRecord(page)).not.toBeNull();
+    await storeBootRecord(page, MOCK_USER_ID);
 
     // The member was removed since the last load: the list no longer has it.
     await page.route(MEMBERSHIP, async (route) => {
@@ -148,14 +109,12 @@ test.describe('Workspace frame — boot record', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
 
     await expect(page.getByTestId('app-content-shell')).toHaveCount(0);
-    await expect(page.getByTestId('workspace-frame-skeleton-rail')).toHaveCount(
-      0,
-    );
+    await expect(page.getByTestId('app-sidebar')).toHaveCount(0);
     await expect.poll(() => storedBootRecord(page)).toBeNull();
     expect(scopedRequests).toEqual([]);
   });
 
-  test("never draws another user's rail", async ({
+  test("wipes another user's record and draws nothing from it", async ({
     authenticatedPage: page,
   }) => {
     const dashboardPage = new DashboardPage(page);
@@ -163,16 +122,8 @@ test.describe('Workspace frame — boot record', () => {
     await mockAnalyticsData(page);
     await dashboardPage.goto();
     await expect(page.getByTestId('app-content-shell')).toBeVisible();
-    await expect.poll(() => storedBootRecord(page)).not.toBeNull();
-
-    // Another member signed in on this device since: the stored rail is theirs.
-    await page.evaluate((key) => {
-      const record = JSON.parse(window.localStorage.getItem(key) ?? '{}');
-      window.localStorage.setItem(
-        key,
-        JSON.stringify({ ...record, userId: 'someone-else' }),
-      );
-    }, BOOT_RECORD_KEY);
+    // Another member used this device before: the stored record is theirs.
+    await storeBootRecord(page, 'someone-else');
 
     const held = await holdRequests(page, isApiRead);
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -180,53 +131,9 @@ test.describe('Workspace frame — boot record', () => {
 
     await expect(page.getByTestId('workspace-frame-skeleton')).toBeVisible();
     await expect(
-      page.getByTestId('workspace-frame-skeleton-rail').getByTestId('app-rail'),
+      page.getByTestId('workspace-frame-skeleton-sidebar').getByRole('link'),
     ).toHaveCount(0);
     await expect.poll(() => storedBootRecord(page)).toBeNull();
     held.release();
-  });
-
-  test('never draws a rail written under another session', async ({
-    authenticatedPage: page,
-  }) => {
-    const dashboardPage = new DashboardPage(page);
-    await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
-    await mockAnalyticsData(page);
-    await dashboardPage.goto();
-    await expect(page.getByTestId('app-content-shell')).toBeVisible();
-    await expect.poll(() => storedBootRecord(page)).not.toBeNull();
-    const sessionTag = await page.evaluate(
-      () => document.cookie.match(/genfeed_session_tag=([0-9a-f]+)/)?.[1],
-    );
-    expect(sessionTag).toMatch(/^[0-9a-f]{16}$/);
-
-    // The same user, but the session cookie changed without this app's code
-    // running (a shared cookie domain, another sign-in): the tag differs.
-    await page.evaluate((key) => {
-      const record = JSON.parse(window.localStorage.getItem(key) ?? '{}');
-      window.localStorage.setItem(
-        key,
-        JSON.stringify({ ...record, sessionTag: 'another-session' }),
-      );
-    }, BOOT_RECORD_KEY);
-
-    const held = await holdRequests(page, isApiRead);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await held.whenHeld;
-
-    await expect(page.getByTestId('workspace-frame-skeleton')).toBeVisible();
-    await expect(
-      page.getByTestId('workspace-frame-skeleton-rail').getByTestId('app-rail'),
-    ).toHaveCount(0);
-    held.release();
-
-    // The confirmed workspace writes the record again, under this session.
-    await expect(page.getByTestId('app-content-shell')).toBeVisible();
-    await expect
-      .poll(
-        async () =>
-          JSON.parse((await storedBootRecord(page)) ?? '{}').sessionTag,
-      )
-      .toBe(sessionTag);
   });
 });

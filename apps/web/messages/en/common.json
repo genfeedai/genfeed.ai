@@ -508,6 +508,7 @@
         "returnsTo": "Returns to {host}",
         "adminNotice": "This is the Genfeed staff admin connection. This client can also perform administrative actions in this organization and approve its own queued actions.",
         "scopesLabel": "{clientName} can",
+        "addHint": "{clientName} did not ask for the unticked permissions. Tick any you want to add.",
         "mediaInvite": "Need images, video or audio?",
         "mediaInviteAction": "Connect all tools",
         "tiles": {
@@ -1619,8 +1620,9 @@
     },
     "organizationModules": {
       "adminOnly": "Only owners and admins can change module settings.",
+      "manageApps": "Manage apps",
       "paidPlan": "Paid plan",
-      "subscriptionRequired": "Needs a monthly subscription. It stays out of the rail until you subscribe.",
+      "subscriptionRequired": "Needs a monthly subscription. It stays out of the sidebar until you subscribe.",
       "subscriptionAction": "Subscribe",
       "shown": "Shown",
       "hidden": "Hidden",
@@ -1788,6 +1790,8 @@
       "teammate": "Teammate",
       "title": "Hand off to a teammate"
     },
+    "loadFailed": "Couldn't load your threads.",
+    "loadMore": "Load more",
     "loadMoreResolved": "Load more resolved",
     "loading": "Loading threads",
     "noMatches": "No threads match.",
@@ -1795,7 +1799,9 @@
     "reopen": "Reopen",
     "resolve": "Resolve",
     "resolved": "Resolved",
+    "retryLoad": "Try again",
     "search": "Search threads",
+    "searching": "Searching all your threads…",
     "selection": {
       "bulkFailed": "{count, plural, one {# thread could not be updated and stays selected.} other {# threads could not be updated and stay selected.}}",
       "clear": "Clear",
@@ -2303,7 +2309,6 @@
         "reviewContext": "Review context",
         "reviewContextDescription": "Opened from the publishing inbox with agent opportunity context.",
         "status": "Status",
-        "totalLabel": "opportunities",
         "unavailable": "Unavailable"
       }
     },
@@ -2482,6 +2487,7 @@
       "statusCompleted": "Completed",
       "statusFailed": "Failed",
       "statusPending": "Pending",
+      "statusAwaitingApproval": "Waiting for approval",
       "statusRunning": "Running",
       "justNow": "just now",
       "minutesAgo": "{minutes}m ago",
@@ -2672,6 +2678,10 @@
         "noOutputsYet": "Media appears here as steps finish.",
         "summary": "Summary",
         "details": "Details",
+        "awaitingApproval": "This run is waiting for approval",
+        "approve": "Approve",
+        "reject": "Reject",
+        "approvalFailed": "Your decision could not be saved. Try again.",
         "panelTabs": "Run sections"
       },
       "runConfirm": {
@@ -2712,14 +2722,16 @@
         "completed": "Completed",
         "failed": "Failed",
         "running": "Running",
-        "upcoming": "Upcoming"
+        "upcoming": "Upcoming",
+        "waiting": "Waiting for approval"
       },
       "counts": {
         "cancelled": "{count} cancelled",
         "completed": "{count} completed",
         "failed": "{count} failed",
         "running": "{count} running",
-        "upcoming": "{count} upcoming"
+        "upcoming": "{count} upcoming",
+        "waiting": "{count} waiting for approval"
       },
       "notices": {
         "paused": "{count, plural, one {# paused schedule is} other {# paused schedules are}} not on the calendar.",
@@ -2835,6 +2847,7 @@
       "needsReview": "Needs Review",
       "needsReviewCompact": "Needs review",
       "readOnly": "Read only",
+      "viewOnlyAccess": "You have view-only access to messages, so you can't reply.",
       "review": "Review",
       "openExternal": "Open",
       "readSynced": "Read synced",
@@ -2881,7 +2894,7 @@
       },
       "previousPage": "Previous conversations page",
       "searchAria": "Search social conversations",
-      "searchPlaceholder": "Search messages",
+      "searchPlaceholder": "Search",
       "status": "Status",
       "surfaces": {
         "all": "All",
@@ -3317,7 +3330,6 @@
         "breakout": "Breakout, 10x or more",
         "outlier": "Outlier, 3x or more"
       },
-      "totalLabel": "outliers",
       "postBy": "Post by {handle}",
       "niches": {
         "ai": "AI",
@@ -3734,6 +3746,18 @@
       "next": "Then run genfeed login and approve access in your browser."
     }
   },
+  "appSidebar": {
+    "navigation": "Main navigation",
+    "newThread": "New thread",
+    "calendar": "Calendar",
+    "more": "More",
+    "keep": "Keep",
+    "hide": "Hide",
+    "keepPage": "Keep {page} in the sidebar",
+    "hidePage": "Hide {page} from the sidebar",
+    "backToThreads": "Back to threads",
+    "needYou": "{count, plural, one {# thread needs you} other {# threads need you}}"
+  },
   "appRail": {
     "apps": "Apps",
     "allApps": "All apps",
@@ -3750,7 +3774,7 @@
     "homeTitle": "Home app",
     "homeDescription": "The app you land on after signing in.",
     "homeDefault": "Default ({app})",
-    "saveFailed": "Could not save your rail changes. They will be sent again on your next change.",
+    "saveFailed": "Could not save your pinned apps. They will be sent again on your next change.",
     "reordered": "{app} moved to position {position} of {total}.",
     "navigation": "App navigation",
     "goTo": "Go to {app}",
@@ -4144,7 +4168,7 @@
     "library": "Library",
     "calendar": "Calendar",
     "analytics": "Analytics",
-    "threads": "Threads",
+    "menu": "Menu",
     "threadsEmpty": "Your threads show up here.",
     "signIn": "Sign in",
     "createAccount": "Create account",

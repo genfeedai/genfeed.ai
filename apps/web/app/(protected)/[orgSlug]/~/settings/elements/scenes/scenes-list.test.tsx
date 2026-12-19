@@ -99,6 +99,15 @@ describe('ScenesList', () => {
     await waitFor(() => expect(findAllPageMock).toHaveBeenCalledTimes(1));
   });
 
+  it('counts a single scene in the singular', async () => {
+    findAllPageMock.mockResolvedValue(
+      paginatedResponse([DUSK_PIER], { totalDocs: 1, totalPages: 1 }),
+    );
+    renderScenes();
+
+    expect(await screen.findByText('1 scene')).toBeVisible();
+  });
+
   it('renders the totals from the same response as its scenes', async () => {
     findAllPageMock.mockResolvedValue(
       paginatedResponse([], { totalDocs: 61, totalPages: 5 }),

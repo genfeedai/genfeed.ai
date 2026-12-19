@@ -86,7 +86,7 @@ export class SocialReadExecutor extends BaseExecutor {
   }
 
   estimateCost(_node: ExecutableNode): number {
-    return 1;
+    return 0;
   }
 
   async execute(input: ExecutorInput): Promise<ExecutorOutput> {

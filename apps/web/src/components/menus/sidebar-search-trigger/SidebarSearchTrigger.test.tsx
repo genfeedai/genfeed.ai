@@ -17,9 +17,11 @@ describe('SidebarSearchTrigger', () => {
         <PaletteState />
       </CommandPaletteProvider>,
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Open command palette' }),
-    );
+    const trigger = screen.getByRole('button', {
+      name: 'Open command palette',
+    });
+    expect(trigger).toHaveTextContent(/^Search$/);
+    fireEvent.click(trigger);
     expect(screen.getByText('Palette open')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
     expect(screen.getByText('Palette closed')).toBeInTheDocument();

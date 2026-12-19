@@ -62,7 +62,8 @@ export interface ThreadListRowProps {
     /** `isRange` is set by a Shift-click, which selects from the last pick. */
     onToggle: (options: { isRange: boolean }) => void;
   };
-  status?: ThreadListStatus;
+  /** `null` leaves the icon out, for a row that has no status to show. */
+  status?: ThreadListStatus | null;
   /** Spoken name of the status icon, so the state is not colour alone. */
   statusLabel?: string | null;
   subtitle?: ReactNode;

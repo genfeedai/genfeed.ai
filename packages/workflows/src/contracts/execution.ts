@@ -79,6 +79,8 @@ export interface ExecutableWorkflow {
   organizationId: string;
   userId: string;
   brandId?: string;
+  /** Prices that replace the catalog's for this workflow's steps. */
+  creditCosts?: Readonly<Partial<Record<string, number>>>;
   emitSharedEvents?: boolean;
   isCustomerWorkflow?: boolean;
   scheduledFireJobId?: string;

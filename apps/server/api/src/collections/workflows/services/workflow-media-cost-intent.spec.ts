@@ -116,28 +116,31 @@ describe('workflow media billing intent', () => {
     },
   );
 
-  it('resolves an upscale row as a held charge on the platform key', async () => {
-    const { costs, tx } = ledger();
+  it.each(['reframe', 'upscale'])(
+    'resolves a %s row as a held charge on the platform key',
+    async (actionId) => {
+      const { costs, tx } = ledger();
 
-    await createWorkflowMediaCostIntent(
-      tx,
-      intent({
-        actionId: 'upscale',
-        model: MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
-        provider: 'replicate',
-      }),
-      'continuation',
-    );
-
-    expect(costs).toEqual([
-      expect.objectContaining({
-        pricingSnapshot: expect.objectContaining({
-          billingDisposition: 'pending_charge',
-          isByok: false,
+      await createWorkflowMediaCostIntent(
+        tx,
+        intent({
+          actionId,
+          model: MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
+          provider: 'replicate',
         }),
-      }),
-    ]);
-  });
+        'continuation',
+      );
+
+      expect(costs).toEqual([
+        expect.objectContaining({
+          pricingSnapshot: expect.objectContaining({
+            billingDisposition: 'pending_charge',
+            isByok: false,
+          }),
+        }),
+      ]);
+    },
+  );
 
   it.each([
     ['records no engine', []],

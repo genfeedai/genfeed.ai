@@ -45,7 +45,7 @@ describe('getNodeCreditCost', () => {
     expect(getNodeCreditCost('imageGen')).toBe(5);
     expect(getNodeCreditCost('videoGen')).toBe(10);
     expect(getNodeCreditCost('upscale')).toBe(2);
-    expect(getNodeCreditCost('effect-captions')).toBe(1);
+    expect(getNodeCreditCost('effect-captions')).toBe(0);
     expect(getNodeCreditCost('talkingHeadScript')).toBe(3);
   });
 
@@ -163,10 +163,23 @@ describe('DEFAULT_CREDIT_COSTS', () => {
   });
 
   it('should have expected values for processing node types', () => {
-    expect(DEFAULT_CREDIT_COSTS['effect-captions']).toBe(1);
-    expect(DEFAULT_CREDIT_COSTS.videoFrameExtract).toBe(2);
-    expect(DEFAULT_CREDIT_COSTS['process-resize']).toBe(1);
-    expect(DEFAULT_CREDIT_COSTS['process-transform']).toBe(1);
     expect(DEFAULT_CREDIT_COSTS.upscale).toBe(2);
+  });
+
+  it.each([
+    ['iterativeSeoRefine', 15],
+    ['reframe', 3],
+    ['talkingHeadScript', 3],
+    ['textToSpeech', 3],
+    ['effect-captions', 0],
+    ['llm', 0],
+    ['process-resize', 0],
+    ['process-transform', 0],
+    ['socialRead', 0],
+    ['videoFrameExtract', 0],
+    ['videoQa', 0],
+    ['videoStitch', 0],
+  ])('prices %s at what it charges: %i', (actionId, credits) => {
+    expect(DEFAULT_CREDIT_COSTS[actionId]).toBe(credits);
   });
 });

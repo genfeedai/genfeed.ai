@@ -130,6 +130,13 @@ export default function MessagesPage() {
       memberRole !== MemberRole.SUPPORT,
   );
 
+  const isViewOnlyMember = Boolean(
+    !canWrite &&
+      !settingsLoading &&
+      moduleAccess.isAllowed &&
+      scopedOrganizationId,
+  );
+
   const writeBlockedReason = canWrite
     ? undefined
     : settingsLoading
@@ -147,8 +154,8 @@ export default function MessagesPage() {
             ? translateModules('subscriptionTitle', {
                 module: translateModules('modules.messages.label'),
               })
-            : moduleAccess.isAllowed && scopedOrganizationId
-              ? translate('conversation.readOnly')
+            : isViewOnlyMember
+              ? translate('conversation.viewOnlyAccess')
               : translateModules('unavailable');
   const blockedHelp =
     !moduleAccess.isAllowed && moduleAccess.reason === 'disabled'
@@ -551,7 +558,7 @@ export default function MessagesPage() {
     [dmReconnectAccounts, handleOAuthConnect],
   );
 
-  const conversationNavPanel = (
+  const renderConversationNavPanel = (onClose?: () => void) => (
     <MessagesConversationSidebar
       accounts={filteredAccounts}
       automationState={filters.automationState}
@@ -572,6 +579,7 @@ export default function MessagesPage() {
       onAutomationStateChange={filters.setAutomationState}
       onBrandFilterChange={handleBrandFilterChange}
       onClearFilters={handleClearFilters}
+      onClose={onClose}
       onConversationTypeChange={handleConversationTypeChange}
       onCredentialIdChange={filters.setCredentialId}
       onMarkAllRead={handleMarkAllRead}
@@ -598,7 +606,7 @@ export default function MessagesPage() {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
       <h1 className="sr-only">{translate('title')}</h1>
-      {writeBlockedReason ? (
+      {writeBlockedReason && !(isViewOnlyMember && selectedConversation) ? (
         <div className="mx-4 mt-3 shrink-0">
           <Alert data-testid="messages-module-notice" variant="info">
             <AlertDescription>
@@ -641,7 +649,11 @@ export default function MessagesPage() {
         </div>
       ) : null}
       {workspaceNavPanel?.portalTargets.map((target, index) =>
-        createPortal(conversationNavPanel, target, `messages-nav-${index}`),
+        createPortal(
+          renderConversationNavPanel(target.onClose),
+          target.element,
+          `messages-nav-${index}`,
+        ),
       )}
       {pageError ? (
         <div className="mx-4 mt-3 shrink-0">
@@ -668,7 +680,7 @@ export default function MessagesPage() {
       >
         {!isConversationNavProjected ? (
           <div className="w-[20rem] shrink-0 border-r border-border">
-            {conversationNavPanel}
+            {renderConversationNavPanel()}
           </div>
         ) : null}
 
@@ -892,14 +904,9 @@ export default function MessagesPage() {
                     isBordered
                     icon={LockKeyhole}
                   />
-                  <div>
-                    <p className="text-sm font-medium text-foreground">
-                      {translate('conversation.readOnly')}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {availability.postReplyReason}
-                    </p>
-                  </div>
+                  <p className="text-sm text-foreground">
+                    {availability.postReplyReason}
+                  </p>
                 </div>
               ) : (
                 <MessagesReplyComposer

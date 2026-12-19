@@ -3,42 +3,35 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { Button } from '@ui/primitives/button';
-import { SidebarHighlightGroup } from '@ui/primitives/sidebar-active-highlight';
-import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
 import {
   CalendarDays,
   ChartPie,
   Download,
   LibraryBig,
   type LucideIcon,
-  MessagesSquare,
-  SquarePen,
 } from 'lucide-react';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import MenuItem from '@/components/menus/item/MenuItem';
+import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import type {
-  SignedOutSection,
+  SignedOutSampleSection,
   SignedOutSidebarProps,
 } from './props/signed-out-start.props';
+import SignedOutAccountLinks from './SignedOutAccountLinks';
 
-const NAV_ITEMS = [
-  { icon: SquarePen, labelKey: 'newThread', section: 'new' },
-  { icon: LibraryBig, labelKey: 'library', section: 'library' },
-  { icon: CalendarDays, labelKey: 'calendar', section: 'calendar' },
-  { icon: ChartPie, labelKey: 'analytics', section: 'analytics' },
-  { icon: MessagesSquare, labelKey: 'threads', section: 'threads' },
+const SAMPLE_PAGES = [
+  { icon: LibraryBig, id: 'library' },
+  { icon: CalendarDays, id: 'calendar' },
+  { icon: ChartPie, id: 'analytics' },
 ] as const satisfies readonly {
   icon: LucideIcon;
-  labelKey: string;
-  section: SignedOutSection;
+  id: SignedOutSampleSection;
 }[];
 
-/** A left column on desktop; on a phone, a top bar over a scrolling row. */
+/** The app's own sidebar, with sample pages and the ways into an account. */
 export default function SignedOutSidebar({
   isDesktop,
-  onSelect,
+  onNavigate,
   section,
   signInHref,
   signUpHref,
@@ -46,30 +39,10 @@ export default function SignedOutSidebar({
   const t = useTranslations('common.signedOutStart');
 
   return (
-    <aside className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2 md:w-60 md:flex-col md:flex-nowrap md:items-stretch md:border-r md:border-b-0 md:py-3">
-      <TopbarLogo logoHref={APP_ROUTES.LOGIN_START} />
-      <nav
-        aria-label={t('navLabel')}
-        className="order-last basis-full overflow-x-auto md:order-none md:basis-auto"
-      >
-        <SidebarHighlightGroup>
-          <ul className="flex gap-px md:flex-col [&>li]:shrink-0">
-            {NAV_ITEMS.map(({ icon, labelKey, section: itemSection }) => (
-              <MenuItem
-                key={itemSection}
-                isActive={section === itemSection}
-                label={t(labelKey)}
-                onClick={() => onSelect(itemSection)}
-                outline={icon}
-                variant="icon"
-              />
-            ))}
-          </ul>
-        </SidebarHighlightGroup>
-      </nav>
-      <div className="ml-auto flex items-center gap-2 md:mt-auto md:ml-0 md:flex-col md:items-stretch">
-        {isDesktop ? null : (
-          <>
+    <AppSidebarFrame
+      footer={
+        <div className="flex flex-col gap-2">
+          {isDesktop ? null : (
             <Button
               asChild
               className="hidden md:inline-flex"
@@ -86,25 +59,33 @@ export default function SignedOutSidebar({
                 {t('getMacApp')}
               </a>
             </Button>
-            <Button
-              asChild
-              size={ButtonSize.SM}
-              variant={ButtonVariant.SECONDARY}
-              withWrapper={false}
-            >
-              <Link href={signUpHref}>{t('createAccount')}</Link>
-            </Button>
-          </>
-        )}
-        <Button
-          asChild
-          size={ButtonSize.SM}
-          variant={ButtonVariant.DEFAULT}
-          withWrapper={false}
-        >
-          <Link href={signInHref}>{t('signIn')}</Link>
-        </Button>
-      </div>
-    </aside>
+          )}
+          <SignedOutAccountLinks
+            isDesktop={isDesktop}
+            signInHref={signInHref}
+            signUpHref={signUpHref}
+          />
+        </div>
+      }
+      label={t('navLabel')}
+      newThread={{
+        href: APP_ROUTES.LOGIN_START,
+        isActive: section === 'new',
+        label: t('newThread'),
+        onOpen: onNavigate,
+      }}
+      pages={SAMPLE_PAGES.map(({ icon, id }) => ({
+        href: `${APP_ROUTES.LOGIN_START}?section=${id}`,
+        icon,
+        id,
+        isActive: section === id,
+        label: t(id),
+        onOpen: onNavigate,
+      }))}
+    >
+      <p className="px-4 py-3 text-sm text-muted-foreground">
+        {t('threadsEmpty')}
+      </p>
+    </AppSidebarFrame>
   );
 }

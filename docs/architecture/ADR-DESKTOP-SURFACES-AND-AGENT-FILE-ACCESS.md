@@ -38,8 +38,8 @@ The web app keeps everything. Nothing is removed from it for Desktop. Desktop is
 
 | Surface | Web | Desktop | Notes |
 | --- | --- | --- | --- |
-| Workspace, Discovery, Library, Publishing, Analytics, Agent, Playground (Studio) | yes | yes | Rail apps of the `daily` group |
-| Storyboard, Turbo, Motion, Clipper, Editor, Automation, Messages | yes | yes | Rail apps of the `app` group. The web renders through the cloud runner (#11256) once it exists; Desktop renders locally. Both show them (owner, 26 November 2026) |
+| Workspace, Discovery, Library, Publishing, Analytics, Agent, Messages | yes | yes | Apps of the `daily` group |
+| Playground (Studio), Storyboard, Turbo, Motion, Clipper, Editor, Automation | yes | yes | Apps of the `app` group. The web renders through the cloud runner (#11256) once it exists; Desktop renders locally. Both show them (owner, 26 November 2026) |
 | Brand, Settings, billing, credentials and channels | yes | yes | |
 | Admin (`/admin`) | yes | no | `apps/desktop/scripts/exclude-desktop-routes.cjs` leaves it out of the Desktop build. There is no separate admin app (decision of 26 November 2026) |
 | Workspace folder and projects home | no | yes | |

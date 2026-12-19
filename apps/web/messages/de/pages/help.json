@@ -9,7 +9,7 @@
   },
   "workspaceTasks": {
     "title": "Aufgaben",
-    "body": "Jede Arbeitseinheit in diesem Workspace. Wechseln Sie zwischen Liste und Board, filtern Sie nach Status und öffnen Sie eine Aufgabe, um sie in der Seitenleiste zu bearbeiten."
+    "body": "Jede Arbeitseinheit in diesem Workspace. Wechseln Sie zwischen Liste und Board, filtern Sie nach Status und öffnen Sie eine Aufgabe, um sie zu bearbeiten."
   },
   "workspaceActivity": {
     "title": "Aktivität",

@@ -63,7 +63,6 @@ import OnboardingChannelsTurn from './onboarding-channels-turn';
 import OnboardingComposer from './onboarding-composer';
 import OnboardingDraftsTurn from './onboarding-drafts-turn';
 import OnboardingInterviewTurn from './onboarding-interview-turn';
-import OnboardingRail from './onboarding-rail';
 import OnboardingTopbar from './onboarding-topbar';
 import OnboardingTrialTurn from './onboarding-trial-turn';
 import { useFirstDrafts } from './use-first-drafts';
@@ -494,9 +493,7 @@ export default function FirstDraftsOnboarding() {
       />
 
       <div className="flex min-h-0 flex-1">
-        <OnboardingRail />
-
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-t border-border bg-background md:mb-2 md:mr-2 md:rounded-xl md:border">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-t border-border bg-background md:mx-2 md:mb-2 md:rounded-xl md:border">
           {loading ? (
             <div className="flex min-h-0 flex-1 items-center justify-center p-6">
               <Loading

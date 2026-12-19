@@ -1,0 +1,487 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
+
+const state = vi.hoisted(() => ({
+  access: { isAssetGateLocked: false, isSuperAdmin: false },
+  groups: { needsYou: [] as { id: string }[] },
+  isDesktop: false,
+  loadMore: vi.fn(),
+  messagesUnread: 0,
+  openExternalPath: vi.fn(),
+  pendingAppIds: [] as string[],
+  pathname: '/acme/brand/agent/thread-1',
+  platformRole: 'user',
+  prefetch: vi.fn(),
+  push: vi.fn(),
+  lastConversationHref: null as string | null,
+  unavailableAppIds: [] as string[],
+}));
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+vi.mock('next/navigation', () => ({
+  usePathname: () => state.pathname,
+  useRouter: () => ({ prefetch: state.prefetch, push: state.push }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('@genfeedai/agent', () => ({
+  useAgentChatStore: (select: (store: { threads: unknown[] }) => unknown) =>
+    select({ threads: [] }),
+}));
+vi.mock(
+  '@genfeedai/contexts/providers/access-state/access-state.provider',
+  () => ({ useAccessState: () => state.access }),
+);
+vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => {
+  const brand = { id: 'brand-1', label: 'Brand', slug: 'brand' };
+  return {
+    useBrand: () => ({
+      brandId: 'brand-1',
+      brands: [brand],
+      selectedBrand: brand,
+    }),
+  };
+});
+vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => ({
+    currentUser: { platformRole: state.platformRole },
+  }),
+}));
+vi.mock(
+  '@genfeedai/contexts/user/organization-context/organization-context',
+  () => ({
+    useRoutedOrganization: () => ({
+      confirmedOrganizationId: 'org-1',
+      isRouteConfirmed: true,
+    }),
+  }),
+);
+vi.mock('@genfeedai/hooks/auth/use-auth-identity/use-auth-identity', () => ({
+  useAuthIdentity: () => ({ userId: 'user-1' }),
+}));
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({
+    activeHref: (path: string) => `/acme/brand${path}`,
+    brandSlug: 'brand',
+    orgSlug: 'acme',
+  }),
+}));
+vi.mock('@/components/shell/use-available-rail-apps', async () => {
+  const { APP_RAIL_REGISTRY } = await import(
+    '@/components/shell/app-rail/app-rail.registry'
+  );
+  return {
+    useAvailableRailApps: () => ({
+      apps: APP_RAIL_REGISTRY.filter(
+        (app) =>
+          !state.unavailableAppIds.includes(app.id) &&
+          !state.pendingAppIds.includes(app.id),
+      ),
+      installedAppIds: ['library'],
+      moduleAccess: {},
+      modulePreferences: {},
+      possibleApps: APP_RAIL_REGISTRY.filter(
+        (app) => !state.unavailableAppIds.includes(app.id),
+      ),
+    }),
+  };
+});
+vi.mock('@/components/shell/use-messages-unread-count', () => ({
+  useMessagesUnreadCount: () => state.messagesUnread,
+}));
+vi.mock('@/hooks/data/tasks/use-workspace-inbox-count', () => ({
+  useWorkspaceInboxCount: () => 0,
+}));
+vi.mock('@/hooks/ui/use-is-desktop-client/use-is-desktop-client', () => ({
+  useIsDesktopClient: () => state.isDesktop,
+}));
+vi.mock('@/lib/desktop/runtime', () => ({
+  getDesktopBridge: () => ({
+    app: { openExternalPath: state.openExternalPath },
+  }),
+}));
+vi.mock('@/lib/analytics/app-rail-analytics', () => ({
+  captureAppRailNavigation: vi.fn(),
+}));
+vi.mock(
+  '@/components/menus/sidebar-search-trigger/SidebarSearchTrigger',
+  () => ({
+    default: () => <div data-testid="search" />,
+  }),
+);
+vi.mock('@/components/shell/app-rail/RailAccount', () => ({
+  default: () => <div data-testid="account" />,
+}));
+vi.mock('@/components/workspace-shell/AgentThreadsPanel', () => ({
+  default: ({ brandId, paging }: AgentThreadsPanelProps) => (
+    <div data-testid="threads">
+      {paging?.hasMore ? (
+        <button onClick={() => paging.loadMore(brandId ?? null)} type="button">
+          Load more
+        </button>
+      ) : null}
+    </div>
+  ),
+}));
+vi.mock('@/components/workspace-shell/use-agent-thread-groups', () => ({
+  useAgentThreadGroups: () => ({ groups: state.groups }),
+}));
+vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
+  useAgentThreadDirectory: () => ({
+    agentApiService: {},
+    buildThreadHref: (id: string) => `/acme/brand/agent/${id}`,
+    isLoading: false,
+    lastConversationHref: state.lastConversationHref,
+    paging: { hasMore: true, loadMore: state.loadMore },
+    resolution: {},
+  }),
+}));
+
+import { CommandPaletteService } from '@genfeedai/services/core/command-palette.service';
+import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
+import { readBootRecordText } from '@/lib/boot-record/boot-record';
+import AppProtectedSidebar from './AppProtectedSidebar';
+
+const MESSAGES_PATH = '/acme/brand/messages';
+const conversations = <div data-testid="conversations" />;
+
+function renderSidebar(
+  props: Partial<Parameters<typeof AppProtectedSidebar>[0]> = {},
+) {
+  return render(
+    <AppProtectedSidebar
+      brandSlug="brand"
+      isAdminRoute={false}
+      orgSlug="acme"
+      {...props}
+    />,
+  );
+}
+
+const pageNames = () =>
+  within(screen.getByTestId('app-sidebar-pages'))
+    .getAllByRole('link')
+    .map((link) => link.textContent);
+
+function openMore() {
+  fireEvent.click(screen.getByTestId('app-sidebar-more'));
+  return within(screen.getByTestId('app-sidebar-more-menu'));
+}
+
+function ModuleRow() {
+  const closeSidebar = useSidebarClose();
+  return (
+    <button onClick={closeSidebar} type="button">
+      {closeSidebar ? 'In the drawer' : 'On desktop'}
+    </button>
+  );
+}
+
+describe('AppProtectedSidebar', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    Object.assign(state, {
+      access: { isAssetGateLocked: false, isSuperAdmin: false },
+      groups: { needsYou: [] },
+      isDesktop: false,
+      messagesUnread: 0,
+      pendingAppIds: [],
+      pathname: '/acme/brand/agent/thread-1',
+      platformRole: 'user',
+      lastConversationHref: null,
+      unavailableAppIds: [],
+    });
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        addEventListener: vi.fn(),
+        matches: true,
+        removeEventListener: vi.fn(),
+      })),
+    );
+  });
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('records who uses this device, so the next person does not get their data', () => {
+    document.cookie = 'genfeed_session_tag=tag-1; path=/';
+    renderSidebar();
+
+    expect(JSON.parse(readBootRecordText() ?? 'null')).toMatchObject({
+      organizationId: 'org-1',
+      organizationSlug: 'acme',
+      userId: 'user-1',
+    });
+  });
+
+  it('opens with New thread, Library, Calendar and Analytics above the threads', () => {
+    renderSidebar();
+
+    expect(pageNames()).toEqual([
+      'New thread',
+      'Library',
+      'Calendar',
+      'Analytics',
+    ]);
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/publishing/calendar'),
+    );
+    expect(screen.getByTestId('threads')).toBeInTheDocument();
+    expect(screen.getByTestId('account')).toBeInTheDocument();
+  });
+
+  describe('while the pages the organization has are not known', () => {
+    /** Every row in order: its name, or the place it holds. */
+    const rows = () =>
+      within(screen.getByTestId('app-sidebar-pages'))
+        .getAllByRole('listitem', { hidden: true })
+        .map((row) => row.textContent || row.dataset.testid);
+
+    it('holds the places of the kept pages, and only those', () => {
+      state.pendingAppIds = ['publishing', 'analytics', 'messages'];
+      renderSidebar();
+
+      expect(rows()).toEqual([
+        'New thread',
+        'Library',
+        'app-sidebar-page-pending-publishing',
+        'app-sidebar-page-pending-analytics',
+      ]);
+    });
+
+    it('offers nothing to open in a held place, under More or in Search', () => {
+      state.pendingAppIds = ['publishing', 'analytics'];
+      renderSidebar();
+
+      const held = screen.getByTestId('app-sidebar-page-pending-publishing');
+      expect(held).toHaveAttribute('aria-hidden', 'true');
+      expect(held.querySelector('a, button, input, [tabindex]')).toBeNull();
+      expect(pageNames()).toEqual(['New thread', 'Library']);
+      expect(openMore().queryByRole('link', { name: 'Calendar' })).toBeNull();
+      expect(
+        CommandPaletteService.getAllCommands().map(({ label }) => label),
+      ).not.toContain('Go to Calendar');
+    });
+
+    it('holds the place of a hidden page while it is open', () => {
+      state.pendingAppIds = ['messages'];
+      state.pathname = MESSAGES_PATH;
+      renderSidebar({ moduleMenu: conversations });
+
+      expect(rows()).toContain('app-sidebar-page-pending-messages');
+    });
+  });
+
+  it('reaches the brand threads past the loaded page', () => {
+    renderSidebar();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+    expect(state.loadMore).toHaveBeenCalledWith('brand-1');
+  });
+
+  it('says on the assistant how many threads need the person', () => {
+    state.groups = { needsYou: [{ id: 'a' }, { id: 'b' }] };
+    renderSidebar();
+
+    expect(screen.getByTestId('app-sidebar-assistant')).toHaveTextContent(
+      '2 threads need you',
+    );
+  });
+
+  it('lists every page under More and keeps the one the person picks', () => {
+    renderSidebar();
+    const menu = openMore();
+    fireEvent.click(
+      menu.getByRole('button', { name: 'Keep Messages in the sidebar' }),
+    );
+    expect(pageNames()).toContain('Messages');
+
+    fireEvent.click(
+      menu.getByRole('button', { name: 'Hide Library from the sidebar' }),
+    );
+    expect(pageNames()).not.toContain('Library');
+    expect(menu.getByRole('link', { name: 'Library' })).toBeInTheDocument();
+  });
+
+  it('tells about unread messages on More while Messages is hidden', () => {
+    state.messagesUnread = 3;
+    renderSidebar();
+
+    expect(screen.getByTestId('app-sidebar-more')).toHaveAccessibleName(
+      /Messages: .*3/,
+    );
+  });
+
+  it('shows a hidden page while it is open', () => {
+    state.pathname = MESSAGES_PATH;
+    renderSidebar({ moduleMenu: conversations });
+
+    expect(pageNames()).toContain('Messages');
+  });
+
+  it('puts the conversations in place of the threads until asked for them back', () => {
+    state.pathname = MESSAGES_PATH;
+    renderSidebar({ moduleMenu: conversations });
+    expect(screen.getByTestId('conversations')).toBeInTheDocument();
+    expect(screen.queryByTestId('threads')).not.toBeInTheDocument();
+    expect(screen.getByTestId('app-sidebar-assistant')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to threads' }));
+
+    expect(screen.getByTestId('threads')).toBeInTheDocument();
+    expect(screen.queryByTestId('conversations')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['/acme/brand/agent/thread-9', '/acme/brand/agent/thread-9'],
+    [null, '/acme/brand/agent'],
+  ])('goes back to %s when Messages is hidden while open', (last, href) => {
+    state.pathname = MESSAGES_PATH;
+    state.lastConversationHref = last;
+    const onClose = vi.fn();
+    renderSidebar({ moduleMenu: conversations, onClose });
+    const menu = openMore();
+    fireEvent.click(
+      menu.getByRole('button', { name: 'Keep Messages in the sidebar' }),
+    );
+    expect(state.push).not.toHaveBeenCalled();
+    fireEvent.click(
+      menu.getByRole('button', { name: 'Hide Messages from the sidebar' }),
+    );
+
+    expect(state.push).toHaveBeenCalledWith(href);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('closes the phone drawer on a page link, but not on Messages', () => {
+    const onClose = vi.fn();
+    state.pathname = MESSAGES_PATH;
+    renderSidebar({ moduleMenu: conversations, onClose });
+    const pages = within(screen.getByTestId('app-sidebar-pages'));
+
+    fireEvent.click(pages.getByRole('link', { name: 'Messages' }));
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(pages.getByRole('link', { name: 'Library' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the page menu the close of the phone drawer, and none on desktop', () => {
+    state.pathname = MESSAGES_PATH;
+    const onClose = vi.fn();
+    const { unmount } = renderSidebar({ moduleMenu: <ModuleRow />, onClose });
+    fireEvent.click(screen.getByRole('button', { name: 'In the drawer' }));
+    expect(onClose).toHaveBeenCalledOnce();
+    unmount();
+
+    renderSidebar({ moduleMenu: <ModuleRow /> });
+    expect(
+      screen.getByRole('button', { name: 'On desktop' }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers Admin only to people who have it', () => {
+    const { unmount } = renderSidebar();
+    expect(openMore().queryByRole('link', { name: 'Admin' })).toBeNull();
+    unmount();
+
+    state.access = { isAssetGateLocked: false, isSuperAdmin: true };
+    renderSidebar();
+    expect(openMore().getByRole('link', { name: 'Admin' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/admin'),
+    );
+  });
+
+  it('opens Admin in the browser from the desktop app', async () => {
+    const { PlatformRole } = await import('@genfeedai/contracts');
+    state.isDesktop = true;
+    state.platformRole = PlatformRole.SUPERADMIN;
+    renderSidebar();
+
+    const admin = openMore().getByRole('link', { name: 'Admin' });
+    expect(fireEvent.click(admin)).toBe(false);
+    expect(state.openExternalPath).toHaveBeenCalledWith(
+      expect.stringContaining('/admin'),
+    );
+  });
+
+  it('shows the admin sections and their menu on admin routes', () => {
+    state.access = { isAssetGateLocked: false, isSuperAdmin: true };
+    state.pathname = '/acme/~/admin/overview';
+    renderSidebar({ isAdminRoute: true, moduleMenu: conversations });
+
+    expect(screen.getByTestId('conversations')).toBeInTheDocument();
+    expect(screen.queryByTestId('app-sidebar-assistant')).toBeNull();
+    expect(screen.queryByTestId('app-sidebar-back-to-threads')).toBeNull();
+    expect(screen.getByTestId('account')).toBeInTheDocument();
+  });
+
+  it('shows the conversations again the next time Messages opens', () => {
+    const sidebar = (pathname: string) => {
+      state.pathname = pathname;
+      return (
+        <AppProtectedSidebar
+          brandSlug="brand"
+          isAdminRoute={false}
+          moduleMenu={pathname === MESSAGES_PATH ? conversations : undefined}
+          orgSlug="acme"
+        />
+      );
+    };
+    const { rerender } = render(sidebar(MESSAGES_PATH));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to threads' }));
+
+    rerender(sidebar('/acme/brand/library'));
+    rerender(sidebar(MESSAGES_PATH));
+
+    expect(screen.getByTestId('conversations')).toBeInTheDocument();
+  });
+
+  it('opens pages from Search', () => {
+    renderSidebar();
+    const goToLibrary = CommandPaletteService.getAllCommands().find(
+      (command) => command.label === 'Go to Library',
+    );
+
+    void goToLibrary?.action();
+
+    expect(state.push).toHaveBeenCalledWith(
+      expect.stringContaining('/library'),
+    );
+  });
+
+  it('opens Admin from Search in the browser on the desktop app', async () => {
+    const { PlatformRole } = await import('@genfeedai/contracts');
+    state.isDesktop = true;
+    state.platformRole = PlatformRole.SUPERADMIN;
+    renderSidebar();
+
+    void CommandPaletteService.getAllCommands()
+      .find((command) => command.label === 'Go to Admin')
+      ?.action();
+
+    expect(state.openExternalPath).toHaveBeenCalledWith(
+      expect.stringContaining('/admin'),
+    );
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it('offers no agent pages while the agent module is off', () => {
+    state.unavailableAppIds = ['agent'];
+    const { unmount } = renderSidebar();
+    expect(screen.queryByTestId('app-sidebar-assistant')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'New thread' })).toBeNull();
+    unmount();
+
+    state.access = { isAssetGateLocked: false, isSuperAdmin: true };
+    renderSidebar();
+    expect(screen.getByTestId('app-sidebar-assistant')).toBeInTheDocument();
+  });
+});

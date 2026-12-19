@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   hookOptions: [] as Array<{ limit?: number; page?: number }>,
   page: null as string | null,
   pagedStrategies: null as unknown[] | null,
+  pagedTotals: { totalDocs: 61, totalPages: 5 },
 }));
 
 vi.mock(
@@ -45,7 +46,7 @@ vi.mock(
         isLoading: mocks.isLoading,
         refresh: mocks.refresh,
         pageTotals: options.page
-          ? { totalDocs: 61, totalPages: 5 }
+          ? mocks.pagedTotals
           : { totalDocs: 200, totalPages: 1 },
         // The paged "all agents" query can differ from the full set.
         strategies: options.page
@@ -57,9 +58,9 @@ vi.mock(
 );
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} agents / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -273,6 +274,7 @@ describe('AgentHubPage', () => {
     mocks.strategies = [];
     mocks.pagedStrategies = null;
     mocks.page = null;
+    mocks.pagedTotals = { totalDocs: 61, totalPages: 5 };
     mocks.hookOptions = [];
     mocks.getService.mockResolvedValue({
       getWorkflowBinding: mocks.getWorkflowBinding,
@@ -689,5 +691,15 @@ describe('AgentHubPage', () => {
     expect(
       screen.getByRole('navigation', { name: 'pagination' }),
     ).toHaveTextContent('61 agents / 5 pages');
+  });
+
+  it('counts a single agent in the singular', () => {
+    mocks.strategies = [HEALTHY_AGENT];
+    mocks.pagedStrategies = [HEALTHY_AGENT];
+    mocks.pagedTotals = { totalDocs: 1, totalPages: 1 };
+    render(<AgentHubPage />);
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent('1 agent / 1 pages');
   });
 });

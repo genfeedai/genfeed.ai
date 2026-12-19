@@ -82,7 +82,7 @@ See [MULTI-PLATFORM-SUPPORT.md](./MULTI-PLATFORM-SUPPORT.md) for detailed docume
 
 ## Release Checklist
 
-- Update pending store listing links and track completion in GitHub Issues/Project.
+- Follow the order of work in [Chrome Web Store Submission](./CHROME-WEB-STORE-SUBMISSION.md) and track completion in GitHub Issues/Project.
 - Generate store assets (icons, screenshots, promo copy).
 - Bump version in `package.json` and rerun `bun run build`.
 - Submit zipped build via Chrome Web Store dashboard (or BPP GitHub Action once configured).
@@ -100,10 +100,25 @@ See [MULTI-PLATFORM-SUPPORT.md](./MULTI-PLATFORM-SUPPORT.md) for detailed docume
 - API service: `../api.genfeed.ai`
 - Notifications service: `../notifications.genfeed.ai`
 - MCP quickstart: [`docs.genfeed.ai/mcp-quickstart`](https://docs.genfeed.ai/mcp-quickstart)
-- Store listing: pending publication URL (track in GitHub project)
+- Store listing: [Genfeed on the Chrome Web Store](https://chromewebstore.google.com/detail/genfeedai/pelohjljpeloeegeldcdeejlkdogkpnd)
 - Mobile app listing: pending publication URL (track in GitHub project)
 
 ## Version History
+
+The store package was numbered from 1.0.0 when it was first published in November 2026. The v2.0.0 entry below is from 2025, before the store listing.
+
+### v1.1.0 (not yet submitted to the store)
+
+- Remix opens with the post you are on, and a finished copy variation can be inserted into the composer (#13527)
+- Save source also works on LinkedIn, Threads, Instagram and TikTok posts (#13527)
+- Save or remix a post from its outlier score card (#13527)
+- Outlier scores on X profiles, from views, or from likes when X hides views (#13646)
+- Score badges have a color for each tier and read more YouTube date formats (#13630)
+- Brand and outlier score settings in the toolbar popup (#13527), and the toolbar icon opens the popup again (#13630)
+- The workspace you select stays in sync between the side panel and the background worker (#13630)
+- Less work on busy pages: batched feed updates, and no page scanning in hidden tabs (#13649)
+- Error reporting ships inside the package, which is checked for remote scripts (#13527)
+- New Genfeed app icon (#13767)
 
 ### v2.0.0 (2025-10-09)
 

@@ -2,38 +2,32 @@
 
 import { useAgentOutputHost } from '@contexts/ui/agent-output-host-context';
 import { useContextSidebar } from '@contexts/ui/context-sidebar-context';
-import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import {
   AgentThreadOpenProvider,
   AgentThreadResolutionProvider,
   useAgentChatStore,
 } from '@genfeedai/agent';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { AgentOutputTabDefinition } from '@props/ui/agent-output-shell.props';
 import AgentOutputLayout from '@ui/layout/agent-output-layout/AgentOutputLayout';
-import AgentThreadListLayout from '@ui/layout/agent-output-layout/AgentThreadListLayout';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { ShellPanelToggle } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
-import AgentThreadsPanel from '@/components/workspace-shell/AgentThreadsPanel';
+import { useAgentThreadDirectory } from '@/components/workspace-shell/agent-thread-directory.provider';
 import { isThreadOutputsSelection } from '@/components/workspace-shell/use-output-context-open';
 import type { AgentConversationWorkspaceProps } from '@/features/agents/props/agent-conversation-workspace.props';
 import { AgentWorkspacePageShell } from './AgentWorkspacePageShell';
 import { useAgentWorkspace } from './agent-workspace-context';
-import { useAgentThreadLinks } from './use-agent-thread-links';
 import { useMasterThread } from './use-master-thread';
-import { useThreadResolution } from './use-thread-resolution';
 
 const CONTEXT_TAB_ID = 'context';
 const CLOSED_TAB_ID = 'closed';
 
 /**
- * The agent page: one list on the left with the assistant pinned above the
- * threads, and the picked conversation filling the page. The shell loads the
- * active threads for every agent route, so this only reads them.
+ * The agent page: the picked conversation fills it. The sidebar lists the
+ * assistant and the threads, from the same directory this page reads.
  */
 export function AgentConversationWorkspace({
   kind,
@@ -42,8 +36,7 @@ export function AgentConversationWorkspace({
   const translate = useTranslations('common.agentOutput');
   const translateWorkspace = useTranslations('common.agentWorkspace');
   const { push } = useRouter();
-  const { activeHref, orgSlug } = useOrgUrl();
-  const { brandId } = useBrand();
+  const { orgSlug } = useOrgUrl();
   const { currentUser } = useCurrentUser();
   const { agentApiService, isLoaded } = useAgentWorkspace();
   const host = useAgentOutputHost();
@@ -54,8 +47,7 @@ export function AgentConversationWorkspace({
     isLoaded,
     orgSlug,
   );
-  const resolution = useThreadResolution(agentApiService, isLoaded);
-  const { buildThreadHref } = useAgentThreadLinks(resolution.resolvedThreads);
+  const { buildThreadHref, resolution } = useAgentThreadDirectory();
   const [isExpanded, setIsExpanded] = useState(false);
 
   const isAssistant = kind === 'assistant';
@@ -68,11 +60,8 @@ export function AgentConversationWorkspace({
   );
 
   const openThread = useCallback(
-    (nextThreadId: string) => {
-      onCloseContext?.();
-      push(buildThreadHref(nextThreadId));
-    },
-    [buildThreadHref, onCloseContext, push],
+    (nextThreadId: string) => push(buildThreadHref(nextThreadId)),
+    [buildThreadHref, push],
   );
 
   const togglePanel = () => {
@@ -128,58 +117,28 @@ export function AgentConversationWorkspace({
           isCollapsed={!isOpen}
           onToggle={togglePanel}
         />
-        <AgentThreadListLayout
-          conversation={
-            <AgentOutputLayout
-              activeTabId={isOpen ? CONTEXT_TAB_ID : CLOSED_TAB_ID}
-              agent={
-                isAssistantPending ? null : (
-                  <AgentWorkspacePageShell
-                    showStartScreen={showStartScreen}
-                    threadId={
-                      isAssistant ? (masterThreadId ?? undefined) : threadId
-                    }
-                  />
-                )
-              }
-              isOutputExpanded={isExpanded && isOpen}
-              labels={{
-                agent: translate('agent'),
-                collapseOutput: translate('collapseOutput'),
-                expandOutput: translate('expandOutput'),
-                output: translate('output'),
-                resizePanes: translate('resizePanes'),
-              }}
-              narrowView={isOpen ? 'output' : 'agent'}
-              tabs={tabs}
-            />
+        <AgentOutputLayout
+          activeTabId={isOpen ? CONTEXT_TAB_ID : CLOSED_TAB_ID}
+          agent={
+            isAssistantPending ? null : (
+              <AgentWorkspacePageShell
+                showStartScreen={showStartScreen}
+                threadId={
+                  isAssistant ? (masterThreadId ?? undefined) : threadId
+                }
+              />
+            )
           }
-          conversationKey={isAssistant ? 'assistant' : (threadId ?? 'new')}
+          isOutputExpanded={isExpanded && isOpen}
           labels={{
-            conversation: translateWorkspace('conversation'),
-            threads: translate('threads'),
+            agent: translate('agent'),
+            collapseOutput: translate('collapseOutput'),
+            expandOutput: translate('expandOutput'),
+            output: translate('output'),
+            resizePanes: translate('resizePanes'),
           }}
-          list={
-            <AgentThreadsPanel
-              apiService={agentApiService}
-              assistantHref={activeHref(APP_ROUTES.AGENT.ROOT)}
-              brandId={brandId || null}
-              getThreadHref={buildThreadHref}
-              isAssistantOpen={isAssistant}
-              hasMoreResolved={resolution.hasMoreResolved}
-              isLoading={isLoading}
-              isLoadingMoreResolved={resolution.isLoadingMoreResolved}
-              onLoadMoreResolved={resolution.loadMoreResolved}
-              onNewThread={() => push(activeHref(APP_ROUTES.AGENT.NEW))}
-              onOpenThread={openThread}
-              onReopenThread={resolution.reopenThread}
-              onResolveThread={resolution.resolveThread}
-              openThreadId={threadId ?? null}
-              pendingThreadIds={resolution.pendingThreadIds}
-              resolvedThreads={resolution.resolvedThreads}
-              threads={threads}
-            />
-          }
+          narrowView={isOpen ? 'output' : 'agent'}
+          tabs={tabs}
         />
       </AgentThreadResolutionProvider>
     </AgentThreadOpenProvider>

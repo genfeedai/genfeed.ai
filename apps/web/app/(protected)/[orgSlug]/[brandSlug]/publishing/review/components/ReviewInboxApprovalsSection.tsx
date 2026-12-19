@@ -29,6 +29,7 @@ export default function ReviewInboxApprovalsSection({
   title,
 }: ReviewInboxApprovalsSectionProps) {
   const translate = useTranslations('pages.publishing.review.inbox');
+  const translateTotal = useTranslations('ui.listTotals');
   const { openConfirm } = useConfirmModal();
   const { highlightedItemId, items, sourceFilters } = approvals;
   const [requestedPage, setRequestedPage] = useState(1);
@@ -170,7 +171,7 @@ export default function ReviewInboxApprovalsSection({
             currentPage={page}
             onPageChange={setRequestedPage}
             totalItems={items.length}
-            totalLabel={translate('totalLabel')}
+            totalLabel={translateTotal('approvals', { count: items.length })}
             totalPages={pageCount}
           />
         </div>

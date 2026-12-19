@@ -1,5 +1,6 @@
 import { WorkflowCoreExecutorRegistrarService } from '@api/collections/workflows/services/workflow-core-executor-registrar.service';
-import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
 import {
   createExecutableActionNode,
   type INodeExecutor,
@@ -195,5 +196,84 @@ describe('WorkflowCoreExecutorRegistrarService', () => {
         tone: 'direct',
       },
     });
+  });
+
+  it.each([
+    { charges: [15], name: 'charges a finished SEO refine once' },
+    {
+      charges: [],
+      error: 'scorer down',
+      name: 'does not charge an SEO refine that fails',
+      scoreContent: async () => {
+        throw new Error('scorer down');
+      },
+    },
+    {
+      charges: [],
+      error: 'output validation failed',
+      name: 'does not charge an SEO refine whose output is rejected',
+      scoreContent: async () => ({
+        breakdown: {},
+        rating: 42,
+        score: 90,
+        suggestions: [],
+      }),
+    },
+  ])('$name', async ({ charges, error, scoreContent }) => {
+    const ledger = createStepChargeLedger();
+    const scores = [50, 90];
+    const engine = new WorkflowEngine();
+    new WorkflowCoreExecutorRegistrarService(
+      new WorkflowEngineExecutorHelperService({} as never),
+      logger,
+      undefined,
+      undefined,
+      {
+        chatCompletion: async () => ({
+          choices: [{ message: { content: 'Better copy' } }],
+          model: 'text-model',
+        }),
+      } as never,
+      {
+        scoreContent:
+          scoreContent ??
+          (async () => ({
+            breakdown: { keywords: 20 },
+            rating: 'good',
+            score: scores.shift(),
+            suggestions: ['Add a heading'],
+          })),
+      } as never,
+      ledger.stepCharge,
+    ).register(engine);
+
+    const run = Promise.resolve(
+      engine.getExecutor('genfeedAction')?.(
+        createExecutableActionNode({
+          actionId: 'iterativeSeoRefine',
+          id: 'seo-1',
+          label: 'Refine',
+          parameters: { content: 'First copy', targetScore: 80 },
+        }),
+        new Map(),
+        {
+          organizationId: 'org-1',
+          runId: 'run-1',
+          userId: 'user-1',
+          workflowId: 'wf-1',
+          workflowVersionId: 'version-1',
+        },
+      ),
+    );
+    if (error) await expect(run).rejects.toThrow(error);
+    else
+      await expect(run).resolves.toMatchObject({
+        iterations: 1,
+        score: 90,
+        text: 'Better copy',
+      });
+
+    expect(ledger.charges).toEqual(charges);
+    expect(ledger.heldCredits()).toBe(0);
   });
 });

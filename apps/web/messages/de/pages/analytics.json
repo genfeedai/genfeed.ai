@@ -29,8 +29,7 @@
       "views": "Aufrufe",
       "engagement": "Interaktion",
       "score": "Score"
-    },
-    "totalLabel": "Videos"
+    }
   },
   "metricDefinitions": {
     "comments": "Erfasste Kommentare über alle ausgewählten veröffentlichten Inhalte.",
@@ -224,7 +223,6 @@
     "window": "Zeitfenster",
     "youtubeMultipleNote": "Dieses Vielfache wird von Genfeed aus den YouTube-Aufrufzahlen berechnet. Es ist keine von YouTube bereitgestellte Kennzahl.",
     "postsLabel": "Ausreißer-Beiträge",
-    "postsTotalLabel": "Beiträge",
     "loadError": "Ausreißer-Beiträge konnten nicht geladen werden"
   },
   "accounts": {
@@ -508,8 +506,7 @@
         "ledger_usage_unavailable": "Aktuelle Ausgaben oder reservierte Credits konnten nicht verifiziert werden.",
         "policy_unreadable": "Das Agent-Budget oder die Veröffentlichungsrichtlinie konnte nicht verifiziert werden."
       }
-    },
-    "totalLabel": "Reaktionen"
+    }
   },
   "winners": {
     "allPosts": "Alle Beiträge",

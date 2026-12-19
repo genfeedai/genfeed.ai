@@ -109,6 +109,7 @@ function movePin(
 
 export default function WorkflowsPage() {
   const translate = useTranslations('pages.adminWorkflows');
+  const translateTotal = useTranslations('ui.listTotals');
   const getWorkflowsService = useAuthedService((token: string) =>
     WorkflowsService.getInstance(token),
   );
@@ -633,7 +634,7 @@ export default function WorkflowsPage() {
           currentPage={currentPage}
           totalPages={pageCount}
           totalItems={isLoading ? undefined : rows.length}
-          totalLabel={translate('totalLabel')}
+          totalLabel={translateTotal('workflows', { count: rows.length })}
           onPageChange={changePage}
         />
       </div>

@@ -105,6 +105,22 @@ describe('ScheduledInspector', () => {
     );
   });
 
+  it('says when a recent run waits for approval', async () => {
+    mocks.listExecutions.mockResolvedValue([
+      {
+        createdAt: '2026-12-06T12:00:00.000Z',
+        id: 'run-9',
+        metadata: { pendingApproval: { nodeId: 'finalCheck' } },
+        status: 'RUNNING',
+      },
+    ]);
+    renderInspector(WORKFLOW);
+
+    expect(
+      await screen.findByRole('link', { name: /Waiting for approval/ }),
+    ).toBeInTheDocument();
+  });
+
   it('runs, pauses and edits the schedule', async () => {
     renderInspector(WORKFLOW);
 

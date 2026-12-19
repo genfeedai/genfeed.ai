@@ -88,6 +88,10 @@ export interface MissingInputRequest {
 
 /** Input values sent along with a run, keyed by workflow input name. */
 export interface ExecuteOptions {
+  /** The operator already agreed to this run, as part of a batch. */
+  isConfirmed?: boolean;
+  /** How many runs the operator is asked to agree to. One by default. */
+  runs?: number;
   inputValues?: Record<string, unknown>;
 }
 

@@ -211,15 +211,43 @@ export class WorkflowExecutionController {
     @Query() query: CreditEstimateQueryDto,
     @CurrentUser() user: User,
   ): Promise<{ data: CreditEstimate }> {
+    return this.estimateCredits(workflowId, query, user);
+  }
+
+  /** Same estimate, for the inputs a run is about to start with. */
+  @RateLimit(RateLimitPresets.quote)
+  @Post(':workflowId/credits-estimate')
+  @HttpCode(200)
+  @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  async getCreditsEstimateForInputs(
+    @Param('workflowId') workflowId: string,
+    @Body() dto: ExecuteWorkflowDto,
+    @CurrentUser() user: User,
+  ): Promise<{ data: CreditEstimate }> {
+    return this.estimateCredits(
+      workflowId,
+      { inputValues: dto.inputValues, nodeIds: dto.selectedNodeIds },
+      user,
+    );
+  }
+
+  private estimateCredits(
+    workflowId: string,
+    options: CreditEstimateQueryDto & Pick<ExecuteWorkflowDto, 'inputValues'>,
+    user: User,
+  ): Promise<{ data: CreditEstimate }> {
     return wrapError(async () => {
       const estimate = await this.workflowRunControlService.validateCredits({
         actorUserId: user.userId ?? user.id,
         ...(user.apiKeyId
           ? { actorScopes: user.scopes ?? [], apiKeyId: user.apiKeyId }
           : {}),
-        nodeIds: query.nodeIds,
+        inputValues: options.inputValues,
+        nodeIds: options.nodeIds,
         organizationId: user.organizationId,
-        runId: query.runId,
+        runId: options.runId,
         workflowId,
       });
 

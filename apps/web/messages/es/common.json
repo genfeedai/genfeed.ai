@@ -943,8 +943,9 @@
     },
     "organizationModules": {
       "adminOnly": "Solo los propietarios y administradores pueden cambiar los ajustes de los módulos.",
+      "manageApps": "Gestionar aplicaciones",
       "paidPlan": "Plan de pago",
-      "subscriptionRequired": "Requiere una suscripción mensual. Queda fuera de la barra hasta que te suscribas.",
+      "subscriptionRequired": "Requiere una suscripción mensual. No aparece en la barra lateral hasta que te suscribas.",
       "subscriptionAction": "Suscribirse",
       "shown": "Mostrado",
       "hidden": "Oculto",
@@ -1129,6 +1130,18 @@
     "subscribers": "Suscriptores",
     "forYou": "Para ti"
   },
+  "appSidebar": {
+    "navigation": "Navegación principal",
+    "newThread": "Nuevo hilo",
+    "calendar": "Calendario",
+    "more": "Más",
+    "keep": "Mantener",
+    "hide": "Ocultar",
+    "keepPage": "Mantener {page} en la barra lateral",
+    "hidePage": "Ocultar {page} de la barra lateral",
+    "backToThreads": "Volver a los hilos",
+    "needYou": "{count, plural, one {# hilo te necesita} other {# hilos te necesitan}}"
+  },
   "appRail": {
     "apps": "Aplicaciones",
     "allApps": "Todas las aplicaciones",
@@ -1145,7 +1158,7 @@
     "homeTitle": "Aplicación de inicio",
     "homeDescription": "La aplicación que se abre al iniciar sesión.",
     "homeDefault": "Predeterminada ({app})",
-    "saveFailed": "No se pudieron guardar los cambios de tu barra. Se enviarán de nuevo en tu próximo cambio.",
+    "saveFailed": "No se pudieron guardar tus aplicaciones fijadas. Se enviarán de nuevo en tu próximo cambio.",
     "reordered": "{app} se movió a la posición {position} de {total}.",
     "navigation": "Navegación de aplicaciones",
     "goTo": "Ir a {app}",
@@ -1744,7 +1757,7 @@
     "posts": "Publicaciones"
   },
   "listSearch": {
-    "captions": "Buscar pies de foto",
+    "captions": "Buscar subtítulos",
     "scenes": "Buscar escenas",
     "brands": "Buscar marcas",
     "programs": "Buscar programas"
@@ -1968,6 +1981,7 @@
         "returnsTo": "Vuelve a {host}",
         "adminNotice": "Esta es la conexión de administración del personal de Genfeed. Este cliente también puede realizar acciones administrativas en esta organización y aprobar sus propias acciones en cola.",
         "scopesLabel": "{clientName} puede",
+        "addHint": "{clientName} no ha solicitado los permisos sin marcar. Marca los que quieras añadir.",
         "mediaInvite": "¿Necesitas imágenes, vídeo o audio?",
         "mediaInviteAction": "Conectar todas las herramientas",
         "tiles": {
@@ -2279,6 +2293,8 @@
       "teammate": "Compañero",
       "title": "Traspasar a un compañero"
     },
+    "loadFailed": "No se pudieron cargar tus hilos.",
+    "loadMore": "Cargar más",
     "loadMoreResolved": "Cargar más resueltos",
     "loading": "Cargando hilos",
     "noMatches": "Ningún hilo coincide.",
@@ -2286,7 +2302,9 @@
     "reopen": "Reabrir",
     "resolve": "Resolver",
     "resolved": "Resuelto",
+    "retryLoad": "Reintentar",
     "search": "Buscar hilos",
+    "searching": "Buscando en todos tus hilos…",
     "selection": {
       "bulkFailed": "{count, plural, one {# hilo no se pudo actualizar y sigue seleccionado.} other {# hilos no se pudieron actualizar y siguen seleccionados.}}",
       "clear": "Borrar",
@@ -2794,7 +2812,6 @@
         "reviewContext": "Contexto de revisión",
         "reviewContextDescription": "Abierto desde la bandeja de publicación con el contexto de oportunidad del agente.",
         "status": "Estado",
-        "totalLabel": "oportunidades",
         "unavailable": "No disponible"
       }
     },
@@ -2973,6 +2990,7 @@
       "statusCompleted": "Completada",
       "statusFailed": "Fallida",
       "statusPending": "Pendiente",
+      "statusAwaitingApproval": "Esperando aprobación",
       "statusRunning": "En curso",
       "justNow": "justo ahora",
       "minutesAgo": "hace {minutes} min",
@@ -3163,6 +3181,10 @@
         "noOutputsYet": "El contenido aparece aquí a medida que terminan los pasos.",
         "summary": "Resumen",
         "details": "Detalles",
+        "awaitingApproval": "Esta ejecución está esperando aprobación",
+        "approve": "Aprobar",
+        "reject": "Rechazar",
+        "approvalFailed": "No se pudo guardar tu decisión. Inténtalo de nuevo.",
         "panelTabs": "Secciones de la ejecución"
       },
       "runConfirm": {
@@ -3203,14 +3225,16 @@
         "completed": "Completada",
         "failed": "Fallida",
         "running": "En curso",
-        "upcoming": "Próxima"
+        "upcoming": "Próxima",
+        "waiting": "Esperando aprobación"
       },
       "counts": {
         "cancelled": "{count, plural, one {# cancelada} other {# canceladas}}",
         "completed": "{count, plural, one {# completada} other {# completadas}}",
         "failed": "{count, plural, one {# fallida} other {# fallidas}}",
         "running": "{count} en curso",
-        "upcoming": "{count, plural, one {# próxima} other {# próximas}}"
+        "upcoming": "{count, plural, one {# próxima} other {# próximas}}",
+        "waiting": "{count} esperando aprobación"
       },
       "notices": {
         "paused": "{count, plural, one {# horario en pausa no aparece} other {# horarios en pausa no aparecen}} en el calendario.",
@@ -3326,6 +3350,7 @@
       "needsReview": "Requiere revisión",
       "needsReviewCompact": "Requiere revisión",
       "readOnly": "Solo lectura",
+      "viewOnlyAccess": "Solo puedes consultar los mensajes, así que no puedes responder.",
       "review": "Revisar",
       "openExternal": "Abrir",
       "readSynced": "Lectura sincronizada",
@@ -3372,7 +3397,7 @@
       },
       "previousPage": "Página anterior de conversaciones",
       "searchAria": "Buscar conversaciones sociales",
-      "searchPlaceholder": "Buscar mensajes",
+      "searchPlaceholder": "Buscar",
       "status": "Estado",
       "surfaces": {
         "all": "Todos",
@@ -3808,7 +3833,6 @@
         "breakout": "Breakout, 10x o más",
         "outlier": "Atípico, 3x o más"
       },
-      "totalLabel": "atípicos",
       "postBy": "Publicación de {handle}",
       "niches": {
         "ai": "IA",
@@ -4144,7 +4168,7 @@
     "library": "Biblioteca",
     "calendar": "Calendario",
     "analytics": "Analíticas",
-    "threads": "Hilos",
+    "menu": "Menú",
     "threadsEmpty": "Tus hilos aparecerán aquí.",
     "signIn": "Iniciar sesión",
     "createAccount": "Crear cuenta",

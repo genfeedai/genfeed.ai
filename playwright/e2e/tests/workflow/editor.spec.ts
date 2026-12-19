@@ -1,6 +1,7 @@
 import { waitRealTime } from '@e2e/utils/real-time';
 import {
   buildExecutionJsonApiResource,
+  MOCK_WORKFLOW_CREDITS_ESTIMATE,
   mockActiveSubscription,
   mockNodeTypes,
   mockWorkflowCrud,
@@ -237,36 +238,39 @@ test.describe('Workflow Editor', () => {
       .toBeGreaterThan(0);
   });
 
-  test('should start executions through the workflow-executions endpoint', async ({
+  test('should ask with the credit total before starting one execution', async ({
     authenticatedPage,
   }) => {
     const workflowPage = new WorkflowPage(authenticatedPage);
-    let legacyExecuteCalled = false;
+    const startRequests: string[] = [];
 
     authenticatedPage.on('request', (request) => {
+      const { pathname } = new URL(request.url());
       if (
         request.method() === 'POST' &&
-        request.url().includes('/workflows/') &&
-        request.url().includes('/execute')
+        (pathname.endsWith('/workflow-executions') ||
+          /\/workflows\/[^/]+\/execute/.test(pathname))
       ) {
-        legacyExecuteCalled = true;
+        startRequests.push(pathname);
       }
     });
 
     await workflowPage.gotoEditorById(testWorkflows[0].id);
-
-    const executionRequestPromise = authenticatedPage.waitForRequest(
-      (request) =>
-        request.method() === 'POST' &&
-        request.url().includes('/workflow-executions'),
-    );
-
     await workflowPage.clickRun();
-    const executionRequest = await executionRequestPromise;
 
-    expect(executionRequest.url()).toContain('/workflow-executions');
+    await expect(workflowPage.runQuestion).toContainText(
+      `Running ${testWorkflows[0].name} uses about ${MOCK_WORKFLOW_CREDITS_ESTIMATE.totalCredits} credits.`,
+    );
     await waitRealTime(300);
-    expect(legacyExecuteCalled).toBe(false);
+    expect(startRequests).toEqual([]);
+
+    await workflowPage.confirmRun();
+
+    await expect.poll(() => startRequests.length).toBeGreaterThan(0);
+    await waitRealTime(300);
+    expect(startRequests).toEqual([
+      expect.stringMatching(/\/workflow-executions$/),
+    ]);
   });
 
   test('should preserve the execution query when opening the editor from an execution deep link', async ({

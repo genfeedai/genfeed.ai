@@ -54,6 +54,7 @@ function ScopedBreakoutResponses({
   strategyId,
 }: BreakoutResponsesContentProps) {
   const t = useTranslations('pages.analytics.breakouts');
+  const translateTotal = useTranslations('ui.listTotals');
   const locale = useLocale();
   const [page, setPage] = useState(1);
   const refresh = useOptionalAnalyticsContext()?.refreshTrigger ?? 0;
@@ -209,7 +210,9 @@ function ScopedBreakoutResponses({
             setPage(nextPage);
           }}
           totalItems={currentResult.total}
-          totalLabel={t('totalLabel')}
+          totalLabel={translateTotal('responses', {
+            count: currentResult.total,
+          })}
           totalPages={Math.max(1, currentResult.pages)}
         />
       )}

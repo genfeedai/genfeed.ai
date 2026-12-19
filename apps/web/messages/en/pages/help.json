@@ -9,7 +9,7 @@
   },
   "workspaceTasks": {
     "title": "Tasks",
-    "body": "Every unit of work in this workspace. Switch between list and board, filter by status, and open a task to edit it in the side rail."
+    "body": "Every unit of work in this workspace. Switch between list and board, filter by status, and open a task to edit it."
   },
   "workspaceActivity": {
     "title": "Activity",

@@ -131,10 +131,16 @@ vi.mock('@services/core/logger.service', () => ({
   logger: { error: vi.fn(), info: vi.fn() },
 }));
 
-vi.mock('next-intl', () => ({
-  useLocale: () => 'en',
-  useTranslations: () => (key: string) => key,
-}));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return {
+    useLocale: () => 'en',
+    useTranslations: (namespace: string) =>
+      namespace === 'ui.listTotals'
+        ? translateFromCatalog(namespace)
+        : (key: string) => key,
+  };
+});
 
 vi.mock('next/link', () => ({
   default: ({ children, href, ...props }: ComponentProps<'a'>) => (
@@ -230,6 +236,7 @@ describe('AnalyticsOutliers', () => {
       expect(screen.getByText('TikTok · Video')).toBeInTheDocument(),
     );
     expect(screen.getByText('10x')).toBeInTheDocument();
+    expect(screen.getByText('1 post')).toBeInTheDocument();
     expect(screen.getByText('breakout')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'analyzeHook' })).toHaveAttribute(
       'href',

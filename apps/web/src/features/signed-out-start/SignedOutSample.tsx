@@ -45,9 +45,7 @@ export default function SignedOutSample({ section }: SignedOutSampleProps) {
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">{t(section)}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t(section === 'threads' ? 'threadsEmpty' : 'sample')}
-        </p>
+        <p className="text-sm text-muted-foreground">{t('sample')}</p>
       </header>
       {section === 'library' ? (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">

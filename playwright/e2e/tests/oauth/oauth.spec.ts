@@ -62,10 +62,56 @@ test.describe('OAuth Routes', () => {
     const workflows = tiles.filter({ hasText: 'Workflows' });
     await expect(workflows).toBeVisible();
     await expect(workflows).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(tiles.filter({ hasText: 'Ads' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
+    await expect(workflows.getByRole('checkbox')).toHaveCount(0);
+    await expect(
+      tiles.filter({ hasText: 'Ads' }).getByRole('checkbox'),
+    ).not.toBeChecked();
+  });
+
+  test('oauth consent lets a person add workflow access an older client did not ask for', async ({
+    authenticatedPage,
+  }) => {
+    let grantedScope: string | undefined;
+    await authenticatedPage.route(
+      '**/oauth/authorize/decision',
+      async (route) => {
+        grantedScope = route.request().postDataJSON().scope;
+        await route.fulfill({
+          json: { redirectUrl: 'http://localhost:9999/callback?code=e2e' },
+        });
+      },
     );
+    await authenticatedPage.route('http://localhost:9999/**', (route) =>
+      route.fulfill({ body: 'connected', contentType: 'text/plain' }),
+    );
+    const query = new URLSearchParams({
+      client_id: 'e2e',
+      client_name: 'Claude Code',
+      code_challenge: 'e2e',
+      code_challenge_method: 'S256',
+      redirect_uri: 'http://localhost:9999/callback',
+      resource: 'https://mcp.genfeed.ai/mcp',
+      scope: 'videos:read posts:draft',
+    });
+    await assertRouteRenders(
+      authenticatedPage,
+      `${APP_ROUTES.OAUTH_CONSENT}?${query.toString()}`,
+    );
+    const workflows = authenticatedPage.getByRole('checkbox', {
+      name: 'Workflows',
+    });
+    await expect(workflows).not.toBeChecked();
+    await workflows.click();
+    await expect(workflows).toBeChecked();
+    await authenticatedPage.getByRole('button', { name: 'Authorize' }).click();
+    await authenticatedPage.waitForURL('http://localhost:9999/**');
+
+    expect(grantedScope?.split(' ').sort()).toEqual([
+      'posts:draft',
+      'videos:read',
+      'workflows:read',
+      'workflows:write',
+    ]);
   });
 
   test('oauth platform stays interactive', async ({ authenticatedPage }) => {

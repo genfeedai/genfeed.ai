@@ -14,11 +14,15 @@ import {
 } from '@/features/automation/utils/workflow-execution.helpers';
 import type { RunSectionProps } from '@/features/workflows/props/run-inspector.props';
 import { getExecutionEtaDisplayState } from '@/features/workflows/utils/eta-display';
+import { getPendingApproval } from '@/features/workflows/utils/workflow-run';
 
 /** When a run started, how long it took and what it cost. */
 export default function RunFactLine({ execution }: RunSectionProps) {
   const translate = useTranslations('common.automation.workflows.runDetail');
   const isActive = !isTerminalWorkflowExecutionStatus(execution.status);
+  // Nothing is being made while the run waits for a person, so there is no
+  // step in progress and no time left to estimate.
+  const isWorking = isActive && !getPendingApproval(execution);
   const eta = getExecutionEtaDisplayState({
     durationMs: execution.durationMs,
     eta: execution.metadata?.eta,
@@ -48,12 +52,12 @@ export default function RunFactLine({ execution }: RunSectionProps) {
         {
           id: 'current-step',
           label: translate('currentStep'),
-          value: isActive ? eta.phaseLabel : undefined,
+          value: isWorking ? eta.phaseLabel : undefined,
         },
         {
           id: 'time-left',
           label: translate('timeLeft'),
-          value: eta.etaLabel,
+          value: isWorking ? eta.etaLabel : undefined,
         },
         {
           id: 'trigger',

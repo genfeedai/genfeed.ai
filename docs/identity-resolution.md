@@ -82,7 +82,7 @@ Clerk-shaped `publicMetadata`.
 - `isSuperAdmin` comes from `users.platformRole` and is **org-independent**:
   a superadmin keeps `/admin` access whatever org/brand the URL points at
   (`apps/web/app/(protected)/admin/layout.tsx` gates on
-  `accessState.isSuperAdmin`; the app rail shows the Admin item on the
+  `accessState.isSuperAdmin`; More in the sidebar lists Admin on the
   same flag).
 - Soft deletes are `isDeleted: boolean`; every tenant query filters it.
 

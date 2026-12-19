@@ -571,12 +571,9 @@ describe('ClipChainVideoTemplate', () => {
       expect(CLIP_CHAIN_VIDEO_TEMPLATE.metadata.creditEstimate).toBe(
         expectedCredits,
       );
+      // Per segment: the clip, one QA pass and one frame. Plus one stitch.
       expect(expectedCredits).toBe(
-        DEFAULT_CLIP_CHAIN_SEGMENT_COUNT * DEFAULT_CREDIT_COSTS.videoGen +
-          DEFAULT_CLIP_CHAIN_SEGMENT_COUNT * DEFAULT_CREDIT_COSTS.videoQa +
-          DEFAULT_CLIP_CHAIN_SEGMENT_COUNT *
-            DEFAULT_CREDIT_COSTS.videoFrameExtract +
-          DEFAULT_CREDIT_COSTS.videoStitch,
+        DEFAULT_CLIP_CHAIN_SEGMENT_COUNT * (10 + 1 + 2) + 1,
       );
     });
   });
