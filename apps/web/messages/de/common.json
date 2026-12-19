@@ -3005,6 +3005,7 @@
         "duplicate": "Duplizieren",
         "export": "Exportieren",
         "import": "Importieren",
+        "importFailed": "Diese Datei konnte nicht importiert werden. Wähle eine aus Genfeed exportierte Workflow-Datei.",
         "menu": "Workflow-Aktionen",
         "open": "Öffnen",
         "publish": "Veröffentlichen",

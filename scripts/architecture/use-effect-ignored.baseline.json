@@ -335,7 +335,6 @@
     "apps/web/src/features/trends/list/components/HookRemixModal.tsx": 1,
     "apps/web/src/features/voice-studio/voice-studio-recorder.tsx": 3,
     "apps/web/src/features/workflows/components/DesktopGate.tsx": 1,
-    "apps/web/src/features/workflows/components/editor/CloudActionNodeInspector.tsx": 1,
     "apps/web/src/features/workflows/components/ExecutionPanel.tsx": 1,
     "apps/web/src/features/workflows/hooks/useCloudWorkflow.ts": 4,
     "apps/web/src/features/workflows/pages/templates/useWorkflowTemplatesPage.ts": 2,

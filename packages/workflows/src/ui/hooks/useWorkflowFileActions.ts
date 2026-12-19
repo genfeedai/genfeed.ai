@@ -36,8 +36,11 @@ function isValidWorkflow(data: unknown): data is WorkflowFile {
   return true;
 }
 
-/** Saves the open workflow to a JSON file and loads one back into the editor. */
-export function useWorkflowFileActions() {
+/**
+ * Saves the open workflow to a JSON file and loads one back into the editor.
+ * `onImportFailed` runs when the chosen file can't be read or isn't a workflow.
+ */
+export function useWorkflowFileActions(onImportFailed: () => void) {
   const exportToFile = useCallback(() => {
     const workflow = useWorkflowStore.getState().exportWorkflow();
     const blob = new Blob([JSON.stringify(workflow, null, 2)], {
@@ -70,6 +73,7 @@ export function useWorkflowFileActions() {
             getWorkflowLogger().error(
               '[WorkflowFile] Invalid workflow file structure',
             );
+            onImportFailed();
             return;
           }
 
@@ -81,12 +85,22 @@ export function useWorkflowFileActions() {
               error,
             },
           );
+          onImportFailed();
         }
+      };
+      reader.onerror = () => {
+        getWorkflowLogger().error(
+          '[WorkflowFile] Failed to read workflow file',
+          {
+            error: reader.error,
+          },
+        );
+        onImportFailed();
       };
       reader.readAsText(file);
     };
     input.click();
-  }, []);
+  }, [onImportFailed]);
 
   return { exportToFile, importFromFile };
 }

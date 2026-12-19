@@ -204,9 +204,3 @@ export function calculateWorkflowCost(nodes: WorkflowNode[]): CostBreakdown {
     total: estimates.reduce((sum, e) => sum + e.subtotal, 0),
   };
 }
-
-export function formatCost(amount: number): string {
-  if (amount === 0) return '$0.00';
-  if (amount < 0.01) return `$${amount.toFixed(4)}`;
-  return `$${amount.toFixed(2)}`;
-}

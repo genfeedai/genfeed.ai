@@ -20,14 +20,11 @@ import {
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import DropdownMultiSelect from '@/features/workflows/components/dropdowns/multiselect/DropdownMultiSelect';
 import { WorkflowModelField } from '@/features/workflows/components/editor/WorkflowModelField';
 import { WorkflowPromptPicker } from '@/features/workflows/components/editor/WorkflowPromptPicker';
-import {
-  useWorkflowActionDefaults,
-  useWorkflowActionScope,
-} from '@/features/workflows/hooks/useWorkflowActionDefaults';
+import { useWorkflowActionScope } from '@/features/workflows/hooks/useWorkflowActionDefaults';
 import { getSocialReplyNotices } from '@/features/workflows/utils/social-reply-notices';
 import { getWorkflowActionModelCategories } from '@/features/workflows/utils/workflow-model-categories';
 
@@ -76,7 +73,6 @@ export function CloudActionNodeInspector() {
   );
   const updateNodeData = useWorkflowStore((state) => state.updateNodeData);
   const scope = useWorkflowActionScope();
-  const actionParameterDefaults = useWorkflowActionDefaults();
   const data = readRecord(node?.data);
   const actionId = typeof data.actionId === 'string' ? data.actionId : '';
   const action = getActionDefinition(actionId);
@@ -128,36 +124,15 @@ export function CloudActionNodeInspector() {
     [handleChange, hasPromptField],
   );
 
-  // use-effect-audit: ignore writes the action defaults into the workflow store
-  useEffect(() => {
-    if (!node || !action) {
-      return;
-    }
-    const defaults = actionParameterDefaults(action.id);
-    const patch: Record<string, unknown> = {};
-    for (const [field, value] of Object.entries(defaults)) {
-      const current = parameters[field];
-      if (current === undefined || current === '') {
-        patch[field] = value;
-      }
-    }
-    if (Object.keys(patch).length === 0) {
-      return;
-    }
-    updateNodeData(node.id, {
-      ...patch,
-      parameters: { ...parameters, ...patch },
-    });
-  }, [action, actionParameterDefaults, node, parameters, updateNodeData]);
-
   if (!node || String(node.type) !== 'genfeedAction' || !action) {
     return null;
   }
 
+  // Only saved values: a fallback shown here would look set but never be saved.
+  const brandValue =
+    typeof parameters.brandId === 'string' ? parameters.brandId : '';
   const timezoneValue =
-    typeof parameters.timezone === 'string' && parameters.timezone
-      ? parameters.timezone
-      : scope.timezone;
+    typeof parameters.timezone === 'string' ? parameters.timezone : '';
   const strategyValue =
     typeof parameters.agentStrategyId === 'string'
       ? parameters.agentStrategyId
@@ -199,12 +174,7 @@ export function CloudActionNodeInspector() {
             {scope.brands.length > 0 ? (
               <Select
                 onValueChange={(value) => handleChange('brandId', value)}
-                value={
-                  (typeof parameters.brandId === 'string' &&
-                    parameters.brandId) ||
-                  scope.brandId ||
-                  undefined
-                }
+                value={brandValue}
               >
                 <SelectTrigger
                   className="nodrag w-full"
