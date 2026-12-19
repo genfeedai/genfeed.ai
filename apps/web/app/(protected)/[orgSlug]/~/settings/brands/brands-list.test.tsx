@@ -96,7 +96,7 @@ const mockBrandStats = {
   ],
 };
 
-const listState = vi.hoisted(() => ({ empty: false }));
+const listState = vi.hoisted(() => ({ empty: false, single: false }));
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: vi.fn((options: { queryKey: string[] }) => {
@@ -114,7 +114,9 @@ vi.mock('@tanstack/react-query', () => ({
     return {
       data: listState.empty
         ? paginatedResponse([])
-        : paginatedResponse(mockBrands, { totalDocs: 61, totalPages: 5 }),
+        : listState.single
+          ? paginatedResponse(mockBrands.slice(0, 1))
+          : paginatedResponse(mockBrands, { totalDocs: 61, totalPages: 5 }),
       isLoading: false,
       refetch: vi.fn(),
     };
@@ -187,6 +189,7 @@ describe('BrandsList', () => {
     vi.clearAllMocks();
     accessState.isSuperAdmin = false;
     listState.empty = false;
+    listState.single = false;
     searchState.query = '';
     userRole.value = 'member';
   });
@@ -515,5 +518,11 @@ describe('BrandsList', () => {
   it('renders server totals instead of the number of visible rows', () => {
     render(<BrandsList />);
     expect(screen.getByText('61 brands')).toBeVisible();
+  });
+
+  it('counts a single brand in the singular', () => {
+    listState.single = true;
+    render(<BrandsList />);
+    expect(screen.getByText('1 brand')).toBeVisible();
   });
 });

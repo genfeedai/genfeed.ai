@@ -1910,5 +1910,14 @@
       "videoCodec": "Videoformat",
       "width": "Breite"
     }
+  },
+  "listTotals": {
+    "accounts": "{count, plural, one {Konto} other {Konten}}",
+    "brands": "{count, plural, one {Marke} other {Marken}}",
+    "members": "{count, plural, one {Mitglied} other {Mitglieder}}",
+    "memories": "{count, plural, one {Gedächtniseintrag} other {Gedächtniseinträge}}",
+    "models": "{count, plural, one {Modell} other {Modelle}}",
+    "posts": "{count, plural, one {Beitrag} other {Beiträge}}",
+    "skills": "{count, plural, one {Skill} other {Skills}}"
   }
 }

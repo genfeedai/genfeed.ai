@@ -532,6 +532,27 @@ describe('AnalyticsPostsList', () => {
     expect(screen.queryByText('Post 1')).not.toBeInTheDocument();
   });
 
+  it('counts a single post in the singular', () => {
+    useTopPostsMock.mockReturnValue({
+      isLoading: false,
+      topPosts: [
+        {
+          brandName: 'Acme',
+          engagementRate: 1,
+          label: 'Only post',
+          platform: 'twitter',
+          postId: 'post-1',
+          totalEngagement: 1,
+          totalViews: 100,
+        },
+      ],
+    });
+
+    renderPostsList();
+
+    expect(screen.getByText('1 post')).toBeInTheDocument();
+  });
+
   it('shows an empty state instead of an empty grid', () => {
     renderPostsList();
 

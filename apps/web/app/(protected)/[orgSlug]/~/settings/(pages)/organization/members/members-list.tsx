@@ -116,6 +116,7 @@ const MEMBER_SORT_KEYS = [
 
 function MembersListContent() {
   const translateText = useTranslations('pages.organizationSettings.members');
+  const translateTotal = useTranslations('ui.listTotals');
 
   const notificationsService = NotificationsService.getInstance();
   const { organizationId, settings, brands } = useBrand();
@@ -516,7 +517,9 @@ function MembersListContent() {
           <div className="mt-4">
             <AutoPagination
               showTotal
-              totalLabel="members"
+              totalLabel={translateTotal('members', {
+                count: membersPage?.totals.totalDocs ?? 0,
+              })}
               totals={membersPage?.totals ?? EMPTY_PAGE_TOTALS}
             />
           </div>

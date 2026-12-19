@@ -35,15 +35,19 @@ const sidebar = vi.hoisted(() => ({ onClose: null as (() => void) | null }));
 // panel renders in place and `closeSidebar` stands in for its close control.
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
   default: ({
+    totalLabel,
     totals,
   }: {
+    totalLabel?: string;
     totals?: { totalDocs: number; totalPages: number };
   }) => (
     <nav
       aria-label="pagination"
       data-total-docs={totals?.totalDocs}
       data-total-pages={totals?.totalPages}
-    />
+    >
+      {totals?.totalDocs} {totalLabel}
+    </nav>
   ),
 }));
 
@@ -172,9 +176,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../../../../tests/next-intl.stub'
   );
-  const translate = translateFromCatalog('common.settings.skills');
-
-  return { useTranslations: () => translate };
+  return { useTranslations: translateFromCatalog };
 });
 
 vi.mock('@services/content/skills.service', async () => {
@@ -294,6 +296,22 @@ describe('BrandSettingsSkillsPage', () => {
       isSignedIn: true,
     });
     updateSkillMock.mockResolvedValue({});
+  });
+
+  it.each([
+    [1, '1 skill'],
+    [61, '61 skills'],
+  ])('labels a total of %i as "%s"', async (totalDocs, label) => {
+    listSkillsPageMock.mockResolvedValue(
+      paginatedResponse([], { totalDocs, totalPages: 1 }),
+    );
+    render(<BrandSettingsSkillsPage />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('navigation', { name: 'pagination' }).textContent,
+      ).toBe(label);
+    });
   });
 
   it('renders the brand skill table and opens the detail sheet on row click', async () => {
