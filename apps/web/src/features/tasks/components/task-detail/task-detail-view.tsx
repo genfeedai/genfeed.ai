@@ -42,7 +42,8 @@ function Section({ children, title }: { children: ReactNode; title: string }) {
 /**
  * One task, the same in the modal and on its own page: the circle and title,
  * the description edited in place, sub-tasks, what the task made, the
- * conversation, and a property column. `layout` only sets where it sits.
+ * conversation, and the properties: a column beside the task, or below it on
+ * phones. `layout` only sets where it sits.
  */
 export default function TaskDetailView({ layout, model }: TaskDetailViewProps) {
   const translate = useTranslations('pages.tasks.detail');
@@ -69,7 +70,7 @@ export default function TaskDetailView({ layout, model }: TaskDetailViewProps) {
     <div
       className={cn(
         'min-w-0 flex-1 space-y-6',
-        isModal ? 'overflow-y-auto px-6 py-5' : 'py-2',
+        isModal ? 'px-6 py-5 md:overflow-y-auto' : 'py-2',
       )}
       data-testid="task-detail-main"
     >
@@ -215,10 +216,10 @@ export default function TaskDetailView({ layout, model }: TaskDetailViewProps) {
   const rail = (
     <aside
       className={cn(
-        'hidden shrink-0 md:block',
+        'shrink-0',
         isModal
-          ? 'w-64 overflow-y-auto border-l border-border bg-card px-5 py-2'
-          : 'sticky top-4 w-72 self-start',
+          ? 'border-t border-border bg-card px-6 py-2 md:w-64 md:overflow-y-auto md:border-l md:border-t-0 md:px-5'
+          : 'md:sticky md:top-4 md:w-72 md:self-start',
       )}
       data-testid="task-detail-rail"
     >
@@ -231,7 +232,12 @@ export default function TaskDetailView({ layout, model }: TaskDetailViewProps) {
 
   return (
     <div
-      className={cn('flex min-h-0', isModal ? 'flex-1' : 'gap-10')}
+      className={cn(
+        'flex min-h-0 flex-col md:flex-row',
+        isModal
+          ? 'min-w-0 flex-1 overflow-y-auto md:overflow-hidden'
+          : 'gap-6 md:gap-10',
+      )}
       data-testid="task-detail"
     >
       {main}
