@@ -37,7 +37,7 @@ function savePresetWith(modelKey: string) {
   const { result } = renderHook(() =>
     useStudioComposerSetup({
       capabilities: {} as StudioPlaygroundCapabilities,
-      inputControls: null,
+      inputControls: undefined,
       modelKey,
       models: [],
       prompt: '',

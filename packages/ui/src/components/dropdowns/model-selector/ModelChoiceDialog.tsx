@@ -151,20 +151,22 @@ export default function ModelChoiceDialog({
                   : translate('specificModel')}
               </span>
             </CollapsibleTrigger>
-            <CollapsibleContent className="flex flex-col gap-2">
-              {choices.length > 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  {translate('specificModelHint')}
-                </p>
-              ) : null}
-              <ModelChoiceModelList
-                creditsAvailable={creditsAvailable}
-                favoriteModelKeys={favoriteModelKeys}
-                models={models}
-                onFavoriteToggle={onFavoriteToggle}
-                onSelect={(modelKey) => onChange({ choiceId: '', modelKey })}
-                selectedModelKey={selectedModel?.key ?? ''}
-              />
+            <CollapsibleContent>
+              <div className="flex flex-col gap-2">
+                {choices.length > 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    {translate('specificModelHint')}
+                  </p>
+                ) : null}
+                <ModelChoiceModelList
+                  creditsAvailable={creditsAvailable}
+                  favoriteModelKeys={favoriteModelKeys}
+                  models={models}
+                  onFavoriteToggle={onFavoriteToggle}
+                  onSelect={(modelKey) => onChange({ choiceId: '', modelKey })}
+                  selectedModelKey={selectedModel?.key ?? ''}
+                />
+              </div>
             </CollapsibleContent>
           </Collapsible>
         </DialogBody>
@@ -175,6 +177,7 @@ export default function ModelChoiceDialog({
               onClick={onReset}
               size={ButtonSize.SM}
               variant={ButtonVariant.GHOST}
+              withWrapper={false}
             >
               {translate('reset')}
             </Button>
@@ -183,6 +186,7 @@ export default function ModelChoiceDialog({
             onClick={() => onOpenChange(false)}
             size={ButtonSize.SM}
             variant={ButtonVariant.DEFAULT}
+            withWrapper={false}
           >
             {translate('done')}
           </Button>
