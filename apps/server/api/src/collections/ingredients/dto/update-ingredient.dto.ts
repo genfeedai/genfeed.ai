@@ -1,6 +1,6 @@
 import { CreateIngredientDto } from '@api/collections/ingredients/dto/create-ingredient.dto';
-import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@api/services/channel-video/channel-video.constants';
 import { INSTAGRAM_ALT_TEXT_MAX_LENGTH } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@genfeedai/contracts/constants/channel-video.constant';
 import { ApiProperty, OmitType, PartialType } from '@nestjs/swagger';
 import {
   Allow,

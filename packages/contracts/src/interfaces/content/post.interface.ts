@@ -58,6 +58,11 @@ export interface IPost extends IBaseEntity {
   description?: string;
   tags?: ITag[];
   status: PostStatus;
+  /**
+   * Derived on the server: scheduled, but still waiting for the copy of its
+   * video that fits the channel. See `isConvertingChannelVideo`.
+   */
+  isConvertingVideo?: boolean;
   targetExecutionState: TargetExecutionState;
   /**
    * Derived on the server, never stored: a TikTok "Publish via TikTok App"

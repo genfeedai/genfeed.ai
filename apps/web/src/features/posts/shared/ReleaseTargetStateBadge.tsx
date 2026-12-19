@@ -11,6 +11,8 @@ import {
 interface ReleaseTargetStateBadgeProps {
   className?: string;
   executionState: TargetExecutionState;
+  /** The target is scheduled but still waits for its converted video. */
+  isConvertingVideo?: boolean;
   /** The target reads `published` but is a TikTok Inbox receipt, not a live post. */
   isInboxDelivery?: boolean;
 }
@@ -22,14 +24,24 @@ interface ReleaseTargetStateBadgeProps {
 export default function ReleaseTargetStateBadge({
   className,
   executionState,
+  isConvertingVideo = false,
   isInboxDelivery = false,
 }: ReleaseTargetStateBadgeProps) {
   const translate = useTranslations('ui.postDetailInspector');
+  const translateVideo = useTranslations('ui.channelVideo');
 
   if (isInboxDelivery) {
     return (
       <Badge className={className} variant="info">
         {translate('tiktokInboxDelivered')}
+      </Badge>
+    );
+  }
+
+  if (isConvertingVideo) {
+    return (
+      <Badge className={className} variant="info">
+        {translateVideo('convertingBadge')}
       </Badge>
     );
   }

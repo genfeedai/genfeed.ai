@@ -3,7 +3,7 @@ import {
   canApplyContentCampaignLifecycle,
   toCampaign,
 } from '@api/collections/campaigns/services/campaign.utils';
-import { bindScheduledPublishApproval } from '@api/collections/posts/services/post-schedule-approval.util';
+import { bindScheduledPublishApprovals } from '@api/collections/posts/services/post-schedule-approval.util';
 import { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -160,8 +160,12 @@ export class CampaignLifecycleService {
         error: getErrorMessage(error),
         postId: post.id,
       });
+      // The failed step may have moved the post, e.g. paused a refused one.
+      const current = await this.prisma.post.findFirst({
+        where: scopedWhere(campaign.organizationId, { id: post.id }),
+      });
       return campaignItemOutcome({
-        executionState: this.readExecutionState(post),
+        executionState: this.readExecutionState(current ?? post),
         id: post.id,
         reason: getErrorMessage(error),
         retryable: true,
@@ -258,16 +262,11 @@ export class CampaignLifecycleService {
       });
     }
 
-    await bindScheduledPublishApproval({
+    await bindScheduledPublishApprovals({
       actorUserId: userId,
-      post: {
-        id: transitioned.target.id,
-        organizationId: campaign.organizationId,
-        parentId: transitioned.target.parentId,
-        scheduledDate: transitioned.target.scheduledDate,
-        targetExecutionState: transitioned.target.targetExecutionState,
-        userId: transitioned.target.userId,
-      },
+      logger: this.logger,
+      postLifecycleService: this.postLifecycleService,
+      posts: [transitioned.target],
       provenanceSurface: 'campaign-lifecycle',
       publishApprovalsService: this.publishApprovalsService,
       scheduledPostWorkflowQueue: this.scheduledPostWorkflowQueue,

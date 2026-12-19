@@ -1,6 +1,5 @@
 import type { PrismaIngredientCategoryValue } from '@api/helpers/utils/category-prisma/category-prisma.util';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
-import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@api/services/channel-video/channel-video.constants';
 import {
   AssetScope,
   ContentRating,
@@ -12,6 +11,7 @@ import {
   QualityStatus,
   TransformationCategory,
 } from '@genfeedai/contracts';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@genfeedai/contracts/constants/channel-video.constant';
 import type {
   GenerationHarnessReceipt,
   IVideoMergeSettings,

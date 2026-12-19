@@ -234,6 +234,7 @@ export default function ReleaseDetailsView({
                   </span>
                   <ReleaseTargetStateBadge
                     executionState={target.executionState}
+                    isConvertingVideo={target.isConvertingVideo}
                     isInboxDelivery={target.isInboxDelivery}
                   />
                   {target.executionState !== TargetExecutionState.FAILED && (

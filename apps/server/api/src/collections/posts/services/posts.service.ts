@@ -39,7 +39,10 @@ import {
 } from '@api/collections/posts/services/post-publication-insights.read';
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
 import { assertNewPostReferences } from '@api/collections/posts/services/post-reference-scope.util';
-import { bindScheduledPublishApproval } from '@api/collections/posts/services/post-schedule-approval.util';
+import {
+  needsScheduledPublishApproval,
+  prepareScheduledPublishApproval,
+} from '@api/collections/posts/services/post-schedule-approval.util';
 import {
   assertStrategyCadenceAdmission,
   requiresStrategyCadenceAdmission,
@@ -206,27 +209,54 @@ export class PostsService extends BaseService<
       prismaWriteData.scheduledDate = convertedDate;
     }
 
-    const cadenceAdmission =
-      !isChild && requiresStrategyCadenceAdmission(prismaWriteData);
-    const created = isChild
-      ? await this.createChildPost(prismaWriteData, populate)
-      : cadenceAdmission
-        ? await this.prisma.$transaction(async (tx) => {
-            await assertStrategyCadenceAdmission(tx, prismaWriteData);
-            return this.postLearningContext().createPost(
-              tx,
-              prismaWriteData,
-              populate,
-            );
-          })
-        : await super.create(
-            prismaWriteData as unknown as CreatePostDto,
-            populate,
-          );
-    if (cadenceAdmission)
-      await this.invalidatePostMutationCache(created.organizationId);
-    if (childTimezoneLog) this.logger.log(childTimezoneLog);
-    await this.bindScheduledPublish(created, dto.userId);
+    if (isChild) {
+      const child = await this.createChildPost(prismaWriteData, populate);
+      if (childTimezoneLog) this.logger.log(childTimezoneLog);
+      return child;
+    }
+    if (
+      needsScheduledPublishApproval(executionState) ||
+      requiresStrategyCadenceAdmission(prismaWriteData)
+    )
+      return this.createAdmittedPost(prismaWriteData, populate, dto.userId);
+    return super.create(prismaWriteData as unknown as CreatePostDto, populate);
+  }
+
+  /**
+   * The row, its cadence admission and its publish approval commit together, so
+   * a refused schedule leaves no post behind. Dispatch waits for the commit.
+   */
+  private async createAdmittedPost(
+    data: Record<string, unknown>,
+    populate: PopulateInput,
+    actorUserId?: string | null,
+  ): Promise<PostDocument> {
+    const { created, request } = await this.prisma.$transaction(
+      async (tx) => {
+        if (requiresStrategyCadenceAdmission(data))
+          await assertStrategyCadenceAdmission(tx, data);
+        const post = await this.postLearningContext().createPost(
+          tx,
+          data,
+          populate,
+        );
+        return {
+          created: post,
+          request: await prepareScheduledPublishApproval(
+            {
+              actorUserId,
+              post,
+              publishApprovalsService: this.publishApprovalsService,
+            },
+            tx,
+          ),
+        };
+      },
+      // The approval may have to measure the media first.
+      { maxWait: 5000, timeout: 30_000 },
+    );
+    await this.invalidatePostMutationCache(created.organizationId);
+    if (request) await this.scheduledPostWorkflowQueue?.enqueue(request);
     return created;
   }
 
@@ -538,21 +568,6 @@ export class PostsService extends BaseService<
       organizationId,
       target,
     );
-  }
-
-  private async bindScheduledPublish(
-    post: PostDocument | null | undefined,
-    actorUserId?: string | null,
-  ): Promise<void> {
-    if (!post) {
-      return;
-    }
-    await bindScheduledPublishApproval({
-      actorUserId,
-      post,
-      scheduledPostWorkflowQueue: this.scheduledPostWorkflowQueue,
-      publishApprovalsService: this.publishApprovalsService,
-    });
   }
 
   private async completePublishFirstPostMission(

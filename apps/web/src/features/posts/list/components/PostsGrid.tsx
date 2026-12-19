@@ -437,6 +437,11 @@ const PostsGrid = memo(
                       executionState={post.targetExecutionState}
                       isInboxDelivery
                     />
+                  ) : post.isConvertingVideo ? (
+                    <ReleaseTargetStateBadge
+                      executionState={post.targetExecutionState}
+                      isConvertingVideo
+                    />
                   ) : (
                     <Badge
                       status={statusPresentation.canonicalStatus}

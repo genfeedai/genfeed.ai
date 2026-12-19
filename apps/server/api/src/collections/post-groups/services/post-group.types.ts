@@ -61,6 +61,10 @@ type SchedulerPostTag = {
   textColor: string;
 };
 
+type SchedulerPostMediaLink = {
+  ingredient: Pick<Ingredient, 'generationSource' | 'status'>;
+};
+
 export type SchedulerPostTarget = {
   agentContextSource: string | null;
   agentContextVersion: number | null;
@@ -82,6 +86,7 @@ export type SchedulerPostTarget = {
   id: string;
   isDeleted: boolean;
   description?: string;
+  ingredientLinks?: SchedulerPostMediaLink[];
   ingredients?: Pick<Ingredient, 'id' | 'category'>[];
   label?: string | null;
   lastAttemptAt: Date | null;
