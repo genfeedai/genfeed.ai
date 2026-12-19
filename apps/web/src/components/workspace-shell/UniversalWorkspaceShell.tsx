@@ -1329,11 +1329,15 @@ function UniversalWorkspaceShellContent({
                 (AgentConversationRouteHost) so thread switches never remount
                 it, every other route renders its own SaaS surface. The shell
                 no longer swaps
-                between a hard-wired conversation and the route's children. */}
+                between a hard-wired conversation and the route's children.
+
+                This region scrolls on its own and starts below the page
+                header, so nothing pinned inside it has to clear that header:
+                the height PageHeader publishes is reset to zero here. */}
             <section
               aria-label="Primary workspace canvas"
               className={cn(
-                'flex min-h-0 min-w-0 flex-1 flex-col bg-background focus:outline-none',
+                'flex min-h-0 min-w-0 flex-1 flex-col bg-background [--pinned-topbar-height:0px] focus:outline-none',
                 isAgentRoute ||
                   isAgentOutputSurface ||
                   workflowSurfaceRoute.isGraphCanvas
