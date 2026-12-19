@@ -19,15 +19,17 @@ const THREAD_PATH = '/agent/thread-1';
 
 function outputs(threadId: string): ContextSidebarSelection {
   return {
-    id: `${threadId}:outputs`,
+    id: `thread-context:${threadId}:outputs`,
     isOpenByDefault: true,
-    kind: 'agent-thread',
+    kind: 'thread',
     origin: 'automatic',
     title: 'Outputs',
   };
 }
 
-function record(origin: ContextSidebarSelectionOrigin) {
+function record(
+  origin: ContextSidebarSelectionOrigin,
+): ContextSidebarSelection {
   return { id: 'record-1', kind: 'record', origin, title: 'Record' };
 }
 
