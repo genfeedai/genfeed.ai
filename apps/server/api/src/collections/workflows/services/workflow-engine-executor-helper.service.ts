@@ -89,6 +89,8 @@ export class WorkflowEngineExecutorHelperService {
         actionId,
         {
           brandId: context.brandId ?? undefined,
+          executionId: context.executionId ?? context.runId,
+          nodeId: node.id,
           organizationId: context.organizationId,
           userId: context.userId,
         },

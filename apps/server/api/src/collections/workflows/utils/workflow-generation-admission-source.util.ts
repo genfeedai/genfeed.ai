@@ -88,7 +88,7 @@ export function projectWorkflowAdmissionExecutable(
       'edges',
       'lockedNodeIds',
     ],
-    ['brandId', 'emitSharedEvents', 'isCustomerWorkflow'],
+    ['brandId', 'creditCosts', 'emitSharedEvents', 'isCustomerWorkflow'],
   );
   workflow.nodes = projectArray(
     workflow.nodes,

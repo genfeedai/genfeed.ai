@@ -107,7 +107,12 @@ describe('WorkflowRunControlService.validateCredits', () => {
     const { breakdown, totalCredits } = await estimate();
 
     const ledger = createStepChargeLedger();
-    const scope = { organizationId: 'org-1', userId: 'user-1' };
+    const scope = {
+      executionId: 'execution-1',
+      nodeId: 'step-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    };
     const work = async () => undefined;
     await ledger.stepCharge.run('textToSpeech', scope, work);
     await ledger.stepCharge.run('talkingHeadScript', scope, work);
@@ -124,6 +129,28 @@ describe('WorkflowRunControlService.validateCredits', () => {
     expect(totalCredits).toBe(
       100 - ledger.balance() + ledger.outputHolds()['output-1'],
     );
+  });
+
+  it('shows the step prices a held clip-chain run charges', async () => {
+    const nodes = [
+      step('frame', 'videoFrameExtract'),
+      step('qa', 'videoQa'),
+      step('stitch', 'videoStitch'),
+    ];
+    findOne.mockResolvedValue({
+      brandId: 'brand-1',
+      edges: [],
+      id: 'wf-1',
+      metadata: { credits: { reservationId: 'hold-1', reservedCredits: 40 } },
+      nodes,
+      versionId: 'version-1',
+    });
+    const held = await estimate();
+    expect(held.breakdown.map(({ credits }) => credits)).toEqual([2, 1, 1]);
+    expect(held.totalCredits).toBe(4);
+
+    saveWorkflow(nodes);
+    expect((await estimate()).totalCredits).toBe(0);
   });
 
   it('shows 0 for speech on the own ElevenLabs key', async () => {

@@ -1,3 +1,4 @@
+import { readClipChainReservationHold } from '@api/collections/videos/services/video-generation-credits.service';
 import {
   fixedStepCredits,
   isFixedPriceStep,
@@ -8,7 +9,9 @@ import {
   getActionDefinition,
 } from '@genfeedai/actions';
 import {
+  CLIP_CHAIN_STEP_CREDIT_COSTS,
   type ExecutableNode,
+  type ExecutableWorkflow,
   isEngineNativeNodeType,
 } from '@genfeedai/workflows/engine';
 
@@ -48,6 +51,15 @@ const UNCHARGED_ACTION_IDS = new Set([
   'voiceChange',
 ]);
 
+/** The step prices a workflow carries itself: those of a held clip-chain run. */
+export function resolveWorkflowCreditCosts(
+  metadata: unknown,
+): ExecutableWorkflow['creditCosts'] {
+  return readClipChainReservationHold(metadata)
+    ? CLIP_CHAIN_STEP_CREDIT_COSTS
+    : undefined;
+}
+
 /**
  * How a step is priced before a run: `0` is known to be free, `'quoted'` has a
  * price from the funding quote, and `null` has no price that can be promised.
@@ -56,6 +68,7 @@ const UNCHARGED_ACTION_IDS = new Set([
  */
 export function resolveWorkflowStepPricing(
   node: ExecutableNode,
+  creditCosts?: ExecutableWorkflow['creditCosts'],
 ): WorkflowStepPricing {
   if (isEngineNativeNodeType(node.type)) {
     return { nodeType: node.type, pricing: 0 };
@@ -67,6 +80,10 @@ export function resolveWorkflowStepPricing(
       : undefined;
   if (!action) {
     return { nodeType: node.type, pricing: null };
+  }
+  const workflowPrice = creditCosts?.[action.id];
+  if (workflowPrice !== undefined) {
+    return { nodeType: action.id, pricing: workflowPrice };
   }
   if (QUOTED_ACTION_IDS.has(action.id)) {
     return { nodeType: action.id, pricing: 'quoted' };

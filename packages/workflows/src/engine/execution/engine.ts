@@ -283,6 +283,7 @@ export class WorkflowEngine {
         nodesToExecute
           .map((id) => workflow.nodes.find((n) => n.id === id))
           .filter((n): n is NonNullable<typeof n> => n !== undefined),
+        workflow.creditCosts,
       );
       if (estimatedCredits > options.availableCredits) {
         return {
@@ -714,13 +715,19 @@ export class WorkflowEngine {
     );
   }
 
-  estimateCredits(nodes: ExecutableNode[]): number {
-    return nodes.reduce(
-      (total, node) =>
+  estimateCredits(
+    nodes: ExecutableNode[],
+    creditCosts?: ExecutableWorkflow['creditCosts'],
+  ): number {
+    return nodes.reduce((total, node) => {
+      const operationId = getExecutableNodeOperationId(node);
+      return (
         total +
-        (this.config.creditCosts[getExecutableNodeOperationId(node)] ?? 0),
-      0,
-    );
+        (creditCosts?.[operationId] ??
+          this.config.creditCosts[operationId] ??
+          0)
+      );
+    }, 0);
   }
 
   private validateExecutorCoverage(

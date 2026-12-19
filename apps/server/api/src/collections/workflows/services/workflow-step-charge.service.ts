@@ -1,5 +1,6 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
+import { isPrismaUniqueConstraintError } from '@api/collections/shared/slug-allocation.util';
 import {
   type FixedPriceStepId,
   fixedStepCredits,
@@ -7,13 +8,18 @@ import {
 import type {
   WorkflowStepChargeScope,
   WorkflowStepOutputFunding,
+  WorkflowStepRunScope,
 } from '@api/collections/workflows/workflow-step-charge.interface';
 import {
   releaseTextCredits,
   reserveTextCredits,
   settleTextCredits,
 } from '@api/helpers/utils/credits/text-credit-hold.util';
-import { ActivitySource } from '@genfeedai/contracts';
+import {
+  ActivitySource,
+  ByokProvider,
+  CreditReservationStatus,
+} from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -48,11 +54,12 @@ export class WorkflowStepChargeService {
 
   /**
    * Holds the step's price, runs it, then charges the hold. A step that fails
-   * gives the hold back, so a retry starts from a fresh one.
+   * gives the hold back, so a retry starts from a fresh one. A worker that
+   * dies after the charge makes the same step run again: that run is free.
    */
   async run<T>(
     actionId: keyof typeof STEP_CHARGES,
-    scope: WorkflowStepChargeScope,
+    scope: WorkflowStepRunScope,
     work: () => Promise<T>,
   ): Promise<T> {
     const credits = fixedStepCredits(actionId);
@@ -62,10 +69,20 @@ export class WorkflowStepChargeService {
       organizationId: scope.organizationId,
       userId: scope.userId,
     };
+    const workload = {
+      workloadId: `${scope.executionId}:${scope.nodeId}`,
+      workloadType: `workflow-step:${actionId}`,
+    };
+    const previous = await this.credits.findReservationForWorkload({
+      organizationId: scope.organizationId,
+      ...workload,
+    });
+    if (previous?.status === CreditReservationStatus.SETTLED) return work();
+
     const hold = await reserveTextCredits(this.credits, {
       ...charge,
+      ...workload,
       holdCredits: credits,
-      workloadType: `workflow-step:${actionId}`,
     });
 
     let result: T;
@@ -80,8 +97,14 @@ export class WorkflowStepChargeService {
       await settleTextCredits(this.credits, hold, {
         ...charge,
         actualCredits: credits,
+        settlementIdempotencyKey: `${workload.workloadType}:${workload.workloadId}:settled`,
       });
     } catch (error: unknown) {
+      if (isPrismaUniqueConstraintError(error)) {
+        // Another worker finished this step first and paid for it.
+        await releaseTextCredits(this.credits, hold, scope.organizationId);
+        return result;
+      }
       // The output exists. Failing the step here would make the engine retry
       // it and call the provider a second time.
       this.loggerService.error(
@@ -115,7 +138,11 @@ export class WorkflowStepChargeService {
     });
     return {
       bind: (ingredientId) =>
-        this.generationBilling.bindOutput(request, { credits, ingredientId }),
+        this.generationBilling.bindOutput(request, {
+          credits,
+          ingredientId,
+          submissionIntentProvider: ByokProvider.REPLICATE,
+        }),
       reject: (ingredientId) =>
         this.releaseOutput(ingredientId, organizationId),
       releasePool: () => this.generationBilling.releasePool(request),

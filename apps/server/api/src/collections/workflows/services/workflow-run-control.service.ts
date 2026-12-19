@@ -5,7 +5,10 @@ import { type WorkflowDocument } from '@api/collections/workflows/schemas/workfl
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
-import { resolveWorkflowStepPricing } from '@api/collections/workflows/utils/workflow-credit-estimate.util';
+import {
+  resolveWorkflowCreditCosts,
+  resolveWorkflowStepPricing,
+} from '@api/collections/workflows/utils/workflow-credit-estimate.util';
 import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
 import type {
   WorkflowCreditEstimateInput,
@@ -216,9 +219,10 @@ export class WorkflowRunControlService {
     const nodes = allNodes.filter(
       ({ id }) => nodeIds.length === 0 || nodeIds.includes(id),
     );
+    const creditCosts = resolveWorkflowCreditCosts(workflow.metadata);
     const pricedSteps = nodes.map((node) => ({
       nodeId: node.id,
-      ...resolveWorkflowStepPricing(node),
+      ...resolveWorkflowStepPricing(node, creditCosts),
     }));
     // Speech on the organization's own ElevenLabs key is not charged.
     const isSpeechOnOwnKey =

@@ -806,6 +806,21 @@ describe('WorkflowEngine', () => {
       expect(result.error).toContain('Insufficient credits');
     });
 
+    it('checks the balance against the prices the workflow itself carries', async () => {
+      const workflow = {
+        ...makeWorkflow([makeNode('n1', 'imageGen')]),
+        creditCosts: { imageGen: 4 },
+      };
+
+      const refused = await engine.execute(workflow, { availableCredits: 3 });
+      expect(refused.status).toBe('failed');
+      expect(refused.error).toContain('need 4, have 3');
+
+      const paid = await engine.execute(workflow, { availableCredits: 4 });
+      expect(paid.status).toBe('completed');
+      expect(paid.totalCreditsUsed).toBe(4);
+    });
+
     it('should pass when sufficient credits', async () => {
       const engineWithCosts = new WorkflowEngine({
         creditCosts: { imageGen: 10 },

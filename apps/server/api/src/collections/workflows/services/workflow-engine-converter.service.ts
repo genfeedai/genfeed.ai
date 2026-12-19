@@ -1,4 +1,3 @@
-import { readClipChainReservationHold } from '@api/collections/videos/services/video-generation-credits.service';
 import type {
   WorkflowEdge,
   WorkflowInputVariable,
@@ -9,6 +8,7 @@ import {
   isHiddenSystemWorkflowMetadata,
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@api/collections/workflows/system-workflow.contract';
+import { resolveWorkflowCreditCosts } from '@api/collections/workflows/utils/workflow-credit-estimate.util';
 import { isWorkflowInputNodeType } from '@api/collections/workflows/workflow-node-predicates';
 import { isPersistableWorkflowNodeType } from '@api/collections/workflows/workflow-version-definition';
 import { WorkflowMissingInputException } from '@api/helpers/exceptions/workflow-missing-input/workflow-missing-input.exception';
@@ -21,7 +21,6 @@ import type {
 } from '@genfeedai/workflows/engine';
 
 import {
-  CLIP_CHAIN_STEP_CREDIT_COSTS,
   InvalidWorkflowVariationsError,
   planWorkflowInputVariations,
 } from '@genfeedai/workflows/engine';
@@ -116,13 +115,12 @@ export class WorkflowEngineConverterService {
       targetHandle: edge.targetHandle,
     }));
 
+    const creditCosts = resolveWorkflowCreditCosts(workflowDoc.metadata);
     return {
       ...(typeof workflowDoc.brandId === 'string' && workflowDoc.brandId
         ? { brandId: workflowDoc.brandId }
         : {}),
-      ...(readClipChainReservationHold(workflowDoc.metadata)
-        ? { creditCosts: CLIP_CHAIN_STEP_CREDIT_COSTS }
-        : {}),
+      ...(creditCosts ? { creditCosts } : {}),
       edges,
       emitSharedEvents: !isHiddenSystemWorkflowMetadata(workflowDoc.metadata),
       id: workflowDoc.id || '',

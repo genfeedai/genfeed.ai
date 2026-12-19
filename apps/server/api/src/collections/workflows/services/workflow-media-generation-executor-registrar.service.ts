@@ -440,6 +440,8 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
           'textToSpeech',
           {
             brandId,
+            executionId: context.executionId ?? context.runId,
+            nodeId: node.id,
             organizationId: context.organizationId,
             userId: context.userId,
           },
