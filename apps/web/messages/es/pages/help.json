@@ -9,7 +9,7 @@
   },
   "workspaceTasks": {
     "title": "Tareas",
-    "body": "Cada unidad de trabajo de este espacio. Cambia entre lista y tablero, filtra por estado y abre una tarea para editarla en el panel lateral."
+    "body": "Cada unidad de trabajo de este espacio. Cambia entre lista y tablero, filtra por estado y abre una tarea para editarla."
   },
   "workspaceActivity": {
     "title": "Actividad",
