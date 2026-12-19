@@ -214,7 +214,7 @@ export default function AgentFailuresPage() {
       ),
     },
     {
-      className: 'w-full max-w-0',
+      className: 'w-full min-w-48 max-w-0',
       header: translate('columns.error'),
       key: 'error',
       render: (run) => (
