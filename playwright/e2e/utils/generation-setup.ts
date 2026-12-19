@@ -17,29 +17,43 @@ export async function selectAdvancedModel(
     await mode.click();
   }
 
+  await pickSpecificModel(page, modelLabel);
+}
+
+/**
+ * The Model chip asks for a result, not a model. An exact model sits under the
+ * closed "Use a specific model" line, which starts open when one is in use. A
+ * type without results, like image editing, lists its models straight away.
+ */
+export async function pickSpecificModel(
+  page: Page,
+  modelLabel: string,
+): Promise<void> {
   await page
     .getByTestId('generation-setup-section-chips')
     .getByRole('button', { name: 'Configure Model', exact: true })
     .click();
-  // Catalog models sit under their family row ("FLUX.3" with a model count);
-  // opening it lists the family's own models in a dialog named after the
-  // family. A model without a family is picked straight from the list.
-  const row = page.getByRole('option').filter({ hasText: modelLabel }).first();
-  await expect(row).toBeVisible();
-  await row.click();
-  const family = page.getByRole('dialog', { name: modelLabel });
-  const isFamily = await family
-    .waitFor({ state: 'visible', timeout: 2_000 })
-    .then(
-      () => true,
-      () => false,
-    );
-  if (isFamily) {
-    await family
-      .getByRole('option')
-      .filter({ has: page.getByText(modelLabel, { exact: true }) })
-      .click();
+  const dialog = page.getByRole('dialog', {
+    name: /^(What kind of |Choose a model)/,
+  });
+  const specificModel = dialog.getByRole('button', {
+    name: /^(Use a specific model|Specific model: )/,
+  });
+  await expect(
+    dialog.getByRole('button', { name: 'Done', exact: true }),
+  ).toBeVisible();
+  if (
+    (await specificModel.isVisible()) &&
+    (await specificModel.getAttribute('aria-expanded')) !== 'true'
+  ) {
+    await specificModel.click();
   }
+  await dialog
+    .getByRole('option')
+    .filter({ has: page.getByText(modelLabel, { exact: true }) })
+    .click();
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
 }
 
 /**

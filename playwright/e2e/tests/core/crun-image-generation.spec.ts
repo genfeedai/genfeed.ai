@@ -13,6 +13,7 @@ import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
 import { brandPath } from '../../utils/app-chrome';
+import { pickSpecificModel } from '../../utils/generation-setup';
 import {
   assertNoErrorBoundaryFallback,
   expectNoErrorOverlay,
@@ -449,18 +450,14 @@ for (const key of [nanoKey, seedreamKey]) {
         ? { aspectRatio: '1:1', model: 'Nano Banana Pro', output: 'x1' }
         : { aspectRatio: '16:9', model: 'Seedream 4.5', output: 'x1' },
     );
-    await openConfiguration(page, 'Model');
-    await page
-      .getByRole('option', {
-        name: new RegExp(key === nanoKey ? 'Seedream 4.5' : 'Nano Banana Pro'),
-      })
-      .click();
-    await page
-      .getByRole('option', {
-        name: new RegExp(key === nanoKey ? 'Nano Banana Pro' : 'Seedream 4.5'),
-      })
-      .click();
-    await closeOpenPanel(page);
+    await pickSpecificModel(
+      page,
+      key === nanoKey ? 'Seedream 4.5' : 'Nano Banana Pro',
+    );
+    await pickSpecificModel(
+      page,
+      key === nanoKey ? 'Nano Banana Pro' : 'Seedream 4.5',
+    );
     await selectMenuValue(page, 'Look', 'Resolution', '4K');
     await selectChipValue(page, 'Aspect ratio', '21:9');
     // Auto stays a choice; without a reference the model's own `auto` value is

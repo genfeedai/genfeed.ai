@@ -11,6 +11,7 @@ import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
 import { brandPath } from '../../utils/app-chrome';
+import { pickSpecificModel } from '../../utils/generation-setup';
 import {
   assertNoErrorBoundaryFallback,
   expectNoErrorOverlay,
@@ -659,11 +660,9 @@ test('Kling binds ordered authorized frames and clears them on Veo switch before
   await expect(
     page.getByText('Aspect ratio comes from the frames', { exact: true }),
   ).toBeVisible();
-  // Close the Output submenu before opening Model's.
-  await page.keyboard.press('Escape');
-  await openConfiguration(page, 'Model');
-  await page.getByRole('option', { name: /Veo 3.1 Fast/ }).click();
-  await page.keyboard.press('Escape');
+  // Close the Output menu before opening the model modal.
+  await closeGenerationSetup(page);
+  await pickSpecificModel(page, 'Veo 3.1 Fast');
   await expect
     .poll(() => {
       const latest = fixture.previews.at(-1);
