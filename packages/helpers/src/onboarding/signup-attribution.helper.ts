@@ -3,6 +3,7 @@ import {
   parseReferralCode,
 } from '@genfeedai/contracts/constants';
 import type { ISignupAttribution } from '@genfeedai/contracts/interfaces';
+import { hasPrivatePath } from '../security/private-path.helper';
 import { extractBrandDomain } from './signup-brand-domain.helper';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
@@ -76,7 +77,10 @@ function isCreatorLandingPath(path: string): boolean {
   return handle !== undefined && isValidBrandHandle(handle);
 }
 
-/** Path only: the query string and fragment never survive. */
+/**
+ * Path only: the query string and fragment never survive, and a private page
+ * is refused whole.
+ */
 export function normalizeSignupLandingPath(
   value?: string | null,
 ): string | undefined {
@@ -85,6 +89,7 @@ export function normalizeSignupLandingPath(
   if (
     !path ||
     path.length > SIGNUP_ATTRIBUTION_MAX_PATH_LENGTH ||
+    hasPrivatePath(path) ||
     !(LANDING_PATH_PATTERN.test(path) || isCreatorLandingPath(path))
   ) {
     return undefined;
