@@ -410,6 +410,28 @@ describe('GenerationQuoteGroupService', () => {
       ).not.toContain('result-0');
     });
 
+    it('never bills the frame fal renders past the funded length', async () => {
+      const state = nativeWorld();
+      await completeNative(state, [5.04, 5.04, 5.04]);
+
+      await state.service.settleGroup('hold-1', 'org-1');
+
+      expect(state.ledger).toEqual([
+        expect.objectContaining({ amount: state.hold.amount, kind: 'settle' }),
+      ]);
+      expect(state.warnings).toEqual([]);
+    });
+
+    it('retains the hold when a render runs past the rounding allowance', async () => {
+      const state = nativeWorld();
+      await completeNative(state, [5.2, 5.2, 5.2]);
+
+      await state.service.settleGroup('hold-1', 'org-1');
+
+      expect(state.ledger).toEqual([]);
+      expect(state.hold.status).toBe(CreditReservationStatus.RESERVED);
+    });
+
     it('settles a partial result with the admitted input usage and no per-slot allocation', async () => {
       const state = nativeWorld();
       await completeNative(state, [3]);
