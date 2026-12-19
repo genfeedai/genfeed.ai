@@ -301,10 +301,10 @@ function ContentPreview({
     action.assetKind === 'video' && reconciledUrl
       ? [reconciledUrl]
       : action.videos;
+  const isAudioAsset =
+    action.assetKind === 'voice' || action.assetKind === 'music';
   const resolvedAudio =
-    action.assetKind === 'voice' && reconciledUrl
-      ? [reconciledUrl]
-      : action.audio;
+    isAudioAsset && reconciledUrl ? [reconciledUrl] : action.audio;
   const hasNoMedia =
     (!resolvedImages || resolvedImages.length === 0) &&
     (!resolvedVideos || resolvedVideos.length === 0) &&
@@ -329,11 +329,7 @@ function ContentPreview({
         ? '16 / 9'
         : '1 / 1';
   const assetKindLabel =
-    action.assetKind === 'video'
-      ? 'Video'
-      : action.assetKind === 'voice'
-        ? 'Audio'
-        : 'Image';
+    action.assetKind === 'video' ? 'Video' : isAudioAsset ? 'Audio' : 'Image';
   const textOutputs = action.tweets?.length
     ? action.tweets
     : action.textContent?.trim()
@@ -353,23 +349,24 @@ function ContentPreview({
         : 'generated',
   );
   const previewTitle = title?.trim() || 'Generated content';
-  // A finished picture or video carries the buttons that continue the work.
-  const resultKind =
-    action.assetKind === 'image' || action.assetKind === 'video'
-      ? action.assetKind
-      : undefined;
-  const hasResult =
-    resultKind === 'image'
-      ? (resolvedImages?.length ?? 0) > 0
-      : (resolvedVideos?.length ?? 0) > 0;
+  const resultMedia =
+    action.assetKind === 'image'
+      ? resolvedImages
+      : action.assetKind === 'video'
+        ? resolvedVideos
+        : isAudioAsset
+          ? resolvedAudio
+          : undefined;
   const ownLabels = new Set((action.ctas ?? []).map((cta) => cta.label));
   const finishedAssetId =
-    resultKind && hasResult && !isProcessing && !isUnavailable
+    resultMedia?.length && !isProcessing && !isUnavailable
       ? action.assetId
       : undefined;
+  // A finished picture or video carries the buttons that continue the work.
   const followUps =
-    resultKind && finishedAssetId
-      ? buildResultFollowUps(resultKind, finishedAssetId).filter(
+    finishedAssetId &&
+    (action.assetKind === 'image' || action.assetKind === 'video')
+      ? buildResultFollowUps(action.assetKind, finishedAssetId).filter(
           (followUp) => !ownLabels.has(followUp.label),
         )
       : [];

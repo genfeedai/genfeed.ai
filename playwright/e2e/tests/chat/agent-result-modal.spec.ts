@@ -35,6 +35,16 @@ const VIDEO_CARD = {
   type: 'content_preview_card',
   videos: [VIDEO_URL],
 };
+const MUSIC_ID = 'agent-result-music-e2e';
+const MUSIC_URL = `https://cdn.genfeed.ai/mock/${MUSIC_ID}.mp3`;
+const MUSIC_CARD = {
+  assetId: MUSIC_ID,
+  assetKind: 'music',
+  audio: [MUSIC_URL],
+  id: `music-gen-${MUSIC_ID}`,
+  title: 'Music generated',
+  type: 'content_preview_card',
+};
 const POST_ID = 'agent-result-post-e2e';
 const POST_CARD = {
   contentFormat: 'social_post',
@@ -333,6 +343,57 @@ test.describe('Agent result details', () => {
       await page.goBack();
       await expect(dialog).toBeHidden();
       await expect(reply).toBeVisible();
+    });
+
+    test(`opens music over the conversation at ${viewport.width}`, async ({
+      authenticatedPage: page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await mockConversation(page, MUSIC_CARD);
+      await page.route(/\/v1\/ingredients(?:\/batch)?(?:\?|$)/, (route) =>
+        route.fulfill({
+          json: {
+            data: [
+              {
+                attributes: {
+                  brandId: 'brand-1',
+                  category: IngredientCategory.MUSIC,
+                  cdnUrl: MUSIC_URL,
+                  createdAt: CREATED_AT,
+                  metadata: { label: 'Bright synthwave' },
+                  organizationId: 'mock-org-id-e2e-test',
+                  scope: 'USER',
+                  status: 'GENERATED',
+                },
+                id: MUSIC_ID,
+                type: 'ingredients',
+              },
+            ],
+            meta: { page: 1, pageSize: 100, totalCount: 1 },
+          },
+        }),
+      );
+      await page.goto(brandPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
+        timeout: ROUTE_TIMEOUT_MS,
+        waitUntil: 'domcontentloaded',
+      });
+      await page.getByRole('button', { name: 'Details' }).click();
+
+      const dialog = page.getByRole('dialog', { name: 'Bright synthwave' });
+      await expect(
+        dialog.getByRole('link', { name: 'Open in Library' }),
+      ).toHaveAttribute('href', new RegExp(`/library/.*asset=${MUSIC_ID}`));
+      await expect(
+        dialog.getByRole('button', { name: /^play/i }),
+      ).toBeVisible();
+      await testInfo.attach('music-details', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      const overflow = await dialog.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
     });
 
     test(`opens a post over the conversation at ${viewport.width}`, async ({
