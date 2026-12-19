@@ -1,5 +1,4 @@
 import type { AgentThread, AgentThreadShare } from '@genfeedai/agent';
-import type { AgentChatMessage } from '@genfeedai/agent/models/agent-chat.model';
 import {
   AgentThreadAccessLevel,
   AgentThreadShareLevel,
@@ -129,14 +128,10 @@ vi.mock('next/navigation', async () => {
   };
 });
 
-vi.mock('@genfeedai/agent/components/AgentChatInput', async () => {
-  const { Textarea } = await import('@ui/primitives/textarea');
-  return {
-    AgentChatInput: ({ disabled }: { disabled?: boolean }) => (
-      <Textarea aria-label="Message" isDisabled={disabled} />
-    ),
-  };
-});
+const notify = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+vi.mock('@services/core/notifications.service', () => ({
+  NotificationsService: { getInstance: () => notify },
+}));
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
@@ -191,70 +186,6 @@ const handoffThread = makeThread('handoff', 'Review the queued post', {
 });
 const threads = [ownThread, viewThread, promptThread, handoffThread];
 
-const handoffMessages: AgentChatMessage[] = [
-  {
-    content: 'Review the queued post and tighten the hook.',
-    createdAt: '2026-10-29T08:01:00Z',
-    id: 'h1',
-    metadata: {
-      agentTransfer: {
-        direction: 'inbound',
-        transfer: {
-          content: 'Review the queued post and tighten the hook.',
-          createdAt: '2026-10-29T08:01:00Z',
-          deliveryMode: AgentTransferDeliveryMode.SEND_AND_RUN,
-          destinationThreadId: 'handoff',
-          destinationUserId: ME,
-          direction: 'inbound',
-          id: 'transfer-9',
-          progress: 0,
-          retryCount: 0,
-          sourceThreadId: 'ana-thread',
-          status: AgentTransferStatus.AWAITING_ACCEPTANCE,
-          userId: ANA,
-        },
-        transferId: 'transfer-9',
-      },
-    },
-    role: 'system',
-    threadId: 'handoff',
-  },
-];
-
-const sharedMessages: AgentChatMessage[] = [
-  {
-    content: 'Pull last week’s top posts.',
-    createdAt: '2026-10-29T08:01:00Z',
-    id: 'm1',
-    role: 'user',
-    threadId: 'view',
-    userId: ANA,
-  },
-  {
-    content: 'Reels with a before/after opener won.',
-    createdAt: '2026-10-29T08:02:00Z',
-    id: 'm2',
-    role: 'assistant',
-    threadId: 'view',
-  },
-  {
-    content: 'Here is the plan.',
-    createdAt: '2026-10-29T08:03:00Z',
-    id: 'm3',
-    metadata: {
-      proposedPlan: {
-        content: '1. Pull the posts\n2. Write the recap',
-        createdAt: '2026-10-29T08:03:00Z',
-        id: 'plan-1',
-        status: 'awaiting_approval',
-        updatedAt: '2026-10-29T08:03:00Z',
-      },
-    },
-    role: 'assistant',
-    threadId: 'view',
-  },
-];
-
 // A share store the API stand-in reads and writes, so the dialog shows what a
 // real server would hold after each change.
 let liveShares: AgentThreadShare[] = [];
@@ -282,10 +213,6 @@ function buildTransfer(status: AgentTransferStatus): IAgentTransfer {
 }
 
 const apiService = {
-  acceptAgentTransfer: vi.fn(async () =>
-    buildTransfer(AgentTransferStatus.PENDING),
-  ),
-  chatStream: vi.fn(),
   createAgentHandoff: vi.fn(async () =>
     buildTransfer(AgentTransferStatus.AWAITING_ACCEPTANCE),
   ),
@@ -309,16 +236,10 @@ const apiService = {
   deleteThreadShare: vi.fn(async (_threadId: string, shareId: string) => {
     liveShares = liveShares.filter((share) => share.id !== shareId);
   }),
-  declineAgentTransfer: vi.fn(async () =>
-    buildTransfer(AgentTransferStatus.DECLINED),
-  ),
-  getMessages: vi.fn(async (threadId: string) =>
-    threadId === 'handoff' ? handoffMessages : sharedMessages,
-  ),
+  getMessagesPage: vi.fn(),
   getThreadShares: vi.fn(
     async (_threadId: string): Promise<AgentThreadShare[]> => liveShares,
   ),
-  respondToUiAction: vi.fn(),
 };
 
 function renderWithQuery(ui: ReactElement) {
@@ -334,6 +255,7 @@ function renderPanel() {
   return renderWithQuery(
     <AgentThreadsPanel
       apiService={apiService}
+      assistantHref="/acme/~/agent"
       getThreadHref={(threadId) => `/acme/~/agent/${threadId}`}
       threads={threads}
     />,
@@ -375,9 +297,7 @@ describe('AgentThreadsPanel sharing', () => {
     roster.rows = null;
     apiService.getThreadShares.mockImplementation(async () => liveShares);
     apiService.deleteThreadShare.mockClear();
-    apiService.getMessages.mockImplementation(async (threadId: string) =>
-      threadId === 'handoff' ? handoffMessages : sharedMessages,
-    );
+    notify.success.mockClear();
     urlStore.set('');
   });
 
@@ -412,6 +332,7 @@ describe('AgentThreadsPanel sharing', () => {
     renderWithQuery(
       <AgentThreadsPanel
         apiService={apiService}
+        assistantHref="/acme/~/agent"
         getThreadHref={(threadId) => `/acme/~/agent/${threadId}`}
         threads={[
           owned('everyone', 'Org-wide recap', {
@@ -477,73 +398,38 @@ describe('AgentThreadsPanel sharing', () => {
     expect(screen.queryByRole('link', { name: /Serum launch/ })).toBeNull();
   });
 
-  it('opens a view-only thread with the author named and no prompt bar', async () => {
-    const user = userEvent.setup();
-    renderPanel();
-
+  async function openRowAction(
+    user: ReturnType<typeof userEvent.setup>,
+    title: string,
+    action: string,
+  ) {
     await user.click(
-      screen.getByRole('link', { name: /Weekly performance recap/ }),
+      screen.getByRole('button', { name: `Actions for ${title}` }),
     );
-
-    expect(
-      await screen.findByText('Reels with a before/after opener won.'),
-    ).toBeVisible();
-    expect(screen.getByTestId('agent-message-author')).toHaveTextContent(
-      'Ana Costa',
-    );
-    expect(screen.getByTestId('agent-thread-access-badge')).toHaveTextContent(
-      'Ana Costa · Can view',
-    );
-    expect(screen.queryByLabelText('Message')).toBeNull();
-    expect(screen.getByTestId('agent-thread-view-only')).toHaveTextContent(
-      'Ask Ana Costa for “Can prompt”',
-    );
-    expect(screen.queryByTestId('agent-thread-more')).toBeNull();
-  });
-
-  it('keeps the prompt bar for a thread the viewer may prompt', async () => {
-    const user = userEvent.setup();
-    renderPanel();
-
-    await user.click(screen.getByRole('link', { name: /Bundle video hooks/ }));
-
-    expect(await screen.findByLabelText('Message')).toBeVisible();
-    expect(screen.getByTestId('agent-thread-access-badge')).toHaveTextContent(
-      'Can prompt',
-    );
-  });
-
-  // The share control lives in the More menu: these open the menu and
-  // return the scope it shows beside "Share".
-  async function readShareScope(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(await screen.findByTestId('agent-thread-more'));
-    return screen.findByTestId('agent-thread-share-scope');
+    await user.click(await screen.findByRole('menuitem', { name: action }));
   }
 
-  async function openShareDialog(user: ReturnType<typeof userEvent.setup>) {
-    if (!screen.queryByTestId('agent-thread-share-item')) {
-      await user.click(await screen.findByTestId('agent-thread-more'));
-    }
-    await user.click(await screen.findByTestId('agent-thread-share-item'));
+  async function openShareDialog(
+    user: ReturnType<typeof userEvent.setup>,
+    title = 'Serum launch captions',
+  ) {
+    await openRowAction(user, title, 'Share');
+    return screen.findByRole('dialog', { name: 'Share this thread' });
   }
 
-  async function openOwnThread(user: ReturnType<typeof userEvent.setup>) {
-    renderPanel();
-    await user.click(
-      screen.getByRole('link', { name: /Serum launch captions/ }),
-    );
-    return readShareScope(user);
-  }
-
-  it('shares an owned thread with a teammate from the More menu', async () => {
-    const user = userEvent.setup();
-    const scopeButton = await openOwnThread(user);
-    await waitFor(() => expect(scopeButton).toHaveTextContent('Private'));
-
-    await openShareDialog(user);
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Share this thread',
+  /** The scope the dialog shows as the thread's access, once confirmed. */
+  const expectScope = (dialog: HTMLElement, name: RegExp) =>
+    waitFor(() => {
+      const scope = within(dialog).getByRole('radio', { name });
+      expect(scope).toBeChecked();
+      expect(scope).toBeEnabled();
     });
+
+  it('shares an owned thread with a teammate from its row menu', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    const dialog = await openShareDialog(user);
+    await expectScope(dialog, /Only me/);
     await user.click(
       within(dialog).getByRole('radio', { name: /Specific people/ }),
     );
@@ -555,7 +441,8 @@ describe('AgentThreadsPanel sharing', () => {
     await user.click(await screen.findByRole('option', { name: 'Can prompt' }));
 
     await user.click(within(dialog).getByRole('button', { name: 'Done' }));
-    expect(await readShareScope(user)).toHaveTextContent('1 person');
+    const reopened = await openShareDialog(user);
+    await expectScope(reopened, /Specific people/);
     expect(liveShares).toEqual([
       expect.objectContaining({
         level: AgentThreadShareLevel.COLLABORATE,
@@ -568,16 +455,8 @@ describe('AgentThreadsPanel sharing', () => {
     const user = userEvent.setup();
     apiService.getThreadShares.mockRejectedValue(new Error('lookup failed'));
 
-    const scopeButton = await openOwnThread(user);
-
-    await waitFor(() =>
-      expect(scopeButton).toHaveTextContent('Access unverified'),
-    );
-    expect(scopeButton).not.toHaveTextContent('Private');
-    await openShareDialog(user);
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Share this thread',
-    });
+    renderPanel();
+    const dialog = await openShareDialog(user);
     expect(
       within(dialog).getByText(/Couldn’t confirm who can open this thread/),
     ).toBeVisible();
@@ -604,11 +483,18 @@ describe('AgentThreadsPanel sharing', () => {
       () => new Promise<AgentThreadShare[]>((resolve) => (answer = resolve)),
     );
 
-    const scopeButton = await openOwnThread(user);
+    renderPanel();
 
-    expect(scopeButton).toHaveTextContent('Checking access…');
+    const dialog = await openShareDialog(user);
+    const onlyMe = within(dialog).getByRole('radio', { name: /Only me/ });
+    expect(
+      within(dialog).getByText('Checking who can open this thread…'),
+    ).toBeVisible();
+    expect(onlyMe).toBeDisabled();
+    expect(onlyMe).not.toBeChecked();
+
     answer([]);
-    await waitFor(() => expect(scopeButton).toHaveTextContent('Private'));
+    await expectScope(dialog, /Only me/);
   });
 
   it('shows the access that remains when a revoke only partly lands', async () => {
@@ -635,12 +521,9 @@ describe('AgentThreadsPanel sharing', () => {
       })
       .mockRejectedValueOnce(new Error('delete failed'));
 
-    const scopeButton = await openOwnThread(user);
-    await waitFor(() => expect(scopeButton).toHaveTextContent('2 people'));
-    await openShareDialog(user);
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Share this thread',
-    });
+    renderPanel();
+    const dialog = await openShareDialog(user);
+    await expectScope(dialog, /Specific people/);
     await user.click(within(dialog).getByRole('radio', { name: /Only me/ }));
 
     expect(
@@ -652,7 +535,8 @@ describe('AgentThreadsPanel sharing', () => {
       within(dialog).getByRole('radio', { name: /Specific people/ }),
     ).toBeChecked();
     await user.click(within(dialog).getByRole('button', { name: 'Done' }));
-    expect(await readShareScope(user)).toHaveTextContent('1 person');
+    const reopened = await openShareDialog(user);
+    await expectScope(reopened, /Specific people/);
   });
 
   it('confirms what remains only after every revoke has settled', async () => {
@@ -686,12 +570,9 @@ describe('AgentThreadsPanel sharing', () => {
           }),
       );
 
-    const scopeButton = await openOwnThread(user);
-    await waitFor(() => expect(scopeButton).toHaveTextContent('2 people'));
-    await openShareDialog(user);
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Share this thread',
-    });
+    renderPanel();
+    const dialog = await openShareDialog(user);
+    await expectScope(dialog, /Specific people/);
     await user.click(within(dialog).getByRole('radio', { name: /Only me/ }));
     await waitFor(() =>
       expect(
@@ -717,11 +598,8 @@ describe('AgentThreadsPanel sharing', () => {
         threadId: 'own',
       },
     ];
-    await openOwnThread(user);
-    await openShareDialog(user);
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Share this thread',
-    });
+    renderPanel();
+    const dialog = await openShareDialog(user);
     await user.click(
       within(dialog).getByRole('radio', { name: /Specific people/ }),
     );
@@ -740,12 +618,9 @@ describe('AgentThreadsPanel sharing', () => {
 
   it('reads access as unverified when the readback after a change fails', async () => {
     const user = userEvent.setup();
-    const scopeButton = await openOwnThread(user);
-    await waitFor(() => expect(scopeButton).toHaveTextContent('Private'));
-    await openShareDialog(user);
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Share this thread',
-    });
+    renderPanel();
+    const dialog = await openShareDialog(user);
+    await expectScope(dialog, /Only me/);
     await user.click(
       within(dialog).getByRole('radio', { name: /Specific people/ }),
     );
@@ -764,18 +639,14 @@ describe('AgentThreadsPanel sharing', () => {
       within(dialog).getByRole('radio', { name: /Only me/ }),
     ).toBeDisabled();
     await user.click(within(dialog).getByRole('button', { name: 'Done' }));
-    expect(await readShareScope(user)).toHaveTextContent('Access unverified');
   });
 
   it('tells a failed roster lookup from an empty one, and recovers on retry', async () => {
     const user = userEvent.setup();
     roster.isFailed = true;
-    const scopeButton = await openOwnThread(user);
-    await waitFor(() => expect(scopeButton).toHaveTextContent('Private'));
-    await openShareDialog(user);
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Share this thread',
-    });
+    renderPanel();
+    const dialog = await openShareDialog(user);
+    await expectScope(dialog, /Only me/);
     await user.click(
       within(dialog).getByRole('radio', { name: /Specific people/ }),
     );
@@ -820,12 +691,9 @@ describe('AgentThreadsPanel sharing', () => {
   it('says there is no one to share with only after a successful empty lookup', async () => {
     const user = userEvent.setup();
     roster.rows = [members[0]];
-    const scopeButton = await openOwnThread(user);
-    await waitFor(() => expect(scopeButton).toHaveTextContent('Private'));
-    await openShareDialog(user);
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Share this thread',
-    });
+    renderPanel();
+    const dialog = await openShareDialog(user);
+    await expectScope(dialog, /Only me/);
     await user.click(
       within(dialog).getByRole('radio', { name: /Specific people/ }),
     );
@@ -837,12 +705,9 @@ describe('AgentThreadsPanel sharing', () => {
 
   it('shows the confirmed scope again after Done discards an unsaved pick', async () => {
     const user = userEvent.setup();
-    const scopeButton = await openOwnThread(user);
-    await waitFor(() => expect(scopeButton).toHaveTextContent('Private'));
-    await openShareDialog(user);
-    let dialog = await screen.findByRole('dialog', {
-      name: 'Share this thread',
-    });
+    renderPanel();
+    let dialog = await openShareDialog(user);
+    await expectScope(dialog, /Only me/);
     await user.click(
       within(dialog).getByRole('radio', { name: /Specific people/ }),
     );
@@ -851,8 +716,7 @@ describe('AgentThreadsPanel sharing', () => {
     ).toBeChecked();
 
     await user.click(within(dialog).getByRole('button', { name: 'Done' }));
-    await openShareDialog(user);
-    dialog = await screen.findByRole('dialog', { name: 'Share this thread' });
+    dialog = await openShareDialog(user);
 
     expect(
       within(dialog).getByRole('radio', { name: /Only me/ }),
@@ -866,12 +730,9 @@ describe('AgentThreadsPanel sharing', () => {
       { ...members[1], brandIds: [] },
       { ...members[2], brandIds: [] },
     ];
-    const scopeButton = await openOwnThread(user);
-    await waitFor(() => expect(scopeButton).toHaveTextContent('Private'));
-    await openShareDialog(user);
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Share this thread',
-    });
+    renderPanel();
+    const dialog = await openShareDialog(user);
+    await expectScope(dialog, /Only me/);
     await user.click(
       within(dialog).getByRole('radio', { name: /Specific people/ }),
     );
@@ -903,62 +764,30 @@ describe('AgentThreadsPanel sharing', () => {
           ]
         : liveShares,
     );
-    const scopeButton = await openOwnThread(user);
-    await waitFor(() => expect(scopeButton).toHaveTextContent('Organization'));
-    await user.keyboard('{Escape}');
+    renderPanel();
+    const first = await openShareDialog(user);
+    await expectScope(first, /organization/i);
+    await user.click(within(first).getByRole('button', { name: 'Done' }));
 
     let answer: (shares: AgentThreadShare[]) => void = () => undefined;
     apiService.getThreadShares.mockImplementation(
       () => new Promise<AgentThreadShare[]>((resolve) => (answer = resolve)),
     );
-    await user.click(screen.getByRole('button', { name: 'Threads' }));
-    await user.click(
-      screen.getByRole('link', { name: /Review the queued post/ }),
-    );
-    const nextButton = await readShareScope(user);
+    const next = await openShareDialog(user, 'Review the queued post');
 
-    expect(nextButton).toHaveTextContent('Checking access…');
-    expect(nextButton).not.toHaveTextContent('Organization');
+    for (const scope of within(next).getAllByRole('radio')) {
+      expect(scope).not.toBeChecked();
+      expect(scope).toBeDisabled();
+    }
     answer([]);
-    await waitFor(() => expect(nextButton).toHaveTextContent('Private'));
+    await expectScope(next, /Only me/);
   });
 
-  it('hides the plan decision from a recipient who can only view', async () => {
-    const user = userEvent.setup();
-    renderPanel();
-    await user.click(
-      screen.getByRole('link', { name: /Weekly performance recap/ }),
-    );
-
-    expect(await screen.findByText('Awaiting review')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Request changes' }),
-    ).toBeNull();
-  });
-
-  it('keeps the plan decision for a recipient who can prompt', async () => {
-    const user = userEvent.setup();
-    renderPanel();
-    apiService.getMessages.mockImplementation(async () => [
-      ...sharedMessages.map((message) => ({ ...message, threadId: 'prompt' })),
-    ]);
-    await user.click(screen.getByRole('link', { name: /Bundle video hooks/ }));
-
-    expect(
-      await screen.findByRole('button', { name: 'Approve' }),
-    ).toBeVisible();
-  });
-
-  it('hands an owned thread to a teammate from the More menu', async () => {
+  it('hands an owned thread to a teammate from its row menu', async () => {
     const user = userEvent.setup();
     renderPanel();
 
-    await user.click(
-      screen.getByRole('link', { name: /Serum launch captions/ }),
-    );
-    await user.click(await screen.findByTestId('agent-thread-more'));
-    await user.click(await screen.findByRole('menuitem', { name: 'Hand Off' }));
+    await openRowAction(user, 'Serum launch captions', 'Hand Off');
     const dialog = await screen.findByRole('dialog', {
       name: 'Hand off to a teammate',
     });
@@ -977,11 +806,11 @@ describe('AgentThreadsPanel sharing', () => {
         sourceThreadId: 'own',
       }),
     );
-    expect(
-      await screen.findByText(
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
         'Handed off to Ana Costa. Waiting for them to accept.',
       ),
-    ).toBeVisible();
+    );
   });
 
   it('alerts when a hand-off cannot be sent', async () => {
@@ -989,11 +818,7 @@ describe('AgentThreadsPanel sharing', () => {
     apiService.createAgentHandoff.mockRejectedValueOnce(new Error('down'));
     renderPanel();
 
-    await user.click(
-      screen.getByRole('link', { name: /Serum launch captions/ }),
-    );
-    await user.click(await screen.findByTestId('agent-thread-more'));
-    await user.click(await screen.findByRole('menuitem', { name: 'Hand Off' }));
+    await openRowAction(user, 'Serum launch captions', 'Hand Off');
     const dialog = await screen.findByRole('dialog', {
       name: 'Hand off to a teammate',
     });
@@ -1013,33 +838,16 @@ describe('AgentThreadsPanel sharing', () => {
     );
   });
 
-  it('offers no hand-off on a thread the viewer does not own', async () => {
-    const user = userEvent.setup();
+  it('offers neither sharing nor a hand-off on a thread the viewer does not own', () => {
     renderPanel();
 
-    await user.click(
+    expect(
       screen.getByRole('link', { name: /Weekly performance recap/ }),
-    );
-    await screen.findByTestId('agent-thread-access-badge');
-
-    expect(screen.queryByTestId('agent-thread-more')).toBeNull();
-  });
-
-  it('answers a hand-off sent to the viewer from its card', async () => {
-    const user = userEvent.setup();
-    renderPanel();
-
-    await user.click(
-      screen.getByRole('link', { name: /Review the queued post/ }),
-    );
-    expect(
-      await screen.findByText('Ana Costa handed this to your agent'),
     ).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Accept' }));
-
-    expect(apiService.acceptAgentTransfer).toHaveBeenCalledWith('transfer-9');
     expect(
-      await screen.findByText('Accepted. Your agent is on it.'),
-    ).toBeVisible();
+      screen.queryByRole('button', {
+        name: 'Actions for Weekly performance recap',
+      }),
+    ).toBeNull();
   });
 });

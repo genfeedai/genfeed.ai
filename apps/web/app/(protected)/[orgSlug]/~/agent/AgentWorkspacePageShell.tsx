@@ -1,5 +1,7 @@
 import {
   AgentFullPage,
+  AgentHandoffProvider,
+  AgentMessageAuthorProvider,
   useAgentChatStore,
   useConversationComposerShell,
 } from '@genfeedai/agent';
@@ -13,6 +15,7 @@ import { TasksService } from '@services/management/tasks.service';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
+import { useAgentThreadCollaboration } from '@/components/workspace-shell/use-agent-thread-collaboration';
 import type { AgentWorkspacePageShellProps } from '@/features/agents/props/agent-workspace-page-shell.props';
 import { AgentStartScreen } from '@/features/agents/start-screen/AgentStartScreen';
 import KnowledgeReferenceSection from '@/features/library/knowledge/components/KnowledgeReferenceSection';
@@ -35,6 +38,10 @@ export function AgentWorkspacePageShell({
   const { getToken } = useAuthIdentity();
   const { agentApiService, isLoaded, handleOAuthConnect } = useAgentWorkspace();
   const handleBrandCreate = useAgentBrandCreate();
+  const { authors, handoff, viewOnlyNotice } = useAgentThreadCollaboration(
+    agentApiService,
+    threadId,
+  );
   // Knowledge is picked for the brand the next turn runs under: the composer's
   // brand when it sets one (new threads adopt it), otherwise the open thread's.
   const composerShell = useConversationComposerShell();
@@ -98,33 +105,38 @@ export function AgentWorkspacePageShell({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
-      <AgentFullPage
-        apiService={agentApiService}
-        authReady={isLoaded}
-        {...(showStartScreen
-          ? {
-              emptyStateTitle: translateStart('title'),
-              renderStartScreen: renderAgentStartScreen,
+      <AgentHandoffProvider value={handoff}>
+        <AgentMessageAuthorProvider value={authors}>
+          <AgentFullPage
+            apiService={agentApiService}
+            authReady={isLoaded}
+            {...(showStartScreen
+              ? {
+                  emptyStateTitle: translateStart('title'),
+                  renderStartScreen: renderAgentStartScreen,
+                }
+              : {})}
+            knowledgeSection={
+              <KnowledgeReferenceSection
+                brandId={knowledgeBrandId}
+                key={knowledgeBrandId ?? 'no-brand'}
+                onChange={handleKnowledgeSelectionChange}
+                value={knowledgeSelection}
+              />
             }
-          : {})}
-        knowledgeSection={
-          <KnowledgeReferenceSection
-            brandId={knowledgeBrandId}
-            key={knowledgeBrandId ?? 'no-brand'}
-            onChange={handleKnowledgeSelectionChange}
-            value={knowledgeSelection}
+            knowledgeSelection={knowledgeSelection}
+            newChatHref={orgHref(APP_ROUTES.AGENT.NEW)}
+            onCreateFollowUpTasks={handleCreateFollowUpTasks}
+            showThreadSidebar={false}
+            threadId={threadId}
+            onNavigateToBilling={handleNavigateToBilling}
+            onOAuthConnect={handleOAuthConnect}
+            onBrandCreate={handleBrandCreate}
+            onOpenInStudio={handleOpenInStudio}
+            viewOnlyNotice={viewOnlyNotice}
           />
-        }
-        knowledgeSelection={knowledgeSelection}
-        newChatHref={orgHref(APP_ROUTES.AGENT.NEW)}
-        onCreateFollowUpTasks={handleCreateFollowUpTasks}
-        showThreadSidebar={false}
-        threadId={threadId}
-        onNavigateToBilling={handleNavigateToBilling}
-        onOAuthConnect={handleOAuthConnect}
-        onBrandCreate={handleBrandCreate}
-        onOpenInStudio={handleOpenInStudio}
-      />
+        </AgentMessageAuthorProvider>
+      </AgentHandoffProvider>
     </div>
   );
 }

@@ -14,7 +14,8 @@ export interface AgentChatContainerProps {
    * When set (archived thread), the prompt bar is replaced by an alert +
    * Unarchive control. Cleared after a successful unarchive.
    */
-  archivedNotice?: string | null;
+  /** Why nobody can write here now; with `isReadOnly` it replaces the prompt bar. */
+  readOnlyNotice?: string | null;
   isLoadingThread?: boolean;
   isReadOnly?: boolean;
   placeholder?: string;

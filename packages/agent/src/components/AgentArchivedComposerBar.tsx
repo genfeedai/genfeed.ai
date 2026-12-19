@@ -16,12 +16,13 @@ import { createPortal } from 'react-dom';
 export interface AgentArchivedComposerBarProps {
   layoutMode?: 'fixed' | 'surface-fixed';
   message?: string;
-  onUnarchive: () => void | Promise<void>;
+  /** Leave out when the viewer cannot restore or write in the thread. */
+  onUnarchive?: () => void | Promise<void>;
 }
 
 /**
- * Replaces the chat prompt bar when the open thread is archived.
- * Alert + Unarchive; parent flips isReadOnly off after a successful restore.
+ * Replaces the chat prompt bar when the open thread cannot be written in:
+ * archived, or shared with the viewer to read only. Alert + Unarchive; parent flips isReadOnly off after a successful restore.
  */
 export function AgentArchivedComposerBar({
   layoutMode = 'surface-fixed',
@@ -35,7 +36,7 @@ export function AgentArchivedComposerBar({
   const [error, setError] = useState<string | null>(null);
 
   const handleUnarchive = useCallback(async () => {
-    if (isUnarchiving) {
+    if (isUnarchiving || !onUnarchive) {
       return;
     }
     setIsUnarchiving(true);
@@ -68,20 +69,22 @@ export function AgentArchivedComposerBar({
       >
         <Alert variant="warning">
           <AlertDescription>{message}</AlertDescription>
-          <AlertActions>
-            <Button
-              ariaLabel="Unarchive thread"
-              icon={<ArchiveRestore className="size-4" />}
-              isDisabled={isUnarchiving}
-              isLoading={isUnarchiving}
-              label="Unarchive"
-              onClick={() => {
-                void handleUnarchive();
-              }}
-              size={ButtonSize.SM}
-              variant={ButtonVariant.DEFAULT}
-            />
-          </AlertActions>
+          {onUnarchive ? (
+            <AlertActions>
+              <Button
+                ariaLabel="Unarchive thread"
+                icon={<ArchiveRestore className="size-4" />}
+                isDisabled={isUnarchiving}
+                isLoading={isUnarchiving}
+                label="Unarchive"
+                onClick={() => {
+                  void handleUnarchive();
+                }}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.DEFAULT}
+              />
+            </AlertActions>
+          ) : null}
         </Alert>
         <AgentThreadUpdateNotice
           failure={isMissingThread ? 'missing-thread' : null}
