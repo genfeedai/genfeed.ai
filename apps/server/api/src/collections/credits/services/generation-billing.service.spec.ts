@@ -737,6 +737,19 @@ describe('GenerationBillingService', () => {
       expect(queue.queueDeduction).not.toHaveBeenCalled();
       expect(credits.reserveCredits).not.toHaveBeenCalled();
     });
+    it("files completed usage under the output's own brand", async () => {
+      credits.findReservationForWorkload.mockResolvedValue(null);
+      prisma.ingredient.findFirst.mockResolvedValue({
+        brandId: 'brand_media',
+        id: 'ing_1',
+        status: IngredientStatus.GENERATED,
+        generationBilling: receipt,
+      });
+      await service.settleOutput('ing_1', 'org_1');
+      expect(queue.queueByokUsage.mock.calls[0][0]).toMatchObject({
+        brandId: 'brand_media',
+      });
+    });
     it('marks confirmed BYOK usage recorded without enqueueing again or changing wallet funding', async () => {
       credits.findReservationForWorkload.mockResolvedValue(null);
       prisma.ingredient.findFirst.mockResolvedValue({

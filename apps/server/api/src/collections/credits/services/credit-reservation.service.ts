@@ -7,6 +7,7 @@ import { assertGenerationFailureCapNotReached } from '@api/collections/credits/s
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
 import {
   admitStrategyBudgetReservation,
+  billedOutputBrandId,
   strategyBudgetMetadata,
 } from '@api/collections/credits/services/strategy-budget-attribution.context';
 import {
@@ -230,6 +231,15 @@ export class CreditReservationService {
           throw new UnsettleableReservationException(pool.status);
         }
 
+        const output =
+          workloadType === MEDIA_GENERATION_WORKLOAD_TYPE
+            ? await tx.ingredient.findFirst({
+                select: { brandId: true },
+                where: scopedWhere(pool.organizationId, {
+                  id: input.workloadId,
+                }),
+              })
+            : null;
         const created = await tx.creditReservation.create({
           data: {
             ...(await validatedWorkflowAccountingAttribution(
@@ -239,7 +249,7 @@ export class CreditReservationService {
             actorUserId: pool.actorUserId,
             amount,
             billingAccountId: pool.billingAccountId,
-            brandId: pool.brandId,
+            brandId: billedOutputBrandId(pool, output?.brandId),
             description: pool.description,
             expiresAt: input.expiresAt,
             idempotencyKey,

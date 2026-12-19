@@ -67,6 +67,20 @@ export async function admitStrategyBudgetReservation(
   await context.admission(tx, input);
 }
 
+/**
+ * The brand an output's charge belongs to: the output's own, not the brand the
+ * member had selected when the hold was placed. A strategy hold stays with the
+ * brand whose budget admitted it.
+ */
+export function billedOutputBrandId(
+  hold: Readonly<{ brandId: string | null; metadata: unknown }>,
+  outputBrandId: string | null | undefined,
+): string | null {
+  return readArtifactRecord(hold.metadata).strategyBudgetAttribution
+    ? hold.brandId
+    : (outputBrandId ?? hold.brandId);
+}
+
 /** Reserved metadata is stripped from input. Only an exact server-read hold or the current server context can replace it. */
 export function strategyBudgetMetadata(
   organizationId: string,
