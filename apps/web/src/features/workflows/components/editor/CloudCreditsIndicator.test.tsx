@@ -93,6 +93,22 @@ describe('CloudCreditsIndicator', () => {
     expect(await screen.findByText('30 credits')).toBeInTheDocument();
   });
 
+  it('cancels a price still loading when the workflow changes', async () => {
+    let request: { signal?: AbortSignal } | undefined;
+    mocks.service.getCreditsEstimate.mockImplementation(
+      (_workflowId: string, options?: { signal?: AbortSignal }) => {
+        request = options;
+        return new Promise(() => {});
+      },
+    );
+    renderBadge();
+    await waitFor(() => expect(request?.signal?.aborted).toBe(false));
+
+    act(() => useWorkflowStore.setState({ isDirty: true }));
+
+    expect(request?.signal?.aborted).toBe(true);
+  });
+
   it('drops a price still loading from before the save', async () => {
     let resolveOldPrice = (_value: ReturnType<typeof price>) => {};
     mocks.service.getCreditsEstimate.mockReturnValueOnce(
