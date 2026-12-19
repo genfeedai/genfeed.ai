@@ -2386,6 +2386,13 @@ export async function mockScheduledConversations(
   });
 }
 
+/** What every mocked workflow run costs, as the run question states it. */
+export const MOCK_WORKFLOW_CREDITS_ESTIMATE = {
+  availableCredits: 1000,
+  hasInsufficientCredits: false,
+  totalCredits: 12,
+};
+
 /**
  * Mock for workflow CRUD operations
  */
@@ -2560,6 +2567,19 @@ export async function mockWorkflowCrud(
     }
     await route.continue();
   });
+
+  // Registered last so the estimate never gets a workflow document back.
+  await routeApiPattern(
+    page,
+    '/workflows/*/credits-estimate**',
+    async (route) => {
+      await route.fulfill({
+        body: JSON.stringify({ data: MOCK_WORKFLOW_CREDITS_ESTIMATE }),
+        contentType: 'application/json',
+        status: 200,
+      });
+    },
+  );
 }
 
 export interface MockCatalogModel {

@@ -2,6 +2,7 @@ import { settle } from '@e2e/utils/interaction-helpers';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import {
+  MOCK_WORKFLOW_CREDITS_ESTIMATE,
   mockActiveSubscription,
   mockBrandsData,
   mockNodeTypes,
@@ -16,7 +17,9 @@ import {
   testWorkflows,
   testWorkflowTemplates,
 } from '../../fixtures/test-data.fixture';
+import { WorkflowPage } from '../../pages/workflow.page';
 import { brandPath } from '../../utils/app-chrome';
+import { waitRealTime } from '../../utils/real-time';
 import { expectNoErrorOverlay, tryClick } from '../../utils/route-assertions';
 
 /**
@@ -564,45 +567,35 @@ test.describe('Workflows builder & canvas interactions', () => {
     await expectNoErrorOverlay(authenticatedPage);
   });
 
-  test('triggering Run posts to the workflow-executions endpoint', async ({
+  test('confirming Run posts to the workflow-executions endpoint', async ({
     authenticatedPage,
   }) => {
-    const workflow = testWorkflows[0];
+    const workflowPage = new WorkflowPage(authenticatedPage);
+    let startCount = 0;
 
-    await authenticatedPage.goto(
-      brandPath(`/automation/workflows/${workflow.id}`),
-      {
-        waitUntil: 'domcontentloaded',
-      },
+    authenticatedPage.on('request', (request) => {
+      if (
+        request.method() === 'POST' &&
+        new URL(request.url()).pathname.endsWith('/workflow-executions')
+      ) {
+        startCount += 1;
+      }
+    });
+
+    await workflowPage.gotoEditorById(testWorkflows[0].id);
+    await workflowPage.clickRun();
+
+    await expect(workflowPage.runQuestion).toContainText(
+      `${MOCK_WORKFLOW_CREDITS_ESTIMATE.totalCredits} credits`,
     );
+    await waitRealTime(300);
+    expect(startCount).toBe(0);
 
-    await authenticatedPage
-      .locator('.react-flow')
-      .first()
-      .waitFor({ state: 'visible', timeout: 20_000 })
-      .catch(() => {});
+    await workflowPage.confirmRun();
 
-    const executionRequest = authenticatedPage
-      .waitForRequest(
-        (request) =>
-          request.method() === 'POST' &&
-          request.url().includes('/workflow-executions'),
-        { timeout: 10_000 },
-      )
-      .catch(() => null);
-
-    await authenticatedPage
-      .getByRole('button', { name: 'Run' })
-      .first()
-      .click()
-      .catch(() => {});
-
-    const request = await executionRequest;
-    if (request) {
-      expect(request.url()).toContain('/workflow-executions');
-    }
-
-    await expect(authenticatedPage.locator('body')).toBeVisible();
+    await expect.poll(() => startCount).toBeGreaterThan(0);
+    await waitRealTime(300);
+    expect(startCount).toBe(1);
     await expectNoErrorOverlay(authenticatedPage);
   });
 
