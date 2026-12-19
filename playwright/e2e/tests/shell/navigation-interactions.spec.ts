@@ -251,7 +251,7 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    // The collapse control lives in the rail mark.
+    // The collapse control leads the top bar.
     await tryClick(authenticatedPage, 'button[aria-label="Collapse sidebar"]');
     await settle(authenticatedPage);
     await tryClick(authenticatedPage, 'button[aria-label="Expand sidebar"]');
@@ -266,7 +266,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('app rail lists daily apps with Agent first and navigates', async ({
+  test('sidebar leads with the assistant and its pages navigate', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
@@ -274,33 +274,22 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    // Mandatory: the rail is the only app navigation. Never soft-skip it.
-    const rail = authenticatedPage
-      .getByTestId('desktop-app-rail')
-      .getByRole('navigation', { name: 'Apps' });
-    await expect(rail, 'app rail should be visible').toBeVisible({
+    // Mandatory: the sidebar is the only app navigation. Never soft-skip it.
+    const sidebar = authenticatedPage.getByTestId('app-sidebar');
+    await expect(sidebar, 'app sidebar should be visible').toBeVisible({
       timeout: 10_000,
     });
+    await expect(sidebar.getByTestId('app-sidebar-assistant')).toBeVisible();
 
-    // Agent is the home app, so it leads the rail; Workspace follows it and
-    // stays the current page on /workspace.
-    const firstLink = rail.getByRole('link').first();
-    await expect(firstLink).toHaveAttribute('aria-label', /^Agent/);
-    await expect(
-      rail.getByRole('link', { name: /^Workspace/ }),
-    ).toHaveAttribute('aria-current', 'page');
-
-    await rail.getByRole('link', { name: /^Library/ }).click();
+    const library = sidebar.getByTestId('app-sidebar-page-library');
+    await library.click();
     await authenticatedPage.waitForURL(/\/library\//, { timeout: 30_000 });
-    await expect(rail.getByRole('link', { name: /^Library/ })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(library).toHaveAttribute('aria-current', 'page');
 
     await assertHealthy(authenticatedPage);
   });
 
-  test('app rail opens with the core apps in order and pins Settings at the bottom', async ({
+  test('sidebar opens with the default pages in order and pins Settings at the bottom', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
@@ -308,34 +297,28 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    const desktopRail = authenticatedPage.getByTestId('desktop-app-rail');
-    const rail = desktopRail.getByRole('navigation', { name: 'Apps' });
-    await expect(rail).toBeVisible({ timeout: 10_000 });
+    const sidebar = authenticatedPage.getByTestId('app-sidebar');
+    const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');
 
-    // The app items are icon-only links named by aria-label. Admin, Connectors,
-    // Settings and Help share the nav but are not apps.
+    // Workspace is not a default page: it shows only while it is open.
     await expect
       .poll(() =>
-        rail
-          .locator(
-            '[data-testid^="app-rail-item-"]:not([data-testid="app-rail-item-admin"])',
-          )
-          .evaluateAll((links) =>
-            links.map((link) => link.getAttribute('aria-label') ?? ''),
-          ),
+        pages.evaluateAll((links) =>
+          links.map((link) => link.getAttribute('data-testid')),
+        ),
       )
       .toEqual([
-        'Agent',
-        expect.stringMatching(/^Workspace/),
-        'Trends',
-        'Library',
-        'Publishing',
-        'Analytics',
-        'Messages',
+        'app-sidebar-new-thread',
+        'app-sidebar-page-library',
+        'app-sidebar-page-publishing',
+        'app-sidebar-page-analytics',
+        'app-sidebar-page-workspace',
       ]);
-    await expect(rail.getByRole('link', { name: 'Discovery' })).toHaveCount(0);
+    await expect(
+      sidebar.getByTestId('app-sidebar-page-workspace'),
+    ).toHaveAttribute('aria-current', 'page');
 
-    const settings = desktopRail
+    const settings = sidebar
       .getByTestId('app-rail-account')
       .getByRole('button', { name: 'Settings' });
     await expect(settings).toBeVisible();
@@ -344,7 +327,7 @@ test.describe('Shell — navigation interactions', () => {
       timeout: 30_000,
     });
     await expect(authenticatedPage.getByTestId('settings-modal')).toBeVisible();
-    await expect(desktopRail.getByTestId('app-rail-settings')).toHaveAttribute(
+    await expect(sidebar.getByTestId('app-rail-settings')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -352,7 +335,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('app rail moves the apps that do not fit a short window into More and keeps Settings visible', async ({
+  test('More keeps and hides a page, and a short window keeps Settings visible', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ height: 440, width: 1280 });
@@ -361,59 +344,56 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    const desktopRail = authenticatedPage.getByTestId('desktop-app-rail');
-    const rail = desktopRail.getByRole('navigation', { name: 'Apps' });
-    await expect(rail).toBeVisible({ timeout: 10_000 });
-
-    // The rail has no scrollbar to hide: what does not fit waits in More.
-    const more = rail.getByTestId('app-rail-more');
-    await expect(more).toBeVisible();
-    const appLinks = rail.locator(
-      '[data-testid^="app-rail-item-"]:not([data-testid="app-rail-item-admin"])',
-    );
-    await expect.poll(() => appLinks.count()).toBeLessThan(7);
-    await expect.poll(() => appLinks.count()).toBeGreaterThan(0);
+    const sidebar = authenticatedPage.getByTestId('app-sidebar');
+    const messages = sidebar.getByTestId('app-sidebar-page-messages');
+    const menu = authenticatedPage.getByTestId('app-sidebar-more-menu');
     await expect(
-      desktopRail
+      sidebar
         .getByTestId('app-rail-account')
         .getByRole('button', { name: 'Settings' }),
-    ).toBeVisible();
+    ).toBeInViewport();
+    await expect(messages).toHaveCount(0);
 
-    await more.click();
+    await sidebar.getByTestId('app-sidebar-more').click();
     await expect(
-      authenticatedPage.getByTestId('app-rail-more-item-messages'),
+      menu.getByTestId('app-sidebar-more-item-messages'),
     ).toBeVisible();
+    await menu.getByRole('button', { name: /^Keep Messages/ }).click();
+    await expect(messages).toHaveCount(1);
+    await menu.getByRole('button', { name: /^Hide Messages/ }).click();
+    await expect(messages).toHaveCount(0);
+
+    await authenticatedPage.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
 
     await assertHealthy(authenticatedPage);
   });
 
-  test('app rail keeps one active highlight that follows the clicked app', async ({
+  test('sidebar pages keep one active highlight that follows the clicked page', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
+    await authenticatedPage.goto(`${BRAND_BASE}/library/assets`, {
       waitUntil: 'domcontentloaded',
     });
     await settle(authenticatedPage);
 
-    const rail = authenticatedPage
-      .getByTestId('desktop-app-rail')
-      .getByRole('navigation', { name: 'Apps' });
-    const highlight = rail.locator('[data-sidebar-active-highlight]');
+    const pages = authenticatedPage.getByTestId('app-sidebar-pages');
+    const highlight = pages.locator('[data-sidebar-active-highlight]');
     await expect(highlight).toHaveCount(1);
     await expect(
-      rail
-        .getByRole('link', { name: /^Workspace/ })
+      pages
+        .getByTestId('app-sidebar-page-library')
         .locator('[data-sidebar-active-highlight]'),
     ).toHaveCount(1);
 
-    await startTrackingHighlight(authenticatedPage, 'desktop-app-rail');
-    await rail.getByRole('link', { name: /^Library/ }).click();
-    await authenticatedPage.waitForURL(/\/library\//, { timeout: 30_000 });
+    await startTrackingHighlight(authenticatedPage, 'app-sidebar-pages');
+    await pages.getByTestId('app-sidebar-page-analytics').click();
+    await authenticatedPage.waitForURL(/\/analytics/, { timeout: 30_000 });
 
     await expect(highlight).toHaveCount(1);
     await expect(
-      rail
-        .getByRole('link', { name: /^Library/ })
+      pages
+        .getByTestId('app-sidebar-page-analytics')
         .locator('[data-sidebar-active-highlight]'),
     ).toHaveCount(1);
     await waitRealTime(400);
@@ -422,46 +402,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('app rail previews an inactive app on hover and never the active one', async ({
-    authenticatedPage,
-  }) => {
-    await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
-      waitUntil: 'domcontentloaded',
-    });
-    await settle(authenticatedPage);
-
-    const rail = authenticatedPage
-      .getByTestId('desktop-app-rail')
-      .getByRole('navigation', { name: 'Apps' });
-    const preview = authenticatedPage.getByTestId('app-rail-preview');
-    await expect(rail).toBeVisible({ timeout: 10_000 });
-
-    // The active app (Workspace) has no preview.
-    await rail.getByRole('link', { name: /^Workspace/ }).hover();
-    await waitRealTime(500);
-    await expect(preview).toHaveCount(0);
-
-    // An inactive app opens its preview, and its header links to the app.
-    await rail.getByRole('link', { name: 'Library' }).hover();
-    await expect(preview).toBeVisible();
-    const open = authenticatedPage.getByTestId('app-rail-preview-open-library');
-    await expect(open).toHaveAttribute('href', /\/library\//);
-
-    // Moving to another icon swaps the preview in place.
-    await rail.getByRole('link', { name: 'Publishing' }).hover();
-    await expect(
-      authenticatedPage.getByTestId('app-rail-preview-open-publishing'),
-    ).toBeVisible();
-    await expect(preview).toHaveCount(1);
-
-    // Escape closes it.
-    await authenticatedPage.keyboard.press('Escape');
-    await expect(preview).toHaveCount(0);
-
-    await assertHealthy(authenticatedPage);
-  });
-
-  test('mobile drawer exposes the app rail below the topbar', async ({
+  test('mobile drawer exposes the app sidebar below the topbar', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ height: 812, width: 375 });
@@ -474,14 +415,22 @@ test.describe('Shell — navigation interactions', () => {
       .getByRole('button', { name: 'Open navigation menu' })
       .click();
 
-    const mobileRail = authenticatedPage.getByTestId('mobile-app-rail');
-    const agent = mobileRail.getByRole('link', { name: /^Agent/ });
-    await expect(agent).toBeVisible();
+    const drawer = authenticatedPage.getByRole('dialog', {
+      name: 'Navigation',
+    });
+    const assistant = drawer.getByTestId('app-sidebar-assistant');
+    await expect(assistant).toBeVisible();
+
+    // The drawer keeps its own width and leaves the close button's band clear.
+    const drawerBox = await drawer.boundingBox();
+    const sidebarBox = await drawer.getByTestId('app-sidebar').boundingBox();
+    expect(drawerBox?.width).toBeGreaterThanOrEqual(280);
+    expect(sidebarBox?.y).toBeGreaterThanOrEqual(48);
 
     // A real click (no force): fails if the fixed topbar still covers it.
-    await agent.click();
+    await assistant.click();
     await authenticatedPage.waitForURL(/\/agent/, { timeout: 30_000 });
-    await expect(mobileRail).toBeHidden();
+    await expect(drawer).toBeHidden();
 
     await assertHealthy(authenticatedPage);
   });
@@ -517,7 +466,7 @@ test.describe('Shell — navigation interactions', () => {
         .toBe(true);
     }
 
-    // Focus can rest on a rail link whose tooltip opened on focus. Escape
+    // Focus can rest on a control whose tooltip opened on focus. Escape
     // dismisses the topmost layer first, so the tooltip may take one press and
     // the drawer the next. Press until the drawer is gone.
     await expect(async () => {
@@ -611,7 +560,9 @@ test.describe('Shell — navigation interactions', () => {
       if (width < 768) {
         await row.getByRole('button', { name: 'Open navigation menu' }).click();
         await expect(
-          authenticatedPage.getByTestId('mobile-app-rail'),
+          authenticatedPage
+            .getByRole('dialog', { name: 'Navigation' })
+            .getByTestId('app-sidebar'),
         ).toBeVisible();
       } else {
         await expect(organization).toHaveCSS('text-transform', 'capitalize');

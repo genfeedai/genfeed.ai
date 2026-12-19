@@ -76,12 +76,14 @@ export default function AgentThreadsPanel({
   getThreadHref,
   hasMoreResolved = false,
   isAssistantOpen = false,
+  hasLoadFailed = false,
   isLoading = false,
   isLoadingMoreResolved = false,
   onLoadMoreResolved,
   onNewThread,
   onOpenThread,
   onReopenThread,
+  onRetryLoad,
   onResolveThread,
   openThreadId = null,
   pendingThreadIds,
@@ -492,23 +494,41 @@ export default function AgentThreadsPanel({
       </div>
 
       <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pb-2 pt-1">
-        <ul className="pb-1">
-          <ThreadListRow
-            data-testid="agent-threads-panel-assistant"
-            href={assistantHref}
-            isCurrent={isAssistantOpen}
-            leading={
-              <Avatar
-                fallback={<Sparkles aria-hidden="true" className="size-4" />}
-                shape="square"
-                size="md"
-              />
-            }
-            subtitle={translate('assistantHint')}
-            title={translate('assistant')}
-          />
-        </ul>
-        {isLoading && visibleCount === 0 ? (
+        {assistantHref ? (
+          <ul className="pb-1">
+            <ThreadListRow
+              data-testid="agent-threads-panel-assistant"
+              href={assistantHref}
+              isCurrent={isAssistantOpen}
+              leading={
+                <Avatar
+                  fallback={<Sparkles aria-hidden="true" className="size-4" />}
+                  shape="square"
+                  size="md"
+                />
+              }
+              subtitle={translate('assistantHint')}
+              title={translate('assistant')}
+            />
+          </ul>
+        ) : null}
+        {hasLoadFailed ? (
+          <div className="flex items-center gap-2 px-2" role="alert">
+            <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+              {translate('loadFailed')}
+            </p>
+            <Button
+              onClick={onRetryLoad}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+            >
+              {translate('retryLoad')}
+            </Button>
+          </div>
+        ) : null}
+        {hasLoadFailed && visibleCount === 0 ? null : isLoading &&
+          visibleCount === 0 ? (
           <p className="px-2 text-sm text-muted-foreground" role="status">
             {translate('loading')}
           </p>
@@ -548,9 +568,11 @@ export default function AgentThreadsPanel({
                   currentRow={openThread ? renderRow(openThread) : undefined}
                   data-testid={`agent-threads-panel-group-${key}`}
                   hasMore={canLoadMore}
-                  isDefaultCollapsed={!isSearching}
+                  isDefaultCollapsed={!isSearching && !openThread}
                   itemCount={groups[key].length}
-                  key={sectionKey(key)}
+                  // Remounts when the open thread enters or leaves the group,
+                  // so opening a thread unfolds it and the user can still fold.
+                  key={`${sectionKey(key)}:${openThread ? 'open' : 'rest'}`}
                   selection={
                     isSelecting
                       ? groupSelection(foldTitles[key], groups[key])

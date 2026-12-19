@@ -81,8 +81,9 @@ test.describe('Shell — generation ready toast', () => {
       response.url().includes('/activities'),
     );
     await assertRouteRenders(page, brandPath(APP_ROUTES.WORKSPACE.OVERVIEW));
-    const libraryDot = page.getByTestId('app-rail-badge-library');
-    await expect(libraryDot).toHaveCount(0);
+    // A finished generation adds its news to the Library row's name.
+    const library = page.getByTestId('app-sidebar-page-library');
+    await expect(library).toHaveAccessibleName('Library');
 
     // The running generation is the baseline; its finish is the news.
     await firstRead;
@@ -93,10 +94,10 @@ test.describe('Shell — generation ready toast', () => {
     await expect(toast).toContainText('Image ready');
     await expect(toast).toContainText('Started over MCP');
     await expect(toast.getByRole('button', { name: 'Open' })).toBeVisible();
-    await expect(libraryDot).toHaveCount(1);
+    await expect(library).toHaveAccessibleName(/^Library, .+/);
 
     await toast.getByRole('button', { name: 'Open' }).click();
     await expect(page).toHaveURL(/\/library\/assets/);
-    await expect(libraryDot).toHaveCount(0);
+    await expect(library).toHaveAccessibleName('Library');
   });
 });

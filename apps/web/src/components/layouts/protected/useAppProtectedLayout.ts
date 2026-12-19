@@ -167,8 +167,9 @@ export function useAppProtectedLayout(
                       ? 'agent'
                       : 'workspace';
 
-  const shouldInitAgentApiService =
-    isConversationRoute || isUniversalWorkspaceShell;
+  // The sidebar lists the threads on every route but Admin, which is isolated
+  // from the agent.
+  const shouldInitAgentApiService = !isAdminRoute;
 
   const { push, refresh } = useRouter();
   const openTaskComposer = useOpenTaskComposer();

@@ -70,6 +70,7 @@ export default function MessagesFilterMenu({
 
   return (
     <FilterMenu
+      isAttached
       facets={[
         {
           defaultValue: DEFAULT_MESSAGES_VIEW,

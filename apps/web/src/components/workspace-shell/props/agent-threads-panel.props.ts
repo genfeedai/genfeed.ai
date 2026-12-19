@@ -42,8 +42,11 @@ export interface AgentThreadMember {
 
 export interface AgentThreadsPanelProps {
   apiService: AgentThreadsPanelApi;
-  /** The assistant's own page; its row is pinned above the threads. */
-  assistantHref: string;
+  /**
+   * The assistant's own page; its row is pinned above the threads. Leave out
+   * where the assistant has a row of its own.
+   */
+  assistantHref?: string;
   /** The assistant is the conversation on screen. */
   isAssistantOpen?: boolean;
   /**
@@ -57,6 +60,9 @@ export interface AgentThreadsPanelProps {
    */
   getThreadHref: (threadId: string) => string;
   isLoading?: boolean;
+  /** The threads could not be read. Needs `onRetryLoad`. */
+  hasLoadFailed?: boolean;
+  onRetryLoad?: () => void;
   /** The thread on screen; its row is marked as the current one. */
   openThreadId?: string | null;
   onOpenThread?: (threadId: string) => void;

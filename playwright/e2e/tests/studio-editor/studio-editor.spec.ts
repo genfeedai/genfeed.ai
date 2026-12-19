@@ -5,12 +5,11 @@ import type { Page, Route } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { StudioPage } from '../../pages/studio.page';
 import {
   expectEmptyProjectLayout,
   expectOpenProjectLayout,
 } from '../../utils/agent-output-layout';
-import { brandPath } from '../../utils/app-chrome';
+import { brandPath, orgPath } from '../../utils/app-chrome';
 import {
   assertRouteRenders,
   expectNoErrorOverlay,
@@ -358,18 +357,19 @@ test.describe('Studio Editor', () => {
   });
 
   test.describe('Studio Editor Navigation', () => {
-    test('should reach All apps from the rail More menu', async ({
+    test('should reach Apps from the Modules settings', async ({
       authenticatedPage,
     }) => {
-      await mockEditorProjects(authenticatedPage);
-      const studioPage = new StudioPage(authenticatedPage);
+      await assertRouteRenders(
+        authenticatedPage,
+        orgPath(APP_ROUTES.SETTINGS.MODULES),
+      );
 
-      await assertRouteRenders(authenticatedPage, studioPage.url);
-
-      // Studio tools are separate apps (#5502): the rail's More menu heads
-      // with All apps (formerly the Store), where members install and pin them.
-      await authenticatedPage.getByTestId('app-rail-more').click();
-      await authenticatedPage.getByTestId('app-rail-more-apps').click();
+      // Studio tools are separate apps (#5502): members install and pin them
+      // on the Apps page.
+      await authenticatedPage
+        .getByRole('link', { name: 'Manage apps' })
+        .click();
 
       await expect(authenticatedPage).toHaveURL(/\/apps(?:[/?#]|$)/);
       await expectNoErrorOverlay(authenticatedPage);

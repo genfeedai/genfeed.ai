@@ -54,14 +54,14 @@ test('rail navigation paints without waiting for a server render', async ({
         page.getByRole('heading', { name: 'All assets', exact: true }),
       ).toBeVisible();
 
-      const target = page.getByTestId('app-rail-item-analytics');
+      const target = page.getByTestId('app-sidebar-page-analytics');
       await expect(target).toBeVisible();
       const href = await target.getAttribute('href');
       expect(href).not.toContain('%%drp:');
 
       await expect
         .poll(() => isPrefetched(href ?? ''), {
-          message: 'rail destination is prefetched on viewport entry',
+          message: 'sidebar destination is prefetched on viewport entry',
           timeout: PREFETCH_TIMEOUT_MS,
         })
         .toBe(true);
@@ -71,7 +71,7 @@ test('rail navigation paints without waiting for a server render', async ({
       await target.click();
       await page.waitForURL((url) => url.pathname === href);
       await expect(page.locator('main').first()).toBeVisible();
-      await expect(page.getByTestId('app-rail')).toBeVisible();
+      await expect(page.getByTestId('app-sidebar')).toBeVisible();
       return readClickToCommitMs(page);
     },
     testInfo,
@@ -79,20 +79,19 @@ test('rail navigation paints without waiting for a server render', async ({
   expect(placeholderRequests).toEqual([]);
 });
 
-// Every daily app, clicked from a page outside the rail (brand settings, where
-// no rail item is active). The destination's own page must be in the route
+// Every daily app, clicked from a page outside the sidebar (brand settings,
+// where no item is active). The destination's own page must be in the route
 // shell: a page that reads request data at its top level prerenders as an
 // empty hole, and the click waits for the server render with the progress bar
 // running even though the route was prefetched (Library did, while its page
 // read the query string).
-for (const appId of [
-  'workspace',
-  'agent',
-  'library',
-  'publishing',
-  'analytics',
+for (const testId of [
+  'app-sidebar-assistant',
+  'app-sidebar-page-library',
+  'app-sidebar-page-publishing',
+  'app-sidebar-page-analytics',
 ] as const) {
-  test(`the ${appId} rail app paints from brand settings without waiting for a server render`, async ({
+  test(`${testId} paints from brand settings without waiting for a server render`, async ({
     authenticatedPage: page,
   }, testInfo) => {
     const isPrefetched = trackPrefetches(page);
@@ -112,12 +111,15 @@ for (const appId of [
           ),
         );
 
-        const target = page.getByTestId(`app-rail-item-${appId}`);
+        // The id is on the link itself, or on the row around it (assistant).
+        const target = page
+          .getByTestId(testId)
+          .locator('xpath=descendant-or-self::a');
         await expect(target).toBeVisible();
         const href = await target.getAttribute('href');
         await expect
           .poll(() => isPrefetched(href ?? ''), {
-            message: 'rail destination is prefetched before the click',
+            message: 'sidebar destination is prefetched before the click',
             timeout: PREFETCH_TIMEOUT_MS,
           })
           .toBe(true);
@@ -133,9 +135,9 @@ for (const appId of [
   });
 }
 
-// Destinations behind the rail's More menu have no link on screen to prefetch
-// them, so the shell keeps every rail destination prefetched itself. Opening
-// the menu and clicking straight away must paint like a rail click.
+// Destinations behind the sidebar's More menu have no link on screen to prefetch
+// them, so the shell keeps every destination prefetched itself. Opening
+// the menu and clicking straight away must paint like a sidebar click.
 test('a More menu destination paints without waiting for a server render', async ({
   authenticatedPage: page,
 }, testInfo) => {
@@ -168,8 +170,8 @@ test('a More menu destination paints without waiting for a server render', async
         .toBe(true);
       await delayServerRenders(page);
 
-      await page.getByTestId('app-rail-more').click();
-      const target = page.getByTestId('app-rail-more-item-storyboard');
+      await page.getByTestId('app-sidebar-more').click();
+      const target = page.getByTestId('app-sidebar-more-item-storyboard');
       await expect(target).toHaveAttribute('href', href);
       await recordNavigationTiming(page);
 
@@ -202,7 +204,7 @@ test('an open shell popover closes on route change and stays closed on return', 
   const menu = page.getByRole('listbox');
   await expect(menu.first()).toBeVisible();
 
-  const analytics = page.getByTestId('app-rail-item-analytics');
+  const analytics = page.getByTestId('app-sidebar-page-analytics');
   const href = await analytics.getAttribute('href');
   await analytics.click();
   await page.waitForURL((url) => url.pathname === href);
@@ -244,7 +246,7 @@ test('a slow navigation shows progress until the destination commits', async ({
     page.getByRole('heading', { name: 'All assets', exact: true }),
   ).toBeVisible();
 
-  const target = page.getByTestId('app-rail-item-analytics');
+  const target = page.getByTestId('app-sidebar-page-analytics');
   const href = await target.getAttribute('href');
   await target.click();
 
@@ -413,7 +415,7 @@ test('a sidebar click right after the shell appears paints without waiting for a
   });
 });
 
-// The shell's own destinations (rail, sidebar and the topbar's Apps link) are
+// The shell's own destinations (app sidebar, module menus and the topbar's Apps link) are
 // what people click first, so their prefetches go out before any link in the
 // page content.
 test('the first prefetches after the shell paints are for the shell, not the page content', async ({
@@ -425,9 +427,9 @@ test('the first prefetches after the shell paints are for the shell, not the pag
     createBrandAppRoute('test-org', 'brand-1', APP_ROUTES.LIBRARY.ASSETS),
   );
   await expect(page.getByTestId('sidebar-shell').first()).toBeVisible();
-  await expect(page.getByTestId('app-rail')).toBeVisible();
+  await expect(page.getByTestId('app-sidebar')).toBeVisible();
   const windowMs = FIRST_SECOND_MS + PREFETCH_QUIET_MS;
-  // Count from the first prefetch, in the browser's own time. The rail then
+  // Count from the first prefetch, in the browser's own time. The sidebar then
   // asks again for every destination it can open (1.5s after it mounts, among
   // them items that are not on screen), which is not the first second. Wait
   // until the whole window has finished so every request started in it has
@@ -458,10 +460,10 @@ test('the first prefetches after the shell paints are for the shell, not the pag
       .evaluateAll((links) =>
         links.map((link) => (link.getAttribute('href') ?? '').split('?')[0]),
       );
-  await page.getByTestId('app-rail-more').click();
+  await page.getByTestId('app-sidebar-more').click();
   const shellPaths = new Set([
-    ...(await hrefsWithin('[data-testid="app-rail"] a[href]')),
-    ...(await hrefsWithin('[data-testid^="app-rail-more-item"][href]')),
+    ...(await hrefsWithin('[data-testid="app-sidebar"] a[href]')),
+    ...(await hrefsWithin('[data-testid^="app-sidebar-more-item"][href]')),
     ...(await hrefsWithin('[data-testid="sidebar-shell"] a[href]')),
   ]);
 

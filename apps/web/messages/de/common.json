@@ -943,6 +943,7 @@
     },
     "organizationModules": {
       "adminOnly": "Nur Inhaber und Admins können Moduleinstellungen ändern.",
+      "manageApps": "Apps verwalten",
       "paidPlan": "Bezahlter Tarif",
       "subscriptionRequired": "Erfordert ein Monatsabo. Bleibt aus der Leiste, bis Sie abonnieren.",
       "subscriptionAction": "Abonnieren",
@@ -1128,6 +1129,18 @@
     "write": "Schreiben",
     "subscribers": "Abonnenten",
     "forYou": "Für dich"
+  },
+  "appSidebar": {
+    "navigation": "Hauptnavigation",
+    "newThread": "Neuer Thread",
+    "calendar": "Kalender",
+    "more": "Mehr",
+    "keep": "Behalten",
+    "hide": "Ausblenden",
+    "keepPage": "{page} in der Seitenleiste behalten",
+    "hidePage": "{page} aus der Seitenleiste ausblenden",
+    "backToThreads": "Zurück zu den Threads",
+    "needYou": "{count, plural, one {# Thread braucht dich} other {# Threads brauchen dich}}"
   },
   "appRail": {
     "apps": "Apps",
@@ -2279,6 +2292,7 @@
       "teammate": "Teammitglied",
       "title": "An ein Teammitglied übergeben"
     },
+    "loadFailed": "Deine Threads konnten nicht geladen werden.",
     "loadMoreResolved": "Weitere erledigte laden",
     "loading": "Threads werden geladen",
     "noMatches": "Keine passenden Threads.",
@@ -2286,6 +2300,7 @@
     "reopen": "Wieder öffnen",
     "resolve": "Erledigen",
     "resolved": "Erledigt",
+    "retryLoad": "Erneut versuchen",
     "search": "Threads durchsuchen",
     "selection": {
       "bulkFailed": "{count, plural, one {# Thread konnte nicht aktualisiert werden und bleibt ausgewählt.} other {# Threads konnten nicht aktualisiert werden und bleiben ausgewählt.}}",
@@ -3325,6 +3340,7 @@
       "needsReview": "Prüfung nötig",
       "needsReviewCompact": "Prüfung nötig",
       "readOnly": "Nur Lesen",
+      "viewOnlyAccess": "Sie können Nachrichten nur ansehen und daher nicht antworten.",
       "review": "Prüfen",
       "openExternal": "Öffnen",
       "readSynced": "Lesestatus synchronisiert",
@@ -3371,7 +3387,7 @@
       },
       "previousPage": "Vorherige Seite der Unterhaltungen",
       "searchAria": "Social-Unterhaltungen durchsuchen",
-      "searchPlaceholder": "Nachrichten durchsuchen",
+      "searchPlaceholder": "Suchen",
       "status": "Status",
       "surfaces": {
         "all": "Alle",

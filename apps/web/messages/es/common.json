@@ -943,6 +943,7 @@
     },
     "organizationModules": {
       "adminOnly": "Solo los propietarios y administradores pueden cambiar los ajustes de los módulos.",
+      "manageApps": "Gestionar aplicaciones",
       "paidPlan": "Plan de pago",
       "subscriptionRequired": "Requiere una suscripción mensual. Queda fuera de la barra hasta que te suscribas.",
       "subscriptionAction": "Suscribirse",
@@ -1128,6 +1129,18 @@
     "write": "Escribir",
     "subscribers": "Suscriptores",
     "forYou": "Para ti"
+  },
+  "appSidebar": {
+    "navigation": "Navegación principal",
+    "newThread": "Nuevo hilo",
+    "calendar": "Calendario",
+    "more": "Más",
+    "keep": "Mantener",
+    "hide": "Ocultar",
+    "keepPage": "Mantener {page} en la barra lateral",
+    "hidePage": "Ocultar {page} de la barra lateral",
+    "backToThreads": "Volver a los hilos",
+    "needYou": "{count, plural, one {# hilo te necesita} other {# hilos te necesitan}}"
   },
   "appRail": {
     "apps": "Aplicaciones",
@@ -2279,6 +2292,7 @@
       "teammate": "Compañero",
       "title": "Traspasar a un compañero"
     },
+    "loadFailed": "No se pudieron cargar tus hilos.",
     "loadMoreResolved": "Cargar más resueltos",
     "loading": "Cargando hilos",
     "noMatches": "Ningún hilo coincide.",
@@ -2286,6 +2300,7 @@
     "reopen": "Reabrir",
     "resolve": "Resolver",
     "resolved": "Resuelto",
+    "retryLoad": "Reintentar",
     "search": "Buscar hilos",
     "selection": {
       "bulkFailed": "{count, plural, one {# hilo no se pudo actualizar y sigue seleccionado.} other {# hilos no se pudieron actualizar y siguen seleccionados.}}",
@@ -3325,6 +3340,7 @@
       "needsReview": "Requiere revisión",
       "needsReviewCompact": "Requiere revisión",
       "readOnly": "Solo lectura",
+      "viewOnlyAccess": "Solo puedes consultar los mensajes, así que no puedes responder.",
       "review": "Revisar",
       "openExternal": "Abrir",
       "readSynced": "Lectura sincronizada",
@@ -3371,7 +3387,7 @@
       },
       "previousPage": "Página anterior de conversaciones",
       "searchAria": "Buscar conversaciones sociales",
-      "searchPlaceholder": "Buscar mensajes",
+      "searchPlaceholder": "Buscar",
       "status": "Estado",
       "surfaces": {
         "all": "Todos",

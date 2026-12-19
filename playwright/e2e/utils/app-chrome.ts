@@ -77,8 +77,8 @@ function isPhoneViewport(page: Page): boolean {
 }
 
 /**
- * Where the account menu lives. Wide viewports render the app rail in the
- * shell; phone widths hide it and show the same rail inside the mobile
+ * Where the account menu lives. Wide viewports render the app sidebar in the
+ * shell; phone widths hide it and show the same sidebar inside the mobile
  * navigation drawer, which the topbar toggle opens. The drawer must be
  * visible before its account menu is used.
  */
@@ -88,9 +88,11 @@ async function openAccountSurface(page: Page): Promise<Locator> {
   }
 
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
-  const drawerRail = page.getByTestId('mobile-app-rail');
-  await expect(drawerRail).toBeVisible();
-  return drawerRail.getByTestId('app-rail-account');
+  const drawerSidebar = page
+    .getByRole('dialog', { name: 'Navigation' })
+    .getByTestId('app-sidebar');
+  await expect(drawerSidebar).toBeVisible();
+  return drawerSidebar.getByTestId('app-rail-account');
 }
 
 /**
@@ -108,7 +110,7 @@ export async function openAccountCredits(page: Page): Promise<Locator> {
 /**
  * Asserts the account menu shows no credit wallet block, then closes it. The
  * menu is always opened first (via the mobile drawer on phone widths), so a
- * missing rail, drawer or account button fails instead of passing vacuously.
+ * missing sidebar, drawer or account button fails instead of passing vacuously.
  */
 export async function expectNoAccountCredits(page: Page): Promise<void> {
   const credits = await openAccountCredits(page);
@@ -121,6 +123,8 @@ export async function expectNoAccountCredits(page: Page): Promise<void> {
       .getByRole('dialog', { name: 'Navigation' })
       .getByRole('button', { name: 'Close' })
       .click();
-    await expect(page.getByTestId('mobile-app-rail')).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Navigation' })).toHaveCount(
+      0,
+    );
   }
 }

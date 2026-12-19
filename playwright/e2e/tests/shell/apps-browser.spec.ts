@@ -22,7 +22,10 @@ test('organization Apps browser keeps scope, search and previews usable on deskt
   // The page header holds only the search: no filters, tabs or view toggle.
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect(page.getByRole('combobox')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Filters/ })).toHaveCount(0);
+  // (The thread list in the sidebar keeps a Filters menu of its own.)
+  await expect(
+    page.getByRole('main').getByRole('button', { name: /^Filters/ }),
+  ).toHaveCount(0);
   await expect(viewMenuTrigger(page)).toHaveCount(0);
   await expect(page.getByPlaceholder('Search apps')).toBeVisible();
   await expect(page.getByTestId('organization-switcher-trigger')).toBeVisible();

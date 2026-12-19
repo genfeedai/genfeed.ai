@@ -134,6 +134,16 @@ vi.mock('@/components/shell/rail-preferences.provider', () => ({
   ),
 }));
 
+vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
+  AgentThreadDirectoryProvider: ({ children }: { children: ReactNode }) => (
+    <>{children}</>
+  ),
+}));
+
+vi.mock('@/components/shell/app-sidebar/AppProtectedSidebar', () => ({
+  default: ({ moduleMenu }: { moduleMenu?: ReactNode }) => <>{moduleMenu}</>,
+}));
+
 vi.mock('@/components/guards/onboarding/OnboardingGuard', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
@@ -185,9 +195,6 @@ vi.mock(
 vi.mock('./GlobalTaskComposer', () => ({ default: () => null }));
 vi.mock('./impersonation-banner', () => ({ default: () => null }));
 vi.mock('@/components/banners/production-data/ProductionDataBanner', () => ({
-  default: () => null,
-}));
-vi.mock('@/components/shell/AppProtectedRail', () => ({
   default: () => null,
 }));
 vi.mock('@/components/shell/AppProtectedTopbar', () => ({

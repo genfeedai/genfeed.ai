@@ -126,6 +126,22 @@ describe('useOutputContextOpen', () => {
     expect(view.result.current[0]).toBe(true);
   });
 
+  it('is closed on the way back to a conversation that was left open', () => {
+    const view = renderContextOpen();
+    view.rerender({ selection: record('automatic') });
+    act(() => view.result.current[1](true));
+    expect(view.result.current[0]).toBe(true);
+
+    view.rerender({
+      pathname: '/agent/thread-2',
+      selection: record('automatic'),
+    });
+    expect(view.result.current[0]).toBe(false);
+
+    view.rerender({ selection: record('automatic') });
+    expect(view.result.current[0]).toBe(false);
+  });
+
   it('closes when the selection goes away', () => {
     const view = renderContextOpen();
     view.rerender({ selection: record('user') });

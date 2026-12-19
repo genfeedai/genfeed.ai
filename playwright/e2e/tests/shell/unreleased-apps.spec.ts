@@ -65,24 +65,26 @@ test.describe('Unreleased Storyboard', () => {
     await mockLibraryData(page);
   });
 
-  test('hides Storyboard from the rail and the Apps page, and keeps Agent and Playground', async ({
+  test('hides Storyboard from the sidebar and the Apps page, and keeps Agent and Playground', async ({
     authenticatedPage: page,
   }) => {
     await useCloudOrganization(page, []);
     await page.goto(orgPath('/apps'), { waitUntil: 'domcontentloaded' });
 
-    await expect(page.getByTestId('app-rail-item-workspace')).toBeVisible();
-    await expect(page.getByTestId('app-rail-item-agent')).toBeVisible();
-    await expect(page.getByTestId('app-rail-item-storyboard')).toHaveCount(0);
-    await expect(
-      page.getByRole('button', { name: 'Select Storyboard', exact: true }),
-    ).toHaveCount(0);
-    await page.getByTestId('app-rail-more').click();
-    await expect(page.getByTestId('app-rail-more-item-storyboard')).toHaveCount(
+    await expect(page.getByTestId('app-sidebar-assistant')).toBeVisible();
+    await expect(page.getByTestId('app-sidebar-page-library')).toBeVisible();
+    await expect(page.getByTestId('app-sidebar-page-storyboard')).toHaveCount(
       0,
     );
     await expect(
-      page.getByTestId('app-rail-more-item-playground'),
+      page.getByRole('button', { name: 'Select Storyboard', exact: true }),
+    ).toHaveCount(0);
+    await page.getByTestId('app-sidebar-more').click();
+    await expect(
+      page.getByTestId('app-sidebar-more-item-storyboard'),
+    ).toHaveCount(0);
+    await expect(
+      page.getByTestId('app-sidebar-more-item-playground'),
     ).toBeVisible();
   });
 
@@ -133,11 +135,11 @@ test.describe('Unreleased Storyboard', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    await page.getByTestId('app-rail-more').click();
+    await page.getByTestId('app-sidebar-more').click();
     await expect(
-      page.getByTestId('app-rail-more-item-storyboard'),
+      page.getByTestId('app-sidebar-more-item-storyboard'),
     ).toHaveAttribute('href', brandPath('/storyboard'));
-    const playground = page.getByTestId('app-rail-more-item-playground');
+    const playground = page.getByTestId('app-sidebar-more-item-playground');
     await expect(playground).toBeVisible();
     await expect(playground).toHaveAttribute('href', brandPath('/playground'));
     await playground.click();

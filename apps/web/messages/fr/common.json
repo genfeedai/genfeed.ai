@@ -943,6 +943,7 @@
     },
     "organizationModules": {
       "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier les paramètres des modules.",
+      "manageApps": "Gérer les applications",
       "paidPlan": "Forfait payant",
       "subscriptionRequired": "Nécessite un abonnement mensuel. Reste hors de la barre tant que vous ne vous abonnez pas.",
       "subscriptionAction": "S'abonner",
@@ -1128,6 +1129,18 @@
     "write": "Écrire",
     "subscribers": "Abonnés",
     "forYou": "Pour vous"
+  },
+  "appSidebar": {
+    "navigation": "Navigation principale",
+    "newThread": "Nouveau fil",
+    "calendar": "Calendrier",
+    "more": "Plus",
+    "keep": "Garder",
+    "hide": "Masquer",
+    "keepPage": "Garder {page} dans la barre latérale",
+    "hidePage": "Masquer {page} de la barre latérale",
+    "backToThreads": "Retour aux fils",
+    "needYou": "{count, plural, one {# fil a besoin de vous} other {# fils ont besoin de vous}}"
   },
   "appRail": {
     "apps": "Applications",
@@ -2279,6 +2292,7 @@
       "teammate": "Coéquipier",
       "title": "Transférer à un coéquipier"
     },
+    "loadFailed": "Impossible de charger vos fils.",
     "loadMoreResolved": "Charger plus de fils résolus",
     "loading": "Chargement des fils",
     "noMatches": "Aucun fil ne correspond.",
@@ -2286,6 +2300,7 @@
     "reopen": "Rouvrir",
     "resolve": "Résoudre",
     "resolved": "Résolu",
+    "retryLoad": "Réessayer",
     "search": "Rechercher des fils",
     "selection": {
       "bulkFailed": "{count, plural, one {# fil n'a pas pu être mis à jour et reste sélectionné.} other {# fils n'ont pas pu être mis à jour et restent sélectionnés.}}",
@@ -3325,6 +3340,7 @@
       "needsReview": "À examiner",
       "needsReviewCompact": "À examiner",
       "readOnly": "Lecture seule",
+      "viewOnlyAccess": "Vous avez un accès en consultation aux messages : vous ne pouvez pas répondre.",
       "review": "Examiner",
       "openExternal": "Ouvrir",
       "readSynced": "Lecture synchronisée",
@@ -3371,7 +3387,7 @@
       },
       "previousPage": "Page précédente des conversations",
       "searchAria": "Rechercher dans les conversations sociales",
-      "searchPlaceholder": "Rechercher des messages",
+      "searchPlaceholder": "Rechercher",
       "status": "Statut",
       "surfaces": {
         "all": "Tous",

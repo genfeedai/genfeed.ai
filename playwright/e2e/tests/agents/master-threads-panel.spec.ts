@@ -3,7 +3,6 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 import { chooseFilterOption } from '../../utils/filter-menu';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
-import { chooseView } from '../../utils/view-menu';
 
 const ORG = '/test-org/~';
 const MASTER_ID = 'master-thread-e2e';
@@ -465,16 +464,14 @@ async function mockMasterAndThreads(
   return mock;
 }
 
-/** The thread list on the left of the agent page. */
+/** The thread list in the app sidebar. */
 function threadList(page: Page): Locator {
-  return page
-    .getByTestId('agent-thread-list-pane')
-    .getByTestId('agent-threads-panel');
+  return page.getByTestId('app-sidebar').getByTestId('agent-threads-panel');
 }
 
 /** The open conversation: the assistant, or the picked thread. */
 function conversationPane(page: Page): Locator {
-  return page.getByTestId('agent-thread-list-conversation-pane');
+  return page.getByTestId('agent-output-agent-pane');
 }
 
 test.describe('Agent assistant and thread list', () => {
@@ -493,7 +490,7 @@ test.describe('Agent assistant and thread list', () => {
 
     // The list is on the left with no panel to open; the conversation takes
     // the larger share.
-    const list = page.getByTestId('agent-thread-list-pane');
+    const list = page.getByTestId('app-sidebar');
     const conversation = conversationPane(page);
     const panel = threadList(page);
     await expect(panel).toBeVisible();
@@ -507,12 +504,11 @@ test.describe('Agent assistant and thread list', () => {
 
     // The start screen is for a new workspace only: threads already exist here.
     await expect(page.getByTestId('agent-start-screen')).toHaveCount(0);
-    // One list: no nav column beside the agent.
-    await expect(page.getByTestId('desktop-sidebar-content')).toHaveCount(0);
-    await expect(page.getByTestId('agent-thread-list-content')).toHaveCount(0);
+    // One list, and one column that holds it.
+    await expect(page.getByTestId('agent-threads-panel')).toHaveCount(1);
 
-    // The assistant is pinned above the groups and never listed as a thread.
-    const assistant = panel.getByTestId('agent-threads-panel-assistant');
+    // The assistant is pinned above the threads and never listed as one.
+    const assistant = list.getByTestId('app-sidebar-assistant');
     const workingGroup = panel.getByTestId('agent-threads-panel-group-working');
     await expect(assistant).toBeVisible();
     await expect(
@@ -634,28 +630,30 @@ test.describe('Agent assistant and thread list', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('on a small screen shows the list or the conversation, one at a time', async ({
+  test('on a phone opens the thread list in the menu and closes it on the picked thread', async ({
     authenticatedPage: page,
   }) => {
-    await page.setViewportSize({ height: 800, width: 1024 });
+    await page.setViewportSize({ height: 844, width: 390 });
     await mockMasterAndThreads(page);
     await page.goto(`${ORG}/agent`);
     await assertNoErrorBoundaryFallback(page);
 
-    const list = page.getByTestId('agent-thread-list-pane');
+    const menu = page.getByRole('dialog', { name: 'Navigation' });
     const conversation = conversationPane(page);
     await expect(conversation).toBeVisible();
-    await expect(list).toBeHidden();
+    await expect(menu).toHaveCount(0);
 
-    await chooseView(page, 'Threads');
-    await expect(list).toBeVisible();
-    await expect(conversation).toBeHidden();
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    const row = menu.getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`);
+    await expect(row).toBeVisible();
 
     // Picking a thread shows its conversation.
-    await list.getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`).click();
+    await row.click();
     await expect(page).toHaveURL(new RegExp(`/agent/${REVIEW_ID}$`));
-    await expect(conversation).toBeVisible();
-    await expect(list).toBeHidden();
+    await expect(menu).toHaveCount(0);
+    await expect(conversation).toContainText(
+      'Five slides drafted, ready for your review.',
+    );
   });
 
   test('resolves a thread from the master conversation and reopens it from the panel', async ({
@@ -813,7 +811,7 @@ test.describe('Agent assistant and thread list', () => {
     await page.goto(`${ORG}/agent`);
     await assertNoErrorBoundaryFallback(page);
 
-    const list = page.getByTestId('agent-thread-list-pane');
+    const list = page.getByTestId('app-sidebar');
     const panel = threadList(page);
     const conversation = conversationPane(page);
     const sharedRow = panel.getByTestId(

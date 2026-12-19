@@ -18,7 +18,6 @@ import {
   resolveConversationComposerDestinationHref,
   useAgentChatStore,
 } from '@genfeedai/agent';
-import { useResetAgentOnOrganizationChange } from '@genfeedai/agent/hooks/use-reset-agent-on-organization-change';
 import { buildConversationComposerDraftScopeKey } from '@genfeedai/agent/stores/conversation-composer-draft.store';
 import { ButtonVariant } from '@genfeedai/contracts';
 import {
@@ -115,6 +114,7 @@ import { resolveWorkspaceSurfaceLaunch } from '@/lib/workspace-shell/workspace-s
 import AgentDock from './AgentDock';
 import AgentDockHistory from './AgentDockHistory';
 import AgentThreadsPanel from './AgentThreadsPanel';
+import { useAgentThreadDirectory } from './agent-thread-directory.provider';
 import { useAgentDockBridge } from './use-agent-dock-bridge';
 import { useAgentDockThreads } from './use-agent-dock-threads';
 import { useAgentFullPage } from './use-agent-full-page';
@@ -197,7 +197,6 @@ function UniversalWorkspaceShellContent({
   const searchParamsString = searchParams.toString();
   const { back, push, replace } = useRouter();
   const { brandId, brands, organizationId, selectedBrand } = useBrand();
-  useResetAgentOnOrganizationChange(organizationId);
   const { activeHref, brandSlug, href, orgHref, orgSlug } = useOrgUrl();
   const activeThreadId = useAgentChatStore((state) => state.activeThreadId);
   const activeSurfaceAdapter = useActiveAnalyticsWorkspaceSurfaceAdapter();
@@ -672,6 +671,7 @@ function UniversalWorkspaceShellContent({
     !normalizedPathname.endsWith('/new')
       ? `workflow:${rawPathname}`
       : null;
+  const { isLoading: isThreadListLoading } = useAgentThreadDirectory();
   const dockThreads = useAgentDockThreads(
     agentApiService,
     isConversationHost,
@@ -1208,7 +1208,7 @@ function UniversalWorkspaceShellContent({
         >
           <AgentDockHistory
             activeThreadId={dockThreads.activeThreadId}
-            isThreadListLoading={dockThreads.isThreadListLoading}
+            isThreadListLoading={isThreadListLoading}
             onSelectThread={handleSelectThread}
             threads={dockThreads.threads}
           />
@@ -1246,7 +1246,7 @@ function UniversalWorkspaceShellContent({
           apiService={agentApiService}
           assistantHref={orgHref(APP_ROUTES.AGENT.ROOT)}
           getThreadHref={getThreadHref}
-          isLoading={dockThreads.isThreadListLoading}
+          isLoading={isThreadListLoading}
           onNewThread={dockThreads.startThread}
           threads={threads}
         />
@@ -1256,7 +1256,7 @@ function UniversalWorkspaceShellContent({
     activeThread?.title,
     agentApiService,
     contextSidebar,
-    dockThreads.isThreadListLoading,
+    isThreadListLoading,
     dockThreads.startThread,
     getThreadHref,
     openFullConversation,

@@ -240,6 +240,21 @@ export default function OrganizationModulesCard() {
         </Text>
       ) : null}
 
+      {/* Members install and pin their own apps on the Apps page. */}
+      {!isAllOrganizations ? (
+        <Button
+          asChild
+          className="self-start"
+          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
+          withWrapper={false}
+        >
+          <Link href={orgHref(APP_ROUTES.APPS.ROOT)}>
+            {translate('manageApps')}
+          </Link>
+        </Button>
+      ) : null}
+
       {isLoading ? (
         <Text as="p" color="muted" role="status" size="xs">
           {translate('loading')}

@@ -32,12 +32,13 @@ import { CommandPaletteInitializer } from '@/components/command-palette/command-
 import { PageCommandsBridge } from '@/components/command-palette/page-commands-bridge/PageCommandsBridge';
 import OnboardingGuard from '@/components/guards/onboarding/OnboardingGuard';
 import AppLayout from '@/components/layouts/app/AppLayout';
-import AppProtectedRail from '@/components/shell/AppProtectedRail';
 import AppProtectedTopbar from '@/components/shell/AppProtectedTopbar';
+import AppProtectedSidebar from '@/components/shell/app-sidebar/AppProtectedSidebar';
 import { InstalledAppsProvider } from '@/components/shell/installed-apps.provider';
 import { RailPreferencesProvider } from '@/components/shell/rail-preferences.provider';
 import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/WorkspaceFrameSkeleton';
 import WorkspacePagePending from '@/components/shell/workspace-frame-skeleton/WorkspacePagePending';
+import { AgentThreadDirectoryProvider } from '@/components/workspace-shell/agent-thread-directory.provider';
 import {
   WorkspaceNavPanelProvider,
   WorkspaceNavPanelTarget,
@@ -267,22 +268,21 @@ function AppLayoutWithDynamicMenu({
   const activeNavPanel = libraryNavPanel ?? messagesNavPanel;
 
   const isAppsRoute = isProtectedAppsRoute(sidebarPathname ?? '');
-  const menuComponent = useMemo(() => {
-    // Editor/workflow canvas routes suppress the Automation/module sidebar so
-    // the surface can own the left rail (nodes palette, graph chrome) instead
-    // of stacking module menu items under a second logo topbar.
+  // The open page's own menu. The sidebar shows it in place of the threads.
+  const moduleMenu = useMemo(() => {
+    // Editor and workflow canvas routes bring their own tools, so they add no
+    // module menu to the sidebar.
     if (isEditorCanvasRoute) {
       return undefined;
     }
 
     // Apps and a Studio app with a single page have nothing to navigate
-    // between, so they use the full width instead of a one-item menu.
+    // between, so the threads stay instead of a one-item menu.
     if (isAppsRoute || (isStudioRoute && studioMenuItems.length <= 1)) {
       return undefined;
     }
 
-    // The agent is chat on the left and its Threads/Context panel on the
-    // right; a nav column beside it would be a third pane.
+    // The agent's own menu is the thread list.
     if (isConversationRoute) {
       return undefined;
     }
@@ -347,17 +347,19 @@ function AppLayoutWithDynamicMenu({
     automationMenuItems,
   ]);
 
-  // The rail is the only app navigation, so every route with shell chrome
-  // keeps it — including canvas routes that suppress the module sidebar.
-  const railComponent = useMemo(
+  // The sidebar is the only app navigation, so every route keeps it. AppLayout
+  // reads the folded width from the element: closed, the column is gone.
+  const menuComponent = useMemo(
     () => (
-      <AppProtectedRail
+      <AppProtectedSidebar
         brandSlug={brandSlug}
-        isAdminChrome={isAdminRoute}
+        collapsedSidebarWidth={0}
+        isAdminRoute={isAdminRoute}
+        moduleMenu={moduleMenu}
         orgSlug={orgSlug}
       />
     ),
-    [brandSlug, isAdminRoute, orgSlug],
+    [brandSlug, isAdminRoute, moduleMenu, orgSlug],
   );
   const topbarComponent = isAdminRoute
     ? AdminAppProtectedTopbar
@@ -491,7 +493,7 @@ function AppLayoutWithDynamicMenu({
           brandSlug={brandSlug}
           currentApp={currentApp}
           menuComponent={menuComponent}
-          railComponent={railComponent}
+          hasShellChrome
           topbarComponent={topbarComponent}
           menuItems={navigationMenuItems}
           orgSlug={orgSlug}
@@ -540,7 +542,9 @@ function AppLayoutWithDynamicMenu({
         });
       }}
     >
-      {mainLayout}
+      <AgentThreadDirectoryProvider agentApiService={agentApiService}>
+        {mainLayout}
+      </AgentThreadDirectoryProvider>
     </ErrorBoundary>
   );
 

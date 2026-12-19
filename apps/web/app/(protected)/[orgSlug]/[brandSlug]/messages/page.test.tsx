@@ -620,6 +620,16 @@ describe('SocialMessagesPage', () => {
         await screen.findByRole('button', { name: 'Mark all read' }),
       ).toBeDisabled();
       expect(mocks.markRead).not.toHaveBeenCalled();
+      // One badge and one reason, not the same words in every corner.
+      expect(screen.getAllByText('Read only')).toHaveLength(1);
+      expect(
+        screen.getAllByText(/You have view-only access to messages/),
+      ).toEqual([
+        within(screen.getByTestId('messages-read-only-notice')).getByText(
+          /so you can't reply/,
+        ),
+      ]);
+      expect(screen.queryByTestId('messages-module-notice')).toBeNull();
     },
   );
 
@@ -1834,9 +1844,9 @@ describe('SocialMessagesPage', () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getAllByText('Read only').length).toBeGreaterThan(0);
-    expect(
-      screen.getByText('TikTok conversations are read-only in Genfeed'),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId('messages-read-only-notice').textContent).toBe(
+      'TikTok conversations are read-only in Genfeed',
+    );
     expect(
       screen.queryByPlaceholderText('Write a reply or DM'),
     ).not.toBeInTheDocument();

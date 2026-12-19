@@ -41,6 +41,22 @@ describe('MenuItem', () => {
     expect(screen.getByText('40')).toBeInTheDocument();
   });
 
+  it('says the count and what it counts', () => {
+    render(
+      <MenuItem
+        badgeCount={4}
+        badgeLabel="4 unread messages"
+        href="/messages"
+        label="Messages"
+        variant="icon"
+      />,
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'Messages, 4 unread messages' }),
+    ).toBeInTheDocument();
+  });
+
   it('shows the active fill as a highlight with the hover fill token, not a row class', () => {
     render(
       <>
