@@ -247,19 +247,7 @@ export class FalService {
   ): Promise<VideoProviderRequestState> {
     const result = await this.readQueuedMedia(externalId, apiKeyOverride);
     if (result.state !== 'completed') return result;
-    const { asset: output } = result;
-    const quantities = z
-      .object({
-        width: z.number().int().positive(),
-        height: z.number().int().positive(),
-        duration: z.number().positive(),
-      })
-      .safeParse(output);
-    return {
-      state: 'completed',
-      videoUrl: output.url,
-      ...(quantities.success ? { quantities: quantities.data } : {}),
-    };
+    return { state: 'completed', videoUrl: result.asset.url };
   }
 
   async readQueuedMedia(

@@ -1,9 +1,12 @@
 import type { ScheduledPostWorkflowInput } from '@api/collections/posts/services/scheduled-post-workflow-definition';
 import type { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
+import type { PostLifecycleService } from '@api/index';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import type { LoggerService } from '@libs/logger/logger.service';
 import { traced } from '@libs/tracing/traced';
+import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { BadRequestException } from '@nestjs/common';
 
 const PUBLISHABLE_EXECUTION_STATES = new Set<string>([
@@ -20,17 +23,26 @@ type ScheduledPublishPost = {
   userId?: string | null;
 };
 
-export type ScheduledPublishApprovalContext = {
+type ScheduledPublishApprovalContext = {
   actorUserId?: string | null;
   post: ScheduledPublishPost;
-  scheduledPostWorkflowQueue?: Pick<
-    ScheduledPostWorkflowQueueService,
-    'enqueue'
-  >;
   provenanceSurface?: string;
   publishApprovalsService?: Pick<
     PublishApprovalsService,
     'createForCurrentPost'
+  >;
+};
+
+type ScheduledPublishBatchContext = Omit<
+  ScheduledPublishApprovalContext,
+  'post'
+> & {
+  logger: Pick<LoggerService, 'error'>;
+  postLifecycleService: Pick<PostLifecycleService, 'transition'>;
+  posts: readonly ScheduledPublishPost[];
+  scheduledPostWorkflowQueue?: Pick<
+    ScheduledPostWorkflowQueueService,
+    'enqueue'
   >;
 };
 
@@ -54,24 +66,74 @@ export function isScheduledPublishDueNow(
 }
 
 /**
- * Every SCHEDULED / PUBLISHING write must mint a version-bound approval.
- * Due-now posts are enqueued immediately; future slots wait for the sweep.
+ * Every SCHEDULED / PUBLISHING write must mint a version-bound approval. This
+ * approves posts whose schedule is already committed, so a refused post is
+ * paused with the reason: left SCHEDULED without an approval it would look
+ * planned and never publish. The other posts keep their approval, and the
+ * first refusal is rethrown. Due-now posts are enqueued immediately; future
+ * slots wait for the sweep.
  */
-export async function bindScheduledPublishApproval(
-  context: ScheduledPublishApprovalContext,
-): Promise<void> {
-  const request = await prepareScheduledPublishApproval(context);
-  if (request) await context.scheduledPostWorkflowQueue?.enqueue(request);
-}
+export const bindScheduledPublishApprovals = traced(
+  'bindScheduledPublishApprovals',
+  async (context: ScheduledPublishBatchContext): Promise<void> => {
+    const { posts, scheduledPostWorkflowQueue, ...approval } = context;
+    const settled = await Promise.allSettled(
+      posts.map((post) =>
+        prepareScheduledPublishApproval({ ...approval, post }),
+      ),
+    );
+    const refusals: unknown[] = [];
+    for (const [index, result] of settled.entries()) {
+      if (result.status === 'fulfilled') continue;
+      refusals.push(result.reason);
+      await pauseRefusedPost(context, posts[index], result.reason);
+    }
+    for (const result of settled) {
+      if (result.status === 'fulfilled' && result.value)
+        await scheduledPostWorkflowQueue?.enqueue(result.value);
+    }
+    if (refusals.length > 0) throw refusals[0];
+  },
+);
+
+/** A failed pause is logged: the refusal is the error the caller must see. */
+const pauseRefusedPost = traced(
+  'pauseRefusedPost',
+  async (
+    context: ScheduledPublishBatchContext,
+    post: ScheduledPublishPost,
+    refusal: unknown,
+  ): Promise<void> => {
+    const reason = `Scheduling was refused: ${getErrorMessage(refusal)}`;
+    try {
+      await context.postLifecycleService.transition({
+        actorId: context.actorUserId,
+        error: {
+          code: 'schedule_approval_refused',
+          isRetryable: false,
+          message: reason,
+        },
+        guard: { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
+        nextState: TargetExecutionState.PAUSED,
+        organizationId: post.organizationId,
+        postId: post.id,
+        reason,
+      });
+    } catch (error: unknown) {
+      context.logger.error('Failed to pause a post refused at scheduling', {
+        error: getErrorMessage(error),
+        organizationId: post.organizationId,
+        postId: post.id,
+      });
+    }
+  },
+);
 
 /** Persist approval alongside the schedule. Dispatch only after commit. */
 export const prepareScheduledPublishApproval = traced(
   'prepareScheduledPublishApproval',
   async (
-    context: Omit<
-      ScheduledPublishApprovalContext,
-      'scheduledPostWorkflowQueue'
-    >,
+    context: ScheduledPublishApprovalContext,
     transaction?: Prisma.TransactionClient,
   ): Promise<ScheduledPostWorkflowInput | undefined> => {
     const { post } = context;

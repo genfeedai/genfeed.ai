@@ -17,6 +17,7 @@ export const channelTargetAttributes = createEntityAttributes([
   'validationState',
   'validationIssues',
   'readiness',
+  'isConvertingVideo',
   'executionState',
   'isInboxDelivery',
   'source',

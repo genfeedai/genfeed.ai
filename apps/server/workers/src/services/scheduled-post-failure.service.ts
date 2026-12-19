@@ -2,6 +2,7 @@ import { PostEntity } from '@api/collections/posts/entities/post.entity';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
+import { createPublishFailedActivity } from '@api/services/activity-recording/publish-failed-activity.util';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { isManualPostErrorCode } from '@genfeedai/contracts/api-types/contracts/x-quote-post.contract';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -16,7 +17,6 @@ import {
 } from '@workers/crons/posts/manual-post-activity.util';
 import {
   createChannelTargetError,
-  createPublishFailedActivity,
   createPublishUnverifiedActivity,
   isOwnerActionablePublishCode,
   readPublishCauseCategory,

@@ -1,5 +1,4 @@
 import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
-import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@api/services/channel-video/channel-video.constants';
 import {
   MediaAssessmentService,
   toPolicyMediaAssessment,
@@ -15,6 +14,7 @@ import {
 import { DEFAULT_MODERATION_THRESHOLDS } from '@genfeedai/contracts/api-types/contracts';
 import { evaluateAgentPublishPolicy } from '@genfeedai/contracts/api-types/contracts/agent-publish-policy.contract';
 import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constants';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@genfeedai/contracts/constants/channel-video.constant';
 import type { IPlatformFeatureSettings } from '@genfeedai/contracts/interfaces';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';

@@ -1,7 +1,9 @@
+import type { FalGenerationCompletionInput } from '@api/collections/credits/services/generation-quote-group.service';
 import type { VideoGenerationContext } from '@api/collections/videos/services/video-generation.types';
 import { videoDispatchClaimsFixture } from '@api/collections/videos/services/video-generation-dispatch-claim.fixture';
 import { VideoGenerationAlreadyClaimedError } from '@api/collections/videos/services/video-generation-dispatch-claim.service';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
+import type { StoredMediaFinalizationObserver } from '@api/endpoints/webhooks/webhooks.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import {
@@ -19,6 +21,7 @@ import {
   toReplicateProviderError,
 } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { AgentFailureReason, IngredientCategory } from '@genfeedai/contracts';
+import type { IFileMetadata } from '@genfeedai/contracts/interfaces';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
@@ -874,69 +877,78 @@ describe('VideoGenerationExecutionService', () => {
     expect(generationBilling.releaseOutput).not.toHaveBeenCalled();
   });
 
-  it('persists the actual Fal receipt before artifact finalization rather than copying requested dimensions', async () => {
-    const state = createHarness();
-    const actual = { width: 1280, height: 720, duration: 3 };
-    state.providerDispatchService.dispatch.mockResolvedValue({
-      completion: 'remote-output',
-      externalId: 'https://provider.example/output.mp4',
-      provider: 'fal',
-      completionQuantities: actual,
-    });
-    const context = buildContext({
-      model: 'test/model',
-      createVideoDto: { duration: 5 } as never,
-    });
-    state.webhooksService.processMediaForIngredient.mockImplementation(
-      async () => {
-        expect(
-          state.generationBilling.recordProviderCompletion,
-        ).toHaveBeenCalledExactlyOnceWith({
-          ingredientId: 'ingredient-1',
-          organizationId: 'org-1',
-          externalId: 'https://provider.example/output.mp4',
-          provider: 'fal',
-          modelKey: 'test/model',
-          quantities: actual,
-        });
+  /** Stores the artifact as production does: measure, observe, then finalize. */
+  function storeArtifacts(
+    state: ReturnType<typeof createHarness>,
+    measured: Partial<IFileMetadata>,
+  ) {
+    const proofs: FalGenerationCompletionInput[] = [];
+    const finalized: string[] = [];
+    state.generationBilling.recordProviderCompletion.mockImplementation(
+      async (proof: FalGenerationCompletionInput) => {
+        // The hold settles on finalization, so later proof is worthless.
+        if (!finalized.includes(proof.ingredientId)) proofs.push(proof);
       },
     );
-    await state.service.execute(context);
-    expect(state.generationBilling.releaseOutput).not.toHaveBeenCalled();
-    expect(
-      state.generationBilling.recordProviderCompletion.mock
-        .invocationCallOrder[0],
-    ).toBeLessThan(
-      state.webhooksService.processMediaForIngredient.mock
-        .invocationCallOrder[0],
+    state.webhooksService.processMediaForIngredient.mockImplementation(
+      async (
+        ingredientId: string,
+        _category: IngredientCategory,
+        _url: string,
+        _externalId: string,
+        observer?: StoredMediaFinalizationObserver,
+      ) => {
+        await observer?.beforeFinalize(measured as IFileMetadata);
+        finalized.push(ingredientId);
+      },
     );
-  });
+    return { finalized, proofs };
+  }
 
-  it('does not substitute requested quantities when the actual Fal response lacks evidence', async () => {
+  it('proves a fal video from the stored file when fal returns only its URL', async () => {
     const state = createHarness();
+    const { finalized, proofs } = storeArtifacts(state, {
+      duration: 5.04,
+      height: 720,
+      width: 1280,
+    });
     state.providerDispatchService.dispatch.mockResolvedValue({
       completion: 'remote-output',
       externalId: 'https://provider.example/output.mp4',
       provider: 'fal',
     });
+
     await state.service.execute(
-      buildContext({ createVideoDto: { duration: 5 } as never }),
+      buildContext({
+        createVideoDto: { duration: 5 } as never,
+        model: 'test/model',
+      }),
     );
-    expect(
-      state.generationBilling.recordProviderCompletion,
-    ).not.toHaveBeenCalled();
-    expect(
-      state.webhooksService.processMediaForIngredient,
-    ).toHaveBeenCalledTimes(1);
+
+    expect(proofs).toEqual([
+      {
+        externalId: 'https://provider.example/output.mp4',
+        ingredientId: 'ingredient-1',
+        modelKey: 'test/model',
+        organizationId: 'org-1',
+        provider: 'fal',
+        quantities: { duration: 5.04, height: 720, width: 1280 },
+      },
+    ]);
+    expect(finalized).toEqual(['ingredient-1']);
   });
 
   it('keeps the accepted artifact available and its funding retained when receipt persistence fails', async () => {
     const state = createHarness();
+    const { finalized } = storeArtifacts(state, {
+      duration: 3,
+      height: 720,
+      width: 1280,
+    });
     state.providerDispatchService.dispatch.mockResolvedValue({
       completion: 'remote-output',
       externalId: 'https://provider.example/output.mp4',
       provider: 'fal',
-      completionQuantities: { width: 1280, height: 720, duration: 3 },
     });
     state.generationBilling.recordProviderCompletion.mockRejectedValue(
       new Error('ledger unavailable'),
@@ -944,12 +956,7 @@ describe('VideoGenerationExecutionService', () => {
     await state.service.execute(
       buildContext({ pendingIngredientIds: ['ingredient-1'] }),
     );
-    expect(
-      state.generationBilling.recordProviderCompletion,
-    ).toHaveBeenCalledTimes(1);
-    expect(
-      state.webhooksService.processMediaForIngredient,
-    ).toHaveBeenCalledTimes(1);
+    expect(finalized).toEqual(['ingredient-1']);
     expect(state.generationBilling.releaseOutput).not.toHaveBeenCalled();
     expect(
       state.failedGenerationService.handleFailedVideoGeneration,
@@ -958,6 +965,11 @@ describe('VideoGenerationExecutionService', () => {
 
   it('leaves non-Fal completion on its existing financial owner even with result dimensions', async () => {
     const state = createHarness();
+    const { finalized, proofs } = storeArtifacts(state, {
+      duration: 3,
+      height: 720,
+      width: 1280,
+    });
     state.providerDispatchService.dispatch.mockResolvedValue({
       completion: 'remote-output',
       externalId: 'https://provider.example/output.mp4',
@@ -965,9 +977,8 @@ describe('VideoGenerationExecutionService', () => {
       completionQuantities: { width: 1280, height: 720, duration: 3 },
     });
     await state.service.execute(buildContext());
-    expect(
-      state.generationBilling.recordProviderCompletion,
-    ).not.toHaveBeenCalled();
+    expect(proofs).toEqual([]);
+    expect(finalized).toEqual(['ingredient-1']);
   });
 
   it.each(['fal', 'higgsfield'])(
@@ -997,12 +1008,9 @@ describe('VideoGenerationExecutionService', () => {
         } as never,
       });
       await service.execute(context);
-      expect(webhooksService.processMediaForIngredient).toHaveBeenCalledWith(
-        'ingredient-1',
-        IngredientCategory.VIDEO,
-        url,
-        url,
-      );
+      expect(
+        webhooksService.processMediaForIngredient.mock.calls[0].slice(0, 4),
+      ).toEqual(['ingredient-1', IngredientCategory.VIDEO, url, url]);
       expect(
         generationBilling.bindOutput.mock.invocationCallOrder[0],
       ).toBeLessThan(

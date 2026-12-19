@@ -1,16 +1,23 @@
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import type { MetadataService } from '@api/collections/metadata/services/metadata.service';
-import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
+import type {
+  PostLifecycleService,
+  PostLifecycleTransitionResult,
+} from '@api/post-lifecycle/post-lifecycle.service';
+import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
 import { ChannelVideoCompletionService } from '@api/services/channel-video/channel-video-completion.service';
 import { evaluateMediaReadiness } from '@api/services/media-readiness/media-readiness.evaluator';
 import type { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
 import {
+  ActivityKey,
   CredentialPlatform,
   IngredientStatus,
   Status,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type { MediaProbe } from '@genfeedai/contracts/api-types/contracts';
+import type { Post } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -40,10 +47,31 @@ function makeHarness(
     status: IngredientStatus.PROCESSING,
     ...options.copy,
   };
-  const transition = vi.fn();
+  const transition = vi.fn(
+    async ({
+      postId,
+    }: {
+      postId: string;
+    }): Promise<PostLifecycleTransitionResult> => ({
+      kind: 'transitioned',
+      target: {
+        brandId: 'brand-1',
+        description: '<p>Race recap</p>',
+        id: postId,
+        organizationId: 'org-1',
+        platform: CredentialPlatform.INSTAGRAM,
+        userId: 'user-1',
+      } as Post,
+    }),
+  );
+  const activities: RecordActivityInput[] = [];
+  const record = vi.fn(async (activity: RecordActivityInput) => {
+    activities.push(activity);
+  });
   const patchMetadata = vi.fn();
   const findPosts = vi.fn().mockResolvedValue([{ id: 'post-1' }]);
   const service = new ChannelVideoCompletionService(
+    { record } as unknown as ActivityRecorderService,
     {
       patchAll: async (
         where: { generationError?: unknown; status?: unknown },
@@ -90,7 +118,15 @@ function makeHarness(
       organizationId: 'org-1',
       status,
     });
-  return { complete, copy, findPosts, patchMetadata, transition };
+  return {
+    activities,
+    complete,
+    copy,
+    findPosts,
+    patchMetadata,
+    record,
+    transition,
+  };
 }
 
 describe('ChannelVideoCompletionService', () => {
@@ -143,6 +179,50 @@ describe('ChannelVideoCompletionService', () => {
         postId: 'post-1',
       }),
     );
+  });
+
+  it('tells the owner once when a failed encode stops their post', async () => {
+    const { activities, complete, transition } = makeHarness();
+
+    await complete(Status.FAILED);
+
+    const reason =
+      'The video could not be converted for this channel. The video file could not be re-encoded.';
+    expect(activities).toEqual([
+      expect.objectContaining({
+        alert: {
+          payload: expect.objectContaining({
+            event: 'post_failed',
+            label: 'Race recap',
+            summary: `It was not published to instagram: ${reason}`,
+          }),
+        },
+        brandId: 'brand-1',
+        entityId: 'post-1',
+        key: ActivityKey.POST_FAILED,
+        organizationId: 'org-1',
+        userId: 'user-1',
+        value: reason,
+      }),
+    ]);
+
+    // Another worker settled the post first, so it already told the owner.
+    transition.mockResolvedValueOnce({ kind: 'stale' });
+    await complete(Status.FAILED);
+    expect(activities).toHaveLength(1);
+  });
+
+  it('still pauses the other posts when an alert cannot be recorded', async () => {
+    const { complete, findPosts, record, transition } = makeHarness();
+    findPosts.mockResolvedValue([{ id: 'post-1' }, { id: 'post-2' }]);
+    record.mockRejectedValueOnce(new Error('queue down'));
+
+    await expect(complete(Status.FAILED)).resolves.toBe(true);
+
+    expect(transition.mock.calls.map(([input]) => input.postId)).toEqual([
+      'post-1',
+      'post-2',
+    ]);
   });
 
   it('pauses every waiting post when there is more than one page', async () => {

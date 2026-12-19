@@ -5,7 +5,6 @@ import {
   brandRestrictionWhere,
 } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
-  CHANNEL_VIDEO_GENERATION_SOURCE,
   channelVideoActionId,
   readChannelVideoConversion,
   readChannelVideoPlatform,
@@ -39,6 +38,7 @@ import type {
   MediaReadinessDiagnostic,
 } from '@genfeedai/contracts/api-types/contracts';
 import { getPlatformMediaSpec } from '@genfeedai/contracts/constants';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@genfeedai/contracts/constants/channel-video.constant';
 import type { IChannelVideoTarget } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';

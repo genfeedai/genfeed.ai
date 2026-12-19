@@ -1376,6 +1376,7 @@ describe('PostsService batchSchedule', () => {
       organizationId: 'org-1',
       postId: 'post-created',
       provenance: { surface: 'posts-service' },
+      transaction: expect.anything(),
     });
     expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
   });
@@ -2058,9 +2059,6 @@ describe('post owner learning mutation protocol', () => {
 
 describe('PostsService child creation authority', () => {
   type Row = Record<string, unknown>;
-  type Binding = {
-    bindScheduledPublish: (post: unknown, userId?: string) => Promise<void>;
-  };
   function matches(row: Row, where: Row): boolean {
     return Object.entries(where).every(([key, value]) => {
       if (key === 'OR')
@@ -2272,8 +2270,7 @@ describe('PostsService child creation authority', () => {
         undefined,
         protectedService ? (approvalService as never) : undefined,
       );
-    const service = make(),
-      bind = vi.spyOn(service as unknown as Binding, 'bindScheduledPublish');
+    const service = make();
     const dto = {
       parentId: 'parent',
       organizationId: 'org',
@@ -2302,7 +2299,6 @@ describe('PostsService child creation authority', () => {
       cache,
       logger,
       approvalService,
-      bind,
     };
   }
   it('pauses a scheduled parent when adding a reply invalidates its approval', async () => {
@@ -2354,7 +2350,6 @@ describe('PostsService child creation authority', () => {
     );
     expect(value.accounts.map((row) => row.evidenceRevision)).toEqual([1, 0]);
     expect(value.order.slice(-3)).toEqual(['commit', 'cache', 'telemetry']);
-    expect(value.bind).toHaveBeenCalledTimes(1);
     expect(value.tx.post.create.mock.calls[0][0].data).toMatchObject({
       tags: { connect: [] },
       parentId: 'parent',
@@ -2386,7 +2381,6 @@ describe('PostsService child creation authority', () => {
     );
     expect(value.tx.post.create).not.toHaveBeenCalled();
     expect(value.cache.invalidateByTags).not.toHaveBeenCalled();
-    expect(value.bind).not.toHaveBeenCalled();
     expect(value.tx.contentLearningAccount.updateMany).not.toHaveBeenCalled();
     expect(value.order).not.toContain('telemetry');
   });
@@ -2464,7 +2458,6 @@ describe('PostsService child creation authority', () => {
         approvals: value.approvals,
       }).toEqual(before);
       expect(value.cache.invalidateByTags).not.toHaveBeenCalled();
-      expect(value.bind).not.toHaveBeenCalled();
       expect(value.logger.log).not.toHaveBeenCalled();
       expect(value.order).not.toContain('telemetry');
     },
@@ -2478,7 +2471,7 @@ describe('PostsService child creation authority', () => {
     expect(value.tx.contentLearningDependency.findMany).not.toHaveBeenCalled();
     expect(value.tx.contentLearningAccount.updateMany).not.toHaveBeenCalled();
   });
-  it('scheduled child validation, original timezone log and binder occur once after committed source invalidation', async () => {
+  it('scheduled child validation, and original timezone log occur once after committed source invalidation', async () => {
     const value = fixture();
     const created = await value.service.create(
       {
@@ -2490,7 +2483,6 @@ describe('PostsService child creation authority', () => {
       [],
     );
     expect(created.targetExecutionState).toBe(TargetExecutionState.SCHEDULED);
-    expect(value.bind).toHaveBeenCalledExactlyOnceWith(created, 'user');
     expect(value.logger.log).toHaveBeenCalledWith(
       `Converting scheduledDate from UTC to UTC: ${new Date('2026-10-03T10:00:00.000Z')} → 2026-10-03T10:00:00.000Z`,
     );
@@ -2540,6 +2532,5 @@ describe('PostsService child creation authority', () => {
       ),
     ).rejects.toBeInstanceOf(InvalidChannelTargetScheduleException);
     expect(value.transaction).not.toHaveBeenCalled();
-    expect(value.bind).not.toHaveBeenCalled();
   });
 });

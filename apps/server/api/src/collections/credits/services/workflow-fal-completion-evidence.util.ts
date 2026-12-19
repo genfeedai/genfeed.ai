@@ -1,4 +1,8 @@
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import {
+  findFalMeasurementConflict,
+  isWithinFundedFalDuration,
+} from '@api/helpers/utils/credits/fal-output-duration.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { ModelBillableCompletionInput } from '@genfeedai/contracts/interfaces';
 import type { WorkflowGenerationNodeAllocation } from '@genfeedai/contracts/interfaces/billing';
@@ -62,13 +66,8 @@ export async function readWorkflowFalCompletionEvidence(
       !SHA256_HEX_PATTERN.test(quantities.assetHash)
     )
       unresolved();
-    for (const key of ['width', 'height', 'duration'] as const) {
-      if (
-        providerQuantities[key] !== undefined &&
-        providerQuantities[key] !== quantities[key]
-      )
-        unresolved();
-    }
+    if (findFalMeasurementConflict(providerQuantities, quantities))
+      unresolved();
   }
   const artifact = await tx.ingredient.findFirst({
     select: {
@@ -116,7 +115,8 @@ export async function readWorkflowFalCompletionEvidence(
   if (
     (ceiling.width !== undefined && actual.width > ceiling.width) ||
     (ceiling.height !== undefined && actual.height > ceiling.height) ||
-    (ceiling.duration !== undefined && actual.duration > ceiling.duration) ||
+    (ceiling.duration !== undefined &&
+      !isWithinFundedFalDuration(actual.duration, ceiling.duration)) ||
     (ceiling.framesPerSecond !== undefined &&
       (!positive(actual.fps) || actual.fps > ceiling.framesPerSecond))
   )
@@ -128,7 +128,8 @@ export async function readWorkflowFalCompletionEvidence(
       successfulRequests: 1,
       width: actual.width,
       height: actual.height,
-      duration: actual.duration,
+      // Frame rounding is the provider's, so it is never billed.
+      duration: Math.min(actual.duration, ceiling.duration ?? actual.duration),
       ...(positive(actual.fps) ? { framesPerSecond: actual.fps } : {}),
       ...(ceiling.inputDuration !== undefined
         ? { inputDuration: ceiling.inputDuration }

@@ -1,4 +1,8 @@
-import { PageScope, PostStatus } from '@genfeedai/contracts';
+import {
+  PageScope,
+  PostStatus,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -76,6 +80,16 @@ describe('buildPostsTableColumns status', () => {
     renderStatus({ isInboxDelivery: true, status: PostStatus.PUBLIC });
 
     expect(screen.getByText('Delivered')).toBeInTheDocument();
+  });
+
+  it('says a scheduled post is still converting its video', () => {
+    renderStatus({
+      isConvertingVideo: true,
+      status: PostStatus.SCHEDULED,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+
+    expect(screen.getByText('Converting video')).toBeInTheDocument();
   });
 });
 

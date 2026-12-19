@@ -3,6 +3,7 @@ import { CreditsUtilsService } from '@api/collections/credits/services/credits.u
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
 import { RetryCreditBackService } from '@api/collections/credits/services/retry-credit-back.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import { isWithinFundedFalDuration } from '@api/helpers/utils/credits/fal-output-duration.util';
 import type { GenerationCreditReservationRequest } from '@api/helpers/utils/credits/generation-credit-reservation.util';
 import { hasGenerationLineProtocol } from '@api/helpers/utils/credits/generation-line-reservation.util';
 import {
@@ -59,7 +60,7 @@ export class GenerationQuoteGroupService {
     @Optional() private readonly retryCreditBack?: RetryCreditBackService,
   ) {}
 
-  /** Internal adapter receipt only; caller/UI dimensions never enter this ledger. */
+  /** Measured from the stored output; caller/UI dimensions never enter this ledger. */
   async recordProviderCompletion(
     input: FalGenerationCompletionInput,
   ): Promise<void> {
@@ -113,6 +114,8 @@ export class GenerationQuoteGroupService {
         throw new BusinessLogicException(
           'Native completion differs from its bound provider output',
         );
+      const measured = input.quantities.duration;
+      const funded = quote.quantities.duration;
       const proof = generationNativeCompletionSchema.parse({
         ingredientId: input.ingredientId,
         outputIndex: receipt.data.outputIndex,
@@ -122,7 +125,13 @@ export class GenerationQuoteGroupService {
         quoteHash: quoteSnapshotHash(quote),
         width: input.quantities.width,
         height: input.quantities.height,
-        duration: input.quantities.duration,
+        // Frame rounding is the provider's, so it is never billed.
+        duration:
+          measured !== undefined &&
+          funded !== undefined &&
+          isWithinFundedFalDuration(measured, funded)
+            ? Math.min(measured, funded)
+            : measured,
       });
       const previous = metadata.providerCompletions.filter(
         (entry) => entry.ingredientId === input.ingredientId,

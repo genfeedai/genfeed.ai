@@ -58,6 +58,12 @@ describe('accepted Fal file finalization recovery', () => {
         size: 1000,
       },
     };
+    const quantities = {
+      width: 1280,
+      height: 720,
+      duration: 8,
+      framesPerSecond: 24,
+    };
     const prisma = {
       workflowNodeContinuation: {
         findFirst: vi.fn().mockResolvedValue(row),
@@ -79,12 +85,7 @@ describe('accepted Fal file finalization recovery', () => {
                   actionId: 'videoGen',
                   dispatch: {
                     provider: 'fal',
-                    quantities: {
-                      width: 1280,
-                      height: 720,
-                      duration: 8,
-                      framesPerSecond: 24,
-                    },
+                    quantities,
                   },
                 },
               ],
@@ -108,9 +109,19 @@ describe('accepted Fal file finalization recovery', () => {
         sizeBytes: 1000,
       }),
     };
+    const saved: { durations: number[]; settled: boolean[] } = {
+      durations: [],
+      settled: [],
+    };
     const continuations = {
-      recordFalOutputMeasurement: vi.fn(),
-      recordProviderSettlement: vi.fn(),
+      recordFalOutputMeasurement: vi.fn(
+        async (input: { measurement: { duration: number } }) => {
+          saved.durations.push(input.measurement.duration);
+        },
+      ),
+      recordProviderSettlement: vi.fn(async (input: { succeeded: boolean }) => {
+        saved.settled.push(input.succeeded);
+      }),
     };
     const webhooks = {
       processMediaForIngredient: vi.fn(
@@ -128,6 +139,8 @@ describe('accepted Fal file finalization recovery', () => {
     return {
       row,
       ingredient,
+      quantities,
+      saved,
       prisma,
       files,
       continuations,
@@ -235,4 +248,51 @@ describe('accepted Fal file finalization recovery', () => {
     );
     expect(f.continuations.recordProviderSettlement).not.toHaveBeenCalled();
   });
+
+  function storedDuration(
+    f: ReturnType<typeof fixture>,
+    requested: number,
+    measured: number,
+  ) {
+    f.ingredient.metadata.duration = measured;
+    f.files.probeMediaFromUrl.mockResolvedValue({
+      width: 1280,
+      height: 720,
+      durationSeconds: measured,
+      frameRate: 24,
+      sizeBytes: 1000,
+    });
+    f.quantities.duration = requested;
+  }
+  // Measured on real 24 fps renders: one extra frame, plus trailing audio.
+  it.each([
+    [30, 30.08],
+    [5, 5.056],
+    [8, 8.041667],
+  ])(
+    'completes a %s s request whose stored file measures %s s',
+    async (requested, measured) => {
+      const f = fixture();
+      storedDuration(f, requested, measured);
+      await expect(f.service.finalize('continuation', 'org')).resolves.toBe(
+        true,
+      );
+      expect(f.saved).toEqual({ durations: [measured], settled: [true] });
+    },
+  );
+  it.each([
+    [30, 30.2],
+    [30, 31],
+    [5, 5.5],
+  ])(
+    'refuses a %s s request whose stored file measures %s s',
+    async (requested, measured) => {
+      const f = fixture();
+      storedDuration(f, requested, measured);
+      await expect(f.service.finalize('continuation', 'org')).resolves.toBe(
+        false,
+      );
+      expect(f.saved).toEqual({ durations: [], settled: [] });
+    },
+  );
 });

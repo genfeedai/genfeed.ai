@@ -11,6 +11,7 @@ import { PublishingProviderSetupService } from '@api/collections/publishing-setu
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   CredentialPlatform,
+  IngredientStatus,
   PostEntityModel,
   PostStatus,
   PostVisibility,
@@ -19,6 +20,7 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@genfeedai/contracts/constants/channel-video.constant';
 import { asConfigService } from '@libs/config/config.mock';
 import type { ConfigService } from '@libs/config/config.service';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -410,6 +412,46 @@ describe('PostGroupPersistenceService', () => {
       totalDocs: 1,
       totalPages: 1,
     });
+  });
+
+  it('reads the linked media, so a release says its scheduled video is converting', async () => {
+    seedReleaseListPage(
+      prisma,
+      [makeGroup({ id: 'group-target' })],
+      [],
+      [{ id: 'group-target' }],
+    );
+    const stored = {
+      ...makeTarget({
+        groupId: 'group-target',
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      }),
+      ingredientLinks: [
+        {
+          ingredient: {
+            generationSource: CHANNEL_VIDEO_GENERATION_SOURCE,
+            status: IngredientStatus.PROCESSING,
+          },
+        },
+      ],
+    };
+    // Like Prisma, return a relation only when the query asks for it.
+    prisma.post.findMany.mockImplementation(
+      async ({ select }: { select: Record<string, unknown> }) => [
+        Object.fromEntries(
+          Object.entries(stored).filter(([column]) => column in select),
+        ),
+      ],
+    );
+
+    const result = await service.listReleaseGroups({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+    });
+
+    expect(result.docs[0]?.targets).toEqual([
+      expect.objectContaining({ isConvertingVideo: true }),
+    ]);
   });
 
   it('turns the requested page into a SQL limit and offset and reports the SQL total', async () => {
