@@ -16,9 +16,10 @@ import AgentOutputLayout from '@ui/layout/agent-output-layout/AgentOutputLayout'
 import AgentThreadListLayout from '@ui/layout/agent-output-layout/AgentThreadListLayout';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ShellPanelToggle } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
 import AgentThreadsPanel from '@/components/workspace-shell/AgentThreadsPanel';
+import { isThreadOutputsSelection } from '@/components/workspace-shell/use-output-context-open';
 import type { AgentConversationWorkspaceProps } from '@/features/agents/props/agent-conversation-workspace.props';
 import { AgentWorkspacePageShell } from './AgentWorkspacePageShell';
 import { useAgentWorkspace } from './agent-workspace-context';
@@ -62,20 +63,9 @@ export function AgentConversationWorkspace({
   const onOpenContext = host?.onOpenContext;
   const isOpen = Boolean(host?.isContextOpen);
 
-  const selection = contextSidebar?.selection ?? null;
-  const selectionKey = selection ? `${selection.kind}:${selection.id}` : null;
-  const hasThreadOutputsSelection = Boolean(
-    selection?.id.endsWith(':outputs') && selection.isOpenByDefault,
+  const hasThreadOutputsSelection = isThreadOutputsSelection(
+    contextSidebar?.selection ?? null,
   );
-  const shouldOpenContextPanel =
-    (selection?.origin === 'user' || hasThreadOutputsSelection) &&
-    (Boolean(contextSidebar?.isOpen) || Boolean(contextSidebar?.isMobileOpen));
-  // use-effect-audit: ignore opens the host's Context/Outputs panel
-  useEffect(() => {
-    if (selectionKey && shouldOpenContextPanel) {
-      onOpenContext?.();
-    }
-  }, [onOpenContext, selectionKey, shouldOpenContextPanel]);
 
   const openThread = useCallback(
     (nextThreadId: string) => {

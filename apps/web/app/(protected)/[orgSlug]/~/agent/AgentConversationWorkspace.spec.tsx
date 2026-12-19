@@ -2,10 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { useAgentChatStore } from '@genfeedai/agent';
-import type {
-  ContextSidebarContextValue,
-  ContextSidebarSelectionOrigin,
-} from '@props/ui/context-sidebar.props';
+import type { ContextSidebarContextValue } from '@props/ui/context-sidebar.props';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -291,30 +288,6 @@ describe('AgentConversationWorkspace', () => {
     fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
     expect(mocks.host.onCloseContext).toHaveBeenCalledTimes(1);
   });
-
-  it.each([
-    { isOpen: true, opens: 1, origin: 'user' },
-    { isOpen: true, opens: 0, origin: 'automatic' },
-    { isOpen: false, opens: 0, origin: 'user' },
-  ] satisfies Array<{
-    isOpen: boolean;
-    opens: number;
-    origin: ContextSidebarSelectionOrigin;
-  }>)(
-    'opens the panel $opens times for a $origin selection, sidebar open: $isOpen',
-    ({ isOpen, opens, origin }) => {
-      sidebar.selection = {
-        id: 'record-1',
-        kind: 'record',
-        origin,
-        title: 'Carried record',
-      };
-      sidebar.isOpen = isOpen;
-      renderInShell();
-
-      expect(mocks.host.onOpenContext).toHaveBeenCalledTimes(opens);
-    },
-  );
 
   it('offers the start screen only on an onboarded member’s empty assistant', () => {
     const startScreen = () =>

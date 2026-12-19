@@ -307,7 +307,7 @@ describe('AgentThreadsPanel', () => {
       ).getByTestId('agent-thread-picture');
     expect(picture('child').querySelector('video')).toHaveAttribute(
       'src',
-      'https://cdn.example.com/trailer.mp4',
+      'https://cdn.example.com/trailer.mp4#t=0.001',
     );
     expect(picture('ready').querySelector('video')).toBeNull();
     expect(picture('ready').querySelector('svg')).not.toBeNull();

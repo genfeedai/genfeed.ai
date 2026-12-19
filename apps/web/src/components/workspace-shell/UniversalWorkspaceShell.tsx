@@ -735,6 +735,7 @@ function UniversalWorkspaceShellContent({
   const [isOutputContextOpen, setIsOutputContextOpen] = useOutputContextOpen(
     normalizedPathname,
     hasContextView,
+    isAgentRoute ? contextSidebar : null,
   );
 
   const handleSelectPanelTab = useCallback(
