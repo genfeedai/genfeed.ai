@@ -1,4 +1,4 @@
-import type { WorkflowNode } from '@genfeedai/contracts/types';
+import { NodeStatusEnum, type WorkflowNode } from '@genfeedai/contracts/types';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useUIStore } from '../stores/uiStore';
@@ -13,7 +13,12 @@ vi.mock('@xyflow/react', async (importOriginal) => ({
 }));
 
 const node: WorkflowNode = {
-  data: { label: 'Opening hook', status: 'idle' },
+  data: {
+    label: 'Opening hook',
+    prompt: '',
+    status: NodeStatusEnum.IDLE,
+    variables: {},
+  },
   id: 'node-1',
   position: { x: 0, y: 0 },
   type: 'prompt',
