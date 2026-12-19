@@ -2990,6 +2990,7 @@
       "statusCompleted": "Terminée",
       "statusFailed": "Échouée",
       "statusPending": "En attente",
+      "statusAwaitingApproval": "En attente d’approbation",
       "statusRunning": "En cours",
       "justNow": "à l'instant",
       "minutesAgo": "il y a {minutes} min",
@@ -3180,6 +3181,10 @@
         "noOutputsYet": "Les médias apparaissent ici à mesure que les étapes se terminent.",
         "summary": "Résumé",
         "details": "Détails",
+        "awaitingApproval": "Cette exécution attend une approbation",
+        "approve": "Approuver",
+        "reject": "Rejeter",
+        "approvalFailed": "Votre décision n’a pas pu être enregistrée. Réessayez.",
         "panelTabs": "Sections de l’exécution"
       },
       "runConfirm": {

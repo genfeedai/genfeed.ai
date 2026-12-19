@@ -2990,6 +2990,7 @@
       "statusCompleted": "Completada",
       "statusFailed": "Fallida",
       "statusPending": "Pendiente",
+      "statusAwaitingApproval": "Esperando aprobación",
       "statusRunning": "En curso",
       "justNow": "justo ahora",
       "minutesAgo": "hace {minutes} min",
@@ -3180,6 +3181,10 @@
         "noOutputsYet": "El contenido aparece aquí a medida que terminan los pasos.",
         "summary": "Resumen",
         "details": "Detalles",
+        "awaitingApproval": "Esta ejecución está esperando aprobación",
+        "approve": "Aprobar",
+        "reject": "Rechazar",
+        "approvalFailed": "No se pudo guardar tu decisión. Inténtalo de nuevo.",
         "panelTabs": "Secciones de la ejecución"
       },
       "runConfirm": {

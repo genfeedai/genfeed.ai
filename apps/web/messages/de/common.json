@@ -2990,6 +2990,7 @@
       "statusCompleted": "Abgeschlossen",
       "statusFailed": "Fehlgeschlagen",
       "statusPending": "Ausstehend",
+      "statusAwaitingApproval": "Wartet auf Freigabe",
       "statusRunning": "Läuft",
       "justNow": "gerade eben",
       "minutesAgo": "vor {minutes} Min.",
@@ -3180,6 +3181,10 @@
         "noOutputsYet": "Medien erscheinen hier, sobald Schritte fertig sind.",
         "summary": "Übersicht",
         "details": "Einzelheiten",
+        "awaitingApproval": "Diese Ausführung wartet auf Freigabe",
+        "approve": "Genehmigen",
+        "reject": "Ablehnen",
+        "approvalFailed": "Deine Entscheidung konnte nicht gespeichert werden. Versuche es erneut.",
         "panelTabs": "Bereiche der Ausführung"
       },
       "runConfirm": {

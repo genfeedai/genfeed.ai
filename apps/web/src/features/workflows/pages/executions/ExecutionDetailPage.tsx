@@ -8,21 +8,22 @@ import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import CollectionSection from '@ui/collection/CollectionSection';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
-import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Skeleton } from '@ui/primitives/skeleton';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { getExecutionStatusLabel } from '@/features/automation/utils/workflow-execution.helpers';
+import RunApproval from '@/features/workflows/components/run-inspector/RunApproval';
 import RunFactLine from '@/features/workflows/components/run-inspector/RunFactLine';
 import RunFailure from '@/features/workflows/components/run-inspector/RunFailure';
+import RunStatusBadge from '@/features/workflows/components/run-inspector/RunStatusBadge';
 import RunStepList from '@/features/workflows/components/run-inspector/RunStepList';
 import { useWorkflowRun } from '@/features/workflows/hooks/use-workflow-run';
 import type {
   ExecutionDetailFrameProps,
   ExecutionDetailPageProps,
 } from '@/features/workflows/props/execution-detail.props';
+import { getPendingApproval } from '@/features/workflows/utils/workflow-run';
 
 function ExecutionDetailFrame({
   children,
@@ -124,9 +125,10 @@ export default function ExecutionDetailPage({
         <SubbarControls
           primaryAction={
             <div className="flex items-center gap-2">
-              <Badge status={execution.status.toLowerCase()}>
-                {getExecutionStatusLabel(execution.status, translateStatus)}
-              </Badge>
+              <RunStatusBadge
+                isAwaitingApproval={getPendingApproval(execution) !== null}
+                status={execution.status}
+              />
               <CollectionItemActions overflow={overflow} primary={primary} />
             </div>
           }
@@ -135,6 +137,8 @@ export default function ExecutionDetailPage({
       label={label}
     >
       <div className="space-y-6">
+        <RunApproval execution={execution} />
+
         <RunFailure execution={execution} isResumable={Boolean(resume)} />
 
         <RunFactLine execution={execution} />
