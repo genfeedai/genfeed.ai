@@ -71,6 +71,7 @@ const agentState = vi.hoisted(() => ({
   updateThread: vi.fn(),
 }));
 const agentActions = vi.hoisted(() => ({
+  cacheConversation: vi.fn(),
   resetActiveConversationState: vi.fn(),
   setActiveThread: vi.fn(),
 }));
@@ -247,7 +248,8 @@ vi.mock('@genfeedai/agent', () => ({
       ? activeHref(route)
       : orgHref(route),
   useAgentChatStore: Object.assign(
-    (selector: (state: typeof agentState) => unknown) => selector(agentState),
+    (selector: (state: typeof agentState) => unknown) =>
+      selector({ ...agentState, ...agentActions }),
     {
       getState: () => ({ ...agentState, ...agentActions }),
     },
@@ -1264,6 +1266,20 @@ describe('UniversalWorkspaceShell', () => {
     );
     expect(router.back).toHaveBeenCalledTimes(1);
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('opens a workflow without carrying an unrelated conversation into Run', () => {
+    navigation.pathname = '/acme/moonrise/automation/workflows/workflow-1';
+    navigation.searchParams = new URLSearchParams();
+    agentState.activeThreadId = 'other-brand-thread';
+    render(
+      <AgentDockProvider>
+        <UniversalWorkspaceShell agentApiService={agentApiService}>
+          <div>Workflow graph editor</div>
+        </UniversalWorkspaceShell>
+      </AgentDockProvider>,
+    );
+    expect(agentState.activeThreadId).toBeNull();
   });
 
   it('gives canonical workflow editors focused canvas overflow ownership', () => {
