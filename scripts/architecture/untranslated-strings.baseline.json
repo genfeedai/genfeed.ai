@@ -12,7 +12,7 @@
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/agents/AgentHubPage.tsx": 3,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/agents/AgentWorkflowRunDialog.tsx": 5,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/overview/AutomationOverviewPage.tsx": 7,
-    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/runs/mission-control.tsx": 4,
+    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/runs/mission-control.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/workflows/[id]/layout.tsx": 2,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/workflows/new/layout.tsx": 2,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/workflows/new/WorkflowNewPageClient.tsx": 1,

@@ -12,6 +12,7 @@ export async function readWorkflowExecutionCharges(
   executionIds: string[],
 ): Promise<Map<string, number>> {
   if (executionIds.length === 0) return new Map();
+  // sql-risk-audit: ignore raw-sql-review -- Grouped lookup of the run ids of one result page in one organization (credit_transactions_workflow_accounting_idx); one row per run.
   const rows = await prisma.$queryRaw<
     { credits: number; executionId: string }[]
   >(Prisma.sql`
@@ -38,6 +39,7 @@ export async function readTotalWorkflowExecutionCharges(
   organizationId: string,
   executions: Prisma.Sql,
 ): Promise<number> {
+  // sql-risk-audit: ignore raw-sql-review -- One organization's ledger rows that belong to a run (credit_transactions_workflow_accounting_idx); returns a single total.
   const [row] = await prisma.$queryRaw<{ credits: number }[]>(Prisma.sql`
     SELECT COALESCE(SUM(${CREDIT_USAGE_AMOUNT_SQL}), 0)::float8 AS "credits"
     FROM "credit_transactions"
