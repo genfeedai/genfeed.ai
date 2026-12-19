@@ -1069,7 +1069,7 @@ describe('WorkflowApiService', () => {
     mocks.post.mockImplementationOnce(
       async (
         url: string,
-        body: { inputValues?: { count?: number }; nodeIds?: string[] },
+        body: { inputValues?: { count?: number }; selectedNodeIds?: string[] },
       ) => ({
         data: {
           data: {
@@ -1077,7 +1077,7 @@ describe('WorkflowApiService', () => {
             breakdown: [],
             totalCredits:
               url === '/workflow-1/credits-estimate' &&
-              body.nodeIds?.[0] === 'image'
+              body.selectedNodeIds?.[0] === 'image'
                 ? 12 * (body.inputValues?.count ?? 4)
                 : 0,
           },

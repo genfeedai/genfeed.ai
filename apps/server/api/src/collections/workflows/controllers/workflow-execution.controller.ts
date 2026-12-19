@@ -1,7 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import {
-  CreditEstimateDto,
   CreditEstimateQueryDto,
   ExecutePartialDto,
   ExecuteWorkflowDto,
@@ -224,15 +223,19 @@ export class WorkflowExecutionController {
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getCreditsEstimateForInputs(
     @Param('workflowId') workflowId: string,
-    @Body() dto: CreditEstimateDto,
+    @Body() dto: ExecuteWorkflowDto,
     @CurrentUser() user: User,
   ): Promise<{ data: CreditEstimate }> {
-    return this.estimateCredits(workflowId, dto, user);
+    return this.estimateCredits(
+      workflowId,
+      { inputValues: dto.inputValues, nodeIds: dto.selectedNodeIds },
+      user,
+    );
   }
 
   private estimateCredits(
     workflowId: string,
-    options: CreditEstimateDto & CreditEstimateQueryDto,
+    options: CreditEstimateQueryDto & Pick<ExecuteWorkflowDto, 'inputValues'>,
     user: User,
   ): Promise<{ data: CreditEstimate }> {
     return wrapError(async () => {

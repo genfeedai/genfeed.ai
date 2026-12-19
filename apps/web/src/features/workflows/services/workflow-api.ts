@@ -452,7 +452,7 @@ export class WorkflowApiService extends HTTPBaseService {
       const response = inputValues
         ? await this.instance.post<{ data: WorkflowCreditsEstimate }>(
             path,
-            { inputValues, nodeIds },
+            { inputValues, selectedNodeIds: nodeIds },
             { signal },
           )
         : await this.instance.get<{ data: WorkflowCreditsEstimate }>(path, {

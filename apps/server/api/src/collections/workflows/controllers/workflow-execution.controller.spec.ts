@@ -469,7 +469,7 @@ describe('WorkflowExecutionController', () => {
 
       const result = await controller.getCreditsEstimateForInputs(
         workflowId,
-        { inputValues: { count: 2 }, nodeIds: ['image-1'] },
+        { inputValues: { count: 2 }, selectedNodeIds: ['image-1'] },
         mockUser,
       );
 
