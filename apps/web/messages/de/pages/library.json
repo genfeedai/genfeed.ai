@@ -388,7 +388,7 @@
         "type": "Typ"
       },
       "create": {
-        "description": "Ein wiederverwendbarer Ort, Stil oder Requisit. Erwähnen Sie ihn per @Handle im Studio oder beim Agent, und seine Beschreibung und Dateien fließen in die Generierung ein.",
+        "description": "Ein wiederverwendbarer Ort, Stil oder Requisit, der für diese Marke mit Beschreibung und Referenzdateien gespeichert wird.",
         "save": "Element erstellen",
         "title": "Neues Element"
       },
@@ -396,17 +396,18 @@
         "save": "Änderungen speichern",
         "title": "Element bearbeiten"
       },
-      "empty": "Erstellen Sie hier einen Ort, Stil oder Requisit und verwenden Sie ihn mit @Handle im Studio oder beim Agent erneut.",
+      "empty": "Bewahren Sie hier die Orte, Stile und Requisiten auf, die diese Marke wiederverwendet, jeweils mit Beschreibung und Referenzdateien.",
       "errors": {
         "createFailed": "Das Element konnte nicht erstellt werden. Prüfen Sie, ob das Handle in dieser Marke eindeutig ist, und versuchen Sie es erneut.",
         "invalidHandle": "Das Handle muss aus 2–32 Zeichen bestehen: Kleinbuchstaben, Ziffern, Bindestriche oder Unterstriche.",
+        "loadFailed": "Elemente konnten nicht geladen werden",
         "missingName": "Ein Name ist erforderlich.",
         "removeFailed": "Das Element konnte nicht entfernt werden. Versuchen Sie es erneut.",
         "updateFailed": "Das Element konnte nicht gespeichert werden. Prüfen Sie, ob das Handle in dieser Marke eindeutig ist, und versuchen Sie es erneut."
       },
       "fields": {
         "description": "Beschreibung",
-        "descriptionPlaceholder": "Was jede Generierung darüber wissen sollte",
+        "descriptionPlaceholder": "Was man sich dazu merken sollte",
         "handle": "Handle",
         "handleHelp": "Wird mit den Charakteren dieser Marke geteilt und muss daher eindeutig sein.",
         "handlePlaceholder": "loft-studio",
@@ -442,7 +443,8 @@
         "STYLE": "Stil"
       },
       "removed": "{name} entfernt.",
-      "title": "Elemente"
+      "title": "Elemente",
+      "totalLabel": "Elemente"
     }
   },
   "overview": {

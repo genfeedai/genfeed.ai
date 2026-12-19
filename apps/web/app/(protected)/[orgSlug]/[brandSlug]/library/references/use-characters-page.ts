@@ -79,6 +79,7 @@ function parseOptionalSeed(value: string): number | undefined {
 
 export function useCharactersPage(
   scope: PageScope.BRAND | PageScope.ORGANIZATION = PageScope.BRAND,
+  search = '',
 ): CharactersPageState {
   const isOrganizationScope = scope === PageScope.ORGANIZATION;
   const translate = useTranslations('common.settings.characters');
@@ -144,7 +145,7 @@ export function useCharactersPage(
     return () => cleanupSocket();
   }, [cleanupSocket]);
 
-  // One brand's characters (or every brand's, on the organization page), cached per viewer, brand and page: coming back
+  // One brand's characters (or every brand's, on the organization page), cached per viewer, brand, search and page: coming back
   // paints the last page at once and refreshes it in the background, and a
   // new page keeps the current rows on screen while it loads.
   const charactersScopeKey = [
@@ -165,6 +166,7 @@ export function useCharactersPage(
             ...(isOrganizationScope ? { allBrands: true } : {}),
             limit: ITEMS_PER_PAGE,
             page: currentPage,
+            ...(search ? { search } : {}),
           },
           signal,
         );
@@ -175,7 +177,7 @@ export function useCharactersPage(
         throw error;
       }
     },
-    queryKey: [...charactersScopeKey, { page: currentPage }],
+    queryKey: [...charactersScopeKey, { page: currentPage, search }],
     service: createPersonasService,
   });
   const charactersPage = charactersQuery.data;

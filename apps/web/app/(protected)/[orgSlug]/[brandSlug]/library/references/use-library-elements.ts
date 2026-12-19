@@ -1,7 +1,13 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import type { LibraryElementKind } from '@genfeedai/contracts';
-import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
-import type { CreateLibraryElementInput } from '@genfeedai/contracts/interfaces';
+import {
+  EMPTY_PAGE_TOTALS,
+  ITEMS_PER_PAGE,
+} from '@genfeedai/contracts/constants';
+import type {
+  CreateLibraryElementInput,
+  IPaginatedResponse,
+} from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
@@ -44,6 +50,7 @@ export function useLibraryElements(
   const getService = useAuthedService(createElementsService);
   const notifications = useMemo(() => NotificationsService.getInstance(), []);
   const [isBusy, setIsBusy] = useState(false);
+  const [pageState, setPageState] = useState({ filterKey: '', page: 1 });
   const isBusyRef = useRef(false);
   const activeKinds = kinds.filter((kind) => kind !== 'CHARACTER');
   const listedKinds = activeKinds.length > 0 ? activeKinds : ELEMENT_KINDS;
@@ -54,16 +61,26 @@ export function useLibraryElements(
     organizationId || null,
     brandId || null,
   ];
-  const query = useAuthedQuery<LibraryElementsService, LibraryElement[]>({
+  // Another brand, search or type starts over at page 1.
+  const filterKey = JSON.stringify([scopeKey, listedKinds, search]);
+  const currentPage = pageState.filterKey === filterKey ? pageState.page : 1;
+  const query = useAuthedQuery<
+    LibraryElementsService,
+    IPaginatedResponse<LibraryElement>
+  >({
     enabled: Boolean(brandId) && isListed,
     keepPreviousDataWithin: scopeKey,
     queryFn: async (service, signal) => {
       try {
-        const page = await service.listPage(
-          { kind: listedKinds, limit: ITEMS_PER_PAGE, q: search.trim() },
+        return await service.listPage(
+          {
+            kind: listedKinds,
+            limit: ITEMS_PER_PAGE,
+            page: currentPage,
+            q: search,
+          },
           signal,
         );
-        return page.items;
       } catch (error) {
         if (!signal.aborted) {
           logger.error('Failed to load library elements', error);
@@ -71,9 +88,15 @@ export function useLibraryElements(
         throw error;
       }
     },
-    queryKey: [...scopeKey, { kinds: listedKinds, search: search.trim() }],
+    queryKey: [...scopeKey, { kinds: listedKinds, page: currentPage, search }],
     service: createElementsService,
   });
+  const elementsPage = isListed ? query.data : undefined;
+  const totalPages = elementsPage?.totalPages ?? 0;
+  // Removing the only row of the last page leaves nothing there to show.
+  if (!query.isPlaceholderData && totalPages > 0 && currentPage > totalPages) {
+    setPageState({ filterKey, page: totalPages });
+  }
 
   const run = useCallback(
     async (
@@ -126,10 +149,17 @@ export function useLibraryElements(
 
   return {
     create,
-    elements: isListed ? (query.data ?? EMPTY_ELEMENTS) : EMPTY_ELEMENTS,
+    currentPage,
+    elements: elementsPage?.items ?? EMPTY_ELEMENTS,
     isBusy,
+    isLoadFailed: isListed && query.isError,
     isLoading: isListed && Boolean(brandId) && query.isPending,
+    pageTotals: elementsPage
+      ? { totalDocs: elementsPage.total, totalPages }
+      : EMPTY_PAGE_TOTALS,
     remove,
+    retry: () => void query.refetch(),
+    setPage: (page) => setPageState({ filterKey, page }),
     update,
   };
 }

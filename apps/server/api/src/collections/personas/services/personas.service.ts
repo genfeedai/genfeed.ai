@@ -293,8 +293,10 @@ export class PersonasService extends BaseService<
           )
         : result.docs;
     // Characters granted to this organization (#6037) ride on the first page.
-    const grantedToBrandId = (input as { grantedToBrandId?: unknown } | null)
-      ?.grantedToBrandId;
+    const { grantedSearch, grantedToBrandId } = (input ?? {}) as {
+      grantedSearch?: string;
+      grantedToBrandId?: unknown;
+    };
     const isFirstPage = !options.page || options.page === 1;
     if (typeof grantedToBrandId !== 'string' || !isFirstPage) {
       return { ...result, docs };
@@ -302,6 +304,7 @@ export class PersonasService extends BaseService<
     const granted = await this.grants.listForBrand({
       brandId: grantedToBrandId,
       organizationId,
+      search: grantedSearch,
     });
     return {
       ...result,

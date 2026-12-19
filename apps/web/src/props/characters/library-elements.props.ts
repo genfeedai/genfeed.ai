@@ -1,4 +1,7 @@
-import type { CreateLibraryElementInput } from '@genfeedai/contracts/interfaces';
+import type {
+  CreateLibraryElementInput,
+  IPageTotals,
+} from '@genfeedai/contracts/interfaces';
 import type {
   LibraryElement,
   UpdateLibraryElementInput,
@@ -13,19 +16,32 @@ export interface ElementDialogProps {
   onUpdate: (id: string, input: UpdateLibraryElementInput) => Promise<boolean>;
 }
 
+/** One opening of the element dialog; every opening gets its own id. */
+export interface ElementDialogSession {
+  element?: LibraryElement;
+  id: number;
+}
+
 export interface ElementsTableProps {
   elements: LibraryElement[];
+  isLoadFailed: boolean;
   isLoading: boolean;
   onCreate?: () => void;
   onEdit: (element: LibraryElement) => void;
   onRemove: (element: LibraryElement) => void;
+  onRetry: () => void;
 }
 
 export interface LibraryElementsControls {
   create: (input: CreateLibraryElementInput) => Promise<boolean>;
+  currentPage: number;
   elements: LibraryElement[];
   isBusy: boolean;
+  isLoadFailed: boolean;
   isLoading: boolean;
+  pageTotals: IPageTotals;
   remove: (element: LibraryElement) => Promise<void>;
+  retry: () => void;
+  setPage: (page: number) => void;
   update: (id: string, input: UpdateLibraryElementInput) => Promise<boolean>;
 }
