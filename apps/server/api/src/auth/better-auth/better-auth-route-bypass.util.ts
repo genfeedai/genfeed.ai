@@ -4,7 +4,7 @@ const BACKSLASHES_PATTERN = /\\/g;
 const LEGACY_NEST_AUTH_ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
   GET: new Set(['/bootstrap', '/bootstrap/overview', '/whoami']),
   HEAD: new Set(['/bootstrap', '/bootstrap/overview', '/whoami']),
-  POST: new Set(['/desktop/authorize', '/desktop/exchange']),
+  POST: new Set(['/desktop/authorize', '/desktop/exchange', '/desktop/status']),
 };
 
 function normalizeMountedPath(path: string): string {
