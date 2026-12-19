@@ -2292,8 +2292,8 @@
       "teammate": "Teammitglied",
       "title": "An ein Teammitglied übergeben"
     },
-    "loadMoreResolved": "Weitere erledigte laden",
     "loadFailed": "Deine Threads konnten nicht geladen werden.",
+    "loadMoreResolved": "Weitere erledigte laden",
     "loading": "Threads werden geladen",
     "noMatches": "Keine passenden Threads.",
     "nothingNeedsYou": "Nichts braucht Sie.",
@@ -3816,7 +3816,7 @@
         "views": "Aufrufe"
       },
       "remix": "Für meine Marke remixen",
-        "searchLabel": "Ausreißer durchsuchen",
+      "searchLabel": "Ausreißer durchsuchen",
       "searchPlaceholder": "Ausreißer durchsuchen",
       "tableLabel": "Ausreißer-Beiträge",
       "tiers": {

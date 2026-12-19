@@ -2292,8 +2292,8 @@
       "teammate": "Coéquipier",
       "title": "Transférer à un coéquipier"
     },
-    "loadMoreResolved": "Charger plus de fils résolus",
     "loadFailed": "Impossible de charger vos fils.",
+    "loadMoreResolved": "Charger plus de fils résolus",
     "loading": "Chargement des fils",
     "noMatches": "Aucun fil ne correspond.",
     "nothingNeedsYou": "Rien ne nécessite votre attention.",
@@ -3816,7 +3816,7 @@
         "views": "Vues"
       },
       "remix": "Remixer pour ma marque",
-        "searchLabel": "Rechercher des outliers",
+      "searchLabel": "Rechercher des outliers",
       "searchPlaceholder": "Rechercher des outliers",
       "tableLabel": "Publications outliers",
       "tiers": {

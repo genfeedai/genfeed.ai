@@ -1789,8 +1789,8 @@
       "teammate": "Teammate",
       "title": "Hand off to a teammate"
     },
-    "loadMoreResolved": "Load more resolved",
     "loadFailed": "Couldn't load your threads.",
+    "loadMoreResolved": "Load more resolved",
     "loading": "Loading threads",
     "noMatches": "No threads match.",
     "nothingNeedsYou": "Nothing needs you.",
@@ -3313,7 +3313,7 @@
         "views": "Views"
       },
       "remix": "Remix for my brand",
-        "searchLabel": "Search outliers",
+      "searchLabel": "Search outliers",
       "searchPlaceholder": "Search outliers",
       "tableLabel": "Outlier posts",
       "tiers": {

@@ -2292,8 +2292,8 @@
       "teammate": "Compañero",
       "title": "Traspasar a un compañero"
     },
-    "loadMoreResolved": "Cargar más resueltos",
     "loadFailed": "No se pudieron cargar tus hilos.",
+    "loadMoreResolved": "Cargar más resueltos",
     "loading": "Cargando hilos",
     "noMatches": "Ningún hilo coincide.",
     "nothingNeedsYou": "Nada te necesita.",
@@ -3816,7 +3816,7 @@
         "views": "Visualizaciones"
       },
       "remix": "Remezclar para mi marca",
-        "searchLabel": "Buscar atípicos",
+      "searchLabel": "Buscar atípicos",
       "searchPlaceholder": "Buscar atípicos",
       "tableLabel": "Publicaciones atípicas",
       "tiers": {
