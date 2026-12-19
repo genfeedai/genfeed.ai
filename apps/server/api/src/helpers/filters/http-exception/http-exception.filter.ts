@@ -3,7 +3,7 @@ import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persi
 import { ResearchScanLimitReachedException } from '@api/helpers/exceptions/research-scan-limit/research-scan-limit.exception';
 import { WorkflowMissingInputException } from '@api/helpers/exceptions/workflow-missing-input/workflow-missing-input.exception';
 import { AllExceptionFilter } from '@api/helpers/filters/all-exception/all-exception.filter';
-import { redactEmailTrackingUrl } from '@api/helpers/utils/email-tracking-url.util';
+import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { recordWideEventError } from '@libs/logger/wide-event/wide-event.context';
 import {
@@ -157,7 +157,7 @@ export class HttpExceptionFilter extends AllExceptionFilter {
         exception instanceof PersistedVideoGenerationException
           ? exception.persistedVideoIngredientIds
           : undefined,
-      pointer: redactEmailTrackingUrl(req.originalUrl),
+      pointer: redactSensitiveString(req.originalUrl),
       scanLimit:
         exception instanceof ResearchScanLimitReachedException
           ? exception.meta

@@ -117,6 +117,34 @@ describe('redactSensitiveValue', () => {
     );
   });
 
+  it.each([
+    ['/v1/email-performance/click/', '?x=1'],
+    ['/v1/email-media/', ''],
+    ['/v1/public/events/films/', '/checkout'],
+    ['/v1/public/events/orders/', '/images/image-1/regenerate'],
+    ['/v1/public/events/checkout-sessions/', ''],
+    ['/v1/public/newsletter/c/', ''],
+    ['/v1/public/newsletter/confirm/', ''],
+    ['/v1/public/newsletter/unsubscribe/', '#top'],
+    ['/v1/public/youtube-clipper/', '/preview'],
+  ])('redacts the key of a %s request URL', (before, after) => {
+    for (const origin of ['', 'https://api.test']) {
+      expect(
+        redactSensitiveString(`${origin}${before}ab.C-d_9%3D${after}`),
+      ).toBe(`${origin}${before}${REDACTED_VALUE}${after}`);
+    }
+  });
+
+  it.each([
+    '/v1/public/events/films/preview',
+    '/v1/public/events/orders/resend',
+    '/v1/public/events/christmas/checkout',
+    '/v1/public/newsletter/issues/issue-1',
+    '/v1/users/me',
+  ])('keeps %s, which carries no key', (path) => {
+    expect(redactSensitiveString(path)).toBe(path);
+  });
+
   it('preserves non-sensitive scalar values and array structure', () => {
     expect(
       redactSensitiveValue({ attempts: 2, models: ['gpt-5', 'claude'] }),
