@@ -33,6 +33,10 @@ const RECIPIENT_SCENES: Record<ChristmasRecipient, Scene> = {
   partner: 'couple-market',
 };
 
+/** Where a scene lives under the CDN. */
+export const scenePath = (scene: Scene) =>
+  `/assets/events/christmas/film/scenes/${scene}.webp`;
+
 export const fallbackMedia = {
   beforePhoto: '/assets/events/christmas-before.webp',
   ogImage: 'https://genfeed.ai/og',
