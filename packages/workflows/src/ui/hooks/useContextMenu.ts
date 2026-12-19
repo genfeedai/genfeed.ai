@@ -94,7 +94,7 @@ export function useContextMenu() {
     (nodeIds: string[]) => {
       for (const nodeId of nodeIds) {
         const node = nodeMap.get(nodeId);
-        if (node && !node.data.locked) {
+        if (node && !node.data.isLocked) {
           toggleNodeLock(nodeId);
         }
       }
@@ -107,7 +107,7 @@ export function useContextMenu() {
     (nodeIds: string[]) => {
       for (const nodeId of nodeIds) {
         const node = nodeMap.get(nodeId);
-        if (node?.data.locked) {
+        if (node?.data.isLocked) {
           toggleNodeLock(nodeId);
         }
       }
@@ -251,7 +251,7 @@ export function useContextMenu() {
       case 'node': {
         if (!targetId) return [];
         const node = nodeMap.get(targetId);
-        const isLocked = Boolean(node?.data.locked);
+        const isLocked = Boolean(node?.data.isLocked);
         const nodeHasMediaOutput = hasMediaOutput(targetId);
         const currentColor = (node?.data as { color?: string })?.color;
         return getNodeMenuItems({
