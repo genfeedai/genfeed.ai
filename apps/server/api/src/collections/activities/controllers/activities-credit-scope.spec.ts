@@ -24,6 +24,7 @@ const controller = new ActivitiesController(
   {
     attachDisplayContext: async (docs: unknown) => docs,
     collapsePostActivities: async (docs: unknown) => docs,
+    foldGenerationCharges: async (docs: unknown) => docs,
     findAll,
   } as unknown as ActivitiesService,
   brandAccessFixture(),

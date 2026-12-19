@@ -46,17 +46,29 @@ async function bulkPatchReadState(
   return last;
 }
 
-/**
- * A post row stands for every activity folded into it, so a read-state change
- * on the row reaches all of them.
- */
+/** Every activity a row stands for: a post's events, a generation's charges. */
+function rowActivityIds(activity: IActivity): string[] {
+  return (
+    activity.postGroup?.eventIds ?? [
+      activity.id,
+      ...(activity.foldedActivityIds ?? []),
+    ]
+  );
+}
+
+/** A read-state change on a row reaches every activity folded into it. */
 function expandActivityIds(
   activities: readonly IActivity[],
   ids: readonly string[],
 ): string[] {
   const byId = new Map(activities.map((activity) => [activity.id, activity]));
   return [
-    ...new Set(ids.flatMap((id) => byId.get(id)?.postGroup?.eventIds ?? [id])),
+    ...new Set(
+      ids.flatMap((id) => {
+        const activity = byId.get(id);
+        return activity ? rowActivityIds(activity) : [id];
+      }),
+    ),
   ];
 }
 
@@ -291,30 +303,6 @@ export function useActivities({
     [getActivitiesService, refetchAfterReadChange],
   );
 
-  const clearCompletedActivities = useCallback(
-    async (activityIds: string[]) => {
-      if (activityIds.length === 0) {
-        return;
-      }
-
-      await withSilentOperation({
-        errorMessage: 'Failed to clear completed activities',
-        onSuccess: refetchAfterReadChange,
-        operation: async () => {
-          const service = await getActivitiesService();
-          return service.bulkPatch({
-            ids: activityIds,
-            isDeleted: true,
-            isRead: true,
-            type: 'activity-bulk-patch',
-          });
-        },
-        url: `PATCH /activities/bulk [clear ${activityIds.length} completed]`,
-      });
-    },
-    [getActivitiesService, refetchAfterReadChange],
-  );
-
   const markActivitiesAsRead = useCallback(
     async (activityIds?: string[]) => {
       let idsToMark: string[];
@@ -343,10 +331,10 @@ export function useActivities({
           errorMessage: 'Failed to update activity status',
           operation: async () => {
             const service = await getActivitiesService();
-            if (activity.postGroup) {
+            if (activity.postGroup || activity.foldedActivityIds?.length) {
               return await bulkPatchReadState(
                 service,
-                activity.postGroup.eventIds,
+                rowActivityIds(activity),
                 !activity.isRead,
                 () => {
                   isWritten = true;
@@ -382,7 +370,6 @@ export function useActivities({
         }
       : EMPTY_PAGE_TOTALS,
     activityStats,
-    clearCompletedActivities,
     error,
     filter,
     filteredActivities,

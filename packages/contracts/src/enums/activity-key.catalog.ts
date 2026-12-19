@@ -544,6 +544,34 @@ export function parseActivityKey(key: string): ActivityKeyParts {
   };
 }
 
+const MEDIA_SUBJECTS: ReadonlySet<string> = new Set([
+  'image',
+  'music',
+  'video',
+  'voice',
+]);
+
+const MEDIA_GENERATION_OPERATIONS: ReadonlySet<ActivityOperation> = new Set([
+  'generate',
+  'reframe',
+  'upscale',
+]);
+
+/** Whether the activity is about making one image, video, song or voice clip. */
+export function isMediaGenerationKey(key: string): boolean {
+  const { operation, subject } = parseActivityKey(key);
+  return (
+    MEDIA_SUBJECTS.has(subject) && MEDIA_GENERATION_OPERATIONS.has(operation)
+  );
+}
+
+/** Whether the activity is a generation that finished, so it has a cost to show. */
+export function isCompletedMediaGenerationKey(key: string): boolean {
+  return (
+    isMediaGenerationKey(key) && parseActivityKey(key).lifecycle === 'completed'
+  );
+}
+
 export function getActivitySubjectLabel(subject: string): string {
   return SUBJECT_LABELS[subject] ?? subject.replace(HYPHENS_PATTERN, ' ');
 }
