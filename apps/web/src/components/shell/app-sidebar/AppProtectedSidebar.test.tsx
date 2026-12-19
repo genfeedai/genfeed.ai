@@ -47,6 +47,18 @@ vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
     currentUser: { platformRole: state.platformRole },
   }),
 }));
+vi.mock(
+  '@genfeedai/contexts/user/organization-context/organization-context',
+  () => ({
+    useRoutedOrganization: () => ({
+      confirmedOrganizationId: 'org-1',
+      isRouteConfirmed: true,
+    }),
+  }),
+);
+vi.mock('@genfeedai/hooks/auth/use-auth-identity/use-auth-identity', () => ({
+  useAuthIdentity: () => ({ userId: 'user-1' }),
+}));
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
     activeHref: (path: string) => `/acme/brand${path}`,
@@ -59,7 +71,12 @@ vi.mock('@/components/shell/use-available-rail-apps', async () => {
     '@/components/shell/app-rail/app-rail.registry'
   );
   return {
-    useAvailableRailApps: () => ({ apps: APP_RAIL_REGISTRY }),
+    useAvailableRailApps: () => ({
+      apps: APP_RAIL_REGISTRY,
+      installedAppIds: ['library'],
+      moduleAccess: {},
+      modulePreferences: {},
+    }),
     useHasAppsBeyondDashboard: () => state.hasApps,
   };
 });
@@ -105,6 +122,7 @@ vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
   }),
 }));
 
+import { readBootRecordText } from '@/lib/boot-record/boot-record';
 import AppProtectedSidebar from './AppProtectedSidebar';
 
 const MESSAGES_PATH = '/acme/brand/messages';
@@ -147,6 +165,17 @@ describe('AppProtectedSidebar', () => {
     });
   });
   afterEach(() => vi.clearAllMocks());
+
+  it('records who uses this device, so the next person does not get their data', () => {
+    document.cookie = 'genfeed_session_tag=tag-1; path=/';
+    renderSidebar();
+
+    expect(JSON.parse(readBootRecordText() ?? 'null')).toMatchObject({
+      organizationId: 'org-1',
+      organizationSlug: 'acme',
+      userId: 'user-1',
+    });
+  });
 
   it('opens with New thread, Library, Calendar and Analytics above the threads', () => {
     renderSidebar();

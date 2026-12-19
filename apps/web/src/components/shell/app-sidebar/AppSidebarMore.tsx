@@ -100,29 +100,30 @@ export default function AppSidebarMore({
               ? `${translate('more')}, ${unreadLabels.join(', ')}`
               : translate('more')
           }
-          className={cn(
-            'mt-px flex h-8 w-full items-center gap-3 rounded px-2.5 py-1.5 text-left text-sm text-foreground/80 hover:bg-foreground/5 hover:text-foreground data-[state=open]:bg-foreground/5',
-            SHELL_CHROME_FOCUS_CLASS,
-          )}
+          className="mt-px w-full"
           data-testid="app-sidebar-more"
+          size={ButtonSize.SM}
           type="button"
-          variant={ButtonVariant.UNSTYLED}
+          variant={ButtonVariant.GHOST}
           withWrapper={false}
         >
-          <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
-            <Ellipsis aria-hidden="true" className="size-4" />
+          {/* Spaced like the page rows above it. */}
+          <span className="flex w-full items-center gap-3">
+            <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
+              <Ellipsis aria-hidden="true" className="size-4" />
+            </span>
+            <span className="font-medium">{translate('more')}</span>
+            {hasUnread ? (
+              <Badge
+                aria-hidden="true"
+                className="ml-auto"
+                isDot
+                shape="pill"
+                size="sm"
+                variant="info"
+              />
+            ) : null}
           </span>
-          <span className="font-medium">{translate('more')}</span>
-          {hasUnread ? (
-            <Badge
-              aria-hidden="true"
-              className="ml-auto"
-              isDot
-              shape="pill"
-              size="sm"
-              variant="info"
-            />
-          ) : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent

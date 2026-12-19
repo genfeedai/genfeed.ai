@@ -21,7 +21,7 @@ export interface AppSidebarPage {
   onOpen?: () => void;
 }
 
-export interface AppSidebarAssistant {
+interface AppSidebarAssistant {
   href: string;
   isActive: boolean;
   label: string;
@@ -73,4 +73,12 @@ export interface AppProtectedSidebarProps {
   /** Set by AppLayout in the phone drawer only. */
   onClose?: () => void;
   orgSlug: string;
+}
+
+export interface SidebarBootRecordOptions {
+  brandAwareSlug?: string;
+  brandSlug?: string;
+  isAdminRoute: boolean;
+  organizationSlug?: string;
+  showAdmin: boolean;
 }

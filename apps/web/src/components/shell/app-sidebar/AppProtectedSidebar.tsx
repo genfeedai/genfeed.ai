@@ -5,17 +5,15 @@ import { useAccessState } from '@genfeedai/contexts/providers/access-state/acces
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import { useOptionalUser } from '@genfeedai/contexts/user/user-context/user-context';
-import { ButtonVariant, PlatformRole } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, PlatformRole } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createBrandAppRoute,
   createOrganizationAppRoute,
 } from '@genfeedai/contracts/constants';
 import type { AppRailItemConfig } from '@genfeedai/contracts/interfaces/ui/app-rail.interface';
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
-import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { ArrowLeft } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -37,6 +35,7 @@ import {
   setSidebarPageKept,
   useSidebarKeptPages,
 } from '@/components/shell/app-sidebar/sidebar-pages.store';
+import { useSidebarBootRecord } from '@/components/shell/app-sidebar/use-sidebar-boot-record';
 import {
   clearUnseenGenerations,
   useUnseenGenerationCount,
@@ -163,6 +162,15 @@ function AppProtectedSidebarContent({
   const newThreadHref = activeHref(APP_ROUTES.AGENT.NEW);
   useKeepRoutesPrefetched([assistantHref, newThreadHref]);
 
+  const showAdmin = isSuperAdmin || isAdminInBrowser;
+  useSidebarBootRecord({
+    brandAwareSlug: brandAwareAppSlug,
+    brandSlug: effectiveBrandSlug,
+    isAdminRoute,
+    organizationSlug: effectiveOrgSlug,
+    showAdmin,
+  });
+
   if (!effectiveOrgSlug) {
     return null;
   }
@@ -271,7 +279,6 @@ function AppProtectedSidebarContent({
     }
   };
 
-  const showAdmin = isSuperAdmin || isAdminInBrowser;
   const adminPages: AppSidebarMoreLink[] = showAdmin
     ? [
         {
@@ -375,13 +382,11 @@ function AppProtectedSidebarContent({
           <>
             <div className="shrink-0 px-1.5 pt-1.5">
               <Button
-                className={cn(
-                  'flex h-control-sm w-full items-center justify-start gap-2 rounded px-2.5 py-1 text-sm font-medium text-foreground/80 hover:bg-foreground/5 hover:text-foreground',
-                  SHELL_CHROME_FOCUS_CLASS,
-                )}
+                className="w-full"
                 data-testid="app-sidebar-back-to-threads"
                 onClick={() => setThreadsShownOver(sectionKey)}
-                variant={ButtonVariant.UNSTYLED}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.GHOST}
                 withWrapper={false}
               >
                 <ArrowLeft
