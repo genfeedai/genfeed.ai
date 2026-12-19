@@ -5,8 +5,9 @@ import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 
-const BRAND_ID = 'brand-tools-e2e';
+const BRAND_ID = 'brand-1';
 const THREAD_ID = 'thread-tools-e2e';
+const OTHER_THREAD_ID = 'thread-other-e2e';
 const CONVERSATION = `/test-org/brand-1/agent/${THREAD_ID}`;
 const now = '2026-12-19T12:00:00.000Z';
 const EDITOR_PROJECT = 'editor-project-1';
@@ -61,6 +62,15 @@ async function mockConversation(page: Page): Promise<void> {
     id: THREAD_ID,
     type: 'threads',
   };
+  const otherThread = {
+    ...thread,
+    attributes: {
+      ...thread.attributes,
+      attentionState: 'updated',
+      title: 'Another conversation',
+    },
+    id: OTHER_THREAD_ID,
+  };
   const message = {
     attributes: {
       content: 'Here are your projects',
@@ -86,7 +96,10 @@ async function mockConversation(page: Page): Promise<void> {
     if (request.method() !== 'GET' || url.searchParams.has('_rsc')) {
       await route.fallback();
     } else if (path === '' || path === '/') {
-      await fulfillJson(route, { data: [thread], meta });
+      await fulfillJson(route, {
+        data: [thread, otherThread],
+        meta: { ...meta, pageSize: 2, totalCount: 2 },
+      });
     } else if (path.endsWith('/messages')) {
       await fulfillJson(route, { data: [message], meta });
     } else if (path.endsWith('/snapshot')) {
@@ -200,6 +213,17 @@ test.describe('Creative tools beside a conversation', () => {
     await expectConversationKept(page);
   });
 
+  test("returns to the conversation from the Editor's own Back button", async ({
+    authenticatedPage: page,
+  }) => {
+    await openTool(page, 'Editor');
+    await toolPanel(page)
+      .getByRole('button', { exact: true, name: 'Back' })
+      .click();
+    await expect(toolPanel(page)).toBeHidden();
+    await expectConversationKept(page);
+  });
+
   test('keeps the tool after a reload and closes it with Back', async ({
     authenticatedPage: page,
   }) => {
@@ -220,5 +244,21 @@ test.describe('Creative tools beside a conversation', () => {
       toolPanel(page).getByRole('textbox', { exact: true, name: 'Prompt' }),
     ).toBeVisible();
     await expectConversationKept(page);
+  });
+
+  test('closes the tool when another thread opens', async ({
+    authenticatedPage: page,
+  }) => {
+    await openTool(page, 'Motion');
+    await page
+      .getByRole('link', { name: /Another conversation/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname.endsWith(`/agent/${OTHER_THREAD_ID}`) &&
+        !url.searchParams.has('tool'),
+    );
+    await expect(toolPanel(page)).toBeHidden();
   });
 });
