@@ -66,6 +66,7 @@ import {
   AnalyticsWorkspaceSurfaceAdapterProvider,
   useActiveAnalyticsWorkspaceSurfaceAdapter,
 } from '@/features/analytics/work-surface/analytics-workspace-surface-adapter-context';
+import { useCreativeToolPanel } from '@/features/creative-tools/use-creative-tool-panel';
 import { buildLibraryRemixIntentHref } from '@/features/library-remix/library-remix-reference';
 import {
   type ResearchWorkspaceSurfaceAdapterRegistration,
@@ -139,6 +140,10 @@ const loadConversationDockPanel = () =>
 
 const LazyWorkflowCanvasModal = dynamic(
   () => import('@/features/workflows/modal/WorkflowCanvasModal'),
+  { ssr: false },
+);
+const LazyCreativeToolPanel = dynamic(
+  () => import('@/features/creative-tools/CreativeToolPanel'),
   { ssr: false },
 );
 // The dock conversation (timeline, markdown, Tiptap composer, model pickers)
@@ -740,10 +745,25 @@ function UniversalWorkspaceShellContent({
     }
   }, [isAgentDockHost, isCompactViewport, isMobileContextOpen, openAgentDock]);
 
-  const [isOutputContextOpen, setIsOutputContextOpen] = useOutputContextOpen(
+  const [isContextPaneOpen, setIsContextPaneOpen] = useOutputContextOpen(
     normalizedPathname,
     hasContextView,
     isAgentRoute ? contextSidebar : null,
+  );
+  // A creative tool opened from the conversation takes the Context pane, so
+  // hiding the pane closes the tool too.
+  const { close: closeCreativeTool, project: creativeToolProject } =
+    useCreativeToolPanel();
+  const isCreativeToolOpen = Boolean(creativeToolProject);
+  const isOutputContextOpen = isContextPaneOpen || isCreativeToolOpen;
+  const setIsOutputContextOpen = useCallback(
+    (isOpen: boolean) => {
+      if (!isOpen && isCreativeToolOpen) {
+        closeCreativeTool();
+      }
+      setIsContextPaneOpen(isOpen);
+    },
+    [closeCreativeTool, isCreativeToolOpen, setIsContextPaneOpen],
   );
 
   const handleSelectPanelTab = useCallback(
@@ -1224,7 +1244,11 @@ function UniversalWorkspaceShellContent({
     return {
       agent: <ConversationDockPanel apiService={agentApiService} />,
       agentTitle: activeThread?.title?.trim() || undefined,
-      contextPanel: <WorkspaceAgentContext contextSidebar={contextSidebar} />,
+      contextPanel: isCreativeToolOpen ? (
+        <LazyCreativeToolPanel />
+      ) : (
+        <WorkspaceAgentContext contextSidebar={contextSidebar} />
+      ),
       isContextOpen: isOutputContextOpen,
       onCloseContext: () => setIsOutputContextOpen(false),
       onNewThread: dockThreads.startThread,
@@ -1251,6 +1275,7 @@ function UniversalWorkspaceShellContent({
     openFullConversation,
     orgHref,
     isAgentOutputSurface,
+    isCreativeToolOpen,
     isOutputContextOpen,
     setIsOutputContextOpen,
     threads,
