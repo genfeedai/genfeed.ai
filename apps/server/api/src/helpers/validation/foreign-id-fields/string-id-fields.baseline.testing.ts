@@ -238,7 +238,6 @@ export const UNREVIEWED_STRING_ID_FIELDS: readonly string[] = [
   'StartStoryboardShotRendersDto.shotIds',
   'SubmitApprovalDto.nodeId',
   'SubmitBrandRemixRunForReviewDto.variantIds',
-  'SwitchOrganizationDto.organizationId',
   'TrackClickDto.linkId',
   'TrackSubscriptionDto.sourceContentId',
   'TrackSubscriptionDto.sourceLinkId',

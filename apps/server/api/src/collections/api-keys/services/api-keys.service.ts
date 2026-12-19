@@ -50,7 +50,6 @@ import { getApiRateLimitForTier } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { RedisService } from '@libs/redis/redis.service';
 import { SLIDING_WINDOW_LUA } from '@libs/redis/sliding-window';
 import { Traced } from '@libs/tracing/traced';
@@ -730,39 +729,6 @@ export class ApiKeysService extends BaseService<
     return (await this.hasActiveMembership(apiKey.userId, active))
       ? active
       : apiKey.organizationId;
-  }
-
-  /**
-   * Point a switchable MCP session at another organization the user belongs
-   * to. Returns false when the session may not switch or the user has no live
-   * membership there; the caller turns that into a 403.
-   */
-  async switchActiveOrganization(
-    apiKey: ApiKeyDocument,
-    organizationId: string,
-  ): Promise<boolean> {
-    if (
-      !this.canSwitchOrganizations(apiKey) ||
-      !(await this.hasActiveMembership(apiKey.userId, organizationId))
-    ) {
-      return false;
-    }
-
-    // The row belongs to its issued organization, whichever one the request
-    // is currently acting in, so write it under that tenant.
-    await runWithTenantContext({ organizationId: apiKey.organizationId }, () =>
-      this.delegate.update({
-        where: { id: apiKey.id, organizationId: apiKey.organizationId },
-        data: {
-          metadata: {
-            ...(apiKey.metadata as Record<string, unknown>),
-            [MCP_ACTIVE_ORGANIZATION_METADATA_KEY]: organizationId,
-          } as Prisma.InputJsonValue,
-        },
-      }),
-    );
-    await this.invalidateVerificationCache(apiKey.id);
-    return true;
   }
 
   // Organization is a root model, so this relation-filtered read does not
