@@ -248,12 +248,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
         'Composer remains usable after history recovery',
       );
       await expect(page.getByPlaceholder('Search generations')).toHaveCount(0);
-      // With no filter on, the menu button carries no active count.
-      const inactiveFilters = page.getByRole('button', {
+      // The sidebar's thread list has its own Filters button, so stay in the
+      // page header. With no filter on, the button carries no active count.
+      const headerControls = page.getByTestId('page-header-controls');
+      const inactiveFilters = headerControls.getByRole('button', {
         name: 'Filters',
         exact: true,
       });
-      await chooseFilterOption(page, 'Type', /^Avatar$/);
+      await chooseFilterOption(page, 'Type', /^Avatar$/, headerControls);
       await page.keyboard.press('Escape');
       await expect(inactiveFilters).toHaveCount(0);
       await expect(
