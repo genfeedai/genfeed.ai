@@ -233,7 +233,7 @@ export function AgentOutputsPanel({
   }
 
   return (
-    <section className={cn('flex h-full min-h-0 flex-col', className)}>
+    <section className={cn('flex flex-col', className)}>
       <div
         className={cn(
           'gen-shell-toolbar shrink-0 p-4',
@@ -422,7 +422,7 @@ export function AgentOutputsPanel({
         ) : null}
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-3">
+      <div className="px-4 py-3">
         <div className="space-y-2.5">
           {outputs.map((group) => {
             const previewVariant = group.variants[0];
