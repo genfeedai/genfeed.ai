@@ -47,6 +47,7 @@ const HYPHENS_PATTERN = /-/g;
 const UNDERSCORES_PATTERN = /_/g;
 
 const ONBOARDING_PATH = APP_ROUTES.ONBOARDING.ROOT;
+const SEEDED_HOME_PATH = '/default/default';
 const SEEDED_WORKSPACE_PATH = createBrandAppRoute(
   'default',
   'default',
@@ -160,8 +161,8 @@ function createSafeRedirectUrl(req: NextRequest, pathname: string): URL {
   // This prevents slugs like `//attacker.example` from becoming cross-origin
   // redirects via the `new URL(pathname, base)` constructor.
   if (url.origin !== requestOrigin) {
-    // Fall back to the workspace home rather than redirecting off-origin.
-    return new URL(SEEDED_WORKSPACE_PATH, req.url);
+    // Fall back to the seeded home rather than redirecting off-origin.
+    return new URL(SEEDED_HOME_PATH, req.url);
   }
   return url;
 }
@@ -788,6 +789,18 @@ async function resolveCanonicalProtectedPath(
   }
 
   const { cookieValue, slugs } = resolution;
+
+  // The root names no app. The bare brand (or organization) address opens the
+  // member's home app; that choice is only known on the client.
+  if (pathname === APP_ROUTES.ROOT) {
+    return {
+      cookieValue,
+      path: slugs.brandSlug
+        ? `/${slugs.orgSlug}/${slugs.brandSlug}`
+        : `/${slugs.orgSlug}`,
+    };
+  }
+
   const topLevelSegment = getTopLevelSegment(canonicalPath);
 
   if (topLevelSegment === 'settings') {
@@ -973,7 +986,7 @@ async function redirectSignedInUserToDefaultRoute(
   }
 
   const resolved = await resolveCanonicalProtectedPath(
-    APP_ROUTES.WORKSPACE.OVERVIEW,
+    APP_ROUTES.ROOT,
     bootstrapScopeAuthority(token, req),
     cacheKey,
     req,
@@ -1267,7 +1280,7 @@ async function routeWorkspacePath(
   }
 
   if (pathname === '/') {
-    const resolved = await resolveCanonicalPath(APP_ROUTES.WORKSPACE.OVERVIEW, {
+    const resolved = await resolveCanonicalPath(APP_ROUTES.ROOT, {
       preferAvailableBrand: true,
     });
 
@@ -1368,7 +1381,7 @@ async function routeRequest(req: NextRequest): Promise<NextResponse> {
     const { pathname } = req.nextUrl;
 
     if (pathname === '/') {
-      return redirectDroppingSearch(req, SEEDED_WORKSPACE_PATH);
+      return redirectDroppingSearch(req, SEEDED_HOME_PATH);
     }
 
     if (isSeededWorkspaceEntrypoint(pathname)) {

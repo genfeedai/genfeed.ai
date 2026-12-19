@@ -207,6 +207,7 @@ export default function AgentMasterWorkspace({
             isLoading={isLoading}
             isLoadingMoreResolved={isLoadingMoreResolved}
             onLoadMoreResolved={loadMoreResolved}
+            onNewThread={() => push(activeHref(APP_ROUTES.AGENT.NEW))}
             onOpenFullThread={openFullThread}
             onOpenThreadChange={setOpenThreadId}
             onReopenThread={reopenThread}
@@ -229,6 +230,7 @@ export default function AgentMasterWorkspace({
       },
     ],
     [
+      activeHref,
       agentApiService,
       brandId,
       buildThreadHref,
@@ -241,6 +243,7 @@ export default function AgentMasterWorkspace({
       openFullThread,
       openThreadId,
       pendingThreadIds,
+      push,
       reopenThread,
       resolveThread,
       resolvedThreads,
