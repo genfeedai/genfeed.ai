@@ -65,5 +65,6 @@ export type LoginFlowAction =
   | { type: 'link_sent' }
   | { type: 'wait_for_desktop_session'; errorMessage?: string | null }
   | { type: 'desktop_session_ready' }
+  | { type: 'desktop_sign_in_stalled'; message: string }
   | { type: 'desktop_bridge_ready' }
   | { type: 'reset' };

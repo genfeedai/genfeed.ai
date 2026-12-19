@@ -48,6 +48,11 @@ export function loginFlowReducer(
       return state.status === 'waiting_desktop_session'
         ? { method: 'desktop', status: 'submitting' }
         : state;
+    case 'desktop_sign_in_stalled':
+      // The limit outlives its attempt: one that already ended stays as it is.
+      return isLoginSubmitting(state, 'desktop')
+        ? { message: action.message, method: 'desktop', status: 'error' }
+        : state;
     case 'desktop_bridge_ready':
       if (state.status === 'error' && state.method === 'desktop') {
         return LOGIN_FLOW_IDLE;

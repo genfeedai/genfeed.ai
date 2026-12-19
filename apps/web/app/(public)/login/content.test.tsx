@@ -508,6 +508,30 @@ describe('LoginPage', () => {
     }
   });
 
+  it('gives a new attempt its own time limit', () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', '1');
+      render(<LoginPage />);
+      startDesktopSignIn();
+      act(() => signInProgressCallback?.({ status: 'signing-in' }));
+      act(() => vi.advanceTimersByTime(40_000));
+      act(() =>
+        signInProgressCallback?.({ message: 'Try again.', status: 'failed' }),
+      );
+      startDesktopSignIn();
+      act(() => signInProgressCallback?.({ status: 'signing-in' }));
+
+      act(() => vi.advanceTimersByTime(40_000));
+
+      expect(
+        screen.getByRole('heading', { name: 'Signing you in' }),
+      ).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe('in a shell without sign-in progress', () => {
     beforeEach(() => {
       vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', '1');

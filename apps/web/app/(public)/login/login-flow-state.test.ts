@@ -83,6 +83,18 @@ describe('loginFlowReducer', () => {
       LOGIN_FLOW_IDLE,
     ],
     [
+      'a stalled sign-in ends the loading state with its error',
+      SUBMITTING_CODE,
+      { message: 'Too long.', type: 'desktop_sign_in_stalled' },
+      { message: 'Too long.', method: 'desktop', status: 'error' },
+    ],
+    [
+      'the limit of an ended sign-in leaves a new attempt waiting',
+      WAITING,
+      { message: 'Too long.', type: 'desktop_sign_in_stalled' },
+      WAITING,
+    ],
+    [
       'a rejected code keeps waiting with its error',
       SUBMITTING_CODE,
       { errorMessage: 'Code expired.', type: 'wait_for_desktop_session' },

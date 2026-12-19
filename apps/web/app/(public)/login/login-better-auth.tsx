@@ -4,6 +4,7 @@ import { getSession, signIn } from '@genfeedai/auth-client';
 import { resolveAuthContinuation } from '@genfeedai/auth-client/callback';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { IDesktopSignInProgress } from '@genfeedai/contracts/desktop';
 import { GoogleColorIcon } from '@genfeedai/helpers/ui/icons/brands';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { Alert } from '@ui/primitives/alert';
@@ -189,6 +190,20 @@ export default function LoginBetterAuth({
       }
     : {};
 
+  const stalledSignInTimer = useRef<number | undefined>(undefined);
+
+  // Bounds how long the shell may take to open the app. A new attempt replaces
+  // the limit, and the reducer ignores one whose attempt already ended.
+  function limitDesktopSignIn() {
+    window.clearTimeout(stalledSignInTimer.current);
+    stalledSignInTimer.current = window.setTimeout(() => {
+      dispatchFlow({
+        message: translate('loginForm.signInStalled'),
+        type: 'desktop_sign_in_stalled',
+      });
+    }, DESKTOP_SIGN_IN_TIMEOUT_MS);
+  }
+
   const startGoogle = useEffectEvent(() => handleSocialSignIn('google'));
   // A shell without sign-in progress only says that its session changed, so ask
   // whether that left this window signed in. The shell opens the app itself.
@@ -200,15 +215,24 @@ export default function LoginBetterAuth({
     const result = await getSession().catch(() => null);
     if (result?.data?.session) {
       dispatchFlow({ type: 'desktop_session_ready' });
+      limitDesktopSignIn();
     }
   });
-  const failStalledDesktopSignIn = useEffectEvent(() => {
-    dispatchFlow({
-      message: translate('loginForm.signInStalled'),
-      method: 'desktop',
-      type: 'fail',
-    });
-  });
+  const showSignInProgress = useEffectEvent(
+    (progress: IDesktopSignInProgress) => {
+      if (progress.status === 'failed') {
+        dispatchFlow({
+          message: progress.message,
+          method: 'desktop',
+          type: 'fail',
+        });
+        return;
+      }
+
+      dispatchFlow({ method: 'desktop', type: 'submit' });
+      limitDesktopSignIn();
+    },
+  );
   const startedMobileLogin = useRef(false);
   const mobileGoogle =
     searchParams.get('provider') === 'google' &&
@@ -250,13 +274,7 @@ export default function LoginBetterAuth({
       void confirmDesktopSession();
     });
     const unsubscribeProgress = bridge.auth.onDidChangeSignInProgress?.(
-      (progress) => {
-        dispatchFlow(
-          progress.status === 'failed'
-            ? { message: progress.message, method: 'desktop', type: 'fail' }
-            : { method: 'desktop', type: 'submit' },
-        );
-      },
+      (progress) => showSignInProgress(progress),
     );
 
     return () => {
@@ -264,19 +282,6 @@ export default function LoginBetterAuth({
       unsubscribeProgress?.();
     };
   }, [isDesktop, mobileGoogle, isActionsDisabled, isGoogleSignInAvailable]);
-
-  // use-effect-audit: ignore bounds how long the shell may take to open the app
-  useEffect(() => {
-    if (!isDesktopSigningIn) {
-      return;
-    }
-
-    const timer = window.setTimeout(
-      () => failStalledDesktopSignIn(),
-      DESKTOP_SIGN_IN_TIMEOUT_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [isDesktopSigningIn]);
 
   async function handleDesktopLogin() {
     const bridge = getDesktopBridge();
@@ -336,6 +341,7 @@ export default function LoginBetterAuth({
     }
 
     dispatchFlow({ method: 'desktop', type: 'submit' });
+    limitDesktopSignIn();
 
     try {
       await bridge.auth.completeWithCode(code);
