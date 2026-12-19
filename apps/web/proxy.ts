@@ -823,13 +823,6 @@ async function resolveCanonicalProtectedPath(
       };
     }
 
-    if (canonicalPath === APP_ROUTES.SETTINGS.GENERAL) {
-      return {
-        cookieValue,
-        path: `/${slugs.orgSlug}/~${APP_ROUTES.SETTINGS.GENERAL}`,
-      };
-    }
-
     return { cookieValue, path: `/${slugs.orgSlug}/~${canonicalPath}` };
   }
 
