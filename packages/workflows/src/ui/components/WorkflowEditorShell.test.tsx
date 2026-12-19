@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { WorkflowEditorShell } from './WorkflowEditorShell';
 
 vi.mock('../canvas/WorkflowCanvas', () => ({
-  WorkflowCanvas: () => <div>Shared Workflow Canvas</div>,
+  WorkflowCanvas: ({ hasCanvasTools }: { hasCanvasTools?: boolean }) => (
+    <div data-leaves-room-for-tools={Boolean(hasCanvasTools)}>
+      Shared Workflow Canvas
+    </div>
+  ),
 }));
 
 vi.mock('../toolbar/BottomBar', () => ({
@@ -44,5 +48,19 @@ describe('WorkflowEditorShell', () => {
 
     expect(screen.getAllByRole('main')).toHaveLength(1);
     expect(screen.getByText('Shared Workflow Canvas')).toBeTruthy();
+  });
+
+  it('tells the canvas to leave room only when tools float over it', () => {
+    const { rerender } = render(
+      <WorkflowEditorShell canvasTools={<div>Canvas Tools</div>} />,
+    );
+    const leavesRoom = () =>
+      screen.getByText('Shared Workflow Canvas').dataset.leavesRoomForTools;
+
+    expect(leavesRoom()).toBe('true');
+
+    rerender(<WorkflowEditorShell />);
+
+    expect(leavesRoom()).toBe('false');
   });
 });
