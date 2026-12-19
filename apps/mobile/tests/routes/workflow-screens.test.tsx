@@ -1,4 +1,4 @@
-import { TargetExecutionState } from '@genfeedai/contracts';
+import { Platform, TargetExecutionState } from '@genfeedai/contracts';
 import type {
   IReviewInboxItem,
   IScheduledReleaseBatchReview,
@@ -240,7 +240,7 @@ describe('Schedule', () => {
               description: 'Waiting on the provider',
               id: 'post-draft',
               isProviderDraft: true,
-              platform: 'devto',
+              platform: Platform.DEV_TO,
               scheduledDate: '2026-12-16T09:00:00.000Z',
               targetExecutionState: TargetExecutionState.PUBLISHED,
               url: 'https://dev.to/brand/draft-1',
