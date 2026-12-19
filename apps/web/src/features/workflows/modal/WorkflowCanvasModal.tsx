@@ -143,7 +143,10 @@ export default function WorkflowCanvasModal(): ReactElement | null {
                       presentation="inline"
                       title="Automation Editor Error"
                     >
-                      <WorkflowCanvas key={workflowId} workflowId={workflowId} />
+                      <WorkflowCanvas
+                        key={workflowId}
+                        workflowId={workflowId}
+                      />
                     </ErrorBoundary>
                   </DesktopGate>
                 </div>

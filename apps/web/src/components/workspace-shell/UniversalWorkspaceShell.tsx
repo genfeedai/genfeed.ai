@@ -140,6 +140,10 @@ const loadConversationDockPanel = () =>
 // The dock conversation (timeline, markdown, Tiptap composer, model pickers)
 // renders only after the dock is first opened. Keeping it out of this chunk
 // keeps ~2.3 MB of JS off the path every workspace page waits on.
+const LazyWorkflowCanvasModal = dynamic(
+  () => import('@/features/workflows/modal/WorkflowCanvasModal'),
+  { ssr: false },
+);
 const ConversationDockPanel = dynamic(loadConversationDockPanel, {
   loading: () => null,
 });
@@ -1537,6 +1541,7 @@ export default function UniversalWorkspaceShell({
           >
             {children}
           </UniversalWorkspaceShellContent>
+          <LazyWorkflowCanvasModal />
         </AnalyticsWorkspaceSurfaceAdapterProvider>
       </WorkspaceSurfaceAdapterProvider>
     </AgentWorkspaceLayoutClient>

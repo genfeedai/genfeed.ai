@@ -67,5 +67,8 @@ export function useWorkflowCanvasModal(): WorkflowCanvasModalState {
     [pathname, router, searchString],
   );
 
-  return useMemo(() => ({ close, open, workflowId }), [close, open, workflowId]);
+  return useMemo(
+    () => ({ close, open, workflowId }),
+    [close, open, workflowId],
+  );
 }
