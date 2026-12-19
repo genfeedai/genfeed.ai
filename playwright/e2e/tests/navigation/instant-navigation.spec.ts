@@ -111,7 +111,10 @@ for (const testId of [
           ),
         );
 
-        const target = page.getByTestId(testId);
+        // The id is on the link itself, or on the row around it (assistant).
+        const target = page
+          .getByTestId(testId)
+          .locator('xpath=descendant-or-self::a');
         await expect(target).toBeVisible();
         const href = await target.getAttribute('href');
         await expect

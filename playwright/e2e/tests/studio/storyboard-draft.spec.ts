@@ -814,11 +814,9 @@ test('recovers routed sidebar and Back edits, lost acknowledgements and explicit
   const title = page.getByLabel('Title', { exact: true });
   await expect(title).toHaveValue(run.config.plan.title);
   await expectStoryboardSaved(page);
-  // Studio no longer has its own nav column (#6693); the app rail's Library
-  // link is the routed sidebar navigation that leaves the storyboard page.
-  const sidebar = page
-    .getByRole('navigation', { name: 'Apps' })
-    .getByRole('link', { name: 'Library' });
+  // The app sidebar's Library link is the routed navigation that leaves the
+  // storyboard page.
+  const sidebar = page.getByTestId('app-sidebar-page-library');
   await expect(sidebar).toBeVisible();
   await fillStoryboardTitle(page, 'Saved through sidebar navigation');
   await sidebar.click();

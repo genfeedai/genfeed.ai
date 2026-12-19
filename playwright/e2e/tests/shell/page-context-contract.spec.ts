@@ -22,9 +22,9 @@ type PageContextContract = {
   /** Defaults to 1; a prompt-first New pane titles itself with an h2. */
   canvasHeadingLevel?: number;
   /**
-   * A single-page Studio app has nothing to navigate between, so it drops the
-   * secondary nav column and uses the full width (#6693). The page identity
-   * then lives in the topbar breadcrumb and the canvas heading.
+   * A single-page Studio app has no menu of its own (#6693), so the sidebar
+   * keeps showing the threads under its pages. The page identity then lives in
+   * the topbar breadcrumb and the canvas heading.
    */
   hasSecondaryNav?: false;
   /** Buttons matched by accessible name — survives icon-only compaction. */
@@ -50,7 +50,7 @@ const CONTRACTS: PageContextContract[] = [
   },
   {
     // Studio tools are separate apps (#5502); a single-page one has no
-    // secondary nav column (#6693).
+    // menu in the sidebar (#6693).
     route: `${BRAND_BASE}/storyboard`,
     currentApp: 'storyboard',
     hasSecondaryNav: false,
@@ -175,14 +175,12 @@ test.describe('Shell page context contract', () => {
       await expectNoErrorOverlay(authenticatedPage);
 
       if (contract.hasSecondaryNav === false) {
-        // No secondary column, but the app rail stays and the page names itself.
+        // No menu of its own: the sidebar shows the threads instead.
+        const appSidebar = authenticatedPage.getByTestId('app-sidebar');
+        await expect(appSidebar).toBeVisible();
+        await expect(appSidebar.getByTestId('sidebar-shell')).toHaveCount(0);
         await expect(
-          authenticatedPage.getByTestId('desktop-sidebar-rail'),
-        ).toHaveCount(0);
-        await expect(
-          authenticatedPage.getByRole('complementary', {
-            name: 'App navigation',
-          }),
+          appSidebar.getByTestId('agent-threads-panel'),
         ).toBeVisible();
         // The page names itself in its canvas or in the page header above it.
         await expect(
