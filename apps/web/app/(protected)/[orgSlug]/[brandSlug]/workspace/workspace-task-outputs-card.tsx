@@ -7,6 +7,7 @@ import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import type { WorkspaceTaskOutputsCardProps } from '@/features/workspace/props/workspace-task-outputs-card.props';
 import {
   getWorkspaceLinkedOutputDescription,
@@ -25,6 +26,8 @@ export function WorkspaceTaskOutputsCard({
   outputType,
 }: WorkspaceTaskOutputsCardProps) {
   const { href } = useOrgUrl();
+  const translateAsset = useTranslations('pages.library.overview');
+  const untitledLabel = translateAsset('untitled');
 
   return (
     <Card label="Generated outputs">
@@ -65,7 +68,7 @@ export function WorkspaceTaskOutputsCard({
                 >
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <p className="font-medium text-foreground">
-                      {getWorkspaceLinkedOutputTitle(group.root)}
+                      {getWorkspaceLinkedOutputTitle(group.root, untitledLabel)}
                     </p>
                     <Badge variant="secondary">
                       {outputs.length} variant{outputs.length === 1 ? '' : 's'}
@@ -86,7 +89,10 @@ export function WorkspaceTaskOutputsCard({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="space-y-1">
                               <p className="font-medium text-foreground">
-                                {getWorkspaceLinkedOutputTitle(output)}
+                                {getWorkspaceLinkedOutputTitle(
+                                  output,
+                                  untitledLabel,
+                                )}
                               </p>
                               <MetaLine
                                 as="p"
@@ -108,10 +114,6 @@ export function WorkspaceTaskOutputsCard({
                               {description}
                             </p>
                           ) : null}
-
-                          <p className="mt-2 text-xs text-muted-foreground">
-                            ID: {output.id}
-                          </p>
 
                           <div className="mt-3 flex flex-wrap gap-2">
                             <Button
