@@ -1,5 +1,5 @@
 import type { AgentApiService } from '@genfeedai/agent';
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode } from 'react';
 import type { ThreadResolutionState } from '@/features/agents/props/thread-resolution.props';
 
 /** The one thread list the sidebar and the agent page both read. */
@@ -9,12 +9,12 @@ export interface AgentThreadDirectory {
   buildThreadHref: (threadId: string) => string;
   /** The first page of active threads has not arrived yet. */
   isLoading: boolean;
-  resolution: ThreadResolutionState;
   /**
-   * The conversation the agent page showed last. It outlives the page, so the
-   * next one can tell a switched conversation from a first open.
+   * The conversation the agent page showed last in this organization, or null.
+   * It outlives the page, so another page can lead back to it.
    */
-  shownConversationRef: RefObject<string | null>;
+  lastConversationHref: string | null;
+  resolution: ThreadResolutionState;
 }
 
 export interface AgentThreadDirectoryProviderProps {

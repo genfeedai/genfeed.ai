@@ -145,8 +145,8 @@ function AppProtectedSidebarContent({
     agentApiService,
     buildThreadHref,
     isLoading: isLoadingThreads,
+    lastConversationHref,
     resolution,
-    shownConversationRef,
   } = useAgentThreadDirectory();
   const { groups } = useAgentThreadGroups(threads, brandId || null, '');
   const needsYouCount = groups.needsYou.length;
@@ -261,15 +261,7 @@ function AppProtectedSidebarContent({
     }));
 
   const openLastConversation = () => {
-    const last = shownConversationRef.current;
-    const isThread = last !== null && last !== 'assistant' && last !== 'new';
-    router.push(
-      isThread
-        ? buildThreadHref(last)
-        : activeHref(
-            last === 'new' ? APP_ROUTES.AGENT.NEW : APP_ROUTES.AGENT.ROOT,
-          ),
-    );
+    router.push(lastConversationHref ?? assistantHref);
   };
 
   const handleKeepChange = (pageId: string, isKept: boolean) => {

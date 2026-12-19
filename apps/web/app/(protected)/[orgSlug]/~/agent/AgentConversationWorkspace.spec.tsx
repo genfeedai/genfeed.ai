@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentConversationWorkspaceProps } from '@/features/agents/props/agent-conversation-workspace.props';
 
 const mocks = vi.hoisted(() => ({
-  shownConversationRef: { current: null as string | null },
   host: {
     isContextOpen: false,
     onCloseContext: vi.fn(),
@@ -95,7 +94,6 @@ vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
     buildThreadHref: (id: string) => `/acme/moonrise/agent/${id}`,
     isLoading: false,
     resolution: {},
-    shownConversationRef: mocks.shownConversationRef,
   }),
 }));
 
@@ -164,7 +162,6 @@ function TopBarStub() {
 describe('AgentConversationWorkspace', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.shownConversationRef.current = null;
     mocks.host.isContextOpen = false;
     mocks.master = {
       hasFailed: false,
@@ -199,16 +196,6 @@ describe('AgentConversationWorkspace', () => {
     expect(screen.getByTestId('agent-workspace-shell')).toHaveTextContent(
       'Shell:thread-1',
     );
-  });
-
-  it('closes the last thread’s outputs when another one is picked', () => {
-    const { rerender } = render(
-      <AgentConversationWorkspace kind="thread" threadId="thread-1" />,
-    );
-    expect(mocks.host.onCloseContext).not.toHaveBeenCalled();
-
-    rerender(<AgentConversationWorkspace kind="thread" threadId="thread-2" />);
-    expect(mocks.host.onCloseContext).toHaveBeenCalled();
   });
 
   it('waits for the assistant instead of showing an empty chat in its place', () => {

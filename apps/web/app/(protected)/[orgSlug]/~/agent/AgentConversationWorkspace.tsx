@@ -13,7 +13,7 @@ import type { AgentOutputTabDefinition } from '@props/ui/agent-output-shell.prop
 import AgentOutputLayout from '@ui/layout/agent-output-layout/AgentOutputLayout';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ShellPanelToggle } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
 import { useAgentThreadDirectory } from '@/components/workspace-shell/agent-thread-directory.provider';
 import { isThreadOutputsSelection } from '@/components/workspace-shell/use-output-context-open';
@@ -47,8 +47,7 @@ export function AgentConversationWorkspace({
     isLoaded,
     orgSlug,
   );
-  const { buildThreadHref, resolution, shownConversationRef } =
-    useAgentThreadDirectory();
+  const { buildThreadHref, resolution } = useAgentThreadDirectory();
   const [isExpanded, setIsExpanded] = useState(false);
 
   const isAssistant = kind === 'assistant';
@@ -64,18 +63,6 @@ export function AgentConversationWorkspace({
     (nextThreadId: string) => push(buildThreadHref(nextThreadId)),
     [buildThreadHref, push],
   );
-
-  // The sidebar switches conversations by link, so the page itself closes the
-  // last one's outputs. A new thread that just got its id is the same one.
-  const conversationKey = isAssistant ? 'assistant' : (threadId ?? 'new');
-  // use-effect-audit: ignore closes a panel the shell above this page owns
-  useEffect(() => {
-    const shown = shownConversationRef.current;
-    shownConversationRef.current = conversationKey;
-    if (shown && shown !== 'new' && shown !== conversationKey) {
-      onCloseContext?.();
-    }
-  }, [conversationKey, onCloseContext, shownConversationRef]);
 
   const togglePanel = () => {
     if (isOpen) {

@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
   platformRole: 'user',
   prefetch: vi.fn(),
   push: vi.fn(),
-  shown: { current: null as string | null },
+  lastConversationHref: null as string | null,
 }));
 
 vi.mock('next-intl', async () => {
@@ -101,7 +101,7 @@ vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
     buildThreadHref: (id: string) => `/acme/brand/agent/${id}`,
     isLoading: false,
     resolution: {},
-    shownConversationRef: state.shown,
+    lastConversationHref: state.lastConversationHref,
   }),
 }));
 
@@ -143,7 +143,7 @@ describe('AppProtectedSidebar', () => {
       messagesUnread: 0,
       pathname: '/acme/brand/agent/thread-1',
       platformRole: 'user',
-      shown: { current: null },
+      lastConversationHref: null,
     });
   });
   afterEach(() => vi.clearAllMocks());
@@ -219,12 +219,11 @@ describe('AppProtectedSidebar', () => {
   });
 
   it.each([
-    ['thread-9', '/acme/brand/agent/thread-9'],
-    ['new', '/acme/brand/agent/new'],
+    ['/acme/brand/agent/thread-9', '/acme/brand/agent/thread-9'],
     [null, '/acme/brand/agent'],
   ])('goes back to %s when Messages is hidden while open', (last, href) => {
     state.pathname = MESSAGES_PATH;
-    state.shown = { current: last };
+    state.lastConversationHref = last;
     renderSidebar({ moduleMenu: conversations });
     const menu = openMore();
     fireEvent.click(
