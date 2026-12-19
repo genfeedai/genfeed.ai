@@ -675,6 +675,7 @@ export class TwitterService {
   /**
    * Upload media (image or video) to Twitter
    * @param mediaUrls Carousel URLs; a single medium is `[url]` (max 4 images)
+   * @param inReplyToTweetId Tweet to reply to; without it this is a new post
    * @returns The tweet ID
    */
   public async uploadMedia(
@@ -687,6 +688,7 @@ export class TwitterService {
     settings: ChannelTargetSettings = {},
     credentialId?: string,
     mediaSource: TwitterMediaSource = 'external',
+    inReplyToTweetId?: string,
   ): Promise<string> {
     return this.publishingService.uploadMedia(
       organizationId,
@@ -698,6 +700,7 @@ export class TwitterService {
       settings,
       credentialId,
       mediaSource,
+      inReplyToTweetId,
     );
   }
 

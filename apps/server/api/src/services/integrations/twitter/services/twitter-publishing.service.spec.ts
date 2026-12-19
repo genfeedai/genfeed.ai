@@ -26,7 +26,13 @@ vi.mock(
   }),
 );
 
-import { downloadTwitterImage } from '@api/services/integrations/twitter/services/twitter-media-download.util';
+import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { TwitterSocialAdapter } from '@api/collections/workflows/services/adapters/twitter-social.adapter';
+import type { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
+import {
+  downloadTwitterImage,
+  downloadTwitterMedia,
+} from '@api/services/integrations/twitter/services/twitter-media-download.util';
 import {
   TwitterArticleMediaScopeError,
   TwitterPublishingService,
@@ -211,6 +217,41 @@ describe('TwitterPublishingService (X Articles)', () => {
         ),
       ).rejects.toThrow('Invalid X article ID');
       expect(mockPost).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('workflow reply', () => {
+    it.each([
+      ['with an image', 'https://cdn.example.com/reply.jpg'],
+      ['with text only', undefined],
+    ])('answers the post it was given %s', async (_label, mediaUrl) => {
+      vi.mocked(downloadTwitterMedia).mockResolvedValue(Buffer.from('jpg'));
+      mockUploadMedia.mockResolvedValue('media-1');
+      mockTweet.mockResolvedValue({ data: { id: 'reply-1' } });
+      const adapter = new TwitterSocialAdapter(
+        service as unknown as TwitterService,
+        {} as CredentialsService,
+        logger,
+      );
+
+      await adapter.createReplyPublisher()({
+        brandId: 'brand-1',
+        isAutoSendEnabled: true,
+        mediaUrl,
+        organizationId: 'org-1',
+        platform: 'twitter',
+        postId: '1999888777',
+        text: 'Nice post',
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowRunId: 'run-1',
+        workflowVersionId: 'version-1',
+      });
+
+      expect(mockTweet).toHaveBeenCalledExactlyOnceWith('Nice post', {
+        ...(mediaUrl ? { media: { media_ids: ['media-1'] } } : {}),
+        reply: { in_reply_to_tweet_id: '1999888777' },
+      });
     });
   });
 

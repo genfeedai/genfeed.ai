@@ -32,6 +32,7 @@ interface TweetMediaOptions {
       | [string, string, string, string];
   };
   quote_tweet_id?: string;
+  reply?: { in_reply_to_tweet_id: string };
   reply_settings?: string;
 }
 
@@ -151,6 +152,7 @@ export class TwitterPublishingService {
     settings: ChannelTargetSettings = {},
     credentialId?: string,
     mediaSource: TwitterMediaSource = 'external',
+    inReplyToTweetId?: string,
   ): Promise<string> {
     const url = `TwitterService ${CallerUtil.getCallerName()}`;
 
@@ -191,7 +193,12 @@ export class TwitterPublishingService {
       if (quoteTweetId) {
         tweetOptions.quote_tweet_id = quoteTweetId;
       }
-      const replySettings = resolveTwitterReplySettings(settings);
+      if (inReplyToTweetId) {
+        tweetOptions.reply = { in_reply_to_tweet_id: inReplyToTweetId };
+      }
+      const replySettings = inReplyToTweetId
+        ? undefined
+        : resolveTwitterReplySettings(settings);
       if (replySettings) {
         tweetOptions.reply_settings = replySettings;
       }

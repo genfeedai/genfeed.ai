@@ -29,7 +29,7 @@ const LEADING_AT_SIGN_PATTERN = /^@/;
  * Each method returns a bound function that can be injected directly into executors.
  *
  * Implemented:
- * - ReplyPublisher (postTweet with inReplyToTweetId)
+ * - ReplyPublisher (postTweet or uploadMedia with inReplyToTweetId)
  * - DmSender (sendCommentReplyDm)
  * - MentionChecker (searchRecentTweets with @username query)
  *
@@ -104,6 +104,7 @@ export class TwitterSocialAdapter {
           // configured media origin there. SaaS keeps raw workflow URLs
           // public-only so one tenant cannot read another's stored media.
           isSelfHostedDeployment() ? 'publisher' : 'external',
+          postId,
         );
         return {
           replyId: tweetId,

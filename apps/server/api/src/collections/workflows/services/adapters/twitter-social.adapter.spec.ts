@@ -111,6 +111,7 @@ describe('TwitterSocialAdapter', () => {
         {},
         undefined,
         'external',
+        'tweet_original',
       );
       expect(result.replyId).toBe('tweet_123');
       expect(result.replyUrl).toContain('tweet_123');
@@ -143,6 +144,7 @@ describe('TwitterSocialAdapter', () => {
         {},
         undefined,
         'publisher',
+        'tweet_original',
       );
     });
 
