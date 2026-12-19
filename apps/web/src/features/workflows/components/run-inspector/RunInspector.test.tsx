@@ -175,6 +175,22 @@ describe('RunInspector', () => {
     );
   });
 
+  it('prices a run again with the inputs of that run', async () => {
+    mocks.service.getCreditsEstimate.mockImplementation(
+      async (_workflowId: string, options?: { runId?: string }) => ({
+        availableCredits: 20,
+        breakdown: [],
+        hasInsufficientCredits: options?.runId !== 'exec-1',
+        totalCredits: options?.runId === 'exec-1' ? 12 : 48,
+      }),
+    );
+    renderInspector();
+    await userEvent.click(await primary('Run again'));
+
+    await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
+    expect(mocks.openConfirm.mock.calls[0]?.[0].message).toContain('12');
+  });
+
   it('starts a run again only after its price is confirmed', async () => {
     renderInspector();
     await userEvent.click(await primary('Run again'));

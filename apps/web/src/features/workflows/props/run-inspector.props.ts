@@ -24,6 +24,8 @@ export interface WorkflowRunState {
 export interface ConfirmWorkflowRunInput {
   name: string;
   onConfirm: () => void | Promise<void>;
+  /** Prices the inputs of this saved run. Needs `workflowId`. */
+  runId?: string;
   /** Prices the question. Leave out for work without an estimate. */
   workflowId?: string;
 }
