@@ -12,10 +12,14 @@ import type {
 } from '@genfeedai/contracts/desktop';
 import type { IAgentExternalTurnInput } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import { LocalControlPlaneServer } from '@genfeedai/local-server';
+import { DESKTOP_CLI_AGENT_RUNTIMES } from '../cli-agent-runtime.constants';
 import {
   type DesktopCliAgentCloudClient,
   DesktopCliAgentRuntimeService,
 } from '../cli-agent-runtime.service';
+import { AcpPermissionBroker } from './acp-permission-broker';
+import { AcpSessionManager } from './acp-session-manager';
+import { AcpProviderAdapter } from './local-agent-provider.adapter';
 
 interface FakeAcpSpawn {
   args: string[];
@@ -140,6 +144,120 @@ function createEventCollector(): {
   };
 
   return { emit, events, waitFor };
+}
+
+type ModelBackend = 'config-option' | 'legacy';
+
+/**
+ * A provider that answers each prompt with the model and mode its session is
+ * really on, and that restores both when a session is loaded again.
+ */
+function createStatefulAcpProvider(options: {
+  backend: ModelBackend;
+  isGrouped?: boolean;
+  isSilentOnLoad?: boolean;
+  rejectedModel?: string;
+}): ReturnType<typeof createFakeAcpServer> {
+  let currentModel = 'flash';
+  let currentMode = 'act';
+  const choices = [
+    { name: 'Flash', value: 'flash' },
+    { name: 'Pro', value: 'pro' },
+  ];
+  const describeSession = (): Record<string, unknown> => ({
+    ...(options.backend === 'legacy'
+      ? {
+          models: {
+            availableModels: choices.map(({ name, value }) => ({
+              modelId: value,
+              name,
+            })),
+            currentModelId: currentModel,
+          },
+        }
+      : {
+          configOptions: [
+            {
+              category: 'model',
+              currentValue: currentModel,
+              id: 'model-choice',
+              name: 'Model',
+              options: options.isGrouped
+                ? choices.map((choice) => ({
+                    group: choice.value,
+                    name: choice.name,
+                    options: [choice],
+                  }))
+                : choices,
+            },
+          ],
+        }),
+    modes: {
+      availableModes: [
+        { id: 'plan', name: 'Plan' },
+        { id: 'act', name: 'Act' },
+      ],
+      currentModeId: currentMode,
+    },
+  });
+
+  return createFakeAcpServer((message, send) => {
+    const params = (message.params ?? {}) as Record<string, string>;
+    const reply = (result: unknown): void =>
+      send({ id: message.id, jsonrpc: '2.0', result });
+    const reject = (text: string): void =>
+      send({
+        error: { code: -32602, message: text },
+        id: message.id,
+        jsonrpc: '2.0',
+      });
+    const selectModel = (model: string): void => {
+      if (model === options.rejectedModel) {
+        reject('Model switch refused');
+        return;
+      }
+      currentModel = model;
+      reply({});
+    };
+
+    if (message.method === 'initialize') {
+      reply({ agentCapabilities: { loadSession: true }, protocolVersion: 1 });
+    } else if (message.method === 'session/new') {
+      currentModel = 'flash';
+      currentMode = 'act';
+      reply({ ...describeSession(), sessionId: 'stateful-sess' });
+    } else if (message.method === 'session/load') {
+      reply(options.isSilentOnLoad ? null : describeSession());
+    } else if (message.method === 'session/set_model') {
+      if (options.backend === 'legacy') {
+        selectModel(params.modelId);
+      } else {
+        reject('session/set_model is not supported');
+      }
+    } else if (message.method === 'session/set_config_option') {
+      if (options.backend === 'legacy' || params.configId !== 'model-choice') {
+        reject(`Unknown option ${params.configId}`);
+      } else {
+        selectModel(params.value);
+      }
+    } else if (message.method === 'session/set_mode') {
+      currentMode = params.modeId;
+      reply({});
+    } else if (message.method === 'session/prompt') {
+      send({
+        jsonrpc: '2.0',
+        method: 'session/update',
+        params: {
+          sessionId: 'stateful-sess',
+          update: {
+            content: { text: `${currentModel}/${currentMode}`, type: 'text' },
+            sessionUpdate: 'agent_message_chunk',
+          },
+        },
+      });
+      reply({ stopReason: 'end_turn' });
+    }
+  });
 }
 
 function isTerminalEvent(entry: IDesktopCliAgentTurnEvent): boolean {
@@ -973,6 +1091,232 @@ describe('ACP provider adapter integration', () => {
     expect(terminal2.event).toMatchObject({
       code: 'cancelled',
       type: 'error',
+    });
+  });
+
+  function createProviderService(
+    fake: ReturnType<typeof createFakeAcpServer>,
+  ): {
+    runTurn: (turn: {
+      configValues?: Record<string, string>;
+      model?: string;
+      turnId: string;
+    }) => Promise<IDesktopCliAgentTurnEvent[]>;
+    service: DesktopCliAgentRuntimeService;
+  } {
+    const service = new DesktopCliAgentRuntimeService({
+      localControlPlane,
+      cloud: {
+        ...cloud,
+        appendExternalAgentTurn: async (threadId, input) => {
+          appendedTurns.push({ input, threadId });
+          storedThread = {
+            ...storedThread,
+            externalRuntime: {
+              runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+              sessionId: 'stateful-sess',
+            } as IDesktopCloudAgentThread['externalRuntime'],
+          };
+          return storedThread;
+        },
+        getAgentThread: async () => storedThread,
+      },
+      getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
+      getSessionToken: () => 'gf_test_token_12345',
+      killProcessTree: (child) => {
+        child.kill();
+      },
+      spawnProcess: fake.spawnProcess,
+      workDir,
+    });
+
+    return {
+      runTurn: async (turn) => {
+        const collector = createEventCollector();
+        await service.startTurn(
+          {
+            ...turn,
+            brandId: 'brand-1',
+            prompt: 'Which model is this?',
+            runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+            threadId: 'thread-acp-1',
+          },
+          collector.emit,
+        );
+        await collector.waitFor(isTerminalEvent);
+        return collector.events;
+      },
+      service,
+    };
+  }
+
+  function listRpcMethods(fake: ReturnType<typeof createFakeAcpServer>) {
+    return fake.spawns.map((spawn) =>
+      spawn.receivedRpc.map((rpc) => rpc.method),
+    );
+  }
+
+  it.each(['config-option', 'legacy'] as const)(
+    'returns %s models on a restored session to the runtime default when a turn drops its override',
+    async (backend) => {
+      const fake = createStatefulAcpProvider({ backend });
+      const { runTurn } = createProviderService(fake);
+
+      const overridden = await runTurn({
+        model: 'pro',
+        turnId: 'turn-default-0001',
+      });
+      expect(overridden.find(isTerminalEvent)?.event).toMatchObject({
+        text: 'pro/act',
+        type: 'completed',
+      });
+
+      const defaulted = await runTurn({ turnId: 'turn-default-0002' });
+      expect(listRpcMethods(fake)[1]).toContain('session/load');
+      expect(defaulted.find(isTerminalEvent)?.event).toMatchObject({
+        text: 'flash/act',
+        type: 'completed',
+      });
+      expect(
+        defaulted.find((entry) => entry.event.type === 'session')?.event,
+      ).toMatchObject({ model: 'flash' });
+    },
+  );
+
+  // The service gives every turn its own gateway token, so only the adapter
+  // itself can be driven twice on one warm process.
+  it.each(['config-option', 'legacy'] as const)(
+    'returns %s models on a reused session to the runtime default when a turn drops its override',
+    async (backend) => {
+      const fake = createStatefulAcpProvider({ backend });
+      const sessionManager = new AcpSessionManager();
+      const adapter = new AcpProviderAdapter(
+        sessionManager,
+        new AcpPermissionBroker(),
+      );
+      const runTurn = async (model?: string) => {
+        const handle = await adapter.executeTurn({
+          activeWorkspaceRoot: null,
+          classifyFailure: (_runtime, message) => ({
+            code: 'process-failed',
+            message,
+          }),
+          emit: () => undefined,
+          environment: {},
+          isCancelled: () => false,
+          killProcessTree: (child) => {
+            child.kill();
+          },
+          mcpConfigDir: workDir,
+          mcpEndpoint: 'https://api.genfeed.ai/mcp',
+          onActivity: () => undefined,
+          redactSecrets: (value) => value,
+          request: {
+            ...(model ? { model } : {}),
+            prompt: 'Which model is this?',
+            runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+            turnId: 'turn-reused-0001',
+          },
+          resumeSessionId: null,
+          runtime:
+            DESKTOP_CLI_AGENT_RUNTIMES[
+              AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI
+            ],
+          spawnProcess: fake.spawnProcess,
+          systemPrompt: 'Base prompt',
+          threadId: 'thread-acp-1',
+          token: 'turn-token',
+          workspaceDir: workDir,
+          workspaceFolder: null,
+        });
+        return handle.resultPromise;
+      };
+
+      expect(await runTurn('pro')).toMatchObject({
+        failure: null,
+        model: 'pro',
+        text: 'pro/act',
+      });
+      expect(await runTurn()).toMatchObject({
+        failure: null,
+        model: 'flash',
+        text: 'flash/act',
+      });
+      expect(fake.spawns).toHaveLength(1);
+      sessionManager.disposeAll();
+    },
+  );
+
+  it('restores the default when the provider says nothing about models on load', async () => {
+    const fake = createStatefulAcpProvider({
+      backend: 'config-option',
+      isSilentOnLoad: true,
+    });
+    const { runTurn } = createProviderService(fake);
+
+    await runTurn({ model: 'pro', turnId: 'turn-silent-0001' });
+    const defaulted = await runTurn({ turnId: 'turn-silent-0002' });
+
+    expect(listRpcMethods(fake)[1]).toContain('session/load');
+    expect(defaulted.find(isTerminalEvent)?.event).toMatchObject({
+      text: 'flash/act',
+      type: 'completed',
+    });
+  });
+
+  it.each(['config-option', 'legacy'] as const)(
+    'fails before prompting when %s models cannot return to the default',
+    async (backend) => {
+      const fake = createStatefulAcpProvider({
+        backend,
+        rejectedModel: 'flash',
+      });
+      const { runTurn } = createProviderService(fake);
+
+      await runTurn({ model: 'pro', turnId: 'turn-refused-0001' });
+      const refused = await runTurn({ turnId: 'turn-refused-0002' });
+
+      expect(refused.find(isTerminalEvent)?.event).toMatchObject({
+        message: expect.stringContaining('default model (flash)'),
+        type: 'error',
+      });
+      expect(listRpcMethods(fake)[1]).not.toContain('session/prompt');
+    },
+  );
+
+  it('changes mode and model on a restored session the way the provider advertises them', async () => {
+    const fake = createStatefulAcpProvider({ backend: 'config-option' });
+    const { runTurn } = createProviderService(fake);
+
+    await runTurn({ turnId: 'turn-restore-0001' });
+    const restored = await runTurn({
+      configValues: { mode: 'plan' },
+      model: 'pro',
+      turnId: 'turn-restore-0002',
+    });
+
+    expect(listRpcMethods(fake)[1]).toContain('session/load');
+    expect(restored.find(isTerminalEvent)?.event).toMatchObject({
+      text: 'pro/plan',
+      type: 'completed',
+    });
+  });
+
+  it('offers grouped model choices and sends the chosen one back', async () => {
+    const fake = createStatefulAcpProvider({
+      backend: 'config-option',
+      isGrouped: true,
+    });
+    const { runTurn } = createProviderService(fake);
+
+    const chosen = await runTurn({
+      model: 'pro',
+      turnId: 'turn-grouped-0001',
+    });
+
+    expect(chosen.find(isTerminalEvent)?.event).toMatchObject({
+      text: 'pro/act',
+      type: 'completed',
     });
   });
 });

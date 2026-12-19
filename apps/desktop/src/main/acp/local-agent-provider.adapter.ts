@@ -417,27 +417,55 @@ function classifyAcpError(
   );
 }
 
+async function selectAcpModel(
+  pooledSession: AcpPooledSession,
+  modelId: string,
+): Promise<void> {
+  const { client, modelConfigId, modelSource, sessionId } = pooledSession;
+  if (modelSource === 'config_option') {
+    await client.setConfigOption({
+      configId: modelConfigId ?? 'model',
+      sessionId,
+      value: modelId,
+    });
+  } else {
+    await client.setSessionModel({ modelId, sessionId });
+  }
+  pooledSession.modelId = modelId;
+}
+
+async function restoreAcpDefaultModel(
+  pooledSession: AcpPooledSession,
+): Promise<void> {
+  const { defaultModelId, modelId } = pooledSession;
+  if (modelId === defaultModelId) {
+    return;
+  }
+  const advice = 'Pick a model for this thread or start a new conversation.';
+  if (!defaultModelId) {
+    throw new Error(
+      `This conversation is still on ${modelId} and the runtime did not say which model is its default. ${advice}`,
+    );
+  }
+  try {
+    await selectAcpModel(pooledSession, defaultModelId);
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Could not switch back to the default model (${defaultModelId}). ${advice} ${cause}`,
+      { cause: error },
+    );
+  }
+}
+
 async function configureAcpSession(
   pooledSession: AcpPooledSession,
   request: IDesktopCliAgentTurnRequest,
 ): Promise<string | undefined> {
-  let resolvedModel = request.model ?? pooledSession.modelId;
-
-  if (request.model && request.model !== pooledSession.modelId) {
-    if (pooledSession.modelSource === 'config_option') {
-      await pooledSession.client.setConfigOption({
-        configId: pooledSession.modelConfigId ?? 'model',
-        sessionId: pooledSession.sessionId,
-        value: request.model,
-      });
-    } else {
-      await pooledSession.client.setSessionModel({
-        modelId: request.model,
-        sessionId: pooledSession.sessionId,
-      });
-    }
-    pooledSession.modelId = request.model;
-    resolvedModel = request.model;
+  if (!request.model) {
+    await restoreAcpDefaultModel(pooledSession);
+  } else if (request.model !== pooledSession.modelId) {
+    await selectAcpModel(pooledSession, request.model);
   }
 
   if (request.configValues) {
@@ -460,7 +488,7 @@ async function configureAcpSession(
     }
   }
 
-  return resolvedModel;
+  return pooledSession.modelId;
 }
 
 /**
