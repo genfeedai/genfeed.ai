@@ -1031,6 +1031,27 @@ describe('DesktopCliAgentRuntimeService', () => {
     expect(JSON.stringify(completed)).not.toContain(TOKEN);
   });
 
+  it('tells the caller when a permission answer was not applied', () => {
+    const service = createService();
+
+    expect(
+      service.respondPermission({
+        decision: 'allow-once',
+        requestId: 'perm_gone',
+        turnId: 'turn-gone',
+      }),
+    ).toBe('expired');
+    for (const malformed of [
+      undefined,
+      { decision: 'allow-once', requestId: 'perm_gone' },
+      { decision: 'yes', requestId: 'perm_gone', turnId: 'turn-gone' },
+    ]) {
+      expect(() => service.respondPermission(malformed)).toThrow(
+        'Invalid permission response.',
+      );
+    }
+  });
+
   it('requires a Genfeed desktop session', async () => {
     session = null;
     const service = createService();

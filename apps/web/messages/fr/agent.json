@@ -775,6 +775,9 @@
     "alwaysInWorkspace": "Toujours dans l’espace",
     "decline": "Refuser",
     "declined": "Refusé : {title}",
+    "expired": "N’est plus en attente : {title}",
+    "notAllowed": "Non autorisé : {title}",
+    "submitFailed": "Votre réponse n’a pas pu être confirmée auprès de l’agent local. Réessayez.",
     "title": "Autoriser la commande locale ?"
   },
   "desktopRuntimeBar": {

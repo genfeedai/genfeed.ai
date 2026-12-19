@@ -1,5 +1,6 @@
 import type {
   ContentSpecialistRole,
+  DesktopCliAgentPermissionOutcome,
   DesktopCliAgentStartupPhase,
 } from '@genfeedai/contracts/desktop';
 
@@ -8,7 +9,8 @@ export interface PendingAcpPermission {
   kind: string;
   options: Array<{ id: string; kind: string; label: string }>;
   requestId: string;
-  resolution?: 'allow-always-workspace' | 'allow-once' | 'deny';
+  /** What Desktop confirmed it did. Unset while the request is open. */
+  resolution?: DesktopCliAgentPermissionOutcome;
   threadId: string | null;
   title: string;
   turnId: string;
@@ -39,7 +41,7 @@ export interface AgentChatAcpOutputActions {
   addPendingAcpPermission: (permission: PendingAcpPermission) => void;
   resolvePendingAcpPermission: (
     requestId: string,
-    resolution: 'allow-always-workspace' | 'allow-once' | 'deny',
+    resolution: DesktopCliAgentPermissionOutcome,
   ) => void;
   clearTurnAcpPermissions: (turnId: string) => void;
   setFocusedOutputId: (id: string | null) => void;

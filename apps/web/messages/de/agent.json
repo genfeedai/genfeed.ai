@@ -775,6 +775,9 @@
     "alwaysInWorkspace": "Immer im Arbeitsbereich",
     "decline": "Ablehnen",
     "declined": "Abgelehnt: {title}",
+    "expired": "Wartet nicht mehr: {title}",
+    "notAllowed": "Nicht erlaubt: {title}",
+    "submitFailed": "Ihre Antwort konnte vom lokalen Agenten nicht bestätigt werden. Versuchen Sie es erneut.",
     "title": "Lokalen Befehl erlauben?"
   },
   "desktopRuntimeBar": {
