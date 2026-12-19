@@ -87,9 +87,10 @@ describe('ChatJourneyPage', () => {
     expect(screen.getByText(nextMission.label)).toBeInTheDocument();
     expect(screen.getByText('Completed')).toBeInTheDocument();
     expect(screen.getByText('Recommended next')).toBeInTheDocument();
+    // The shell already navigates; the page only links to its missions.
     expect(
-      screen.getByRole('link', { name: /back to onboarding/i }),
-    ).toHaveAttribute('href', '/onboarding');
+      screen.getAllByRole('link').map((link) => link.getAttribute('href')),
+    ).toEqual(ONBOARDING_JOURNEY_MISSIONS.map((mission) => mission.ctaHref));
   });
 
   it('renders chrome and placeholder stats while organization settings load', () => {
@@ -104,9 +105,6 @@ describe('ChatJourneyPage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Activation Journey' }),
     ).toHaveClass('sr-only');
-    expect(
-      screen.getByRole('link', { name: /back to onboarding/i }),
-    ).toHaveAttribute('href', '/onboarding');
     expect(screen.getByText('Available to unlock')).toBeInTheDocument();
     expect(screen.getByText('Journey unlocked')).toBeInTheDocument();
     expect(
