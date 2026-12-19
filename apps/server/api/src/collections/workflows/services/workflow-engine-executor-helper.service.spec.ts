@@ -333,6 +333,72 @@ describe('WorkflowEngineExecutorHelperService.createAndLinkProcessingOutput', ()
       expect.objectContaining({ isByok: true }),
     );
   });
+
+  // The stuck-ingredient cron spares a video only when it can read both.
+  it.each(['replicate', 'fal', 'heygen'])(
+    'saves the job id with its provider once %s accepts the work',
+    async (provider) => {
+      const metadata = new Map<string, Record<string, unknown>>();
+      const service = new WorkflowEngineExecutorHelperService(
+        {} as ConfigService,
+        {
+          createMediaDocumentsInternal: async () => ({
+            ingredientData: { id: 'ingredient-1' },
+            metadataData: { id: 'metadata-1' },
+          }),
+        } as never,
+        {
+          patch: async (id: string, fields: Record<string, unknown>) => {
+            metadata.set(id, { ...metadata.get(id), ...fields });
+          },
+        } as never,
+        { patch: async () => undefined } as never,
+        {
+          createBeforeProviderSubmission: async () => ({
+            continuationId: 'continuation-1',
+          }),
+          markProviderSubmitted: async () => undefined,
+        } as never,
+      );
+
+      await service.createAndLinkProcessingOutput({
+        continuation: {
+          actionId: 'videoUpscale',
+          context: {
+            executionId: 'execution-1',
+            organizationId: 'org-1',
+            runId: 'run-1',
+            userId: 'user-1',
+            workflowId: 'workflow-1',
+            workflowVersionId: 'version-1',
+          },
+          node: {
+            config: {},
+            id: 'upscale',
+            inputs: [],
+            label: 'Upscale',
+            type: 'videoUpscale',
+          },
+          provider,
+        },
+        output: {
+          brandId: 'brand-1',
+          category: IngredientCategory.VIDEO,
+          extension: MetadataExtension.MP4,
+          organizationId: 'org-1',
+          userId: 'user-1',
+        },
+        resultUrl: (ingredientId) => `/videos/${ingredientId}`,
+        runProvider: async () => 'job-1',
+      });
+
+      expect(metadata.get('metadata-1')).toMatchObject({
+        externalId: 'job-1',
+        externalProvider: provider,
+        result: '/videos/ingredient-1',
+      });
+    },
+  );
 });
 
 describe('WorkflowEngineExecutorHelperService.requireMediaAsset activated storage', () => {

@@ -316,12 +316,14 @@ export class WorkflowEngineExecutorHelperService {
     // Callback routing is continuation-owned. This denormalized provider id is
     // retained for media discovery, but it must not turn accepted provider
     // work into a failed workflow if the callback can still finalize by the
-    // immutable continuation/ingredient identity.
+    // immutable continuation/ingredient identity. The stuck-ingredient cron
+    // spares accepted video work only when it can read both id and provider.
     await this.metadataService
       .patch(
         pendingOutput.metadataId,
         new MetadataEntity({
           externalId,
+          externalProvider: args.continuation.provider,
           result: args.resultUrl(pendingOutput.ingredientId),
         }),
       )

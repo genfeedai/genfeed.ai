@@ -290,6 +290,63 @@ describe('CronIngredientsService', () => {
       );
     });
 
+    it.each([
+      ['a Replicate upscale', 'replicate', []],
+      ['a fal generation', 'fal', []],
+      ['a HeyGen lip sync', 'heygen', []],
+      ['a job with no saved provider', null, ['workflow-video']],
+    ])(
+      'after 30 minutes, fails %s only when nothing names its provider',
+      async (_case, externalProvider, failedIds) => {
+        interface AcceptedVideoFilter {
+          category?: string;
+          metadata?: {
+            is: {
+              externalId: { not: null };
+              externalProvider: { in: string[] };
+            };
+          };
+        }
+        // The stored row answers the sweep's own exemptions.
+        ingredientsService.findAll.mockImplementation((async (query: {
+          where: { NOT?: AcceptedVideoFilter[] };
+        }) => {
+          const isSpared = query.where.NOT?.some(
+            ({ category, metadata }) =>
+              category === IngredientCategory.VIDEO &&
+              externalProvider !== null &&
+              metadata?.is.externalProvider?.in.includes(externalProvider),
+          );
+          const isTimeoutSweep = query.where.NOT !== undefined;
+          return {
+            docs:
+              isTimeoutSweep && !isSpared
+                ? [
+                    {
+                      category: IngredientCategory.VIDEO,
+                      createdAt: new Date(Date.now() - 45 * 60 * 1000),
+                      id: 'workflow-video',
+                      metadata: { externalId: 'job-1', externalProvider },
+                      status: IngredientStatus.PROCESSING,
+                    },
+                  ]
+                : [],
+          };
+        }) as never);
+        const failed: string[] = [];
+        ingredientsService.patchAll.mockImplementation((async (where: {
+          id: { in: string[] };
+        }) => {
+          failed.push(...where.id.in);
+          return { modifiedCount: where.id.in.length, modifiedIds: [] };
+        }) as never);
+
+        await service.checkStuckProcessingIngredients();
+
+        expect(failed).toEqual(failedIds);
+      },
+    );
+
     describe('timed-out prediction recovery', () => {
       const timedOut = (id: string, externalId: string) => ({
         category: IngredientCategory.IMAGE,
