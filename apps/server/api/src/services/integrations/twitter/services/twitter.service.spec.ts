@@ -158,6 +158,44 @@ describe('TwitterService', () => {
     });
   });
 
+  describe('getTweetReplies', () => {
+    const failWith = (code: number) => {
+      service.twitterClient = {
+        v2: {
+          get: vi.fn().mockRejectedValue(
+            Object.assign(new Error(`Request failed with code ${code}`), {
+              code,
+            }),
+          ),
+        },
+      } as unknown as TwitterApi;
+    };
+
+    it('reports a 402 as the X account balance failure operators are alerted on', async () => {
+      failWith(402);
+
+      await expect(service.getTweetReplies('tweet-1')).rejects.toMatchObject({
+        providerBalance: {
+          failure: 'insufficient-credit',
+          provider: 'twitter',
+        },
+        reason: 'spend_cap_reached',
+        statusCode: 402,
+      });
+    });
+
+    it('leaves a rate limit as X sent it', async () => {
+      failWith(429);
+
+      const error: unknown = await service
+        .getTweetReplies('tweet-1')
+        .catch((reason: unknown) => reason);
+
+      expect(error).toMatchObject({ code: 429 });
+      expect(error).not.toHaveProperty('providerBalance');
+    });
+  });
+
   describe('getTrends', () => {
     it('fetches trending topics', async () => {
       vi.spyOn(service, 'refreshToken').mockResolvedValue(

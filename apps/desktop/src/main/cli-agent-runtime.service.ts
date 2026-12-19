@@ -14,6 +14,7 @@ import {
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCliAgentEvent,
+  DesktopCliAgentPermissionOutcome,
   IDesktopCliAgentPermissionResponse,
   IDesktopCliAgentRuntimeCapabilities,
   IDesktopCliAgentTurnEvent,
@@ -445,11 +446,12 @@ export class DesktopCliAgentRuntimeService {
     this.cancelAll();
     this.permissionBroker.disposeAll();
     this.sessionManager.disposeAll();
+    this.modelCatalog.disposeAll();
   }
 
-  respondPermission(rawResponse: unknown): void {
+  respondPermission(rawResponse: unknown): DesktopCliAgentPermissionOutcome {
     if (!isRecord(rawResponse)) {
-      return;
+      throw new Error('Invalid permission response.');
     }
 
     const requestId =
@@ -464,7 +466,7 @@ export class DesktopCliAgentRuntimeService {
         decision !== 'allow-always-workspace' &&
         decision !== 'deny')
     ) {
-      return;
+      throw new Error('Invalid permission response.');
     }
 
     const response: IDesktopCliAgentPermissionResponse = {
@@ -475,7 +477,7 @@ export class DesktopCliAgentRuntimeService {
       requestId,
       turnId,
     };
-    this.permissionBroker.respond(response);
+    return this.permissionBroker.respond(response);
   }
 
   async listCapabilities(
@@ -487,6 +489,13 @@ export class DesktopCliAgentRuntimeService {
     )
       ? [runtimeKey]
       : [...AGENT_EXTERNAL_RUNTIME_KEY_VALUES];
+    const generation = this.sessionGeneration;
+    // Checked after every wait, so a disposed service never starts a process.
+    const assertCurrent = (): void => {
+      if (generation !== this.sessionGeneration) {
+        throw new DesktopCliAgentRequestError('Session changed.');
+      }
+    };
 
     if (!this.workspaceDirPrepared) {
       await fs.promises.mkdir(this.workspaceDir, {
@@ -502,6 +511,7 @@ export class DesktopCliAgentRuntimeService {
     for (const key of keys) {
       const runtime = DESKTOP_CLI_AGENT_RUNTIMES[key];
       const adapter = await this.resolveRuntimeAdapter(runtime);
+      assertCurrent();
       const features = resolveProviderFeatures({
         platform: this.options.platform,
         runtimeKey: key,
@@ -522,6 +532,7 @@ export class DesktopCliAgentRuntimeService {
           runtimeKey: key,
           transport: 'cli-stream',
         });
+        assertCurrent();
         continue;
       }
 
@@ -539,6 +550,7 @@ export class DesktopCliAgentRuntimeService {
       } catch {
         // Provider binary absent or unauthenticated; omit live models gracefully.
       }
+      assertCurrent();
     }
 
     return results;

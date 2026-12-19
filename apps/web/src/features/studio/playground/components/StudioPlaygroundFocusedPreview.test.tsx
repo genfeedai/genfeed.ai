@@ -87,6 +87,14 @@ describe('focused Playground iteration', () => {
     state.orgId = 'org-1';
     state.pending = false;
   });
+  it('aligns the title left beside its buttons on phones', () => {
+    renderPreview();
+    const titleId = screen.getByRole('dialog').getAttribute('aria-labelledby');
+    const header = document.getElementById(titleId ?? '')?.parentElement;
+
+    expect(header).toHaveClass('text-left');
+    expect(header).not.toHaveClass('text-center');
+  });
   it('separates persisted relationships from recent fallback and selects without mutating a draft', async () => {
     const { onSelect } = renderPreview();
     expect(

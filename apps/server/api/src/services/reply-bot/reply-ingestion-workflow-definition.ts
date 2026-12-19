@@ -44,8 +44,12 @@ export interface ReplyPostWatchWorkflowInput {
   postPreview?: string;
 }
 
+/** Why a watch attempt read nothing, as opposed to reading no comments. */
+export type ReplyPostWatchBlockedReason = 'credits_depleted';
+
 export interface ReplyPostWatchWorkflowResult {
   attempt: number;
+  blockedReason?: ReplyPostWatchBlockedReason;
   commentsFound: number;
   enqueued: number;
   organizationId: string;

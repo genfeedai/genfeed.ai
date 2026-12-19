@@ -14,6 +14,7 @@ import {
   isTwitterAuthorizationError,
   isTwitterRateLimitError,
   isTwitterScopeOrTierError,
+  toTwitterProviderError,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import type { ArticleCreateDraftRequest } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
@@ -515,11 +516,12 @@ export class TwitterService {
 
       return replies;
     } catch (error: unknown) {
+      const providerError = toTwitterProviderError(error);
       this.loggerService.error(
         `${caller} failed for conversation ${cleanId}`,
-        error,
+        providerError,
       );
-      throw error;
+      throw providerError;
     }
   }
 

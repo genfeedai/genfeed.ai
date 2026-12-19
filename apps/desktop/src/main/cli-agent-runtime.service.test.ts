@@ -11,6 +11,7 @@ import type {
 } from '@genfeedai/contracts/desktop';
 import type { IAgentExternalTurnInput } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import { LocalControlPlaneServer } from '@genfeedai/local-server';
+import type { LocalAgentProviderAdapter } from './acp/local-agent-provider.adapter';
 import { DESKTOP_CLI_AGENT_RUNTIMES } from './cli-agent-runtime.constants';
 import {
   classifyDesktopCliAgentFailure,
@@ -189,6 +190,89 @@ describe('DesktopCliAgentRuntimeService', () => {
     await new Promise((resolve) => setImmediate(resolve));
     expect(appended).toEqual([]);
     expect(events.some((item) => item.event.type === 'completed')).toBe(false);
+  });
+
+  it('never starts a capability probe when disposed during adapter detection', async () => {
+    const adapter = Promise.withResolvers<LocalAgentProviderAdapter>();
+    const detecting = Promise.withResolvers<void>();
+    const service = createService({
+      resolveAdapter: () => {
+        detecting.resolve();
+        return adapter.promise;
+      },
+    });
+    const discovery = service.listCapabilities('local/opencode-cli');
+    const outcome = discovery.then(
+      () => 'listed',
+      (error: Error) => error.message,
+    );
+    await detecting.promise;
+
+    service.dispose();
+    adapter.resolve({ transport: 'acp' } as LocalAgentProviderAdapter);
+
+    expect(await outcome).toBe('Session changed.');
+    expect(spawnCalls).toEqual([]);
+  });
+
+  it('stops the running probe and starts no further one when disposed', async () => {
+    for (const command of ['opencode', 'claude', 'codex'] as const) {
+      const probes: Array<{ child: FakeChild; command: string }> = [];
+      const service = createService({
+        spawnProcess: (spawnedCommand) => {
+          const probe = new FakeChild();
+          probes.push({ child: probe, command: spawnedCommand });
+          if (spawnedCommand !== command) {
+            probe.close(1);
+          }
+          return probe as unknown as ChildProcess;
+        },
+      });
+      const outcome = service.listCapabilities().then(
+        () => 'listed',
+        (error: Error) => error.message,
+      );
+      await waitFor(() => probes.at(-1)?.command === command);
+      const startedBeforeDispose = probes.length;
+
+      service.dispose();
+
+      expect(await outcome).toBe('Session changed.');
+      expect(probes.at(-1)?.child.killedWith).toEqual(['tree']);
+      expect(probes).toHaveLength(startedBeforeDispose);
+    }
+  });
+
+  it('discovers capabilities again after a dispose', async () => {
+    const probes: FakeChild[] = [];
+    const service = createService({
+      spawnProcess: () => {
+        const probe = new FakeChild();
+        probes.push(probe);
+        return probe as unknown as ChildProcess;
+      },
+    });
+    const stopped = service
+      .listCapabilities('local/codex-cli')
+      .catch(() => null);
+    await waitFor(() => probes.length === 1);
+    service.dispose();
+
+    const listed = service.listCapabilities('local/codex-cli');
+    await waitFor(() => probes.length === 2);
+    probes[1]?.emitLines([
+      {
+        models: [
+          { display_name: 'Astra', slug: 'gpt-6.3-astra', visibility: 'list' },
+        ],
+      },
+    ]);
+    probes[1]?.close(0);
+
+    expect((await listed)[0]?.models).toEqual([
+      { id: 'gpt-6.3-astra', label: 'Astra' },
+    ]);
+    expect(await stopped).toBeNull();
   });
 
   it('runs a Claude turn, streams events, and saves it to the Genfeed thread', async () => {
@@ -945,6 +1029,27 @@ describe('DesktopCliAgentRuntimeService', () => {
     const completed = events.at(-1)?.event;
     expect(completed).toMatchObject({ isPersisted: false, type: 'completed' });
     expect(JSON.stringify(completed)).not.toContain(TOKEN);
+  });
+
+  it('tells the caller when a permission answer was not applied', () => {
+    const service = createService();
+
+    expect(
+      service.respondPermission({
+        decision: 'allow-once',
+        requestId: 'perm_gone',
+        turnId: 'turn-gone',
+      }),
+    ).toBe('expired');
+    for (const malformed of [
+      undefined,
+      { decision: 'allow-once', requestId: 'perm_gone' },
+      { decision: 'yes', requestId: 'perm_gone', turnId: 'turn-gone' },
+    ]) {
+      expect(() => service.respondPermission(malformed)).toThrow(
+        'Invalid permission response.',
+      );
+    }
   });
 
   it('requires a Genfeed desktop session', async () => {

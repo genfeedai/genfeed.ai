@@ -1,4 +1,4 @@
-import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
+import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import {
   type SignupGrantEligibility,
@@ -277,15 +277,10 @@ export class OnboardingCreditGrantsService {
   private async runSerializable<T>(
     operation: (tx: PrismaTransactionClient) => Promise<T>,
   ): Promise<T> {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        return await this.transactionUtil.runInTransaction(operation, {
-          isolationLevel: 'Serializable',
-        });
-      } catch (error: unknown) {
-        if (!isCreditTransactionConflict(error) || attempt === 2) throw error;
-      }
-    }
-    throw new Error('Onboarding grant exhausted serialization retries');
+    return retryOnCreditConflict(() =>
+      this.transactionUtil.runInTransaction(operation, {
+        isolationLevel: 'Serializable',
+      }),
+    );
   }
 }

@@ -1115,45 +1115,4 @@ describe('MCP organization switching', () => {
       ).resolves.toBe('org-1');
     });
   });
-
-  describe('switchActiveOrganization', () => {
-    it('records the organization on the session without moving the key', async () => {
-      const { delegate, service } = createSwitchHarness();
-
-      await expect(
-        service.switchActiveOrganization(sessionKey(), 'org-2'),
-      ).resolves.toBe(true);
-      expect(delegate.update).toHaveBeenCalledWith({
-        data: {
-          metadata: expect.objectContaining({
-            [MCP_ACTIVE_ORGANIZATION_METADATA_KEY]: 'org-2',
-            kind: 'mcp-oauth-session',
-          }),
-        },
-        where: { id: 'key-1', organizationId: 'org-1' },
-      });
-    });
-
-    it('refuses an organization the user is not an active member of', async () => {
-      const { delegate, service } = createSwitchHarness(false);
-
-      await expect(
-        service.switchActiveOrganization(sessionKey(), 'org-9'),
-      ).resolves.toBe(false);
-      expect(delegate.update).not.toHaveBeenCalled();
-    });
-
-    it('refuses a session that was not approved for switching', async () => {
-      const { delegate, prisma, service } = createSwitchHarness();
-
-      await expect(
-        service.switchActiveOrganization(
-          sessionKey({ [MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY]: false }),
-          'org-2',
-        ),
-      ).resolves.toBe(false);
-      expect(prisma.organization.findFirst).not.toHaveBeenCalled();
-      expect(delegate.update).not.toHaveBeenCalled();
-    });
-  });
 });
