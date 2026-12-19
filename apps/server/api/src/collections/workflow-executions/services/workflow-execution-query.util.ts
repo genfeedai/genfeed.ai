@@ -8,6 +8,7 @@ import { scopedWhere } from '@api/tenancy/scoped-where';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { Prisma } from '@genfeedai/prisma';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
+import { traced } from '@libs/tracing/traced';
 
 type CustomerExecutionQuery = Pick<
   WorkflowExecutionQueryDto,
@@ -72,32 +73,35 @@ function systemWorkflowIds(canonicalId: string, prisma: PrismaService) {
   );
 }
 
-export async function resolveCustomerExecutionWorkflowIds(
-  prisma: PrismaService,
-  organizationId: string,
-  query: Pick<CustomerExecutionQuery, 'brandId'> = {},
-): Promise<CustomerExecutionWorkflowIds> {
-  const [authored, agentTurn, batch] = await Promise.all([
-    prisma.workflow.findMany({
-      select: { id: true },
-      where: scopedWhere(organizationId, {
-        ...EXCLUDE_SYSTEM_WORKFLOW,
-        ...(query.brandId ? { brandId: query.brandId } : {}),
+export const resolveCustomerExecutionWorkflowIds = traced(
+  'resolveCustomerExecutionWorkflowIds',
+  async (
+    prisma: PrismaService,
+    organizationId: string,
+    query: Pick<CustomerExecutionQuery, 'brandId'> = {},
+  ): Promise<CustomerExecutionWorkflowIds> => {
+    const [authored, agentTurn, batch] = await Promise.all([
+      prisma.workflow.findMany({
+        select: { id: true },
+        where: scopedWhere(organizationId, {
+          ...EXCLUDE_SYSTEM_WORKFLOW,
+          ...(query.brandId ? { brandId: query.brandId } : {}),
+        }),
       }),
-    }),
-    systemWorkflowIds('agent.turn.execute', prisma),
-    // A brand-filtered view never includes batch runs (they record no brand).
-    query.brandId
-      ? Promise.resolve([])
-      : systemWorkflowIds(BATCH_WORKFLOW_EXECUTION_ID, prisma),
-  ]);
+      systemWorkflowIds('agent.turn.execute', prisma),
+      // A brand-filtered view never includes batch runs (they record no brand).
+      query.brandId
+        ? Promise.resolve([])
+        : systemWorkflowIds(BATCH_WORKFLOW_EXECUTION_ID, prisma),
+    ]);
 
-  return {
-    agentTurn: agentTurn.map(({ id }) => id),
-    authored: authored.map(({ id }) => id),
-    batch: batch.map(({ id }) => id),
-  };
-}
+    return {
+      agentTurn: agentTurn.map(({ id }) => id),
+      authored: authored.map(({ id }) => id),
+      batch: batch.map(({ id }) => id),
+    };
+  },
+);
 
 /**
  * `buildCustomerExecutionWhere` with the workflow arms expressed as
@@ -319,18 +323,24 @@ export function buildCustomerExecutionWhere(
 }
 
 /** The same customer activity as a Prisma filter and as a SQL predicate. */
-export async function resolveCustomerExecutionScope(
-  prisma: PrismaService,
-  organizationId: string,
-  query: CustomerExecutionQuery,
-): Promise<{ sql: Prisma.Sql; where: Prisma.WorkflowExecutionWhereInput }> {
-  const ids = await resolveCustomerExecutionWorkflowIds(
-    prisma,
-    organizationId,
-    query,
-  );
-  return {
-    sql: buildCustomerExecutionSql(organizationId, query, ids),
-    where: buildCustomerExecutionWhere(organizationId, query, ids),
-  };
-}
+export const resolveCustomerExecutionScope = traced(
+  'resolveCustomerExecutionScope',
+  async (
+    prisma: PrismaService,
+    organizationId: string,
+    query: CustomerExecutionQuery,
+  ): Promise<{
+    sql: Prisma.Sql;
+    where: Prisma.WorkflowExecutionWhereInput;
+  }> => {
+    const ids = await resolveCustomerExecutionWorkflowIds(
+      prisma,
+      organizationId,
+      query,
+    );
+    return {
+      sql: buildCustomerExecutionSql(organizationId, query, ids),
+      where: buildCustomerExecutionWhere(organizationId, query, ids),
+    };
+  },
+);
