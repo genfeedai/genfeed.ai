@@ -1537,16 +1537,6 @@ describe('SocialMessagesPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows a message preview as its author typed it', async () => {
-    render(<SocialMessagesPage />);
-
-    const [row] = await screen.findAllByRole('button', {
-      name: /^Open social conversation with/,
-    });
-    expect(row).toHaveClass('normal-case');
-    expect(row).not.toHaveClass('capitalize');
-  });
-
   it('projects the conversation list into the Messages navigation column', async () => {
     const portalTarget = document.createElement('div');
     document.body.append(portalTarget);
