@@ -449,7 +449,9 @@ describe('PostGroupPersistenceService', () => {
       organizationId: 'org-1',
     });
 
-    expect(result.docs[0]?.targets[0]?.isConvertingVideo).toBe(true);
+    expect(result.docs[0]?.targets).toEqual([
+      expect.objectContaining({ isConvertingVideo: true }),
+    ]);
   });
 
   it('turns the requested page into a SQL limit and offset and reports the SQL total', async () => {
