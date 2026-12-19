@@ -473,7 +473,10 @@
     "openAnalytics": "Abrir analíticas",
     "openInLibrary": "Abrir en la biblioteca",
     "openPost": "Abrir publicación",
-    "title": "Resultado"
+    "openTrends": "Abrir tendencias",
+    "seeAll": "Ver todo",
+    "title": "Resultado",
+    "trendsTitle": "Tendencias"
   },
   "messageCards": {
     "openIntegrations": "Abrir integraciones",

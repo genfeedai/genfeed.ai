@@ -140,6 +140,16 @@ export function AppAnalyticsCatalogBoundary({ children }: LayoutProps) {
   );
 }
 
+/** The discovery catalog for trends shown outside Discovery, likewise. */
+export function AppDiscoveryCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.discovery;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
 export const renderAppGlobalModal: GlobalModalRenderer = (kind, children) => (
   <AppGlobalModalIntlBoundary
     key={isValidElement(children) ? children.key : kind}

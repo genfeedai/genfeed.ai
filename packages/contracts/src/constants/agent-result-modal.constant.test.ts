@@ -42,6 +42,7 @@ describe('agent result modal', () => {
   it.each([
     ['post:p1', { id: 'p1', kind: 'post' }],
     ['analytics:30d', { id: '30d', kind: 'analytics' }],
+    ['trends:tiktok', { id: 'tiktok', kind: 'trends' }],
   ])('reads %s', (value, target) => {
     expect(parseAgentResultTarget(value)).toEqual(target);
   });

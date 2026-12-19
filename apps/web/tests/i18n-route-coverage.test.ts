@@ -778,6 +778,17 @@ class NamespaceCoverage {
       if (
         ts.isJsxElement(node) &&
         ts.isIdentifier(node.openingElement.tagName) &&
+        info.imports.get(node.openingElement.tagName.text)?.file ===
+          MODAL_HOST &&
+        info.imports.get(node.openingElement.tagName.text)?.name ===
+          'AppDiscoveryCatalogBoundary'
+      ) {
+        inScope(node, this.modalCatalog('confirm', '/acme/moonrise/discovery'));
+        return;
+      }
+      if (
+        ts.isJsxElement(node) &&
+        ts.isIdentifier(node.openingElement.tagName) &&
         info.imports.get(node.openingElement.tagName.text)?.file === PROVIDER
       ) {
         const attribute = node.openingElement.attributes.properties.find(
