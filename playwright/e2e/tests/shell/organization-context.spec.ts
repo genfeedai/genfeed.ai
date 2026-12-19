@@ -296,7 +296,7 @@ test.describe('Routed organization context', () => {
         if (probe.clickedAt === 0) {
           return;
         }
-        if (!rail?.isConnected || !topbar?.isConnected) {
+        if (!sidebar?.isConnected || !topbar?.isConnected) {
           probe.chromeMissing = true;
         }
         if (
