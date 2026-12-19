@@ -21,7 +21,10 @@ import {
   ReleaseStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { deriveReleaseStatusProjectionFromTargets } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import {
+  deriveReleaseStatusProjectionFromTargets,
+  releaseRollupTargetState,
+} from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { IChannelTargetError } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import type { Post, Prisma } from '@genfeedai/prisma';
@@ -537,7 +540,12 @@ export class SchedulerPublishStateService {
         },
       }) as Promise<SchedulerGroupRow | null>,
       tx.post.findMany({
-        select: { targetExecutionState: true },
+        select: {
+          externalId: true,
+          publicationDate: true,
+          publishedAt: true,
+          targetExecutionState: true,
+        },
         where: {
           groupId: input.groupId,
           isDeleted: false,
@@ -553,7 +561,7 @@ export class SchedulerPublishStateService {
     }
 
     const projection = deriveReleaseStatusProjectionFromTargets(
-      targets.map((target) => target.targetExecutionState),
+      targets.map(releaseRollupTargetState),
     );
     for (const diagnostic of projection.diagnostics) {
       this.logger.warn(

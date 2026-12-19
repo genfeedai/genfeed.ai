@@ -37,6 +37,7 @@ type SourceForSupport = Pick<
   | 'id'
   | 'isDeleted'
   | 'platform'
+  | 'publicationDate'
   | 'publishedAt'
   | 'targetExecutionState'
 > & { ingredientLinks: Array<{ id: string }> };
@@ -474,6 +475,7 @@ export class PostFollowUpsService {
         ingredientLinks: orderedPostIngredientLinks({ select: { id: true } }),
         isDeleted: true,
         platform: true,
+        publicationDate: true,
         publishedAt: true,
         targetExecutionState: true,
       },
@@ -524,6 +526,7 @@ export class PostFollowUpsService {
       executionState: source.targetExecutionState,
       externalId: source.externalId,
       isDeleted: source.isDeleted,
+      publicationDate: source.publicationDate,
       publishedAt: source.publishedAt,
     };
   }
@@ -544,6 +547,7 @@ export class PostFollowUpsService {
         ingredientLinks: orderedPostIngredientLinks({ select: { id: true } }),
         isDeleted: true,
         platform: true,
+        publicationDate: true,
         publishedAt: true,
         targetExecutionState: true,
       },

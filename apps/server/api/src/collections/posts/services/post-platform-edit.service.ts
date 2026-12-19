@@ -25,6 +25,7 @@ import {
   measurePlatformText,
   resolveChannelTargetSettings,
 } from '@genfeedai/contracts/api-types/contracts';
+import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { getPostEditCapability } from '@genfeedai/contracts/constants';
 import type { PostPlatformEditResult } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -127,7 +128,9 @@ export class PostPlatformEditService {
         id: true,
         label: true,
         platform: true,
+        publicationDate: true,
         publishedAt: true,
+        targetExecutionState: true,
         targetSettings: true,
         url: true,
       },
@@ -196,13 +199,15 @@ export class PostPlatformEditService {
       await this.postsService.patch(post.id, patch, []);
     }
 
+    const isProviderDraft = isProviderDraftDelivered(post);
     return {
       description: content.description,
+      draftUrl: isProviderDraft ? post.url : null,
       editedOnPlatform: !localOnly,
       label: content.label,
       platform: String(post.platform),
       postId: post.id,
-      publishedUrl: post.url,
+      publishedUrl: isProviderDraft ? null : post.url,
     };
   }
 

@@ -168,7 +168,7 @@ describe('publishing content library federation', () => {
     ).toHaveLength(2);
   });
 
-  it('lists a TikTok Inbox delivery with the drafts and flags it, not as published', () => {
+  it('lists a provider draft with the drafts and flags it, not as published', () => {
     const items = createPublishingContentLibraryItems({
       ...collections,
       articles: [],
@@ -177,8 +177,15 @@ describe('publishing content library federation', () => {
         {
           createdAt: '2026-08-08T10:00:00.000Z',
           id: 'inbox-post',
-          isInboxDelivery: true,
+          isProviderDraft: true,
           platform: Platform.TIKTOK,
+          status: PostStatus.PUBLIC,
+        } as IPost,
+        {
+          createdAt: '2026-08-07T12:00:00.000Z',
+          id: 'dev-draft',
+          isProviderDraft: true,
+          platform: Platform.DEV_TO,
           status: PostStatus.PUBLIC,
         } as IPost,
         {
@@ -191,19 +198,20 @@ describe('publishing content library federation', () => {
     });
 
     expect(
-      items.map(({ id, isInboxDelivery, status }) => ({
+      items.map(({ id, isProviderDraft, status }) => ({
         id,
-        isInboxDelivery,
+        isProviderDraft,
         status,
       })),
     ).toEqual([
-      { id: 'inbox-post', isInboxDelivery: true, status: 'draft' },
-      { id: 'live-post', isInboxDelivery: false, status: 'published' },
+      { id: 'inbox-post', isProviderDraft: true, status: 'draft' },
+      { id: 'dev-draft', isProviderDraft: true, status: 'draft' },
+      { id: 'live-post', isProviderDraft: false, status: 'published' },
     ]);
   });
 
   it('flags a release whose every target is a TikTok Inbox delivery', () => {
-    const release = (targets: Array<{ isInboxDelivery?: boolean }>) =>
+    const release = (targets: Array<{ isProviderDraft?: boolean }>) =>
       ({
         createdAt: '2026-08-09T10:00:00Z',
         id: 'group-inbox',
@@ -221,12 +229,12 @@ describe('publishing content library federation', () => {
         newsletters: [],
         posts: [],
         releases,
-      })[0]?.isInboxDelivery;
+      })[0]?.isProviderDraft;
 
-    expect(flagOf([release([{ isInboxDelivery: true }])])).toBe(true);
+    expect(flagOf([release([{ isProviderDraft: true }])])).toBe(true);
     expect(
       flagOf([
-        release([{ isInboxDelivery: true }, { isInboxDelivery: false }]),
+        release([{ isProviderDraft: true }, { isProviderDraft: false }]),
       ]),
     ).toBe(false);
   });

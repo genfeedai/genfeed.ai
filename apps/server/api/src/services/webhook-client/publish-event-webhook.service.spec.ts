@@ -251,6 +251,39 @@ describe('PublishEventWebhookService', () => {
     });
   });
 
+  it('emits no release event while a sibling target is only a draft on its provider', async () => {
+    const live = {
+      groupId: 'group_123',
+      id: 'post_123',
+      organizationId: 'org_123',
+      platform: 'twitter',
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+    };
+    const sibling = {
+      externalId: '4100001',
+      groupId: 'group_123',
+      id: 'post_456',
+      organizationId: 'org_123',
+      platform: 'devto',
+      publicationDate: null as Date | null,
+      publishedAt: null,
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+    };
+    const emittedEvents = () =>
+      queue.add.mock.calls.map(
+        (call) => (call[1] as WebhookJobData).payload.event,
+      );
+
+    postsService.findAll.mockResolvedValue({ docs: [live, sibling], total: 2 });
+    await service.emitPostPublished({ post: live });
+    expect(emittedEvents()).toEqual(['target.published']);
+
+    queue.add.mockClear();
+    sibling.publicationDate = new Date('2026-12-05T09:35:00.000Z');
+    await service.emitPostPublished({ post: live });
+    expect(emittedEvents()).toEqual(['target.published', 'release.published']);
+  });
+
   it('fails grouped release events closed when the complete target set is unavailable', async () => {
     postsService.findAll.mockResolvedValue({
       docs: [

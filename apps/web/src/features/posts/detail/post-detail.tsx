@@ -14,7 +14,7 @@ import {
   PageScope,
   PostRepurposeMode,
 } from '@genfeedai/contracts';
-import { isTikTokInboxDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
   APP_ROUTES,
   createPublishingApprovalsRoute,
@@ -67,6 +67,7 @@ import { usePostAgent } from '@/features/posts/hooks/use-post-agent/use-post-age
 import { usePostDetail } from '@/features/posts/hooks/use-post-detail/use-post-detail';
 import { usePostDetailFailedTargets } from '@/features/posts/hooks/use-post-detail/use-post-detail-failed-targets';
 import { usePostTranslation } from '@/features/posts/hooks/use-post-translation/use-post-translation';
+import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
 import type {
   PostReviewSummary,
   PostSidebarPublishedPage,
@@ -115,6 +116,7 @@ export default function PostDetail({
   });
   const translate = useTranslations('pages.posts.detail');
   const translateInspector = useTranslations('ui.postDetailInspector');
+  const providerDraftLabel = useProviderDraftLabel();
   const postsListHref =
     scope === PageScope.SUPERADMIN
       ? APP_ROUTES.ADMIN.CONTENT.POSTS
@@ -828,8 +830,8 @@ export default function PostDetail({
                 facts={buildPostDetailFacts(
                   post,
                   isPublished,
-                  isTikTokInboxDelivered(post)
-                    ? translateInspector('tiktokInboxDelivered')
+                  isProviderDraftDelivered(post)
+                    ? providerDraftLabel(post.platform)
                     : undefined,
                 )}
               />
@@ -882,7 +884,7 @@ export default function PostDetail({
                         />
                       ) : null
                     }
-                    isTikTokInboxDelivered={isTikTokInboxDelivered(post)}
+                    isProviderDraftDelivered={isProviderDraftDelivered(post)}
                     post={threadPreview}
                   />
                 ) : (

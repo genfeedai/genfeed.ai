@@ -235,7 +235,8 @@ export default function ReleaseDetailsView({
                   <ReleaseTargetStateBadge
                     executionState={target.executionState}
                     isConvertingVideo={target.isConvertingVideo}
-                    isInboxDelivery={target.isInboxDelivery}
+                    isProviderDraft={target.isProviderDraft}
+                    platform={target.platform}
                   />
                   {target.executionState !== TargetExecutionState.FAILED && (
                     <Badge variant={badgeVariantForTone(validation.tone)}>
@@ -331,9 +332,12 @@ export default function ReleaseDetailsView({
                     {hasPermalink ? (
                       <Button
                         asChild
-                        ariaLabel={translate('actions.viewOnPlatform', {
-                          platform,
-                        })}
+                        ariaLabel={translate(
+                          target.isProviderDraft
+                            ? 'actions.openDraftOnPlatform'
+                            : 'actions.viewOnPlatform',
+                          { platform },
+                        )}
                         size={ButtonSize.SM}
                         variant={ButtonVariant.SECONDARY}
                       >
@@ -343,7 +347,11 @@ export default function ReleaseDetailsView({
                           target="_blank"
                         >
                           {getPlatformIcon(target.platform, 'size-4')}
-                          {translate('actions.view')}
+                          {translate(
+                            target.isProviderDraft
+                              ? 'actions.openDraft'
+                              : 'actions.view',
+                          )}
                         </Link>
                       </Button>
                     ) : null}

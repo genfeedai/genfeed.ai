@@ -68,7 +68,7 @@ export const postAttributes = createEntityAttributes([
   'status',
   'isConvertingVideo',
   'targetExecutionState',
-  'isInboxDelivery',
+  'isProviderDraft',
   'visibility',
   'platform',
   'externalId',

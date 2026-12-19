@@ -14,10 +14,11 @@ import {
   createReleaseGroupSchema,
   deriveReleaseStatusFromTargets,
   deriveReleaseStatusProjectionFromTargets,
+  describeProviderDraft,
   displayedYouTubeAudience,
+  isProviderDraftDelivered,
   isTerminalReleaseStatus,
   isTerminalTargetExecutionState,
-  isTikTokInboxDelivered,
   MAX_THREAD_DELAY_MINUTES,
   mapPostStatusToCanonicalWrite,
   normalizeThreadDelayMinutes,
@@ -764,17 +765,24 @@ describe('comment delay bounds', () => {
   });
 });
 
-describe('TikTok Inbox delivery', () => {
+describe('provider draft delivery', () => {
+  const devtoDraft = {
+    externalId: '4100001',
+    platform: CredentialPlatform.DEV_TO,
+    targetExecutionState: TargetExecutionState.PUBLISHED,
+    url: 'https://dev.to/brand/an-article-temp-slug-123',
+  };
+
   const inboxReceipt = {
     externalId: 'v_inbox_url~receipt',
     platform: CredentialPlatform.TIKTOK,
     targetExecutionState: TargetExecutionState.PUBLISHED,
   };
 
-  test('reads a published TikTok target with a receipt and no public post as an Inbox delivery', () => {
-    expect(isTikTokInboxDelivered(inboxReceipt)).toBe(true);
+  test('reads a published TikTok target with a receipt and no publish date as a provider draft', () => {
+    expect(isProviderDraftDelivered(inboxReceipt)).toBe(true);
     expect(
-      isTikTokInboxDelivered({
+      isProviderDraftDelivered({
         ...inboxReceipt,
         publicationDate: null,
         publishedAt: null,
@@ -784,17 +792,43 @@ describe('TikTok Inbox delivery', () => {
   });
 
   test.each([
-    ['a public URL', { url: 'https://www.tiktok.com/@brand/video/1' }],
     ['a publication date', { publicationDate: '2026-11-20T10:00:00Z' }],
     [
       'a published timestamp',
       { publishedAt: new Date('2026-11-20T10:00:00Z') },
     ],
     ['no receipt', { externalId: '' }],
-    ['another platform', { platform: CredentialPlatform.INSTAGRAM }],
     ['a target still publishing', { targetExecutionState: 'publishing' }],
-  ])('does not read a post with %s as an Inbox delivery', (_name, change) => {
-    expect(isTikTokInboxDelivered({ ...inboxReceipt, ...change })).toBe(false);
+  ])('does not read a post with %s as a provider draft', (_name, change) => {
+    expect(isProviderDraftDelivered({ ...inboxReceipt, ...change })).toBe(
+      false,
+    );
+  });
+
+  test('reads a delivered DEV draft as a provider draft, though it has a link', () => {
+    expect(isProviderDraftDelivered(devtoDraft)).toBe(true);
+    expect(releaseRollupTargetState(devtoDraft)).toBe(
+      TargetExecutionState.DRAFT,
+    );
+  });
+
+  test('reads a published DEV article as published', () => {
+    const live = { ...devtoDraft, publicationDate: '2026-12-05T09:35:00Z' };
+
+    expect(isProviderDraftDelivered(live)).toBe(false);
+    expect(releaseRollupTargetState(live)).toBe(TargetExecutionState.PUBLISHED);
+  });
+
+  test('names the provider that holds the draft', () => {
+    expect(describeProviderDraft(CredentialPlatform.TIKTOK)).toBe(
+      'Delivered to TikTok Inbox',
+    );
+    expect(describeProviderDraft(CredentialPlatform.DEV_TO)).toBe(
+      'Draft on Dev.to, not published',
+    );
+    expect(describeProviderDraft(null)).toBe(
+      'Draft on provider, not published',
+    );
   });
 
   test('rolls an Inbox receipt up as a draft, so a release holding only one is not published', () => {
@@ -802,7 +836,7 @@ describe('TikTok Inbox delivery', () => {
       releaseRollupTargetState(inboxReceipt),
       releaseRollupTargetState({
         ...inboxReceipt,
-        platform: CredentialPlatform.INSTAGRAM,
+        publicationDate: '2026-11-20T10:00:00Z',
       }),
     ];
 

@@ -40,7 +40,9 @@ interface StoredPost {
   id: string;
   label: string | null;
   platform: string | null;
+  publicationDate: Date | null;
   publishedAt: Date | null;
+  targetExecutionState: string | null;
   targetSettings: unknown;
   url: string | null;
 }
@@ -77,7 +79,9 @@ function build(
           id: 'post-1',
           label: null,
           platform: 'mastodon',
+          publicationDate: null,
           publishedAt: new Date('2026-12-01T09:00:00.000Z'),
+          targetExecutionState: 'published',
           targetSettings: {},
           url: 'https://mastodon.example/@a/1',
           ...options.post,
@@ -370,6 +374,7 @@ describe('PostPlatformEditService', () => {
     expect(genfeed.description).toBe('<p>New text</p>');
     expect(result).toMatchObject({
       description: '<p>New text</p>',
+      draftUrl: null,
       editedOnPlatform: true,
       platform: 'mastodon',
       postId: 'post-1',
@@ -460,6 +465,25 @@ describe('PostPlatformEditService', () => {
       });
       expect(genfeed.description).toBe('<p>Fixed body</p>');
       expect(genfeed.label).toBe('New title');
+    });
+
+    it('edits an article dev.to still holds as a draft, and returns its link as a draft link', async () => {
+      const { network, service } = build({
+        post: {
+          ...article,
+          publishedAt: null,
+          url: 'https://dev.to/a/a-title-temp-slug-1',
+        },
+      });
+
+      const result = await service.editPost({ ...params, label: 'New title' });
+
+      expect(network.devto.title).toBe('New title');
+      expect(result).toMatchObject({
+        draftUrl: 'https://dev.to/a/a-title-temp-slug-1',
+        editedOnPlatform: true,
+        publishedUrl: null,
+      });
     });
 
     it('changes nothing in Genfeed when dev.to refuses', async () => {
@@ -1002,6 +1026,7 @@ describe('PostPlatformEditService', () => {
       expect(genfeed.description).toBe('Updated tweet text');
       expect(result).toEqual({
         description: 'Updated tweet text',
+        draftUrl: null,
         editedOnPlatform: false,
         label: null,
         platform: 'twitter',

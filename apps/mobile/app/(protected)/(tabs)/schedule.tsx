@@ -1,4 +1,5 @@
 import { TargetExecutionState } from '@genfeedai/contracts';
+import { describeProviderDraft } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { postPlatformLabel } from '@genfeedai/helpers/content/public-post.helper';
 import {
   stripHtmlToPlainText,
@@ -76,7 +77,11 @@ function PostCard({ post }: { post: SchedulePost }) {
   const heading = [
     post.scheduledDate ? formatTime(post.scheduledDate) : null,
     postPlatformLabel(post.platform) ?? post.platform,
-    state ? STATE_LABELS[state] : null,
+    post.isProviderDraft
+      ? describeProviderDraft(post.platform)
+      : state
+        ? STATE_LABELS[state]
+        : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -102,7 +107,9 @@ function PostCard({ post }: { post: SchedulePost }) {
           accessibilityRole="link"
           onPress={() => void Linking.openURL(url)}
         >
-          <Text style={styles.link}>View post</Text>
+          <Text style={styles.link}>
+            {post.isProviderDraft ? 'Open draft' : 'View post'}
+          </Text>
         </Pressable>
       ) : null}
     </View>

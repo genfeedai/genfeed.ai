@@ -194,6 +194,7 @@ export function metric(
 }
 
 const CHANNEL_LABELS: Readonly<Record<string, string>> = {
+  devto: 'Dev.to',
   discord: 'Discord',
   facebook: 'Facebook',
   instagram: 'Instagram',

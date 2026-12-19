@@ -2305,6 +2305,19 @@ describe('AgentStrategyAutopilotService', () => {
     ]);
     await deps.performanceService.reconcilePublications(baseStrategy as never);
     expect(deps.opportunitiesService.updateStatus).not.toHaveBeenCalled();
+    // 'b' only left a draft on its provider, so publication is not confirmed.
+    deps.postsService.find.mockResolvedValue([
+      { id: 'a', targetExecutionState: 'published' },
+      {
+        externalId: '4821',
+        id: 'b',
+        publicationDate: null,
+        publishedAt: null,
+        targetExecutionState: 'published',
+      },
+    ]);
+    await deps.performanceService.reconcilePublications(baseStrategy as never);
+    expect(deps.opportunitiesService.updateStatus).not.toHaveBeenCalled();
     deps.postsService.find.mockResolvedValue([
       { id: 'a', targetExecutionState: 'published' },
       { id: 'b', targetExecutionState: 'published' },

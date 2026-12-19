@@ -36,6 +36,7 @@ import {
   PostCategory,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
   resolveMonthlyCreditBudget,
   resolveWeeklyCreditBudget,
@@ -704,7 +705,8 @@ export class AgentStrategyAutopilotPerformanceService {
         posts.length === ids.length &&
         posts.every(
           (post) =>
-            post.targetExecutionState === TargetExecutionState.PUBLISHED,
+            post.targetExecutionState === TargetExecutionState.PUBLISHED &&
+            !isProviderDraftDelivered(post),
         )
       ) {
         await this.opportunitiesService.updateStatus(

@@ -7,6 +7,10 @@ import {
   placedAtOrBeforePublish,
   releasePlacement,
 } from '@api/collections/post-groups/services/post-group-release-placement.util';
+import {
+  releasePublishedAt,
+  summarizeReleaseTargets,
+} from '@api/collections/post-groups/services/post-group-release-projection.util';
 import { assertTargetScheduleUnlocked } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import { toValidationMediaFromIngredients } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
@@ -32,7 +36,7 @@ import {
   type CreateReleaseGroupInput,
   createReleaseGroupSchema,
   deriveReleaseStatusProjectionFromTargets,
-  isTikTokInboxDelivered,
+  isProviderDraftDelivered,
   type ReleaseAttachmentInput,
   type ReleaseMediaReferenceInput,
   releaseRollupTargetState,
@@ -53,7 +57,6 @@ import type {
   IReleaseAttachment,
   IReleaseGroup,
   IReleaseMediaReference,
-  IReleaseTargetSummary,
   IScheduleStatusTransition,
   PostGroupCreateProvenance,
 } from '@genfeedai/contracts/interfaces';
@@ -317,7 +320,7 @@ export class PostGroupContractService {
       organizationId: group.organizationId,
       ownerId: group.ownerId,
       postingSetId: group.postingSetId,
-      publishedAt: this.toIso(group.publishedAt),
+      publishedAt: this.toIso(releasePublishedAt(group, targets)),
       rssFeedItemId: group.rssFeedItemId,
       rssSourceId: group.rssSourceId,
       recurrence: this.asJsonObject<IReleaseGroup['recurrence']>(
@@ -326,7 +329,7 @@ export class PostGroupContractService {
       scheduledAt: this.toIso(releasePlacement(targets)),
       status,
       statusTransitions: this.asTransitions(group.statusTransitions),
-      targetSummary: this.summarizeTargets(targets),
+      targetSummary: summarizeReleaseTargets(targets),
       targets: releaseTargets,
       timezone: group.timezone,
       title: group.title,
@@ -716,7 +719,7 @@ export class PostGroupContractService {
         (target.ingredientLinks ?? []).map((link) => link.ingredient),
       ),
       isDeleted: target.isDeleted,
-      isInboxDelivery: isTikTokInboxDelivered(target),
+      isProviderDraft: isProviderDraftDelivered(target),
       lastAttemptAt: this.toIso(target.lastAttemptAt),
       order: target.order,
       platform: target.platform as CredentialPlatform,
@@ -890,17 +893,6 @@ export class PostGroupContractService {
           message: record.message,
         }
       : null;
-  }
-
-  private summarizeTargets(
-    targets: readonly SchedulerPostTarget[],
-  ): IReleaseTargetSummary {
-    const summary: IReleaseTargetSummary = { total: targets.length };
-    for (const target of targets) {
-      const state = target.targetExecutionState as TargetExecutionState;
-      summary[state] = (summary[state] ?? 0) + 1;
-    }
-    return summary;
   }
 
   private toIso(value: Date | null): string | null {

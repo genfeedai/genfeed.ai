@@ -51,6 +51,7 @@ import {
 } from '@mcp/tools/tool-validators';
 import type { BaseApiClient } from './base-api-client';
 import { CONTENT_STATUS } from './client.types';
+import { withProviderDraftTargets } from './provider-draft.util';
 
 const WHITESPACE_RUN_PATTERN = /\s+/;
 
@@ -64,13 +65,26 @@ function countWords(content: string): number {
 }
 
 /**
- * The API says when a `published` TikTok target is an Inbox receipt the creator
- * still has to publish in TikTok. Carry it so no result reports a live post.
+ * The API says when a `published` target is a draft the person still has to
+ * publish on the provider. Read it as a draft so no result reports a live post.
  */
-function inboxDeliveryFlag(
+function postDeliveryState(
   attributes: PostResource['attributes'],
-): Pick<PostResponse, 'isInboxDelivery'> {
-  return attributes?.isInboxDelivery === true ? { isInboxDelivery: true } : {};
+  fallback: TargetExecutionState,
+): Pick<PostResponse, 'draftUrl' | 'executionState' | 'isProviderDraft'> {
+  if (attributes?.isProviderDraft === true) {
+    return {
+      ...(attributes.url ? { draftUrl: attributes.url } : {}),
+      executionState: TargetExecutionState.DRAFT,
+      isProviderDraft: true,
+    };
+  }
+  return {
+    executionState:
+      toTargetExecutionState(
+        attributes?.targetExecutionState ?? attributes?.executionState,
+      ) ?? fallback,
+  };
 }
 
 function readArticleBrandCheck(meta: unknown): ArticleBrandCheck | undefined {
@@ -358,7 +372,9 @@ export class ContentClient {
           `/articles/${encodeURIComponent(articleId)}/deliveries`,
           payload,
         );
-        return this.base.unwrapObject<IReleaseGroup>(response);
+        return withProviderDraftTargets(
+          this.base.unwrapObject<IReleaseGroup>(response),
+        );
       },
       this.base.failWithDetail('Failed to deliver article'),
     );
@@ -454,12 +470,10 @@ export class ContentClient {
             contentId: params.contentId,
             createdAt: post.attributes?.createdAt || new Date().toISOString(),
             id: post.id,
-            executionState:
-              toTargetExecutionState(
-                post.attributes?.targetExecutionState ??
-                  post.attributes?.executionState,
-              ) ?? TargetExecutionState.PUBLISHING,
-            ...inboxDeliveryFlag(post.attributes),
+            ...postDeliveryState(
+              post.attributes,
+              TargetExecutionState.PUBLISHING,
+            ),
             platform:
               toPlatform(post.attributes?.platform) ??
               params.platforms[index] ??
@@ -479,12 +493,10 @@ export class ContentClient {
             contentId: params.contentId,
             createdAt: posts?.attributes?.createdAt || new Date().toISOString(),
             id: posts?.id,
-            executionState:
-              toTargetExecutionState(
-                posts?.attributes?.targetExecutionState ??
-                  posts?.attributes?.executionState,
-              ) ?? TargetExecutionState.PUBLISHING,
-            ...inboxDeliveryFlag(posts?.attributes),
+            ...postDeliveryState(
+              posts?.attributes,
+              TargetExecutionState.PUBLISHING,
+            ),
             platform:
               toPlatform(posts?.attributes?.platform) ?? params.platforms[0],
             publishedAt: posts?.attributes?.publishedAt,
@@ -524,12 +536,7 @@ export class ContentClient {
             contentId: post.attributes?.contentId,
             createdAt: post.attributes?.createdAt,
             id: post.id,
-            executionState:
-              toTargetExecutionState(
-                post.attributes?.targetExecutionState ??
-                  post.attributes?.executionState,
-              ) ?? TargetExecutionState.DRAFT,
-            ...inboxDeliveryFlag(post.attributes),
+            ...postDeliveryState(post.attributes, TargetExecutionState.DRAFT),
             platform: toPlatform(post.attributes?.platform),
             publishedAt: post.attributes?.publishedAt,
             publishedUrl: post.attributes?.publishedUrl,

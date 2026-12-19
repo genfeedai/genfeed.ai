@@ -19,9 +19,11 @@ export interface PostResponse {
   platform?: Platform;
   status: PostStatus;
   executionState: TargetExecutionState;
-  /** A TikTok Inbox receipt: `executionState` reads published, the post is not live. */
-  isInboxDelivery?: boolean;
+  /** Delivered as a draft the person still has to publish on the provider. */
+  isProviderDraft?: boolean;
   visibility: PostVisibility;
+  /** The provider's link to that draft; nobody else can open it. */
+  draftUrl?: string;
   publishedUrl?: string;
   scheduledAt?: string;
   publishedAt?: string;

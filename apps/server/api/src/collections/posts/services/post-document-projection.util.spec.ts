@@ -54,6 +54,33 @@ describe('normalizePostDocument', () => {
     });
   });
 
+  it('reads a post delivered only as a provider draft as a draft, and a live one as public', () => {
+    const devDraft = {
+      externalId: '4821',
+      id: 'dev-post',
+      platform: 'devto',
+      publicationDate: null,
+      publishedAt: null,
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+      targetSettings: { saveAsDraft: true },
+      url: 'https://dev.to/brand/a-title-temp-slug-123',
+      visibility: PostVisibility.PUBLIC,
+    };
+
+    expect(normalizePostDocument(devDraft)).toMatchObject({
+      status: PostStatus.DRAFT,
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+      url: devDraft.url,
+    });
+    expect(
+      normalizePostDocument({
+        ...devDraft,
+        publishedAt: new Date('2026-12-05T09:35:00.000Z'),
+        url: 'https://dev.to/brand/a-title-1abc',
+      }),
+    ).toMatchObject({ status: PostStatus.PUBLIC });
+  });
+
   it('projects an invalid execution state to draft and retains the audience', () => {
     const post = {
       ...capturedPost,

@@ -3,6 +3,7 @@
 import { ContextSidebarHeaderSlot } from '@contexts/ui/context-sidebar-context';
 import type { IEvaluation } from '@genfeedai/client/models';
 import { CredentialPlatform, PostCategory } from '@genfeedai/contracts';
+import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { IImage, IVideo } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import {
@@ -334,6 +335,7 @@ export default function PostDetailSidebar({
         {destination}
         <PostSidebarPublishedDetails
           category={post.category}
+          isProviderDraft={isProviderDraftDelivered(post)}
           platform={post.platform}
           published={publishedPage}
           sourceName={reviewSummary?.sourceWorkflowName}

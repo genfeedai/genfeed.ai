@@ -145,12 +145,26 @@ describe('tool result text', () => {
 
   it('reads a TikTok Inbox receipt as delivered, not published', () => {
     const text = toolDataText({
-      isInboxDelivery: true,
+      isProviderDraft: true,
       label: 'Launch clip',
+      platform: 'tiktok',
       state: 'published',
       status: 'public',
     });
-    expect(text).toBe('Launch clip\nStatus: Delivered to TikTok Inbox');
+    expect(text).toContain('Status: Delivered to TikTok Inbox');
+    expect(text).not.toMatch(/published|public/i);
+  });
+
+  it('says a DEV draft waits on the provider and opens its draft link', () => {
+    const text = toolDataText({
+      draftUrl: 'https://dev.to/brand/a-title-temp-slug-123',
+      isProviderDraft: true,
+      label: 'A title',
+      platform: 'devto',
+      state: 'draft',
+    });
+    expect(text).toContain('Status: Draft on Dev.to, not published');
+    expect(text).toContain('https://dev.to/brand/a-title-temp-slug-123');
   });
 
   it('shows validity and token health without auth material', () => {

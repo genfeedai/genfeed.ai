@@ -28,16 +28,17 @@ function formatPostStatus(status: string): string {
 /**
  * The post's own known facts for the record detail fact line (#5483). Empty
  * fields are left `undefined` — `RecordFactLine` omits them rather than
- * showing a placeholder. `inboxDeliveryLabel` replaces the status of a TikTok
- * Inbox receipt, which is stored as published but is not a live post.
+ * showing a placeholder. `providerDraftLabel` replaces the status of a draft
+ * the provider holds, which is stored as published but is not a live post.
  */
 export function buildPostDetailFacts(
   post: IPost,
   isPublished: boolean,
-  inboxDeliveryLabel?: string,
+  providerDraftLabel?: string,
 ): RecordFact[] {
   const paused = post.targetExecutionState === TargetExecutionState.PAUSED;
-  const scheduledOrPublishedAt = isPublished
+  const isLive = isPublished && !providerDraftLabel;
+  const scheduledOrPublishedAt = isLive
     ? post.publicationDate
     : post.scheduledDate;
   const timeZone = declaredPostTimezone(post.timezone) ?? getBrowserTimezone();
@@ -52,7 +53,7 @@ export function buildPostDetailFacts(
       id: 'status',
       label: 'Status',
       value:
-        inboxDeliveryLabel ??
+        providerDraftLabel ??
         (paused
           ? 'Paused'
           : post.status
@@ -61,7 +62,7 @@ export function buildPostDetailFacts(
     },
     {
       id: 'when',
-      label: isPublished ? 'Published' : paused ? 'Planned' : 'Scheduled',
+      label: isLive ? 'Published' : paused ? 'Planned' : 'Scheduled',
       value: scheduledOrPublishedAt
         ? formatShortDate(scheduledOrPublishedAt, { timeZone })
         : undefined,
@@ -80,7 +81,7 @@ export function buildPostDetailFacts(
       id: 'views',
       label: 'Views',
       value:
-        isPublished && typeof post.totalViews === 'number'
+        isLive && typeof post.totalViews === 'number'
           ? post.totalViews
           : undefined,
     },

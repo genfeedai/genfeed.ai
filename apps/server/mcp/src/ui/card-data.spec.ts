@@ -127,7 +127,7 @@ describe('MCP Apps card contract', () => {
       posts: [
         {
           id: 'inbox',
-          isInboxDelivery: true,
+          isProviderDraft: true,
           label: 'Inbox clip',
           platform: 'tiktok',
           state: 'published',

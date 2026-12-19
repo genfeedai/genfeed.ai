@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
 
 const removal = vi.hoisted(() => ({
   deletedOnPlatform: false,
+  draftUrl: null,
   media: { deleted: ['asset-1'], kept: [{ id: 'asset-2', reason: 'used-by-another-post' }] },
   platform: 'instagram',
   platformDeletion: 'not-requested',
@@ -132,6 +133,23 @@ describe('delete commands', () => {
       { deleteOnPlatform: true, id: 'post-1', includeMedia: false },
     ]);
     expect(state.lines).toContain('Deleted on: twitter');
+    expect(state.lines.join('\n')).not.toContain('Still live');
+  });
+
+  it('says the provider still holds the draft of a post that was never published', async () => {
+    state.removalAnswer = {
+      ...removal,
+      draftUrl: 'https://dev.to/a/a-title-temp-slug-1',
+      platform: 'devto',
+      previousStatus: 'draft',
+      publishedUrl: null,
+    };
+
+    await postsCommand.parseAsync(['delete', 'post-1', '--force'], { from: 'user' });
+
+    expect(state.lines).toContain(
+      'The draft is still on devto: https://dev.to/a/a-title-temp-slug-1'
+    );
     expect(state.lines.join('\n')).not.toContain('Still live');
   });
 

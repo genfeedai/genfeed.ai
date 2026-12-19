@@ -587,6 +587,7 @@ describe('PostsService', () => {
     it('deletes through the deletions route and returns the read-back result', async () => {
       const removal = {
         deletedOnPlatform: false,
+        draftUrl: null,
         media: { deleted: ['asset-1'], kept: [] },
         platform: 'instagram',
         platformDeletion: 'not-requested',
@@ -624,6 +625,7 @@ describe('PostsService', () => {
     it('sends the new text to the platform edit route', async () => {
       const edited = {
         description: 'New text',
+        draftUrl: null,
         editedOnPlatform: true,
         label: null,
         platform: 'mastodon',

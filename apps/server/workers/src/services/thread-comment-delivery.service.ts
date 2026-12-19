@@ -5,6 +5,7 @@ import {
   flattenPostIngredients,
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import type { PostLinkShortenerService } from '@api/collections/tracked-links/services/post-link-shortener.service';
 import { isXPlatform } from '@api/common/subscriptions/x-posting-billing-gate.service';
 import {
@@ -175,12 +176,13 @@ export class ThreadCommentDeliveryService {
         ],
         isDeleted: false,
         // Only comments a creator actually delayed. The ones that go out with
-        // the parent are published inline by the publish worker.
+        // the parent are published inline by the publish worker. A parent the
+        // provider still holds as a draft has nothing to reply to yet.
         parent: {
           is: {
             externalId: { not: null },
             isDeleted: false,
-            ...postExecutionStateReadFilter(TargetExecutionState.PUBLISHED),
+            ...PUBLISHED_AND_LIVE_WHERE,
           },
         },
         parentId: { not: null },

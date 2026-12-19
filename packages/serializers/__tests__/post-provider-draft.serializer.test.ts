@@ -29,39 +29,48 @@ function attributesOf(document: unknown): Record<string, unknown> {
   return data.attributes;
 }
 
-describe('post serialization of a TikTok Inbox delivery', () => {
+const devDraft = {
+  ...inboxReceipt,
+  externalId: '4821',
+  platform: 'devto',
+  url: 'https://dev.to/brand/a-title-temp-slug-123',
+};
+
+describe('post serialization of a provider draft delivery', () => {
   it.each([
     ['PostSerializer', PostSerializer],
     ['PostListSerializer', PostListSerializer],
-  ])('%s flags a published Inbox receipt', (_name, serializer) => {
-    const attributes = attributesOf(serializer.serialize(inboxReceipt));
+  ])('%s flags a TikTok Inbox receipt and a DEV draft', (_name, serializer) => {
+    for (const delivery of [inboxReceipt, devDraft]) {
+      const attributes = attributesOf(serializer.serialize(delivery));
 
-    expect(attributes.isInboxDelivery).toBe(true);
-    expect(attributes.targetExecutionState).toBe('published');
+      expect(attributes.isProviderDraft).toBe(true);
+      expect(attributes.targetExecutionState).toBe('published');
+    }
   });
 
   it.each([
     ['PostSerializer', PostSerializer],
     ['PostListSerializer', PostListSerializer],
-  ])('%s does not flag a live TikTok post', (_name, serializer) => {
+  ])('%s does not flag a live post', (_name, serializer) => {
     const attributes = attributesOf(serializer.serialize(livePost));
 
-    expect(attributes.isInboxDelivery).toBe(false);
+    expect(attributes.isProviderDraft).toBe(false);
   });
 
-  it('does not flag a draft or another platform', () => {
+  it('does not flag a post that was never delivered', () => {
     expect(
       attributesOf(
         PostSerializer.serialize({
           ...inboxReceipt,
           targetExecutionState: 'draft',
         }),
-      ).isInboxDelivery,
+      ).isProviderDraft,
     ).toBe(false);
     expect(
       attributesOf(
-        PostSerializer.serialize({ ...inboxReceipt, platform: 'instagram' }),
-      ).isInboxDelivery,
+        PostSerializer.serialize({ ...inboxReceipt, externalId: null }),
+      ).isProviderDraft,
     ).toBe(false);
   });
 
@@ -71,7 +80,7 @@ describe('post serialization of a TikTok Inbox delivery', () => {
       { ...livePost, id: 'post-2' },
     ]) as { data: Array<{ attributes: Record<string, unknown> }> };
 
-    expect(document.data.map((row) => row.attributes.isInboxDelivery)).toEqual([
+    expect(document.data.map((row) => row.attributes.isProviderDraft)).toEqual([
       true,
       false,
     ]);
@@ -80,6 +89,6 @@ describe('post serialization of a TikTok Inbox delivery', () => {
   it('keeps the flag out of public post responses', () => {
     expect(
       attributesOf(PublicPostSerializer.serialize(livePost)),
-    ).not.toHaveProperty('isInboxDelivery');
+    ).not.toHaveProperty('isProviderDraft');
   });
 });

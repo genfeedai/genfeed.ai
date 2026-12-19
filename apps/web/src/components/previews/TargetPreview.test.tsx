@@ -82,7 +82,7 @@ describe('TargetPreview', () => {
         release={makeRelease()}
         target={makeTarget({
           executionState: TargetExecutionState.PUBLISHED,
-          isInboxDelivery: true,
+          isProviderDraft: true,
           platform: CredentialPlatform.TIKTOK,
         })}
       />,
@@ -90,6 +90,22 @@ describe('TargetPreview', () => {
     expect(screen.getByText('Delivered')).toBeInTheDocument();
     expect(screen.queryByText('Published')).not.toBeInTheDocument();
     expect(screen.queryByText('Blocked')).not.toBeInTheDocument();
+  });
+
+  it('shows a Dev.to draft as a draft on the provider, not as published', () => {
+    render(
+      <TargetPreview
+        credential={makeCredential({ platform: CredentialPlatform.DEV_TO })}
+        release={makeRelease()}
+        target={makeTarget({
+          executionState: TargetExecutionState.PUBLISHED,
+          isProviderDraft: true,
+          platform: CredentialPlatform.DEV_TO,
+        })}
+      />,
+    );
+    expect(screen.getByText('Draft on Dev.to')).toBeInTheDocument();
+    expect(screen.queryByText('Published')).not.toBeInTheDocument();
   });
 
   it('falls back to a neutral card for a platform with no dedicated renderer', () => {

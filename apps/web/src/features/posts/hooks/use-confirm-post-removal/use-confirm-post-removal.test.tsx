@@ -100,6 +100,7 @@ function stubRemoval(
 ) {
   world.outcomes.set(id, {
     deletedOnPlatform,
+    draftUrl: null,
     media: media ?? { deleted: [], kept: [] },
     platform: null,
     postId: id,

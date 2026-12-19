@@ -1,5 +1,6 @@
 import {
   PageScope,
+  Platform,
   PostStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -76,10 +77,17 @@ describe('buildPostsTableColumns status', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('shows a Delivered badge for an Inbox receipt', () => {
-    renderStatus({ isInboxDelivery: true, status: PostStatus.PUBLIC });
+  it.each([
+    [Platform.TIKTOK, 'Delivered'],
+    [Platform.DEV_TO, 'Draft on Dev.to'],
+  ])('shows the draft badge for a draft delivered to %s', (platform, label) => {
+    renderStatus({
+      isProviderDraft: true,
+      platform,
+      status: PostStatus.PUBLIC,
+    });
 
-    expect(screen.getByText('Delivered')).toBeInTheDocument();
+    expect(screen.getByText(label)).toBeInTheDocument();
   });
 
   it('says a scheduled post is still converting its video', () => {

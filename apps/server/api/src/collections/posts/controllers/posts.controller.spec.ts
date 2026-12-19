@@ -4,9 +4,9 @@ import type { ContentEvaluationProjectionService } from '@api/collections/evalua
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
 import {
   NOT_LIVE_WHERE,
+  PROVIDER_DRAFT_WHERE,
   PUBLISHED_AND_LIVE_WHERE,
-  TIKTOK_INBOX_DELIVERY_WHERE,
-} from '@api/collections/posts/services/post-inbox-delivery.filter';
+} from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { API_KEY_SCOPES_KEY } from '@api/helpers/guards/api-key/api-key.guard';
 import {
@@ -219,7 +219,7 @@ describe('PostsController.buildFindAllQuery', () => {
             {
               OR: [
                 { targetExecutionState: TargetExecutionState.DRAFT },
-                TIKTOK_INBOX_DELIVERY_WHERE,
+                PROVIDER_DRAFT_WHERE,
               ],
             },
           ],

@@ -694,7 +694,9 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     }
 
     const children = (post.children || []) as unknown as PostDocument[];
-    if (prepared) {
+    if (isProviderDraft) {
+      this.followUps.holdThreadChildren(post, children, url);
+    } else if (prepared) {
       await this.followUps.deliverThreadChildren(
         post,
         children,

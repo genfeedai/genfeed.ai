@@ -3,6 +3,7 @@ import { OrganizationsService } from '@api/collections/organizations/services/or
 import { computePostFollowUpFingerprint } from '@api/collections/post-follow-ups/services/post-follow-up.util';
 import { XQuoteEntitlementService } from '@api/collections/post-follow-ups/services/x-quote-entitlement.service';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { isXPlatform } from '@api/common/subscriptions/x-posting-billing-gate.service';
 import {
   type CredentialDocument,
@@ -66,6 +67,7 @@ function loadSourcePost(prisma: PrismaService, row: PostFollowUp) {
       }),
       isDeleted: true,
       platform: true,
+      publicationDate: true,
       publishedAt: true,
       targetExecutionState: true,
       targetSettings: true,
@@ -209,8 +211,9 @@ export class PostFollowUpDeliveryService {
           is: {
             OR: [
               { isDeleted: true },
+              // A source the provider still holds as a draft is not out yet.
+              PUBLISHED_AND_LIVE_WHERE,
               postExecutionStateReadFilter([
-                TargetExecutionState.PUBLISHED,
                 TargetExecutionState.FAILED,
                 TargetExecutionState.CANCELLED,
                 TargetExecutionState.SKIPPED,
@@ -258,6 +261,7 @@ export class PostFollowUpDeliveryService {
       executionState: source.targetExecutionState,
       externalId: source.externalId,
       isDeleted: source.isDeleted,
+      publicationDate: source.publicationDate,
       publishedAt: source.publishedAt,
     });
     if (sourceState.kind === 'dead') {

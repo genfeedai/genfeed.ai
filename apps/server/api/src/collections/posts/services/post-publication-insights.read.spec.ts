@@ -1,3 +1,4 @@
+import { NOT_PROVIDER_DRAFT_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import {
   findPublicationInsight,
   listPublicationInsights,
@@ -157,6 +158,7 @@ describe('publication insights scoped read model', () => {
           source: 'extension',
           targetSettings: { path: ['extensionCapture', 'version'], equals: 1 },
         },
+        NOT_PROVIDER_DRAFT_WHERE,
       ],
     });
     expect(f.raw).not.toHaveBeenCalled();
@@ -181,6 +183,7 @@ describe('publication insights scoped read model', () => {
             lte: new Date('2026-10-08T00:00:00.000Z'),
           },
         },
+        NOT_PROVIDER_DRAFT_WHERE,
       ],
     });
     await expect(
@@ -352,7 +355,9 @@ describe('publication insights scoped read model', () => {
         { brandId: 'brand', platform, pageUrl },
         scope,
       );
-      const serialized = JSON.stringify(f.post.findMany.mock.calls[0][0].where);
+      const serialized = JSON.stringify(
+        f.post.findMany.mock.calls[0][0].where.AND[0],
+      );
       expect(serialized).not.toContain('unrelated');
       if (platform === 'instagram')
         expect(serialized).not.toContain('"externalId"');

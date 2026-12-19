@@ -6,6 +6,7 @@ import {
   PageScope,
   PostStatus,
 } from '@genfeedai/contracts';
+import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
 import { getPostsPlatformLabel } from '@helpers/content/posts.helper';
@@ -192,7 +193,9 @@ export default function PostDetailHeader({
         icon: <ExternalLink className="size-4" />,
         id: 'view-live-post',
         isExternal: true,
-        label: translate('viewLivePost'),
+        label: translate(
+          isProviderDraftDelivered(post) ? 'openDraft' : 'viewLivePost',
+        ),
       });
     }
 

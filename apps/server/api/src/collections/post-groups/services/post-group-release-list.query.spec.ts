@@ -72,6 +72,19 @@ describe('release list SQL', () => {
     expect(sql).not.toContain('g."status"');
   });
 
+  it('counts a draft held by any provider as a draft, whether or not it has a link', () => {
+    const { sql } = page({ executionStates: [TargetExecutionState.DRAFT] });
+
+    const draftRule = sql.match(
+      /\(CASE WHEN (\([^?]+\?::text[\s\S]+?IS NULL\))\s+THEN \?::text\s+ELSE p\."targetExecutionState" END\)/,
+    )?.[1];
+    expect(draftRule).toContain('p."externalId"');
+    expect(draftRule).toContain('p."publicationDate" IS NULL');
+    expect(draftRule).toContain('p."publishedAt" IS NULL');
+    expect(draftRule).not.toContain('p."platform"');
+    expect(draftRule).not.toContain('p."url"');
+  });
+
   it('requires one target to satisfy all target facets at once', () => {
     const { sql, values } = page({
       categories: [PostCategory.VIDEO],
@@ -83,7 +96,7 @@ describe('release list SQL', () => {
 
     expect(sql).toContain('p."category"::text IN (?::text)');
     expect(sql).toContain('p."credentialId" IN (?::text)');
-    // A TikTok Inbox receipt counts as a draft, so the facet reads the roll-up
+    // A provider draft counts as a draft, so the facet reads the roll-up
     // state, not the stored one.
     expect(sql).toContain('ELSE p."targetExecutionState" END) IN (?::text)');
     expect(sql).toContain('p."platform" IN (?::text)');

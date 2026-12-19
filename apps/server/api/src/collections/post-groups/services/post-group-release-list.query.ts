@@ -4,7 +4,6 @@ import type {
 } from '@api/collections/post-groups/services/post-group.types';
 import { toContainsPattern } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import {
-  Platform,
   ReleaseStatus,
   ReleaseTargetSource,
   TargetExecutionState,
@@ -112,22 +111,20 @@ const TARGET_SOURCE_SQL = Prisma.sql`CASE
 END`;
 
 /**
- * A TikTok Inbox receipt: the target reads `published`, but the upload waits in
- * the creator's TikTok Inbox and is not a public post. Restates
- * `isTikTokInboxDelivered`, which the spec checks it against row for row.
+ * A provider draft: the target reads `published`, but the provider holds it as a
+ * draft, not a live post. Restates `isProviderDraftDelivered`, which the spec
+ * checks it against row for row.
  */
-const TARGET_IS_INBOX_DELIVERY_SQL = Prisma.sql`(COALESCE(p."platform", '') = ${text(Platform.TIKTOK)}
-  AND p."targetExecutionState" = ${text(TargetExecutionState.PUBLISHED)}
+const TARGET_IS_PROVIDER_DRAFT_SQL = Prisma.sql`(p."targetExecutionState" = ${text(TargetExecutionState.PUBLISHED)}
   AND COALESCE(p."externalId", '') <> ''
   AND p."publicationDate" IS NULL
-  AND p."publishedAt" IS NULL
-  AND COALESCE(p."url", '') = '')`;
+  AND p."publishedAt" IS NULL)`;
 
 /**
  * The state a release counts a target as, mirroring `releaseRollupTargetState`:
- * an Inbox receipt is still the creator's draft, never a published post.
+ * a provider draft is still the creator's draft, never a published post.
  */
-const TARGET_ROLLUP_STATE_SQL = Prisma.sql`(CASE WHEN ${TARGET_IS_INBOX_DELIVERY_SQL}
+const TARGET_ROLLUP_STATE_SQL = Prisma.sql`(CASE WHEN ${TARGET_IS_PROVIDER_DRAFT_SQL}
   THEN ${text(TargetExecutionState.DRAFT)}
   ELSE p."targetExecutionState" END)`;
 

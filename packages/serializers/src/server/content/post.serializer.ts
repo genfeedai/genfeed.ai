@@ -1,5 +1,5 @@
 import { normalizeReviewDecision } from '@genfeedai/contracts';
-import { isTikTokInboxDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { isConvertingChannelVideo } from '@genfeedai/contracts/constants/channel-video.constant';
 import { readNonEmptyString } from '@genfeedai/contracts/constants/type-guards.constant';
 import { buildSingleSerializer } from '@serializers/builders';
@@ -39,13 +39,11 @@ function canonicalizePostRecord(value: unknown): unknown {
       readNonEmptyString(value.targetExecutionState),
       readMedia(value.ingredients),
     ),
-    isInboxDelivery: isTikTokInboxDelivered({
+    isProviderDraft: isProviderDraftDelivered({
       externalId: readNonEmptyString(value.externalId),
-      platform: readNonEmptyString(value.platform),
       publicationDate: readInstant(value.publicationDate),
       publishedAt: readInstant(value.publishedAt),
       targetExecutionState: readNonEmptyString(value.targetExecutionState),
-      url: readNonEmptyString(value.url),
     }),
     reviewDecision: normalizeReviewDecision(value.reviewDecision),
     targetSettings: serializePostTargetSettings(value),

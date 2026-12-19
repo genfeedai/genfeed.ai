@@ -15,8 +15,10 @@ export interface PublishingContentThumbnailProps {
 
 /** A row's status badge; its publish or schedule time shows on hover. */
 export interface PublishingContentStatusProps {
-  /** A TikTok Inbox receipt: the badge says so instead of the status. */
-  isInboxDelivery?: boolean;
+  /** The provider holds it as a draft: the badge says so instead of the status. */
+  isProviderDraft?: boolean;
+  /** Where the provider draft is; left out when its channels differ. */
+  platform?: string;
   status: string;
   publishedAt?: string | null;
   scheduledAt?: string | null;

@@ -4,8 +4,9 @@ import {
   parsePlatform,
 } from '@genfeedai/contracts';
 import {
-  isTikTokInboxDelivered,
-  TIKTOK_INBOX_DELIVERY_LABEL,
+  describeProviderDraft,
+  isProviderDraftDelivered,
+  releaseRollupTargetState,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 
 function record(value: unknown): Record<string, unknown> {
@@ -104,16 +105,17 @@ export function serializeAgentPost(
       })
     : [];
   const failure = targetFailure(post);
-  // The target reads `published` for a TikTok Inbox receipt too. Say it is not
-  // live, so an agent never reports the upload as a public post.
-  const isInboxDelivery = isTikTokInboxDelivered({
+  // A draft the provider holds ends its target as `published` too. Report it as
+  // a draft, so an agent never calls the delivery a public post.
+  const delivery = {
     externalId: publicText(post.externalId),
-    platform: publicText(post.platform),
     publicationDate: instant(post.publicationDate),
     publishedAt: instant(post.publishedAt),
     targetExecutionState: publicText(post.targetExecutionState),
-    url: publicText(post.url),
-  });
+  };
+  const isProviderDraft = isProviderDraftDelivered(delivery);
+  const state = releaseRollupTargetState(delivery) ?? null;
+  const link = httpUrl(post.url);
   return {
     ...(isAccount
       ? {
@@ -131,8 +133,14 @@ export function serializeAgentPost(
     description: post.description ?? null,
     ...(failure ? { error: failure } : {}),
     id: String(post.id),
-    ...(isInboxDelivery
-      ? { isInboxDelivery, stateLabel: TIKTOK_INBOX_DELIVERY_LABEL }
+    ...(isProviderDraft
+      ? {
+          draftUrl: link,
+          isProviderDraft,
+          stateLabel: describeProviderDraft(
+            parsePlatform(post.platform) ?? publicText(post.platform),
+          ),
+        }
       : {}),
     label: post.label ?? null,
     media,
@@ -140,13 +148,13 @@ export function serializeAgentPost(
     publishedAt: post.publishedAt ?? null,
     // Not `url`: a record with an id, a status and a `url` reads as a Library
     // asset to the media delivery projection, which would replace the link.
-    publishedUrl: isInboxDelivery ? null : httpUrl(post.url),
+    publishedUrl: isProviderDraft ? null : link,
     ...generationReceipt,
     // The release (post group) that get_scheduled_release,
     // update_scheduled_release and control_scheduled_release accept.
     releaseId: typeof post.groupId === 'string' ? post.groupId : null,
     scheduledDate: post.scheduledDate ?? null,
-    state: post.targetExecutionState ?? null,
+    state,
     status: post.status ?? null,
     targets: [
       {
@@ -154,8 +162,8 @@ export function serializeAgentPost(
           typeof post.credentialId === 'string' ? post.credentialId : null,
         platform: post.platform ?? null,
         scheduledDate: post.scheduledDate ?? null,
-        ...(isInboxDelivery ? { isInboxDelivery } : {}),
-        state: post.targetExecutionState ?? null,
+        ...(isProviderDraft ? { isProviderDraft } : {}),
+        state,
         validationState: post.targetValidationState ?? null,
       },
     ],

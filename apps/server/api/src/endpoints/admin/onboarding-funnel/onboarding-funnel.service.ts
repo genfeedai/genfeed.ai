@@ -1,3 +1,4 @@
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import {
   isOnboardingCompleted,
   readDraftsStatus,
@@ -6,12 +7,7 @@ import {
 } from '@api/endpoints/admin/onboarding-funnel/onboarding-funnel.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { classifyEmail } from '@api/shared/utils/email-class/email-class.util';
-import {
-  CreditTransactionCategory,
-  LinkCategory,
-  TargetExecutionState,
-} from '@genfeedai/contracts';
-import { postExecutionStateReadFilter } from '@genfeedai/contracts/api-types/contracts';
+import { CreditTransactionCategory, LinkCategory } from '@genfeedai/contracts';
 import type {
   IOnboardingFunnelOrganization,
   IOnboardingFunnelReport,
@@ -100,7 +96,7 @@ export class OnboardingFunnelService {
           take: 1,
           where: {
             isDeleted: false,
-            ...postExecutionStateReadFilter(TargetExecutionState.PUBLISHED),
+            ...PUBLISHED_AND_LIVE_WHERE,
           },
         },
         user: { select: { email: true, isOnboardingCompleted: true } },

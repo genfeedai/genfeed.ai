@@ -6,6 +6,7 @@ import {
 import { PostVisibility, TargetExecutionState } from '@genfeedai/contracts';
 import {
   projectLegacyPostStatus,
+  releaseRollupTargetState,
   resolvePostVisibility,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 
@@ -25,10 +26,15 @@ export function normalizePostDocument(document: unknown): PostDocument {
       ? null
       : resolvePostVisibility(captureVisibility)
     : resolvePostVisibility(post.visibility);
+  // A draft the provider holds is not public, whatever audience it was sent for.
+  const rollupState = releaseRollupTargetState({
+    ...post,
+    targetExecutionState,
+  }) as TargetExecutionState;
   return {
     ...post,
     status: projectLegacyPostStatus(
-      targetExecutionState,
+      rollupState,
       visibility ?? PostVisibility.PUBLIC,
     ),
     targetExecutionState,

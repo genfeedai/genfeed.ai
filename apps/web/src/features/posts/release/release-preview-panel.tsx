@@ -99,7 +99,8 @@ function ReleaseGlobalPreview({
                 className="ml-auto"
                 executionState={target.executionState}
                 isConvertingVideo={target.isConvertingVideo}
-                isInboxDelivery={target.isInboxDelivery}
+                isProviderDraft={target.isProviderDraft}
+                platform={target.platform}
               />
             </li>
           );

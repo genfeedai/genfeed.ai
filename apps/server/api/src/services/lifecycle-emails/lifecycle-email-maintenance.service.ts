@@ -3,6 +3,7 @@ import {
   creditUsageWhere,
   netCreditUsage,
 } from '@api/collections/credits/services/credit-usage.util';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
@@ -565,7 +566,7 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
     const published = await this.prisma.post.findMany({
       where: scopedWhere(organizationId, {
         ...scope,
-        ...postExecutionStateReadFilter(TargetExecutionState.PUBLISHED),
+        ...PUBLISHED_AND_LIVE_WHERE,
         OR: [
           { entityIngredientId: { in: ingredientIds } },
           { entityArticleId: { in: articleIds } },

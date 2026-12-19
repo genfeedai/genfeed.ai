@@ -65,11 +65,12 @@ export interface IPost extends IBaseEntity {
   isConvertingVideo?: boolean;
   targetExecutionState: TargetExecutionState;
   /**
-   * Derived on the server, never stored: a TikTok "Publish via TikTok App"
-   * upload sits in the creator's TikTok Inbox and is not a public post, though
-   * its target state reads `published`. See `isTikTokInboxDelivered`.
+   * Derived on the server, never stored: the provider holds the delivery as a
+   * draft (a DEV draft, a TikTok Inbox upload) and it is not a public post,
+   * though its target state reads `published`. `url` is then the draft's link.
+   * See `isProviderDraftDelivered`.
    */
-  isInboxDelivery?: boolean;
+  isProviderDraft?: boolean;
   targetSettings?: Record<string, unknown> | null;
   visibility?: PostVisibility;
   scheduledDate?: string | null;

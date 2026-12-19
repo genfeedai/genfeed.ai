@@ -232,7 +232,8 @@ export function isReleasePublishedLocked(release: IReleaseGroup): boolean {
 
 /**
  * Calendar drag eligibility. Published and past-due queued cards are movable;
- * the drop handler asks before persisting. Cancelled and in-flight stays locked.
+ * the drop handler asks before persisting. Cancelled and in-flight stays locked,
+ * and so does a release whose posts already wait as drafts on the provider.
  */
 export function isReleaseDraggable(release: IReleaseGroup): boolean {
   if (IMMOVABLE_RELEASE_STATUSES.has(release.status)) {
@@ -253,8 +254,10 @@ export function isReleaseDraggable(release: IReleaseGroup): boolean {
 
   if (
     targets.length > 0 &&
-    targets.every((target) =>
-      LOCKED_DRAG_TARGET_STATES.has(target.executionState),
+    targets.every(
+      (target) =>
+        target.isProviderDraft ||
+        LOCKED_DRAG_TARGET_STATES.has(target.executionState),
     )
   ) {
     return false;
@@ -274,15 +277,15 @@ export function isTargetReschedulable(target: IChannelTarget): boolean {
 }
 
 /**
- * A target that is a public post. An Inbox receipt reads `published` too, but
- * the creator has yet to publish it in TikTok, so it is not live.
+ * A target that is a public post. A provider draft reads `published` too, but
+ * the person has yet to publish it on the provider, so it is not live.
  */
 export function isTargetLive(
-  target: Pick<IChannelTarget, 'executionState' | 'isInboxDelivery'>,
+  target: Pick<IChannelTarget, 'executionState' | 'isProviderDraft'>,
 ): boolean {
   return (
     target.executionState === TargetExecutionState.PUBLISHED &&
-    !target.isInboxDelivery
+    !target.isProviderDraft
   );
 }
 

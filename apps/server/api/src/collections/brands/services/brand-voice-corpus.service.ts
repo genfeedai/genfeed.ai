@@ -2,10 +2,11 @@ import {
   buildVoiceCorpus,
   toPastedCandidates,
 } from '@api/collections/brands/utils/brand-voice-corpus.util';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
-import { SocialSourceType, TargetExecutionState } from '@genfeedai/contracts';
+import { SocialSourceType } from '@genfeedai/contracts';
 import type {
   BrandVoiceSampleKind,
   IBrandVoiceCorpus,
@@ -237,7 +238,7 @@ export class BrandVoiceCorpusService {
         brandId,
         // Quote posts wrap someone else's words; they are not voice evidence.
         quoteTweetId: null,
-        targetExecutionState: TargetExecutionState.PUBLISHED,
+        ...PUBLISHED_AND_LIVE_WHERE,
       }),
     });
 

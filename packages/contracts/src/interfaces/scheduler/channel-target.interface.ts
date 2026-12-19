@@ -121,10 +121,11 @@ export interface IChannelTarget extends IBaseEntity {
   isConvertingVideo?: boolean;
   executionState: TargetExecutionState;
   /**
-   * Derived on the server: the target reads `published` but is a TikTok Inbox
-   * receipt the creator still has to publish in TikTok, not a public post.
+   * Derived on the server: `executionState` stays `published` because delivery
+   * finished, but the provider holds a draft (a DEV draft, a TikTok Inbox
+   * upload) that a person still has to publish there. Not a public post.
    */
-  isInboxDelivery?: boolean;
+  isProviderDraft?: boolean;
   /**
    * Whether this target was placed by hand, by a workflow run, or by an agent.
    * Derived from the target's provenance columns — never stored on its own — so

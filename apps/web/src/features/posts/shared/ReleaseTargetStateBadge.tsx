@@ -7,33 +7,36 @@ import {
   badgeVariantForTone,
   targetStateBadge,
 } from '@/features/posts/shared/release-status.helpers';
+import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
 
 interface ReleaseTargetStateBadgeProps {
   className?: string;
   executionState: TargetExecutionState;
   /** The target is scheduled but still waits for its converted video. */
   isConvertingVideo?: boolean;
-  /** The target reads `published` but is a TikTok Inbox receipt, not a live post. */
-  isInboxDelivery?: boolean;
+  /** The target reads `published` but the provider holds it as a draft. */
+  isProviderDraft?: boolean;
+  platform?: string | null;
 }
 
 /**
- * Where one channel target stands. A TikTok Inbox receipt is stored as
- * `published`, so it reads as delivered to the Inbox, never as Published.
+ * Where one channel target stands. A draft the provider holds is stored as
+ * `published`, so it reads as a draft there, never as Published.
  */
 export default function ReleaseTargetStateBadge({
   className,
   executionState,
   isConvertingVideo = false,
-  isInboxDelivery = false,
+  isProviderDraft = false,
+  platform,
 }: ReleaseTargetStateBadgeProps) {
-  const translate = useTranslations('ui.postDetailInspector');
+  const providerDraftLabel = useProviderDraftLabel();
   const translateVideo = useTranslations('ui.channelVideo');
 
-  if (isInboxDelivery) {
+  if (isProviderDraft) {
     return (
       <Badge className={className} variant="info">
-        {translate('tiktokInboxDelivered')}
+        {providerDraftLabel(platform)}
       </Badge>
     );
   }

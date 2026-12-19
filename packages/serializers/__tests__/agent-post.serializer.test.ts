@@ -181,12 +181,47 @@ describe('agent post preview projection', () => {
       url: null,
     });
 
-    expect(inbox.isInboxDelivery).toBe(true);
+    expect(inbox.isProviderDraft).toBe(true);
     expect(inbox.publishedUrl).toBeNull();
     expect(inbox.stateLabel).toBe('Delivered to TikTok Inbox');
     expect(inbox.targets).toEqual([
-      expect.objectContaining({ isInboxDelivery: true, state: 'published' }),
+      expect.objectContaining({ isProviderDraft: true, state: 'draft' }),
     ]);
+  });
+
+  it('reports a DEV draft delivery as a draft and keeps its link as a draft link', () => {
+    const draftUrl = 'https://dev.to/brand/a-title-temp-slug-123';
+    const delivered = {
+      externalId: '4100001',
+      id: 'post-4',
+      platform: 'devto',
+      publishedAt: null,
+      status: 'draft',
+      targetExecutionState: 'published',
+      url: draftUrl,
+    };
+    const draft = serializeAgentPost(delivered);
+
+    expect(draft).toMatchObject({
+      draftUrl,
+      isProviderDraft: true,
+      publishedUrl: null,
+      state: 'draft',
+      stateLabel: 'Draft on Dev.to, not published',
+    });
+    expect(draft.targets).toEqual([
+      expect.objectContaining({ isProviderDraft: true, state: 'draft' }),
+    ]);
+
+    const url = 'https://dev.to/brand/a-title';
+    const live = serializeAgentPost({
+      ...delivered,
+      publishedAt: '2026-12-05T09:35:00.000Z',
+      url,
+    });
+    expect(live).toMatchObject({ publishedUrl: url, state: 'published' });
+    expect(live).not.toHaveProperty('isProviderDraft');
+    expect(live).not.toHaveProperty('draftUrl');
   });
 
   it('leaves a live TikTok post unflagged', () => {
@@ -199,7 +234,7 @@ describe('agent post preview projection', () => {
       url: 'https://www.tiktok.com/@brand/video/7300000000000000000',
     });
 
-    expect(live).not.toHaveProperty('isInboxDelivery');
+    expect(live).not.toHaveProperty('isProviderDraft');
     expect(live).not.toHaveProperty('stateLabel');
   });
 });
