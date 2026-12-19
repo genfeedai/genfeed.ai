@@ -45,7 +45,8 @@ const postId = testId('post');
 
 /**
  * The real retry service over an in-memory posts table: a failed parent and
- * two failed thread replies, one failed only because its parent did.
+ * three failed thread replies. One failed only because its parent did, one on
+ * its own, and one was marked with its parent although the provider has it.
  */
 function buildController() {
   const posts: Row[] = [
@@ -71,6 +72,15 @@ function buildController() {
       organizationId,
       parentId: postId,
       targetError: { code: 'media_rejected' },
+      targetExecutionState: TargetExecutionState.FAILED,
+    },
+    {
+      externalId: 'provider-reply-1',
+      id: 'reply-already-sent',
+      isDeleted: false,
+      organizationId,
+      parentId: postId,
+      targetError: { code: 'parent_failed' },
       targetExecutionState: TargetExecutionState.FAILED,
     },
   ];
@@ -149,6 +159,15 @@ describe('PostsRetryController', () => {
     });
     expect(state('reply-parent-failed')).toBe(TargetExecutionState.SCHEDULED);
     expect(state('reply-own-failure')).toBe(TargetExecutionState.FAILED);
+  });
+
+  it('never schedules a reply the provider already has', async () => {
+    const { controller, state } = buildController();
+
+    await controller.retryPost(request, postId, user);
+
+    expect(state(postId)).toBe(TargetExecutionState.SCHEDULED);
+    expect(state('reply-already-sent')).toBe(TargetExecutionState.FAILED);
   });
 
   it('rejects API-key retry without schedule scope before reads or writes', async () => {
