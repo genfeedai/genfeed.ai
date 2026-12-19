@@ -422,8 +422,11 @@ describe('AppProtectedTopbar', () => {
     ).toHaveTextContent('Playground');
     // In the centred grid the controls take the last column, never the
     // middle one, so they cannot drift to the centre of the bar.
+    // A phone has no grid, so there the controls push themselves right.
     expect(screen.getByTestId('app-protected-topbar-trailing')).toHaveClass(
+      'ml-auto',
       'md:col-start-3',
+      'md:ml-0',
     );
     expect(
       screen.getByTestId('app-protected-topbar-trailing'),
