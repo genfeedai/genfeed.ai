@@ -490,6 +490,8 @@
     "openInEditorTooltip": "Im Studio-Editor öffnen",
     "openFullSize": "Vorschau in voller Größe öffnen",
     "rename": "Umbenennen",
+    "restore": "Wiederherstellen",
+    "restoreTooltip": "Dieses Element aus dem Papierkorb holen",
     "repostVariant": "Variante erneut posten",
     "repostVariantTooltip": "Eine neue Version zum erneuten Posten erstellen",
     "translate": "Übersetzen",

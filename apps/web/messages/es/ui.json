@@ -490,6 +490,8 @@
     "openInEditorTooltip": "Abrir en el editor del Studio",
     "openFullSize": "Abrir la vista previa a tamaño completo",
     "rename": "Cambiar nombre",
+    "restore": "Restaurar",
+    "restoreTooltip": "Sacar este elemento de la papelera",
     "repostVariant": "Republicar una variante",
     "repostVariantTooltip": "Crear una versión nueva para republicar",
     "translate": "Traducir",
