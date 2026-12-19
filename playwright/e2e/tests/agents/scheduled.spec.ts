@@ -113,8 +113,9 @@ test.describe('Scheduled', () => {
     const sidebar = authenticatedPage.getByRole('complementary', {
       name: 'Side panel',
     });
+    await sidebar.getByRole('button', { name: 'More actions' }).click();
     await expect(
-      sidebar.getByRole('link', { exact: true, name: 'Open conversation' }),
+      authenticatedPage.getByRole('menuitem', { name: 'Open conversation' }),
     ).toHaveAttribute('href', brandPath('/agent/thread-plan'));
   });
 
@@ -160,8 +161,9 @@ test.describe('Scheduled', () => {
     const sidebar = authenticatedPage.getByRole('complementary', {
       name: 'Side panel',
     });
+    await sidebar.getByRole('button', { name: 'More actions' }).click();
     await expect(
-      sidebar.getByRole('link', { exact: true, name: 'Open workflow' }),
+      authenticatedPage.getByRole('menuitem', { name: 'Open workflow' }),
     ).toHaveAttribute(
       'href',
       brandPath(`${APP_ROUTES.AUTOMATION.WORKFLOWS}/workflow-reel`),

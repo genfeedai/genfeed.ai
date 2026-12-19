@@ -171,14 +171,17 @@ test.describe('Workflow Execution', () => {
     ).toBeVisible();
 
     // The failure notice is always visible for a failed run — not gated
-    // behind opening a step — and names the step and the fixture error text.
+    // behind opening a step — and names the step and the reason in plain words.
     const errorAlert = authenticatedPage
       .getByRole('alert')
       .filter({ hasText: 'This run stopped at Publish' });
     await expect(errorAlert).toBeVisible();
     await expect(
-      errorAlert.getByText(String(failedExec.results.error)),
+      errorAlert.getByText('The provider did not respond in time.'),
     ).toBeVisible();
+    await expect(
+      errorAlert.getByText(String(failedExec.results.error)),
+    ).toHaveCount(0);
   });
 
   test('should show execution logs/results', async ({ authenticatedPage }) => {
