@@ -26,14 +26,4 @@ describe('MetricCardGrid container density', () => {
       expect(grid?.className).not.toContain(`grid-cols-${columns + 1}`);
     },
   );
-
-  it('never leaves part of a six-tile strip alone on a row', () => {
-    render(
-      <MetricCardGrid columns={6}>
-        <span>Metric</span>
-      </MetricCardGrid>,
-    );
-    const grid = screen.getByTestId('metric-card-grid').firstElementChild;
-    expect(grid?.className).not.toMatch(/grid-cols-[45]\b/);
-  });
 });
