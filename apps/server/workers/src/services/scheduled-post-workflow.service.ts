@@ -171,6 +171,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
       const settled = await this.settleUnconfirmedPublishedApproval(
         post,
         this.requiredString(request.approvalId, 'approvalId'),
+        request.source,
         action.provenance.executionId,
       );
       return settled ?? result;
@@ -220,6 +221,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
   private async settleUnconfirmedPublishedApproval(
     post: PostEntity,
     approvalId: string,
+    source: ScheduledPostWorkflowInput['source'],
     workflowExecutionId: string,
   ): Promise<PublishResult | undefined> {
     const state = post.targetExecutionState;
@@ -239,6 +241,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
     // its result. Apply that recorded result before anything is failed.
     const accepted = await this.deliveryService.persistRecordedAcceptedPublish(
       post,
+      source,
       workflowExecutionId,
     );
     if (accepted) return accepted;
