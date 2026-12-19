@@ -284,6 +284,27 @@ describe('GlobalModals interactions', () => {
     expect(secondConfirm).not.toHaveBeenCalled();
   });
 
+  it('tells the caller when its question is dismissed', () => {
+    renderProvider();
+    const answers: string[] = [];
+
+    act(() => {
+      api.confirm.openConfirm({
+        label: 'Run now?',
+        message: 'Uses 12 credits',
+        onClose: () => answers.push('dismissed'),
+        onConfirm: () => {
+          answers.push('confirmed');
+        },
+      });
+    });
+    act(() => {
+      getCallback<() => void>('ModalConfirm', 'onClose')();
+    });
+
+    expect(answers).toEqual(['dismissed']);
+  });
+
   it('opens the upload modal and falls back to the hook-level onComplete', () => {
     renderProvider();
 

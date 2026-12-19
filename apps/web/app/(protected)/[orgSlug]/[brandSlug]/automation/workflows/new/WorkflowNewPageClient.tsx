@@ -24,6 +24,7 @@ import '@/features/workflows/styles/workflow-scope.css';
 import { WorkflowCanvasTools } from '@/features/workflows/components/editor/WorkflowCanvasTools';
 import { WorkflowEditorContextPanel } from '@/features/workflows/components/editor/WorkflowEditorContextPanel';
 import { WorkflowEditorSectionTopbar } from '@/features/workflows/components/editor/WorkflowEditorSectionTopbar';
+import { useWorkflowRunQuestion } from '@/features/workflows/hooks/use-workflow-run-question';
 import { useCloudWorkflow } from '@/features/workflows/hooks/useCloudWorkflow';
 import { useWorkflowActionDefaults } from '@/features/workflows/hooks/useWorkflowActionDefaults';
 import { cloudNodeTypes } from '@/features/workflows/nodes/merged-node-types';
@@ -160,10 +161,13 @@ export default function WorkflowNewPageClient() {
     hasSeededMessagesAutomationRef.current = true;
   }, [isLoading, messagesAutomationSeed]);
 
+  const askToRun = useWorkflowRunQuestion();
+
   const workflowUiConfig = useMemo<WorkflowUIConfig>(
     () => ({
       actionParameterDefaults,
       applyEditOperations,
+      confirmRun: askToRun,
       executionApiBaseUrl: EnvironmentService.apiEndpoint,
       executionHeaders: getExecutionProviderHeaders,
       executionHttpClient: {
@@ -197,7 +201,7 @@ export default function WorkflowNewPageClient() {
         },
       },
     }),
-    [actionParameterDefaults, getWorkflowService],
+    [actionParameterDefaults, askToRun, getWorkflowService],
   );
 
   const handlePublish = useCallback(async () => {
@@ -242,6 +246,15 @@ export default function WorkflowNewPageClient() {
           throw new Error('Workflow must be saved before it can run');
         }
 
+        const mayRun = await askToRun({
+          inputValues,
+          runs: 1,
+          workflowId: runnableWorkflowId,
+        });
+        if (!mayRun) {
+          return;
+        }
+
         if (options.saveDefaults) {
           await saveInputDefaults(inputValues);
         }
@@ -278,6 +291,7 @@ export default function WorkflowNewPageClient() {
       }
     },
     [
+      askToRun,
       checkGeometry,
       currentWorkflowId,
       getWorkflowService,

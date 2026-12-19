@@ -215,6 +215,19 @@ describe('WorkflowRunControlService.validateCredits', () => {
       );
     });
 
+    it('prices the inputs about to be sent over those of that run', async () => {
+      const result = await service.validateCredits({
+        actorUserId: 'user-1',
+        inputValues: { variations: 2 },
+        organizationId: 'org-1',
+        runId: 'run-1',
+        workflowId: 'wf-1',
+      });
+
+      expect(result.totalCredits).toBe(24);
+      expect(result.hasInsufficientCredits).toBe(true);
+    });
+
     it('prices the inputs of that run, not the defaults', async () => {
       expect(await estimate()).toMatchObject({
         hasInsufficientCredits: true,

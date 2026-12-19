@@ -22,10 +22,18 @@ export interface WorkflowRunState {
 }
 
 export interface ConfirmWorkflowRunInput {
+  /** Prices a run that starts with these inputs. Needs `workflowId`. */
+  inputValues?: Record<string, unknown>;
   name: string;
+  /** Prices only these steps. Needs `inputValues`. */
+  nodeIds?: string[];
+  /** The run was turned down, or there are not enough credits for it. */
+  onCancel?: () => void;
   onConfirm: () => void | Promise<void>;
   /** Prices the inputs of this saved run. Needs `workflowId`. */
   runId?: string;
+  /** How many times the workflow runs on this one answer. One by default. */
+  runs?: number;
   /** Prices the question. Leave out for work without an estimate. */
   workflowId?: string;
 }

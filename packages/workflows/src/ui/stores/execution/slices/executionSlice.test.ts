@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { WorkflowUIHttpClient } from '../../../provider/types';
+import type {
+  WorkflowUIHttpClient,
+  WorkflowUIRunRequest,
+} from '../../../provider/types';
 import { useSettingsStore } from '../../settingsStore';
 import { useUIStore } from '../../uiStore';
 import { configureWorkflowPersistence } from '../../workflow/workflowPersistence';
 import { useWorkflowStore } from '../../workflow/workflowStore';
-import { configureExecutionHttpClient } from '../executionApi';
+import {
+  configureExecutionHttpClient,
+  configureRunConfirmation,
+} from '../executionApi';
 import { useExecutionStore } from '../executionStore';
 import type { NodeExecution } from '../types';
 
@@ -109,6 +115,7 @@ beforeEach(() => {
 
 afterEach(() => {
   configureExecutionHttpClient(undefined);
+  configureRunConfirmation(undefined);
   configureWorkflowPersistence(undefined);
   vi.unstubAllGlobals();
   vi.clearAllMocks();
@@ -560,5 +567,107 @@ describe('executionSlice — missing required inputs', () => {
     expect(
       useWorkflowStore.getState().getNodeById(imageId)?.data.status,
     ).not.toBe('error');
+  });
+});
+
+describe('executionSlice — asking before a run', () => {
+  const starts: Array<
+    [string, (imageId: string) => Promise<void>, (imageId: string) => object]
+  > = [
+    [
+      'the whole workflow',
+      () =>
+        useExecutionStore
+          .getState()
+          .executeWorkflow({ inputValues: { topic: 'cats' }, runs: 3 }),
+      () => ({ inputValues: { topic: 'cats' }, runs: 3, workflowId: 'wf-1' }),
+    ],
+    [
+      'the selected steps',
+      (imageId) => {
+        useWorkflowStore.setState({ selectedNodeIds: [imageId] });
+        return useExecutionStore.getState().executeSelectedNodes();
+      },
+      (imageId) => ({
+        inputValues: {},
+        nodeIds: [imageId],
+        runs: 1,
+        workflowId: 'wf-1',
+      }),
+    ],
+    [
+      'a resumed run',
+      (imageId) => {
+        useExecutionStore.setState({
+          executionId: 'exec-0',
+          lastFailedNodeId: imageId,
+        });
+        return useExecutionStore.getState().resumeFromFailed();
+      },
+      () => ({ inputValues: {}, runs: 1, workflowId: 'wf-1' }),
+    ],
+  ];
+
+  it.each(starts)(
+    'starts %s only once the operator agrees',
+    async (_name, start, asked) => {
+      const imageId = seedValidWorkflow();
+      const questions: WorkflowUIRunRequest[] = [];
+      let answer: (mayRun: boolean) => void = () => {};
+      configureRunConfirmation((request) => {
+        questions.push(request);
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      });
+
+      const started = start(imageId);
+      await vi.waitFor(() => expect(questions).toEqual([asked(imageId)]));
+      // A second click while the question is open neither asks nor starts.
+      await useExecutionStore.getState().executeWorkflow();
+      expect(questions).toHaveLength(1);
+      expect(post.mock.calls).toEqual([]);
+
+      answer(true);
+      await started;
+      expect(post.mock.calls).toHaveLength(1);
+      expect(useExecutionStore.getState().executionId).toBe('exec-1');
+    },
+  );
+
+  it.each(starts)(
+    'starts nothing when %s is declined, and can be asked again',
+    async (_name, start) => {
+      const imageId = seedValidWorkflow();
+      useWorkflowStore
+        .getState()
+        .updateNodeData(imageId, { outputImage: 'earlier.png' });
+      configureRunConfirmation(async () => false);
+
+      await start(imageId);
+
+      expect(post.mock.calls).toEqual([]);
+      expect(useExecutionStore.getState().isRunning).toBe(false);
+      expect(
+        useWorkflowStore.getState().nodes.find(({ id }) => id === imageId)
+          ?.data,
+      ).toMatchObject({ outputImage: 'earlier.png' });
+
+      configureRunConfirmation(async () => true);
+      await start(imageId);
+      expect(post.mock.calls).toHaveLength(1);
+    },
+  );
+
+  it('starts nothing when the question cannot be asked', async () => {
+    seedValidWorkflow();
+    configureRunConfirmation(async () => {
+      throw new Error('no dialog');
+    });
+
+    await useExecutionStore.getState().executeWorkflow();
+
+    expect(post.mock.calls).toEqual([]);
+    expect(useExecutionStore.getState().isRunning).toBe(false);
   });
 });

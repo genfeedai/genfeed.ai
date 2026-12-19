@@ -112,7 +112,24 @@ export interface SettingsSyncService {
   push: (settings: SyncableSettings) => Promise<void>;
 }
 
+/** A run the editor is about to start. */
+export interface WorkflowUIRunRequest {
+  inputValues: Record<string, unknown>;
+  /** Run only these steps. Left out for the whole workflow. */
+  nodeIds?: string[];
+  /** How many times the workflow runs on this one answer. */
+  runs: number;
+  workflowId: string;
+}
+
+/** Asks the operator before a run spends credits. Resolves to their answer. */
+export type ConfirmWorkflowUIRun = (
+  request: WorkflowUIRunRequest,
+) => Promise<boolean>;
+
 export interface WorkflowUIConfig {
+  /** Asked before a canvas run starts. Runs start unasked when omitted. */
+  confirmRun?: ConfirmWorkflowUIRun;
   /** For context menu — set workflow thumbnail */
   workflowsApi?: WorkflowsApiService;
   /** Execution-store error reporting (SSE failures, failed runs). No-op if omitted. */

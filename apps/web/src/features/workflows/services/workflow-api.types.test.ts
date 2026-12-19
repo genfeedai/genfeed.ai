@@ -251,8 +251,12 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
   ],
   WebhookSecretResponse: ['webhookSecret'],
   WorkflowActionContext: ['expectedContextVersion', 'threadId'],
-  WorkflowCreditsEstimate: ['hasInsufficientCredits', 'totalCredits'],
-  WorkflowCreditsEstimateOptions: ['runId', 'signal'],
+  WorkflowCreditsEstimate: [
+    'availableCredits',
+    'hasInsufficientCredits',
+    'totalCredits',
+  ],
+  WorkflowCreditsEstimateOptions: ['inputValues', 'nodeIds', 'runId', 'signal'],
   WorkflowInputVariable: [
     'defaultValue',
     'description',

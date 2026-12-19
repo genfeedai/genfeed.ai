@@ -20,9 +20,13 @@ export function useConfirmWorkflowRun() {
 
   return useCallback(
     async ({
+      inputValues,
       name,
+      nodeIds,
+      onCancel,
       onConfirm,
       runId,
+      runs = 1,
       workflowId,
     }: ConfirmWorkflowRunInput): Promise<void> => {
       let message = translate('unpriced', { name });
@@ -31,20 +35,27 @@ export function useConfirmWorkflowRun() {
         try {
           const service = await getService();
           const estimate = await service.getCreditsEstimate(workflowId, {
+            inputValues,
+            nodeIds,
             runId,
           });
           if (estimate.totalCredits !== null) {
-            const credits = formatCreditCost(estimate.totalCredits);
+            const totalCredits = estimate.totalCredits * runs;
+            // `formatCreditCost` words zero as "Free"; the question counts it.
+            const credits =
+              totalCredits === 0 ? '0' : formatCreditCost(totalCredits);
 
-            if (estimate.hasInsufficientCredits) {
+            if (
+              estimate.hasInsufficientCredits ||
+              totalCredits > estimate.availableCredits
+            ) {
               NotificationsService.getInstance().error(
                 translate('insufficient', { credits, name }),
               );
+              onCancel?.();
               return;
             }
-            if (estimate.totalCredits > 0) {
-              message = translate('priced', { credits, name });
-            }
+            message = translate('priced', { credits, name });
           }
         } catch {
           // The service logged it. The question still says credits are spent.
@@ -56,6 +67,7 @@ export function useConfirmWorkflowRun() {
         isOpen: true,
         label: translate('title'),
         message,
+        onClose: onCancel,
         onConfirm,
       });
     },
