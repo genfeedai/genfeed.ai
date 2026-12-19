@@ -50,8 +50,8 @@ import {
 import { resolveShellScope } from '@/components/shell/shell-scope';
 import { useAvailableRailApps } from '@/components/shell/use-available-rail-apps';
 import { useMessagesUnreadCount } from '@/components/shell/use-messages-unread-count';
-import AgentThreadsPanel from '@/components/workspace-shell/AgentThreadsPanel';
 import { useAgentThreadDirectory } from '@/components/workspace-shell/agent-thread-directory.provider';
+import DirectoryThreadsPanel from '@/components/workspace-shell/DirectoryThreadsPanel';
 import { useAgentThreadGroups } from '@/components/workspace-shell/use-agent-thread-groups';
 import { useWorkspaceInboxCount } from '@/hooks/data/tasks/use-workspace-inbox-count';
 import { useKeepRoutesPrefetched } from '@/hooks/navigation/use-keep-routes-prefetched/use-keep-routes-prefetched';
@@ -146,16 +146,8 @@ function AppProtectedSidebarContent({
   );
 
   const threads = useAgentChatStore((state) => state.threads);
-  const {
-    agentApiService,
-    buildThreadHref,
-    hasLoadFailed,
-    isLoading: isLoadingThreads,
-    lastConversationHref,
-    paging,
-    resolution,
-    retryLoad,
-  } = useAgentThreadDirectory();
+  const { agentApiService, buildThreadHref, lastConversationHref, resolution } =
+    useAgentThreadDirectory();
   const { groups } = useAgentThreadGroups(threads, brandId || null, '');
   const needsYouCount = groups.needsYou.length;
 
@@ -453,23 +445,14 @@ function AppProtectedSidebarContent({
             {embeddedMenu}
           </>
         ) : agentApiService ? (
-          <AgentThreadsPanel
+          <DirectoryThreadsPanel
             apiService={agentApiService}
             brandId={brandId || null}
             getThreadHref={buildThreadHref}
-            hasMoreResolved={resolution.hasMoreResolved}
-            hasLoadFailed={hasLoadFailed}
-            isLoading={isLoadingThreads}
-            isLoadingMoreResolved={resolution.isLoadingMoreResolved}
-            isLoadingResolved={resolution.isLoadingResolved}
-            onLoadMoreResolved={resolution.loadMoreResolved}
-            onRetryLoad={retryLoad}
             onReopenThread={resolution.reopenThread}
             onResolveThread={resolution.resolveThread}
             openThreadId={extractAgentConversationId(pathname)}
-            paging={paging}
             pendingThreadIds={resolution.pendingThreadIds}
-            resolvedThreads={resolution.resolvedThreads}
             threads={threads}
           />
         ) : null}
