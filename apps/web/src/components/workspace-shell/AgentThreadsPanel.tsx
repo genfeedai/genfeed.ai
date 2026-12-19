@@ -28,6 +28,7 @@ import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Sparkles, SquarePen } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
@@ -35,15 +36,23 @@ import { useAgentThreadGroups } from '@/components/workspace-shell/use-agent-thr
 import { useAgentThreadMembers } from '@/components/workspace-shell/use-agent-thread-members';
 import { useAgentThreadOwnerFilter } from '@/components/workspace-shell/use-agent-thread-owner-filter';
 import { useScrollToOpenThread } from '@/components/workspace-shell/use-scroll-to-open-thread';
-import AgentThreadHandoffDialog from './AgentThreadHandoffDialog';
 import AgentThreadPicture from './AgentThreadPicture';
-import AgentThreadShareActionDialog from './AgentThreadShareActionDialog';
 import {
   AgentThreadsLoadFailed,
   AgentThreadsLoadMore,
 } from './AgentThreadsPaging';
 import AgentThreadTime from './AgentThreadTime';
 import { reloadOpenThreadMessages } from './reload-open-thread-messages.util';
+
+// The list is on every page, so each dialog's form controls load when it opens.
+const LazyAgentThreadHandoffDialog = dynamic(
+  () => import('./AgentThreadHandoffDialog'),
+  { ssr: false },
+);
+const LazyAgentThreadShareActionDialog = dynamic(
+  () => import('./AgentThreadShareActionDialog'),
+  { ssr: false },
+);
 
 /** Open by default: what needs the operator, what runs, what just finished. */
 const OPEN_GROUPS = ['needsYou', 'working', 'readyForReview'] as const;
@@ -629,7 +638,7 @@ export default function AgentThreadsPanel({
         )}
       </div>
       {dialogThread && dialog?.kind === 'share' ? (
-        <AgentThreadShareActionDialog
+        <LazyAgentThreadShareActionDialog
           apiService={apiService}
           isMembersFailed={isMembersFailed}
           isMembersLoading={isMembersLoading}
@@ -641,7 +650,7 @@ export default function AgentThreadsPanel({
         />
       ) : null}
       {dialogThread && dialog?.kind === 'handoff' ? (
-        <AgentThreadHandoffDialog
+        <LazyAgentThreadHandoffDialog
           apiService={apiService}
           isOpen
           key={dialogThread.id}
