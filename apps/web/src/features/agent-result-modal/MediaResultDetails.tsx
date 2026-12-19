@@ -35,7 +35,7 @@ function AssetLookupMessage({
 }
 
 /**
- * A generated image or video with everything the Library's inspector shows
+ * A generated image, video or sound with everything the Library's inspector shows
  * about it, and a link to its place there.
  */
 export default function MediaResultDetails({
