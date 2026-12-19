@@ -22,13 +22,8 @@ for (const viewport of [
       waitUntil: 'domcontentloaded',
     });
 
-    const canvas = page.getByRole('region', {
-      name: 'Primary workspace canvas',
-      exact: true,
-    });
-    // From md up the search sits in the page header's controls row.
-    const controls =
-      viewport.width >= 768 ? page.getByTestId('page-header-tools') : canvas;
+    // The search sits in the page header's controls row.
+    const controls = page.getByTestId('page-header-tools');
     const search = controls.getByRole('textbox', {
       name: 'Search',
       exact: true,

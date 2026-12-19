@@ -1026,7 +1026,8 @@ and easing; the topbar's and the page's reserved panel space move on that same
 clock. Dragging either sidebar tracks immediately. Reduced motion remains
 respected. Every route starts at the top of the page scroll. Mobile has no
 panel column: document scroll under a fixed topbar, and the rail + menu live in
-the navigation drawer.
+the navigation drawer. The page header is the same one at every width; below
+`md` it scrolls with the page.
 
 **Focus on shell chrome is a quiet fill.** Rail items, topbar switchers and icon
 buttons, the logo toggle and switcher menu rows mark keyboard focus with

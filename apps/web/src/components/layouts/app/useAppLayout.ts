@@ -213,8 +213,7 @@ export function useAppLayout({
   }, [handleCloseSidebar]);
 
   const hasMobileNavigation = Boolean(menuComponent || railComponent);
-  // From `md` the rail and menu render inline and the top bar holds each
-  // page's controls; below it the drawer and the page's own bar take over.
+  // From `md` the rail and menu render inline; below it the drawer takes over.
   const isDesktopNavigation = useSyncExternalStore(
     subscribeDesktopNavigation,
     getIsDesktopNavigation,
