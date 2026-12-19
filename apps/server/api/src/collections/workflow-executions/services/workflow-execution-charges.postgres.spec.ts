@@ -117,8 +117,11 @@ describe.skipIf(!connectionString)(
         canonicalId: 'agent.turn.execute',
         source: 'proactive',
       };
-      await run('manual', 'authored', 1);
+      await run('manual', 'authored', 1, {
+        createdAt: new Date('2026-12-01T00:00:00.000Z'),
+      });
       await run('failed', 'authored', 2, {
+        createdAt: new Date('2026-12-02T00:00:00.000Z'),
         status: WorkflowExecutionStatus.FAILED,
         trigger: 'scheduled',
       });
@@ -177,6 +180,14 @@ describe.skipIf(!connectionString)(
       ['a trigger', () => ({ trigger: 'scheduled' as const }), 2],
       ['a strategy', () => ({ strategyId: named('strategy-b') }), 16],
       ['a workflow', () => ({ workflowId: named('authored') }), 3],
+      [
+        'a date window',
+        () => ({
+          createdFrom: '2026-12-01T00:00:00.000Z',
+          createdTo: '2026-12-02T00:00:00.000Z',
+        }),
+        1,
+      ],
     ])(
       'totals the runs the list shows with %s',
       async (_name, filter, expected) => {
