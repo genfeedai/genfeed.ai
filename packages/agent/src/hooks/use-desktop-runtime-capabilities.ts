@@ -110,9 +110,8 @@ function subscribeRuntimeCapabilities(
   }
   listeners.add(listener);
 
-  if (!snapshotsByRuntime.has(runtimeKey)) {
-    loadRuntimeCapabilities(runtimeKey, false);
-  }
+  // Skips a load that succeeded or is running, and retries one that failed.
+  loadRuntimeCapabilities(runtimeKey, false);
 
   return () => {
     listeners.delete(listener);
@@ -168,7 +167,6 @@ export function useDesktopRuntimeCapabilities(
     if (!runtimeKey) {
       return;
     }
-    snapshotsByRuntime.delete(runtimeKey);
     loadRuntimeCapabilities(runtimeKey, true);
   }, [runtimeKey]);
 
