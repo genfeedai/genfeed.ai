@@ -131,8 +131,6 @@ export const APP_ROUTES = {
     ROOT: '/agent',
     JOURNEY: '/agent/journey',
     NEW: '/agent/new',
-    /** Old address: redirects to the schedules view of Runs. */
-    SCHEDULED: '/agent/scheduled',
     /** The master conversation beside the Threads list. */
     THREADS: '/agent/threads',
   },

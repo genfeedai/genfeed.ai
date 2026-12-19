@@ -237,7 +237,7 @@ const config = createAppNextConfig({
         `${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`,
       ],
       [
-        APP_ROUTES.AGENT.SCHEDULED,
+        `${APP_ROUTES.AGENT.ROOT}/scheduled`,
         `${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`,
       ],
     ].map(([source, destination]) => ({
