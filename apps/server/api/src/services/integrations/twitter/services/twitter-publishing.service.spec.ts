@@ -28,7 +28,8 @@ vi.mock(
 
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { TwitterSocialAdapter } from '@api/collections/workflows/services/adapters/twitter-social.adapter';
-import type { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
+import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import {
   downloadTwitterImage,
   downloadTwitterMedia,
@@ -37,7 +38,9 @@ import {
   TwitterArticleMediaScopeError,
   TwitterPublishingService,
 } from '@api/services/integrations/twitter/services/twitter-publishing.service';
+import { TwitterResponseMapper } from '@api/services/integrations/twitter/services/twitter-response.mapper';
 import { XArticleValidationError } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
+import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
 describe('TwitterPublishingService (X Articles)', () => {
@@ -228,9 +231,29 @@ describe('TwitterPublishingService (X Articles)', () => {
       vi.mocked(downloadTwitterMedia).mockResolvedValue(Buffer.from('jpg'));
       mockUploadMedia.mockResolvedValue('media-1');
       mockTweet.mockResolvedValue({ data: { id: 'reply-1' } });
+      const credentials = {
+        findBrandAccounts: vi.fn().mockResolvedValue([
+          {
+            accessToken: 'enc-token',
+            accessTokenExpiry: new Date(Date.now() + 86_400_000),
+            id: 'credential-1',
+            isConnected: true,
+            refreshToken: 'enc-refresh',
+          },
+        ]),
+      } as unknown as CredentialsService;
       const adapter = new TwitterSocialAdapter(
-        service as unknown as TwitterService,
-        {} as CredentialsService,
+        new TwitterService(
+          {
+            get: vi.fn(),
+            ingredientsEndpoint: 'https://api.test/ingredients',
+          } as unknown as ConfigService,
+          logger,
+          {} as ActivityRecorderService,
+          credentials,
+          new TwitterResponseMapper(),
+        ),
+        credentials,
         logger,
       );
 
