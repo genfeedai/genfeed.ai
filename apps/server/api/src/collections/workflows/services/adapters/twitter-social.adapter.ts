@@ -96,7 +96,7 @@ export class TwitterSocialAdapter {
           brandId,
           [mediaUrl],
           text,
-          'image/jpeg',
+          'detect',
           undefined,
           {},
           credentialId,

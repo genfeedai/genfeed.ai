@@ -15,6 +15,31 @@ type TwitterSupportedImageMime =
   | 'image/png'
   | 'image/webp';
 
+const VIDEO_URL_PATTERN = /\.(mp4|m4v|mov|webm)(?:[?#]|$)/i;
+
+export type TwitterUploadMediaType = TwitterSupportedImageMime | 'video/mp4';
+
+function resolveTwitterUploadMediaType(
+  contentType: string | null,
+  url: string,
+): TwitterUploadMediaType {
+  const normalized = contentType?.trim().toLowerCase();
+  if (normalized?.startsWith('video/')) return 'video/mp4';
+  if (!normalized?.startsWith('image/') && VIDEO_URL_PATTERN.test(url)) {
+    return 'video/mp4';
+  }
+  return resolveTwitterImageMime(contentType, url);
+}
+
+function twitterMediaMaxBytes(kind: 'image' | 'video'): number {
+  const maxBytes = getPlatformMediaSpec(
+    CredentialPlatform.TWITTER,
+    kind,
+  )?.maxFileSizeBytes;
+  if (!maxBytes) throw new Error('Twitter media size limit is unavailable');
+  return maxBytes;
+}
+
 function resolveTwitterImageMime(
   contentType: string | null,
   url: string,
@@ -44,19 +69,13 @@ function resolveTwitterImageMime(
   return 'image/jpeg';
 }
 
-export async function downloadTwitterMedia(
+async function downloadTwitterFile(
   url: string,
-  mediaType: 'image/jpeg' | 'video/mp4',
-  configuredMediaUrl?: string,
-  source: TwitterMediaSource = 'external',
-): Promise<Buffer> {
-  const maxBytes = getPlatformMediaSpec(
-    CredentialPlatform.TWITTER,
-    mediaType === 'image/jpeg' ? 'image' : 'video',
-  )?.maxFileSizeBytes;
-  if (!maxBytes) throw new Error('Twitter media size limit is unavailable');
-
-  const { data } = await downloadBounded(url, {
+  maxBytes: number,
+  configuredMediaUrl: string | undefined,
+  source: TwitterMediaSource,
+) {
+  return downloadBounded(url, {
     createError: (reason) =>
       new Error(
         reason === 'failed'
@@ -72,8 +91,53 @@ export async function downloadTwitterMedia(
     maxBytes,
     timeoutError: new Error('Twitter media download timed out'),
   });
+}
+
+export async function downloadTwitterMedia(
+  url: string,
+  mediaType: 'image/jpeg' | 'video/mp4',
+  configuredMediaUrl?: string,
+  source: TwitterMediaSource = 'external',
+): Promise<Buffer> {
+  const { data } = await downloadTwitterFile(
+    url,
+    twitterMediaMaxBytes(mediaType === 'image/jpeg' ? 'image' : 'video'),
+    configuredMediaUrl,
+    source,
+  );
   return data;
 }
+
+/**
+ * Download media whose kind the caller doesn't know (a workflow reply only
+ * carries a URL) and read its type from the response, then the URL.
+ */
+export const downloadDetectedTwitterMedia = traced(
+  'downloadDetectedTwitterMedia',
+  async (
+    url: string,
+    configuredMediaUrl?: string,
+    source: TwitterMediaSource = 'external',
+  ): Promise<{ buffer: Buffer; mediaType: TwitterUploadMediaType }> => {
+    const { data, headers } = await downloadTwitterFile(
+      url,
+      twitterMediaMaxBytes('video'),
+      configuredMediaUrl,
+      source,
+    );
+    const mediaType = resolveTwitterUploadMediaType(
+      headers.get('content-type'),
+      url,
+    );
+    if (
+      mediaType !== 'video/mp4' &&
+      data.length > twitterMediaMaxBytes('image')
+    ) {
+      throw new Error('Twitter media exceeds its size limit');
+    }
+    return { buffer: data, mediaType };
+  },
+);
 
 /**
  * Download an image for X upload (cover or inline X Article image) and detect
@@ -86,11 +150,7 @@ export const downloadTwitterImage = traced(
     configuredMediaUrl?: string,
     source: TwitterMediaSource = 'external',
   ): Promise<{ buffer: Buffer; mediaType: TwitterSupportedImageMime }> => {
-    const maxBytes = getPlatformMediaSpec(
-      CredentialPlatform.TWITTER,
-      'image',
-    )?.maxFileSizeBytes;
-    if (!maxBytes) throw new Error('Twitter media size limit is unavailable');
+    const maxBytes = twitterMediaMaxBytes('image');
 
     const { data, headers } = await downloadBounded(url, {
       createError: (reason) =>

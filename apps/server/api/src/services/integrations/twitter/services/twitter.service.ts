@@ -683,7 +683,7 @@ export class TwitterService {
     brandId: string,
     mediaUrls: string[],
     caption: string,
-    mediaType: 'image/jpeg' | 'video/mp4' = 'video/mp4',
+    mediaType: 'image/jpeg' | 'video/mp4' | 'detect' = 'video/mp4',
     quoteTweetId?: string,
     settings: ChannelTargetSettings = {},
     credentialId?: string,
