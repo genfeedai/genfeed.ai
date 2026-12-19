@@ -200,7 +200,6 @@ export interface ClipperResultCardProps {
 export interface ClipperProgressViewProps {
   clipsService: ClipperApiClient;
   isRetrying: boolean;
-  onReset: () => void;
   onRetryFailedClips: () => void;
   onRetrySource: () => void;
   project: ProjectState;
