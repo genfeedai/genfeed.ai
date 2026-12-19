@@ -14,7 +14,6 @@ import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.
 import { AiActionsController } from '@api/endpoints/ai-actions/ai-actions.controller';
 import { AccountAnalyticsController } from '@api/endpoints/analytics/account-analytics.controller';
 import { DevController } from '@api/endpoints/dev/dev.controller';
-import { MCPController } from '@api/endpoints/mcp/mcp.controller';
 import { OnboardingController } from '@api/endpoints/onboarding/onboarding.controller';
 import { PublicYoutubeLongFormController } from '@api/endpoints/public/controllers/youtube-long-form/public-youtube-long-form.controller';
 import {
@@ -155,7 +154,6 @@ const ADMIN_ROUTES: readonly ScopedRoute[] = [
     DevController,
     DevController.prototype.debugDiscordCard,
   ],
-  ['POST /mcp/videos', MCPController, MCPController.prototype.createVideo],
   [
     'POST /onboarding/prefix',
     OnboardingController,

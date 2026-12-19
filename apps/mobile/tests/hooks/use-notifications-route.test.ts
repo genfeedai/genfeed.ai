@@ -9,9 +9,9 @@ describe('getNotificationRoute', () => {
     expect(getNotificationRoute({ type: 'content_ready' })).toBeNull();
   });
 
-  it('routes analytics updates and sends approvals to the review screen', () => {
+  it('opens analytics updates on the web and sends approvals to the review screen', () => {
     expect(getNotificationRoute({ type: 'analytics_update' })).toEqual({
-      path: '/analytics',
+      url: 'https://app.genfeed.ai/analytics',
     });
     expect(
       getNotificationRoute({ approvalId: 'appr_1', type: 'approval_request' }),
@@ -32,13 +32,13 @@ describe('getNotificationRoute', () => {
       path: '/content',
     });
     expect(getNotificationRoute({ topic: 'analytics.daily_brief' })).toEqual({
-      path: '/analytics',
+      url: 'https://app.genfeed.ai/analytics',
     });
     expect(getNotificationRoute({ topic: 'publishing.status' })).toEqual({
       path: '/schedule',
     });
     expect(getNotificationRoute({ topic: 'trends.summary' })).toEqual({
-      path: '/analytics',
+      url: 'https://app.genfeed.ai/analytics',
     });
   });
 

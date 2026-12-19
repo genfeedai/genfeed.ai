@@ -1,23 +1,13 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { Button } from '@ui/primitives/button';
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@ui/primitives/dialog';
 import { MessageSquarePlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import CreationDialog from '@/components/creation-dialog/CreationDialog';
 import type { AddAgentDialogProps } from '@/features/automation/props/add-agent-dialog.props';
+import { useOpenAgentConversation } from '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation';
 import ContentTeamHirePage from '../hire/ContentTeamHirePage';
-import {
-  buildContentAgentSetupPrompt,
-  useOpenContentAgentConversation,
-} from './open-content-agent-conversation';
+import { buildContentAgentSetupPrompt } from './content-agent-prompts';
 
 /**
  * Hires an agent: a marketplace agent activates in one click, and anything
@@ -30,7 +20,7 @@ export default function AddAgentDialog({
 }: AddAgentDialogProps) {
   const translate = useTranslations('common.automation.agentCreation');
   const { brandId } = useCollectionScope();
-  const openContentAgentConversation = useOpenContentAgentConversation();
+  const openAgentConversation = useOpenAgentConversation();
 
   const handleCreated = async () => {
     onOpenChange(false);
@@ -42,34 +32,27 @@ export default function AddAgentDialog({
       return;
     }
     onOpenChange(false);
-    openContentAgentConversation(buildContentAgentSetupPrompt(brandId));
+    openAgentConversation(buildContentAgentSetupPrompt(brandId));
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)]" size="xl">
-        <DialogHeader>
-          <DialogTitle>{translate('title')}</DialogTitle>
-          <DialogDescription>{translate('description')}</DialogDescription>
-        </DialogHeader>
-
-        <DialogBody className="flex flex-col gap-4">
-          <ContentTeamHirePage isEmbedded onCreated={handleCreated} />
-        </DialogBody>
-
-        <DialogFooter className="items-center gap-3 sm:justify-between sm:space-x-0">
-          <p className="text-sm text-muted-foreground">
-            {translate('hireFromChatDescription')}
-          </p>
-          <Button
-            icon={<MessageSquarePlus className="size-4" />}
-            isDisabled={!brandId}
-            label={translate('hireFromChat')}
-            onClick={handleHireFromChat}
-            variant={ButtonVariant.SECONDARY}
-          />
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <CreationDialog
+      description={translate('description')}
+      footerActions={
+        <Button
+          icon={<MessageSquarePlus className="size-4" />}
+          isDisabled={!brandId}
+          label={translate('hireFromChat')}
+          onClick={handleHireFromChat}
+          variant={ButtonVariant.SECONDARY}
+        />
+      }
+      footerDescription={translate('hireFromChatDescription')}
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      title={translate('title')}
+    >
+      <ContentTeamHirePage isEmbedded onCreated={handleCreated} />
+    </CreationDialog>
   );
 }

@@ -2,9 +2,9 @@ import {
   PRESET_COVER_DATA,
   STUDIO_SYSTEM_PRESET_DATA,
 } from '@genfeedai/contracts/constants/generated/preset-catalog';
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { ThumbnailCard } from '@/components/ThumbnailCard';
 import { useMobileTheme } from '@/contexts/theme-context';
 
 const videoPresets = STUDIO_SYSTEM_PRESET_DATA.filter(
@@ -112,40 +112,13 @@ export function ImagePresets({
         }}
       >
         {filtered.map((p) => (
-          <Pressable
-            accessibilityRole="button"
+          <ThumbnailCard
             key={p.title}
-            disabled={disabled}
-            accessibilityLabel={p.title}
+            image={p.image}
+            isDisabled={disabled}
             onPress={() => onPick(p.prompt)}
-            style={({ pressed }) => ({
-              width: '48.5%',
-              aspectRatio: 0.8,
-              borderRadius: 17,
-              overflow: 'hidden',
-              opacity: pressed ? 0.7 : 1,
-              backgroundColor: colors.bgTertiary,
-              justifyContent: 'flex-end',
-            })}
-          >
-            <Image
-              source={{ uri: p.image }}
-              cachePolicy="memory-disk"
-              contentFit="cover"
-              style={{ position: 'absolute', width: '100%', height: '100%' }}
-            />
-            <Text
-              style={{
-                backgroundColor: colors.overlayScrim,
-                padding: 12,
-                fontSize: 15,
-                fontWeight: '600',
-                color: colors.white,
-              }}
-            >
-              {p.title}
-            </Text>
-          </Pressable>
+            title={p.title}
+          />
         ))}
       </View>
     </View>
