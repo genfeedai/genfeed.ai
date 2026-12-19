@@ -39,7 +39,7 @@ const AGENT_PANEL_OUTPUTS_CONTENT = (
     mode="compact"
     emptyTitle="No outputs in this thread"
     emptyDescription="As the agent generates copy, images, or media, they will appear here."
-    className="h-full"
+    className="h-full overflow-y-auto"
   />
 );
 
