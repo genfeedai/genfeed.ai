@@ -36,6 +36,7 @@ import {
   getBetterAuthBearerToken,
   type OrganizationMineResponseItem,
 } from '@/lib/navigation/proxy-api';
+import { isPlainCloudRootVisit } from '@/lib/navigation/signed-out-root';
 import { createSlugCache } from '@/lib/navigation/slug-cache';
 
 const SEMVER_PATTERN =
@@ -1128,7 +1129,9 @@ async function routeBetterAuthRequest(
   }
 
   if (!hasSession) {
-    return redirectToLoginPreservingDestination(req);
+    return options.isDesktopSurface !== true && isPlainCloudRootVisit(req)
+      ? redirectDroppingSearch(req, APP_ROUTES.LOGIN_START)
+      : redirectToLoginPreservingDestination(req);
   }
 
   if (isScopedPageRead(req)) {

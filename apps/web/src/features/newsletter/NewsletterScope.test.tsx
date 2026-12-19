@@ -28,6 +28,9 @@ describe('Newsletter brand scope', () => {
     );
     expect(screen.getByRole('status')).toHaveTextContent('Loading newsletter');
     expect(screen.queryByText('Editor')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Newsletter' }),
+    ).toBeInTheDocument();
     scope.isReady = true;
     rerender(
       <NewsletterScope>
@@ -38,6 +41,9 @@ describe('Newsletter brand scope', () => {
       screen.getByText('Pick a brand from the brand switcher.'),
     ).toBeVisible();
     expect(screen.queryByText('Editor')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Newsletter' }),
+    ).toBeInTheDocument();
     scope.brandId = 'brand-1';
     rerender(
       <NewsletterScope>

@@ -4,7 +4,9 @@ import {
   ROUTE_MANIFEST_APPS,
 } from '@genfeedai/contracts/constants';
 import type { RouteManifest } from '@genfeedai/contracts/interfaces/ui/route-manifest.interface';
+import { unstable_getResponseFromNextConfig } from 'next/experimental/testing/server';
 import { describe, expect, it } from 'vitest';
+import nextConfig from '../../../next.config';
 import {
   createAgentOutputMatcher,
   derivePageHelpRoutes,
@@ -61,6 +63,16 @@ function collectRouteValues(value: unknown): string[] {
   }
 
   return Object.values(value).flatMap((entry) => collectRouteValues(entry));
+}
+
+/** Where the app sends a moved page, or the page itself when it has not moved. */
+async function followRedirect(href: string): Promise<string> {
+  const response = await unstable_getResponseFromNextConfig({
+    nextConfig: { redirects: nextConfig.redirects },
+    url: `https://example.com${href}`,
+  });
+  const location = response.headers.get('location');
+  return location ? new URL(location).pathname : href;
 }
 
 describe('a route declared once in the manifest', () => {
@@ -148,20 +160,24 @@ describe('route manifest', () => {
     );
   });
 
-  it('serves every page that APP_ROUTES links to a product app or admin', () => {
+  it('serves every page that APP_ROUTES links to a product app or admin', async () => {
     const appRoots = new Set(ROUTE_MANIFEST_APPS.map((app) => app.rootPath));
-    const unregistered = collectRouteValues(APP_ROUTES)
+    const routes = collectRouteValues(APP_ROUTES)
       .filter((route) => !NOT_PAGE_ROUTES.has(route))
       .filter(
         (route) =>
           route.startsWith('/admin') || appRoots.has(`/${route.split('/')[1]}`),
-      )
-      .filter(
-        (route) =>
-          !resolveWorkspaceShellRoute(
-            route.startsWith('/admin') ? route : `/org/brand${route}`,
-          ),
       );
+    const unregistered: string[] = [];
+    for (const route of routes) {
+      const href = route.startsWith('/admin') ? route : `/org/brand${route}`;
+      if (
+        !resolveWorkspaceShellRoute(href) &&
+        !resolveWorkspaceShellRoute(await followRedirect(href))
+      ) {
+        unregistered.push(route);
+      }
+    }
 
     expect(unregistered).toEqual([]);
   });

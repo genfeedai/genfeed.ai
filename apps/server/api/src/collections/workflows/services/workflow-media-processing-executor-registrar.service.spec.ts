@@ -1113,3 +1113,69 @@ describe('workflow direct media input grants', () => {
     ).rejects.toThrow('The source has no authorized media URL');
   });
 });
+
+describe('WorkflowMediaProcessingExecutorRegistrarService musicSource', () => {
+  async function runMusicSource(trackBrandId: string) {
+    const track = {
+      brandId: trackBrandId,
+      id: 'track-1',
+      organizationId: 'org-1',
+      status: 'GENERATED',
+    };
+    const musics = {
+      findOne: async (where: Partial<typeof track>) =>
+        (where.brandId ?? track.brandId) === track.brandId &&
+        where.organizationId === track.organizationId
+          ? track
+          : null,
+    };
+    const helper = {
+      buildMusicIngredientUrl: (id: string) => `https://cdn/${id}.mp3`,
+      getDocumentId: (document: { id?: string } | null) => document?.id,
+      getRequiredBrandId: () => 'brand-1',
+      wrapEngineExecutor,
+    } as unknown as WorkflowEngineExecutorHelperService;
+    const engine = new WorkflowEngine();
+    new WorkflowMediaProcessingExecutorRegistrarService(
+      helper,
+      { isAuthorizedMediaDeliveryEnabled: false } as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      musics as never,
+    ).register(engine);
+
+    return getActionExecutor(engine, 'musicSource')?.(
+      {
+        config: { brandId: 'brand-1' },
+        id: 'music-1',
+        inputs: [],
+        label: 'Music',
+        type: 'musicSource',
+      },
+      new Map(),
+      {
+        organizationId: 'org-1',
+        runId: 'run-1',
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: 'version-1',
+      },
+    );
+  }
+
+  it('uses a track of the brand', async () => {
+    await expect(runMusicSource('brand-1')).resolves.toMatchObject({
+      musicIngredientId: 'track-1',
+    });
+  });
+
+  it('stops instead of using a track of another brand', async () => {
+    await expect(runMusicSource('brand-2')).rejects.toThrow(
+      'No generated music is available for this brand',
+    );
+  });
+});

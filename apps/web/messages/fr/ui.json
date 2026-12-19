@@ -518,7 +518,8 @@
     "errorTitle": "Échec du téléchargement"
   },
   "assetLabel": {
-    "untitled": "Ressource sans titre"
+    "untitled": "Ressource sans titre",
+    "untitledVoice": "Voix sans titre"
   },
   "generationStatus": {
     "asset": "élément",

@@ -41,6 +41,7 @@ describe('ingredient-backed Studio audio Library', () => {
       { findAllPage },
       'brand-a',
       'org-a',
+      'Untitled asset',
       signal,
     );
     expect(items.map((item) => item.id)).toEqual([
@@ -84,6 +85,7 @@ describe('ingredient-backed Studio audio Library', () => {
         { findAllPage },
         'brand-a',
         'org-a',
+        'Untitled asset',
         new AbortController().signal,
       ),
     ).toEqual([]);
@@ -99,6 +101,7 @@ describe('ingredient-backed Studio audio Library', () => {
         { findAllPage },
         'brand-a',
         'org-a',
+        'Untitled asset',
         new AbortController().signal,
       ),
     ).rejects.toThrow('offline');
@@ -110,6 +113,7 @@ describe('ingredient-backed Studio audio Library', () => {
         { findAllPage },
         'brand-a',
         'org-a',
+        'Untitled asset',
         controller.signal,
       ),
     ).rejects.toThrow();

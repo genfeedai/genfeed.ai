@@ -73,9 +73,15 @@ function toIdentityLabel(name: string, source: string) {
   return { label: `${name} (${source})`, name, source };
 }
 
-function toCatalogVoiceOption(voice: Voice): StudioIdentityOption {
+function toCatalogVoiceOption(
+  voice: Voice,
+  untitledLabel: string,
+): StudioIdentityOption {
   return {
-    ...toIdentityLabel(getVoiceName(voice), String(voice.provider)),
+    ...toIdentityLabel(
+      getVoiceName(voice) || untitledLabel,
+      String(voice.provider),
+    ),
     // A clone with no provider-side id is told apart by its own id, so
     // deduping by value never folds two distinct clones into one.
     value: encodeCatalogVoiceValue(
@@ -169,6 +175,7 @@ export function useStudioPlaygroundIdentities({
     [avatars, heygen.avatars, translateAsset],
   );
 
+  const untitledVoice = translateAsset('untitledVoice');
   const voiceOptions = useMemo<StudioIdentityOption[]>(() => {
     if (isVoiceType) {
       const speakingProvider = getVoiceSpeechModel(modelKey)?.voiceProvider;
@@ -179,7 +186,7 @@ export function useStudioPlaygroundIdentities({
               Boolean(voice.externalVoiceId || voice.isCloned) &&
               voice.provider === VoiceProvider.ELEVENLABS,
           )
-          .map(toCatalogVoiceOption),
+          .map((voice) => toCatalogVoiceOption(voice, untitledVoice)),
         ...heygenSpeech.voices.map(toSpeechVoiceOption),
       ]).filter(
         (option) =>
@@ -194,7 +201,7 @@ export function useStudioPlaygroundIdentities({
             Boolean(voice.externalVoiceId || voice.isCloned) &&
             voice.provider !== VoiceProvider.HEYGEN,
         )
-        .map(toCatalogVoiceOption),
+        .map((voice) => toCatalogVoiceOption(voice, untitledVoice)),
       ...heygen.voices.map((voice) => ({
         ...toIdentityLabel(voice.name, `HeyGen · ${voice.ownership}`),
         value: heyGenVoiceValue(voice),
@@ -203,7 +210,14 @@ export function useStudioPlaygroundIdentities({
         voiceRef: heyGenDefaultVoice(voice),
       })),
     ]);
-  }, [heygen.voices, heygenSpeech.voices, isVoiceType, modelKey, voices]);
+  }, [
+    heygen.voices,
+    heygenSpeech.voices,
+    isVoiceType,
+    modelKey,
+    untitledVoice,
+    voices,
+  ]);
   const identitySource = isVoiceType ? heygenSpeech : heygen;
   return {
     retry: identitySource.retry,

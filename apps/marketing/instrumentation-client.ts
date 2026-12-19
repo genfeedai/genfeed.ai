@@ -1,8 +1,9 @@
+import { hasPrivatePath } from '@genfeedai/helpers/security/private-path.helper';
 import { initWebsiteAnalytics } from './src/analytics/posthog-client';
-import { hasPrivatePath } from './src/analytics/private-path';
 import { initSignupAttribution } from './src/analytics/signup-attribution';
 import { initDeferredSentry } from './src/sentry/deferred-sentry';
 import { dropNonBrowserRuntimeEvent } from './src/sentry/drop-non-browser-runtime-event';
+import { stripPrivatePaths } from './src/sentry/strip-private-paths';
 
 // Error reporting starts once the page is idle; see deferred-sentry.ts.
 initDeferredSentry({
@@ -23,7 +24,7 @@ initDeferredSentry({
       hasPrivatePath(event.request?.url ?? '')
     )
       return null;
-    return dropNonBrowserRuntimeEvent(event);
+    return dropNonBrowserRuntimeEvent(stripPrivatePaths(event));
   },
   dataCollection: {
     cookies: false,

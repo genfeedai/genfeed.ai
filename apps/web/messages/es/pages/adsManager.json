@@ -122,6 +122,7 @@
     "save": "Revisar cambios",
     "success": "{name} se actualizó",
     "error": "No se pudo confirmar que los cambios se guardaron. Compruébalos antes de volver a intentarlo.",
+    "conflict": "Esto cambió en la plataforma publicitaria después de abrirlo, así que no se guardó nada. Comprueba los valores actuales y vuelve a revisar tus cambios.",
     "invalid": {
       "name": "Escribe un nombre",
       "budget": "Escribe un importe mayor que cero",

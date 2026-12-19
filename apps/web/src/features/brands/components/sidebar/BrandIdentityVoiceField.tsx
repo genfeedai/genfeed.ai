@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import SettingsRow from '@ui/settings/SettingsRow';
+import { useTranslations } from 'next-intl';
 
 type VoiceOption = {
   label: string;
@@ -34,6 +35,11 @@ export default function BrandIdentityVoiceField({
   previewVoice,
   onVoiceChange,
 }: BrandIdentityVoiceFieldProps) {
+  const translateAsset = useTranslations('ui.assetLabel');
+  const previewName =
+    (previewVoice && getVoiceName(previewVoice)) ||
+    translateAsset('untitledVoice');
+
   return (
     <>
       <SettingsRow
@@ -86,12 +92,12 @@ export default function BrandIdentityVoiceField({
                 className="text-xs text-muted-foreground"
                 data-testid="brand-default-voice-preview-label"
               >
-                {`${getVoiceName(previewVoice)} (${previewVoice.provider ?? 'unknown'})`}
+                {`${previewName} (${previewVoice.provider ?? 'unknown'})`}
               </p>
             </div>
             <MediaPlayer
               src={previewVoice.sampleAudioUrl ?? null}
-              label={getVoiceName(previewVoice)}
+              label={previewName}
             />
           </div>
         </Card>

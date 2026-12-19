@@ -271,8 +271,12 @@
   box-shadow: inset 0 0 0 2px #fff;
 }
 
-/* Cadence slots with no post yet stay ghosts: dashed, no platform color. */
+/*
+ * Cadence slots with no post yet, and runs a schedule has not started, stay
+ * ghosts: dashed, no platform color.
+ */
 .gen-calendar-event-host--chip.gen-calendar-event-host--missing,
+.gen-calendar-event-host--chip.gen-calendar-event-host--upcoming,
 .gen-calendar-event-host--chip.gen-calendar-event-host--generating,
 .gen-calendar-event-host--chip.gen-calendar-event-host--generate-failed {
   border: 1px dashed hsl(var(--border-strong));

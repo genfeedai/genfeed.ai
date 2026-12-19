@@ -1670,4 +1670,28 @@ describe('PersonasService', () => {
       expect(prisma.brand.count).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('applies the list search to granted characters too', async () => {
+    const grants = ['Ben', 'Anna'].map((label) => ({
+      availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
+      availableBrandIds: [],
+      ownerOrganization: { label: 'Studio' },
+      persona: { id: label, label },
+    }));
+    grantReads.listForBrand.mockImplementation(
+      async ({ search }: { search?: string }) =>
+        grants.filter(({ persona }) => !search || persona.label === search),
+    );
+
+    const page = await service.findAll(
+      {
+        grantedSearch: 'Ben',
+        grantedToBrandId: 'brand-a',
+        where: { organizationId: testId('org') },
+      },
+      { page: 1, pagination: false },
+    );
+
+    expect(page.docs.map((doc) => doc.label)).toEqual(['Ben']);
+  });
 });

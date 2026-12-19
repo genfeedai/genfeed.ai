@@ -15,6 +15,7 @@ import {
 } from '../../utils/playwright-auth-bypass';
 
 const HOUR_MS = 3_600_000;
+const schedulesPath = brandPath(`${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`);
 
 function scheduledWorkflows(): ScheduledWorkflowMock[] {
   return [
@@ -73,9 +74,11 @@ test.describe('Scheduled', () => {
   test('lists scheduled workflows and agents with their cadence and status', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.SCHEDULED));
+    await authenticatedPage.goto(schedulesPath);
 
-    await expect(authenticatedPage).toHaveURL(/automation\/scheduled/);
+    await expect(authenticatedPage).toHaveURL(
+      /automation\/runs\?view=schedules/,
+    );
     const table = authenticatedPage.getByRole('table', {
       exact: true,
       name: 'Scheduled',
@@ -101,7 +104,7 @@ test.describe('Scheduled', () => {
   test('lists a scheduled conversation and opens its thread from the side panel', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.SCHEDULED));
+    await authenticatedPage.goto(schedulesPath);
 
     const row = authenticatedPage
       .getByRole('row')
@@ -122,10 +125,13 @@ test.describe('Scheduled', () => {
   test('schedules a new conversation from the header', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.SCHEDULED));
+    await authenticatedPage.goto(schedulesPath);
 
     await authenticatedPage
-      .getByRole('button', { name: 'Schedule a conversation' })
+      .getByRole('button', { exact: true, name: 'New' })
+      .click();
+    await authenticatedPage
+      .getByRole('menuitem', { name: 'Schedule a conversation' })
       .click();
     const dialog = authenticatedPage.getByRole('dialog');
     await dialog.getByLabel('Name').fill('Friday recap');
@@ -151,7 +157,7 @@ test.describe('Scheduled', () => {
   test('opens a schedule in the side panel with a link to the workflow', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.SCHEDULED));
+    await authenticatedPage.goto(schedulesPath);
 
     const row = authenticatedPage
       .getByRole('row')
@@ -173,7 +179,7 @@ test.describe('Scheduled', () => {
   test('pauses a workflow schedule without losing its cadence', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.SCHEDULED));
+    await authenticatedPage.goto(schedulesPath);
 
     const row = authenticatedPage
       .getByRole('row')
@@ -198,20 +204,23 @@ test.describe('Scheduled', () => {
   test('narrows the list with the Filters menu', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(
-      brandPath(`${APP_ROUTES.AUTOMATION.SCHEDULED}?status=paused`),
-    );
+    await authenticatedPage.goto(`${schedulesPath}&status=paused`);
 
     await expect(authenticatedPage.getByText('Newsletter draft')).toBeVisible();
     await expect(authenticatedPage.getByText('Clip to Reel')).toBeHidden();
   });
 
-  test('is a row in the Automation sidebar', async ({ authenticatedPage }) => {
+  test('opens the schedules view of Runs from the old address', async ({
+    authenticatedPage,
+  }) => {
     await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.SCHEDULED));
 
+    await expect(authenticatedPage).toHaveURL(
+      /automation\/runs\?view=schedules$/,
+    );
     await expect(
-      authenticatedPage.getByRole('link', { exact: true, name: 'Scheduled' }),
-    ).toHaveAttribute('aria-current', 'page');
+      authenticatedPage.getByRole('table', { exact: true, name: 'Scheduled' }),
+    ).toBeVisible();
   });
 });
 

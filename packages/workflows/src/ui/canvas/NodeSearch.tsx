@@ -19,6 +19,7 @@ import { MetaLine } from '@ui/typography/meta-line';
 import { useReactFlow } from '@xyflow/react';
 import { Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FIT_PADDING } from '../lib/fitPadding';
 import { useUIStore } from '../stores/uiStore';
 import { useWorkflowStore } from '../stores/workflow';
 
@@ -77,7 +78,7 @@ export function NodeSearch() {
       void reactFlow.fitView({
         duration: 300,
         nodes: [node],
-        padding: 0.5,
+        padding: FIT_PADDING.searchResult,
       });
 
       // Close the search modal

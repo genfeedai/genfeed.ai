@@ -53,6 +53,7 @@ import Spinner from '@ui/primitives/spinner';
 import { ArrowRight, Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
+import type { OnboardingBrandEdits } from '@/features/onboarding/props/first-drafts.props';
 import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
 import ConnectLink from './connect-link';
 import ContextForm from './context-form';
@@ -117,10 +118,10 @@ export default function FirstDraftsOnboarding() {
   const [checkoutFailed, setCheckoutFailed] = useState(false);
   const [connectedCount, setConnectedCount] = useState(0);
   const [isEditingBrand, setIsEditingBrand] = useState(false);
-  const [savedBrandEdits, setSavedBrandEdits] = useState<{
-    description?: string;
-    label?: string;
-  } | null>(null);
+  // What this session saved, per brand, until the brand list catches up.
+  const [savedBrandEditsById, setSavedBrandEditsById] = useState<
+    Record<string, OnboardingBrandEdits>
+  >({});
   const [composerDraft, setComposerDraft] = useState('');
   const [threadNotices, setThreadNotices] = useState<
     Array<{ content: string; id: string; role: 'assistant' | 'user' }>
@@ -135,6 +136,13 @@ export default function FirstDraftsOnboarding() {
   const isLastStep = state.stepIndex === state.stepIds.length - 1;
   const isInterviewActive = phase === 'interview' && Boolean(brandId);
 
+  const savedBrandEdits = savedBrandEditsById[brandId];
+  const mergeSavedBrandEdits = (edits: OnboardingBrandEdits) =>
+    setSavedBrandEditsById((prev) => ({
+      ...prev,
+      [brandId]: { ...prev[brandId], ...edits },
+    }));
+
   const savedTone =
     selectedBrand?.agentConfig?.voice?.tone?.trim() ||
     state.scannedTone ||
@@ -143,10 +151,7 @@ export default function FirstDraftsOnboarding() {
     state.scan?.summary ??
     (selectedBrand
       ? {
-          description:
-            typeof state.interviewAnswers.description === 'string'
-              ? state.interviewAnswers.description
-              : selectedBrand.description,
+          description: selectedBrand.description,
           logoUrl: selectedBrand.logoUrl,
           name: selectedBrand.label,
           primaryColor: selectedBrand.primaryColor,
@@ -336,7 +341,7 @@ export default function FirstDraftsOnboarding() {
           }
 
           setComposerDraft('');
-          setSavedBrandEdits((prev) => ({ ...prev, label: nextName }));
+          mergeSavedBrandEdits({ label: nextName });
           let refreshFailed = false;
           try {
             await refreshBrands();
@@ -611,9 +616,7 @@ export default function FirstDraftsOnboarding() {
                           link={state.url}
                           onEditingChange={setIsEditingBrand}
                           onRefreshBrand={refreshBrands}
-                          onSavedBrandEdit={(edits) =>
-                            setSavedBrandEdits(edits)
-                          }
+                          onSavedBrandEdit={mergeSavedBrandEdits}
                           summary={
                             kit ?? {
                               description: '',
@@ -646,7 +649,13 @@ export default function FirstDraftsOnboarding() {
                         <OnboardingInterviewTurn
                           brandId={brandId}
                           initialAnswers={state.interviewAnswers}
-                          onComplete={state.onInterviewComplete}
+                          onComplete={(answers) => {
+                            if (typeof answers.description === 'string')
+                              mergeSavedBrandEdits({
+                                description: answers.description,
+                              });
+                            state.onInterviewComplete(answers);
+                          }}
                         />
                       ) : (
                         <>
@@ -695,9 +704,7 @@ export default function FirstDraftsOnboarding() {
                               isScanning={false}
                               onEditingChange={setIsEditingBrand}
                               onRefreshBrand={refreshBrands}
-                              onSavedBrandEdit={(edits) =>
-                                setSavedBrandEdits(edits)
-                              }
+                              onSavedBrandEdit={mergeSavedBrandEdits}
                               summary={kit}
                               tone={kit.tone ?? ''}
                               understood={state.understood}

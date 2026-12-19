@@ -17,6 +17,11 @@ const mocks = vi.hoisted(() => ({
   organizationId: 'org-a',
   identity: { userId: 'user-a', sessionId: 'session-a', orgId: 'org-a' },
 }));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
     brandId: mocks.brandId,

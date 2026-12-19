@@ -1,5 +1,5 @@
 import { AllExceptionFilter } from '@api/helpers/filters/all-exception/all-exception.filter';
-import { redactEmailTrackingUrl } from '@api/helpers/utils/email-tracking-url.util';
+import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { recordWideEventError } from '@libs/logger/wide-event/wide-event.context';
 import { type ArgumentsHost, Catch, HttpStatus } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
@@ -49,7 +49,7 @@ export class DatabaseExceptionFilter extends AllExceptionFilter {
 
     this.writeJsonApiError(res, {
       detail,
-      pointer: redactEmailTrackingUrl(req.originalUrl),
+      pointer: redactSensitiveString(req.originalUrl),
       status,
       title,
     });

@@ -11,6 +11,8 @@ import {
   type IOnboardingJourneyMissionState,
   ONBOARDING_JOURNEY_MISSIONS,
 } from '@genfeedai/contracts/types';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 // A transactional snapshot model exercises lost-update retries and rollback without
 // letting mock writes leak out of an aborted transaction.
@@ -184,9 +186,10 @@ describe('OnboardingCreditGrantsService', () => {
     transaction.mockRejectedValueOnce({ code: 'P2034' });
     await service.completeMissions('org', ['complete_company_info']);
     expect(transaction).toHaveBeenCalledTimes(2);
-    expect(transaction).toHaveBeenCalledWith(expect.any(Function), {
-      isolationLevel: 'Serializable',
-    });
+    expect(transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ isolationLevel: 'Serializable' }),
+    );
     expect(balance).toBe(25);
   });
   it.each(['40001', '40P01'])(
@@ -528,6 +531,50 @@ describe('OnboardingCreditGrantsService paid trial', () => {
     expect(mission?.isCompleted).toBe(true);
     expect(mission?.rewardClaimed).toBe(false);
   });
+});
+
+describe('OnboardingCreditGrantsService aborted transactions', () => {
+  it.each<{
+    operation: string;
+    run: (service: OnboardingCreditGrantsService) => Promise<unknown>;
+  }>([
+    {
+      operation: 'onboarding.missions',
+      run: (service) =>
+        service.completeMissions('org', ['complete_company_info']),
+    },
+    {
+      operation: 'onboarding.answers',
+      run: (service) =>
+        service.grantOnboardingAnswerCredits('org', 'brand-1', ['goals']),
+    },
+  ])(
+    'reports an aborted $operation transaction by name',
+    async ({ operation, run }) => {
+      vi.spyOn(deployment, 'isSelfHostedDeployment').mockReturnValue(false);
+      vi.spyOn(deployment, 'usesMeteredCredits').mockReturnValue(true);
+      const failure = Object.assign(new Error('Foreign key failed'), {
+        code: 'P2003',
+      });
+      const errors: string[] = [];
+      const service = new OnboardingCreditGrantsService(
+        new TransactionUtil(
+          asPrismaService({ $transaction: () => Promise.reject(failure) }),
+          createMockLogger({
+            error: (message: string) => errors.push(message),
+          }),
+        ),
+        {} as unknown as OrganizationSettingsService,
+        { isNeverPaid: async () => false } as unknown as CreditsUtilsService,
+      );
+
+      await expect(run(service)).rejects.toBe(failure);
+
+      expect(errors).toEqual([
+        `Transaction aborted: ${operation} (foreign_key)`,
+      ]);
+    },
+  );
 });
 
 describe('OnboardingCreditGrantsService.captureOnboardingCompletedBestEffort (genfeedai/genfeed.ai#4969)', () => {

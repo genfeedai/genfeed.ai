@@ -51,6 +51,7 @@ export function warnForImageEditEntry(
 export function toContentReference(
   asset: IIngredient,
   role: StudioPlaygroundReferenceRole,
+  untitledLabel: string,
 ): StudioContentReference | null {
   const isAudio = getStudioReferenceKind(String(asset.category)) === 'audio';
   if ((role === 'audioReference') !== isAudio) return null;
@@ -62,7 +63,7 @@ export function toContentReference(
   return {
     item: {
       brandId: asset.brandId ?? null,
-      contentTitle: studioIngredientAccessibleLabel(asset),
+      contentTitle: studioIngredientAccessibleLabel(asset, untitledLabel),
       contentType: String(asset.category),
       id: asset.id,
       thumbnailUrl,
@@ -74,6 +75,7 @@ export function toContentReference(
 /** A composer upload restored from the draft: already a Library asset. */
 export function toRestoredAttachment(
   asset: IIngredient,
+  untitledLabel: string,
 ): AttachmentItem | null {
   const kind = getStudioReferenceKind(String(asset.category));
   const url = resolveStudioAssetUrl(asset);
@@ -85,7 +87,7 @@ export function toRestoredAttachment(
     id: asset.id,
     ingredientId: asset.id,
     kind,
-    name: studioIngredientAccessibleLabel(asset),
+    name: studioIngredientAccessibleLabel(asset, untitledLabel),
     previewUrl: url ?? '',
     status: UploadStatus.COMPLETED,
     url,

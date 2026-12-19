@@ -29,11 +29,7 @@
   },
   "automationRuns": {
     "title": "Ejecuciones",
-    "body": "Cada ejecución de un flujo de trabajo con su estado, duración y créditos. Abre una ejecución para inspeccionar cada nodo y su salida."
-  },
-  "automationScheduled": {
-    "title": "Programado",
-    "body": "Todo lo que se ejecuta con un horario: flujos de trabajo con cadencia y tus agentes. Consulta cada próxima ejecución, lanza una ahora, pausa o reanuda, o edita su horario."
+    "body": "Lo que se ha ejecutado y lo que está previsto, en un solo calendario. Abre una ejecución pasada para revisarla o una próxima para cambiar su horario. El historial y los horarios lo muestran todo, con ejecutar ahora, pausar y editar."
   },
   "automationAgents": {
     "title": "Agentes",
@@ -175,7 +171,6 @@
     "title": "Investigación de anuncios",
     "body": "Anuncios de competidores y de la categoría recopilados como inspiración. Filtra por plataforma y formato."
   },
-  "title": "Ayuda y aprendizaje",
   "external": "Se abre en una pestaña nueva",
   "unavailable": "Destino no disponible",
   "unavailableGuidance": "Usa los pasos y las respuestas de esta página o pide un recurso disponible al administrador de tu espacio de trabajo.",

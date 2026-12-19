@@ -52,6 +52,31 @@ describe('website Sentry instrumentation', () => {
     expect(beforeBreadcrumb({ data: { from: '/christmas' } })).toBeTruthy();
   });
 
+  it('reports an error on a public page without the private page before it', async () => {
+    await import('./instrumentation-client');
+    await vi.waitFor(() => expect(mocks.init).toHaveBeenCalled());
+    const { beforeSend } = mocks.init.mock.calls[0][0];
+
+    expect(
+      beforeSend({
+        message: 'Video failed',
+        request: {
+          headers: {
+            Referer: 'https://genfeed.ai/u/acme/invite/key',
+            'User-Agent': 'Test',
+          },
+          url: 'https://genfeed.ai/pricing',
+        },
+      }),
+    ).toEqual({
+      message: 'Video failed',
+      request: {
+        headers: { 'User-Agent': 'Test' },
+        url: 'https://genfeed.ai/pricing',
+      },
+    });
+  });
+
   it('filters third-party doubleclick fetch noise via ignoreErrors, denyUrls, and beforeSend', async () => {
     await import('./instrumentation-client');
     await vi.waitFor(() => expect(mocks.init).toHaveBeenCalled());

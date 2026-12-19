@@ -518,7 +518,8 @@
     "errorTitle": "Download fehlgeschlagen"
   },
   "assetLabel": {
-    "untitled": "Unbenanntes Asset"
+    "untitled": "Unbenanntes Asset",
+    "untitledVoice": "Unbenannte Stimme"
   },
   "generationStatus": {
     "asset": "Asset",
