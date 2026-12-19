@@ -29,11 +29,7 @@
   },
   "automationRuns": {
     "title": "Läufe",
-    "body": "Jede Workflow-Ausführung mit Status, Dauer und Credits. Öffnen Sie einen Lauf, um jeden Knoten und seine Ausgabe zu prüfen."
-  },
-  "automationScheduled": {
-    "title": "Geplant",
-    "body": "Alles, was nach Zeitplan läuft: Workflows mit Rhythmus und deine Agenten. Sieh jeden nächsten Lauf, starte einen sofort, pausiere oder setze ihn fort oder bearbeite seinen Zeitplan."
+    "body": "Was gelaufen ist und was ansteht, in einem Kalender. Öffne einen vergangenen Lauf, um ihn zu prüfen, oder einen anstehenden, um seinen Zeitplan zu ändern. Laufverlauf und Zeitpläne listen alles auf, mit sofort starten, pausieren und bearbeiten."
   },
   "automationAgents": {
     "title": "Agenten",

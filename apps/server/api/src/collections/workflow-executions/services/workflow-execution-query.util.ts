@@ -12,8 +12,32 @@ import { traced } from '@libs/tracing/traced';
 
 type CustomerExecutionQuery = Pick<
   WorkflowExecutionQueryDto,
-  'brandId' | 'status' | 'strategyId' | 'trigger' | 'workflowId'
+  | 'brandId'
+  | 'createdFrom'
+  | 'createdTo'
+  | 'status'
+  | 'strategyId'
+  | 'trigger'
+  | 'workflowId'
 >;
+
+/** The half-open `[createdFrom, createdTo)` window a calendar asks for. */
+function createdAtWindow({
+  createdFrom,
+  createdTo,
+}: CustomerExecutionQuery): Pick<
+  Prisma.WorkflowExecutionWhereInput,
+  'createdAt'
+> {
+  return createdFrom || createdTo
+    ? {
+        createdAt: {
+          ...(createdFrom ? { gte: new Date(createdFrom) } : {}),
+          ...(createdTo ? { lt: new Date(createdTo) } : {}),
+        },
+      }
+    : {};
+}
 
 /**
  * An intentional proactive agent run: the agent-turn system workflow started
@@ -124,6 +148,7 @@ function buildCustomerExecutionIdsWhere(
     ...(query.workflowId ? { workflowId: query.workflowId } : {}),
     ...(query.status ? { status: query.status } : {}),
     ...(query.trigger ? { trigger: query.trigger } : {}),
+    ...createdAtWindow(query),
     AND: [
       {
         OR: [
@@ -169,6 +194,12 @@ export function buildCustomerExecutionSql(
       ? [Prisma.sql`"status" = ${query.status}::"WorkflowExecutionStatus"`]
       : []),
     ...(query.trigger ? [Prisma.sql`"trigger" = ${query.trigger}`] : []),
+    ...(query.createdFrom
+      ? [Prisma.sql`"createdAt" >= ${new Date(query.createdFrom)}`]
+      : []),
+    ...(query.createdTo
+      ? [Prisma.sql`"createdAt" < ${new Date(query.createdTo)}`]
+      : []),
     ...(query.strategyId
       ? [Prisma.sql`"strategyId" = ${query.strategyId}`]
       : []),
@@ -287,6 +318,7 @@ export function buildCustomerExecutionWhere(
     ...(query.workflowId ? { workflowId: query.workflowId } : {}),
     ...(query.status ? { status: query.status } : {}),
     ...(query.trigger ? { trigger: query.trigger } : {}),
+    ...createdAtWindow(query),
     AND: [
       {
         OR: [

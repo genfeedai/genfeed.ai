@@ -9,6 +9,11 @@ import {
   ButtonVariant,
   IngredientCategory,
 } from '@genfeedai/contracts';
+import {
+  isConversationPathname,
+  isCreativeTool,
+  withCreativeToolParam,
+} from '@genfeedai/contracts/constants';
 import type {
   AgentStudioProjectApp,
   AgentStudioProjectPreview,
@@ -32,11 +37,13 @@ import {
   ExternalLink,
   Film,
   type LucideIcon,
+  PanelRight,
   Play,
   Scissors,
   Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
 
@@ -200,7 +207,8 @@ function PlayablePreview({
 /**
  * A project the agent made or changed in a creative app, shown in the thread:
  * the app, the project, its state, a strip of its clips, slides or shots, and
- * "Open in <app>", which opens the same project in the app. Follow-ups send a
+ * "Open in <app>", which opens the same project beside the conversation or in
+ * the app. Follow-ups send a
  * prompt back to this thread.
  */
 export function StudioProjectCard({
@@ -211,9 +219,22 @@ export function StudioProjectCard({
   const { orgSlug, brandSlug } = useOrgUrl();
   const AppIcon = APP_ICONS[action.app];
   const appLabel = translate(`apps.${action.app}`);
-  const openHref =
-    normalizeAgentAppHref(action.openHref, { brandSlug, orgSlug }) ??
-    action.openHref;
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  // On the conversation's page the project opens beside it. Anywhere else, and
+  // for an app that has no panel, the link goes to the app's own page.
+  const panelQuery =
+    isConversationPathname(pathname) && isCreativeTool(action.app)
+      ? withCreativeToolParam(searchParams?.toString() ?? '', {
+          projectId: action.projectId,
+          tool: action.app,
+        })
+      : null;
+  const openHref = panelQuery
+    ? `${pathname}?${panelQuery}`
+    : (normalizeAgentAppHref(action.openHref, { brandSlug, orgSlug }) ??
+      action.openHref);
+  const OpenIcon = panelQuery ? PanelRight : ExternalLink;
   const isRunning = action.projectState === 'running';
   const previews = (action.previews ?? []).slice(0, MAX_PREVIEWS);
   const aspect: PreviewAspect = action.previewAspect ?? 'landscape';
@@ -289,6 +310,7 @@ export function StudioProjectCard({
             })}
             className="flex gap-1.5 overflow-x-auto pb-0.5"
             href={openHref}
+            scroll={!panelQuery}
           >
             {previews.map((preview, index) => (
               <PreviewFrame
@@ -347,8 +369,8 @@ export function StudioProjectCard({
             variant={ButtonVariant.DEFAULT}
             withWrapper={false}
           >
-            <Link href={openHref}>
-              <ExternalLink aria-hidden="true" className="size-3.5" />
+            <Link href={openHref} scroll={!panelQuery}>
+              <OpenIcon aria-hidden="true" className="size-3.5" />
               {translate('open', { app: appLabel })}
             </Link>
           </Button>

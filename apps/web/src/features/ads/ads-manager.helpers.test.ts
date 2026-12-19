@@ -13,8 +13,10 @@ import {
   getAdsLogins,
   getAdsManagerUrl,
   getCredentialAdsPlatform,
+  getReviewedValues,
   pickAdAccount,
   pickAdsLogin,
+  rebaseEntityDraft,
   reviewEntityDraft,
   sumResults,
   toEntityDraft,
@@ -323,5 +325,41 @@ describe('reviewEntityDraft', () => {
     expect(
       reviewEntityDraft(ad, { budget: '50', endTime: '', name: 'Ad a1' }, ''),
     ).toEqual({ changes: {}, errors: {} });
+  });
+});
+
+describe('a draft of an item that changed meanwhile', () => {
+  const timezone = 'Europe/Paris';
+  const opened = { ...row('s1', 'ACTIVE'), lifetimeBudget: 100 };
+
+  it('names the shown value of each changed field, and null where none was set', () => {
+    expect(
+      getReviewedValues(opened, {
+        endTime: '2099-01-11T08:00:00Z',
+        lifetimeBudget: 120,
+      }),
+    ).toEqual({ endTime: null, lifetimeBudget: 100 });
+    expect(getReviewedValues(opened, { name: 'Parents' })).toEqual({
+      name: 'Ad s1',
+    });
+  });
+
+  it('keeps what was typed and takes the newer value everywhere else', () => {
+    const newer = {
+      ...opened,
+      endDate: '2099-01-10T11:00:00Z',
+      lifetimeBudget: 150,
+      name: 'Renamed',
+    };
+    const draft = { ...toEntityDraft(opened, timezone), budget: '120' };
+    const rebased = rebaseEntityDraft(draft, opened, newer, timezone);
+    expect(rebased).toEqual({
+      budget: '120',
+      endTime: '2099-01-10T12:00',
+      name: 'Renamed',
+    });
+    expect(reviewEntityDraft(newer, rebased, timezone).changes).toEqual({
+      lifetimeBudget: 120,
+    });
   });
 });

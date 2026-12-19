@@ -24,7 +24,10 @@ import { getErrorStatus } from '@utils/error/json-api-status.util';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EditorPreviewRef } from '@/features/studio/editor/EditorPreview';
-import type { EditorState } from '@/features/studio/props/editor-page-content.props';
+import type {
+  EditorNavigationHandlers,
+  EditorState,
+} from '@/features/studio/props/editor-page-content.props';
 import { ANALYTICS_EVENTS, captureAnalyticsEvent } from '@/lib/analytics';
 import {
   EditorSaveConflictError,
@@ -110,7 +113,10 @@ const FORMAT_DIMENSIONS: Record<
   [IngredientFormat.SQUARE]: { height: 1080, width: 1080 },
 };
 
-export function useEditorPageContent(projectId: string) {
+export function useEditorPageContent(
+  projectId: string,
+  { onLeave, onOpenProject }: EditorNavigationHandlers = {},
+) {
   const _brandId = useBrandId();
   const { isLoaded: isIdentityLoaded, userId } = useAuthIdentity();
   const { push } = useRouter();
@@ -837,7 +843,11 @@ export function useEditorPageContent(projectId: string) {
     try {
       const service = await getEditorService();
       const copy = await service.duplicate(sourceId);
-      push(href(`${APP_ROUTES.STUDIO.EDITOR}/${copy.id}`));
+      if (onOpenProject) {
+        onOpenProject(copy.id);
+      } else {
+        push(href(`${APP_ROUTES.STUDIO.EDITOR}/${copy.id}`));
+      }
     } catch (error) {
       logger.error('Failed to duplicate project', error);
       notificationsService.error('Failed to duplicate project');
@@ -848,6 +858,7 @@ export function useEditorPageContent(projectId: string) {
     state.project,
     state.isDuplicating,
     getEditorService,
+    onOpenProject,
     push,
     href,
     notificationsService,
@@ -857,6 +868,7 @@ export function useEditorPageContent(projectId: string) {
   // page is gone. Only an edit the server refused asks before leaving; it
   // stays on this device and is restored when the project reopens.
   const handleBack = useCallback(() => {
+    const leave = onLeave ?? (() => push(href(APP_ROUTES.STUDIO.EDITOR)));
     // Read before flushing: the flush retries right away and reports saving.
     const hasFailedSave = editorSaveOutbox.getStatus(projectId) === 'failed';
     flushEdits();
@@ -867,14 +879,12 @@ export function useEditorPageContent(projectId: string) {
         label: 'Unsaved Changes',
         message:
           'Your latest edits could not be saved yet. They stay on this device and come back when you reopen the project. Leave anyway?',
-        onConfirm: () => {
-          push(href(APP_ROUTES.STUDIO.EDITOR));
-        },
+        onConfirm: leave,
       });
       return;
     }
-    push(href(APP_ROUTES.STUDIO.EDITOR));
-  }, [projectId, flushEdits, push, openConfirm, href]);
+    leave();
+  }, [projectId, flushEdits, onLeave, push, openConfirm, href]);
 
   const handleFrameChange = useCallback((frame: number) => {
     setState((prev) => ({ ...prev, currentFrame: frame }));

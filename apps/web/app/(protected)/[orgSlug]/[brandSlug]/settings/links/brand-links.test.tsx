@@ -138,6 +138,14 @@ describe('BrandLinks', () => {
     ).toBeGreaterThan(1);
   });
 
+  it('keeps the page title on an invalid brand', () => {
+    mocks.brandDetail = { ...mocks.brandDetail, hasBrandId: false };
+    render(<BrandLinks />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Invalid brand ID.');
+    expect(screen.getByRole('main', { name: 'Links' })).toBeInTheDocument();
+  });
+
   it('shows an error instead of the empty state when the brand failed to load', () => {
     mocks.brandDetail = { ...mocks.brandDetail, brand: null, links: [] };
     render(<BrandLinks />);

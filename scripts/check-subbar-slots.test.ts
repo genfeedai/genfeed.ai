@@ -105,6 +105,27 @@ describe('findSubbarSlotViolations', () => {
     ).toEqual([]);
   });
 
+  it.each([
+    ['Select', '<SectionTopbar leading={<div><Select /></div>} />'],
+    ['Button', '<Container leading={<><SearchField /><Button /></>} />'],
+    ['FilterMenu', '<AdminPageShell search={<FilterMenu facets={[]} />} />'],
+  ])('flags a %s in the search row', (control, jsx) => {
+    expect(findSubbarSlotViolations(FILE, `export const a = ${jsx};`)).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining(`holds a ${control}. That row`),
+      }),
+    ]);
+  });
+
+  it('accepts a search with its filters attached', () => {
+    expect(
+      findSubbarSlotViolations(
+        FILE,
+        'export const a = <Container leading={<SearchField><FilterMenu facets={[]} isAttached /></SearchField>} />;',
+      ),
+    ).toEqual([]);
+  });
+
   it('ignores controls on components that are not subbars', () => {
     expect(
       findSubbarSlotViolations(

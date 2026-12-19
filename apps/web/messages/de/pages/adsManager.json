@@ -122,6 +122,7 @@
     "save": "Änderungen prüfen",
     "success": "{name} ist aktualisiert",
     "error": "Es ließ sich nicht bestätigen, dass die Änderungen gespeichert wurden. Prüfe sie, bevor du es erneut versuchst.",
+    "conflict": "Das wurde auf der Werbeplattform geändert, nachdem du es geöffnet hast. Es wurde nichts gespeichert. Sieh dir die aktuellen Werte an und prüfe deine Änderungen erneut.",
     "invalid": {
       "name": "Gib einen Namen ein",
       "budget": "Gib einen Betrag über null ein",

@@ -3,6 +3,7 @@ import {
   PERSONA_REFERENCES_SELECT,
   personaReferencesAnyWhere,
 } from '@api/collections/personas/utils/persona-references.util';
+import { personaSearchWhere } from '@api/collections/personas/utils/persona-search.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PersonaStatus } from '@genfeedai/contracts';
@@ -164,6 +165,7 @@ export class PersonaGrantReadService {
     brandId: string | null | undefined;
     organizationId: string;
     prefix?: string;
+    search?: string;
   }) {
     if (!params.brandId) {
       return [];
@@ -203,6 +205,7 @@ export class PersonaGrantReadService {
                   ],
                 }
               : {}),
+            ...(params.search ? personaSearchWhere(params.search) : {}),
           },
         },
         recipientOrganizationId: params.organizationId,

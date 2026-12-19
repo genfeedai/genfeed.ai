@@ -48,6 +48,7 @@ import { useOrganization } from '@/hooks/data/organization/use-organization/use-
 
 export default function OrganizationIdentityDefaultsCard() {
   const translate = useTranslations('pages.identityDefaults');
+  const translateAsset = useTranslations('ui.assetLabel');
   const { push } = useRouter();
   const { brandSlug, href, orgHref } = useOrgUrl();
   const connectorsHref = useConnectorsModalHref();
@@ -157,11 +158,16 @@ export default function OrganizationIdentityDefaultsCard() {
         (avatar) => avatar.id === settings?.defaultAvatarIngredientId,
       ) ?? null;
 
-    return getIngredientDisplayLabel(currentAvatar) || 'No default';
+    if (!currentAvatar) return 'No default';
+
+    return (
+      getIngredientDisplayLabel(currentAvatar) || translateAsset('untitled')
+    );
   }, [
     avatars,
     settings?.defaultAvatarIngredientId,
     settings?.defaultAvatarRef,
+    translateAsset,
   ]);
 
   const handleSave = useCallback(async () => {
@@ -274,7 +280,8 @@ export default function OrganizationIdentityDefaultsCard() {
               ))}
               {avatars.map((avatar) => (
                 <SelectItem key={avatar.id} value={avatar.id}>
-                  {getIngredientDisplayLabel(avatar)}
+                  {getIngredientDisplayLabel(avatar) ||
+                    translateAsset('untitled')}
                 </SelectItem>
               ))}
             </SelectContent>

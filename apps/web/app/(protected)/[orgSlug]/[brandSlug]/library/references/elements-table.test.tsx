@@ -36,9 +36,11 @@ describe('ElementsTable', () => {
     render(
       <ElementsTable
         elements={[loft]}
+        isLoadFailed={false}
         isLoading={false}
         onEdit={vi.fn()}
         onRemove={vi.fn()}
+        onRetry={vi.fn()}
       />,
     );
 
@@ -56,9 +58,11 @@ describe('ElementsTable', () => {
     render(
       <ElementsTable
         elements={[loft]}
+        isLoadFailed={false}
         isLoading={false}
         onEdit={(element) => edited.push(element)}
         onRemove={(element) => removed.push(element)}
+        onRetry={vi.fn()}
       />,
     );
 
@@ -74,10 +78,12 @@ describe('ElementsTable', () => {
     render(
       <ElementsTable
         elements={[]}
+        isLoadFailed={false}
         isLoading={false}
         onCreate={() => created.push('new')}
         onEdit={vi.fn()}
         onRemove={vi.fn()}
+        onRetry={vi.fn()}
       />,
     );
 

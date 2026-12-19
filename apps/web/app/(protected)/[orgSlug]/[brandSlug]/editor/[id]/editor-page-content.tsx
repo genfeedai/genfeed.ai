@@ -9,6 +9,8 @@ import EditorNotFound from './EditorNotFound';
 import { useEditorPageContent } from './useEditorPageContent';
 
 export default function EditorPageContent({
+  onLeave,
+  onOpenProject,
   projectId,
 }: EditorPageContentProps) {
   const {
@@ -44,7 +46,7 @@ export default function EditorPageContent({
     handleBack,
     handleFrameChange,
     handlePlayingChange,
-  } = useEditorPageContent(projectId);
+  } = useEditorPageContent(projectId, { onLeave, onOpenProject });
 
   // With a project open, change requests belong to it; the agent only needs
   // to know which one that is.

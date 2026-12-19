@@ -21,6 +21,7 @@ import {
 import { getVoiceName } from '@helpers/voice/voice-name.helper';
 import type { Voice } from '@models/ingredients/voice.model';
 import { getIngredientDisplayLabel } from '@utils/media/ingredient-type.util';
+import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
 import { useHeyGenSpeechVoices } from '@/features/studio/hooks/use-heygen-speech-voices';
@@ -127,6 +128,7 @@ export function useStudioPlaygroundIdentities({
   modelKey,
   type,
 }: UseStudioPlaygroundIdentitiesParams): UseStudioPlaygroundIdentitiesReturn {
+  const translateAsset = useTranslations('ui.assetLabel');
   const { organizationId } = useBrand();
   const isVoiceType = type === 'voice';
   // Avatar video uses HeyGen's stock catalogue; Voice uses HeyGen Voice
@@ -143,7 +145,10 @@ export function useStudioPlaygroundIdentities({
     () => [
       ...avatars
         .map((avatar) => ({
-          ...toIdentityLabel(getIngredientDisplayLabel(avatar), 'Photo'),
+          ...toIdentityLabel(
+            getIngredientDisplayLabel(avatar) || translateAsset('untitled'),
+            'Photo',
+          ),
           ingredientId: avatar.id,
           value: resolveStudioAssetUrl(avatar) ?? '',
           preview: resolveStudioAssetUrl(avatar),
@@ -161,7 +166,7 @@ export function useStudioPlaygroundIdentities({
         disabled: !avatar.avatarRef.readiness.usable,
       })),
     ],
-    [avatars, heygen.avatars],
+    [avatars, heygen.avatars, translateAsset],
   );
 
   const voiceOptions = useMemo<StudioIdentityOption[]>(() => {

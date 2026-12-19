@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStudioPlaygroundIdentities } from './useStudioPlaygroundIdentities';
 
 const mocks = vi.hoisted(() => ({
+  photoAvatars: [] as { id: string; ingredientUrl: string }[],
   avatars: [] as HeyGenCatalogAvatar[],
   catalogVoices: [] as Voice[],
   catalogOptions: vi.fn(),
@@ -25,11 +26,16 @@ const mocks = vi.hoisted(() => ({
   loadMoreAvatars: vi.fn(),
   isLoadingMoreAvatars: false,
 }));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ organizationId: 'org-a' }),
 }));
 vi.mock('@/hooks/data/ingredients/use-avatar-images/use-avatar-images', () => ({
-  useAvatarImages: () => ({ avatars: [], isLoading: false }),
+  useAvatarImages: () => ({ avatars: mocks.photoAvatars, isLoading: false }),
 }));
 vi.mock('@/features/library/voices/hooks/use-voice-catalog', () => ({
   useVoiceCatalog: () => ({ voices: mocks.catalogVoices, isLoading: false }),
@@ -81,6 +87,7 @@ describe('Studio identity gallery data', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.avatars = [];
+    mocks.photoAvatars = [];
     mocks.catalogVoices = [];
     mocks.hasPersonalConnection = true;
     mocks.isSpeechLoaded = true;
@@ -153,6 +160,19 @@ describe('Studio identity gallery data', () => {
     });
   });
 
+  it('names an unnamed photo avatar as untitled', () => {
+    mocks.photoAvatars = [
+      { id: 'photo-1', ingredientUrl: 'https://assets.test/photo.jpg' },
+    ];
+    const { result } = renderHook(() =>
+      useStudioPlaygroundIdentities({ type: 'avatar' }),
+    );
+    expect(result.current.avatarOptions[0]).toMatchObject({
+      label: 'Untitled asset (Photo)',
+      name: 'Untitled asset',
+    });
+  });
+
   it('does not invent an audio sample or choose an identity when none is returned', () => {
     mocks.voices = [
       {
@@ -182,6 +202,7 @@ describe('Studio Voice identity options', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.avatars = [];
+    mocks.photoAvatars = [];
     mocks.catalogVoices = [
       makeCatalogVoice('eleven-1', VoiceProvider.ELEVENLABS),
       makeCatalogVoice('hedra-1', VoiceProvider.HEDRA),

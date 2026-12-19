@@ -202,7 +202,9 @@ describe('useSettingsCommandsRegistration', () => {
     expect(ids.some((id) => id.startsWith('settings-catalog:brand:'))).toBe(
       true,
     );
-    expect(ids).toContain('settings-catalog:brand:/agent/scheduled');
+    expect(ids).toContain(
+      'settings-catalog:brand:/automation/runs?view=schedules',
+    );
     const commands = mockRegisterCommands.mock.calls.at(-1)?.[0] as {
       id: string;
       keywords?: string[];

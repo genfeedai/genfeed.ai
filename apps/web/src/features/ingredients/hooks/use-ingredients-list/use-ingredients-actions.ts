@@ -377,6 +377,48 @@ export function useIngredientsActions({
     selectedIngredientIds,
   ]);
 
+  const handleBulkRestore = useCallback(async () => {
+    if (selectedIngredientIds.length === 0) {
+      return;
+    }
+
+    const url = 'POST /ingredients/restore';
+
+    try {
+      const service = await getBulkIngredientsService();
+      const { failed, restored } = await service.bulkRestore(
+        selectedIngredientIds,
+      );
+
+      logger.info(`${url} success`, { failed, restored });
+
+      if (restored.length > 0) {
+        notificationsService.success(
+          `Restored ${restored.length} item(s) from Trash`,
+        );
+
+        const moved = new Set(restored);
+        setSelectedIngredientIds((ids) => ids.filter((id) => !moved.has(id)));
+        setIngredients((rows) => rows.filter((row) => !moved.has(row.id)));
+        broadcastLibraryAssetsChanged();
+      }
+
+      if (failed.length > 0) {
+        notificationsService.error(
+          `Failed to restore ${failed.length} item(s). You may not have permission to restore them.`,
+        );
+      }
+    } catch (error) {
+      logger.error(`${url} failed`, error);
+      notificationsService.error('Failed to restore selected items');
+    }
+  }, [
+    setIngredients,
+    getBulkIngredientsService,
+    notificationsService,
+    selectedIngredientIds,
+  ]);
+
   const handleArchiveIngredient = useCallback(
     async (ingredient: IIngredient) => {
       await handlers.handleMarkArchived(ingredient);
@@ -701,6 +743,7 @@ export function useIngredientsActions({
     closeLightbox,
     handleArchiveIngredient,
     handleBulkDelete,
+    handleBulkRestore,
     handleClearSelection,
     handleConvertToPortrait,
     handleCopyPrompt: handlers.handleCopyPrompt,
