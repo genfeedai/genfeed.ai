@@ -170,6 +170,28 @@ function resolveOutput(
   };
 }
 
+interface AssetKeys {
+  id: string;
+  organizationId: string | null;
+  sourceActionId: string | null;
+}
+
+interface AssetIndex<T> {
+  byAction: Map<string, T[]>;
+  byId: Map<string, T>;
+}
+
+function indexAssets<T extends AssetKeys>(assets: readonly T[]): AssetIndex<T> {
+  const byAction = new Map<string, T[]>();
+  for (const asset of assets) {
+    if (!asset.sourceActionId) continue;
+    const siblings = byAction.get(asset.sourceActionId) ?? [];
+    siblings.push(asset);
+    byAction.set(asset.sourceActionId, siblings);
+  }
+  return { byAction, byId: new Map(assets.map((asset) => [asset.id, asset])) };
+}
+
 /**
  * The media each credit charge on the page paid for, keyed by activity id.
  *
@@ -249,6 +271,8 @@ export const loadChargeOutputs = traced(
           ])
         : [[], []];
 
+    const liveBy = indexAssets(live);
+    const deletedBy = indexAssets(deleted);
     const chargeById = new Map(charges.map((charge) => [charge.id, charge]));
     const outputs = new Map<string, ChargeOutput>();
     for (const activity of rows) {
@@ -258,16 +282,19 @@ export const loadChargeOutputs = traced(
         continue;
       const ids = assetIds.get(charge.id) ?? [];
       const actionId = actionIds.get(charge.id);
-      const isOutput = (asset: {
-        id: string;
-        organizationId: string | null;
-        sourceActionId: string | null;
-      }) =>
-        asset.organizationId === activity.organizationId &&
-        (ids.includes(asset.id) ||
-          (actionId !== undefined && asset.sourceActionId === actionId));
-      const found = live.filter(isOutput);
-      const gone = deleted.filter(isOutput);
+      const outputsIn = <T extends AssetKeys>(index: AssetIndex<T>): T[] =>
+        [
+          ...new Set([
+            ...ids.flatMap((assetId) => index.byId.get(assetId) ?? []),
+            ...(actionId === undefined
+              ? []
+              : (index.byAction.get(actionId) ?? [])),
+          ]),
+        ].filter(
+          ({ organizationId }) => organizationId === activity.organizationId,
+        );
+      const found = outputsIn(liveBy);
+      const gone = outputsIn(deletedBy);
       if (
         !ids.length &&
         !found.length &&
