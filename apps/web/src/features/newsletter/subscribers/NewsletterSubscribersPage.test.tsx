@@ -4,8 +4,14 @@ import {
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import NewsletterSubscribersPage from './NewsletterSubscribersPage';
+
+const mocks = vi.hoisted(() => ({
+  subscribers: undefined as
+    | { items: never[]; total: number; totalPages: number }
+    | undefined,
+}));
 
 vi.mock('next-intl', async () => ({
   useTranslations: (await import('@app-tests/next-intl.stub'))
@@ -31,12 +37,16 @@ vi.mock('@/features/newsletter/hooks/use-newsletter-module', () => {
     NEWSLETTER_QUERY_KEY: 'newsletter',
     useNewsletterService: () => async () => null,
     useNewsletterSubscriberStats: () => idle,
-    useNewsletterSubscribers: () => idle,
+    useNewsletterSubscribers: () => ({ ...idle, data: mocks.subscribers }),
     useNewsletterUsage: () => idle,
   };
 });
 
 describe('NewsletterSubscribersPage', () => {
+  beforeEach(() => {
+    mocks.subscribers = undefined;
+  });
+
   it('is titled after the Subscribers menu item, not the whole section', () => {
     render(<NewsletterSubscribersPage />, {
       wrapper: queryClientWrapper(createTestQueryClient()),
@@ -45,5 +55,17 @@ describe('NewsletterSubscribersPage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Subscribers' }),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    [1, 'subscriber'],
+    [61, 'subscribers'],
+  ])('labels a total of %i as "%s"', (total, label) => {
+    mocks.subscribers = { items: [], total, totalPages: 1 };
+    render(<NewsletterSubscribersPage />, {
+      wrapper: queryClientWrapper(createTestQueryClient()),
+    });
+
+    expect(screen.getByText(`${total} ${label}`)).toBeInTheDocument();
   });
 });

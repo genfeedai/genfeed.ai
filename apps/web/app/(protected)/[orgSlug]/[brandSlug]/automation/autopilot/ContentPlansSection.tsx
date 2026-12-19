@@ -17,6 +17,7 @@ import { useContentPlansSection } from './useContentPlansSection';
 
 export default function ContentPlansSection() {
   const translate = useTranslations('common.automation.contentPlans');
+  const translateTotal = useTranslations('ui.listTotals');
   const {
     handleDialogChange,
     handleSubmit,
@@ -73,7 +74,13 @@ export default function ContentPlansSection() {
           emptyLabel={translate('emptyTitle')}
         />
         {!isLoading && plans.length > 0 ? (
-          <AutoPagination showTotal totalLabel="plans" totals={pageTotals} />
+          <AutoPagination
+            showTotal
+            totalLabel={translateTotal('plans', {
+              count: pageTotals.totalDocs,
+            })}
+            totals={pageTotals}
+          />
         ) : null}
       </Card>
 

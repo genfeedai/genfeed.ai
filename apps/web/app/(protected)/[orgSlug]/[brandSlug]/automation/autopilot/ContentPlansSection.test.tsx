@@ -78,9 +78,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} plans / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -579,6 +579,19 @@ describe('ContentPlansSection', () => {
       );
     });
   });
+  it('counts a single plan in the singular', () => {
+    mocks.useContentPlans.mockReturnValue({
+      plans: [makePlan()],
+      pageTotals: { totalDocs: 1, totalPages: 1 },
+      isLoading: false,
+      refresh: mocks.refresh,
+    });
+    render(<ContentPlansSection />);
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent('1 plan / 1 pages');
+  });
+
   it('renders metadata from the content plans query', () => {
     mocks.useContentPlans.mockReturnValue({
       plans: [makePlan()],

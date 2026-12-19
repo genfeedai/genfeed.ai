@@ -166,9 +166,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} characters / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -451,7 +451,7 @@ describe('LibraryCharactersPage', () => {
       expect(await screen.findByText('Ben')).toBeVisible();
       expect(
         screen.getByRole('navigation', { name: 'pagination' }),
-      ).toBeVisible();
+      ).toHaveTextContent('1 character / 1 pages');
       expect(mocks.listCharactersPage).toHaveBeenCalledWith(
         { limit: ITEMS_PER_PAGE, page: 1, search: '' },
         expect.any(AbortSignal),

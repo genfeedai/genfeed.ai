@@ -60,6 +60,7 @@ const SOURCE_KEYS = new Set<string>(BRAND_SUBSCRIBER_SOURCES);
 /** A brand's newsletter audience (#9724): stats, list, add, import, export. */
 export default function NewsletterSubscribersPage() {
   const translate = useTranslations('pages.publishing.newsletter');
+  const translateTotal = useTranslations('ui.listTotals');
   const { brandId } = useCollectionScope();
   const { selectedBrand } = useBrand();
   const { href } = useOrgUrl();
@@ -399,7 +400,9 @@ export default function NewsletterSubscribersPage() {
           currentPage={page}
           onPageChange={replacePage}
           totalItems={data?.total ?? 0}
-          totalLabel="subscribers"
+          totalLabel={translateTotal('subscribers', {
+            count: data?.total ?? 0,
+          })}
           totalPages={data?.totalPages ?? 1}
         />
       </div>

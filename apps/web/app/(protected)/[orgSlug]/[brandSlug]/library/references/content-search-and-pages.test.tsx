@@ -204,7 +204,7 @@ describe('Library References search and pages', () => {
 
     expect(await screen.findByText('Anna')).toBeInTheDocument();
     expect(screen.queryByText('Clara')).not.toBeInTheDocument();
-    expect(screen.getByText('1 characters')).toBeInTheDocument();
+    expect(screen.getByText('1 character')).toBeInTheDocument();
     expect(navigation.search).toBe('');
   });
 

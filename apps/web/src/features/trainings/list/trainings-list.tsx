@@ -51,6 +51,7 @@ export default function TrainingsList({
   const fieldsT = useTranslations('ui.rowSidebar.fields');
   const trainingT = useTranslations('ui.rowSidebar.training');
   const emptyT = useTranslations('ui.emptyStates.trainings');
+  const translateTotal = useTranslations('ui.listTotals');
   const { brands, isReady, settings } = useBrand();
   const selfHostedDeployment = isSelfHostedDeployment();
   const canTrain =
@@ -245,7 +246,13 @@ export default function TrainingsList({
       />
 
       <div className="mt-4">
-        <AutoPagination showTotal totalLabel="trainings" totals={pageTotals} />
+        <AutoPagination
+          showTotal
+          totalLabel={translateTotal('trainings', {
+            count: pageTotals.totalDocs,
+          })}
+          totals={pageTotals}
+        />
       </div>
     </>
   );
