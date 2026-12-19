@@ -1981,6 +1981,7 @@
         "returnsTo": "Retourne vers {host}",
         "adminNotice": "Il s'agit de la connexion d'administration du personnel Genfeed. Ce client peut aussi effectuer des actions d'administration dans cette organisation et approuver lui-même ses actions en attente.",
         "scopesLabel": "{clientName} peut",
+        "addHint": "{clientName} n'a pas demandé les autorisations non cochées. Cochez celles que vous voulez ajouter.",
         "mediaInvite": "Besoin d'images, de vidéo ou d'audio ?",
         "mediaInviteAction": "Connecter tous les outils",
         "tiles": {

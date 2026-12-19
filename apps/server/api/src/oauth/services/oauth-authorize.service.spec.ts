@@ -596,6 +596,41 @@ describe('OAuthAuthorizeService', () => {
     });
   });
 
+  describe('a client registered before workflow permissions existed', () => {
+    const oldRequest = API_KEY_SCOPE_PRESETS.mcp.join(' ');
+
+    async function reconnect(scope: string | undefined): Promise<string[]> {
+      const { service } = buildHarness();
+      const authorization = await service.decideAuthorization(
+        makeUser(),
+        decision({ organizationId: 'org-1', scope }),
+      );
+      const grant = await service.exchangeToken({
+        client_id: clientId,
+        code: new URL(authorization.redirectUrl).searchParams.get(
+          'code',
+        ) as string,
+        code_verifier: verifier,
+        grant_type: 'authorization_code',
+        redirect_uri: redirectUri,
+        resource,
+      });
+      return grant.scope.split(' ');
+    }
+
+    it('gets no workflow access when it repeats its old request', async () => {
+      expect(await reconnect(oldRequest)).toEqual([
+        ...API_KEY_SCOPE_PRESETS.mcp,
+      ]);
+    });
+
+    it('is not capped at registration when consent adds workflows', async () => {
+      expect(
+        await reconnect(`${oldRequest} workflows:read workflows:write`),
+      ).toEqual(expect.arrayContaining(['workflows:read', 'workflows:write']));
+    });
+  });
+
   it('reaches every brand when no brand is picked at consent', async () => {
     const { apiKeysService, service } = buildHarness();
     const authorization = await service.decideAuthorization(

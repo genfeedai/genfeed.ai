@@ -1,22 +1,14 @@
 'use client';
 
 import LoginBetterAuth from '@app/(public)/login/login-better-auth';
-import {
-  ButtonVariant,
-  CardGap,
-  CardPadding,
-  CardVariant,
-} from '@genfeedai/contracts';
+import { ButtonVariant, CardPadding, CardVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createOrganizationAppRoute,
   getConnectorsLandingPath,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import {
-  getMcpSupportedScopes,
-  resolveMcpAccessModeForResource,
-} from '@genfeedai/helpers/integrations/mcp-resource.helper';
+import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -25,36 +17,10 @@ import { OrganizationsService } from '@services/organization/organizations.servi
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
+import { Checkbox } from '@ui/primitives/checkbox';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { SelectField } from '@ui/primitives/select';
-import {
-  ArrowUpRight,
-  BadgeCheck,
-  BarChart3,
-  BookOpen,
-  Bot,
-  Building2,
-  CalendarClock,
-  type Check,
-  Clapperboard,
-  Coins,
-  Image as ImageIcon,
-  Inbox,
-  Lock,
-  Megaphone,
-  MessageSquareText,
-  Newspaper,
-  Palette,
-  PenLine,
-  Scissors,
-  Settings,
-  Sparkles,
-  SwatchBook,
-  TrendingUp,
-  Video,
-  Wand2,
-  Workflow,
-} from 'lucide-react';
+import { ArrowUpRight, Building2, Lock, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -69,177 +35,17 @@ import type {
   OAuthDecisionResponse,
 } from '@/features/auth/props/oauth-consent-content.props';
 import OAuthConsentFallback from './consent-fallback';
+import {
+  type AccessLevel,
+  CONSENT_TILES,
+  type ConsentTileKey,
+  getAccessLevels,
+  getAddableScopes,
+  getAvailableAccessLevels,
+  getRequestedScopes,
+  getScopeTiles,
+} from './consent-scopes';
 import { redirectToOAuthClient } from './redirect';
-
-const WHITESPACE_RUN_PATTERN = /\s+/;
-
-type AccessLevel = 'full' | 'drafts' | 'read';
-
-/**
- * Scopes the drafts level drops: those that schedule or publish, and those that
- * reach outside Genfeed some other way. A workflow or an agent chat can publish,
- * ad and inbox writes act on the connected accounts, and settings can change how
- * a brand publishes.
- */
-const BEYOND_DRAFTS_SCOPES: readonly string[] = [
-  'posts:schedule',
-  'posts:approve',
-  'posts:publish',
-  'ads:write',
-  'agent-chat:write',
-  'brand-settings:write',
-  'organization-settings:write',
-  'social-inbox:write',
-  'workflows:write',
-];
-
-/** What the server would grant: the request, under the endpoint's own list. */
-function getRequestedScopes(
-  scope: string | null,
-  accessMode: ReturnType<typeof resolveMcpAccessModeForResource>,
-): string[] {
-  const ceiling = getMcpSupportedScopes(accessMode);
-  return (
-    scope?.split(WHITESPACE_RUN_PATTERN).filter(Boolean) ?? ceiling
-  ).filter((candidate) => ceiling.includes(candidate));
-}
-
-/**
- * The access levels a user can pick, narrowest last. A level is offered only
- * when it differs from the one above it, so a client that already asks for
- * read-only access gets no dropdown choice to make.
- */
-function getAccessLevels(requested: string[]): Record<AccessLevel, string[]> {
-  const drafts = requested.filter(
-    (scope) => !BEYOND_DRAFTS_SCOPES.includes(scope),
-  );
-  const read = requested.filter((scope) => scope.endsWith(':read'));
-  return { drafts, full: requested, read };
-}
-
-function getAvailableAccessLevels(
-  levels: Record<AccessLevel, string[]>,
-): AccessLevel[] {
-  const available: AccessLevel[] = ['full'];
-  if (levels.drafts.length > 0 && levels.drafts.length < levels.full.length) {
-    available.push('drafts');
-  }
-  const widest = available.includes('drafts') ? levels.drafts : levels.full;
-  if (levels.read.length > 0 && levels.read.length < widest.length) {
-    available.push('read');
-  }
-  return available;
-}
-
-type ConsentTileKey =
-  | 'ads'
-  | 'analytics'
-  | 'articles'
-  | 'brandKit'
-  | 'brands'
-  | 'chat'
-  | 'clips'
-  | 'credits'
-  | 'drafts'
-  | 'images'
-  | 'inbox'
-  | 'knowledge'
-  | 'motion'
-  | 'prompts'
-  | 'publishing'
-  | 'scheduling'
-  | 'settings'
-  | 'skills'
-  | 'trends'
-  | 'videos'
-  | 'workflows';
-
-/** One tile per capability; it is on when any of its scopes is granted. */
-const CONSENT_TILES: {
-  icon: typeof Check;
-  isCreation?: boolean;
-  key: ConsentTileKey;
-  scopes: string[];
-}[] = [
-  {
-    icon: Video,
-    isCreation: true,
-    key: 'videos',
-    scopes: ['videos:read', 'videos:create'],
-  },
-  {
-    icon: ImageIcon,
-    isCreation: true,
-    key: 'images',
-    scopes: ['images:read', 'images:create'],
-  },
-  {
-    icon: MessageSquareText,
-    isCreation: true,
-    key: 'prompts',
-    scopes: ['prompts:read', 'prompts:create'],
-  },
-  {
-    icon: Newspaper,
-    key: 'articles',
-    scopes: ['articles:read', 'articles:create'],
-  },
-  { icon: PenLine, key: 'drafts', scopes: ['posts:draft'] },
-  { icon: CalendarClock, key: 'scheduling', scopes: ['posts:schedule'] },
-  {
-    icon: BadgeCheck,
-    key: 'publishing',
-    scopes: ['posts:approve', 'posts:publish'],
-  },
-  { icon: Palette, key: 'brands', scopes: ['brands:read'] },
-  { icon: Coins, key: 'credits', scopes: ['credits:read'] },
-  { icon: BarChart3, key: 'analytics', scopes: ['analytics:read'] },
-  { icon: TrendingUp, key: 'trends', scopes: ['analytics:read'] },
-  { icon: Megaphone, key: 'ads', scopes: ['ads:read', 'ads:write'] },
-  {
-    icon: Workflow,
-    key: 'workflows',
-    scopes: ['workflows:read', 'workflows:write'],
-  },
-  {
-    icon: Inbox,
-    key: 'inbox',
-    scopes: ['social-inbox:read', 'social-inbox:write'],
-  },
-  { icon: Bot, key: 'chat', scopes: ['agent-chat:write'] },
-  { icon: Scissors, key: 'clips', scopes: ['clips:read', 'clips:write'] },
-  { icon: Clapperboard, key: 'motion', scopes: ['visual-code:use'] },
-  {
-    icon: BookOpen,
-    key: 'knowledge',
-    scopes: ['knowledge:read', 'knowledge:write'],
-  },
-  { icon: Wand2, key: 'skills', scopes: ['skills:write'] },
-  { icon: SwatchBook, key: 'brandKit', scopes: ['brand-kit:write'] },
-  {
-    icon: Settings,
-    key: 'settings',
-    scopes: ['organization-settings:write', 'brand-settings:write'],
-  },
-];
-
-/**
- * Every tile always shows, so the card keeps one size: a tile the chosen
- * access level or client does not grant is greyed out instead of removed.
- */
-function getScopeTiles(
-  scopes: string[],
-  isClaude: boolean,
-): { icon: typeof Check; isDisabled: boolean; key: ConsentTileKey }[] {
-  const granted = new Set(scopes);
-  return CONSENT_TILES.map((tile) => ({
-    icon: tile.icon,
-    isDisabled:
-      (isClaude && tile.isCreation === true) ||
-      !tile.scopes.some((candidate) => granted.has(candidate)),
-    key: tile.key,
-  }));
-}
 
 function parseCallbackUrl(redirectUri: string | null): URL | null {
   if (!redirectUri) {
@@ -369,18 +175,34 @@ export default function OAuthConsentContent() {
     () => getRequestedScopes(requestedScope, accessMode),
     [requestedScope, accessMode],
   );
+  // Permissions the user ticked on top of the client's request.
+  const [addedScopes, setAddedScopes] = useState<string[]>([]);
   const accessLevels = useMemo(
-    () => getAccessLevels(requestedScopes),
-    [requestedScopes],
+    () => getAccessLevels([...requestedScopes, ...addedScopes]),
+    [requestedScopes, addedScopes],
   );
   const availableAccessLevels = useMemo(
     () => getAvailableAccessLevels(accessLevels),
     [accessLevels],
   );
-  const [accessLevel, setAccessLevel] = useState<AccessLevel>('full');
+  const [selectedAccessLevel, setSelectedAccessLevel] =
+    useState<AccessLevel>('full');
+  // Unticking a permission can remove the level that was picked for it.
+  const accessLevel = availableAccessLevels.includes(selectedAccessLevel)
+    ? selectedAccessLevel
+    : 'full';
   const scopeTiles = useMemo(
-    () => getScopeTiles(accessLevels[accessLevel], isClaude),
-    [accessLevels, accessLevel, isClaude],
+    () =>
+      getScopeTiles(
+        accessLevels[accessLevel],
+        requestedScopes,
+        accessLevel,
+        accessMode,
+      ),
+    [accessLevels, accessLevel, requestedScopes, accessMode],
+  );
+  const hasAddableTiles = scopeTiles.some(
+    ({ addableScopes }) => addableScopes.length > 0,
   );
   // Only the staff admin endpoint carries admin standing; the server refuses
   // consent there to everyone else, so the notice is not shown elsewhere.
@@ -538,6 +360,19 @@ export default function OAuthConsentContent() {
     isHttpLoopback(callbackUrl) &&
     CODEX_CLIENT_NAME_PATTERN.test(clientName);
 
+  /** Ticking covers the whole tile; the access level then narrows what is sent. */
+  function toggleAddedTile(key: ConsentTileKey, isAdded: boolean): void {
+    const tile = CONSENT_TILES.find((candidate) => candidate.key === key);
+    if (!tile) {
+      return;
+    }
+    const tileScopes = getAddableScopes(tile, requestedScopes, accessMode);
+    setAddedScopes((current) => [
+      ...current.filter((scope) => !tileScopes.includes(scope)),
+      ...(isAdded ? tileScopes : []),
+    ]);
+  }
+
   async function submitDecision(approved: boolean): Promise<void> {
     if (
       approved &&
@@ -583,10 +418,10 @@ export default function OAuthConsentContent() {
               : undefined,
             redirect_uri: redirectUri,
             resource: searchParams.get('resource'),
-            // Untouched, send the client's own request; a narrower level sends
-            // exactly the scopes it keeps.
+            // Untouched, send the client's own request; a narrower level or an
+            // added permission sends exactly the scopes shown.
             scope:
-              accessLevel === 'full'
+              accessLevel === 'full' && addedScopes.length === 0
                 ? requestedScope || undefined
                 : accessLevels[accessLevel].join(' '),
             // Forwarded unchanged when the client supplied one; omitted otherwise.
@@ -774,7 +609,7 @@ export default function OAuthConsentContent() {
                     name="consent-access-level"
                     value={accessLevel}
                     onChange={(event) => {
-                      setAccessLevel(event.target.value as AccessLevel);
+                      setSelectedAccessLevel(event.target.value as AccessLevel);
                     }}
                   >
                     {availableAccessLevels.map((level) => (
@@ -792,28 +627,69 @@ export default function OAuthConsentContent() {
                     {translate('request.scopesLabel', { clientName })}
                   </p>
                   <ul className="grid grid-cols-3 gap-2">
-                    {scopeTiles.map(({ icon: Icon, isDisabled, key }) => (
-                      <Card
-                        aria-disabled={isDisabled || undefined}
-                        as="li"
-                        className={cn(isDisabled && 'opacity-40')}
-                        gap={CardGap.SM}
-                        key={key}
-                        padding={CardPadding.SM}
-                        variant={CardVariant.BORDERED}
-                      >
-                        <CardIcon
-                          as="span"
-                          tone={isDisabled ? 'muted' : 'primary'}
-                          size="xs"
-                          icon={
-                            <Icon aria-hidden="true" className="size-3.5" />
-                          }
-                        />
-                        <span className="text-sm">{translateTiles(key)}</span>
-                      </Card>
-                    ))}
+                    {scopeTiles.map(
+                      ({
+                        addableScopes,
+                        icon: Icon,
+                        isDisabled,
+                        isGranted,
+                        key,
+                      }) => {
+                        const isAddable = addableScopes.length > 0;
+                        // A label makes the whole tile tick its checkbox.
+                        const TileBody = isAddable ? 'label' : 'div';
+                        return (
+                          <Card
+                            aria-disabled={isDisabled || undefined}
+                            as="li"
+                            className={cn(isDisabled && 'opacity-40')}
+                            key={key}
+                            padding={CardPadding.SM}
+                            variant={CardVariant.BORDERED}
+                          >
+                            <TileBody
+                              className={cn(
+                                'flex flex-col gap-2',
+                                isAddable && 'cursor-pointer',
+                              )}
+                            >
+                              <span className="flex items-center justify-between">
+                                <CardIcon
+                                  as="span"
+                                  tone={isGranted ? 'primary' : 'muted'}
+                                  size="xs"
+                                  icon={
+                                    <Icon
+                                      aria-hidden="true"
+                                      className="size-3.5"
+                                    />
+                                  }
+                                />
+                                {isAddable && (
+                                  <Checkbox
+                                    isChecked={isGranted}
+                                    isDisabled={consentState.isSubmitting}
+                                    name={`consent-add-${key}`}
+                                    onChange={(event) =>
+                                      toggleAddedTile(key, event.target.checked)
+                                    }
+                                  />
+                                )}
+                              </span>
+                              <span className="text-sm">
+                                {translateTiles(key)}
+                              </span>
+                            </TileBody>
+                          </Card>
+                        );
+                      },
+                    )}
                   </ul>
+                  {hasAddableTiles && (
+                    <p className="text-sm text-muted-foreground">
+                      {translate('request.addHint', { clientName })}
+                    </p>
+                  )}
                 </div>
 
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">

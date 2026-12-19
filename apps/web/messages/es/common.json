@@ -1981,6 +1981,7 @@
         "returnsTo": "Vuelve a {host}",
         "adminNotice": "Esta es la conexión de administración del personal de Genfeed. Este cliente también puede realizar acciones administrativas en esta organización y aprobar sus propias acciones en cola.",
         "scopesLabel": "{clientName} puede",
+        "addHint": "{clientName} no ha solicitado los permisos sin marcar. Marca los que quieras añadir.",
         "mediaInvite": "¿Necesitas imágenes, vídeo o audio?",
         "mediaInviteAction": "Conectar todas las herramientas",
         "tiles": {

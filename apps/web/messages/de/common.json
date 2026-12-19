@@ -1981,6 +1981,7 @@
         "returnsTo": "Leitet zurück zu {host}",
         "adminNotice": "Dies ist die Admin-Verbindung für Genfeed-Mitarbeitende. Dieser Client kann in dieser Organisation auch administrative Aktionen ausführen und seine eigenen wartenden Aktionen freigeben.",
         "scopesLabel": "{clientName} kann",
+        "addHint": "{clientName} hat die nicht angekreuzten Berechtigungen nicht angefordert. Kreuzen Sie an, was Sie hinzufügen möchten.",
         "mediaInvite": "Sie brauchen Bilder, Video oder Audio?",
         "mediaInviteAction": "Alle Tools verbinden",
         "tiles": {
