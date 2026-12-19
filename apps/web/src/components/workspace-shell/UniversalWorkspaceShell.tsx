@@ -66,6 +66,7 @@ import {
   AnalyticsWorkspaceSurfaceAdapterProvider,
   useActiveAnalyticsWorkspaceSurfaceAdapter,
 } from '@/features/analytics/work-surface/analytics-workspace-surface-adapter-context';
+import { useConversationContextPane } from '@/features/creative-tools/use-conversation-context-pane';
 import { buildLibraryRemixIntentHref } from '@/features/library-remix/library-remix-reference';
 import {
   type ResearchWorkspaceSurfaceAdapterRegistration,
@@ -119,7 +120,6 @@ import { useAgentDockThreads } from './use-agent-dock-threads';
 import { useAgentFullPage } from './use-agent-full-page';
 import { useIsCompactViewport } from './use-compact-viewport';
 import { useConversationScopeControls } from './use-conversation-scope-controls';
-import { useOutputContextOpen } from './use-output-context-open';
 import WorkspaceAgentContext from './WorkspaceAgentContext';
 import { WorkspaceContextSidebarDrawerBody } from './WorkspaceContextSidebar';
 import WorkspaceOverlayHost from './WorkspaceOverlayHost';
@@ -131,6 +131,7 @@ import {
   useWorkspaceSurfaceAdapter,
   WorkspaceSurfaceAdapterProvider,
 } from './WorkspaceSurfaceAdapterContext';
+import { getWorkspaceShellHeightClasses } from './workspace-shell-height';
 
 const loadConversationDockPanel = () =>
   import('@genfeedai/agent/components/ConversationDockPanel').then(
@@ -139,6 +140,10 @@ const loadConversationDockPanel = () =>
 
 const LazyWorkflowCanvasModal = dynamic(
   () => import('@/features/workflows/modal/WorkflowCanvasModal'),
+  { ssr: false },
+);
+const LazyCreativeToolPanel = dynamic(
+  () => import('@/features/creative-tools/CreativeToolPanel'),
   { ssr: false },
 );
 // The dock conversation (timeline, markdown, Tiptap composer, model pickers)
@@ -326,6 +331,7 @@ function UniversalWorkspaceShellContent({
   const isAgentRoute =
     normalizedPathname === APP_ROUTES.AGENT.ROOT ||
     normalizedPathname.startsWith(`${APP_ROUTES.AGENT.ROOT}/`);
+  const heightClasses = getWorkspaceShellHeightClasses(normalizedPathname);
   // Pages that render `AgentOutputShell` are the conversation's other half:
   // like `/agent`, the product dock stays off and the composer sits in flow.
   const isAgentOutputSurface = isAgentOutputRoute(normalizedPathname);
@@ -740,11 +746,12 @@ function UniversalWorkspaceShellContent({
     }
   }, [isAgentDockHost, isCompactViewport, isMobileContextOpen, openAgentDock]);
 
-  const [isOutputContextOpen, setIsOutputContextOpen] = useOutputContextOpen(
-    normalizedPathname,
-    hasContextView,
-    isAgentRoute ? contextSidebar : null,
-  );
+  const { isCreativeToolOpen, isOutputContextOpen, setIsOutputContextOpen } =
+    useConversationContextPane(
+      normalizedPathname,
+      hasContextView,
+      isAgentRoute ? contextSidebar : null,
+    );
 
   const handleSelectPanelTab = useCallback(
     (tab: WorkspacePanelTab) => {
@@ -1224,7 +1231,11 @@ function UniversalWorkspaceShellContent({
     return {
       agent: <ConversationDockPanel apiService={agentApiService} />,
       agentTitle: activeThread?.title?.trim() || undefined,
-      contextPanel: <WorkspaceAgentContext contextSidebar={contextSidebar} />,
+      contextPanel: isCreativeToolOpen ? (
+        <LazyCreativeToolPanel />
+      ) : (
+        <WorkspaceAgentContext contextSidebar={contextSidebar} />
+      ),
       isContextOpen: isOutputContextOpen,
       onCloseContext: () => setIsOutputContextOpen(false),
       onNewThread: dockThreads.startThread,
@@ -1251,6 +1262,7 @@ function UniversalWorkspaceShellContent({
     openFullConversation,
     orgHref,
     isAgentOutputSurface,
+    isCreativeToolOpen,
     isOutputContextOpen,
     setIsOutputContextOpen,
     threads,
@@ -1291,9 +1303,7 @@ function UniversalWorkspaceShellContent({
       <div
         className={cn(
           'relative overflow-hidden bg-background',
-          // Desktop: fill the page column under the topbar. Mobile keeps
-          // viewport sizing under the fixed topbar.
-          'min-h-[calc(100dvh-var(--desktop-titlebar-height)-3rem)] md:flex md:min-h-0 md:flex-1 md:flex-col',
+          heightClasses.frame,
         )}
         data-shell-state={state}
         data-workspace-surface={surfaceKey}
@@ -1307,7 +1317,7 @@ function UniversalWorkspaceShellContent({
         </div>
 
         <div
-          className="h-[calc(100dvh-var(--desktop-titlebar-height)-3rem)] min-h-0 md:h-auto md:flex-1"
+          className={heightClasses.regions}
           data-testid="workspace-shell-regions"
         >
           {/* The route owns the canvas. Only the conversation route overlays

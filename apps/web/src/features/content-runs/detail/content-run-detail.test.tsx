@@ -41,7 +41,18 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
 }));
 
 vi.mock('@ui/layout/container/Container', () => ({
-  default: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  default: ({
+    children,
+    label,
+  }: {
+    children?: ReactNode;
+    label?: ReactNode;
+  }) => (
+    <main>
+      <h1>{label}</h1>
+      {children}
+    </main>
+  ),
 }));
 
 function runFor(runId: string, angle: string) {
@@ -72,8 +83,12 @@ describe('ContentRunDetailPage', () => {
 
     expect(screen.getByText('Loading content run…')).toBeInTheDocument();
     expect(
-      await screen.findByRole('heading', { name: 'Angle for run-1' }),
+      screen.getByRole('heading', { level: 1, name: 'Content run' }),
     ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Angle for run-1' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('run-1')).not.toBeInTheDocument();
   });
 
   it('paints the cached run at once when coming back', async () => {
@@ -112,6 +127,9 @@ describe('ContentRunDetailPage', () => {
 
     expect(
       await screen.findByText('Content run could not be loaded.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Content run' }),
     ).toBeInTheDocument();
   });
 

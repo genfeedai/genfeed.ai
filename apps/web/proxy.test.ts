@@ -1665,17 +1665,115 @@ describe('proxy', () => {
     });
   });
 
-  it('redirects unauthenticated root to login without a redundant callbackUrl', async () => {
-    // Root `/` is already the login flow's default callback, so the bounce
-    // must not append a noisy `callbackUrl=/` param (Finding #25 guard).
-    const { default: proxy } = await import('./proxy');
+  describe('signed-out first page', () => {
+    beforeEach(() => {
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+    });
 
-    const response = await proxy(makeSignedOutRequest('/'));
+    it('keeps a self-hosted root visit on login', async () => {
+      vi.stubEnv('GENFEED_CLOUD', undefined);
+      const { default: proxy } = await import('./proxy');
 
-    expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/login',
+      const response = await proxy(makeSignedOutRequest('/'));
+
+      expect(response.headers.get('location')).toBe(
+        'http://localhost:3000/login',
+      );
+    });
+
+    function rejectSession() {
+      fetchMock.mockImplementation(
+        async () => new Response('unauthorized', { status: 401 }),
+      );
+    }
+
+    it('opens the signed-out page for a plain root visit', async () => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(makeSignedOutRequest('/'));
+
+      expect(response.status).toBe(307);
+      expect(response.headers.get('location')).toBe(
+        'http://localhost:3000/login/start',
+      );
+    });
+
+    it('renders the signed-out page without a further redirect', async () => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(makeSignedOutRequest('/login/start'));
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('location')).toBeNull();
+    });
+
+    it.each(['?callbackUrl=%2Facme%2F~%2Fsettings', '?error=access_denied'])(
+      'keeps sending a root visit with %s to login',
+      async (search) => {
+        const { default: proxy } = await import('./proxy');
+
+        const response = await proxy(makeSignedOutRequest('/', search));
+
+        expect(response.status).toBe(307);
+        expect(new URL(response.headers.get('location') ?? '').pathname).toBe(
+          '/login',
+        );
+      },
     );
+
+    it.each([
+      '/settings',
+      '/workspace',
+      '/library',
+      '/acme/moonrise-studio',
+      '/acme/~/settings',
+      '/admin',
+    ])('keeps sending signed-out %s to login', async (pathname) => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(makeSignedOutRequest(pathname));
+
+      expect(response.status).toBe(307);
+      expect(new URL(response.headers.get('location') ?? '').pathname).toBe(
+        '/login',
+      );
+    });
+
+    it('keeps sending a signed-out desktop root visit to login', async () => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(
+        makeDesktopRequest('/', { hasSession: false }),
+      );
+
+      expect(new URL(response.headers.get('location') ?? '').pathname).toBe(
+        '/login',
+      );
+    });
+
+    it('sends a signed-in visitor on the signed-out page to their workspace', async () => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(makeSignedInRequest('/login/start'));
+
+      expect(response.headers.get('location')).toBe(
+        'http://localhost:3000/acme/moonrise-studio',
+      );
+    });
+
+    it('ends on a usable page when the session cookie is no longer valid', async () => {
+      rejectSession();
+      const { default: proxy } = await import('./proxy');
+
+      const root = await proxy(makeSignedInRequest('/'));
+      expect(root.headers.get('location')).toBe('http://localhost:3000/login');
+
+      for (const pathname of ['/login', '/login/start']) {
+        const page = await proxy(makeSignedInRequest(pathname));
+        expect(page.status).toBe(200);
+        expect(page.headers.get('location')).toBeNull();
+      }
+    });
   });
 
   it('redirects keyless self-hosted protected entrypoints to the seeded workspace', async () => {

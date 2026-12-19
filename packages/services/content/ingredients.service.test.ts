@@ -681,6 +681,16 @@ describe('IngredientsService', () => {
       ).toEqual(response);
     });
 
+    it('bulkRestore POSTs the ids and returns each outcome', async () => {
+      const response = { failed: ['b'], restored: ['a'] };
+      http.post.mockResolvedValue(axiosResponse(response));
+
+      const result = await service.bulkRestore(['a', 'b']);
+
+      expect(http.post).toHaveBeenCalledWith('restore', { ids: ['a', 'b'] });
+      expect(result).toEqual(response);
+    });
+
     it('getPosts GETs the posts using an ingredient', async () => {
       http.get.mockResolvedValue(
         axiosResponse(collectionDocument([{ id: 'post_1', label: 'Post' }])),

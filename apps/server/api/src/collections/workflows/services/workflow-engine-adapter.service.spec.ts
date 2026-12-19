@@ -440,6 +440,33 @@ describe('WorkflowEngineAdapterService', () => {
         result.nodes.map((node) => readActionParameters(node).brandId),
       ).toEqual(['brand-1', 'brand-1', 'brand-1', 'brand-1', 'brand-1']);
     });
+
+    it.each(['postReply', 'sendDm', 'mentionTrigger', 'newFollowerTrigger'])(
+      'runs %s on the workflow brand unless the step names its own',
+      (type) => {
+        const result = convertActionGraph(service, {
+          brandId: 'brand-1',
+          id: 'wf-1',
+          nodes: [
+            { data: { config: {}, label: 'Inherits' }, id: 'n1', type },
+            {
+              data: { config: { brandId: 'brand-2' }, label: 'Own' },
+              id: 'n2',
+              type,
+            },
+          ],
+          organizationId: 'org-1',
+          userId: 'user-1',
+        });
+
+        expect(
+          result.nodes.map(
+            (node) =>
+              ({ ...node.config, ...readActionParameters(node) }).brandId,
+          ),
+        ).toEqual(['brand-1', 'brand-2']);
+      },
+    );
   });
 
   describe('executor registration logging', () => {

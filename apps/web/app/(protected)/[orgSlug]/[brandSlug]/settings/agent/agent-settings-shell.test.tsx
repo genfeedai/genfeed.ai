@@ -101,5 +101,6 @@ describe('AgentSettingsShell', () => {
     );
 
     expect(screen.queryByText('Section body')).not.toBeInTheDocument();
+    expect(screen.getByText('Agent settings')).toBeInTheDocument();
   });
 });

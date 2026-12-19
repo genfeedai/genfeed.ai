@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -11,6 +12,7 @@ import {
 } from '@api/services/ads-gateway/ads-campaign-status.util';
 import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service';
 import { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
+import { isReviewedEditSaved } from '@api/services/ads-gateway/ads-reviewed-edit.util';
 import {
   AdsGatewayCreateAdDto,
   AdsGatewayCreateAdSetDto,
@@ -110,7 +112,8 @@ export class AdsGatewayWriteController {
     const validPlatform = this.requestContextService.validatePlatform(platform);
     this.assertPausedOnlyStatus(body.status);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
-    const { credentialId, adAccountId, loginCustomerId, ...input } = body;
+    const { credentialId, adAccountId, loginCustomerId, expected, ...input } =
+      body;
     const ctx = await this.requestContextService.createAdapterContext(
       user,
       validPlatform,
@@ -118,6 +121,13 @@ export class AdsGatewayWriteController {
       'write',
     );
 
+    if (expected) {
+      const campaigns = await adapter.listCampaigns(ctx);
+      const current = campaigns.find(({ id }) => id === campaignId);
+      if (!current) throw new NotFoundException('Campaign', campaignId);
+      if (isReviewedEditSaved(current, { ...input, expected }))
+        return savedUpdate(campaignId, input, current);
+    }
     const record = await adapter.updateCampaign(ctx, campaignId, input);
     return savedUpdate(campaignId, input, record);
   }
@@ -206,7 +216,8 @@ export class AdsGatewayWriteController {
       'write',
     );
     const record = await adapter.updateAdSet(ctx, adSetId, input);
-    return savedUpdate(adSetId, input, record);
+    const { expected: _reviewed, ...applied } = input;
+    return savedUpdate(adSetId, applied, record);
   }
 
   @Put(':platform/ads/:adId')
@@ -237,7 +248,8 @@ export class AdsGatewayWriteController {
       'write',
     );
     const record = await adapter.updateAd(ctx, adId, input);
-    return savedUpdate(adId, input, record);
+    const { expected: _reviewed, ...applied } = input;
+    return savedUpdate(adId, applied, record);
   }
 
   @Post('meta/library-drafts')

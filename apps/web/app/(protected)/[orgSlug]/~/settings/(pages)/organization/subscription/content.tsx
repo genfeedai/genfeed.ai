@@ -117,7 +117,6 @@ export default function SettingsSubscriptionPage() {
   if (runtime.status !== 'web' && runtime.status !== 'ready') {
     return (
       <div className="flex flex-col gap-4 pb-10">
-        <h1 className="sr-only">{translate('title')}</h1>
         <Alert>
           <AlertTitle>{translate('unavailableTitle')}</AlertTitle>
           <AlertDescription>
@@ -207,8 +206,6 @@ function SettingsSubscriptionContent() {
 
   return (
     <div className="flex flex-col gap-4 pb-10">
-      <h1 className="sr-only">{translateText('subscription')}</h1>
-
       <Card
         label={translateText('currentPlan')}
         padding={CardPadding.LG}

@@ -12,6 +12,7 @@ import { TrendsService } from '@services/social/trends.service';
 import Card from '@ui/card/Card';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -190,18 +191,23 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
 
   return (
     <Container
-      className="py-6"
-      left={
+      label={trend?.topic ?? translate('loadingTitle')}
+      icon={Flame}
+      left={trend ? <TrendDetailHeader trend={trend} /> : undefined}
+      right={
         trend ? (
-          <TrendDetailHeader trend={trend} />
-        ) : (
-          <div className="flex items-center gap-3">
-            <Flame className="size-5 text-foreground/60" />
-            <h1 className="text-lg font-semibold text-foreground">
-              {translate('loadingTitle')}
-            </h1>
-          </div>
-        )
+          <SubbarControls
+            primaryAction={
+              <Button
+                label={translate('remixInAgent')}
+                variant={ButtonVariant.DEFAULT}
+                size={ButtonSize.SM}
+                icon={<Sparkles className="size-4" />}
+                onClick={() => router.push(buildTrendAgentHref(trend))}
+              />
+            }
+          />
+        ) : undefined
       }
     >
       {/* KPI Section */}
@@ -214,16 +220,6 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
 
       {trend ? (
         <>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Button
-              label={translate('remixInAgent')}
-              variant={ButtonVariant.DEFAULT}
-              size={ButtonSize.SM}
-              icon={<Sparkles className="size-4" />}
-              onClick={() => router.push(buildTrendAgentHref(trend))}
-            />
-          </div>
-
           {/* Trend Analysis Card */}
           {analysis && (
             <div className="mt-6">

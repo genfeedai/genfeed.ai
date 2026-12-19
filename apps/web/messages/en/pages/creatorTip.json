@@ -1,4 +1,5 @@
 {
+  "pageTitle": "Support a creator",
   "title": "Tip {creator}",
   "description": "Send credits to @{handle}. They spend them on generation in Genfeed.",
   "amountLabel": "Amount",

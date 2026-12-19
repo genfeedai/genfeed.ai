@@ -15,10 +15,13 @@ import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
+import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
 import { Plus } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { type ReactElement, useMemo, useState } from 'react';
+import { type ReactElement, useRef, useState } from 'react';
+import type { ElementDialogSession } from '@/props/characters/library-elements.props';
 
 import CharacterAvailabilityDialog from './character-availability-dialog';
 import CharacterCreateDialog from './character-create-dialog';
@@ -48,9 +51,13 @@ export default function LibraryCharactersPage({
   >(null);
   const [search, setSearch] = useState('');
   const [kinds, setKinds] = useState<LibraryElementKind[]>([]);
-  const [isElementDialogOpen, setIsElementDialogOpen] = useState(false);
-  const [editingElement, setEditingElement] = useState<LibraryElement>();
-  const elementControls = useLibraryElements(kinds, search);
+  const [elementDialog, setElementDialog] = useState<ElementDialogSession>();
+  const elementSessions = useRef(0);
+  const appliedSearch = search.trim().replace(LEADING_AT, '');
+  const { replace } = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const elementControls = useLibraryElements(kinds, appliedSearch);
   const {
     applyReferences,
     approve,
@@ -73,21 +80,22 @@ export default function LibraryCharactersPage({
     openCreateDialog,
     setIsCreateDialogOpen,
     step,
-  } = useCharactersPage(scope);
+  } = useCharactersPage(scope, appliedSearch);
 
   const showCharacters = kinds.length === 0 || kinds.includes('CHARACTER');
   const showElements =
     kinds.length === 0 || kinds.some((kind) => kind !== 'CHARACTER');
-  const visibleCharacters = useMemo(() => {
-    const term = search.trim().replace(LEADING_AT, '').toLowerCase();
-    return term
-      ? characters.filter((character) =>
-          `${character.label} ${character.handle ?? ''}`
-            .toLowerCase()
-            .includes(term),
-        )
-      : characters;
-  }, [characters, search]);
+  // A new search can leave the URL page past the last page of its results.
+  const changeSearch = (value: string) => {
+    setSearch(value);
+    const params = new URLSearchParams(searchParams);
+    if (!params.has('page')) {
+      return;
+    }
+    params.delete('page');
+    const query = params.toString();
+    replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
   const typeFacets: FilterMenuFacet[] = [
     {
       key: 'type',
@@ -103,9 +111,14 @@ export default function LibraryCharactersPage({
     },
   ];
   const openElementDialog = (element?: LibraryElement) => {
-    setEditingElement(element);
-    setIsElementDialogOpen(true);
+    elementSessions.current += 1;
+    setElementDialog({ element, id: elementSessions.current });
   };
+  // A save that settles late closes only the dialog it was started from.
+  const closeElementDialog = (sessionId: number) =>
+    setElementDialog((current) =>
+      current?.id === sessionId ? undefined : current,
+    );
 
   const referencesCharacter = characters.find(
     (character) => character.id === referencesCharacterId,
@@ -113,7 +126,7 @@ export default function LibraryCharactersPage({
 
   if (!isOrganizationScope && !brandId) {
     return (
-      <Container>
+      <Container label={translateReferences('title')}>
         <Card>
           <p className="text-sm text-muted-foreground">
             {translate('errors.brandUnavailable')}
@@ -130,7 +143,7 @@ export default function LibraryCharactersPage({
         leading={
           <SearchField
             ariaLabel={translateElements('filters.searchLabel')}
-            onSearch={setSearch}
+            onSearch={changeSearch}
             placeholder={translateElements('filters.searchPlaceholder')}
             value={search}
           >
@@ -156,7 +169,7 @@ export default function LibraryCharactersPage({
                 </Button>
               }
               secondaryActions={
-                !isLoading && characters.length > 0 ? (
+                !isLoading && (characters.length > 0 || appliedSearch) ? (
                   <Button
                     onClick={openCreateDialog}
                     variant={ButtonVariant.SECONDARY}
@@ -181,9 +194,13 @@ export default function LibraryCharactersPage({
               <CharactersTable
                 canManageCharacter={canManageCharacter}
                 canManageSharing={canManageSharing}
-                characters={visibleCharacters}
+                characters={characters}
                 isLoading={isLoading}
-                onCreate={isOrganizationScope ? undefined : openCreateDialog}
+                onCreate={
+                  isOrganizationScope || appliedSearch
+                    ? undefined
+                    : openCreateDialog
+                }
                 onManageAvailability={availabilityControls.open}
                 onManageReferences={(character) =>
                   setReferencesCharacterId(character.id)
@@ -207,24 +224,35 @@ export default function LibraryCharactersPage({
               ) : null}
               <ElementsTable
                 elements={elementControls.elements}
+                isLoadFailed={elementControls.isLoadFailed}
                 isLoading={elementControls.isLoading}
                 onCreate={() => openElementDialog()}
                 onEdit={openElementDialog}
                 onRemove={(element) => {
                   void elementControls.remove(element);
                 }}
+                onRetry={elementControls.retry}
               />
+              {elementControls.elements.length > 0 ? (
+                <Pagination
+                  currentPage={elementControls.currentPage}
+                  onPageChange={elementControls.setPage}
+                  totalItems={elementControls.pageTotals.totalDocs}
+                  totalLabel={translateElements('totalLabel')}
+                  totalPages={elementControls.pageTotals.totalPages}
+                />
+              ) : null}
             </section>
           ) : null}
         </div>
       </Container>
 
-      {isElementDialogOpen ? (
+      {elementDialog ? (
         <ElementDialog
-          element={editingElement}
+          element={elementDialog.element}
           isBusy={elementControls.isBusy}
-          key={editingElement?.id ?? 'new'}
-          onClose={() => setIsElementDialogOpen(false)}
+          key={elementDialog.id}
+          onClose={() => closeElementDialog(elementDialog.id)}
           onCreate={elementControls.create}
           onUpdate={elementControls.update}
         />

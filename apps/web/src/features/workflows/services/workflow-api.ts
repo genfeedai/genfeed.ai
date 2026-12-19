@@ -439,11 +439,12 @@ export class WorkflowApiService extends HTTPBaseService {
   /** What running this workflow now is expected to cost. */
   async getCreditsEstimate(
     workflowId: string,
+    signal?: AbortSignal,
   ): Promise<WorkflowCreditsEstimate> {
     try {
       const response = await this.instance.get<{
         data: WorkflowCreditsEstimate;
-      }>(`/${workflowId}/credits-estimate`);
+      }>(`/${workflowId}/credits-estimate`, { signal });
       return response.data.data;
     } catch (error) {
       logger.error('Failed to estimate workflow credits', {

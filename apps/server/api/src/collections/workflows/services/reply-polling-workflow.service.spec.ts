@@ -1,3 +1,4 @@
+import { TwitterSocialAdapter } from '@api/collections/workflows/services/adapters/twitter-social.adapter';
 import { ReplyPollingWorkflowService } from '@api/collections/workflows/services/reply-polling-workflow.service';
 import type { Prisma } from '@genfeedai/prisma';
 import { describe, expect, it, vi } from 'vitest';
@@ -188,6 +189,89 @@ describe('ReplyPollingWorkflowService atomic actions', () => {
 
       expect(first.queued[0].jobId).toBe('social-trigger-wf-1-node-a-evt-a');
       expect(second.queued[0].jobId).toBe(first.queued[0].jobId);
+    });
+
+    describe('which X account is watched', () => {
+      const accounts = [
+        { brandId: 'brand-1', externalHandle: 'first', id: 'cred-1' },
+        { brandId: 'brand-2', externalHandle: 'second', id: 'cred-2' },
+        { brandId: 'brand-2', externalHandle: 'third', id: 'cred-3' },
+      ];
+
+      /** Polls one trigger with the real X adapter over in-memory accounts. */
+      async function poll(
+        type: string,
+        config: Record<string, unknown>,
+        brandId: string | null,
+      ) {
+        const watched: string[] = [];
+        const logger = { debug: vi.fn(), error: vi.fn(), warn: vi.fn() };
+        const twitterAdapter = new TwitterSocialAdapter(
+          {
+            getUserByUsername: async (username: string) => {
+              watched.push(username);
+              return null;
+            },
+            searchRecentTweets: async (query: string) => {
+              watched.push(query);
+              return [];
+            },
+          } as never,
+          {
+            findOne: async () => accounts[0],
+            resolveBrandAccount: async (scope: {
+              brandId: string;
+              credentialId?: string;
+            }) =>
+              accounts.find(
+                (account) =>
+                  account.brandId === scope.brandId &&
+                  (!scope.credentialId || account.id === scope.credentialId),
+              ) ?? null,
+          } as never,
+          logger as never,
+        );
+        const service = new ReplyPollingWorkflowService(
+          {} as never,
+          buildPollStateStore(baseWorkflow.config).prisma as never,
+          {} as never,
+          twitterAdapter,
+          {} as never,
+          {} as never,
+          {} as never,
+          logger as never,
+        );
+        const result = await service.processSocialTriggerWorkflow({
+          item: {
+            node: { data: { config }, id: 'node-a', type },
+            workflow: { ...baseWorkflow, brandId },
+          },
+        });
+        return { result, watched };
+      }
+
+      it.each([
+        ['mentionTrigger', '@'],
+        ['newFollowerTrigger', ''],
+      ])('%s watches the brand it belongs to', async (type, prefix) => {
+        const inherited = await poll(type, {}, 'brand-2');
+        const named = await poll(type, { credentialId: 'cred-3' }, 'brand-2');
+        const own = await poll(type, { brandId: 'brand-1' }, 'brand-2');
+
+        expect(inherited.watched).toEqual([`${prefix}second`]);
+        expect(named.watched).toEqual([`${prefix}third`]);
+        expect(own.watched).toEqual([`${prefix}first`]);
+      });
+
+      it.each(['mentionTrigger', 'newFollowerTrigger'])(
+        '%s fails and watches nobody without a brand',
+        async (type) => {
+          const { result, watched } = await poll(type, {}, null);
+
+          expect(watched).toEqual([]);
+          expect(result).toMatchObject({ errors: 1, status: 'failed' });
+        },
+      );
     });
   });
 });

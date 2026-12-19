@@ -65,6 +65,8 @@ export interface UseScheduledItemsReturn {
   /** The stored rows behind the conversation items, for the edit dialog. */
   conversations: ScheduledConversation[];
   error: Error | null;
+  /** One kind of schedule failed to load while others are shown. */
+  hasPartialError: boolean;
   isLoading: boolean;
   items: ScheduledItem[];
   /** Pause a schedule that is running, resume one that is paused. */

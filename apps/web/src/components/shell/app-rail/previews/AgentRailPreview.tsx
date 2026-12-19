@@ -67,9 +67,10 @@ export default function AgentRailPreview(_props: AppRailPreviewContentProps) {
   ] as const;
   // Needs-you first; "recent" only fills a row when nothing else is open.
   const isEmpty = sections.every((section) => section.items.length === 0);
+  const schedulesPath = `${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`;
   const scheduledHref = brandSlug
-    ? href(APP_ROUTES.AGENT.SCHEDULED)
-    : orgHref(APP_ROUTES.AUTOMATION.SCHEDULED);
+    ? href(schedulesPath)
+    : orgHref(schedulesPath);
 
   return (
     <>

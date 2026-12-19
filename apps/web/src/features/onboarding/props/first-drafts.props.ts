@@ -247,6 +247,12 @@ export interface OnboardingTopbarProps {
   organizationLabel?: string;
 }
 
+/** Only the Brand Kit fields one save changed. */
+export interface OnboardingBrandEdits {
+  description?: string;
+  label?: string;
+}
+
 export interface OnboardingBrandKitTurnProps {
   brandId: string;
   brandName: string;
@@ -257,7 +263,7 @@ export interface OnboardingBrandKitTurnProps {
   link?: string;
   onEditingChange: (isEditing: boolean) => void;
   onRefreshBrand: () => Promise<void> | void;
-  onSavedBrandEdit: (edits: { description: string; label: string }) => void;
+  onSavedBrandEdit: (edits: OnboardingBrandEdits) => void;
   summary: SignupPrefillSummary;
   tone?: string;
   understood: FirstDraftsUnderstood | null;

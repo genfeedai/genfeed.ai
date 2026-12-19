@@ -181,4 +181,22 @@ describe('SelectionActionsBar', () => {
       screen.getByRole('button', { name: 'Delete selection' }),
     ).toBeInTheDocument();
   });
+
+  it('offers Restore in place of Delete for a Trash selection', () => {
+    const onBulkRestore = vi.fn();
+    render(
+      <SelectionActionsBar
+        {...requiredProps}
+        count={3}
+        onBulkRestore={onBulkRestore}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /restore/i }));
+
+    expect(onBulkRestore).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('button', { name: 'Delete selection' }),
+    ).not.toBeInTheDocument();
+  });
 });

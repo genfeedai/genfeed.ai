@@ -87,6 +87,10 @@ const LazyConnectorsModal = dynamic(
   { ssr: false },
 );
 
+const LazyAgentResultModal = dynamic(
+  () => import('@/features/agent-result-modal/AgentResultModal'),
+  { ssr: false },
+);
 const LazySettingsModal = dynamic(
   () => import('@/features/settings/modal/SettingsModal'),
   { ssr: false },
@@ -163,6 +167,7 @@ function AppLayoutWithDynamicMenu({
     isAdminRoute,
     isAnalyticsRoute,
     isConversationRoute,
+    isFullHeightRoute,
     isEditorCanvasRoute,
     isLibraryRoute,
     isMessagesRoute,
@@ -491,10 +496,10 @@ function AppLayoutWithDynamicMenu({
           menuItems={navigationMenuItems}
           orgSlug={orgSlug}
           isWorkspaceShell={isWorkspaceShellMounted}
-          // Agent conversation owns its own thread scroller. Lock the shell so
-          // the credits banner cannot push min-h page content past the viewport
-          // (document scrollbar + thread scrollbar).
-          lockViewportHeight={isConversationRoute}
+          // The conversation and the Playground own their scroller. Lock the
+          // shell so a banner or the page header cannot push the prompt bar
+          // past the bottom of the screen.
+          lockViewportHeight={isFullHeightRoute}
         >
           {/* The shell is the body of a frame that is already there, so a route
           it does not know still renders — it just renders without the
@@ -561,6 +566,7 @@ function AppLayoutWithDynamicMenu({
         <GlobalTaskComposer />
         <LazyConnectorsModal />
         <LazySettingsModal />
+        <LazyAgentResultModal />
         <LazyConnectAccountDialogHost />
         <LazyCommandPalette />
       </CommandPaletteProvider>

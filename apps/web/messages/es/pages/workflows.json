@@ -175,9 +175,7 @@
   },
   "status": {
     "creditEstimate": "{credits} créditos",
-    "estimatedCost": "Coste estimado del flujo de trabajo en créditos",
-    "running": "En ejecución",
-    "viewCostBreakdown": "Ver el desglose de costes"
+    "estimatedCost": "Coste estimado del flujo de trabajo en créditos"
   },
   "videoQa": {
     "connectVideo": "Conecta un vídeo para inspeccionarlo",

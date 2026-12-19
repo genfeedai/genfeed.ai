@@ -13,6 +13,8 @@ export const APP_ROUTES = {
   LOGIN: '/login',
   LOGIN_MAGIC_LINK: '/login/magic-link',
   LOGIN_PASSWORD: '/login/password',
+  /** What a signed-out visitor sees first on Genfeed Cloud. */
+  LOGIN_START: '/login/start',
   LOGOUT: '/logout',
   MANAGED_CREDITS_SUCCESS: '/managed-credits/success',
   OAUTH: '/oauth',
@@ -131,8 +133,6 @@ export const APP_ROUTES = {
     ROOT: '/agent',
     JOURNEY: '/agent/journey',
     NEW: '/agent/new',
-    /** Agent-run scheduled jobs surfaced inside Agent navigation. */
-    SCHEDULED: '/agent/scheduled',
     /** The master conversation beside the Threads list. */
     THREADS: '/agent/threads',
   },
@@ -152,7 +152,7 @@ export const APP_ROUTES = {
     OVERVIEW: '/automation/overview',
     ROOT: '/automation',
     RUNS: '/automation/runs',
-    /** Everything that runs on a schedule: workflows, agents and conversations. */
+    /** Old address: redirects to the schedules view of Runs. */
     SCHEDULED: '/automation/scheduled',
     /**
      * Agent Programs (budget/quota wrappers around strategies).

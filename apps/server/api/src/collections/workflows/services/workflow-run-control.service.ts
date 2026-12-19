@@ -1,16 +1,24 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { type WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
-import { type WorkflowVisualNode } from '@api/collections/workflows/schemas/workflow.schema';
+import { type WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
+import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
+import { resolveWorkflowStepPricing } from '@api/collections/workflows/utils/workflow-credit-estimate.util';
+import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
+import type {
+  WorkflowCreditEstimateInput,
+  WorkflowStepCredits,
+  WorkflowStepPricing,
+} from '@api/collections/workflows/workflow-credit-estimate.interface';
+import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
-import type { CreditEstimate } from '@genfeedai/workflows/engine';
-import {
-  calculateCreditEstimate,
-  DEFAULT_CREDIT_COSTS,
+import type {
+  CreditEstimate,
+  ExecutableNode,
 } from '@genfeedai/workflows/engine';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
@@ -33,6 +41,8 @@ export class WorkflowRunControlService {
     private readonly workflowExecutionsService: WorkflowExecutionsService,
     @Optional()
     private readonly creditsUtilsService?: CreditsUtilsService,
+    @Optional()
+    private readonly workflowAdmissionPlan?: WorkflowGenerationAdmissionPlanService,
   ) {}
 
   /**
@@ -163,46 +173,122 @@ export class WorkflowRunControlService {
    */
   @HandleErrors('validate credits', 'workflows')
   async validateCredits(
-    workflowId: string,
-    organizationId: string,
-    nodeIds?: string[],
+    input: WorkflowCreditEstimateInput,
   ): Promise<CreditEstimate> {
+    const { nodeIds = [], organizationId, workflowId } = input;
     const workflow = await this.workflowsService.findOne({
       id: workflowId,
-      organizationId: organizationId,
+      organizationId,
     });
 
     if (!workflow) {
       throw new NotFoundException('Workflow');
     }
 
-    // Get real organization credit balance
     const availableCredits = this.creditsUtilsService
       ? await this.creditsUtilsService.getOrganizationCreditsBalance(
           organizationId,
         )
       : 0;
 
-    // Filter nodes if specific IDs provided
-    let nodes: WorkflowVisualNode[] = workflow.nodes || [];
-    if (nodeIds && nodeIds.length > 0) {
-      nodes = nodes.filter((n) => nodeIds.includes(n.id));
-    }
-
-    // Convert to executable nodes format
-    const executableNodes = nodes.map((n) => ({
-      config: n.data?.config || {},
-      id: n.id,
-      inputs: [] as string[],
-      label: n.data?.label || n.type,
-      type: n.type,
+    const allNodes: ExecutableNode[] = (workflow.nodes || []).map((node) => ({
+      config: node.data?.config || {},
+      id: node.id,
+      inputs: [],
+      label: node.data?.label || node.type,
+      type: node.type,
+    }));
+    // A partial run executes the chosen steps only.
+    const nodes = allNodes.filter(
+      ({ id }) => nodeIds.length === 0 || nodeIds.includes(id),
+    );
+    const steps = nodes.map((node) => ({
+      nodeId: node.id,
+      ...resolveWorkflowStepPricing(node),
     }));
 
-    return calculateCreditEstimate(
-      executableNodes,
-      availableCredits,
-      DEFAULT_CREDIT_COSTS,
+    // One step without a known price already makes the total unknown.
+    const quotedCredits =
+      steps.some(({ pricing }) => pricing === 'quoted') &&
+      steps.every(({ pricing }) => pricing !== null)
+        ? await this.quoteStepCredits(workflow, input)
+        : null;
+
+    const resolveCredits = (
+      nodeId: string,
+      pricing: WorkflowStepPricing['pricing'],
+    ): WorkflowStepCredits => {
+      if (pricing !== 'quoted') {
+        return pricing;
+      }
+      const credits = quotedCredits?.get(nodeId);
+      // A media step that the quote leaves out does not run, so it is free.
+      return credits === undefined && quotedCredits ? 0 : (credits ?? null);
+    };
+    const breakdown = steps.map(({ nodeId, nodeType, pricing }) => ({
+      credits: resolveCredits(nodeId, pricing),
+      nodeId,
+      nodeType,
+    }));
+    const totalCredits = breakdown.reduce<WorkflowStepCredits>(
+      (total, { credits }) =>
+        total === null || credits === null ? null : total + credits,
+      0,
     );
+
+    return {
+      availableCredits,
+      breakdown,
+      hasInsufficientCredits:
+        totalCredits !== null && totalCredits > availableCredits,
+      totalCredits,
+    };
+  }
+
+  /** Credits per media step from the funding quote, or `null` if it cannot be quoted. */
+  private async quoteStepCredits(
+    workflow: WorkflowDocument,
+    input: WorkflowCreditEstimateInput,
+  ): Promise<Map<string, WorkflowStepCredits> | null> {
+    const { actorScopes, actorUserId, apiKeyId, nodeIds = [] } = input;
+    if (
+      !this.workflowAdmissionPlan ||
+      !workflow.versionId ||
+      hasStoredWorkflowGenerationBrandSource(workflow.brandId, {
+        nodes: workflow.nodes,
+      }) === false
+    ) {
+      return null;
+    }
+
+    try {
+      const { breakdown } = await this.workflowAdmissionPlan.quoteRun({
+        actorUserId,
+        ...(apiKeyId ? { actorScopes: actorScopes ?? [], apiKeyId } : {}),
+        organizationId: input.organizationId,
+        selection:
+          nodeIds.length > 0
+            ? {
+                mode: 'partial',
+                requestedNodeIds: nodeIds,
+                respectLocks: false,
+              }
+            : { mode: 'full', respectLocks: false },
+        trigger: { data: {}, platform: 'manual', type: 'manual' },
+        workflowId: input.workflowId,
+        workflowVersionId: workflow.versionId,
+      });
+      return new Map(breakdown.map(({ credits, nodeId }) => [nodeId, credits]));
+    } catch (error: unknown) {
+      // The workflow is not ready to run yet, for example without a prompt.
+      if (
+        error instanceof BusinessLogicException ||
+        error instanceof BadRequestException
+      ) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   /**

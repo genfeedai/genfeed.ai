@@ -39,6 +39,7 @@ describe('Desktop settings page', () => {
       ),
     ).toBeVisible();
     expect(screen.queryByText('Workspace card')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
 
   it('shows the workspace and the editing tools in the Desktop app', () => {

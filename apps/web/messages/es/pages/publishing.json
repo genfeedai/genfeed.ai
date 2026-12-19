@@ -793,7 +793,7 @@
       "ofLimit": "{count} de {limit}"
     },
     "subscribers": {
-      "title": "Newsletter",
+      "title": "Suscriptores",
       "search": "Buscar suscriptores",
       "import": "Importar CSV",
       "export": "Exportar CSV",

@@ -793,7 +793,7 @@
       "ofLimit": "{count} von {limit}"
     },
     "subscribers": {
-      "title": "Newsletter",
+      "title": "Abonnenten",
       "search": "Abonnenten suchen",
       "import": "CSV importieren",
       "export": "Als CSV exportieren",

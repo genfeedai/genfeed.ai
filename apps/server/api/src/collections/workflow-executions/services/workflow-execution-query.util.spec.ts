@@ -491,6 +491,27 @@ describe('customer execution visibility by workflow id', () => {
     });
   });
 
+  it.each([
+    ['both ends', { createdFrom: '2026-12-14', createdTo: '2026-12-21' }],
+    ['only a start', { createdFrom: '2026-12-14' }],
+    ['only an end', { createdTo: '2026-12-21' }],
+  ])('bounds both filters by creation date with %s', (_name, query) => {
+    const createdAt = {
+      ...('createdFrom' in query
+        ? { gte: new Date('2026-12-14T00:00:00.000Z') }
+        : {}),
+      ...('createdTo' in query
+        ? { lt: new Date('2026-12-21T00:00:00.000Z') }
+        : {}),
+    };
+    expect(buildCustomerExecutionWhere('org-1', query).createdAt).toEqual(
+      createdAt,
+    );
+    expect(buildCustomerExecutionWhere('org-1', query, ids).createdAt).toEqual(
+      createdAt,
+    );
+  });
+
   it('selects the same executions as the relation filter', () => {
     const authoredExecution: FakeExecution = {
       organizationId: 'org-1',

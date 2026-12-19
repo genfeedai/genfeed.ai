@@ -338,6 +338,96 @@ describe('SchedulerPublishStateService', () => {
     );
   });
 
+  describe('release history', () => {
+    const queued = {
+      actorId: 'user-1',
+      at: '2026-07-16T00:00:00.000Z',
+      from: ReleaseStatus.DRAFT,
+      to: ReleaseStatus.SCHEDULED,
+    };
+
+    async function failTarget(
+      before: TargetExecutionState[],
+      after: TargetExecutionState[],
+    ) {
+      const toRows = (states: TargetExecutionState[]) =>
+        states.map((targetExecutionState) => ({ targetExecutionState }));
+      let hasMoved = false;
+      const post = {
+        findMany: vi.fn(async () => toRows(hasMoved ? after : before)),
+      };
+      const release = { id: 'group-1', publishedAt: null };
+      let statusTransitions: unknown = [queued];
+      const postGroup = {
+        findFirst: vi.fn(async () => ({ ...release, statusTransitions })),
+        updateMany: vi.fn(
+          async ({ data }: { data: { statusTransitions?: unknown } }) => {
+            statusTransitions = data.statusTransitions ?? statusTransitions;
+            return { count: 1 };
+          },
+        ),
+      };
+      const lifecycle = createLifecycleService();
+      const service = new SchedulerPublishStateService(
+        {
+          $transaction: vi.fn(async (callback) =>
+            callback(transactionFixture({ post, postGroup })),
+          ),
+        } as never,
+        { warn: vi.fn() } as never,
+        {
+          transition: vi.fn(async (input, tx) => {
+            const result = await lifecycle.transition(input, tx);
+            hasMoved = true;
+            return result;
+          }),
+        } as never,
+      );
+
+      await service.transition({
+        groupId: 'group-1',
+        organizationId: 'org-1',
+        postId: 'post-1',
+        update: {
+          error: {
+            code: 'publish_validation_failed',
+            isRetryable: false,
+            message: 'The brand Policy check is unavailable.',
+          },
+          executionState: TargetExecutionState.FAILED,
+        },
+      });
+      return statusTransitions;
+    }
+
+    it('records why a release failed, after its earlier entries', async () => {
+      await expect(
+        failTarget(
+          [TargetExecutionState.SCHEDULED],
+          [TargetExecutionState.FAILED],
+        ),
+      ).resolves.toEqual([
+        queued,
+        {
+          actorId: null,
+          at: expect.any(String),
+          from: ReleaseStatus.SCHEDULED,
+          reason: 'The brand Policy check is unavailable.',
+          to: ReleaseStatus.FAILED,
+        },
+      ]);
+    });
+
+    it('adds nothing when the release status did not change', async () => {
+      await expect(
+        failTarget(
+          [TargetExecutionState.FAILED, TargetExecutionState.FAILED],
+          [TargetExecutionState.FAILED, TargetExecutionState.FAILED],
+        ),
+      ).resolves.toEqual([queued]);
+    });
+  });
+
   it('transitions with canonical tenant identifiers', async () => {
     const service = new SchedulerPublishStateService(
       {} as never,
@@ -567,7 +657,7 @@ describe('SchedulerPublishStateService', () => {
   });
 
   it('ignores an outcome from a stale workflow execution', async () => {
-    const post = {};
+    const post = { findMany: vi.fn(async () => []) };
     const postGroup = {
       findFirst: vi.fn(),
       updateMany: vi.fn(),

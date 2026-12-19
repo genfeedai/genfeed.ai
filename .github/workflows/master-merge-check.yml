@@ -75,6 +75,11 @@ jobs:
       contents: read
       issues: write
     steps:
+      - name: Checkout workflow helpers
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Open, update or close the tracking issue
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
@@ -83,73 +88,53 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         with:
           script: |
-            const title = 'Master merge check is red';
-            const { owner, repo } = context.repo;
-            const sha = process.env.SOURCE_SHA.slice(0, 9);
-            const runUrl = process.env.RUN_URL;
-            const open = await github.paginate(github.rest.issues.listForRepo, {
-              owner,
-              repo,
-              state: 'open',
-              per_page: 100,
-            });
-            const tracker = open.find(
-              (issue) => !issue.pull_request && issue.title === title,
+            const path = require('node:path');
+            const { pathToFileURL } = require('node:url');
+            const { recordMasterStatus } = await import(
+              pathToFileURL(
+                path.join(
+                  process.env.GITHUB_WORKSPACE,
+                  'scripts/ci/master-status-tracker.mjs',
+                ),
+              ).href,
             );
-
-            if (process.env.CHECK_RESULT === 'success') {
-              if (!tracker) return;
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number: tracker.number,
-                body: `Green again on \`${sha}\`: ${runUrl}`,
-              });
-              await github.rest.issues.update({
-                owner,
-                repo,
-                issue_number: tracker.number,
-                state: 'closed',
-                state_reason: 'completed',
-              });
-              return;
-            }
+            const { owner, repo } = context.repo;
+            const isGreen = process.env.CHECK_RESULT === 'success';
 
             // Name the failed jobs so the issue says what broke without a trip
             // to the run. Best effort: the run link alone is still enough.
-            let failed = '';
-            try {
-              const jobs = await github.paginate(
-                github.rest.actions.listJobsForWorkflowRun,
-                {
-                  owner,
-                  repo,
-                  run_id: context.runId,
-                  filter: 'latest',
-                  per_page: 100,
-                },
-              );
-              const names = jobs
-                .filter((job) => job.conclusion === 'failure')
-                .map((job) => `- ${job.name}`);
-              if (names.length > 0) failed = `\n\nFailed jobs:\n${names.join('\n')}`;
-            } catch (error) {
-              core.warning(`Could not list failed jobs: ${error.message}`);
+            let details = '';
+            if (!isGreen) {
+              try {
+                const jobs = await github.paginate(
+                  github.rest.actions.listJobsForWorkflowRun,
+                  {
+                    owner,
+                    repo,
+                    run_id: context.runId,
+                    filter: 'latest',
+                    per_page: 100,
+                  },
+                );
+                const names = jobs
+                  .filter((job) => job.conclusion === 'failure')
+                  .map((job) => `- ${job.name}`);
+                if (names.length > 0) details = `\n\nFailed jobs:\n${names.join('\n')}`;
+              } catch (error) {
+                core.warning(`Could not list failed jobs: ${error.message}`);
+              }
             }
 
-            const body = `Master merge check failed on \`${sha}\`: ${runUrl}${failed}`;
-            if (tracker) {
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number: tracker.number,
-                body,
-              });
-              return;
-            }
-            await github.rest.issues.create({
+            await recordMasterStatus({
+              core,
+              details,
+              failure: 'Master merge check failed on',
+              github,
+              isGreen,
+              note: 'The check runs the API E2E full tier and the acceptance suites on master after merges (the browser is covered by Playwright Core on Master). This issue closes itself on the next green run.',
               owner,
               repo,
-              title,
-              body: `${body}\n\nThe check runs the API E2E full tier and the acceptance suites on master after merges (the browser is covered by Playwright Core on Master). This issue closes itself on the next green run.`,
+              runUrl: process.env.RUN_URL,
+              sha: process.env.SOURCE_SHA,
+              title: 'Master merge check is red',
             });

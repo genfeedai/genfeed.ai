@@ -117,8 +117,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       issues: write
     steps:
+      - name: Checkout workflow helpers
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Open, update or close the tracking issue
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
@@ -127,51 +133,27 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         with:
           script: |
-            const title = 'Playwright website is red on master';
-            const { owner, repo } = context.repo;
-            const sha = process.env.SOURCE_SHA.slice(0, 9);
-            const runUrl = process.env.RUN_URL;
-            const open = await github.paginate(github.rest.issues.listForRepo, {
-              owner,
-              repo,
-              state: 'open',
-              per_page: 100,
-            });
-            const tracker = open.find(
-              (issue) => !issue.pull_request && issue.title === title,
+            const path = require('node:path');
+            const { pathToFileURL } = require('node:url');
+            const { recordMasterStatus } = await import(
+              pathToFileURL(
+                path.join(
+                  process.env.GITHUB_WORKSPACE,
+                  'scripts/ci/master-status-tracker.mjs',
+                ),
+              ).href,
             );
-
-            if (process.env.WEBSITE_RESULT === 'success') {
-              if (!tracker) return;
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number: tracker.number,
-                body: `Green again on \`${sha}\`: ${runUrl}`,
-              });
-              await github.rest.issues.update({
-                owner,
-                repo,
-                issue_number: tracker.number,
-                state: 'closed',
-                state_reason: 'completed',
-              });
-              return;
-            }
-
-            const body = `Playwright website failed on master at \`${sha}\`: ${runUrl}`;
-            if (tracker) {
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number: tracker.number,
-                body,
-              });
-              return;
-            }
-            await github.rest.issues.create({
+            const { owner, repo } = context.repo;
+            const isGreen = process.env.WEBSITE_RESULT === 'success';
+            await recordMasterStatus({
+              core,
+              failure: 'Playwright website failed on master at',
+              github,
+              isGreen,
+              note: 'The failing specs and page snapshots are in the run log. This issue closes itself on the next green run.',
               owner,
               repo,
-              title,
-              body: `${body}\n\nThe failing specs and page snapshots are in the run log. This issue closes itself on the next green run.`,
+              runUrl: process.env.RUN_URL,
+              sha: process.env.SOURCE_SHA,
+              title: 'Playwright website is red on master',
             });

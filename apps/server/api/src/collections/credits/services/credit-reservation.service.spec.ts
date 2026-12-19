@@ -360,14 +360,17 @@ describe('CreditReservationService', () => {
         .fn()
         .mockRejectedValueOnce(conflict)
         .mockResolvedValue('settled');
-      const result = reservations.runSerializable(operation);
+      const result = reservations.runSerializable(
+        'reservation.settle',
+        operation,
+      );
       await vi.runAllTimersAsync();
       await expect(result).resolves.toBe('settled');
       expect(levels).toEqual(['warn']);
 
       levels.length = 0;
       const exhausted = expect(
-        reservations.runSerializable(async () => {
+        reservations.runSerializable('reservation.settle', async () => {
           throw conflict;
         }),
       ).rejects.toBe(conflict);
@@ -390,7 +393,7 @@ describe('CreditReservationService', () => {
       .mockRejectedValueOnce(conflict)
       .mockRejectedValueOnce(conflict)
       .mockResolvedValueOnce('reserved');
-    const result = service.runSerializable(operation);
+    const result = service.runSerializable('reservation.settle', operation);
     const assertion = expect(result).resolves.toBe('reserved');
     void assertion.catch(() => {});
     await vi.advanceTimersByTimeAsync(0);
@@ -429,7 +432,9 @@ describe('CreditReservationService', () => {
     transactionUtil.runInTransaction.mockRejectedValueOnce(startFailure);
     const operation = vi.fn().mockResolvedValue('settled');
 
-    await expect(service.runSerializable(operation)).resolves.toBe('settled');
+    await expect(
+      service.runSerializable('reservation.settle', operation),
+    ).resolves.toBe('settled');
 
     expect(transactionUtil.runInTransaction).toHaveBeenCalledTimes(2);
     expect(operation).toHaveBeenCalledTimes(1);

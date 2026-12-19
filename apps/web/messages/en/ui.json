@@ -490,6 +490,8 @@
     "openInEditorTooltip": "Open in the Studio editor",
     "openFullSize": "Open full-size preview",
     "rename": "Rename",
+    "restore": "Restore",
+    "restoreTooltip": "Take this item out of Trash",
     "repostVariant": "Repost variant",
     "repostVariantTooltip": "Make a new version to repost",
     "translate": "Translate",
@@ -514,6 +516,10 @@
     "error": "Could not download. Please try again.",
     "watermarkError": "Could not create the watermarked download. Configure watermark text or a logo in Brand Settings → Brand Kit, then try again.",
     "errorTitle": "Download failed"
+  },
+  "assetLabel": {
+    "untitled": "Untitled asset",
+    "untitledVoice": "Untitled voice"
   },
   "generationStatus": {
     "asset": "asset",

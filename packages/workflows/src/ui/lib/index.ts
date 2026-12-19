@@ -5,8 +5,6 @@ export { getLayoutedNodes } from './autoLayout';
 export { CubicBezierEditor } from './CubicBezierEditor';
 // Canvas pointer/click target helpers
 export { isEventFromHandle } from './canvasEvents';
-export type { CostBreakdown, NodeCostEstimate } from './costCalculator';
-export { calculateWorkflowCost } from './costCalculator';
 export { clearFetchCache, deduplicatedFetch } from './deduplicatedFetch';
 export type { EasingFunction, EasingPresetName } from './easing';
 // Easing utilities

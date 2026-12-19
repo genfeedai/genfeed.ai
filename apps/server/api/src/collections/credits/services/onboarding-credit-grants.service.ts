@@ -7,6 +7,7 @@ import {
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import {
   type PrismaTransactionClient,
+  type TransactionOperation,
   TransactionUtil,
 } from '@api/helpers/utils/transaction/transaction.util';
 import {
@@ -83,92 +84,95 @@ export class OnboardingCreditGrantsService {
     // organization has paid; an unpaid organization never holds credits.
     const isRewardHeld =
       metered && (await this.creditsUtilsService.isNeverPaid(organizationId));
-    const outcome = await this.runSerializable(async (tx) => {
-      const settings = await tx.organizationSetting.findFirst({
-        where: { organizationId },
-        select: {
-          id: true,
-          onboardingJourneyCompletedAt: true,
-          onboardingJourneyMissions: true,
-        },
-      });
-      if (!settings) return { missions: [], additions: [] };
-      const missions = this.organizationSettingsService.normalizeJourneyState(
-        settings.onboardingJourneyMissions as unknown as IOnboardingJourneyMissionState[],
-      );
-      const additions = [];
-      // The journey rewards are free credits like the signup gift, so the
-      // first one is paid only to an account that passes the same check. A
-      // mission completed before that stays completed and is paid by a later
-      // call once the account qualifies (a verified mailbox, for instance).
-      let eligibility: SignupGrantEligibility | null | undefined =
-        missions.some((mission) => mission.rewardClaimed)
-          ? ALREADY_ELIGIBLE
-          : undefined;
-      for (const mission of missions) {
-        if (completedIds.includes(mission.id)) {
-          mission.isCompleted = true;
-          mission.completedAt ??= new Date();
-        }
-        if (!metered) {
-          mission.rewardClaimed = false;
-          mission.rewardCredits = 0;
-          continue;
-        }
-        if (!mission.isCompleted || mission.rewardClaimed || isRewardHeld)
-          continue;
-        eligibility ??= await this.evaluateJourneyEligibility(
-          tx,
-          organizationId,
+    const outcome = await this.runSerializable(
+      'onboarding.missions',
+      async (tx) => {
+        const settings = await tx.organizationSetting.findFirst({
+          where: { organizationId },
+          select: {
+            id: true,
+            onboardingJourneyCompletedAt: true,
+            onboardingJourneyMissions: true,
+          },
+        });
+        if (!settings) return { missions: [], additions: [] };
+        const missions = this.organizationSettingsService.normalizeJourneyState(
+          settings.onboardingJourneyMissions as unknown as IOnboardingJourneyMissionState[],
         );
-        if (!eligibility?.isEligible) continue;
-        const grantKeys = eligibility;
-        eligibility = ALREADY_ELIGIBLE;
-        const result =
-          await this.creditsUtilsService.addPromotionalCreditsInTransaction(
-            {
-              creditsToAdd: mission.rewardCredits,
-              description: `Onboarding journey reward: ${mission.id}`,
-              expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
-              organizationId,
-              source: JOURNEY_CAMPAIGN,
-              options: {
-                actorUserId,
-                idempotencyKey: `onboarding:mission:${organizationId}:${mission.id}`,
-                referenceId: mission.id,
-                referenceType: JOURNEY_CAMPAIGN,
-                metadata: {
-                  kind: 'promotional',
-                  campaign: JOURNEY_CAMPAIGN,
-                  missionId: mission.id,
-                  // Only the first reward carries the mailbox and IP keys, so
-                  // the per-address cap counts accounts, not missions.
-                  ...(grantKeys.emailKey
-                    ? { emailKey: grantKeys.emailKey }
-                    : {}),
-                  ...(grantKeys.ipKey ? { ipKey: grantKeys.ipKey } : {}),
+        const additions = [];
+        // The journey rewards are free credits like the signup gift, so the
+        // first one is paid only to an account that passes the same check. A
+        // mission completed before that stays completed and is paid by a later
+        // call once the account qualifies (a verified mailbox, for instance).
+        let eligibility: SignupGrantEligibility | null | undefined =
+          missions.some((mission) => mission.rewardClaimed)
+            ? ALREADY_ELIGIBLE
+            : undefined;
+        for (const mission of missions) {
+          if (completedIds.includes(mission.id)) {
+            mission.isCompleted = true;
+            mission.completedAt ??= new Date();
+          }
+          if (!metered) {
+            mission.rewardClaimed = false;
+            mission.rewardCredits = 0;
+            continue;
+          }
+          if (!mission.isCompleted || mission.rewardClaimed || isRewardHeld)
+            continue;
+          eligibility ??= await this.evaluateJourneyEligibility(
+            tx,
+            organizationId,
+          );
+          if (!eligibility?.isEligible) continue;
+          const grantKeys = eligibility;
+          eligibility = ALREADY_ELIGIBLE;
+          const result =
+            await this.creditsUtilsService.addPromotionalCreditsInTransaction(
+              {
+                creditsToAdd: mission.rewardCredits,
+                description: `Onboarding journey reward: ${mission.id}`,
+                expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
+                organizationId,
+                source: JOURNEY_CAMPAIGN,
+                options: {
+                  actorUserId,
+                  idempotencyKey: `onboarding:mission:${organizationId}:${mission.id}`,
+                  referenceId: mission.id,
+                  referenceType: JOURNEY_CAMPAIGN,
+                  metadata: {
+                    kind: 'promotional',
+                    campaign: JOURNEY_CAMPAIGN,
+                    missionId: mission.id,
+                    // Only the first reward carries the mailbox and IP keys, so
+                    // the per-address cap counts accounts, not missions.
+                    ...(grantKeys.emailKey
+                      ? { emailKey: grantKeys.emailKey }
+                      : {}),
+                    ...(grantKeys.ipKey ? { ipKey: grantKeys.ipKey } : {}),
+                  },
                 },
               },
-            },
-            tx,
-          );
-        mission.rewardClaimed = true;
-        additions.push({ credits: mission.rewardCredits, result });
-      }
-      await tx.organizationSetting.update({
-        where: { id: settings.id, organizationId },
-        data: {
-          ...(metered && missions.some((mission) => mission.rewardClaimed)
-            ? { hasEverHadCredits: true }
-            : {}),
-          onboardingJourneyMissions: toPrismaJson(missions),
-          onboardingJourneyCompletedAt: missions.every((m) => m.isCompleted)
-            ? (settings.onboardingJourneyCompletedAt ?? new Date())
-            : null,
-        },
-      });
-      return { missions, additions };
-    });
+              tx,
+            );
+          mission.rewardClaimed = true;
+          additions.push({ credits: mission.rewardCredits, result });
+        }
+        await tx.organizationSetting.update({
+          where: { id: settings.id, organizationId },
+          data: {
+            ...(metered && missions.some((mission) => mission.rewardClaimed)
+              ? { hasEverHadCredits: true }
+              : {}),
+            onboardingJourneyMissions: toPrismaJson(missions),
+            onboardingJourneyCompletedAt: missions.every((m) => m.isCompleted)
+              ? (settings.onboardingJourneyCompletedAt ?? new Date())
+              : null,
+          },
+        });
+        return { missions, additions };
+      },
+    );
     if (
       metered &&
       outcome.additions.length === 0 &&
@@ -211,40 +215,45 @@ export class OnboardingCreditGrantsService {
     // answers stay saved, and the next answer after the payment pays every
     // answered field still unpaid (the ledger key makes the rest a no-op).
     if (await this.creditsUtilsService.isNeverPaid(organizationId)) return [];
-    const additions = await this.runSerializable(async (tx) => {
-      const paid: Array<{
-        fieldId: OnboardingAnswerFieldId;
-        result: Awaited<
-          ReturnType<CreditsUtilsService['addPromotionalCreditsInTransaction']>
-        >;
-      }> = [];
-      for (const fieldId of new Set(fieldIds)) {
-        const result =
-          await this.creditsUtilsService.addPromotionalCreditsInTransaction(
-            {
-              creditsToAdd: ONBOARDING_ANSWER_REWARD_CREDITS,
-              description: `Onboarding answer reward: ${fieldId}`,
-              expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
-              organizationId,
-              source: ANSWER_CAMPAIGN,
-              options: {
-                actorUserId,
-                idempotencyKey: `onboarding:answer:${brandId}:${fieldId}`,
-                referenceId: brandId,
-                referenceType: ANSWER_CAMPAIGN,
-                metadata: {
-                  kind: 'promotional',
-                  campaign: ANSWER_CAMPAIGN,
-                  fieldId,
+    const additions = await this.runSerializable(
+      'onboarding.answers',
+      async (tx) => {
+        const paid: Array<{
+          fieldId: OnboardingAnswerFieldId;
+          result: Awaited<
+            ReturnType<
+              CreditsUtilsService['addPromotionalCreditsInTransaction']
+            >
+          >;
+        }> = [];
+        for (const fieldId of new Set(fieldIds)) {
+          const result =
+            await this.creditsUtilsService.addPromotionalCreditsInTransaction(
+              {
+                creditsToAdd: ONBOARDING_ANSWER_REWARD_CREDITS,
+                description: `Onboarding answer reward: ${fieldId}`,
+                expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
+                organizationId,
+                source: ANSWER_CAMPAIGN,
+                options: {
+                  actorUserId,
+                  idempotencyKey: `onboarding:answer:${brandId}:${fieldId}`,
+                  referenceId: brandId,
+                  referenceType: ANSWER_CAMPAIGN,
+                  metadata: {
+                    kind: 'promotional',
+                    campaign: ANSWER_CAMPAIGN,
+                    fieldId,
+                  },
                 },
               },
-            },
-            tx,
-          );
-        if (result.wasApplied) paid.push({ fieldId, result });
-      }
-      return paid;
-    });
+              tx,
+            );
+          if (result.wasApplied) paid.push({ fieldId, result });
+        }
+        return paid;
+      },
+    );
     for (const addition of additions)
       await this.creditsUtilsService.publishCreditAddition(
         organizationId,
@@ -275,11 +284,13 @@ export class OnboardingCreditGrantsService {
   }
 
   private async runSerializable<T>(
-    operation: (tx: PrismaTransactionClient) => Promise<T>,
+    operation: TransactionOperation,
+    work: (tx: PrismaTransactionClient) => Promise<T>,
   ): Promise<T> {
     return retryOnCreditConflict(() =>
-      this.transactionUtil.runInTransaction(operation, {
+      this.transactionUtil.runInTransaction(work, {
         isolationLevel: 'Serializable',
+        operation,
       }),
     );
   }

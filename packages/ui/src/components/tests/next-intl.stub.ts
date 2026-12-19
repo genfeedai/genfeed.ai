@@ -374,6 +374,7 @@ const UI_TEST_MESSAGES = {
       retry: 'Retry',
       retryAriaLabel: 'Retry generation',
       moveToTrash: 'Move to Trash',
+      restore: 'Restore',
     },
     modelProviderContract: {
       discoveredAtLabel: 'Discovered:',
@@ -550,6 +551,7 @@ const UI_TEST_MESSAGES = {
     },
   },
   ui: {
+    assetLabel: { untitled: 'Untitled asset' },
     modelSelector: {
       clear: 'Clear',
       clearFilters: 'Clear filters',

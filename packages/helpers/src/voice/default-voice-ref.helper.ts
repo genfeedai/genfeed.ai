@@ -1,5 +1,6 @@
 import type { VoiceProvider } from '@genfeedai/contracts';
 import type { HeyGenConnectionRef } from '@genfeedai/contracts/interfaces';
+import { getVoiceName } from './voice-name.helper';
 
 export type DefaultVoiceRefSource = 'catalog' | 'cloned';
 
@@ -42,7 +43,7 @@ export function buildDefaultVoiceRefFromVoice(
   if (voice.externalVoiceCatalogId) {
     return {
       externalVoiceId: voice.externalVoiceId,
-      label: voice.metadataLabel ?? voice.externalVoiceId ?? voice.id,
+      label: getVoiceName(voice) || undefined,
       preview: voice.sampleAudioUrl ?? null,
       provider: voice.provider as VoiceProvider | undefined,
       source: 'catalog',
@@ -59,7 +60,7 @@ export function buildDefaultVoiceRefFromVoice(
   ) {
     return {
       internalVoiceId: voice.id,
-      label: voice.metadataLabel ?? voice.externalVoiceId ?? voice.id,
+      label: getVoiceName(voice) || undefined,
       provider: voice.provider as VoiceProvider | undefined,
       source: 'cloned',
     };

@@ -190,4 +190,39 @@ describe('QuickActionsConfig', () => {
 
     expect(actions.some(({ id }) => id === 'translate')).toBe(isOffered);
   });
+
+  it.each([
+    [true, ['restore']],
+    [false, ['delete']],
+  ])('offers restore instead of delete when trashed: %s', (isDeleted, ids) => {
+    const actions = QuickActionsConfig.buildGeneratedQuickActions({
+      copy: {
+        openInEditor: { label: 'Open Editor', tooltip: 'Open in the editor' },
+        rename: 'Rename',
+        repostVariant: { label: 'Repost variant', tooltip: 'New version' },
+        resize: {
+          [IngredientFormat.LANDSCAPE]: 'Resize to Landscape',
+          [IngredientFormat.PORTRAIT]: 'Resize to Portrait',
+          [IngredientFormat.SQUARE]: 'Resize to Square',
+        },
+        restore: { label: 'Restore', tooltip: 'Restore from Trash' },
+        translate: { label: 'Translate', tooltip: 'Dub the video' },
+      },
+      handlers: { onDelete: vi.fn(), onRestore: vi.fn() },
+      ingredient: {
+        category: IngredientCategory.IMAGE,
+        id: 'image-1',
+        isDeleted,
+        status: IngredientStatus.GENERATED,
+      } as IIngredient,
+      isVideo: false,
+      loadingStates: {},
+    });
+
+    expect(
+      actions
+        .map(({ id }) => id)
+        .filter((id) => id === 'restore' || id === 'delete'),
+    ).toEqual(ids);
+  });
 });

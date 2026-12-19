@@ -490,6 +490,8 @@
     "openInEditorTooltip": "Im Studio-Editor öffnen",
     "openFullSize": "Vorschau in voller Größe öffnen",
     "rename": "Umbenennen",
+    "restore": "Wiederherstellen",
+    "restoreTooltip": "Dieses Element aus dem Papierkorb holen",
     "repostVariant": "Variante erneut posten",
     "repostVariantTooltip": "Eine neue Version zum erneuten Posten erstellen",
     "translate": "Übersetzen",
@@ -514,6 +516,10 @@
     "error": "Download nicht möglich. Bitte versuchen Sie es erneut.",
     "watermarkError": "Der Download mit Wasserzeichen konnte nicht erstellt werden. Richten Sie in den Markeneinstellungen → Brand Kit einen Wasserzeichentext oder ein Logo ein und versuchen Sie es erneut.",
     "errorTitle": "Download fehlgeschlagen"
+  },
+  "assetLabel": {
+    "untitled": "Unbenanntes Asset",
+    "untitledVoice": "Unbenannte Stimme"
   },
   "generationStatus": {
     "asset": "Asset",

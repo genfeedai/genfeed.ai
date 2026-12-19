@@ -1,5 +1,6 @@
 'use client';
 
+import { hasPrivatePath } from '@genfeedai/helpers/security/private-path.helper';
 import { pushGoogleTagManagerEvent } from '@ui/shell/google-tag-manager';
 import type { BeforeSendFn, PostHog } from 'posthog-js';
 import { aiAssistant } from './ai-assistant';
@@ -15,7 +16,6 @@ import {
   isPublicFilmStart,
   safeFilmProperties,
 } from './film-funnel';
-import { hasPrivatePath } from './private-path';
 import { runWhenIdle } from './run-when-idle';
 
 const POSTHOG_PROJECT_KEY_PATTERN = /^phc_[A-Za-z0-9]+$/;

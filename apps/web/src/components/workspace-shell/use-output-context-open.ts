@@ -3,6 +3,7 @@
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import type { ContextSidebarContextValue } from '@props/ui/context-sidebar.props';
 import { useCallback, useState } from 'react';
+import { useIsSinglePaneViewport } from './use-compact-viewport';
 
 type AgentContextSidebar = Pick<
   ContextSidebarContextValue,
@@ -20,16 +21,22 @@ export function isThreadOutputsSelection(
 
 /**
  * The selection that brings the agent page's Context pane forward by itself: a
- * record the operator picked, or what the open thread made.
+ * record the operator picked, or what the open thread made. Where only one pane
+ * fits, the thread's outputs wait for a tap: opening them would hide the
+ * conversation they are part of.
  */
 function getAgentContextRequest(
   contextSidebar: AgentContextSidebar | null,
+  isSinglePane: boolean,
 ): string | null {
   const selection = contextSidebar?.selection;
   if (
     !selection ||
     !(contextSidebar.isOpen || contextSidebar.isMobileOpen) ||
-    !(selection.origin === 'user' || isThreadOutputsSelection(selection))
+    !(
+      selection.origin === 'user' ||
+      (!isSinglePane && isThreadOutputsSelection(selection))
+    )
   ) {
     return null;
   }
@@ -52,7 +59,11 @@ export function useOutputContextOpen(
   agentContextSidebar: AgentContextSidebar | null,
 ): readonly [boolean, (isOpen: boolean) => void] {
   const [openPath, setOpenPath] = useState<string | null>(null);
-  const agentRequest = getAgentContextRequest(agentContextSidebar);
+  const isSinglePane = useIsSinglePaneViewport();
+  const agentRequest = getAgentContextRequest(
+    agentContextSidebar,
+    isSinglePane,
+  );
 
   useResetOnChange([hasContextView, agentRequest, pathname], () => {
     if (agentRequest) {

@@ -47,6 +47,23 @@ describe('captureSignupFirstTouch', () => {
     ).toEqual({ landingPath: '/pricing' });
   });
 
+  it.each([
+    '/u/acme/invite/key',
+    '/creator-profile/acme/invite/key',
+    '/@acme/invite/key',
+    '/christmas/film/key',
+    '/de/christmas/photos/key',
+    '/fr/wedding/film/key',
+    '/wedding/thanks',
+  ])('records no landing path on the private page %s', (pathname) => {
+    expect(
+      captureSignupFirstTouch(
+        { hostname: 'genfeed.ai', pathname, search: '?utm_source=google' },
+        '',
+      ),
+    ).toEqual({ utmSource: 'google' });
+  });
+
   it('keeps a referral code off the attribution record', () => {
     expect(
       captureSignupFirstTouch(
@@ -177,7 +194,7 @@ describe('initSignupAttribution', () => {
       expect(url.searchParams.get('ref')).toBe('abcdef23jkmn');
       // The creator page stays the first touch.
       expect(url.searchParams.get('utm_source')).toBe('youtube');
-      expect(url.searchParams.get('signup_landing')).toBeNull();
+      expect(url.searchParams.get('signup_landing')).toBe('/@creator');
     });
 
     it('remembers the code after the visitor moves on to another page', () => {

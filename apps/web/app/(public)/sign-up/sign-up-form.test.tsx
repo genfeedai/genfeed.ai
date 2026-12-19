@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import {
+  getSignedOutMessageContinuation,
+  keepSignedOutMessage,
+  readSignedOutMessage,
+} from '@genfeedai/agent/stores/signed-out-message.store';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
@@ -339,6 +344,21 @@ describe('SignUpForm', () => {
         metadata: { intent: 'signup' },
       });
     });
+  });
+
+  it('keeps a signed-out message only for the visitor who typed it', () => {
+    const id = keepSignedOutMessage('Make a reel') ?? '';
+    const query = new URLSearchParams({
+      callbackUrl: getSignedOutMessageContinuation(id),
+    });
+    window.history.replaceState({}, '', `/sign-up?${query}`);
+    const view = render(<SignUpForm />);
+    expect(readSignedOutMessage()).toBe('Make a reel');
+    view.unmount();
+
+    window.history.replaceState({}, '', '/sign-up');
+    render(<SignUpForm />);
+    expect(readSignedOutMessage()).toBeNull();
   });
 
   it('persists cloud handoff query params into onboarding localStorage keys', async () => {

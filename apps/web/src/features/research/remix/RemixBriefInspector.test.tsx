@@ -586,6 +586,70 @@ describe('RemixBriefInspector', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('offers an unnamed avatar as untitled', () => {
+    mocks.avatarHook.mockReturnValue({
+      avatars: [
+        { brandId: 'brand-1', id: 'avatar-row-1', status: 'GENERATED' },
+      ],
+      isLoading: false,
+    });
+    mocks.run.value = {
+      ...run,
+      draft: {
+        ...run.draft,
+        identity: {},
+        output: {
+          aspectRatio: '9:16',
+          count: 2,
+          durationSeconds: 8,
+          kind: 'avatar',
+        },
+      },
+    };
+
+    render(<RemixBriefInspector />);
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Avatar identity' }));
+    expect(
+      screen.getByRole('option', { name: 'Untitled asset' }),
+    ).toBeVisible();
+  });
+
+  it('offers an unnamed voice as untitled', () => {
+    mocks.voiceHook.mockReturnValue({
+      isLoading: false,
+      voices: [
+        {
+          brandId: 'brand-1',
+          externalVoiceId: 'provider-voice-99',
+          id: 'voice-row-1',
+          provider: 'elevenlabs',
+          status: 'GENERATED',
+        },
+      ],
+    });
+    mocks.run.value = {
+      ...run,
+      draft: {
+        ...run.draft,
+        identity: {},
+        output: {
+          aspectRatio: '9:16',
+          count: 2,
+          durationSeconds: 8,
+          kind: 'avatar',
+        },
+      },
+    };
+
+    render(<RemixBriefInspector />);
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Voice identity' }));
+    expect(
+      screen.getByRole('option', { name: /Untitled voice/ }),
+    ).toBeVisible();
+  });
+
   it('emits durable ingredient row ids for a complete avatar identity', () => {
     expect(
       buildRemixDraftEdits(

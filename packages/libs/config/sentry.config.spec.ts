@@ -3,6 +3,7 @@ import {
   getSentryConfig,
   PRODUCTION_TRACES_SAMPLE_RATE,
   redactBreadcrumbUrls,
+  redactEventUrls,
   redactSpanUrls,
   UNAVAILABLE_SOURCE_VIDEO_PATTERN,
 } from './sentry.config';
@@ -47,6 +48,36 @@ describe('redactSpanUrls', () => {
       },
       description: 'POST https://discord.com/api/webhooks/123456789/[REDACTED]',
     });
+  });
+});
+
+describe('redactEventUrls', () => {
+  it('keeps the error and removes the key from its request address', () => {
+    const event = redactEventUrls({
+      message: 'Order failed',
+      request: {
+        method: 'GET',
+        url: 'https://api.test/v1/public/events/orders/abc-DEF_ghi',
+      },
+      tags: { area: 'orders', url: '/v1/public/events/orders/abc-DEF_ghi' },
+      transaction: 'GET /v1/public/events/orders/abc-DEF_ghi',
+    });
+
+    expect(event).toEqual({
+      message: 'Order failed',
+      request: {
+        method: 'GET',
+        url: 'https://api.test/v1/public/events/orders/[REDACTED]',
+      },
+      tags: { area: 'orders', url: '/v1/public/events/orders/[REDACTED]' },
+      transaction: 'GET /v1/public/events/orders/[REDACTED]',
+    });
+  });
+
+  it('leaves an error without a request unchanged', () => {
+    expect(
+      redactEventUrls({ message: 'Job failed', tags: { area: 'jobs' } }),
+    ).toEqual({ message: 'Job failed', tags: { area: 'jobs' } });
   });
 });
 
