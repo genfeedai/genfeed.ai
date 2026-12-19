@@ -30,6 +30,23 @@ export async function readWorkflowExecutionCharges(
   );
 }
 
+/** The runs, each with the net credits the ledger charged for it. */
+export async function withLedgerCredits<T extends { id: string }>(
+  prisma: PrismaService,
+  organizationId: string,
+  executions: T[],
+): Promise<(T & { creditsUsed: number })[]> {
+  const charged = await readWorkflowExecutionCharges(
+    prisma,
+    organizationId,
+    executions.map(({ id }) => id),
+  );
+  return executions.map((execution) => ({
+    ...execution,
+    creditsUsed: charged.get(execution.id) ?? 0,
+  }));
+}
+
 /**
  * Net credits charged across every run a predicate on `"workflow_executions"`
  * selects. Summed in SQL because a tenant's run history is unbounded.
