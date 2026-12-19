@@ -1091,7 +1091,14 @@ describe('AppProtectedLayout', () => {
     },
   );
 
-  it.each([
+  it.each<
+    [
+      pathname: string,
+      rootLabel: string,
+      leafLabel: string,
+      parent?: { parentHref: string; parentLabel: string },
+    ]
+  >([
     ['/org-123/brand-123/discovery/ads', 'Discovery', 'Ads'],
     ['/org-123/brand-123/library', 'Library', 'Overview'],
     ['/org-123/brand-123/library/assets?type=video', 'Library', 'Assets'],
@@ -1128,7 +1135,7 @@ describe('AppProtectedLayout', () => {
     ],
   ])(
     'feeds canonical root and leaf breadcrumb metadata on %s',
-    (pathname, rootLabel, leafLabel, parent = {}) => {
+    (pathname, rootLabel, leafLabel, parent) => {
       mockPathname.value = pathname;
 
       render(
