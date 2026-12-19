@@ -1,25 +1,21 @@
 # Chrome Web Store Submission
 
-Everything the Developer Dashboard asks for, ready to paste, plus the order to do it in. The extension has never been published. Items marked **Owner** need the Genfeed Google account, a payment card or a reviewer account, and cannot be done from CI.
+Everything the Developer Dashboard asks for, ready to paste, plus the order to do it in. Version 1.0.0 is public on the [Chrome Web Store](https://chromewebstore.google.com/detail/genfeedai/pelohjljpeloeegeldcdeejlkdogkpnd), last updated November 23, 2026. Version 1.1.0 is the next release and has not been submitted from this repository. Items marked **Owner** need the Genfeed Google account, a payment card or a reviewer account, and cannot be done from CI.
 
 ## Order of work
 
-**If a store item already exists** (a draft, a pending review or an earlier listing), skip steps 1, 3 and 4. Copy the existing Item ID and the public key from the item's **Package** tab, then continue at step 5. Check the item's status and any reviewer feedback in the dashboard first. As of 2026-10-25 the update service reports no public item for the ID in this repo's manifest, so an existing item would have a different ID.
-
-1. **Owner**: register the developer account and pay the one-time fee at <https://chrome.google.com/webstore/devconsole>. Two-step verification must be on. The developer email cannot be changed afterwards.
-2. Package a build without submitting. Run the `Browser Extension - Package and Submit` workflow from `master` with `submit` off, and download the `browser-extension-build` artifact (`chrome-mv3-prod.zip`).
-3. **Owner**: in the dashboard choose **Add new item** and upload that ZIP. Do not submit yet. The upload creates the item and its permanent ID.
-4. **Owner**: open the item's **Package** tab and copy the **Item ID** and the **public key**. Send both to the release thread.
-5. Release thread: put the public key in `package.json` under `manifest.key`, set `CHROME_EXTENSION_ID` on the API (CORS rejects the extension without it), so local builds get the store's ID (the submitted package never carries the key). See [Extension ID](#extension-id-and-api-access).
-6. **Owner**: fill the Store listing, Privacy, Distribution and Test instructions tabs from this page.
-7. **Owner**: create the OAuth credentials and the `EXTENSION_SUBMIT_KEYS` secret (see [Publishing keys](#publishing-keys)).
-8. Tag `extension-browser-v<package version>` from `master`. The workflow tests, builds, validates the secret and submits.
+1. Try 1.1.0 in normal browsing before anything is uploaded. The performance fix in #13649 passed automated tests and a benchmark, but has not been checked in a live browser.
+2. **Owner**: open the item in the [developer dashboard](https://chrome.google.com/webstore/devconsole) and check for a draft, a pending review or reviewer feedback. If 1.1.0 was already uploaded there, bump `package.json` to the next patch version first: the store needs a higher version for each upload.
+3. Package a build without submitting. Run the `Browser Extension - Package and Submit` workflow from `master` with `submit` off, and download the `browser-extension-build` artifact (`chrome-mv3-prod.zip`).
+4. **Owner**: update the Store listing, Privacy and Test instructions tabs from this page. The outlier score answers must match <https://genfeed.ai/privacy>, which is published from another repository.
+5. **Owner**: if the `EXTENSION_SUBMIT_KEYS` secret is not set, create it (see [Publishing keys](#publishing-keys)).
+6. Tag `extension-browser-v<package version>` from `master`. The workflow tests, builds, validates the secret and submits.
 
 ## Extension ID and API access
 
-The Chrome Web Store assigns the ID when the item is first uploaded, and the public key the dashboard shows is what keeps a local build on that same ID. The `manifest.key` currently in `package.json` was generated locally and gives the ID `djbmffnmdeekbejpfhammiijhdpjegcp`. That is **not** the store's ID unless the store happens to use the same key, so do not put it in `CHROME_EXTENSION_ID` or in the secret until step 4 confirms it.
+The store item's ID is `pelohjljpeloeegeldcdeejlkdogkpnd`. Use it for `CHROME_EXTENSION_ID` and for `extId` in the secret. The `manifest.key` in `package.json` was generated locally and gives local builds a different ID, `djbmffnmdeekbejpfhammiijhdpjegcp`. Do not use that one for either. To put a local build on the store's ID, use the public key from the item's **Package** tab.
 
-The API only allows `chrome-extension://<CHROME_EXTENSION_ID>` as a CORS origin in production (`packages/libs/config/cors.config.ts`); with the variable unset the extension gets no access. The `extId` in `EXTENSION_SUBMIT_KEYS` must be the same 32-letter ID.
+The API only allows `chrome-extension://<CHROME_EXTENSION_ID>` as a CORS origin in production (`packages/libs/config/cors.config.ts`); with the variable unset the extension gets no access.
 
 The dashboard rejects an uploaded package whose manifest has a `key` field ("key field is not allowed in manifest"). The key is for development builds only, so the packaging workflow removes it, along with the `*.genfeed.localhost` development hosts, from `chrome-mv3-prod.zip` and fails if either is still there. Keep it in `package.json` for local builds, and never add it to a package you upload by hand.
 
@@ -45,6 +41,7 @@ Genfeed helps you write social content that sounds like your brand and reads wel
 Next to the reply box on the social sites you use, Genfeed adds one small logo button. Open it to:
 
 • Draft a reply from the post you are reading
+• Remix the post into new content for your brand
 • Proofread what you have typed
 • Rewrite it in your brand voice
 • Reply with an image, a video or a GIF
@@ -54,6 +51,8 @@ Next to the reply box on the social sites you use, Genfeed adds one small logo b
 Genfeed only fills the reply box. You read it, edit it and post it yourself. Nothing is published for you.
 
 Right-click anywhere on the web to remix a page, add it to your Genfeed Knowledge or save it as a source. The side panel keeps your saved sources, your library and analytics for the posts you publish.
+
+On creator profiles, optional outlier scores show which posts beat that creator's typical post. Open a score to save the post or remix it. You can turn scores off in the Genfeed popup.
 
 You need a Genfeed account. The extension signs in with your existing Genfeed session and uses your brand voice and workspace.
 
@@ -66,7 +65,7 @@ Genfeed is an independent product and is not affiliated with or endorsed by any 
 
 **Single purpose**
 
-> Draft, rewrite and reply to social media posts with Genfeed AI, and save web pages as sources in the user's Genfeed workspace.
+> Draft, rewrite and reply to social media posts with Genfeed AI, and find and save web pages and posts as sources in the user's Genfeed workspace.
 
 **Permission justifications** (paste one per field; the reviewer-facing detail is in [`../PERMISSIONS.md`](../PERMISSIONS.md))
 
@@ -80,7 +79,7 @@ Genfeed is an independent product and is not affiliated with or endorsed by any 
 | `tabs` | Reads the active tab's URL and title to save the right source, and watches tab navigation on X and LinkedIn to confirm a post the user published. Also opens Genfeed links. |
 | `downloads` | Saves a generated image or video from the user's library to disk, after the user clicks Download. |
 | `nativeMessaging` | Optional. Talks to the Genfeed local bridge the user installed themselves. Off by default. |
-| Host access: supported social sites | Adds the Genfeed button beside the reply box on the social sites listed in the manifest and reads the post the user is replying to. |
+| Host access: supported social sites | Adds the Genfeed button beside the reply box on the social sites listed in the manifest and reads the post the user is replying to, remixing or saving. With outlier scores on (the default), also reads the view counts, or like counts when X hides views, shown on X profiles, YouTube Videos tabs, Instagram Reels tabs and TikTok profiles to badge each post. |
 | Host access: `genfeed.ai`, `app.genfeed.ai`, `api.genfeed.ai` | Signs the user in and sends requests to the Genfeed API. |
 
 **Remote code**: No. All code ships in the package.
@@ -89,7 +88,7 @@ Genfeed is an independent product and is not affiliated with or endorsed by any 
 
 - Personally identifiable information: yes. Name and email from the user's Genfeed account.
 - Authentication information: yes. The Genfeed session token.
-- Website content: yes. The text of the post the user replies to, the draft they ask Genfeed to rewrite, and pages or selections they choose to save.
+- Website content: yes. The text of the post the user replies to or remixes, the draft they ask Genfeed to rewrite, and posts, pages or selections they choose to save. With outlier scores on, opening an Instagram Reels tab or a TikTok profile also sends the creator's handle and the platform to look up their typical views. X and YouTube scores are worked out in the browser and send nothing.
 - User activity: yes. On X and LinkedIn, a post or reply the user publishes (its text, link, author handle and date) is recorded in their Genfeed workspace so publication analytics can find it.
 - Not collected: health, financial, location, personal communications, web history.
 
@@ -103,8 +102,9 @@ Reviewers need a working account. **Owner**: create a dedicated reviewer account
 1. Open https://app.genfeed.ai and sign in with the reviewer account below. Keep the tab open.
 2. Click the Genfeed toolbar icon. The popup should show the signed-in workspace.
 3. Open https://x.com, open any post and click Reply. A small outline Genfeed logo button appears beside the Reply button. Click it for the menu.
-4. Choose "Generate reply". The reply box is filled. Nothing is posted.
+4. Choose "Generate reply". The side panel opens with the post. Click "Generate replies", then "Insert in reply box" on one of the options. The reply box is filled. Nothing is posted.
 5. Right-click any page and choose "Save source to Genfeed". The side panel opens with the saved source.
+6. Open the profile of an X account that posts often and scroll. Posts more than 48 hours old get a score badge once at least 5 have loaded. Click a badge to see how it was worked out. The switch is in the toolbar popup under "Outlier scores".
 
 Reviewer account: <email> / <password>
 ```
@@ -123,10 +123,11 @@ Reviewer account: <email> / <password>
 Capture real states from a signed-in browser. Do not submit mock-ups of X or LinkedIn. Suggested set:
 
 1. The Genfeed button beside Reply on X, menu open.
-2. The reply box filled with a generated reply.
+2. The side panel with reply options and the reply box filled.
 3. Proofread preview card in the composer.
 4. The right-click menu on a web page.
 5. The side panel with saved sources.
+6. Outlier scores on an X profile, with one score open.
 
 ## Publishing keys
 
@@ -138,7 +139,7 @@ Capture real states from a signed-in browser. Do not submit mock-ups of X or Lin
     "clientId": "...",
     "clientSecret": "...",
     "refreshToken": "...",
-    "extId": "<32-letter item ID from the Package tab>"
+    "extId": "pelohjljpeloeegeldcdeejlkdogkpnd"
   }
 }
 ```
@@ -153,6 +154,7 @@ Source: the [Plasmo token guide](https://github.com/PlasmoHQ/chrome-webstore-api
 
 ## Known risks for review
 
-- **Broad host access.** Eight social platforms plus the Genfeed hosts. Each is justified above, and the extension only reads a post when the user opens the menu.
+- **Broad host access.** Eight social platforms plus the Genfeed hosts. Each is justified above. Outlier scores are on by default and read counts on creator profiles without a click, so the listing, the privacy answers and the published privacy policy must all say so.
 - **Selectors on live pages.** Threads, Instagram, TikTok, YouTube and Facebook have not been checked on live pages. Run the platform checks in [`TESTING-GUIDE.md`](./TESTING-GUIDE.md) before submitting.
-- **Version.** The package version is `1.0.0`, so the first tag is `extension-browser-v1.0.0`. It is independent of the product release tags.
+- **Performance.** An earlier 1.1.0 build slowed the browser. #13649 fixed the cause found, and the live check in step 1 is still owed.
+- **Version.** The package version is `1.1.0`, so the next tag is `extension-browser-v1.1.0`. It is independent of the product release tags.

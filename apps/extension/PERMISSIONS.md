@@ -1,10 +1,10 @@
 # Genfeed Chrome Extension - Permissions Justification
 
-**Last updated:** December 1, 2026
+**Last updated:** December 19, 2026
 
 Why the extension asks for each permission and what it does with it. The Chrome Web Store listing pastes the short form from [`docs/CHROME-WEB-STORE-SUBMISSION.md`](./docs/CHROME-WEB-STORE-SUBMISSION.md).
 
-The extension reads a page when you ask it to: by opening the Genfeed menu next to a reply box, or by choosing a Genfeed item in the right-click menu. The one exception is the optional outlier score, on by default and switchable in Settings: on a YouTube channel's Videos tab, an Instagram profile's Reels tab and a TikTok profile it reads the view counts shown on that page to badge each video. It does not record the pages you browse. Nothing is posted for you; Genfeed fills the reply box and you post it yourself.
+The extension reads a page when you ask it to: by opening the Genfeed menu next to a reply box, or by choosing a Genfeed item in the right-click menu. The one exception is the optional outlier score, on by default and switchable in Settings and the toolbar popup: on an X profile, a YouTube channel's Videos tab, an Instagram profile's Reels tab and a TikTok profile it reads the view counts shown on that page to badge each post. When X hides views, it reads the like counts. It does not record the pages you browse. Nothing is posted for you; Genfeed fills the reply box and you post it yourself.
 
 ## Permissions
 
@@ -23,7 +23,7 @@ The extension reads a page when you ask it to: by opening the Genfeed menu next 
 
 | Hosts | Used for |
 | --- | --- |
-| `x.com`, `twitter.com`, `linkedin.com`, `reddit.com`, `threads.com`, `threads.net`, `facebook.com`, `instagram.com`, `tiktok.com`, `youtube.com` | Adds the Genfeed button beside the reply box and reads the post you are replying to when you use it. |
+| `x.com`, `twitter.com`, `linkedin.com`, `reddit.com`, `threads.com`, `threads.net`, `facebook.com`, `instagram.com`, `tiktok.com`, `youtube.com` | Adds the Genfeed button beside the reply box and reads the post you are replying to, remixing or saving when you use it. Also reads the counts for the outlier score described above. |
 | `genfeed.ai`, `app.genfeed.ai`, `api.genfeed.ai` | Signs you in with your Genfeed session and sends requests to the Genfeed API. |
 
 The extension no longer requests the `cookies` permission. It signs in by sending your Genfeed session with its requests to the Genfeed API, which the host permissions above already allow. Development builds also list `genfeed.localhost`; the store package does not.
@@ -34,9 +34,9 @@ Only when you use a feature, and only to the Genfeed API (or, for the optional l
 
 - **Generate reply, reply with media, generate image:** the text and author of the post you are on, the platform, the post URL, and your brand voice.
 - **Proofread, rewrite:** the text in the reply box.
-- **Save source, remix, add to Knowledge:** the page URL and title, plus the selection, link or media URL you chose.
+- **Save source, remix, add to Knowledge:** the page or post URL and title, plus the selection, link or media URL you chose. For a social post, also its text, author and media links.
 - **Publication analytics (X and LinkedIn):** when you publish a post or reply, its text, link, author handle and date.
-- **Outlier score (Instagram Reels tab, TikTok profile):** the creator's handle and the platform, to look up their typical views. Nothing is sent for YouTube; its badges are worked out in the browser from the page.
+- **Outlier score (Instagram Reels tab, TikTok profile):** the creator's handle and the platform, to look up their typical views. Nothing is sent for X or YouTube; those badges are worked out in the browser from the page.
 - **Sign-in:** your session token.
 
 Error reports go to Sentry in production builds with request bodies, cookies, user info and AI inputs and outputs switched off.
