@@ -14,6 +14,7 @@ import {
   DESKTOP_OPENCODE_CLI_RUNTIME_OPTION,
 } from '@genfeedai/agent/utils/agent-runtime-options.util';
 import { AgentThreadStatus } from '@genfeedai/contracts';
+import type { AgentExternalRuntimeKey } from '@genfeedai/contracts/constants';
 import type { IDesktopCliAgentTurnRequest } from '@genfeedai/contracts/desktop';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -136,6 +137,7 @@ describe('AgentDesktopRuntimeBar', () => {
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
     const buildRuntimeSelection = (
       runtime: AgentRuntimeOption,
+      runtimeKey: AgentExternalRuntimeKey,
       currentValue: string,
       choices: { label: string; value: string }[],
     ): AgentRuntimeSelection => ({
@@ -150,13 +152,14 @@ describe('AgentDesktopRuntimeBar', () => {
           },
         ],
         models: [],
-        runtimeKey: runtime.key,
+        runtimeKey,
         transport: 'acp',
       },
       selectedRuntime: runtime,
     });
     const antigravity = buildRuntimeSelection(
       DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
+      'local/antigravity-cli',
       'medium',
       [
         { label: 'Medium', value: 'medium' },
@@ -165,6 +168,7 @@ describe('AgentDesktopRuntimeBar', () => {
     );
     const openCode = buildRuntimeSelection(
       DESKTOP_OPENCODE_CLI_RUNTIME_OPTION,
+      'local/opencode-cli',
       'brief',
       [
         { label: 'Brief', value: 'brief' },
