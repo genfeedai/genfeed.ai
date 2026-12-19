@@ -144,7 +144,7 @@ describe('useCharactersPage', () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(mocks.listCharactersPage).toHaveBeenCalledWith(
-      { limit: ITEMS_PER_PAGE, page: 2 },
+      { limit: ITEMS_PER_PAGE, page: 2, search: '' },
       expect.any(AbortSignal),
     );
   });
@@ -322,7 +322,7 @@ describe('useCharactersPage', () => {
 
     await waitFor(() =>
       expect(mocks.listCharactersPage).toHaveBeenLastCalledWith(
-        { limit: ITEMS_PER_PAGE, page: 2 },
+        { limit: ITEMS_PER_PAGE, page: 2, search: '' },
         expect.any(AbortSignal),
       ),
     );
