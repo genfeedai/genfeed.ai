@@ -31,7 +31,7 @@ describe('WorkflowExecutionsController tenant reads (#6176)', () => {
               organizationId: string,
               query: WorkflowExecutionQueryDto,
             ) => buildCustomerExecutionWhere(organizationId, query),
-            findAll: mock,
+            findCustomerPage: mock,
           },
         },
         { provide: WorkflowExecutionAuthorizationService, useValue: {} },
@@ -54,7 +54,8 @@ describe('WorkflowExecutionsController tenant reads (#6176)', () => {
     });
     const request = tenantReadRequest(user, query);
     await controller.findAll(request, user, query);
-    const read = mock.mock.calls[0]?.[0];
+    const [scope, read] = mock.mock.calls[0] ?? [];
+    expect(scope).toBe(targetOrganizationId);
     expect(fieldValues(read, 'organizationId')).toContain(targetOrganizationId);
     expect(fieldValues(read, 'organizationId')).not.toContain(
       sessionOrganizationId,
@@ -82,15 +83,15 @@ describe('WorkflowExecutionsController tenant reads (#6176)', () => {
     const query = tenantReadQuery(WorkflowExecutionQueryDto, {});
     const request = tenantReadRequest(user);
     await controller.findAll(request, user, query);
-    expect(fieldValues(mock.mock.calls[0]?.[0], 'organizationId')).toContain(
+    const [scope, read] = mock.mock.calls[0] ?? [];
+    expect(scope).toBe(sessionOrganizationId);
+    expect(fieldValues(read, 'organizationId')).toContain(
       sessionOrganizationId,
     );
-    expect(
-      fieldValues(mock.mock.calls[0]?.[0], 'organizationId'),
-    ).not.toContain(targetOrganizationId);
-    expect(fieldValues(mock.mock.calls[0]?.[0], 'isDeleted')).not.toContain(
-      true,
+    expect(fieldValues(read, 'organizationId')).not.toContain(
+      targetOrganizationId,
     );
+    expect(fieldValues(read, 'isDeleted')).not.toContain(true);
   });
 });
 

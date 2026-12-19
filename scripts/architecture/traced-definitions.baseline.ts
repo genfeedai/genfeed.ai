@@ -162,7 +162,6 @@ export const TRACED_DEFINITIONS_BASELINE: Readonly<Record<string, number>> = {
   'apps/server/api/src/collections/workflow-executions/services/workflow-accounting.ts': 2,
   'apps/server/api/src/collections/workflow-executions/services/workflow-cost-estimate.ts': 2,
   'apps/server/api/src/collections/workflow-executions/services/workflow-execution-completion-row.util.ts': 1,
-  'apps/server/api/src/collections/workflow-executions/services/workflow-execution-query.util.ts': 1,
   'apps/server/api/src/collections/workflow-executions/services/workflow-execution-summary.util.ts': 2,
   'apps/server/api/src/collections/workflow-executions/services/workflow-media-accounting-reconciliation.ts': 1,
   'apps/server/api/src/collections/workflow-executions/services/workflow-node-credits.ts': 1,

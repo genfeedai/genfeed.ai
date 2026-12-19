@@ -14,6 +14,7 @@ import { persistCreatedWorkflowExecutionWithAdmission } from '@api/collections/w
 import { recordProactiveRunCompletion } from '@api/collections/workflow-executions/services/proactive-run-accounting';
 import { readWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting';
 import { captureMissingWorkflowCostEstimate } from '@api/collections/workflow-executions/services/workflow-cost-estimate';
+import { withLedgerCredits } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
 import { findWorkflowExecutionCompletionRow } from '@api/collections/workflow-executions/services/workflow-execution-completion-row.util';
 import { logWorkflowExecutionEtaComparison } from '@api/collections/workflow-executions/services/workflow-execution-eta-log.util';
 import {
@@ -26,10 +27,7 @@ import {
   buildWorkflowOutcomeInput,
   suppressWorkflowOutcomeNotification,
 } from '@api/collections/workflow-executions/services/workflow-execution-outcome.util';
-import {
-  buildCustomerExecutionWhere,
-  resolveCustomerExecutionWorkflowIds,
-} from '@api/collections/workflow-executions/services/workflow-execution-query.util';
+import { resolveCustomerExecutionScope } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
 import {
   composeEtaMetadata,
   readOptionalNumber,
@@ -43,6 +41,7 @@ import {
   readWorkflowExecutionSummary,
 } from '@api/collections/workflow-executions/services/workflow-execution-summary.util';
 import { emitWorkflowExecutionTerminal } from '@api/collections/workflow-executions/services/workflow-execution-terminal-event.util';
+import { isWorkflowExecutionResumable } from '@api/collections/workflows/services/workflow-claim-reconciliation.util';
 import { retryTransactionStart } from '@api/collections/workflows/utils/serializable-retry.util';
 import type { WorkflowGenerationAdmissionCaptureInput } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import {
@@ -127,9 +126,11 @@ type WorkflowExecutionProgressUpdate = {
 
 const REVIEW_GATE_RESOLUTION_LEASE_MS = 5 * 60 * 1000;
 
+// Without the workflow's `id` the JSON:API serializer drops the relationship,
+// and the run loses its name.
 const DEFAULT_EXECUTION_POPULATE: PopulateOption[] = [
   { path: 'nodeResults' },
-  { path: 'workflow', select: ['description', 'label'] },
+  { path: 'workflow', select: ['id', 'description', 'label'] },
 ];
 
 export interface WorkflowExecutionRuntimeState {
@@ -210,6 +211,7 @@ export class WorkflowExecutionsService extends BaseService<
       return execution;
     return {
       ...execution,
+      isResumable: isWorkflowExecutionResumable(execution),
       accounting: await readWorkflowAccounting(
         this.prisma,
         params.organizationId,
@@ -495,6 +497,12 @@ export class WorkflowExecutionsService extends BaseService<
     executionId: string,
     organizationId: string,
   ): Promise<WorkflowExecutionDocument | null> {
+    // A provider callback and a resume both re-enter here. The run began at its
+    // first start, so its duration covers the wait and any earlier attempt.
+    const existing = await this.prisma.workflowExecution.findFirst({
+      select: { startedAt: true },
+      where: scopedWhere(organizationId, { id: executionId }),
+    });
     // Compare-and-set: a fresh, resumed or retried run starts; an execution
     // that completed or was cancelled meanwhile stays settled.
     const transition = await this.prisma.workflowExecution.updateMany({
@@ -505,7 +513,7 @@ export class WorkflowExecutionsService extends BaseService<
         failure: Prisma.DbNull,
         failureReason: null,
         failedNodeId: null,
-        startedAt: new Date(),
+        startedAt: existing?.startedAt ?? new Date(),
         status: PrismaWorkflowExecutionStatus.RUNNING,
       },
       where: scopedWhere(organizationId, {
@@ -942,15 +950,12 @@ export class WorkflowExecutionsService extends BaseService<
     organizationId: string,
     query: WorkflowExecutionQueryDto,
   ) {
-    return buildCustomerExecutionWhere(
+    const scope = await resolveCustomerExecutionScope(
+      this.prisma,
       organizationId,
       query,
-      await resolveCustomerExecutionWorkflowIds(
-        this.prisma,
-        organizationId,
-        query,
-      ),
     );
+    return scope.where;
   }
 
   async getCustomerSummary(
@@ -962,10 +967,26 @@ export class WorkflowExecutionsService extends BaseService<
     return readWorkflowExecutionSummary(
       this.prisma,
       organizationId,
-      await this.buildCustomerListWhere(organizationId, query),
+      await resolveCustomerExecutionScope(this.prisma, organizationId, query),
       dayStart,
       dayEnd,
     );
+  }
+
+  /**
+   * A page of customer activity. Each run reports what the ledger charged for
+   * it: the stored `creditsUsed` misses charges settled by a provider callback.
+   */
+  async findCustomerPage(
+    organizationId: string,
+    input: unknown,
+    options: AggregationOptions,
+  ): Promise<AggregatePaginateResult<WorkflowExecutionDocument>> {
+    const page = await this.findAll(input, options);
+    return {
+      ...page,
+      docs: await withLedgerCredits(this.prisma, organizationId, page.docs),
+    };
   }
 
   @HandleErrors('get execution stats', 'workflow-executions')

@@ -48,6 +48,7 @@ describe('WorkflowExecutionsController', () => {
     cancelExecution: vi.fn(),
     createExecution: vi.fn(),
     findAll: vi.fn(),
+    findCustomerPage: vi.fn(),
     findOneWithAccounting: vi.fn(),
     findOne: vi.fn(),
     findOneSelect: delegateFindOneSelect(),
@@ -110,7 +111,7 @@ describe('WorkflowExecutionsController', () => {
   describe('findAll', () => {
     it('should return paginated executions with an aggregation pipeline', async () => {
       const mockResult = { docs: [{ id: 'exec-1' }], total: 1 };
-      mockService.findAll.mockResolvedValue(mockResult);
+      mockService.findCustomerPage.mockResolvedValue(mockResult);
 
       const query = { status: 'completed' } as never;
       const result = await controller.findAll(
@@ -121,12 +122,11 @@ describe('WorkflowExecutionsController', () => {
         0,
       );
 
-      expect(mockService.findAll).toHaveBeenCalledTimes(1);
-      const [findAllQuery, options] = mockService.findAll.mock.calls[0] as [
-        Record<string, unknown>,
-        Record<string, unknown>,
-      ];
+      expect(mockService.findCustomerPage).toHaveBeenCalledTimes(1);
+      const [scope, findAllQuery, options] = mockService.findCustomerPage.mock
+        .calls[0] as [string, Record<string, unknown>, Record<string, unknown>];
 
+      expect(scope).toBe(organizationId);
       expect(findAllQuery).toEqual({
         include: {
           workflow: { select: { description: true, id: true, label: true } },
@@ -146,22 +146,24 @@ describe('WorkflowExecutionsController', () => {
       ['createdAt: 1', { createdAt: 1, id: -1 }],
       ['label: 1', { createdAt: -1 }],
     ])('orders the run history by %j', async (sort, orderBy) => {
-      mockService.findAll.mockResolvedValue({ docs: [], total: 0 });
+      mockService.findCustomerPage.mockResolvedValue({ docs: [], total: 0 });
 
       await controller.findAll(mockRequest, mockUser, { sort } as never);
 
-      expect(mockService.findAll).toHaveBeenCalledWith(
+      expect(mockService.findCustomerPage).toHaveBeenCalledWith(
+        organizationId,
         expect.objectContaining({ orderBy }),
         expect.anything(),
       );
     });
 
     it('should use default limit and offset when not provided', async () => {
-      mockService.findAll.mockResolvedValue({ docs: [], total: 0 });
+      mockService.findCustomerPage.mockResolvedValue({ docs: [], total: 0 });
 
       await controller.findAll(mockRequest, mockUser, {} as never);
 
-      expect(mockService.findAll).toHaveBeenCalledWith(
+      expect(mockService.findCustomerPage).toHaveBeenCalledWith(
+        organizationId,
         expect.objectContaining({
           orderBy: { createdAt: -1, id: -1 },
           where: expect.objectContaining({
@@ -174,13 +176,14 @@ describe('WorkflowExecutionsController', () => {
     });
 
     it('scopes nested workflow brand filters to the current organization', async () => {
-      mockService.findAll.mockResolvedValue({ docs: [], total: 0 });
+      mockService.findCustomerPage.mockResolvedValue({ docs: [], total: 0 });
 
       await controller.findAll(mockRequest, mockUser, {
         brandId: 'brand-from-another-org',
       } as never);
 
-      expect(mockService.findAll).toHaveBeenCalledWith(
+      expect(mockService.findCustomerPage).toHaveBeenCalledWith(
+        organizationId,
         expect.objectContaining({
           where: buildCustomerExecutionWhere(organizationId, {
             brandId: 'brand-from-another-org',
@@ -191,14 +194,15 @@ describe('WorkflowExecutionsController', () => {
     });
 
     it('filters executions by strategy id in result metadata', async () => {
-      mockService.findAll.mockResolvedValue({ docs: [], total: 0 });
+      mockService.findCustomerPage.mockResolvedValue({ docs: [], total: 0 });
       const strategyId = testId('strategy');
 
       await controller.findAll(mockRequest, mockUser, {
         strategyId,
       } as never);
 
-      expect(mockService.findAll).toHaveBeenCalledWith(
+      expect(mockService.findCustomerPage).toHaveBeenCalledWith(
+        organizationId,
         expect.objectContaining({
           where: buildCustomerExecutionWhere(organizationId, { strategyId }),
         }),
@@ -226,7 +230,7 @@ describe('WorkflowExecutionsController', () => {
       new Date(query.dayStart),
       new Date(query.dayEnd),
     );
-    expect(mockService.findAll).not.toHaveBeenCalled();
+    expect(mockService.findCustomerPage).not.toHaveBeenCalled();
   });
 
   it.each([
