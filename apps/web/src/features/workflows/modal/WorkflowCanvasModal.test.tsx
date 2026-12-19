@@ -49,7 +49,7 @@ vi.mock('next/dynamic', () => ({
             onClose={vi.fn()}
             selection={{
               id: 'node-1',
-              kind: 'workflow-node',
+              kind: 'record',
               origin: 'user',
               title: 'Generate image',
             }}
