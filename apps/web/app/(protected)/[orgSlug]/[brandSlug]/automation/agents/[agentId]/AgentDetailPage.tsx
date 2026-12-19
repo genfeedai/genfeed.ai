@@ -33,17 +33,14 @@ import {
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQuery } from '@tanstack/react-query';
-import CardIcon from '@ui/card/icon/CardIcon';
-import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
-import { Badge } from '@ui/primitives/badge';
+import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
-import { MetaLine } from '@ui/typography/meta-line';
 import { CirclePlay, Cpu, Pencil, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -55,7 +52,7 @@ import { useOpenAgentConversation } from '@/hooks/agent/use-open-agent-conversat
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
 import AgentWorkflowRunDialog from '../AgentWorkflowRunDialog';
 import { isPausedForLowCredits } from '../agent-credit-pause';
-import { getAgentTypeIcon, getAgentTypeLabel } from '../agent-type-display';
+import { getAgentTypeLabel } from '../agent-type-display';
 import { buildContentAgentUpdatePrompt } from '../content-agent-prompts';
 import AgentActivitySection from './AgentActivitySection';
 import AgentDailyVideoBudgetCard from './AgentDailyVideoBudgetCard';
@@ -290,7 +287,6 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
     [opportunities, requestedOpportunityId],
   );
 
-  const Icon = getAgentTypeIcon(strategy?.agentType);
   const typeLabel = getAgentTypeLabel(strategy?.agentType);
   const autonomyLabel =
     strategy?.autonomyMode === AgentAutonomyMode.AUTO_PUBLISH
@@ -368,72 +364,48 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
   }
 
   const isLowCreditPause = isPausedForLowCredits(strategy);
+  const activeLabel = strategy.isActive
+    ? detail('statusActive')
+    : detail('statusInactive');
+  const statusLabel = isLowCreditPause
+    ? detail('pausedLowCredits')
+    : activeLabel;
 
   return (
     <Container
       label={strategy.label}
       icon={Cpu}
+      overflow={<SubbarOverflowMenu actions={overflow} />}
       right={
         <SubbarControls
           primaryAction={
-            <div className="flex items-center gap-2">
-              <Badge
-                variant={
-                  strategy.isActive && !isLowCreditPause
-                    ? 'success'
-                    : 'secondary'
-                }
-              >
-                {isLowCreditPause
-                  ? detail('pausedLowCredits')
-                  : strategy.isActive
-                    ? 'Active'
-                    : 'Inactive'}
-              </Badge>
-              <CollectionItemActions
-                overflow={overflow}
-                primary={
-                  <Button
-                    icon={<CirclePlay />}
-                    label={translate('runNow')}
-                    onClick={handleRunNow}
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.DEFAULT}
-                  />
-                }
-              />
-            </div>
+            <Button
+              icon={<CirclePlay />}
+              label={translate('runNow')}
+              onClick={handleRunNow}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.DEFAULT}
+            />
           }
         />
       }
     >
       <div className="space-y-6">
-        {/* Agent info header */}
-        <div className="flex items-center gap-3">
-          <CardIcon as="span" tone="subtle" size="lg" icon={Icon} />
-          <div>
-            <p className="font-semibold">{strategy.label}</p>
-            <MetaLine
-              as="p"
-              size="sm"
-              items={[
-                typeLabel,
-                strategy.brand ? strategy.brand.label : null,
-                autonomyLabel,
-              ]}
-            />
-          </div>
-        </div>
-
         <RecordFactLine
-          facts={buildAgentDetailFacts(strategy, typeLabel, autonomyLabel, {
-            autonomy: detail('factAutonomy'),
-            brand: detail('factBrand'),
-            creditsToday: detail('factCreditsToday'),
-            lastRun: detail('factLastRun'),
-            nextRun: detail('factNextRun'),
-            type: detail('factType'),
-          })}
+          facts={buildAgentDetailFacts(
+            strategy,
+            { autonomy: autonomyLabel, status: statusLabel, type: typeLabel },
+            {
+              autonomy: detail('factAutonomy'),
+              brand: detail('factBrand'),
+              creditsToday: detail('factCreditsToday'),
+              lastRun: detail('factLastRun'),
+              nextRun: detail('factNextRun'),
+              status: detail('factStatus'),
+              type: detail('factType'),
+            },
+          )}
+          maxVisible={7}
         />
 
         <AgentDetailNeedsYou
