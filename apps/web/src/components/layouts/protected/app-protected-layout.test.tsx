@@ -934,7 +934,7 @@ describe('AppProtectedLayout', () => {
 
   it.each([
     ['/org-123/~/agent/thread-123', true],
-    ['/org-123/brand-123/studio/playground', true],
+    ['/org-123/brand-123/playground', true],
     ['/org-123/brand-123/publishing/posts', false],
   ])('locks %s to the screen height: %s', (pathname, isLocked) => {
     mockPathname.value = pathname;
