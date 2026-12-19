@@ -1726,9 +1726,9 @@
       "modeQuickCreate": "Quick create",
       "runTechnique": "Run the \"{name}\" technique for my brand.",
       "startHere": "Start here",
-      "techniqueKind": "Technique",
       "techniques": "Techniques",
-      "title": "What do you want to make?"
+      "title": "What do you want to make?",
+      "trendPrompt": "Make a post about the trend \"{topic}\"."
     },
     "hideOutputs": "Hide outputs",
     "showOutputs": "Show outputs"
@@ -2229,6 +2229,7 @@
       "factCreditsToday": "Credits today",
       "factLastRun": "Last run",
       "factNextRun": "Next run",
+      "factStatus": "Status",
       "factType": "Type",
       "contentError": "Could not load agent content.",
       "contentLabel": "Agent content",
@@ -2247,6 +2248,8 @@
       "needsYouFailures": "{count, plural, one {# consecutive run failed} other {# consecutive runs failed}}.",
       "needsYouLowCredits": "Paused until your organization has at least {threshold} credits. The agent restarts by itself at its next run after you add credits.",
       "pausedLowCredits": "Paused: not enough credits",
+      "statusActive": "Active",
+      "statusInactive": "Inactive",
       "topUp": "Add credits",
       "needsYouPendingReview": "{count, plural, one {# post is} other {# posts are}} awaiting review.",
       "needsYouTitle": "Needs you",

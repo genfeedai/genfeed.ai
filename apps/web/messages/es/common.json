@@ -2229,9 +2229,9 @@
       "modeQuickCreate": "Creación rápida",
       "runTechnique": "Ejecuta la técnica «{name}» para mi marca.",
       "startHere": "Empieza aquí",
-      "techniqueKind": "Técnica",
       "techniques": "Técnicas",
-      "title": "¿Qué quieres crear?"
+      "title": "¿Qué quieres crear?",
+      "trendPrompt": "Crea una publicación sobre la tendencia «{topic}»."
     },
     "hideOutputs": "Ocultar resultados",
     "showOutputs": "Mostrar resultados"
@@ -2732,6 +2732,7 @@
       "factCreditsToday": "Créditos hoy",
       "factLastRun": "Última ejecución",
       "factNextRun": "Próxima ejecución",
+      "factStatus": "Estado",
       "factType": "Tipo",
       "contentError": "No se pudo cargar el contenido del agente.",
       "contentLabel": "Contenido del agente",
@@ -2750,6 +2751,8 @@
       "needsYouFailures": "{count, plural, one {# ejecución consecutiva falló} other {# ejecuciones consecutivas fallaron}}.",
       "needsYouLowCredits": "En pausa hasta que tu organización tenga al menos {threshold} créditos. El agente se reanuda solo en su próxima ejecución después de añadir créditos.",
       "pausedLowCredits": "En pausa: créditos insuficientes",
+      "statusActive": "Activo",
+      "statusInactive": "Inactivo",
       "topUp": "Añadir créditos",
       "needsYouPendingReview": "{count, plural, one {# publicación está} other {# publicaciones están}} pendiente de revisión.",
       "needsYouTitle": "Te necesita",

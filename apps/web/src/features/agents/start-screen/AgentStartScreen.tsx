@@ -1,49 +1,80 @@
 'use client';
 
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type { PromptCatalogPrompt } from '@genfeedai/contracts/constants/prompt-catalog.constant';
 import { PROMPT_CATALOG_DATA } from '@genfeedai/contracts/constants/prompt-catalog.generated';
+import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import Masonry from '@ui/display/masonry/Masonry';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
+import { Skeleton } from '@ui/primitives/skeleton';
+import PromptBarSuggestions from '@ui/prompt-bars/components/suggestions/PromptBarSuggestions';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
-import PromptGalleryTile from '@/features/studio/prompt-gallery/PromptGalleryTile';
-import { promptTextForBar } from '@/features/studio/prompt-gallery/prompt-gallery.util';
+import type { AgentStartScreenProps } from '@/features/agents/props/agent-start-screen.props';
+import { useAgentStartMedia } from './use-agent-start-media';
 import { useAgentStartTechniques } from './use-agent-start-techniques';
 
 const START_HERE_LIMIT = 8;
-const START_HERE_PROMPTS: readonly PromptCatalogPrompt[] =
-  PROMPT_CATALOG_DATA.filter((prompt) => Boolean(prompt.cover)).slice(
-    0,
-    START_HERE_LIMIT,
+/**
+ * Catalog prompts that work as a plain first message: the ad prompts need a
+ * script and the photo edits need an attached photo.
+ */
+const SAMPLE_PROMPT_KEYS: ReadonlySet<string> = new Set([
+  'studio-animation',
+  'studio-banner',
+  'studio-dance',
+  'studio-meme',
+  'studio-profile-picture',
+  'studio-youtube-thumbnail',
+]);
+const SAMPLE_SUGGESTIONS: readonly PromptBarSuggestionItem[] =
+  PROMPT_CATALOG_DATA.filter(({ key }) => SAMPLE_PROMPT_KEYS.has(key)).map(
+    ({ cover, key, text }) => ({
+      id: key,
+      label: text,
+      prompt: text,
+      thumbnailUrl: cover,
+    }),
   );
 
-interface AgentStartScreenProps {
-  /** Sends a prompt to the Orchestrator as the first message. */
-  onSend: (prompt: string) => void;
-}
-
 /**
- * What a new workspace's Orchestrator shows under its prompt: a switch to
- * Quick create, then Start here and Techniques as the same Masonry of the
- * shop's prompt tile. It leaves for good once there is a conversation.
+ * What an empty conversation shows under its prompt: a switch to Quick create,
+ * then Start here (the brand's own outputs, current trends, then samples) and
+ * Techniques, each a picture of what the prompt makes. It leaves with the
+ * first message.
  */
 export function AgentStartScreen({ onSend }: AgentStartScreenProps) {
   const translate = useTranslations('common.agentWorkspace.start');
   const { href } = useOrgUrl();
-  const techniques = useAgentStartTechniques(true);
-  const techniquePrompts = useMemo<PromptCatalogPrompt[]>(
-    () =>
-      techniques.map((template) => ({
-        description: template.description,
-        key: template.id,
-        label: template.name,
-        text: template.description,
-      })),
-    [techniques],
-  );
-  const techniqueKind = translate('techniqueKind');
+  const pathname = usePathname();
+  const { isLoading, outputs, trends } = useAgentStartMedia();
+  const techniques = useAgentStartTechniques();
+
+  const startHere: PromptBarSuggestionItem[] = [
+    ...outputs.map(({ id, pictureUrl, prompt }) => ({
+      id: `output-${id}`,
+      label: prompt,
+      prompt,
+      thumbnailUrl: pictureUrl,
+    })),
+    ...trends.map(({ id, pictureUrl, topic }) => {
+      const prompt = translate('trendPrompt', { topic });
+      return {
+        id: `trend-${id}`,
+        label: prompt,
+        prompt,
+        thumbnailUrl: pictureUrl,
+      };
+    }),
+    ...SAMPLE_SUGGESTIONS,
+  ].slice(0, START_HERE_LIMIT);
+  const techniqueSuggestions = techniques.map(({ pictureUrl, template }) => ({
+    description: template.description,
+    id: template.id,
+    label: template.name,
+    prompt: translate('runTechnique', { name: template.name }),
+    thumbnailUrl: pictureUrl,
+  }));
+  const send = ({ prompt }: PromptBarSuggestionItem) => onSend(prompt);
 
   return (
     <div
@@ -54,11 +85,7 @@ export function AgentStartScreen({ onSend }: AgentStartScreenProps) {
         ariaLabel={translate('modeLabel')}
         className="mx-auto"
         options={[
-          {
-            href: href(APP_ROUTES.AGENT.ROOT),
-            label: translate('modeAgent'),
-            value: 'agent',
-          },
+          { href: pathname, label: translate('modeAgent'), value: 'agent' },
           {
             href: href(APP_ROUTES.STUDIO.PLAYGROUND),
             label: translate('modeQuickCreate'),
@@ -70,6 +97,7 @@ export function AgentStartScreen({ onSend }: AgentStartScreenProps) {
       />
 
       <section
+        aria-busy={isLoading}
         aria-labelledby="agent-start-here"
         className="flex flex-col gap-3"
       >
@@ -79,19 +107,26 @@ export function AgentStartScreen({ onSend }: AgentStartScreenProps) {
         >
           {translate('startHere')}
         </h2>
-        <Masonry>
-          {START_HERE_PROMPTS.map((prompt) => (
-            <PromptGalleryTile
-              isSelected={false}
-              key={prompt.key}
-              onUse={(chosen) => onSend(promptTextForBar(chosen.text, {}))}
-              prompt={prompt}
-            />
-          ))}
-        </Masonry>
+        {isLoading ? (
+          // Held until the brand's pictures are in, so no card moves under a tap.
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            {SAMPLE_SUGGESTIONS.map(({ id }) => (
+              <Skeleton
+                className="aspect-[3/2] w-full rounded-card lg:aspect-[4/5]"
+                key={id}
+              />
+            ))}
+          </div>
+        ) : (
+          <PromptBarSuggestions
+            onSuggestionSelect={send}
+            suggestions={startHere}
+            variant="pictures"
+          />
+        )}
       </section>
 
-      {techniquePrompts.length > 0 ? (
+      {techniqueSuggestions.length > 0 ? (
         <section
           aria-labelledby="agent-start-techniques"
           className="flex flex-col gap-3"
@@ -102,19 +137,11 @@ export function AgentStartScreen({ onSend }: AgentStartScreenProps) {
           >
             {translate('techniques')}
           </h2>
-          <Masonry>
-            {techniquePrompts.map((prompt) => (
-              <PromptGalleryTile
-                isSelected={false}
-                key={prompt.key}
-                kindLabel={techniqueKind}
-                onUse={(chosen) =>
-                  onSend(translate('runTechnique', { name: chosen.label }))
-                }
-                prompt={prompt}
-              />
-            ))}
-          </Masonry>
+          <PromptBarSuggestions
+            onSuggestionSelect={send}
+            suggestions={techniqueSuggestions}
+            variant="pictures"
+          />
         </section>
       ) : null}
     </div>

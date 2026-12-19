@@ -17,21 +17,33 @@ interface PromptBarSuggestionsProps {
   className?: string;
   /** The suggestion shown as chosen (a ring, `aria-pressed`). Leave out when picking never sticks. */
   activeId?: string;
-  /** `cards` = Codex-style tiles; `chips` = compact pills. */
-  variant?: 'cards' | 'chips';
+  /**
+   * `cards` = Codex-style tiles; `chips` = compact pills; `pictures` = a
+   * gallery of what each prompt makes, two across on phones and four on
+   * desktop. A `pictures` suggestion without a working picture is left out.
+   */
+  variant?: 'cards' | 'chips' | 'pictures';
 }
 
 /**
- * Every suggestion grid in the app, chips and cards alike, shows at most this
- * many. Callers pass the brand's own suggestions first and a fallback after,
+ * Every chip row and card grid in the app shows at most this many; only the
+ * `pictures` gallery shows all it is given. Callers pass the brand's own suggestions first and a fallback after,
  * and never choose a count.
  */
 export const PROMPT_BAR_SUGGESTION_LIMIT = 3;
 
 const TOOLTIP_MAX_LENGTH = 160;
+/** A picture's label is cut after three lines; a longer one needs the tooltip. */
+const PICTURE_LABEL_MAX_LENGTH = 60;
 
 function normalize(value: string | undefined): string {
   return value?.trim().replace(WHITESPACE_RUNS_PATTERN, ' ') ?? '';
+}
+
+function truncateTooltip(text: string): string {
+  return text.length > TOOLTIP_MAX_LENGTH
+    ? `${text.slice(0, TOOLTIP_MAX_LENGTH).trimEnd()}…`
+    : text;
 }
 
 /**
@@ -54,9 +66,7 @@ export function resolveSuggestionTooltip(
   for (const candidate of candidates) {
     const text = normalize(candidate);
     if (text && !shown.includes(text.toLowerCase())) {
-      return text.length > TOOLTIP_MAX_LENGTH
-        ? `${text.slice(0, TOOLTIP_MAX_LENGTH).trimEnd()}…`
-        : text;
+      return truncateTooltip(text);
     }
   }
   return null;
@@ -73,20 +83,30 @@ const PromptBarSuggestions = memo(function PromptBarSuggestions({
   const [failedThumbnailIds, setFailedThumbnailIds] = useState<
     ReadonlySet<string>
   >(new Set());
-  const visibleSuggestions = suggestions.slice(0, PROMPT_BAR_SUGGESTION_LIMIT);
+  const isPictures = variant === 'pictures';
+  const visibleSuggestions = isPictures
+    ? suggestions.filter(
+        ({ id, thumbnailUrl }) => thumbnailUrl && !failedThumbnailIds.has(id),
+      )
+    : suggestions.slice(0, PROMPT_BAR_SUGGESTION_LIMIT);
 
   if (visibleSuggestions.length === 0) {
     return null;
   }
 
-  const isCards = variant === 'cards';
+  const isCards = variant === 'cards' || isPictures;
 
   return (
     <div
       className={cn(
         'w-full min-w-0 max-w-full',
         isCards
-          ? 'grid grid-cols-1 gap-2 sm:grid-cols-3'
+          ? cn(
+              'grid gap-2',
+              isPictures
+                ? 'grid-cols-2 lg:grid-cols-4'
+                : 'grid-cols-1 sm:grid-cols-3',
+            )
           : 'flex min-w-0 flex-wrap items-center justify-center gap-2',
         className,
       )}
@@ -94,7 +114,10 @@ const PromptBarSuggestions = memo(function PromptBarSuggestions({
       role="toolbar"
     >
       {visibleSuggestions.map((suggestion) => {
-        const tooltip = resolveSuggestionTooltip(suggestion, isCards);
+        const tooltip =
+          isPictures && suggestion.label.length > PICTURE_LABEL_MAX_LENGTH
+            ? truncateTooltip(normalize(suggestion.prompt))
+            : resolveSuggestionTooltip(suggestion, isCards);
         // A thumbnail that fails to load falls back to the icon tile.
         const thumbnailUrl = failedThumbnailIds.has(suggestion.id)
           ? undefined
@@ -137,7 +160,10 @@ const PromptBarSuggestions = memo(function PromptBarSuggestions({
                 {thumbnailUrl ? (
                   <span
                     aria-hidden="true"
-                    className="relative aspect-[3/2] w-full overflow-hidden bg-muted/40"
+                    className={cn(
+                      'relative aspect-[3/2] w-full overflow-hidden bg-muted/40',
+                      isPictures && 'lg:aspect-[4/5]',
+                    )}
                   >
                     <Image
                       alt=""
@@ -149,8 +175,14 @@ const PromptBarSuggestions = memo(function PromptBarSuggestions({
                           new Set(current).add(suggestion.id),
                         );
                       }}
-                      sizes="(min-width: 640px) 14rem, 100vw"
+                      sizes={
+                        isPictures
+                          ? '(min-width: 1024px) 18rem, 50vw'
+                          : '(min-width: 640px) 14rem, 100vw'
+                      }
                       src={thumbnailUrl}
+                      // Trend pictures come from any social network's own host.
+                      unoptimized={isPictures}
                     />
                   </span>
                 ) : suggestion.icon ? (
@@ -164,11 +196,21 @@ const PromptBarSuggestions = memo(function PromptBarSuggestions({
                     thumbnailUrl && 'gap-1 px-3.5 pb-3.5 pt-3',
                   )}
                 >
-                  <span className="break-words text-left text-sm font-medium leading-snug text-foreground/90">
+                  <span
+                    className={cn(
+                      'break-words text-left text-sm font-medium leading-snug text-foreground/90',
+                      isPictures && 'line-clamp-3',
+                    )}
+                  >
                     {suggestion.label}
                   </span>
                   {suggestion.description ? (
-                    <span className="break-words text-left text-2xs leading-snug text-muted-foreground">
+                    <span
+                      className={cn(
+                        'break-words text-left text-2xs leading-snug text-muted-foreground',
+                        isPictures && 'line-clamp-2',
+                      )}
+                    >
                       {suggestion.description}
                     </span>
                   ) : null}
