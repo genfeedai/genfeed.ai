@@ -105,12 +105,6 @@ describe('workspace shell trusted registry', () => {
     ['/acme/~/apps', 'Apps', 'Apps'],
     ['/acme/moonrise/discovery/trends', 'Discovery', 'Trends'],
     ['/acme/moonrise/automation/workflows', 'Automation', 'Workflows'],
-    ['/acme/moonrise/automation/workflows/new', 'Automation', 'New Workflow'],
-    [
-      '/acme/moonrise/automation/workflows/workflow-1',
-      'Automation',
-      'Workflow',
-    ],
     ['/acme/moonrise/automation', 'Automation', 'Overview'],
     ['/acme/moonrise/automation/content-runs', 'Automation', 'Content Runs'],
     ['/acme/moonrise/automation/agents', 'Automation', 'Agents'],
@@ -177,6 +171,19 @@ describe('workspace shell trusted registry', () => {
       leafLabel: 'Agent',
       parentHref: '/automation/agents',
       parentLabel: 'Team',
+      rootLabel: 'Automation',
+    });
+  });
+
+  it.each([
+    ['/acme/moonrise/automation/workflows/new', 'New Workflow'],
+    ['/acme/moonrise/automation/workflows/workflow-1', 'Workflow'],
+  ])('links the editor at %s back to Workflows', (pathname, leafLabel) => {
+    expect(resolveWorkspaceShellRoute(pathname)?.breadcrumb).toEqual({
+      leafLabel,
+      parentHref: '/automation/workflows',
+      parentLabel: 'Workflows',
+      rootHref: '/automation/overview',
       rootLabel: 'Automation',
     });
   });

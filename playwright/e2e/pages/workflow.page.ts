@@ -41,7 +41,7 @@ export class WorkflowPage {
   readonly canvas: Locator;
   readonly canvasEmpty: Locator;
 
-  // Node library: the toolbar's Add node menu replaced the fixed palette
+  // Node library: the canvas's Add node menu replaced the fixed palette
   readonly addNodeButton: Locator;
   readonly nodeCatalogSearch: Locator;
   readonly nodeLibrary: Locator;
@@ -50,7 +50,6 @@ export class WorkflowPage {
   readonly nodeItem: Locator;
 
   // Toolbar
-  readonly toolbar: Locator;
   readonly saveButton: Locator;
   readonly runButton: Locator;
   readonly undoButton: Locator;
@@ -156,11 +155,6 @@ export class WorkflowPage {
     );
 
     // Toolbar
-    this.toolbar = page.locator(
-      '[data-testid="workflow-toolbar"],' +
-        ' [data-testid="toolbar"],' +
-        ' [role="toolbar"]',
-    );
     this.saveButton = page.locator(
       '[data-testid="save-button"],' +
         ' button:has-text("Save"),' +

@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
 
+import {
+  ContextSidebarOutlet,
+  ContextSidebarProvider,
+} from '@contexts/ui/context-sidebar-context';
 import { ModelCategory } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -85,6 +89,15 @@ vi.mock('@genfeedai/workflows/ui/stores', () => ({
     }),
 }));
 
+function renderInspector() {
+  return render(
+    <ContextSidebarProvider>
+      <ContextSidebarOutlet testId="context-sidebar" />
+      <CloudActionNodeInspector />
+    </ContextSidebarProvider>,
+  );
+}
+
 describe('CloudActionNodeInspector pickers', () => {
   beforeEach(() => {
     mocks.actionId = 'imageGen';
@@ -95,7 +108,7 @@ describe('CloudActionNodeInspector pickers', () => {
 
   it('replaces the model text field with a catalog picker for image generation', () => {
     mocks.parameters = { model: 'black-forest-labs/flux-2-pro' };
-    render(<CloudActionNodeInspector />);
+    renderInspector();
 
     expect(screen.queryByRole('textbox', { name: 'Model' })).toBeNull();
     const trigger = screen.getByRole('button', { name: 'Model Flux 2 Pro' });
@@ -107,7 +120,7 @@ describe('CloudActionNodeInspector pickers', () => {
   });
 
   it('writes the chosen catalog key into the node parameters', () => {
-    render(<CloudActionNodeInspector />);
+    renderInspector();
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Model Choose a model' }),
@@ -123,7 +136,7 @@ describe('CloudActionNodeInspector pickers', () => {
   it('flags a saved retired model and lets the user pick a new one', () => {
     mocks.retiredKeys = { 'genfeed-ai/old-flux': 'Old Flux' };
     mocks.parameters = { model: 'genfeed-ai/old-flux' };
-    render(<CloudActionNodeInspector />);
+    renderInspector();
 
     expect(screen.getByText('Old Flux was retired')).toBeTruthy();
 
@@ -138,7 +151,7 @@ describe('CloudActionNodeInspector pickers', () => {
 
   it('shows no retired flag for an active saved model', () => {
     mocks.parameters = { model: 'black-forest-labs/flux-2-pro' };
-    render(<CloudActionNodeInspector />);
+    renderInspector();
 
     expect(
       screen.queryByRole('button', { name: 'Pick a new model' }),
@@ -146,7 +159,7 @@ describe('CloudActionNodeInspector pickers', () => {
   });
 
   it('writes a recent prompt into the prompt field', () => {
-    render(<CloudActionNodeInspector />);
+    renderInspector();
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Use a recent prompt' }),
@@ -163,7 +176,7 @@ describe('CloudActionNodeInspector pickers', () => {
 
   it('keeps the plain model field for actions without a catalog category', () => {
     mocks.actionId = 'upscale';
-    render(<CloudActionNodeInspector />);
+    renderInspector();
 
     expect(
       screen.queryByRole('button', { name: 'Model Choose a model' }),

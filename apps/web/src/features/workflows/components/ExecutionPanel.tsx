@@ -1,7 +1,7 @@
 'use client';
 
+import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import {
-  ButtonSize,
   ButtonVariant,
   isTerminalWorkflowExecutionStatus,
   WorkflowExecutionStatus,
@@ -19,9 +19,9 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
-import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ExecutionPanelProps } from '@/features/workflows/props/workflow-editor-context-panel.props';
 import {
   createWorkflowApiService,
   type ExecutionNodeResult,
@@ -29,15 +29,6 @@ import {
 } from '@/features/workflows/services/workflow-api';
 import { getExecutionEtaDisplayState } from '@/features/workflows/utils/eta-display';
 import { buildExecutionNodePatches } from '@/features/workflows/utils/execution-node-sync';
-
-interface ExecutionPanelProps {
-  workflowId: string;
-  runId?: string;
-  onClose: () => void;
-  onTerminalExecution?: (
-    execution: Pick<ExecutionResult, 'id' | 'status'>,
-  ) => void;
-}
 
 interface ExecutionLoadState {
   isLoading: boolean;
@@ -47,7 +38,7 @@ interface ExecutionLoadState {
 const POLL_INTERVAL_MS = 2500;
 
 /**
- * ExecutionPanel - Side panel showing real-time execution status and logs
+ * ExecutionPanel - Context sidebar panel showing real-time execution status and logs
  */
 export function ExecutionPanel({
   workflowId,
@@ -55,7 +46,7 @@ export function ExecutionPanel({
   onClose,
   onTerminalExecution,
 }: ExecutionPanelProps) {
-  const iconTranslate = useTranslations('ui.iconLabels');
+  const translate = useTranslations('common.contextSidebar');
   const currentRunId = runId ?? null;
   const [execution, setExecution] = useState<ExecutionResult | null>(null);
   const [loadState, setLoadState] = useState<ExecutionLoadState>({
@@ -162,21 +153,16 @@ export function ExecutionPanel({
   }, [fetchExecution]);
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col border-l border-border bg-card">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <h2 className="font-semibold">Execution</h2>
-        <Button
-          variant={ButtonVariant.GHOST}
-          size={ButtonSize.ICON}
-          onClick={onClose}
-          tooltip={iconTranslate('close')}
-          ariaLabel={iconTranslate('close')}
-        >
-          <X className="size-4" />
-        </Button>
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+    <ContextSidebarPanel
+      onClose={onClose}
+      selection={{
+        id: runId ?? workflowId,
+        kind: 'run',
+        origin: 'user',
+        title: translate('workflowRun'),
+      }}
+    >
+      <div className="p-4">
         {isLoading ? (
           <Loading
             className="justify-center py-8"
@@ -313,6 +299,6 @@ export function ExecutionPanel({
           <p className="text-center text-muted-foreground">No execution data</p>
         )}
       </div>
-    </aside>
+    </ContextSidebarPanel>
   );
 }

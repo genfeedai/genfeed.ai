@@ -169,6 +169,15 @@
   fill: inherit;
 }
 
+/* Our own icons are drawn with strokes, not fills. */
+.react-flow__controls-button svg.lucide {
+  fill: none;
+}
+
+.react-flow__controls-button:disabled {
+  opacity: 0.4;
+}
+
 /* ==========================================================================
    Handle Type Color Classes
    ========================================================================== */

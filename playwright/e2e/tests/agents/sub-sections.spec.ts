@@ -144,12 +144,21 @@ test.describe('Agents — Sub-Sections', () => {
     await expect(
       pageIdentity(authenticatedPage, 'Untitled Workflow'),
     ).toBeVisible();
+    await expect(authenticatedPage.getByTestId('rf__wrapper')).toBeVisible();
+    // The agent sits in the right panel, opened from the topbar.
+    const agentToggle = authenticatedPage.getByTestId(
+      'topbar-agent-dock-toggle',
+    );
+    await expect(agentToggle).toBeVisible();
+    if ((await agentToggle.getAttribute('aria-expanded')) !== 'true') {
+      await agentToggle.click();
+    }
     await expect(
-      authenticatedPage.getByRole('heading', {
+      authenticatedPage.getByTestId('agent-dock').getByRole('heading', {
         exact: true,
         name: 'What do you want to do?',
       }),
-    ).toBeVisible();
+    ).toBeInViewport();
   });
 
   test('automation/templates shows template gallery', async ({

@@ -2343,6 +2343,7 @@
     "empty": "Wählen Sie ein Element, um Details zu sehen",
     "label": "Auswahldetails",
     "resize": "Details in der Größe ändern",
+    "runWorkflow": "Workflow ausführen",
     "workflow": "Workflow",
     "workflowRun": "Workflow-Lauf"
   },
@@ -2989,18 +2990,26 @@
         "delete": "Löschen",
         "disableSchedule": "Zeitplan deaktivieren",
         "duplicate": "Duplizieren",
+        "export": "Exportieren",
+        "import": "Importieren",
         "menu": "Workflow-Aktionen",
         "open": "Öffnen",
         "publish": "Veröffentlichen",
         "publishAlreadyPublished": "Dieser Workflow ist bereits veröffentlicht.",
         "publishArchived": "Archivierte Workflows können nicht veröffentlicht werden.",
         "publishRequiresNodes": "Fügen Sie vor dem Veröffentlichen mindestens einen Knoten hinzu.",
+        "rename": "Umbenennen",
+        "renameCancel": "Abbrechen",
+        "renameLabel": "Workflow-Name",
+        "renameSave": "Speichern",
+        "renameTitle": "Workflow umbenennen",
         "retry": "Erneut versuchen",
         "run": "Ausführen",
         "runRequiresNodes": "Fügen Sie vor dem Ausführen mindestens einen Knoten hinzu.",
         "running": "Läuft…",
         "schedule": "Planen",
-        "scheduleTooltip": "Wiederkehrenden Zeitplan festlegen"
+        "scheduleTooltip": "Wiederkehrenden Zeitplan festlegen",
+        "shortcuts": "Tastenkürzel"
       },
       "detail": {
         "loadingEditor": "Editor wird geladen…"

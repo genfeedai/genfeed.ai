@@ -1262,13 +1262,15 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     pages: [
       {
         path: '/automation/workflows/new',
+        parent: { label: 'Workflows', href: '/automation/workflows' },
+        rootHref: '/automation/overview',
         title: 'New Workflow',
-        isAgentOutput: true,
       },
       {
         path: '/automation/workflows/:id',
+        parent: { label: 'Workflows', href: '/automation/workflows' },
+        rootHref: '/automation/overview',
         title: 'Workflow',
-        isAgentOutput: true,
       },
     ],
   },

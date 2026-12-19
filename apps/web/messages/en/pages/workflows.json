@@ -3,7 +3,6 @@
     "account": "Account",
     "accounts": "Accounts",
     "brand": "Brand",
-    "close": "Close configuration",
     "connectAccounts": "Connect X or LinkedIn for this brand to choose accounts.",
     "minScore": "Minimum score",
     "minScorePlaceholder": "Hold below this score",
@@ -45,8 +44,17 @@
     "searchLabel": "Search nodes",
     "searchPlaceholder": "Search nodes"
   },
-  "agentLayout": {
-    "canvas": "Canvas"
+  "canvasControls": {
+    "autoLayout": "Auto-layout nodes",
+    "cannotRun": "Cannot run workflow",
+    "debug": "Debug",
+    "debugHint": "Debug mode active - API calls are mocked",
+    "dismissErrors": "Dismiss problems",
+    "moreErrors": "+{count} more errors",
+    "redo": "Redo",
+    "redoHint": "Redo (Ctrl+Shift+Z)",
+    "undo": "Undo",
+    "undoHint": "Undo (Ctrl+Z)"
   },
   "nodePalette": {
     "image": {
@@ -310,11 +318,9 @@
       "groupLabel": "Annotations",
       "title": "Annotation"
     },
-    "closeInspector": "Close configuration",
     "connectImage": "Connect an image first.",
     "expandPreview": "Expand preview",
     "inputImageAlt": "Input image",
-    "inspectorLabel": "{title} configuration",
     "moreInInspector": "More in the inspector: duration, aspect ratio, strength.",
     "moreIssues": "{first} (+{count} more)",
     "motion": {

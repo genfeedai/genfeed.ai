@@ -48,11 +48,11 @@ test.describe('Workflow Detail — /automation/workflows/[id]', () => {
     // shared workflow store's pre-load — effectively empty — state in
     // place) and `WorkflowDetailPageClient` renders `WorkflowEditorShell`
     // right alongside `cloudError`, not instead of it. Assert the real
-    // mocked workflow loaded: its name in the toolbar title (falls back to
+    // mocked workflow loaded: its name in the page title (falls back to
     // "Untitled Workflow" on failure) and its exact node count (0 on
     // failure), and that the cloud-error banner never appeared.
     await expect(
-      authenticatedPage.getByRole('button', { name: workflow.name }),
+      authenticatedPage.getByRole('heading', { name: workflow.name }),
     ).toBeVisible({ timeout: 15000 });
     await expect
       .poll(() => workflowPage.getNodeCount())
@@ -93,7 +93,7 @@ test.describe('Workflow Detail — /automation/workflows/[id]', () => {
     // asserts the real name/node count/no-error-banner instead of the
     // canvas-or-empty-state OR, which also passes on a failed fetch.
     await expect(
-      authenticatedPage.getByRole('button', { name: workflow.name }),
+      authenticatedPage.getByRole('heading', { name: workflow.name }),
     ).toBeVisible({ timeout: 15000 });
     await expect
       .poll(() => workflowPage.getNodeCount())
@@ -117,7 +117,7 @@ test.describe('Workflow Detail — /automation/workflows/[id]', () => {
     // that they actually rendered — not "canvas or its empty state", which
     // also passes on a failed fetch (see the by-ID tests above).
     await expect(
-      authenticatedPage.getByRole('button', { name: workflow.name }),
+      authenticatedPage.getByRole('heading', { name: workflow.name }),
     ).toBeVisible({ timeout: 15000 });
     await expect
       .poll(() => workflowPage.getNodeCount())

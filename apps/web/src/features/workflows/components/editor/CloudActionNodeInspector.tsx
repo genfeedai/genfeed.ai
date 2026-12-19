@@ -1,16 +1,15 @@
 'use client';
 
+import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import { getActionDefinition } from '@genfeedai/actions';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
-import { ActionSchemaFields, PanelContainer } from '@genfeedai/workflows/ui';
+import { ActionSchemaFields } from '@genfeedai/workflows/ui';
 import { useUIStore, useWorkflowStore } from '@genfeedai/workflows/ui/stores';
 import { TIMEZONES } from '@helpers/formatting/timezone/timezone.helper';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import { getConnectedAccountText } from '@ui/display/connected-account/connected-account.util';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
-import { Button } from '@ui/primitives/button';
 import { Label } from '@ui/primitives/label';
 import {
   Select,
@@ -20,7 +19,6 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
-import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo } from 'react';
 import DropdownMultiSelect from '@/features/workflows/components/dropdowns/multiselect/DropdownMultiSelect';
@@ -152,7 +150,7 @@ export function CloudActionNodeInspector() {
     });
   }, [action, actionParameterDefaults, node, parameters, updateNodeData]);
 
-  if (String(node?.type) !== 'genfeedAction' || !action) {
+  if (!node || String(node.type) !== 'genfeedAction' || !action) {
     return null;
   }
 
@@ -181,33 +179,17 @@ export function CloudActionNodeInspector() {
     : [];
 
   return (
-    <PanelContainer
-      role="complementary"
-      aria-label={`${action.label} configuration`}
-      className="flex h-full w-80 shrink-0 flex-col border-l border-border bg-card"
+    <ContextSidebarPanel
+      onClose={() => selectNode(null)}
+      selection={{
+        id: node.id,
+        kind: 'record',
+        origin: 'user',
+        subtitle: action.description,
+        title: action.label,
+      }}
     >
-      <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold text-foreground">
-            {action.label}
-          </h2>
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-            {action.description}
-          </p>
-        </div>
-        <Button
-          withWrapper={false}
-          type="button"
-          variant={ButtonVariant.GHOST}
-          size={ButtonSize.ICON}
-          title={translate('close')}
-          onClick={() => selectNode(null)}
-        >
-          <X className="size-4" />
-        </Button>
-      </div>
-
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="space-y-4 p-4">
         {properties.brandId ? (
           <div className="space-y-1.5">
             <FieldLabel
@@ -452,6 +434,6 @@ export function CloudActionNodeInspector() {
           </Alert>
         ))}
       </div>
-    </PanelContainer>
+    </ContextSidebarPanel>
   );
 }

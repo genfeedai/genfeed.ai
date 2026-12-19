@@ -1096,7 +1096,7 @@ describe('AppProtectedLayout', () => {
       pathname: string,
       rootLabel: string,
       leafLabel: string,
-      parent?: { parentHref: string; parentLabel: string },
+      parent?: { parentHref: string; parentLabel: string; rootHref?: string },
     ]
   >([
     ['/org-123/brand-123/discovery/ads', 'Discovery', 'Ads'],
@@ -1115,6 +1115,21 @@ describe('AppProtectedLayout', () => {
       '/org-123/brand-123/automation/workflows/new',
       'Automation',
       'New Workflow',
+      {
+        parentHref: '/automation/workflows',
+        parentLabel: 'Workflows',
+        rootHref: '/automation/overview',
+      },
+    ],
+    [
+      '/org-123/brand-123/automation/workflows/wf-1',
+      'Automation',
+      'Workflow',
+      {
+        parentHref: '/automation/workflows',
+        parentLabel: 'Workflows',
+        rootHref: '/automation/overview',
+      },
     ],
     [
       '/org-123/brand-123/automation/content-runs',

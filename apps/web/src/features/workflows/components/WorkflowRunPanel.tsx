@@ -1,5 +1,6 @@
 'use client';
 
+import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import {
   useWorkflowInputForm,
@@ -9,19 +10,10 @@ import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Form } from '@ui/primitives/form';
 import Spinner from '@ui/primitives/spinner';
-import { Play, X } from 'lucide-react';
+import { Play } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
-import type { WorkflowInputVariable } from '@/features/workflows/services/workflow-api';
-
-interface WorkflowRunPanelProps {
-  inputVariables: WorkflowInputVariable[];
-  isRunning: boolean;
-  onClose: () => void;
-  onRun: (
-    inputValues: Record<string, unknown>,
-    options: { saveDefaults: boolean },
-  ) => Promise<void> | void;
-}
+import type { WorkflowRunPanelProps } from '@/features/workflows/props/workflow-editor-context-panel.props';
 
 export function WorkflowRunPanel({
   inputVariables,
@@ -29,6 +21,7 @@ export function WorkflowRunPanel({
   onClose,
   onRun,
 }: WorkflowRunPanelProps) {
+  const translate = useTranslations('common.contextSidebar');
   const form = useWorkflowInputForm(inputVariables);
   const [saveDefaults, setSaveDefaults] = useState(false);
 
@@ -44,19 +37,15 @@ export function WorkflowRunPanel({
   };
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col border-l border-border bg-card">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <h2 className="font-semibold">Run workflow</h2>
-        <Button
-          ariaLabel="Close"
-          icon={<X className="size-4" />}
-          onClick={onClose}
-          size={ButtonSize.ICON}
-          tooltip="Close"
-          variant={ButtonVariant.GHOST}
-        />
-      </div>
-
+    <ContextSidebarPanel
+      onClose={onClose}
+      selection={{
+        id: 'run-inputs',
+        kind: 'run',
+        origin: 'user',
+        title: translate('runWorkflow'),
+      }}
+    >
       <Form
         noValidate
         spacing="none"
@@ -101,6 +90,6 @@ export function WorkflowRunPanel({
           </Button>
         </div>
       </Form>
-    </aside>
+    </ContextSidebarPanel>
   );
 }
