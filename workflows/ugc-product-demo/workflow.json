@@ -3,8 +3,8 @@
   "label": "UGC Video Demo",
   "category": "generation",
   "icon": "video",
-  "version": 3,
-  "changeSummary": "Draft clips no longer ask Kling 4.0 Flash for 720p, which it rejects.",
+  "version": 4,
+  "changeSummary": "Accept the claims to avoid as text, and join the draft and final clips into one video.",
   "description": "UGC video ad: turn a product, an angle and one character photo into a vertical 20 second phone-style product demo with a spoken script. It stops for your approval three times: the script with five alternative hooks, a start frame of her holding the product, and a draft reel of four cut shots on a fast model, before the final clips run on the top model with hard cuts and captions. Every shot restates the place, the light and the identity lock and bans the polished defaults, because a video model forgets the previous shot. It shows what the product does instead of a personal result, so label the post as AI-generated where the platform asks. Each shot is generated at most twice, so a run is at most eight clips and one still.",
   "inputVariables": [
     {
@@ -213,7 +213,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Write the script for a four shot phone-style product demo ad of about 20 seconds, vertical 9:16.\n\nProduct: {{product}}\nAngle and audience: {{angle}}\nProof to show on camera: {{proof}}\nPlace: {{setting}}\nVoice direction: {{voiceDirection}}\nClaims to avoid: {{avoid}}\n\nReply with exactly four lines, one per shot, each starting with SHOT 1:, SHOT 2:, SHOT 3:, SHOT 4:. Then a line HOOKS: followed by five alternative opening lines for shot 1, one per line, each a different pattern (call-out, mistake, mechanism, comparison, specific number).\n\nShot plan: shot 1 is the hook: it names the person it is for, opens a loop, and shows the product in her hand by second 3. Shot 2 is the problem in the audience's own words. Shot 3 is the demo: the proof, shown with the product in use and hands in frame. Shot 4 is the closing proof and one call to action.\n\nEach shot is a video model prompt of 3 to 5 sentences that stands alone. It restates the place, calls her 'the woman in the reference image', states the light, the handheld front-camera framing and the slight wobble, says one action in 5 seconds, and gives the spoken line in quotes. It ends with this line: Keep her face, hair, clothes, the product and the background identical to the reference image. Avoid jitter.\n\nSpoken lines: write for the mouth, with contractions, one pause or restart in the opening line, and about 12 to 15 words per shot. Describe what the product does and show it. Never write a first-person experience line such as 'I tried it for a month' or a result she personally got. Check every claim against the product description and drop any you cannot back.\n\nNever name another shot. The video model sees one shot at a time. Do not ask for captions, titles, logos or any generated words on screen. Do not use quality-booster words such as 4K, ultra HD or cinematic. No promises about views, followers or reach.",
+            "template": "Write the script for a four shot phone-style product demo ad of about 20 seconds, vertical 9:16.\n\nProduct: {{product}}\nAngle and audience: {{angle}}\nProof to show on camera: {{proof}}\nPlace: {{setting}}\nVoice direction: {{voiceDirection}}\nClaims to avoid: {{claimsToAvoid}}\n\nReply with exactly four lines, one per shot, each starting with SHOT 1:, SHOT 2:, SHOT 3:, SHOT 4:. Then a line HOOKS: followed by five alternative opening lines for shot 1, one per line, each a different pattern (call-out, mistake, mechanism, comparison, specific number).\n\nShot plan: shot 1 is the hook: it names the person it is for, opens a loop, and shows the product in her hand by second 3. Shot 2 is the problem in the audience's own words. Shot 3 is the demo: the proof, shown with the product in use and hands in frame. Shot 4 is the closing proof and one call to action.\n\nEach shot is a video model prompt of 3 to 5 sentences that stands alone. It restates the place, calls her 'the woman in the reference image', states the light, the handheld front-camera framing and the slight wobble, says one action in 5 seconds, and gives the spoken line in quotes. It ends with this line: Keep her face, hair, clothes, the product and the background identical to the reference image. Avoid jitter.\n\nSpoken lines: write for the mouth, with contractions, one pause or restart in the opening line, and about 12 to 15 words per shot. Describe what the product does and show it. Never write a first-person experience line such as 'I tried it for a month' or a result she personally got. Check every claim against the product description and drop any you cannot back.\n\nNever name another shot. The video model sees one shot at a time. Do not ask for captions, titles, logos or any generated words on screen. Do not use quality-booster words such as 4K, ultra HD or cinematic. No promises about views, followers or reach.",
             "variables": {}
           }
         },
@@ -943,7 +943,7 @@
       "id": "e-input-avoid-prompt-script-avoid",
       "source": "input-avoid",
       "target": "prompt-script",
-      "targetHandle": "avoid"
+      "targetHandle": "claimsToAvoid"
     },
     {
       "id": "e-prompt-script-llm-script-prompt",
@@ -1117,28 +1117,28 @@
       "source": "draft-1",
       "target": "draft-reel",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-1"
+      "targetHandle": "videos"
     },
     {
       "id": "e-draft-2-draft-reel-video-2",
       "source": "draft-2",
       "target": "draft-reel",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-2"
+      "targetHandle": "videos"
     },
     {
       "id": "e-draft-3-draft-reel-video-3",
       "source": "draft-3",
       "target": "draft-reel",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-3"
+      "targetHandle": "videos"
     },
     {
       "id": "e-draft-4-draft-reel-video-4",
       "source": "draft-4",
       "target": "draft-reel",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-4"
+      "targetHandle": "videos"
     },
     {
       "id": "e-draft-reel-review-drafts-media",
@@ -1267,28 +1267,28 @@
       "source": "final-1",
       "target": "stitch",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-1"
+      "targetHandle": "videos"
     },
     {
       "id": "e-final-2-stitch-video-2",
       "source": "final-2",
       "target": "stitch",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-2"
+      "targetHandle": "videos"
     },
     {
       "id": "e-final-3-stitch-video-3",
       "source": "final-3",
       "target": "stitch",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-3"
+      "targetHandle": "videos"
     },
     {
       "id": "e-final-4-stitch-video-4",
       "source": "final-4",
       "target": "stitch",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-4"
+      "targetHandle": "videos"
     },
     {
       "id": "e-stitch-add-captions-video",

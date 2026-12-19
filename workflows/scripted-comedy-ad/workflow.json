@@ -4,8 +4,8 @@
   "category": "generation",
   "description": "Write a four shot comedy ad from a premise, then spend in three steps that each wait for your approval: the shot list, a draft clip per shot on a fast model, joined into one reel for you to watch, then a final clip per shot on the top model, joined with hard cuts. Every shot prompt restates the setting, the character, the light and the spoken line, because a video model forgets the previous shot. Each shot is generated at most twice per run, once as a draft and once as a final, so the cost has a ceiling of eight clips.",
   "icon": "film",
-  "version": 1,
-  "changeSummary": "Four shot comedy ad with approval before any clip and a draft pass before the final pass.",
+  "version": 2,
+  "changeSummary": "Join the draft and final clips into one video instead of failing after the clips are made.",
   "inputVariables": [
     {
       "key": "premise",
@@ -784,7 +784,7 @@
       "source": "draft-1",
       "target": "draft-reel",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-1"
+      "targetHandle": "videos"
     },
     {
       "id": "e-script-extract-2",
@@ -811,7 +811,7 @@
       "source": "draft-2",
       "target": "draft-reel",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-2"
+      "targetHandle": "videos"
     },
     {
       "id": "e-script-extract-3",
@@ -838,7 +838,7 @@
       "source": "draft-3",
       "target": "draft-reel",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-3"
+      "targetHandle": "videos"
     },
     {
       "id": "e-script-extract-4",
@@ -865,7 +865,7 @@
       "source": "draft-4",
       "target": "draft-reel",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-4"
+      "targetHandle": "videos"
     },
     {
       "id": "e-script-drafts",
@@ -899,7 +899,7 @@
       "source": "final-1",
       "target": "stitch",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-1"
+      "targetHandle": "videos"
     },
     {
       "id": "e-drafts-extract-2",
@@ -926,7 +926,7 @@
       "source": "final-2",
       "target": "stitch",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-2"
+      "targetHandle": "videos"
     },
     {
       "id": "e-drafts-extract-3",
@@ -953,7 +953,7 @@
       "source": "final-3",
       "target": "stitch",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-3"
+      "targetHandle": "videos"
     },
     {
       "id": "e-drafts-extract-4",
@@ -980,7 +980,7 @@
       "source": "final-4",
       "target": "stitch",
       "sourceHandle": "videoUrl",
-      "targetHandle": "video-4"
+      "targetHandle": "videos"
     },
     {
       "id": "e-stitch-output",

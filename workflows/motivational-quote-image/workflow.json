@@ -4,29 +4,42 @@
   "category": "generation",
   "description": "Generate a motivational quote image every day",
   "icon": "quote",
+  "version": 2,
+  "changeSummary": "Write one short quote and draw it on the image, instead of a full article the image step could not read.",
   "nodes": [
     {
-      "id": "generate-quote-article",
+      "id": "write-quote",
       "type": "genfeedAction",
       "position": {
         "x": 0,
         "y": 0
       },
       "data": {
-        "label": "Generate Quote",
-        "inputVariableKeys": [
-          "brandId"
-        ],
+        "label": "Write Quote",
         "config": {
-          "actionId": "workflow.run-child",
+          "actionId": "llm",
           "parameters": {
-            "childWorkflowId": "article.generation",
-            "dto": {
-              "count": 1,
-              "prompt": "Write one original motivational quote",
-              "targetWordCount": 2500,
-              "tone": "inspirational"
-            }
+            "maxTokens": 500,
+            "model": "openai/gpt-6-luna",
+            "prompt": "Write one original motivational quote of at most 15 words, in an inspirational tone. Reply with the quote only: no quotation marks, no author and no other text.",
+            "temperature": 0.9
+          }
+        }
+      }
+    },
+    {
+      "id": "prompt-image",
+      "type": "genfeedAction",
+      "position": {
+        "x": 280,
+        "y": 0
+      },
+      "data": {
+        "label": "Image Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Beautiful inspirational background with text overlay: {{quote}}"
           }
         }
       }
@@ -35,7 +48,7 @@
       "id": "generate-quote-image",
       "type": "genfeedAction",
       "position": {
-        "x": 280,
+        "x": 560,
         "y": 0
       },
       "data": {
@@ -45,7 +58,6 @@
           "parameters": {
             "height": 1080,
             "model": "google/nano-banana-3",
-            "prompt": "Beautiful inspirational background with text overlay: ${quote}",
             "style": "artistic",
             "width": 1080
           }
@@ -55,9 +67,17 @@
   ],
   "edges": [
     {
-      "id": "generate-quote-article-generate-quote-image",
-      "source": "generate-quote-article",
-      "target": "generate-quote-image"
+      "id": "e-write-quote-prompt-image",
+      "source": "write-quote",
+      "target": "prompt-image",
+      "sourceHandle": "text",
+      "targetHandle": "quote"
+    },
+    {
+      "id": "e-prompt-image-generate-quote-image",
+      "source": "prompt-image",
+      "target": "generate-quote-image",
+      "targetHandle": "prompt"
     }
   ]
 }
