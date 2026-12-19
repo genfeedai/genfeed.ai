@@ -51,8 +51,8 @@ export default function OnboardingRail() {
 }
 
 /**
- * The account menu (Sign out) in the onboarding's top bar on a phone,
- * where the rail is hidden.
+ * The account menu (Sign out) in the onboarding's top bar, the only way to
+ * sign out before setup is done.
  */
 export function OnboardingAccountMenu() {
   return (

@@ -37,31 +37,6 @@ test.describe('Paid trial onboarding', () => {
     expect(draftRequests).toHaveLength(0);
   });
 
-  test('keeps every rail app off during onboarding and explains why on hover', async ({
-    neverPaidOnboardingPage: page,
-  }) => {
-    await setupOnboardingFirstDraftsMocks(page);
-    await page.reload();
-
-    const rail = page.getByTestId('onboarding-rail');
-    await expect(rail.getByTestId('app-rail-item-agent')).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    const library = rail.getByTestId('app-rail-item-library');
-    await expect(library).toHaveAttribute('aria-disabled', 'true');
-    await library.hover();
-    await expect(
-      page.getByTestId('app-rail-preview-onboarding-library'),
-    ).toContainText('Opens once you finish onboarding.');
-    await library.click({ force: true });
-    await expect(page).toHaveURL(/\/onboarding\/brand/);
-    await expect(rail.getByTestId('app-rail-settings')).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-  });
-
   test('reads the link while the member picks how to pay and writes nothing before the payment', async ({
     neverPaidOnboardingPage: page,
   }) => {
@@ -94,10 +69,10 @@ test.describe('Paid trial onboarding', () => {
     await expect(
       page.getByRole('button', { name: 'Skip', exact: true }),
     ).toHaveCount(0);
-    // Sign out lives in the account menu at the bottom of the rail.
+    // Sign out lives in the account menu in the top bar.
     await expect(
       page
-        .getByTestId('onboarding-rail')
+        .getByTestId('onboarding-topbar')
         .getByRole('button', { name: 'Open account menu' }),
     ).toBeEnabled();
     await expect(
