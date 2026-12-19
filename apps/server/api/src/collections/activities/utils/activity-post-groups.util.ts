@@ -1,5 +1,6 @@
 import type { ActivityDocument } from '@api/collections/activities/schemas/activity.schema';
 import { normalizeActivityDocument } from '@api/collections/activities/utils/activity-document.util';
+import { POST_EVENT_KEYS } from '@api/collections/activities/utils/folded-rows.util';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -10,12 +11,6 @@ import type {
   IActivityPostStep,
 } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
-
-/** The events that tell one post's story; the feed folds them into one row. */
-export const POST_EVENT_KEYS: readonly string[] = [
-  ActivityKey.POST_LIFECYCLE_TRANSITION,
-  ActivityKey.POST_PUBLISHED,
-];
 
 /**
  * A post writes a handful of events; this only bounds the read against a
@@ -75,19 +70,13 @@ function toStep(event: ActivityDocument): IActivityPostStep | undefined {
 }
 
 interface PostEvents {
-  /** The newest listed event: the one row the feed keeps for the post. */
-  representative?: ActivityDocument;
   /** Newest first. */
   events: ActivityDocument[];
   group: IActivityPostGroup;
   publishedUrl?: string;
 }
 
-function summarizePost(
-  postId: string,
-  events: ActivityDocument[],
-  listedIds: ReadonlySet<string>,
-): PostEvents {
+function summarizePost(postId: string, events: ActivityDocument[]): PostEvents {
   const steps = events
     .map(toStep)
     .filter((step): step is IActivityPostStep => Boolean(step))
@@ -110,9 +99,6 @@ function summarizePost(
       steps,
     },
     publishedUrl,
-    // The newest event the list itself can return: a filtered list keeps its
-    // own events of the post, never one that only the full trail holds.
-    representative: events.find((event) => listedIds.has(event.id)),
   };
 }
 
@@ -160,10 +146,9 @@ function previewFor(
 
 /**
  * One feed row per post. A post's lifecycle writes several activities (each
- * state change, and the publish itself); the page keeps only the newest of
- * them and gives it the whole trail, the post's own text and account, and its
- * first media. The older events of the same post, on this page or another, are
- * dropped: the row appears once, where its newest event sorts.
+ * state change, and the publish itself); the list keeps the newest of them
+ * (`standaloneRows`) and this gives it the whole trail, the post's own text and
+ * account, and its first media.
  *
  * Every read is by id and scoped to the activity's own organization.
  */
@@ -172,7 +157,6 @@ export const collapsePostActivities = traced(
   async (
     prisma: PrismaService,
     activities: ActivityDocument[],
-    listWhere: Record<string, unknown> = {},
   ): Promise<ActivityDocument[]> => {
     const candidates = activities.filter(isPostEvent);
     if (!candidates.length) return activities;
@@ -200,51 +184,35 @@ export const collapsePostActivities = traced(
         loadPostTrails(prisma, organizationId, postIds),
         loadPosts(prisma, organizationId, postIds),
       ]);
-      const rows = [...eventsByPost.values()].flat();
-      const listedIds = new Set(
-        rows.length > 0
-          ? (
-              await prisma.activity.findMany({
-                select: { id: true },
-                take: rows.length,
-                where: scopedWhere(organizationId, {
-                  AND: [listWhere],
-                  id: { in: rows.map((row) => row.id) },
-                }),
-              })
-            ).map((row) => row.id)
-          : [],
-      );
       for (const [postId, events] of eventsByPost) {
         summaries.set(
           `${organizationId}:${postId}`,
-          summarizePost(postId, events.sort(compareNewestFirst), listedIds),
+          summarizePost(postId, events.sort(compareNewestFirst)),
         );
       }
       for (const post of posts)
         postRows.set(`${organizationId}:${post.id}`, post);
     }
 
-    return activities.flatMap((activity) => {
-      if (!isPostEvent(activity)) return [activity];
+    return activities.map((activity) => {
+      if (!isPostEvent(activity)) return activity;
       const key = `${activity.organizationId}:${activity.entityId}`;
       const summary = summaries.get(key);
       // Without the post's own events the row stands as it is.
-      if (!summary) return [activity];
-      // An older event of a post whose newest event sorts elsewhere.
-      if (summary.representative?.id !== activity.id) return [];
+      if (!summary) return activity;
       const post = postRows.get(key);
       const preview = post ? previewFor(post, summary.publishedUrl) : undefined;
       const ingredient = post?.ingredientLinks[0]?.ingredient;
-      return [
-        {
-          ...activity,
-          ...(ingredient ? { ingredient } : {}),
-          isRead: summary.events.every((event) => event.isRead === true),
-          postGroup: summary.group,
-          ...(preview ? { preview } : {}),
-        },
-      ];
+      return {
+        ...activity,
+        ...(ingredient ? { ingredient } : {}),
+        // Only the row that stands for the post answers for its other events.
+        isRead: activity.foldedIntoId
+          ? activity.isRead
+          : summary.events.every((event) => event.isRead === true),
+        postGroup: summary.group,
+        ...(preview ? { preview } : {}),
+      };
     });
   },
 );

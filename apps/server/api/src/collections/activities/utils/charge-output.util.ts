@@ -3,8 +3,7 @@ import {
   GENERATION_INGREDIENT_SELECT,
   type GenerationIngredient,
 } from '@api/collections/activities/utils/generation-ingredient.select';
-import { readGeneratedAssetId } from '@api/collections/credits/services/credit-activity.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { readGeneratedAssetId } from '@api/collections/credits/utils/generated-asset-id.util';
 import {
   ActivitySource,
   ChargeOutputState,
@@ -18,6 +17,12 @@ import {
 import type { Prisma } from '@genfeedai/prisma';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { traced } from '@libs/tracing/traced';
+
+/** The reads a charge is resolved with; a transaction client has them too. */
+export type ChargeReader = Pick<
+  Prisma.TransactionClient,
+  'creditTransaction' | 'ingredient'
+>;
 
 export interface ChargeOutput {
   state: ChargeOutputState;
@@ -203,7 +208,7 @@ function indexAssets<T extends AssetKeys>(assets: readonly T[]): AssetIndex<T> {
 export const loadChargeOutputs = traced(
   'loadChargeOutputs',
   async (
-    prisma: PrismaService,
+    prisma: ChargeReader,
     activities: ChargeActivity[],
   ): Promise<Map<string, ChargeOutput>> => {
     const rows = activities.filter(

@@ -5,6 +5,7 @@ import {
   buildActivityMutation,
   normalizeActivityDocument,
 } from '@api/collections/activities/utils/activity-document.util';
+import { foldActivities } from '@api/services/activity-recording/activity-folding';
 import type {
   ActivityAlertOptions,
   ActivityRef,
@@ -41,7 +42,10 @@ import type { Prisma } from '@genfeedai/prisma';
 /** The delegates recording touches, so any transaction client satisfies it. */
 export type RecordingClient = Pick<
   Prisma.TransactionClient,
+  | '$executeRaw'
   | 'activity'
+  | 'creditTransaction'
+  | 'ingredient'
   | 'member'
   | 'notificationDelivery'
   | 'notificationEvent'
@@ -166,6 +170,7 @@ export async function recordActivityInTransaction(
       value: input.value,
     }),
   });
+  await foldActivities(transaction, [row]);
   const activity = normalizeActivityDocument(row as ActivityDocument);
   const commit = emptyCommit([activity]);
   if (!policy) {
@@ -236,6 +241,8 @@ export async function updateActivityInTransaction(
         },
       }),
   );
+  if (row.entityId !== existing.entityId || row.action !== existing.action)
+    await foldActivities(transaction, [row]);
   const activity = normalizeActivityDocument(row as ActivityDocument);
   const policy =
     input.key && input.key !== existing.action

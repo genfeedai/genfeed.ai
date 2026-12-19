@@ -7497,6 +7497,12 @@ model Activity {
   entityModel    String?
   action         String?
   data           Json?
+  /// The row that stands for this one in the activity feed: a generation's for
+  /// its credit charges, a post's newest event for its older ones. Null for a
+  /// row the feed shows on its own. Kept by the recording API.
+  foldedIntoId   String?
+  foldedInto     Activity?     @relation("ActivityFolding", fields: [foldedIntoId], references: [id], onDelete: SetNull)
+  foldedRows     Activity[]    @relation("ActivityFolding")
   isDeleted      Boolean       @default(false)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
@@ -7508,6 +7514,7 @@ model Activity {
   @@index([organizationId, entityId, isDeleted, createdAt(sort: Desc), id(sort: Desc)], map: "activities_org_entity_deleted_created_id_idx")
   @@index([brandId, isDeleted, createdAt(sort: Desc)], map: "activities_brand_deleted_created_at_idx")
   @@index([userId, isDeleted, createdAt(sort: Desc)], map: "activities_user_deleted_created_at_idx")
+  @@index([foldedIntoId], map: "activities_folded_into_id_idx")
   @@map("activities")
 }
 

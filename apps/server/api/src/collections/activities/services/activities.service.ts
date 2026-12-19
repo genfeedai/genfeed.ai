@@ -11,19 +11,20 @@ import {
   buildActivityMutation,
   normalizeActivityDocument,
 } from '@api/collections/activities/utils/activity-document.util';
-import {
-  countHiddenUnread,
-  loadHiddenActivityIds,
-} from '@api/collections/activities/utils/activity-hidden-rows.util';
 import { collapsePostActivities } from '@api/collections/activities/utils/activity-post-groups.util';
 import { loadChargeOutputs } from '@api/collections/activities/utils/charge-output.util';
-import { hydrateGenerationActivity } from '@api/collections/activities/utils/generation-activity.util';
 import {
-  foldGenerationCharges,
-  loadUnreadFoldedChargeIds,
-} from '@api/collections/activities/utils/generation-charge-groups.util';
+  FOLDED_WHERE,
+  UNREAD_WHERE,
+} from '@api/collections/activities/utils/folded-rows.util';
+import { hydrateGenerationActivity } from '@api/collections/activities/utils/generation-activity.util';
+import { foldGenerationCharges } from '@api/collections/activities/utils/generation-charge-groups.util';
 import { GENERATION_INGREDIENT_SELECT } from '@api/collections/activities/utils/generation-ingredient.select';
 import { normalizeActionOrigin, withActionOriginMetadata } from '@api/index';
+import {
+  type FoldableActivity,
+  foldActivities,
+} from '@api/services/activity-recording/activity-folding';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -39,12 +40,6 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
-
-/**
- * PostgreSQL takes 32,767 parameters per statement. Hidden rows past this many
- * stay in the page query, where the folds still drop them.
- */
-const MAX_EXCLUDED_IDS = 30_000;
 
 /**
  * Reads and read-state edits for activities. Recording an activity (create,
@@ -88,36 +83,6 @@ export class ActivitiesService extends BaseService<
     };
   }
 
-  /**
-   * A list page without the rows the folds drop, so the page is full and the
-   * totals count what the reader sees. Pass its rows to
-   * `collapsePostActivities` and `foldGenerationCharges` with the same filter.
-   */
-  async findVisible(
-    aggregate: { orderBy?: unknown; where: Record<string, unknown> },
-    options: AggregationOptions,
-  ): Promise<AggregatePaginateResult<ActivityDocument>> {
-    const hiddenIds = await loadHiddenActivityIds(
-      this.prisma,
-      this.scopeListWhere(aggregate.where),
-    );
-    if (!hiddenIds.length) return await this.findAll(aggregate, options);
-    const result = await this.findAll(
-      {
-        ...aggregate,
-        where: {
-          ...aggregate.where,
-          id: { notIn: hiddenIds.slice(0, MAX_EXCLUDED_IDS) },
-        },
-      },
-      options,
-    );
-    const remaining = Math.max(0, hiddenIds.length - MAX_EXCLUDED_IDS);
-    return options.pagination === false || !remaining
-      ? result
-      : { ...result, totalDocs: Math.max(0, result.totalDocs - remaining) };
-  }
-
   /** The list's where, through the tenant and soft-delete filter it reads with. */
   private scopeListWhere(
     where: Record<string, unknown>,
@@ -128,27 +93,25 @@ export class ActivitiesService extends BaseService<
   }
 
   /**
-   * Folds each post's lifecycle events into one row, with the trail the post
-   * went through, its text and account, and its first media. Run it on a
-   * listed page before `attachDisplayContext`, under the list's tenant scope.
+   * Gives each post's row the trail the post went through, its text and
+   * account, and its first media. Run it on a listed page before
+   * `attachDisplayContext`, under the list's tenant scope.
    */
   async collapsePostActivities(
     activities: ActivityDocument[],
-    listWhere?: Record<string, unknown>,
   ): Promise<ActivityDocument[]> {
-    return await collapsePostActivities(this.prisma, activities, listWhere);
+    return await collapsePostActivities(this.prisma, activities);
   }
 
   /**
-   * Folds each generation's credit charges into the generation's own row, which
-   * then shows what it cost. Run it on a listed page before
+   * Shows on each generation's row what its credit charges add up to, and
+   * whether all of them were read. Run it on a listed page before
    * `attachDisplayContext`, under the list's tenant scope.
    */
   async foldGenerationCharges(
     activities: ActivityDocument[],
-    listWhere?: Record<string, unknown>,
   ): Promise<ActivityDocument[]> {
-    return await foldGenerationCharges(this.prisma, activities, listWhere);
+    return await foldGenerationCharges(this.prisma, activities);
   }
 
   /**
@@ -198,25 +161,21 @@ export class ActivitiesService extends BaseService<
   }
 
   /**
-   * Unread rows in a scope, as the list shows them: everything the scope lists
-   * minus the rows marked read, then corrected for the rows the list folds
-   * away. `isRead` lives in the `data` JSON and is absent on a never-opened
-   * row, so the read rows are the ones that can be matched directly.
+   * Unread rows in a scope, as the list shows them: the listed rows that are
+   * unread themselves or stand for a row that is.
    */
   async countUnread(where: Record<string, unknown>): Promise<number> {
-    const countRows = (filter: Record<string, unknown>): Promise<number> => {
-      const scoped = this.scopeListWhere(filter);
-      // tenant-scope-ignore: `scoped` is the controller's list scope (brand, organization or owner) run through the BaseService tenant and soft-delete filter, the same where the list reads
-      return this.prisma.activity.count({
-        where: scoped as Prisma.ActivityWhereInput,
-      });
+    const isUnread: Prisma.ActivityWhereInput = {
+      OR: [
+        UNREAD_WHERE,
+        { foldedRows: { some: { AND: [FOLDED_WHERE, UNREAD_WHERE] } } },
+      ],
     };
-    const [all, read, hidden] = await Promise.all([
-      countRows(where),
-      countRows({ ...where, data: { equals: true, path: ['isRead'] } }),
-      countHiddenUnread(this.prisma, this.scopeListWhere(where)),
-    ]);
-    return Math.max(0, all - read - hidden);
+    const scoped = this.scopeListWhere(where);
+    // tenant-scope-ignore: `scoped` is the controller's list scope (brand, organization or owner) run through the BaseService tenant and soft-delete filter, the same where the list reads
+    return await this.prisma.activity.count({
+      where: { AND: [scoped as Prisma.ActivityWhereInput, isUnread] },
+    });
   }
 
   async hydrateGenerationActivities(
@@ -330,35 +289,50 @@ export class ActivitiesService extends BaseService<
 
     const updated = await super.patch(id, { ...mutation });
     if (updateDto.isRead === true && existing?.organizationId) {
-      await this.markFoldedChargesRead(id, existing.organizationId);
+      const foldedRows = await this.loadUnreadFoldedRows(
+        existing.organizationId,
+        [id],
+      );
+      if (foldedRows.length) {
+        await this.prisma.$transaction(
+          this.markRowsRead(existing.organizationId, foldedRows),
+        );
+      }
     }
+    if (updateDto.isDeleted !== undefined) await this.refold([updated]);
     return updated;
   }
 
-  /** The charges behind a generation's row have no row of their own to open. */
-  private async markFoldedChargesRead(
-    id: string,
+  /** The rows a listed row stands for have no row of their own to open. */
+  private async loadUnreadFoldedRows(
     organizationId: string,
-  ): Promise<void> {
-    const chargeRowIds = await loadUnreadFoldedChargeIds(
-      this.prisma,
-      organizationId,
-      [id],
-    );
-    if (!chargeRowIds.length) return;
-    const rows = await this.prisma.activity.findMany({
+    ids: string[],
+  ): Promise<Pick<ActivityDocument, 'data' | 'id'>[]> {
+    // sql-risk-audit: ignore unbounded-read -- Only the rows folded into the given ones: a generation's charges or a post's events. A take could leave one unread that nobody can open.
+    return await this.prisma.activity.findMany({
       select: { data: true, id: true },
-      take: chargeRowIds.length,
-      where: scopedWhere(organizationId, { id: { in: chargeRowIds } }),
+      where: scopedWhere(organizationId, {
+        AND: [FOLDED_WHERE, UNREAD_WHERE],
+        foldedIntoId: { in: ids },
+      }),
     });
-    await this.prisma.$transaction(
-      rows.map((row) =>
-        this.prisma.activity.update({
-          data: { data: this.withReadState(row.data, true) },
-          where: scopedWhere(organizationId, { id: row.id }),
-        }),
-      ),
+  }
+
+  private markRowsRead(
+    organizationId: string,
+    rows: Pick<ActivityDocument, 'data' | 'id'>[],
+  ) {
+    return rows.map((row) =>
+      this.prisma.activity.update({
+        data: { data: this.withReadState(row.data, true) },
+        where: scopedWhere(organizationId, { id: row.id }),
+      }),
     );
+  }
+
+  /** A deleted row stands for nothing: its folded rows need another, or none. */
+  private async refold(rows: FoldableActivity[]): Promise<void> {
+    await this.prisma.$transaction((tx) => foldActivities(tx, rows));
   }
 
   /** The stored `data` with the read state set and every other key kept. */
@@ -388,8 +362,8 @@ export class ActivitiesService extends BaseService<
    * `isRead` has to be merged into each row's `data` JSON without clobbering
    * the sibling keys `bulkPatch` destroys).
    *
-   * Marking a generation read also marks the charges folded into its row. They
-   * are extra writes, so the result still reports only the supplied ids.
+   * Marking a row read also marks the rows folded into it. They are extra
+   * writes, so the result still reports only the supplied ids.
    */
   async bulkUpdateScoped(params: {
     ids: string[];
@@ -407,7 +381,14 @@ export class ActivitiesService extends BaseService<
     const uniqueIds = [...new Set(ids)];
 
     const permitted = await this.prisma.activity.findMany({
-      select: { data: true, id: true },
+      select: {
+        action: true,
+        data: true,
+        entityId: true,
+        entityModel: true,
+        id: true,
+        organizationId: true,
+      },
       where: {
         id: { in: uniqueIds },
         isDeleted: false,
@@ -445,23 +426,8 @@ export class ActivitiesService extends BaseService<
           });
         }
       } else {
-        const chargeRowIds = isRead
-          ? await loadUnreadFoldedChargeIds(
-              this.prisma,
-              organizationId,
-              writeIds,
-            )
-          : [];
-        const chargeRows = chargeRowIds.length
-          ? await this.prisma.activity.findMany({
-              select: { data: true, id: true },
-              take: chargeRowIds.length,
-              where: scopedWhere(organizationId, {
-                id: {
-                  in: chargeRowIds.filter((id) => !permittedById.has(id)),
-                },
-              }),
-            })
+        const foldedRows = isRead
+          ? await this.loadUnreadFoldedRows(organizationId, writeIds)
           : [];
         await this.prisma.$transaction([
           ...writeIds.map((id) => {
@@ -480,13 +446,16 @@ export class ActivitiesService extends BaseService<
               },
             });
           }),
-          ...chargeRows.map((row) =>
-            this.prisma.activity.update({
-              data: { data: this.withReadState(row.data, isRead) },
-              where: scopedWhere(organizationId, { id: row.id }),
-            }),
+          ...this.markRowsRead(
+            organizationId,
+            foldedRows.filter(({ id }) => !permittedById.has(id)),
           ),
         ]);
+      }
+      if (isDeleted !== undefined) {
+        await this.refold(
+          writeIds.flatMap((id) => permittedById.get(id) ?? []),
+        );
       }
     }
 
