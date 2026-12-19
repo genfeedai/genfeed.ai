@@ -2,12 +2,12 @@
 
 import { useReactFlow } from '@xyflow/react';
 import { useEffect, useRef } from 'react';
+import { FIT_PADDING } from '../lib/fitPadding';
 import { useWorkflowStore } from '../stores/workflow';
 
 const SMALL_GRAPH_NODE_LIMIT = 2;
 const SMALL_GRAPH_MAX_ZOOM = 0.9;
 const SMALL_GRAPH_MIN_ZOOM = 0.35;
-const SMALL_GRAPH_PADDING = 0.24;
 
 export function SmallGraphViewportGuard() {
   const nodes = useWorkflowStore((state) => state.nodes);
@@ -46,7 +46,7 @@ export function SmallGraphViewportGuard() {
         duration: 180,
         maxZoom: SMALL_GRAPH_MAX_ZOOM,
         minZoom: SMALL_GRAPH_MIN_ZOOM,
-        padding: SMALL_GRAPH_PADDING,
+        padding: FIT_PADDING.smallGraph,
       });
     });
 

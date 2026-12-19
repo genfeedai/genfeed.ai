@@ -110,7 +110,7 @@ describe('usePaneActions', () => {
         result.current.fitView();
       });
 
-      expect(mockFitView).toHaveBeenCalledWith({ padding: 0.2 });
+      expect(mockFitView).toHaveBeenCalledWith({ padding: '8%' });
     });
   });
 
@@ -163,7 +163,7 @@ describe('usePaneActions', () => {
         vi.advanceTimersByTime(50);
       });
 
-      expect(mockFitView).toHaveBeenCalledWith({ padding: 0.2 });
+      expect(mockFitView).toHaveBeenCalledWith({ padding: '8%' });
     });
   });
 });

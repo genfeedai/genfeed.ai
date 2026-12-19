@@ -7,7 +7,6 @@ import {
   ConnectionMode,
   type EdgeChangeset,
   type EdgeTypes,
-  type FitViewOptions,
   MiniMap,
   type Node,
   type NodeChangeset,
@@ -45,6 +44,7 @@ import {
   isEventFromHandle,
   supportsImageInput,
 } from '../lib';
+import { getCanvasFitViewOptions } from '../lib/fitPadding';
 import {
   decodeWorkflowNodeTransfer,
   WORKFLOW_NODE_TRANSFER_TYPE,
@@ -93,22 +93,6 @@ const edgeTypesMap: EdgeTypes = {
 };
 
 const MINIMAP_HIDE_DELAY = 1500;
-
-// The tool row ends about 48px below the canvas top; the run bar starts about
-// 68px above its bottom. The first fit keeps nodes between them, so titles stay
-// readable and a node's own buttons stay clickable.
-function getFitViewOptions(
-  hasCanvasTools: boolean,
-  hasBottomBar: boolean,
-): FitViewOptions {
-  return {
-    padding: {
-      bottom: hasBottomBar ? '88px' : 0.1,
-      top: hasCanvasTools ? '72px' : 0.1,
-      x: 0.1,
-    },
-  };
-}
 
 interface StyledWorkflowEdgesOptions {
   activeNodeExecutions: ReturnType<
@@ -837,7 +821,7 @@ export function WorkflowCanvas({
   });
 
   const fitViewOptions = useMemo(
-    () => getFitViewOptions(hasCanvasTools, hasBottomBar),
+    () => getCanvasFitViewOptions(hasCanvasTools, hasBottomBar),
     [hasBottomBar, hasCanvasTools],
   );
   const { markTouched, markTouchedOnUserMove, refitAfterResize } =
