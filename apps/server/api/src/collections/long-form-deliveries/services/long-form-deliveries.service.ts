@@ -1,6 +1,7 @@
 import type { BrandAccessActor } from '@api/authorization/brand-access/brand-access.service';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
+import { resolveArticleBrandContext } from '@api/collections/articles/utils/article-brand-context.util';
 import {
   buildContentPreview,
   isGatedContent,
@@ -46,6 +47,8 @@ import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 export type LongFormDeliveryContext = {
+  /** Brands a limited API key may use; unset means no key limit. */
+  allowedBrandIds?: string[];
   apiKeyId?: string;
   brandId: string;
   isApiKey?: boolean;
@@ -100,15 +103,22 @@ export class LongFormDeliveriesService {
    * Deliver an article to a connected Ghost, WordPress, Medium, Dev.to or X
    * account: publish immediately (and mark it published in the workspace),
    * create a provider draft (X, Dev.to), or schedule for a future timestamp.
-   * Access matches the article editor's publish path: the caller's brand,
-   * their own or an organization-scoped article, and the assigned-only brand
-   * rule.
+   * Access matches the article editor's publish path: the brand the request
+   * names or else the caller's active brand, their own or an
+   * organization-scoped article, and the assigned-only brand rule.
    */
   async deliverArticle(
     ctx: LongFormDeliveryContext,
     articleId: string,
     dto: CreateArticleDeliveryDto,
   ): Promise<IReleaseGroup> {
+    const brandId = await resolveArticleBrandContext(
+      this.prisma,
+      ctx.organizationId,
+      ctx.brandId,
+      dto.brandId,
+      ctx.allowedBrandIds,
+    );
     const article = await this.prisma.article.findFirst({
       select: {
         accessLevel: true,
@@ -123,7 +133,7 @@ export class LongFormDeliveriesService {
         updatedAt: true,
       },
       where: scopedWhere(ctx.organizationId, {
-        brandId: ctx.brandId,
+        brandId,
         id: articleId,
         OR: [{ userId: ctx.userId }, { scope: 'ORGANIZATION' }],
       }),
@@ -204,7 +214,7 @@ export class LongFormDeliveriesService {
         { status: ArticleStatus.PUBLISHED },
         ctx.userId,
         ctx.organizationId,
-        ctx.brandId,
+        brandId,
       );
     }
 

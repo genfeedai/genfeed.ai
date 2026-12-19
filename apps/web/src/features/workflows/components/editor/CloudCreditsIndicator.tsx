@@ -33,7 +33,7 @@ function SavedWorkflowPrice() {
   const { data, isError, isFetching } = useAuthedQuery({
     enabled: Boolean(workflowId),
     queryFn: (service: WorkflowApiService, signal) =>
-      service.getCreditsEstimate(workflowId ?? '', signal),
+      service.getCreditsEstimate(workflowId ?? '', { signal }),
     queryKey: ['workflow-credits-estimate', workflowId],
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,

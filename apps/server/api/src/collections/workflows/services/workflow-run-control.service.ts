@@ -175,7 +175,7 @@ export class WorkflowRunControlService {
   async validateCredits(
     input: WorkflowCreditEstimateInput,
   ): Promise<CreditEstimate> {
-    const { nodeIds = [], organizationId, workflowId } = input;
+    const { nodeIds = [], organizationId, runId, workflowId } = input;
     const workflow = await this.workflowsService.findOne({
       id: workflowId,
       organizationId,
@@ -183,6 +183,17 @@ export class WorkflowRunControlService {
 
     if (!workflow) {
       throw new NotFoundException('Workflow');
+    }
+
+    const savedRun = runId
+      ? await this.workflowExecutionsService.findOne({
+          id: runId,
+          organizationId,
+          workflowId,
+        })
+      : null;
+    if (runId && !savedRun) {
+      throw new NotFoundException('Execution run', runId);
     }
 
     const availableCredits = this.creditsUtilsService
@@ -211,7 +222,11 @@ export class WorkflowRunControlService {
     const quotedCredits =
       steps.some(({ pricing }) => pricing === 'quoted') &&
       steps.every(({ pricing }) => pricing !== null)
-        ? await this.quoteStepCredits(workflow, input)
+        ? await this.quoteStepCredits(
+            workflow,
+            input,
+            savedRun?.inputValues ?? {},
+          )
         : null;
 
     const resolveCredits = (
@@ -249,6 +264,7 @@ export class WorkflowRunControlService {
   private async quoteStepCredits(
     workflow: WorkflowDocument,
     input: WorkflowCreditEstimateInput,
+    inputValues: Record<string, unknown>,
   ): Promise<Map<string, WorkflowStepCredits> | null> {
     const { actorScopes, actorUserId, apiKeyId, nodeIds = [] } = input;
     if (
@@ -274,7 +290,7 @@ export class WorkflowRunControlService {
                 respectLocks: false,
               }
             : { mode: 'full', respectLocks: false },
-        trigger: { data: {}, platform: 'manual', type: 'manual' },
+        trigger: { data: inputValues, platform: 'manual', type: 'manual' },
         workflowId: input.workflowId,
         workflowVersionId: workflow.versionId,
       });

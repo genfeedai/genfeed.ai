@@ -98,7 +98,7 @@ describe('ScheduledInspector', () => {
     renderInspector(WORKFLOW);
 
     expect(screen.getByText(/Every day at noon/)).toBeInTheDocument();
-    expect(screen.getByText('Mon, Dec 7, 12:00 PM')).toBeInTheDocument();
+    expect(screen.getByText('Mon, Dec 7, 12:00 PM UTC')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: /Failed/ })).toHaveAttribute(
       'href',
       '/acme/demo/automation/runs/run-9',

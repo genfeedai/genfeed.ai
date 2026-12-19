@@ -18,6 +18,7 @@
       "tags": "Tags",
       "type": "Tipo"
     },
+    "openVideoWithSound": "Abrir {label} para reproducirlo con sonido",
     "toolbar": {
       "activeFilterCount": "{count, plural, one {# filtro aplicado} other {# filtros aplicados}}",
       "canvas": "Lienzo",

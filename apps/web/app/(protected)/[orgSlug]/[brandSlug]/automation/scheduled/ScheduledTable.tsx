@@ -62,7 +62,7 @@ export default function ScheduledTable({
   const columns = useMemo<TableColumn<ScheduledItem>[]>(
     () => [
       {
-        className: 'w-full max-w-0',
+        className: 'w-full min-w-48 max-w-0',
         header: translate('columns.schedule'),
         key: 'name',
         render: (item) => {
