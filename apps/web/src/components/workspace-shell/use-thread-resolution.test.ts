@@ -201,6 +201,18 @@ describe('useThreadResolution', () => {
     ).toEqual([101, 102]);
   });
 
+  it('says it is still reading until every resolved thread is in', async () => {
+    const api = makeApi([
+      makeThread('only', { status: AgentThreadStatus.ARCHIVED }),
+    ]);
+    const { result } = renderHook(() => useThreadResolution(api, 'org-1'));
+    expect(result.current.isLoadingResolved).toBe(true);
+
+    await waitFor(() => expect(result.current.isLoadingResolved).toBe(false));
+
+    expect(result.current.isResolved('only')).toBe(true);
+  });
+
   it('offers no further page when the list ends inside the cap', async () => {
     const api = makeApi([
       makeThread('only', { status: AgentThreadStatus.ARCHIVED }),

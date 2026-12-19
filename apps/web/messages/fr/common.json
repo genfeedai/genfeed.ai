@@ -2293,6 +2293,7 @@
       "title": "Transférer à un coéquipier"
     },
     "loadFailed": "Impossible de charger vos fils.",
+    "loadMore": "Charger plus",
     "loadMoreResolved": "Charger plus de fils résolus",
     "loading": "Chargement des fils",
     "noMatches": "Aucun fil ne correspond.",
@@ -2302,6 +2303,7 @@
     "resolved": "Résolu",
     "retryLoad": "Réessayer",
     "search": "Rechercher des fils",
+    "searching": "Recherche dans tous vos fils…",
     "selection": {
       "bulkFailed": "{count, plural, one {# fil n'a pas pu être mis à jour et reste sélectionné.} other {# fils n'ont pas pu être mis à jour et restent sélectionnés.}}",
       "clear": "Effacer",

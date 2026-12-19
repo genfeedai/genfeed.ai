@@ -152,6 +152,7 @@ function AppProtectedSidebarContent({
     hasLoadFailed,
     isLoading: isLoadingThreads,
     lastConversationHref,
+    paging,
     resolution,
     retryLoad,
   } = useAgentThreadDirectory();
@@ -460,11 +461,13 @@ function AppProtectedSidebarContent({
             hasLoadFailed={hasLoadFailed}
             isLoading={isLoadingThreads}
             isLoadingMoreResolved={resolution.isLoadingMoreResolved}
+            isLoadingResolved={resolution.isLoadingResolved}
             onLoadMoreResolved={resolution.loadMoreResolved}
             onRetryLoad={retryLoad}
             onReopenThread={resolution.reopenThread}
             onResolveThread={resolution.resolveThread}
             openThreadId={extractAgentConversationId(pathname)}
+            paging={paging}
             pendingThreadIds={resolution.pendingThreadIds}
             resolvedThreads={resolution.resolvedThreads}
             threads={threads}

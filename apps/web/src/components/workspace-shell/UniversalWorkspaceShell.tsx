@@ -671,7 +671,7 @@ function UniversalWorkspaceShellContent({
     !normalizedPathname.endsWith('/new')
       ? `workflow:${rawPathname}`
       : null;
-  const { isLoading: isThreadListLoading } = useAgentThreadDirectory();
+  const threadDirectory = useAgentThreadDirectory();
   const dockThreads = useAgentDockThreads(
     agentApiService,
     isConversationHost,
@@ -1208,7 +1208,7 @@ function UniversalWorkspaceShellContent({
         >
           <AgentDockHistory
             activeThreadId={dockThreads.activeThreadId}
-            isThreadListLoading={isThreadListLoading}
+            isThreadListLoading={threadDirectory.isLoading}
             onSelectThread={handleSelectThread}
             threads={dockThreads.threads}
           />
@@ -1246,8 +1246,18 @@ function UniversalWorkspaceShellContent({
           apiService={agentApiService}
           assistantHref={orgHref(APP_ROUTES.AGENT.ROOT)}
           getThreadHref={getThreadHref}
-          isLoading={isThreadListLoading}
+          hasLoadFailed={threadDirectory.hasLoadFailed}
+          hasMoreResolved={threadDirectory.resolution.hasMoreResolved}
+          isLoading={threadDirectory.isLoading}
+          isLoadingMoreResolved={
+            threadDirectory.resolution.isLoadingMoreResolved
+          }
+          isLoadingResolved={threadDirectory.resolution.isLoadingResolved}
+          onLoadMoreResolved={threadDirectory.resolution.loadMoreResolved}
           onNewThread={dockThreads.startThread}
+          onRetryLoad={threadDirectory.retryLoad}
+          paging={threadDirectory.paging}
+          resolvedThreads={threadDirectory.resolution.resolvedThreads}
           threads={threads}
         />
       ),
@@ -1256,7 +1266,7 @@ function UniversalWorkspaceShellContent({
     activeThread?.title,
     agentApiService,
     contextSidebar,
-    isThreadListLoading,
+    threadDirectory,
     dockThreads.startThread,
     getThreadHref,
     openFullConversation,

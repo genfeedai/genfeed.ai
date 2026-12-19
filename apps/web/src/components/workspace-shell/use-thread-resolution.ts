@@ -67,6 +67,7 @@ export function useThreadResolution(
   // The next archived page to ask for, or null once a short page ended the list.
   const [nextResolvedPage, setNextResolvedPage] = useState<number | null>(null);
   const [isLoadingMoreResolved, setIsLoadingMoreResolved] = useState(false);
+  const [hasReadResolved, setHasReadResolved] = useState(false);
   // Cancels everything this organization still has in flight.
   const scopeControllerRef = useRef<AbortController | null>(null);
 
@@ -75,6 +76,7 @@ export function useThreadResolution(
     setPendingThreadIds(new Set());
     setNextResolvedPage(null);
     setIsLoadingMoreResolved(false);
+    setHasReadResolved(false);
   });
 
   const mergeResolved = useCallback((loaded: readonly AgentThread[]) => {
@@ -121,7 +123,11 @@ export function useThreadResolution(
       setNextResolvedPage(RESOLVED_LIST_MAX_PAGES + 1);
     };
 
-    void loadResolvedThreads();
+    void loadResolvedThreads().finally(() => {
+      if (!controller.signal.aborted) {
+        setHasReadResolved(true);
+      }
+    });
 
     return () => controller.abort();
   }, [apiService, mergeResolved, organizationId]);
@@ -270,6 +276,8 @@ export function useThreadResolution(
   return {
     hasMoreResolved: nextResolvedPage !== null,
     isLoadingMoreResolved,
+    isLoadingResolved:
+      apiService !== null && organizationId !== null && !hasReadResolved,
     isPending,
     isResolved,
     loadMoreResolved,

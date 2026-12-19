@@ -17,6 +17,8 @@ export interface ThreadResolutionState extends AgentThreadResolution {
   /** More archived threads exist past the ones loaded so far. */
   hasMoreResolved: boolean;
   isLoadingMoreResolved: boolean;
+  /** The first read of the archived threads is still running. */
+  isLoadingResolved: boolean;
   /** Loads the next page of archived threads. */
   loadMoreResolved: () => Promise<void>;
 }

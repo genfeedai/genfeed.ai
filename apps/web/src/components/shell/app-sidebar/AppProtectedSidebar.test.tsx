@@ -118,8 +118,8 @@ vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
     agentApiService: {},
     buildThreadHref: (id: string) => `/acme/brand/agent/${id}`,
     isLoading: false,
-    resolution: {},
     lastConversationHref: state.lastConversationHref,
+    resolution: {},
   }),
 }));
 

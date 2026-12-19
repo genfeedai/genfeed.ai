@@ -24,6 +24,9 @@ and in the phone drawer. There is no app rail and no app switcher.
   Back to threads above it.
 - Opening a thread scrolls its row into view once, unless it is already visible
   or the person is using the list.
+- The list starts with the newest threads. Load more at the end of Earlier reads
+  on, and a search reads every thread that is left before it says nothing
+  matches.
 - In the phone drawer, whatever opens behind the drawer closes it: links, and
   buttons through `useSidebarClose`.
 - Connectors, Settings and the account menu sit at the foot.

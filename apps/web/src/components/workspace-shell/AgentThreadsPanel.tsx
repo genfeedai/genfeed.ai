@@ -30,7 +30,7 @@ import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
 import { Sparkles, SquarePen } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
 import { useAgentThreadGroups } from '@/components/workspace-shell/use-agent-thread-groups';
 import { useAgentThreadMembers } from '@/components/workspace-shell/use-agent-thread-members';
@@ -39,6 +39,10 @@ import { useScrollToOpenThread } from '@/components/workspace-shell/use-scroll-t
 import AgentThreadHandoffDialog from './AgentThreadHandoffDialog';
 import AgentThreadPicture from './AgentThreadPicture';
 import AgentThreadShareActionDialog from './AgentThreadShareActionDialog';
+import {
+  AgentThreadsLoadFailed,
+  AgentThreadsLoadMore,
+} from './AgentThreadsPaging';
 import { reloadOpenThreadMessages } from './reload-open-thread-messages.util';
 
 /** Open by default: what needs the operator, what runs, what just finished. */
@@ -80,6 +84,7 @@ export default function AgentThreadsPanel({
   hasLoadFailed = false,
   isLoading = false,
   isLoadingMoreResolved = false,
+  isLoadingResolved = false,
   onLoadMoreResolved,
   onNewThread,
   onOpenThread,
@@ -87,6 +92,7 @@ export default function AgentThreadsPanel({
   onRetryLoad,
   onResolveThread,
   openThreadId = null,
+  paging,
   pendingThreadIds,
   resolvedThreads,
   threads,
@@ -286,6 +292,33 @@ export default function AgentThreadsPanel({
   };
   const isSearching = searchQuery.trim().length > 0;
   const canLoadMoreResolved = hasMoreResolved && Boolean(onLoadMoreResolved);
+  const hasMoreThreads = paging?.hasMore ?? false;
+  const isSearchIncomplete =
+    isSearching &&
+    (isLoading || isLoadingResolved || (paging?.isLoadingMore ?? false));
+  // A failed read offers its retry where the operator asked for more threads.
+  const isLoadMoreFailed =
+    hasLoadFailed && hasMoreThreads && !isSearching && visibleCount > 0;
+  const loadMoreRows: Partial<Record<keyof ChildThreadGroups, ReactNode>> = {
+    recent: isLoadMoreFailed ? (
+      <li>
+        <AgentThreadsLoadFailed onRetry={onRetryLoad} />
+      </li>
+    ) : hasMoreThreads && !hasLoadFailed && !isSearchIncomplete ? (
+      <AgentThreadsLoadMore
+        isLoading={paging?.isLoadingMore ?? false}
+        label={translate('loadMore')}
+        onLoadMore={() => paging?.loadMore(brandId)}
+      />
+    ) : null,
+    resolved: canLoadMoreResolved ? (
+      <AgentThreadsLoadMore
+        isLoading={isLoadingMoreResolved}
+        label={translate('loadMoreResolved')}
+        onLoadMore={() => void onLoadMoreResolved?.()}
+      />
+    ) : null,
+  };
   const foldTitles = {
     recent: translate('groups.earlier'),
     resolved: translate('groups.resolved'),
@@ -448,7 +481,10 @@ export default function AgentThreadsPanel({
             <SearchField
               ariaLabel={translate('search')}
               className="w-full"
-              onChange={(event) => setSearchQuery(event.target.value)}
+              onChange={(event) => {
+                setSearchQuery(event.target.value);
+                if (event.target.value.trim()) paging?.loadAll();
+              }}
               placeholder={translate('search')}
               value={searchQuery}
             >
@@ -521,30 +557,29 @@ export default function AgentThreadsPanel({
             />
           </ul>
         ) : null}
-        {hasLoadFailed ? (
-          <div className="flex items-center gap-2 px-2" role="alert">
-            <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-              {translate('loadFailed')}
-            </p>
-            <Button
-              onClick={onRetryLoad}
-              size={ButtonSize.SM}
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-            >
-              {translate('retryLoad')}
-            </Button>
-          </div>
+        {hasLoadFailed && !isLoadMoreFailed ? (
+          <AgentThreadsLoadFailed onRetry={onRetryLoad} />
         ) : null}
-        {hasLoadFailed && visibleCount === 0 ? null : isLoading &&
-          visibleCount === 0 ? (
+        {isSearchIncomplete ? (
           <p className="px-2 text-sm text-muted-foreground" role="status">
-            {translate('loading')}
+            {translate('searching')}
           </p>
-        ) : visibleCount === 0 ? (
-          <p className="px-2 text-sm text-muted-foreground">
-            {isSearching ? translate('noMatches') : translate('empty')}
-          </p>
+        ) : null}
+        {visibleCount === 0 ? (
+          isSearchIncomplete ? null : isLoading ? (
+            <p className="px-2 text-sm text-muted-foreground" role="status">
+              {translate('loading')}
+            </p>
+          ) : loadMoreRows.recent || loadMoreRows.resolved ? (
+            <ul>
+              {loadMoreRows.recent}
+              {loadMoreRows.resolved}
+            </ul>
+          ) : hasLoadFailed ? null : (
+            <p className="px-2 text-sm text-muted-foreground">
+              {isSearching ? translate('noMatches') : translate('empty')}
+            </p>
+          )
         ) : (
           <>
             {isQueueClear && !isSearching ? (
@@ -568,7 +603,7 @@ export default function AgentThreadsPanel({
               </ThreadListSection>
             ))}
             {FOLDED_GROUPS.map((key) => {
-              const canLoadMore = key === 'resolved' && canLoadMoreResolved;
+              const loadMoreRow = loadMoreRows[key];
               const openThread = groups[key].find(
                 (thread) => thread.id === openThreadId,
               );
@@ -576,7 +611,7 @@ export default function AgentThreadsPanel({
                 <ThreadListSection
                   currentRow={openThread ? renderRow(openThread) : undefined}
                   data-testid={`agent-threads-panel-group-${key}`}
-                  hasMore={canLoadMore}
+                  hasMore={Boolean(loadMoreRow)}
                   isDefaultCollapsed={!isSearching && !openThread}
                   itemCount={groups[key].length}
                   // Remounts when the open thread enters or leaves the group,
@@ -590,21 +625,7 @@ export default function AgentThreadsPanel({
                   title={foldTitles[key]}
                 >
                   {groups[key].map(renderRow)}
-                  {canLoadMore ? (
-                    <li>
-                      <Button
-                        className="w-full justify-center"
-                        isLoading={isLoadingMoreResolved}
-                        onClick={() => void onLoadMoreResolved?.()}
-                        size={ButtonSize.SM}
-                        textTransform="none"
-                        variant={ButtonVariant.GHOST}
-                        withWrapper={false}
-                      >
-                        {translate('loadMoreResolved')}
-                      </Button>
-                    </li>
-                  ) : null}
+                  {loadMoreRow}
                 </ThreadListSection>
               );
             })}
