@@ -243,8 +243,8 @@ export default function LoginBetterAuth({
 
   // use-effect-audit: ignore synchronize the native sign-in handoff and unsubscribe from desktop session changes
   useEffect(() => {
+    dropUnclaimedSignedOutMessage(callbackURL);
     if (!isDesktop) {
-      dropUnclaimedSignedOutMessage(callbackURL);
       if (
         mobileGoogle &&
         !isActionsDisabled &&

@@ -1739,13 +1739,50 @@ describe('proxy', () => {
       );
     });
 
-    it('keeps sending a signed-out desktop root visit to login', async () => {
+    it('opens the signed-out page in a desktop app that is not connected', async () => {
       const { default: proxy } = await import('./proxy');
 
       const response = await proxy(
         makeDesktopRequest('/', { hasSession: false }),
       );
 
+      expect(response.status).toBe(307);
+      expect(response.headers.get('location')).toBe(
+        'http://localhost:3000/login/start',
+      );
+    });
+
+    it('sends a connected desktop app without its browser session to login', async () => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(
+        makeDesktopRequest('/', {
+          desktopToken: 'gf_valid_desktop_token',
+          hasSession: false,
+        }),
+      );
+
+      expect(response.headers.get('location')).toBe(
+        'http://localhost:3000/login',
+      );
+    });
+
+    it.each([
+      '/settings',
+      '/workspace',
+      '/library',
+      '/acme/moonrise-studio',
+      '/acme/~/settings',
+      '/admin',
+      '/onboarding',
+    ])('keeps sending signed-out desktop %s to login', async (pathname) => {
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(
+        makeDesktopRequest(pathname, { hasSession: false }),
+      );
+
+      expect(response.status).toBe(307);
       expect(new URL(response.headers.get('location') ?? '').pathname).toBe(
         '/login',
       );
