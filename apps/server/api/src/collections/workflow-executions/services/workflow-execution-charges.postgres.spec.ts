@@ -83,6 +83,7 @@ describe.skipIf(!connectionString)(
         workflow: string,
         credits: number,
         extra: {
+          createdAt?: Date;
           isDeleted?: boolean;
           metadata?: Record<string, string>;
           organizationId?: string;
