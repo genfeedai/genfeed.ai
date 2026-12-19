@@ -166,7 +166,7 @@ export function useCharactersPage(
             ...(isOrganizationScope ? { allBrands: true } : {}),
             limit: ITEMS_PER_PAGE,
             page: currentPage,
-            ...(search ? { search } : {}),
+            search,
           },
           signal,
         );

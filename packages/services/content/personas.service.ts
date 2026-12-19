@@ -74,9 +74,15 @@ export class PersonasService extends BaseService<
     return BaseService.getDataServiceInstance(PersonasService, token);
   }
 
-  /** One character page with metadata from the same response. */
+  /**
+   * One character page with metadata from the same response. A blank search
+   * lists every character.
+   */
   async listCharactersPage(
-    query: {
+    {
+      search,
+      ...query
+    }: {
       allBrands?: boolean;
       limit?: number;
       page?: number;
@@ -84,7 +90,11 @@ export class PersonasService extends BaseService<
     } = {},
     signal?: AbortSignal,
   ): Promise<IPaginatedResponse<BrandCharacterListItem>> {
-    const page = await this.findAllPage(query, signal);
+    const text = search?.trim();
+    const page = await this.findAllPage(
+      text ? { ...query, search: text } : query,
+      signal,
+    );
     return { ...page, items: toCharacterListItems(page.items) };
   }
 

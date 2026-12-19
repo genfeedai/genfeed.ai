@@ -441,7 +441,7 @@ describe('LibraryCharactersPage', () => {
         screen.getByRole('navigation', { name: 'pagination' }),
       ).toBeVisible();
       expect(mocks.listCharactersPage).toHaveBeenCalledWith(
-        { limit: ITEMS_PER_PAGE, page: 1 },
+        { limit: ITEMS_PER_PAGE, page: 1, search: '' },
         expect.any(AbortSignal),
       );
     });

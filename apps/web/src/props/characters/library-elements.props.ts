@@ -1,7 +1,5 @@
-import type {
-  CreateLibraryElementInput,
-  IPageTotals,
-} from '@genfeedai/contracts/interfaces';
+import type { CreateLibraryElementInput } from '@genfeedai/contracts/interfaces';
+import type { IPageTotals } from '@genfeedai/contracts/interfaces/core/api.interface';
 import type {
   LibraryElement,
   UpdateLibraryElementInput,

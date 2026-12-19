@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import type { PersonasQueryDto } from '@api/collections/personas/dto/personas-query.dto';
+import { PersonasQueryDto } from '@api/collections/personas/dto/personas-query.dto';
 import { buildPersonasFindAllQuery } from '@api/collections/personas/utils/personas-find-all-query.util';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { PersonaAvailabilityMode } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
 
@@ -91,5 +92,17 @@ describe('buildPersonasFindAllQuery', () => {
         OR: expect.arrayContaining([{ brandId: { in: ['brand_a'] } }]),
       }),
     );
+  });
+
+  it('narrows the list by a search that came through request validation', async () => {
+    const query = (await new ValidationPipe().transform(
+      { search: '@ben' },
+      { metatype: PersonasQueryDto, type: 'query' },
+    )) as PersonasQueryDto;
+
+    expect(buildPersonasFindAllQuery(user, query)).not.toEqual(
+      buildPersonasFindAllQuery(user, new PersonasQueryDto()),
+    );
+    expect(query.search).toBe('@ben');
   });
 });
