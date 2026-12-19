@@ -4,6 +4,7 @@ import { resolveEffectiveBrandAgentConfig } from '@api/collections/brands/utils/
 import { PerformanceSummaryService } from '@api/collections/content-performance/services/performance-summary.service';
 import { extractReviewMediaPreview } from '@api/collections/workflows/services/review-gate-media.util';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import { WorkflowStepChargeService } from '@api/collections/workflows/services/workflow-step-charge.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { SeoScorerService } from '@api/services/seo/seo-scorer.service';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
@@ -225,6 +226,8 @@ export class WorkflowCoreExecutorRegistrarService {
     private readonly performanceSummaryService?: PerformanceSummaryService,
     @Optional() private readonly openRouterService?: OpenRouterService,
     @Optional() private readonly seoScorerService?: SeoScorerService,
+    @Optional()
+    private readonly stepCharge?: WorkflowStepChargeService,
   ) {}
 
   register(engine: WorkflowEngine): void {
@@ -507,7 +510,14 @@ export class WorkflowCoreExecutorRegistrarService {
     );
     engine.registerExecutor(
       iterativeSeoRefineExecutor.nodeType,
-      this.helper.wrapEngineExecutor(iterativeSeoRefineExecutor),
+      // Without a text provider the content comes back unchanged, for free.
+      this.openRouterService
+        ? this.helper.wrapChargedExecutor(
+            iterativeSeoRefineExecutor,
+            'iterativeSeoRefine',
+            this.stepCharge,
+          )
+        : this.helper.wrapEngineExecutor(iterativeSeoRefineExecutor),
     );
 
     const postPublishTriggerExecutor = new PostPublishTriggerExecutor();

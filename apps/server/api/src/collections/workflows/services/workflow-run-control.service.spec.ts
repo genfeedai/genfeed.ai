@@ -1,5 +1,6 @@
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const step = (id: string, actionId: string) => ({
@@ -20,12 +21,14 @@ describe('WorkflowRunControlService.validateCredits', () => {
   const getBalance = vi.fn();
   const quoteRun = vi.fn();
   const findRun = vi.fn();
+  const resolveApiKey = vi.fn();
   const service = new WorkflowRunControlService(
     { findOne } as never,
     {} as never,
     { findOne: findRun } as never,
     { getOrganizationCreditsBalance: getBalance } as never,
     { quoteRun } as never,
+    { resolveApiKey } as never,
   );
   const estimate = (nodeIds?: string[]) =>
     service.validateCredits({
@@ -80,7 +83,7 @@ describe('WorkflowRunControlService.validateCredits', () => {
   });
 
   it.each([
-    ['an AI step', 'llm'],
+    ['a post generation step', 'postGen'],
     ['an unknown step', 'removed-action'],
   ])('gives no total when the workflow has %s', async (_name, actionId) => {
     getBalance.mockResolvedValue(0);
@@ -90,6 +93,44 @@ describe('WorkflowRunControlService.validateCredits', () => {
       hasInsufficientCredits: false,
       totalCredits: null,
     });
+  });
+
+  it('shows the price the charged steps charge, and 0 for a step that never charges', async () => {
+    saveWorkflow([
+      step('speech', 'textToSpeech'),
+      step('reframe', 'reframe'),
+      step('script', 'talkingHeadScript'),
+      step('seo', 'iterativeSeoRefine'),
+      step('text', 'llm'),
+      step('stitch', 'videoStitch'),
+    ]);
+    const { breakdown, totalCredits } = await estimate();
+
+    const ledger = createStepChargeLedger();
+    const scope = { organizationId: 'org-1', userId: 'user-1' };
+    const work = async () => undefined;
+    await ledger.stepCharge.run('textToSpeech', scope, work);
+    await ledger.stepCharge.run('talkingHeadScript', scope, work);
+    await ledger.stepCharge.run('iterativeSeoRefine', scope, work);
+    const reframe = await ledger.stepCharge.fundReframe({
+      ...scope,
+      isVideo: false,
+    });
+    await reframe.bind('output-1');
+
+    expect(breakdown.map(({ credits }) => credits)).toEqual([
+      3, 3, 3, 15, 0, 0,
+    ]);
+    expect(totalCredits).toBe(
+      100 - ledger.balance() + ledger.outputHolds()['output-1'],
+    );
+  });
+
+  it('shows 0 for speech on the own ElevenLabs key', async () => {
+    resolveApiKey.mockResolvedValue({ apiKey: 'own-key' });
+    saveWorkflow([step('speech', 'textToSpeech'), step('reframe', 'reframe')]);
+
+    expect(await estimate()).toMatchObject({ totalCredits: 3 });
   });
 
   it('gives no total when the workflow is not ready to be priced', async () => {

@@ -6,14 +6,15 @@ import {
 } from '@api/collections/workflow-executions/services/workflow-generation-dispatch.context';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowFalOutputFinalizationService } from '@api/collections/workflows/services/workflow-fal-output-finalization.service';
-import { dispatchFundedSubmission } from '@api/collections/workflows/services/workflow-funded-dispatch.util';
+import {
+  dispatchFundedSubmission,
+  type FundedSubmission,
+} from '@api/collections/workflows/services/workflow-funded-dispatch.util';
 import type { ValidatedWorkflowMediaDispatch } from '@api/collections/workflows/services/workflow-media-billing-plan.service';
 import { WorkflowMediaDispatchAdmissionService } from '@api/collections/workflows/services/workflow-media-dispatch-admission.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
-import {
-  type WorkflowUpscaleFunding,
-  WorkflowUpscaleFundingService,
-} from '@api/collections/workflows/services/workflow-upscale-funding.service';
+import { WorkflowStepChargeService } from '@api/collections/workflows/services/workflow-step-charge.service';
+import { WorkflowUpscaleFundingService } from '@api/collections/workflows/services/workflow-upscale-funding.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { ByokService } from '@api/services/byok/byok.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
@@ -63,6 +64,8 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     private readonly falOutputFinalization?: WorkflowFalOutputFinalizationService,
     @Optional()
     private readonly upscaleFunding?: WorkflowUpscaleFundingService,
+    @Optional()
+    private readonly stepCharge?: WorkflowStepChargeService,
   ) {}
 
   register(engine: WorkflowEngine): void {
@@ -416,75 +419,32 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
           this.helper.readConfigString(node.config, 'brandId'),
           'textToSpeech',
         );
-        const pendingOutput = await this.helper.createWorkflowOutputIngredient({
-          brandId,
-          category: IngredientCategory.MUSIC,
-          extension: MetadataExtension.MP3,
-          organizationId: context.organizationId,
-          userId: context.userId,
-        });
-        let result: Awaited<
-          ReturnType<ElevenLabsService['generateAndUploadAudio']>
-        >;
-        try {
-          const byok = await this.byokService?.resolveApiKey(
-            context.organizationId,
-            ByokProvider.ELEVENLABS,
-          );
-          result = await elevenLabsService.generateAndUploadAudio(
-            voiceId,
-            text,
-            pendingOutput.ingredientId,
-            context.organizationId,
-            context.userId,
-            byok?.apiKey,
-            {
-              languageCode: this.helper.readConfigString(
-                node.config,
-                'language',
-              ),
-              speed:
-                typeof node.config.speed === 'number'
-                  ? node.config.speed
-                  : undefined,
-            },
-          );
-        } catch (error) {
-          await this.helper.failOutput(
-            pendingOutput.ingredientId,
-            context.organizationId,
-          );
-          throw error;
-        }
-
-        await this.helper.patchMetadata(
-          pendingOutput.metadataId,
-          new MetadataEntity({
-            hasAudio: true,
-            size:
-              typeof result.uploadResult.size === 'number'
-                ? result.uploadResult.size
-                : 0,
-            duration: result.duration,
-            result: result.audioUrl,
-          }),
-        );
-        await this.helper.completeOutput(
-          pendingOutput.ingredientId,
+        const byok = await this.byokService?.resolveApiKey(
           context.organizationId,
-          typeof result.uploadResult.s3Key === 'string'
-            ? { s3Key: result.uploadResult.s3Key }
-            : {},
+          ByokProvider.ELEVENLABS,
         );
-
-        return {
-          audioUrl: this.helper.buildMusicIngredientUrl(
-            pendingOutput.ingredientId,
-          ),
-          duration: result.duration,
-          id: pendingOutput.ingredientId,
-          status: IngredientStatus.GENERATED,
-        };
+        const generate = () =>
+          this.generateSpeech(elevenLabsService, {
+            apiKey: byok?.apiKey,
+            brandId,
+            context,
+            node,
+            text,
+            voiceId,
+          });
+        // The organization pays its own provider account for its own key.
+        if (byok) return generate();
+        if (!this.stepCharge)
+          throw new Error('Text-to-speech charging is unavailable');
+        return this.stepCharge.run(
+          'textToSpeech',
+          {
+            brandId,
+            organizationId: context.organizationId,
+            userId: context.userId,
+          },
+          generate,
+        );
       });
 
       this.loggerService.log(
@@ -496,6 +456,80 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       ttsExecutor.nodeType,
       this.helper.wrapEngineExecutor(ttsExecutor),
     );
+  }
+
+  private async generateSpeech(
+    elevenLabsService: ElevenLabsService,
+    params: {
+      apiKey: string | undefined;
+      brandId: string;
+      context: ExecutionContext;
+      node: ExecutableNode;
+      text: string;
+      voiceId: string;
+    },
+  ) {
+    const { apiKey, brandId, context, node, text, voiceId } = params;
+    const pendingOutput = await this.helper.createWorkflowOutputIngredient({
+      brandId,
+      category: IngredientCategory.MUSIC,
+      extension: MetadataExtension.MP3,
+      organizationId: context.organizationId,
+      userId: context.userId,
+    });
+    let result: Awaited<
+      ReturnType<ElevenLabsService['generateAndUploadAudio']>
+    >;
+    try {
+      result = await elevenLabsService.generateAndUploadAudio(
+        voiceId,
+        text,
+        pendingOutput.ingredientId,
+        context.organizationId,
+        context.userId,
+        apiKey,
+        {
+          languageCode: this.helper.readConfigString(node.config, 'language'),
+          speed:
+            typeof node.config.speed === 'number'
+              ? node.config.speed
+              : undefined,
+        },
+      );
+    } catch (error) {
+      await this.helper.failOutput(
+        pendingOutput.ingredientId,
+        context.organizationId,
+      );
+      throw error;
+    }
+
+    await this.helper.patchMetadata(
+      pendingOutput.metadataId,
+      new MetadataEntity({
+        hasAudio: true,
+        size:
+          typeof result.uploadResult.size === 'number'
+            ? result.uploadResult.size
+            : 0,
+        duration: result.duration,
+        result: result.audioUrl,
+      }),
+    );
+    await this.helper.completeOutput(
+      pendingOutput.ingredientId,
+      context.organizationId,
+      typeof result.uploadResult.s3Key === 'string'
+        ? { s3Key: result.uploadResult.s3Key }
+        : {},
+    );
+
+    return {
+      audioUrl: this.helper.buildMusicIngredientUrl(pendingOutput.ingredientId),
+      duration: result.duration,
+      id: pendingOutput.ingredientId,
+      status: IngredientStatus.GENERATED,
+    };
   }
 
   private registerReframeExecutor(engine: WorkflowEngine): void {
@@ -613,7 +647,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
         resultUrl: (ingredientId) =>
           this.helper.buildMediaIngredientUrl(ingredientId, asset.category),
         runProvider: (ingredientId, continuationId) =>
-          this.dispatchFundedUpscale(
+          this.dispatchFundedReplicate(
             funding,
             { context, continuationId, ingredientId },
             () =>
@@ -643,8 +677,8 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     }
   }
 
-  private dispatchFundedUpscale<T>(
-    funding: WorkflowUpscaleFunding,
+  private dispatchFundedReplicate<T>(
+    funding: FundedSubmission,
     target: {
       context: ExecutionContext;
       continuationId: string;
@@ -676,9 +710,9 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       outputCategory: IngredientCategory,
     ) => TOutput;
   }): Promise<TOutput> {
-    const replicateService = this.replicateService;
-    if (!replicateService) {
-      throw new Error('Replicate service is not available');
+    const { replicateService, stepCharge } = this;
+    if (!replicateService || !stepCharge) {
+      throw new Error('Reframe charging is unavailable');
     }
 
     const outputCategory = this.helper.resolveMediaOutputCategory(
@@ -706,30 +740,50 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     const input = isStableLibraryUrl
       ? await this.authorizeInput(unsignedInput, params.context, brandId)
       : unsignedInput;
-    const pendingOutput = await this.helper.createAndLinkProcessingOutput({
-      continuation: {
-        actionId: params.nodeType,
-        context: params.context,
-        node: params.node,
-        provider: 'replicate',
-      },
-      output: {
-        brandId,
-        category: outputCategory,
-        extension: isVideo ? MetadataExtension.MP4 : MetadataExtension.JPG,
-        model,
-        organizationId: params.context.organizationId,
-        parentIngredientId,
-        transformations: [params.transformation],
-        userId: params.context.userId,
-      },
-      resultUrl: (ingredientId) =>
-        this.helper.buildMediaIngredientUrl(ingredientId, outputCategory),
-      runProvider: (_ingredientId, continuationId) =>
-        replicateService.runModel(model, input, undefined, continuationId),
+    const funding = await stepCharge.fundReframe({
+      brandId,
+      isVideo,
+      organizationId: params.context.organizationId,
+      userId: params.context.userId,
     });
+    try {
+      const pendingOutput = await this.helper.createAndLinkProcessingOutput({
+        continuation: {
+          actionId: params.nodeType,
+          context: params.context,
+          node: params.node,
+          provider: 'replicate',
+        },
+        output: {
+          brandId,
+          category: outputCategory,
+          extension: isVideo ? MetadataExtension.MP4 : MetadataExtension.JPG,
+          model,
+          organizationId: params.context.organizationId,
+          parentIngredientId,
+          transformations: [params.transformation],
+          userId: params.context.userId,
+        },
+        resultUrl: (ingredientId) =>
+          this.helper.buildMediaIngredientUrl(ingredientId, outputCategory),
+        runProvider: (ingredientId, continuationId) =>
+          this.dispatchFundedReplicate(
+            funding,
+            { context: params.context, continuationId, ingredientId },
+            () =>
+              replicateService.runModel(
+                model,
+                input,
+                undefined,
+                continuationId,
+              ),
+          ),
+      });
 
-    return params.buildReturn(pendingOutput.ingredientId, outputCategory);
+      return params.buildReturn(pendingOutput.ingredientId, outputCategory);
+    } finally {
+      await funding.releasePool();
+    }
   }
 
   /**

@@ -790,9 +790,20 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         'title',
       ]),
       outputSchema: objectOutput({
+        breakdown: nullableSchema(JSON_DOCUMENT_SCHEMA),
         converged: BOOLEAN_SCHEMA,
+        history: arraySchema(
+          objectOutput({
+            iteration: INTEGER_SCHEMA,
+            rewritten: BOOLEAN_SCHEMA,
+            score: NUMBER_SCHEMA,
+          }),
+        ),
         iterations: INTEGER_SCHEMA,
+        rating: nullableSchema(STRING_SCHEMA),
         score: NUMBER_SCHEMA,
+        suggestions: arraySchema(STRING_SCHEMA),
+        targetKeyword: nullableSchema(STRING_SCHEMA),
         text: STRING_SCHEMA,
         title: nullableSchema(STRING_SCHEMA),
       }),

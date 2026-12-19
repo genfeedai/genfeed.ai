@@ -1,9 +1,10 @@
 import { WorkflowContentExecutorRegistrarService } from '@api/collections/workflows/services/workflow-content-executor-registrar.service';
-import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import type {
   WorkflowPostGenerationInput,
   WorkflowPostGenerationResult,
 } from '@api/collections/workflows/services/workflow-post-generation.types';
+import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
 import { Platform } from '@genfeedai/contracts';
 import {
   createExecutableActionNode,
@@ -28,6 +29,8 @@ function createHelper(): WorkflowEngineExecutorHelperService {
       const value = config?.[key];
       return typeof value === 'string' ? value : undefined;
     },
+    wrapChargedExecutor:
+      WorkflowEngineExecutorHelperService.prototype.wrapChargedExecutor,
     wrapEngineExecutor:
       (executor: INodeExecutor) =>
       async (...args: Parameters<NodeExecutor>) =>
@@ -93,15 +96,20 @@ function runPostGenNode(
   );
 }
 
-function runTalkingHeadScriptNode(openRouterService: {
-  chatCompletion: ReturnType<typeof vi.fn>;
-}) {
+function runTalkingHeadScriptNode(
+  openRouterService: { chatCompletion: ReturnType<typeof vi.fn> },
+  { stepCharge }: ReturnType<typeof createStepChargeLedger>,
+) {
   const engine = new WorkflowEngine();
 
   new WorkflowContentExecutorRegistrarService(
     createHelper(),
     undefined,
     openRouterService as never,
+    undefined,
+    undefined,
+    undefined,
+    stepCharge,
   ).register(engine);
 
   return engine.getExecutor('genfeedAction')?.(
@@ -184,10 +192,15 @@ describe('WorkflowContentExecutorRegistrarService', () => {
       }),
     };
 
-    const result = (await runTalkingHeadScriptNode(openRouterService)) as {
+    const ledger = createStepChargeLedger();
+    const result = (await runTalkingHeadScriptNode(
+      openRouterService,
+      ledger,
+    )) as {
       script: { segments: unknown[]; totalTargetWordCount: number };
     };
 
+    expect(ledger.charges).toEqual([3]);
     expect(result.script.segments).toHaveLength(5);
     expect(result.script.totalTargetWordCount).toBe(105);
     expect(openRouterService.chatCompletion).toHaveBeenCalledWith(
@@ -221,6 +234,20 @@ describe('WorkflowContentExecutorRegistrarService', () => {
     expect(userMessage?.content).toContain('Direct and practical');
     expect(userMessage?.content).toContain('game-changing');
     expect(userMessage?.content).toContain('"targetWordCount": 21');
+  });
+
+  it('does not charge a talking-head script that fails', async () => {
+    const ledger = createStepChargeLedger();
+
+    await expect(
+      runTalkingHeadScriptNode(
+        { chatCompletion: vi.fn().mockRejectedValue(new Error('model down')) },
+        ledger,
+      ),
+    ).rejects.toThrow('model down');
+
+    expect(ledger.charges).toEqual([]);
+    expect(ledger.heldCredits()).toBe(0);
   });
 
   it('registers the talking-head executor even when OpenRouter is unavailable', () => {

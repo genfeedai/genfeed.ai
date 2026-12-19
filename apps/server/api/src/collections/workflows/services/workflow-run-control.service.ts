@@ -15,7 +15,8 @@ import type {
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
-import { WorkflowExecutionStatus } from '@genfeedai/contracts';
+import { ByokService } from '@api/services/byok/byok.service';
+import { ByokProvider, WorkflowExecutionStatus } from '@genfeedai/contracts';
 import type {
   CreditEstimate,
   ExecutableNode,
@@ -43,6 +44,8 @@ export class WorkflowRunControlService {
     private readonly creditsUtilsService?: CreditsUtilsService,
     @Optional()
     private readonly workflowAdmissionPlan?: WorkflowGenerationAdmissionPlanService,
+    @Optional()
+    private readonly byokService?: ByokService,
   ) {}
 
   /**
@@ -213,10 +216,24 @@ export class WorkflowRunControlService {
     const nodes = allNodes.filter(
       ({ id }) => nodeIds.length === 0 || nodeIds.includes(id),
     );
-    const steps = nodes.map((node) => ({
+    const pricedSteps = nodes.map((node) => ({
       nodeId: node.id,
       ...resolveWorkflowStepPricing(node),
     }));
+    // Speech on the organization's own ElevenLabs key is not charged.
+    const isSpeechOnOwnKey =
+      pricedSteps.some(({ nodeType }) => nodeType === 'textToSpeech') &&
+      Boolean(
+        await this.byokService?.resolveApiKey(
+          organizationId,
+          ByokProvider.ELEVENLABS,
+        ),
+      );
+    const steps = pricedSteps.map((step) =>
+      isSpeechOnOwnKey && step.nodeType === 'textToSpeech'
+        ? { ...step, pricing: 0 }
+        : step,
+    );
 
     // One step without a known price already makes the total unknown.
     const quotedCredits =

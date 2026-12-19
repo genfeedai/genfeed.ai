@@ -1,3 +1,4 @@
+import { readClipChainReservationHold } from '@api/collections/videos/services/video-generation-credits.service';
 import type {
   WorkflowEdge,
   WorkflowInputVariable,
@@ -20,6 +21,7 @@ import type {
 } from '@genfeedai/workflows/engine';
 
 import {
+  CLIP_CHAIN_STEP_CREDIT_COSTS,
   InvalidWorkflowVariationsError,
   planWorkflowInputVariations,
 } from '@genfeedai/workflows/engine';
@@ -117,6 +119,9 @@ export class WorkflowEngineConverterService {
     return {
       ...(typeof workflowDoc.brandId === 'string' && workflowDoc.brandId
         ? { brandId: workflowDoc.brandId }
+        : {}),
+      ...(readClipChainReservationHold(workflowDoc.metadata)
+        ? { creditCosts: CLIP_CHAIN_STEP_CREDIT_COSTS }
         : {}),
       edges,
       emitSharedEvents: !isHiddenSystemWorkflowMetadata(workflowDoc.metadata),

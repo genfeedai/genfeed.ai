@@ -1,3 +1,7 @@
+import {
+  fixedStepCredits,
+  isFixedPriceStep,
+} from '@api/collections/workflows/utils/workflow-fixed-price-step.util';
 import type { WorkflowStepPricing } from '@api/collections/workflows/workflow-credit-estimate.interface';
 import {
   GENFEED_ACTION_NODE_TYPE,
@@ -16,11 +20,39 @@ const FREE_ACTION_CATEGORIES = new Set([
   'output',
   'processing',
 ]);
+/** AI and automation steps that never charge the balance. */
+const UNCHARGED_ACTION_IDS = new Set([
+  'brandCover',
+  'cinematicColorGrade',
+  'colorGrade',
+  'effect-captions',
+  'filmGrain',
+  'hookGenerator',
+  'lensEffects',
+  'llm',
+  'localizeSpeech',
+  'postReply',
+  'process-resize',
+  'process-transform',
+  'separateDialogue',
+  'seoRewrite',
+  'seoScore',
+  'socialRead',
+  'soundOverlay',
+  'trendHashtagInspiration',
+  'trendSoundInspiration',
+  'trendVideoInspiration',
+  'videoFrameExtract',
+  'videoQa',
+  'videoStitch',
+  'voiceChange',
+]);
 
 /**
  * How a step is priced before a run: `0` is known to be free, `'quoted'` has a
  * price from the funding quote, and `null` has no price that can be promised.
- * AI and automation steps can spend credits even when the catalog lists 0.
+ * An AI or automation step the catalog lists at 0 is only free when it is known
+ * to never charge; the others can still spend credits.
  */
 export function resolveWorkflowStepPricing(
   node: ExecutableNode,
@@ -38,6 +70,12 @@ export function resolveWorkflowStepPricing(
   }
   if (QUOTED_ACTION_IDS.has(action.id)) {
     return { nodeType: action.id, pricing: 'quoted' };
+  }
+  if (isFixedPriceStep(action.id)) {
+    return { nodeType: action.id, pricing: fixedStepCredits(action.id) };
+  }
+  if (UNCHARGED_ACTION_IDS.has(action.id)) {
+    return { nodeType: action.id, pricing: 0 };
   }
 
   const isFree =

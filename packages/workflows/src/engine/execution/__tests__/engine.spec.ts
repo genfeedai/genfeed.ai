@@ -223,6 +223,25 @@ describe('WorkflowEngine', () => {
       expect(result.nodeResults.get('n1')?.status).toBe('completed');
     });
 
+    it.each([
+      { creditCosts: undefined, credits: 5 },
+      { creditCosts: { imageGen: 2 }, credits: 2 },
+    ])(
+      'records $credits credits when the workflow prices are $creditCosts',
+      async ({ creditCosts, credits }) => {
+        const fixture = createTestEngine({ creditCosts: { imageGen: 5 } });
+        fixture.registerExecutor('imageGen', async () =>
+          buildFixtureOutput('imageGen'),
+        );
+        const result = await fixture.execute({
+          ...makeWorkflow([makeNode('a', 'imageGen')], []),
+          creditCosts,
+        });
+
+        expect(result.totalCreditsUsed).toBe(credits);
+      },
+    );
+
     it('should pass persisted execution id into node context', async () => {
       const contextEngine = createTestEngine();
       const contextExecutor: NodeExecutor = vi.fn(async () =>
