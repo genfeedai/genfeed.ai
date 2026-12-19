@@ -1,6 +1,7 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { BotActivityStatus, ReplyBotType } from '@genfeedai/contracts';
 import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsDateString,
   IsEnum,
@@ -63,6 +64,7 @@ export class BotActivitiesQueryDto {
   })
   toDate?: string;
 
+  @Type(() => Number)
   @IsNumber()
   @Min(1)
   @Max(100)
@@ -76,6 +78,7 @@ export class BotActivitiesQueryDto {
   })
   limit?: number;
 
+  @Type(() => Number)
   @IsNumber()
   @Min(1)
   @IsOptional()
