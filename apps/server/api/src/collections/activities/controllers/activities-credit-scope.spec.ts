@@ -19,11 +19,13 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
 }));
 
 const findAll = vi.fn().mockResolvedValue({ data: [] });
+const foldGenerationCharges = vi.fn(async (docs: unknown) => docs);
 const controller = new ActivitiesController(
   createMockLogger(),
   {
     attachDisplayContext: async (docs: unknown) => docs,
     collapsePostActivities: async (docs: unknown) => docs,
+    foldGenerationCharges,
     findAll,
   } as unknown as ActivitiesService,
   brandAccessFixture(),
@@ -80,6 +82,25 @@ describe('credit activity tenant scope', () => {
       isDeleted: false,
       organizationId: 'org-1',
     });
+  });
+
+  it("lists the folded rows, folded under the list's own scope", async () => {
+    const generation = { id: 'generation' };
+    const charge = { id: 'charge' };
+    findAll.mockResolvedValueOnce({ docs: [charge, generation] });
+    foldGenerationCharges.mockResolvedValueOnce([generation]);
+
+    const page = await controller.findAll(
+      {} as Request,
+      new ActivitiesQueryDto(),
+      user,
+    );
+
+    expect(page).toEqual({ docs: [generation] });
+    expect(foldGenerationCharges).toHaveBeenCalledWith(
+      [charge, generation],
+      findAll.mock.calls[0]?.[0].where,
+    );
   });
 
   it('rejects a foreign organization filter', async () => {

@@ -7,10 +7,44 @@ import {
   getCreditActivityChangeDescriptor,
   getCreditActivityKey,
   getCreditActivityMessageDescriptor,
+  isCompletedMediaGenerationKey,
+  isMediaGenerationKey,
   parseActivityKey,
   parseCreditActivityValue,
 } from '../../src/enums/activity-key.catalog';
 import { ActivityKeys } from '../../src/enums/activity-keys.tree';
+
+describe('media generation keys', () => {
+  it.each([
+    ActivityKey.IMAGE_UPSCALE_COMPLETED,
+    ActivityKeys.music.generate.completed,
+    ActivityKeys.video.generate.completed,
+    ActivityKeys.video.generate.finished,
+    ActivityKeys.voice.generate.completed,
+  ])('counts %s as a finished generation', (key) => {
+    expect(isMediaGenerationKey(key)).toBe(true);
+    expect(isCompletedMediaGenerationKey(key)).toBe(true);
+  });
+
+  it.each([
+    ActivityKey.VIDEO_FAILED,
+    ActivityKey.VIDEO_REFRAME_PROCESSING,
+    ActivityKeys.image.generate.processing,
+  ])('counts %s as an unfinished generation', (key) => {
+    expect(isMediaGenerationKey(key)).toBe(true);
+    expect(isCompletedMediaGenerationKey(key)).toBe(false);
+  });
+
+  it.each([
+    ActivityKey.CREDITS_REMOVE,
+    ActivityKey.POST_LIFECYCLE_TRANSITION,
+    ActivityKeys.article.generate.completed,
+    ActivityKeys.model.train.completed,
+  ])('leaves %s out', (key) => {
+    expect(isMediaGenerationKey(key)).toBe(false);
+    expect(isCompletedMediaGenerationKey(key)).toBe(false);
+  });
+});
 
 describe('parseActivityKey', () => {
   it('parses subject-lifecycle keys', () => {

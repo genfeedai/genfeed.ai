@@ -24,6 +24,32 @@ export interface ChargeOutput {
   ingredient?: GenerationIngredient;
 }
 
+/** What a row needs for its charge to be resolved. */
+type ChargeActivity = Pick<
+  ActivityDocument,
+  'brandId' | 'entityId' | 'entityModel' | 'id' | 'organizationId'
+>;
+
+/** A charge read from the ledger, as the activity row that would show it. */
+export function toChargeActivity(
+  {
+    brandId,
+    id,
+    metadata,
+  }: Pick<Charge, 'id' | 'metadata'> & { brandId: string | null },
+  organizationId: string,
+): ChargeActivity {
+  const recordedBrandId = isRecord(metadata) ? metadata.brandId : null;
+  return {
+    brandId:
+      brandId ?? (typeof recordedBrandId === 'string' ? recordedBrandId : null),
+    entityId: id,
+    entityModel: 'CreditTransaction',
+    id,
+    organizationId,
+  };
+}
+
 const CHARGE_SELECT = {
   id: true,
   metadata: true,
@@ -124,7 +150,7 @@ function isMediaCharge(charge: Charge): boolean {
 }
 
 function resolveOutput(
-  activity: ActivityDocument,
+  activity: ChargeActivity,
   assetIds: readonly string[],
   live: readonly GenerationIngredient[],
   deleted: readonly { brandId: string | null }[],
@@ -156,12 +182,12 @@ export const loadChargeOutputs = traced(
   'loadChargeOutputs',
   async (
     prisma: PrismaService,
-    activities: ActivityDocument[],
+    activities: ChargeActivity[],
   ): Promise<Map<string, ChargeOutput>> => {
     const rows = activities.filter(
       (
         activity,
-      ): activity is ActivityDocument & {
+      ): activity is ChargeActivity & {
         entityId: string;
         organizationId: string;
       } =>
