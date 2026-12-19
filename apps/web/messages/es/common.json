@@ -3171,6 +3171,16 @@
         "unpriced": "Ejecutar {name} puede usar créditos.",
         "insufficient": "Ejecutar {name} necesita unos {credits} créditos y tu saldo es inferior.",
         "confirm": "Ejecutar"
+      },
+      "creation": {
+        "allWorkflows": "Todos los flujos de trabajo",
+        "browseTemplates": "Ver todas las plantillas",
+        "customDescription": "¿Necesitas algo a medida? Empieza desde cero o descríbelo y el agente lo crea contigo.",
+        "describeInChat": "Describir en el chat",
+        "description": "Empieza con un flujo de trabajo ya preparado en un clic o crea el tuyo.",
+        "moreWorkflows": "Más flujos de trabajo",
+        "startFromScratch": "Empezar desde cero",
+        "title": "Nuevo flujo de trabajo"
       }
     }
   },

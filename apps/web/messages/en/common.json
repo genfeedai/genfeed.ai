@@ -2680,6 +2680,16 @@
         "unpriced": "Running {name} may use credits.",
         "insufficient": "Running {name} needs about {credits} credits, and your balance is lower.",
         "confirm": "Run"
+      },
+      "creation": {
+        "allWorkflows": "All workflows",
+        "browseTemplates": "Browse all templates",
+        "customDescription": "Need something custom? Start from scratch, or describe it and the agent builds it with you.",
+        "describeInChat": "Describe in chat",
+        "description": "Start from a ready-made workflow in one click, or build your own.",
+        "moreWorkflows": "More workflows",
+        "startFromScratch": "Start from scratch",
+        "title": "New workflow"
       }
     }
   },

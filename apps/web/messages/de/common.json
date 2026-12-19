@@ -3171,6 +3171,16 @@
         "unpriced": "{name} kann Credits verbrauchen.",
         "insufficient": "{name} benötigt etwa {credits} Credits, dein Guthaben ist niedriger.",
         "confirm": "Ausführen"
+      },
+      "creation": {
+        "allWorkflows": "Alle Workflows",
+        "browseTemplates": "Alle Vorlagen ansehen",
+        "customDescription": "Brauchen Sie etwas Eigenes? Beginnen Sie von Grund auf oder beschreiben Sie es, und der Agent erstellt es mit Ihnen.",
+        "describeInChat": "Im Chat beschreiben",
+        "description": "Starten Sie mit einem Klick mit einem fertigen Workflow oder erstellen Sie einen eigenen.",
+        "moreWorkflows": "Weitere Workflows",
+        "startFromScratch": "Von Grund auf beginnen",
+        "title": "Neuer Workflow"
       }
     }
   },

@@ -16,6 +16,7 @@ import {
 } from '@genfeedai/contracts';
 import {
   type IOnboardingJourneyMissionState,
+  ONBOARDING_ANSWER_REWARD_CREDITS,
   ONBOARDING_JOURNEY_MISSIONS,
 } from '@genfeedai/contracts/types';
 import { PrismaClient } from '@genfeedai/prisma';
@@ -37,7 +38,7 @@ vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
 
 // Explicit opt-in only: use an isolated migrated database, never DATABASE_URL.
-const connectionString = process.env.ONBOARDING_CREDITS_TEST_DATABASE_URL;
+const connectionString = process.env.BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL;
 
 describe.skipIf(!connectionString)(
   'onboarding grants PostgreSQL atomicity',
@@ -47,7 +48,7 @@ describe.skipIf(!connectionString)(
       : null;
     const database = () => {
       if (!prisma)
-        throw new Error('ONBOARDING_CREDITS_TEST_DATABASE_URL is required');
+        throw new Error('BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL is required');
       return prisma;
     };
     const logger = createMockLogger();
@@ -196,6 +197,36 @@ describe.skipIf(!connectionString)(
       await prisma?.$disconnect();
     });
 
+    // A competing write commits to the wallet inside every attempt that starts
+    // within 40 ms of the previous one, so PostgreSQL rejects that attempt. The
+    // pause is what is measured, not the attempt, so a slow machine changes nothing.
+    function keepWalletBusyForImmediateRetries(organizationId: string) {
+      const competing = { commits: 0 };
+      let lastAttemptEndedAt = Number.POSITIVE_INFINITY;
+      const run = transaction.runInTransaction.bind(transaction);
+      vi.spyOn(transaction, 'runInTransaction').mockImplementation(
+        async (operation, options) => {
+          const isWalletBusy = performance.now() - lastAttemptEndedAt < 40;
+          try {
+            return await run(async (tx) => {
+              if (isWalletBusy) {
+                await tx.creditBalance.findFirst({ where: { organizationId } });
+                await database().creditBalance.updateMany({
+                  where: { organizationId },
+                  data: { balance: { increment: 1 } },
+                });
+                competing.commits += 1;
+              }
+              return await operation(tx);
+            }, options);
+          } finally {
+            lastAttemptEndedAt = performance.now();
+          }
+        },
+      );
+      return competing;
+    }
+
     // Both first attempts have read their authoritative claim state before either
     // performs the real wallet/ledger write. Retry attempts do not wait again.
     function overlapFirstGrantAttempts() {
@@ -341,6 +372,36 @@ describe.skipIf(!connectionString)(
             row.source === 'onboarding-journey' && row.actorUserId === userId,
         ),
       ).toBe(true);
+    }, 30_000);
+
+    it('pays an answer reward once the wallet has been left alone between attempts', async () => {
+      const org = organizationIds[0];
+      const db = database();
+      const competing = keepWalletBusyForImmediateRetries(org);
+
+      expect(
+        await service.grantOnboardingAnswerCredits(
+          org,
+          'brand-1',
+          ['goals'],
+          userId,
+        ),
+      ).toEqual(['goals']);
+
+      const rewards = await db.creditTransaction.findMany({
+        where: { organizationId: org, isDeleted: false },
+      });
+      expect(rewards.map((reward) => reward.amount)).toEqual([
+        ONBOARDING_ANSWER_REWARD_CREDITS,
+      ]);
+      expect(competing.commits).toBeGreaterThan(0);
+      expect(
+        await db.creditBalance.findFirstOrThrow({
+          where: { organizationId: org, isDeleted: false },
+        }),
+      ).toMatchObject({
+        balance: ONBOARDING_ANSWER_REWARD_CREDITS + competing.commits,
+      });
     }, 30_000);
 
     it('reserves and settles parallel workloads once with exact wallet totals', async () => {
