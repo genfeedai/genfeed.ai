@@ -60,6 +60,18 @@ function ClosableMenu({
   return <div data-testid="closable-menu">Menu</div>;
 }
 
+function DrawerClosingMenu({
+  onCloseDrawer,
+}: {
+  onCloseDrawer?: () => void;
+}): ReactElement | null {
+  return onCloseDrawer ? (
+    <button onClick={onCloseDrawer} type="button">
+      Close the drawer
+    </button>
+  ) : null;
+}
+
 function MenuToggleTopbar({ onMenuToggle }: TopbarProps): ReactElement {
   return (
     <button type="button" onClick={onMenuToggle}>
@@ -591,6 +603,24 @@ describe('AppLayout', () => {
     const phoneHandlers = closeHandlers.filter(Boolean);
     expect(phoneHandlers.length).toBeGreaterThan(1);
     expect(new Set(phoneHandlers).size).toBe(1);
+  });
+
+  it('lets the menu outside the drawer close it', () => {
+    render(
+      <AppLayout
+        menuComponent={<DrawerClosingMenu />}
+        topbarComponent={MenuToggleTopbar}
+      >
+        <div>Content</div>
+      </AppLayout>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const drawer = screen.getByRole('dialog', { name: 'Navigation' });
+
+    // Only the menu outside the drawer is given it.
+    fireEvent.click(screen.getByText('Close the drawer'));
+
+    expect(drawer).not.toBeInTheDocument();
   });
 
   it('lets the mobile menu shrink to the drawer instead of its longest line', () => {

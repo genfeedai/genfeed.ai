@@ -7,8 +7,8 @@ import type { AppSidebarCommandsProps } from '@/props/ui/app-sidebar.props';
 
 /**
  * Puts the sidebar's pages in Search as "Go to …" and on the keyboard. Draws
- * nothing. The sidebar is mounted twice, as column and as phone drawer; only
- * the one that fits the window registers.
+ * nothing. Only the column renders it: it stays mounted at every width, while
+ * the phone drawer is there only while it is open.
  */
 export default function AppSidebarCommands(props: AppSidebarCommandsProps) {
   const translate = useTranslations('common.appRail');
