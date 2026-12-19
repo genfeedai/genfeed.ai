@@ -39,6 +39,7 @@ import {
   getVideoExtendModelOptions,
   getVideoExtendQuote,
 } from '@hooks/ui/ingredient/use-ingredient-actions/video-extend-admission.util';
+import { useIngredientRestore } from '@hooks/ui/ingredient/use-ingredient-restore/use-ingredient-restore';
 import { useVideoVersionActions } from '@hooks/ui/ingredient/use-video-version-actions/use-video-version-actions';
 import {
   executeSilentWithActionState,
@@ -64,6 +65,8 @@ export interface UseIngredientActionsOptions {
   /** Runs, in place of onRefresh, once this hook has trashed the asset. */
   onDeleted?: (ingredient: IIngredient) => void;
   onDeleteIngredient?: (ingredient: IIngredient) => void | Promise<void>;
+  /** Runs, in place of onRefresh, once the asset is out of Trash. */
+  onRestored?: (ingredient: IIngredient) => void;
   onPublishIngredient?: (ingredient: IIngredient) => void;
   onRefresh?: () => void | Promise<void>;
   initialPortraiting?: boolean;
@@ -118,6 +121,7 @@ export function useIngredientActions({
   onArchived,
   onDeleted,
   onDeleteIngredient,
+  onRestored,
   onPublishIngredient,
   onRefresh,
   initialPortraiting = false,
@@ -210,6 +214,7 @@ export function useIngredientActions({
     isMirroring: false,
     isPortraiting: initialPortraiting,
     isPublishing: false,
+    isRestoring: false,
     isReversing: false,
     isSettingAsBanner: false,
     isSettingAsLogo: false,
@@ -239,6 +244,13 @@ export function useIngredientActions({
     getVideosService,
     notificationsService,
     onRefresh,
+    setActionStates,
+  });
+
+  const handleRestore = useIngredientRestore({
+    getIngredientsService,
+    onRefresh,
+    onRestored,
     setActionStates,
   });
 
@@ -1151,6 +1163,7 @@ export function useIngredientActions({
       handlePortrait,
       handlePublish,
       handleReprompt,
+      handleRestore,
       handleReverse,
       handleSeeDetails,
       handleSetAsBanner,
@@ -1181,6 +1194,7 @@ export function useIngredientActions({
       isMirroring: actionStates.isMirroring,
       isPortraiting: actionStates.isPortraiting,
       isPublishing: actionStates.isPublishing,
+      isRestoring: actionStates.isRestoring,
       isReversing: actionStates.isReversing,
       isSettingAsBanner: actionStates.isSettingAsBanner,
       isSettingAsLogo: actionStates.isSettingAsLogo,

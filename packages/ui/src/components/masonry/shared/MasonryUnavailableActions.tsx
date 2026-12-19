@@ -2,13 +2,16 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
-import { Trash2 } from 'lucide-react';
+import { ArchiveRestore, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { MouseEvent } from 'react';
 
 export interface MasonryUnavailableActionsProps {
   isDeleting?: boolean;
+  isRestoring?: boolean;
   onDelete: () => void;
+  /** Set when the asset is already in Trash: offered in place of onDelete. */
+  onRestore?: () => void;
   onMouseEnter: () => void;
   onMouseLeave: (e: MouseEvent) => void;
 }
@@ -20,11 +23,14 @@ export interface MasonryUnavailableActionsProps {
  */
 export default function MasonryUnavailableActions({
   isDeleting,
+  isRestoring,
   onDelete,
+  onRestore,
   onMouseEnter,
   onMouseLeave,
 }: MasonryUnavailableActionsProps): React.ReactElement {
   const translate = useTranslations('common.libraryRetry');
+  const label = translate(onRestore ? 'restore' : 'moveToTrash');
 
   return (
     <div
@@ -36,13 +42,13 @@ export default function MasonryUnavailableActions({
       onMouseLeave={onMouseLeave}
     >
       <Button
-        ariaLabel={translate('moveToTrash')}
-        tooltip={translate('moveToTrash')}
-        icon={<Trash2 />}
+        ariaLabel={label}
+        tooltip={label}
+        icon={onRestore ? <ArchiveRestore /> : <Trash2 />}
         variant={ButtonVariant.SECONDARY}
         size={ButtonSize.SM}
-        isDisabled={isDeleting}
-        onClick={onDelete}
+        isDisabled={onRestore ? isRestoring : isDeleting}
+        onClick={onRestore ?? onDelete}
       />
     </div>
   );

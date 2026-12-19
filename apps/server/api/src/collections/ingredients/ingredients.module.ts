@@ -18,6 +18,7 @@ import { IngredientsController } from '@api/collections/ingredients/controllers/
 import { IngredientsMovesController } from '@api/collections/ingredients/controllers/ingredients-moves.controller';
 import { IngredientsOperationsController } from '@api/collections/ingredients/controllers/ingredients-operations.controller';
 import { IngredientsRelationshipsController } from '@api/collections/ingredients/controllers/ingredients-relationships.controller';
+import { IngredientsRestoreController } from '@api/collections/ingredients/controllers/ingredients-restore.controller';
 import { IngredientsTagsController } from '@api/collections/ingredients/controllers/ingredients-tags.controller';
 import { AdminGenerationReviewsService } from '@api/collections/ingredients/services/admin-generation-reviews.service';
 import { IngredientBrandMoveService } from '@api/collections/ingredients/services/ingredient-brand-move.service';
@@ -48,6 +49,7 @@ import { Module } from '@nestjs/common';
     IngredientsMovesController,
     IngredientsOperationsController,
     IngredientsRelationshipsController,
+    IngredientsRestoreController,
     IngredientExportsController,
     IngredientGenerationCostController,
     IngredientPerceptionController,

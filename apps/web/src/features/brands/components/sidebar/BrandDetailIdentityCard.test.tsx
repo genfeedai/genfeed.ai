@@ -230,6 +230,29 @@ describe('BrandDetailIdentityCard.tsx', () => {
     ).toHaveAttribute('href', '?connectors=providers');
   });
 
+  it('names an unnamed avatar in the picker and in the summary', () => {
+    mockDefaults();
+    mockUseAvatarImages.mockReturnValue({
+      avatars: [{ id: 'avatar-1' }],
+      isLoading: false,
+    });
+    render(
+      <BrandDetailIdentityCard
+        {...props}
+        brand={{
+          ...props.brand,
+          agentConfig: { defaultAvatarIngredientId: 'avatar-1' },
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Untitled asset' }),
+    ).toHaveAttribute('data-value', 'avatar-1');
+    expect(screen.getByTestId('brand-identity-card')).toHaveTextContent(
+      /avatar[^.]*: Untitled asset/i,
+    );
+  });
+
   it('shows no reconnect link for a plain catalogue outage', () => {
     mockDefaults();
     mockUseHeyGenCatalog.mockReturnValue({

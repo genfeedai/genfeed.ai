@@ -132,6 +132,7 @@ export default function IngredientsList({
     handleMerge,
     handleClearSelection,
     handleBulkDelete,
+    handleBulkRestore,
     openIngredientModal,
     openLightboxForIngredient,
     closeLightbox,
@@ -309,6 +310,9 @@ export default function IngredientsList({
       isMerging={isMerging}
       onClearSelection={handleClearSelection}
       onBulkDelete={handleBulkDelete}
+      onBulkRestore={
+        query?.isDeleted ? () => void handleBulkRestore() : undefined
+      }
       onDownload={handleBulkDownload}
       moveAction={
         scope !== PageScope.SUPERADMIN ? (
