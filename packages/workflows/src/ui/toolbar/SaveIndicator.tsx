@@ -1,7 +1,6 @@
 'use client';
 
 import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
-import { Badge } from '@genfeedai/ui/primitives/badge';
 import { Button } from '@genfeedai/ui/primitives/button';
 import Spinner from '@genfeedai/ui/primitives/spinner';
 import { Check, Cloud, CloudOff } from 'lucide-react';
@@ -12,23 +11,13 @@ import type { SaveIndicatorProps } from './types';
 
 function SaveStatus({
   icon,
-  isPill,
   label,
   variant,
 }: {
   icon: ReactNode;
-  isPill: boolean;
   label: string;
   variant: 'info' | 'secondary';
 }) {
-  if (isPill) {
-    return (
-      <Badge icon={icon} shape="pill" size="lg" variant={variant}>
-        {label}
-      </Badge>
-    );
-  }
-
   return (
     <div
       className={`flex items-center gap-1.5 text-xs ${variant === 'info' ? 'text-info' : 'text-muted-foreground'}`}
@@ -45,7 +34,6 @@ function SaveStatus({
 export function SaveIndicator({
   isDirty: isDirtyProp,
   isSaving: isSavingProp,
-  variant = 'default',
 }: SaveIndicatorProps) {
   const storeIsDirty = useWorkflowStore((state) => state.isDirty);
   const storeIsSaving = useWorkflowStore((state) => state.isSaving);
@@ -55,7 +43,6 @@ export function SaveIndicator({
   const isDirty = isDirtyProp ?? storeIsDirty;
   const isSaving = isSavingProp ?? storeIsSaving;
   const isPersisted = Boolean(workflowId);
-  const isPill = variant === 'pill';
 
   if (!autoSaveEnabled) {
     return (
@@ -76,7 +63,6 @@ export function SaveIndicator({
     return (
       <SaveStatus
         icon={<Spinner size={ComponentSize.SM} />}
-        isPill={isPill}
         label="Saving…"
         variant="info"
       />
@@ -87,7 +73,6 @@ export function SaveIndicator({
     return (
       <SaveStatus
         icon={<Cloud className="size-3.5" />}
-        isPill={isPill}
         label="Unsaved"
         variant="secondary"
       />
@@ -99,14 +84,10 @@ export function SaveIndicator({
     <Button
       withWrapper={false}
       variant={ButtonVariant.GHOST}
-      size={isPill ? ButtonSize.SM : ButtonSize.INLINE}
+      size={ButtonSize.INLINE}
       onClick={toggleAutoSave}
       tooltip="Click to disable auto-save"
-      className={
-        isPill
-          ? 'rounded-full border border-success/20 bg-success/10 px-2.5 py-1 text-xs text-success hover:text-success/80'
-          : 'text-xs text-success hover:text-success/80'
-      }
+      className="text-xs text-success hover:text-success/80"
     >
       <Check className="size-3.5" />
       <span>Saved</span>

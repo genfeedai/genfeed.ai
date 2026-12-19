@@ -43,17 +43,6 @@ describe('workflow UI semantic theme contract', () => {
     expect(findViolations(RAW_DARK_PALETTE_PATTERN)).toEqual([]);
   });
 
-  it('renders the running cost state with a canonical icon and label', () => {
-    const source = readFileSync(
-      join(SOURCE_ROOT, 'toolbar/CostIndicator.tsx'),
-      'utf8',
-    );
-
-    expect(source).toContain('statusIcon.running');
-    expect(source).toContain('Running');
-    expect(source).not.toContain('size-1.5 rounded-full bg-success');
-  });
-
   it('uses shared primitives instead of a workflow design system', () => {
     const forbidden =
       /(?:from\s*|import\s*\()['"](?:@radix-ui\/react-(?:checkbox|label|select|slider|slot)|(?:\.\.?\/)+ui\/(?:button|button\.variants|input|textarea|checkbox|label|select|slider))['"]/u;

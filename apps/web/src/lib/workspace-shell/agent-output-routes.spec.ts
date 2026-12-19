@@ -47,10 +47,10 @@ describe('isAgentOutputRoute', () => {
     },
   );
 
-  it('matches the workflow editor, new or saved', () => {
-    expect(isAgentOutputRoute('/automation/workflows/new')).toBe(true);
-    expect(isAgentOutputRoute('/automation/workflows/wf-1')).toBe(true);
-    expect(isAgentOutputRoute('/automation/workflows/wf-1/')).toBe(true);
+  it('keeps the agent in the right dock on the workflow editor, new or saved', () => {
+    expect(isAgentOutputRoute('/automation/workflows/new')).toBe(false);
+    expect(isAgentOutputRoute('/automation/workflows/wf-1')).toBe(false);
+    expect(isAgentOutputRoute('/automation/workflows/wf-1/')).toBe(false);
   });
 
   it('leaves the workflow library and templates on the dock', () => {

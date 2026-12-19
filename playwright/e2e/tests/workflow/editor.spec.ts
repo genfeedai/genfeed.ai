@@ -131,7 +131,7 @@ test.describe('Workflow Editor', () => {
 
     await workflowPage.gotoEditor();
 
-    // The catalog lives behind the toolbar's Add node menu, not a fixed palette.
+    // The catalog lives behind the canvas's Add node menu, not a fixed palette.
     await expect(workflowPage.nodeCatalogSearch).toHaveCount(0);
     // A click that lands before the editor hydrates is dropped, and a second
     // click on an open menu would close it, so only click while it is closed.

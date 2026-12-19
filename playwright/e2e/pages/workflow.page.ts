@@ -41,7 +41,7 @@ export class WorkflowPage {
   readonly canvas: Locator;
   readonly canvasEmpty: Locator;
 
-  // Node library: the toolbar's Add node menu replaced the fixed palette
+  // Node library: the canvas's Add node menu replaced the fixed palette
   readonly addNodeButton: Locator;
   readonly nodeCatalogSearch: Locator;
   readonly nodeLibrary: Locator;

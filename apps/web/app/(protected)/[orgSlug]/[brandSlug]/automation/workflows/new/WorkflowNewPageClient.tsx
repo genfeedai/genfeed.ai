@@ -2,10 +2,7 @@
 
 import type { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import {
-  GeometryNodeInspector,
-  useGeometryRunGuard,
-} from '@genfeedai/workflows/ui';
+import { useGeometryRunGuard } from '@genfeedai/workflows/ui';
 import {
   type WorkflowUIConfig,
   WorkflowUIProvider,
@@ -24,14 +21,9 @@ import '@xyflow/react/dist/style.css';
 import '@genfeedai/workflows/ui/styles';
 import '@/features/workflows/styles/workflow-scope.css';
 
-import { ExecutionPanel } from '@/features/workflows/components/ExecutionPanel';
-import { AddNodeMenu } from '@/features/workflows/components/editor/AddNodeMenu';
-import { CloudActionNodeInspector } from '@/features/workflows/components/editor/CloudActionNodeInspector';
-import { CloudCreditsIndicator } from '@/features/workflows/components/editor/CloudCreditsIndicator';
-import { CloudWorkflowToolbar } from '@/features/workflows/components/editor/CloudWorkflowToolbar';
-import { WorkflowAgentLayout } from '@/features/workflows/components/editor/WorkflowAgentLayout';
+import { WorkflowCanvasTools } from '@/features/workflows/components/editor/WorkflowCanvasTools';
+import { WorkflowEditorContextPanel } from '@/features/workflows/components/editor/WorkflowEditorContextPanel';
 import { WorkflowEditorSectionTopbar } from '@/features/workflows/components/editor/WorkflowEditorSectionTopbar';
-import { WorkflowRunPanel } from '@/features/workflows/components/WorkflowRunPanel';
 import { useCloudWorkflow } from '@/features/workflows/hooks/useCloudWorkflow';
 import { useWorkflowActionDefaults } from '@/features/workflows/hooks/useWorkflowActionDefaults';
 import { cloudNodeTypes } from '@/features/workflows/nodes/merged-node-types';
@@ -40,10 +32,6 @@ import { createWorkflowApiService } from '@/features/workflows/services/workflow
 import { useCloudWorkflowStore } from '@/features/workflows/stores/cloud-workflow-store';
 import { buildMessagesAutomationSeed } from '@/features/workflows/utils/messages-automation-seed';
 import { requestMissingWorkflowInputs } from '@/features/workflows/utils/request-missing-inputs';
-import {
-  formatWorkflowEstimateLabel,
-  selectWorkflowEstimateTopologyKey,
-} from '@/features/workflows/utils/workflow-estimate';
 import { createEditorWorkflowRunTracker } from '@/lib/analytics';
 import { workflowsApi } from '@/lib/api';
 import { getExecutionProviderHeaders } from '@/lib/api/execution-headers';
@@ -60,16 +48,16 @@ const LazyWorkflowEditorShell = dynamic(
 );
 
 /**
- * Leaf subscriber for topology-only estimate and empty-state checks so dragging
- * nodes at 60fps never re-renders the workflow page root or editor shell.
+ * Leaf subscriber for the empty-state check so dragging nodes at 60fps never re-renders the workflow page root or editor shell.
  */
 function WorkflowNewTopbar({
   currentWorkflowId,
-  graphChrome,
   isRunning,
+  isSaving,
   lifecycle,
   onArchive,
   onPublish,
+  onRename,
   onRun,
   title,
 }: WorkflowNewTopbarProps) {
@@ -78,21 +66,16 @@ function WorkflowNewTopbar({
   const isUnsavedEmpty = useWorkflowStore(
     ({ nodes }) => !currentWorkflowId && nodes.length === 0,
   );
-  const topologyKey = useWorkflowStore(selectWorkflowEstimateTopologyKey);
-  const workflowEstimateLabel = useMemo(() => {
-    void topologyKey;
-    return formatWorkflowEstimateLabel(useWorkflowStore.getState());
-  }, [topologyKey]);
 
   return (
     <WorkflowEditorSectionTopbar
-      estimateLabel={workflowEstimateLabel}
-      graphChrome={graphChrome}
       isRunning={isRunning}
+      isSaving={isSaving}
       isUnsavedEmpty={isUnsavedEmpty}
       lifecycle={lifecycle}
       onArchive={onArchive}
       onPublish={onPublish}
+      onRename={onRename}
       onRun={onRun}
       title={title}
     />
@@ -319,72 +302,62 @@ export default function WorkflowNewPageClient() {
         <div className="workflow-scope workflow-editor-shell flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground">
           <WorkflowNewTopbar
             currentWorkflowId={currentWorkflowId}
-            graphChrome={
-              <CloudWorkflowToolbar
-                isSaving={isSaving}
-                middleContent={
-                  <>
-                    <AddNodeMenu />
-                    <CloudCreditsIndicator />
-                  </>
-                }
-                onRename={handleRename}
-              />
-            }
             isRunning={isRunning}
+            isSaving={isSaving}
             lifecycle={lifecycle}
             onArchive={handleArchive}
             onPublish={handlePublish}
+            onRename={handleRename}
             onRun={handleRunButtonClick}
             title={workflowName || 'New workflow'}
           />
 
-          <WorkflowAgentLayout>
-            {cloudError && (
-              <Alert
-                className="shrink-0"
-                data-testid="workflow-cloud-error"
-                size="sm"
-                variant="destructive"
-              >
-                {cloudError}
-              </Alert>
-            )}
+          <WorkflowEditorContextPanel
+            execution={
+              showExecutionPanel
+                ? {
+                    onClose: () => setShowExecutionPanel(false),
+                    onTerminalExecution: handleTerminalExecution,
+                    runId: activeExecutionId,
+                    workflowId: currentWorkflowId ?? 'new',
+                  }
+                : null
+            }
+            runInputs={
+              showRunPanel
+                ? {
+                    inputVariables,
+                    isRunning,
+                    onClose: () => setShowRunPanel(false),
+                    onRun: handleRun,
+                  }
+                : null
+            }
+          />
 
-            {isLoading ? (
-              <section
-                aria-label="Loading editor"
-                className="min-h-0 flex-1 bg-background"
-                data-testid="workflow-editor-loading-shell"
-              />
-            ) : (
-              <LazyWorkflowEditorShell
-                nodeTypes={cloudNodeTypes}
-                rightPanel={
-                  showRunPanel ? (
-                    <WorkflowRunPanel
-                      inputVariables={inputVariables}
-                      isRunning={isRunning}
-                      onClose={() => setShowRunPanel(false)}
-                      onRun={handleRun}
-                    />
-                  ) : showExecutionPanel ? (
-                    <ExecutionPanel
-                      workflowId={currentWorkflowId ?? 'new'}
-                      onClose={() => setShowExecutionPanel(false)}
-                      onTerminalExecution={handleTerminalExecution}
-                      runId={activeExecutionId}
-                    />
-                  ) : (
-                    <>
-                      <GeometryNodeInspector />
-                      <CloudActionNodeInspector />
-                    </>
-                  )
-                }
-              />
-            )}
-          </WorkflowAgentLayout>
+          {cloudError && (
+            <Alert
+              className="shrink-0"
+              data-testid="workflow-cloud-error"
+              size="sm"
+              variant="destructive"
+            >
+              {cloudError}
+            </Alert>
+          )}
+
+          {isLoading ? (
+            <section
+              aria-label="Loading editor"
+              className="min-h-0 flex-1 bg-background"
+              data-testid="workflow-editor-loading-shell"
+            />
+          ) : (
+            <LazyWorkflowEditorShell
+              nodeTypes={cloudNodeTypes}
+              canvasTools={<WorkflowCanvasTools />}
+            />
+          )}
         </div>
       </ReactFlowProvider>
     </WorkflowUIProvider>

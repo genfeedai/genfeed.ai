@@ -13,3 +13,4 @@ export { usePaneActions } from './usePaneActions';
 export { usePromptAutocomplete } from './usePromptAutocomplete';
 // Embedded hooks (moved from core app)
 export { useRequiredInputs } from './useRequiredInputs';
+export { useWorkflowFileActions } from './useWorkflowFileActions';

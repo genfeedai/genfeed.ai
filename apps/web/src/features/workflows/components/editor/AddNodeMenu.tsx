@@ -21,7 +21,7 @@ import {
 } from '@/features/workflows/hooks/useCloudNodeCatalog';
 
 /**
- * Toolbar menu that adds a workflow step at the centre of the canvas. It
+ * Canvas menu that adds a workflow step at the centre of the canvas. It
  * replaces the fixed palette column so the canvas keeps the full width.
  */
 export function AddNodeMenu() {

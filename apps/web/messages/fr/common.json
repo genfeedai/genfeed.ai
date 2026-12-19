@@ -2355,6 +2355,7 @@
     "empty": "Sélectionnez un élément pour voir les détails",
     "label": "Détails de la sélection",
     "resize": "Redimensionner les détails",
+    "runWorkflow": "Exécuter le workflow",
     "workflow": "Workflow",
     "workflowRun": "Exécution de workflow"
   },
@@ -3001,18 +3002,26 @@
         "delete": "Supprimer",
         "disableSchedule": "Désactiver la planification",
         "duplicate": "Dupliquer",
+        "export": "Exporter",
+        "import": "Importer",
         "menu": "Actions du workflow",
         "open": "Ouvrir",
         "publish": "Publier",
         "publishAlreadyPublished": "Ce workflow est déjà publié.",
         "publishArchived": "Les workflows archivés ne peuvent pas être publiés.",
         "publishRequiresNodes": "Ajoutez au moins un nœud avant de publier.",
+        "rename": "Renommer",
+        "renameCancel": "Annuler",
+        "renameLabel": "Nom du workflow",
+        "renameSave": "Enregistrer",
+        "renameTitle": "Renommer le workflow",
         "retry": "Réessayer",
         "run": "Exécuter",
         "runRequiresNodes": "Ajoutez au moins un nœud avant d'exécuter.",
         "running": "Exécution…",
         "schedule": "Planifier",
-        "scheduleTooltip": "Définir une planification récurrente"
+        "scheduleTooltip": "Définir une planification récurrente",
+        "shortcuts": "Raccourcis clavier"
       },
       "detail": {
         "loadingEditor": "Chargement de l'éditeur…"

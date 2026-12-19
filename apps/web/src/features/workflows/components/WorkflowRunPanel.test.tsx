@@ -1,5 +1,10 @@
 import '@testing-library/jest-dom/vitest';
+import {
+  ContextSidebarOutlet,
+  ContextSidebarProvider,
+} from '@contexts/ui/context-sidebar-context';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { WorkflowRunPanel } from './WorkflowRunPanel';
 
@@ -30,6 +35,15 @@ function recordRuns() {
   };
 }
 
+function renderInSidebar(panel: ReactNode) {
+  return render(
+    <ContextSidebarProvider>
+      <ContextSidebarOutlet testId="context-sidebar" />
+      {panel}
+    </ContextSidebarProvider>,
+  );
+}
+
 describe('WorkflowRunPanel', () => {
   it('keeps entered values when a save echoes the same fields before launch fails', () => {
     const panel = (isRunning: boolean) => (
@@ -53,7 +67,7 @@ describe('WorkflowRunPanel', () => {
   it('associates one visible label with a boolean input and submits its value', async () => {
     const { onRun, runs } = recordRuns();
 
-    render(
+    renderInSidebar(
       <WorkflowRunPanel
         inputVariables={[
           {
@@ -89,7 +103,7 @@ describe('WorkflowRunPanel', () => {
   it('runs only once every required input has a value', async () => {
     const { onRun, runs } = recordRuns();
 
-    render(
+    renderInSidebar(
       <WorkflowRunPanel
         inputVariables={[
           {
