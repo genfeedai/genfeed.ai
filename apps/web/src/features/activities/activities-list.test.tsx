@@ -419,7 +419,13 @@ describe('ActivitiesList', () => {
 
   it('names how many activities the bulk action marks as read', async () => {
     const user = userEvent.setup();
-    render(<ActivitiesList scope={PageScope.ORGANIZATION} />);
+    render(
+      <ActivitiesList
+        scope={PageScope.ORGANIZATION}
+        isStatsEnabled={false}
+        isFiltersEnabled={false}
+      />,
+    );
 
     await user.click(screen.getAllByRole('checkbox')[1]);
 
@@ -432,7 +438,13 @@ describe('ActivitiesList', () => {
     locale.isPseudo = true;
     const translate = translateFromPseudoCatalog('pages.activities');
     const user = userEvent.setup();
-    render(<ActivitiesList scope={PageScope.ORGANIZATION} />);
+    render(
+      <ActivitiesList
+        scope={PageScope.ORGANIZATION}
+        isStatsEnabled={false}
+        isFiltersEnabled={false}
+      />,
+    );
 
     expect(
       screen.getByRole('button', { name: translate('markAllRead') }),
