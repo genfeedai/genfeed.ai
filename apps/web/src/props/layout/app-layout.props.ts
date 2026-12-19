@@ -34,10 +34,10 @@ export interface AppLayoutProps {
   /** Enables geometry and landmarks scoped to the conversation workspace. */
   isWorkspaceShell?: boolean;
   /**
-   * Full-viewport app surfaces (agent conversation): lock the shell to the
-   * viewport so the shell banner and page share one height budget. Without
-   * this, a `min-h-[100vh-…]` page under the credits banner overflows and
-   * creates a document scrollbar on top of the thread scroller.
+   * Pages that scroll inside themselves (every page in the workspace shell):
+   * lock the frame to the viewport so the banner, the page header and the page
+   * share one height budget. Without this, they add up to more than the screen
+   * on phones and the document scrolls as well as the page.
    */
   lockViewportHeight?: boolean;
 }

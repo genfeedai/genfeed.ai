@@ -5,6 +5,7 @@ import {
   mockBrandsData,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { brandPath, orgPath } from '../../utils/app-chrome';
 
 /**
  * E2E Tests for Mobile Responsive Design
@@ -193,6 +194,55 @@ test.describe('Mobile Responsive', () => {
         authenticatedPage.locator('main, [data-testid="main-content"]'),
       ).toBeVisible();
     });
+  });
+
+  test.describe('Mobile Page Height', () => {
+    for (const path of [
+      brandPath(APP_ROUTES.PUBLISHING.CALENDAR),
+      brandPath(APP_ROUTES.AUTOMATION.WORKFLOWS),
+      brandPath(APP_ROUTES.MESSAGES.ROOT),
+      brandPath(APP_ROUTES.MESSAGES.REPLIES),
+      brandPath(APP_ROUTES.MESSAGES.OUTREACH),
+      brandPath(APP_ROUTES.MESSAGES.REPLY_DRIP),
+      brandPath(APP_ROUTES.WORKSPACE.TASKS),
+      brandPath(APP_ROUTES.LIBRARY.AVATAR_TWIN),
+      orgPath(APP_ROUTES.AGENT.NEW),
+      orgPath(APP_ROUTES.MESSAGES.ROOT),
+      orgPath(APP_ROUTES.WORKSPACE.TASKS),
+    ]) {
+      test(`${path} ends at the bottom of the screen`, async ({
+        authenticatedPage,
+      }) => {
+        await authenticatedPage.setViewportSize({ height: 844, width: 390 });
+        await authenticatedPage.goto(path);
+
+        const regions = authenticatedPage.getByTestId(
+          'workspace-shell-regions',
+        );
+        await expect(regions).toBeVisible({ timeout: 60_000 });
+        // The page header fills in after the shell, and it is what used to push
+        // the page down: measure once the title is there.
+        if (path !== orgPath(APP_ROUTES.AGENT.NEW)) {
+          await expect(
+            authenticatedPage.getByRole('heading', { level: 1 }).first(),
+          ).toBeVisible({ timeout: 60_000 });
+        }
+
+        await expect
+          .poll(() =>
+            regions.evaluate((element) =>
+              Math.round(element.getBoundingClientRect().bottom),
+            ),
+          )
+          .toBe(844);
+        // One scroller: the document itself has nothing left to scroll.
+        expect(
+          await authenticatedPage.evaluate(
+            () => document.documentElement.scrollHeight,
+          ),
+        ).toBe(844);
+      });
+    }
   });
 
   test.describe('Touch Interactions', () => {

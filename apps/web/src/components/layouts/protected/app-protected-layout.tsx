@@ -168,7 +168,6 @@ function AppLayoutWithDynamicMenu({
     isAdminRoute,
     isAnalyticsRoute,
     isConversationRoute,
-    isFullHeightRoute,
     isEditorCanvasRoute,
     isLibraryRoute,
     isMessagesRoute,
@@ -498,10 +497,10 @@ function AppLayoutWithDynamicMenu({
           menuItems={navigationMenuItems}
           orgSlug={orgSlug}
           isWorkspaceShell={isWorkspaceShellMounted}
-          // The conversation and the Playground own their scroller. Lock the
-          // shell so a banner or the page header cannot push the prompt bar
-          // past the bottom of the screen.
-          lockViewportHeight={isFullHeightRoute}
+          // Pages in the workspace shell scroll inside it. Lock the frame to
+          // the screen so a banner or the page header cannot push the bottom
+          // of the page below it.
+          lockViewportHeight={isUniversalWorkspaceShell}
         >
           {/* The shell is the body of a frame that is already there, so a route
           it does not know still renders — it just renders without the

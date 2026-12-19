@@ -97,8 +97,8 @@ export default function AppLayout({
 
   // One panel (Slack style): one top bar across the window, and the menu, the
   // page and the side panel in one rounded panel split by 1px lines. The page owns its own
-  // scroll (desktop only; mobile keeps document scrolling under the fixed
-  // topbar).
+  // scroll from `md` up, and at every width when `lockViewportHeight` is set.
+  // Other pages scroll with the document on phones, under the fixed topbar.
   const hasChrome = hasShellChrome;
   // Every page starts with a header: its title, its main button and one row
   // of controls.
