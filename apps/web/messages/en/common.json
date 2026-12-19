@@ -2514,6 +2514,7 @@
         "duplicate": "Duplicate",
         "export": "Export",
         "import": "Import",
+        "importFailed": "This file could not be imported. Choose a workflow file exported from Genfeed.",
         "menu": "Workflow actions",
         "open": "Open",
         "publish": "Publish",

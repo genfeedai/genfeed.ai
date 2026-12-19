@@ -4,20 +4,16 @@ import {
   ContextSidebarOutlet,
   ContextSidebarProvider,
 } from '@contexts/ui/context-sidebar-context';
+import type { WorkflowNode } from '@genfeedai/contracts/types';
+import { useUIStore, useWorkflowStore } from '@genfeedai/workflows/ui/stores';
 import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CloudActionNodeInspector } from './CloudActionNodeInspector';
 
 const DAILY_PUBLISHING_NODE_DATA = {
   actionId: 'daily-publishing.resolve',
-  parameters: {},
+  parameters: { brandId: 'brand-shipshit' },
 };
-
-const mocks = vi.hoisted(() => ({
-  nodeData: {} as Record<string, unknown>,
-  selectNode: vi.fn(),
-  updateNodeData: vi.fn(),
-}));
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -78,21 +74,20 @@ vi.mock(
   }),
 );
 
-vi.mock('@genfeedai/workflows/ui/stores', () => ({
-  useUIStore: (selector: (state: object) => unknown) =>
-    selector({ selectNode: mocks.selectNode, selectedNodeId: 'node-1' }),
-  useWorkflowStore: (selector: (state: object) => unknown) =>
-    selector({
-      nodes: [
-        {
-          data: mocks.nodeData,
-          id: 'node-1',
-          type: 'genfeedAction',
-        },
-      ],
-      updateNodeData: mocks.updateNodeData,
-    }),
-}));
+function selectNodeWithData(data: Record<string, unknown>) {
+  useWorkflowStore.setState({
+    isDirty: false,
+    nodes: [
+      {
+        data,
+        id: 'node-1',
+        position: { x: 0, y: 0 },
+        type: 'genfeedAction',
+      } as unknown as WorkflowNode,
+    ],
+  });
+  useUIStore.getState().selectNode('node-1');
+}
 
 function renderInspector() {
   return render(
@@ -105,9 +100,7 @@ function renderInspector() {
 
 describe('CloudActionNodeInspector', () => {
   beforeEach(() => {
-    mocks.selectNode.mockClear();
-    mocks.updateNodeData.mockClear();
-    mocks.nodeData = DAILY_PUBLISHING_NODE_DATA;
+    selectNodeWithData(DAILY_PUBLISHING_NODE_DATA);
   });
 
   it('shows the node settings in the context sidebar, not in its own column', () => {
@@ -135,15 +128,41 @@ describe('CloudActionNodeInspector', () => {
     ).toBeTruthy();
   });
 
+  it('leaves the workflow unchanged when a node is only selected', () => {
+    const data = { actionId: 'daily-publishing.resolve', parameters: {} };
+    selectNodeWithData(data);
+
+    renderInspector();
+
+    expect(useWorkflowStore.getState().isDirty).toBe(false);
+    expect(useWorkflowStore.getState().nodes[0]?.data).toEqual(data);
+  });
+
+  it('asks for a brand and timezone the step has not saved', () => {
+    selectNodeWithData({
+      actionId: 'daily-publishing.resolve',
+      parameters: {},
+    });
+
+    renderInspector();
+
+    expect(screen.getByRole('combobox', { name: 'Brand' }).textContent).toBe(
+      'Select a brand',
+    );
+    expect(screen.getByRole('combobox', { name: 'Timezone' }).textContent).toBe(
+      'Select a timezone',
+    );
+  });
+
   it('warns that YouTube may hold a reply with a link and offers {{name}}', () => {
-    mocks.nodeData = {
+    selectNodeWithData({
       actionId: 'postReply',
       parameters: {
         isAutoSendEnabled: true,
         platform: 'youtube',
         text: 'Thanks {{name}}! Grab it here: https://genfeed.ai/guide',
       },
-    };
+    });
 
     renderInspector();
 

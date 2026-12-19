@@ -64,7 +64,7 @@ export function CloudCreditsIndicator() {
 
   return (
     <SimpleTooltip label={translate('estimatedCost')}>
-      <div className="flex items-center gap-1.5 rounded border border-border px-2 py-1 text-sm text-muted-foreground">
+      <div className="flex items-center gap-1.5 rounded border border-border bg-background px-2 py-1 text-sm text-muted-foreground">
         <CreditCard className="size-3.5" />
         <span className="font-mono text-xs">
           {translate('creditEstimate', {

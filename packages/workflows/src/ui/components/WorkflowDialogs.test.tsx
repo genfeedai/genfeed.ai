@@ -2,10 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NodeSearch } from '../canvas/NodeSearch';
 import { ShortcutHelpModal } from '../canvas/ShortcutHelpModal';
-import { CostModal } from './CostModal';
 
 const state = vi.hoisted(() => ({
-  activeModal: 'cost',
+  activeModal: 'nodeSearch',
   closeModal: vi.fn(),
 }));
 vi.mock('../stores/uiStore', () => ({ useUIStore: () => state }));
@@ -20,10 +19,6 @@ vi.mock('../stores/workflow', () => ({
     return selector ? selector(value) : value;
   },
 }));
-vi.mock('../stores/execution', () => ({
-  useExecutionStore: (selector: (value: { actualCost: number }) => unknown) =>
-    selector({ actualCost: 0 }),
-}));
 vi.mock('@xyflow/react', () => ({
   useReactFlow: () => ({ fitView: vi.fn() }),
 }));
@@ -34,7 +29,6 @@ describe('shared workflow dialogs', () => {
   });
 
   it.each([
-    ['cost', 'Cost Breakdown', CostModal],
     ['nodeSearch', 'Find Node', NodeSearch],
     ['shortcutHelp', 'Keyboard Shortcuts', ShortcutHelpModal],
   ] as const)(

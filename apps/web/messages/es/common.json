@@ -3005,6 +3005,7 @@
         "duplicate": "Duplicar",
         "export": "Exportar",
         "import": "Importar",
+        "importFailed": "No se pudo importar este archivo. Elige un archivo de flujo de trabajo exportado desde Genfeed.",
         "menu": "Acciones del flujo de trabajo",
         "open": "Abrir",
         "publish": "Publicar",
