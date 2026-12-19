@@ -51,6 +51,11 @@ const MEDIA_ROUTES: readonly ScopedRoute[] = [
     IngredientsOperationsController.prototype.bulkDelete,
   ],
   [
+    'POST /ingredients/restore',
+    IngredientsOperationsController,
+    IngredientsOperationsController.prototype.bulkRestore,
+  ],
+  [
     'PATCH /ingredients/:ingredientId/tags',
     IngredientsTagsController,
     IngredientsTagsController.prototype.updateTags,

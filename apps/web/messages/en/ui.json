@@ -490,6 +490,8 @@
     "openInEditorTooltip": "Open in the Studio editor",
     "openFullSize": "Open full-size preview",
     "rename": "Rename",
+    "restore": "Restore",
+    "restoreTooltip": "Take this item out of Trash",
     "repostVariant": "Repost variant",
     "repostVariantTooltip": "Make a new version to repost",
     "translate": "Translate",

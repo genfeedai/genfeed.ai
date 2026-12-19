@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BulkDeleteIngredientsDto } from '@api/collections/ingredients/dto/bulk-delete-ingredients.dto';
+import { BulkRestoreIngredientsDto } from '@api/collections/ingredients/dto/bulk-restore-ingredients.dto';
 import { UpdateIngredientMetadataDto } from '@api/collections/ingredients/dto/update-ingredient-metadata.dto';
 import type { IngredientMetadataDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -466,6 +467,37 @@ export class IngredientsOperationsController {
       failed,
       message,
     };
+  }
+
+  /** Takes assets back out of Trash, under the same edit rule as deletion. */
+  @Post('restore')
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  async bulkRestore(
+    @CurrentUser() user: User,
+    @Body() bulkRestoreDto: BulkRestoreIngredientsDto,
+  ): Promise<{ failed: string[]; restored: string[] }> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    const { failed, restored } =
+      await this.ingredientsService.bulkRestoreScoped({
+        ids: bulkRestoreDto.ids,
+        organizationId: user.organizationId.toString(),
+        editor: { brandId: user.brandId, userId: user.userId },
+      });
+
+    if (restored.length > 0) {
+      await this.invalidateIngredientListCache();
+    }
+
+    if (failed.length > 0) {
+      this.loggerService.warn(`${url} skipped unrestorable ingredients`, {
+        count: failed.length,
+        organizationId: user.organizationId,
+        userId: user.userId,
+      });
+    }
+
+    return { failed, restored };
   }
 
   private async resolveSourceUrl(

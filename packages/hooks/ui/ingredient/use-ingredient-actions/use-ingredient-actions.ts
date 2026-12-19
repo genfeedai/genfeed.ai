@@ -64,6 +64,8 @@ export interface UseIngredientActionsOptions {
   /** Runs, in place of onRefresh, once this hook has trashed the asset. */
   onDeleted?: (ingredient: IIngredient) => void;
   onDeleteIngredient?: (ingredient: IIngredient) => void | Promise<void>;
+  /** Runs, in place of onRefresh, once the asset is out of Trash. */
+  onRestored?: (ingredient: IIngredient) => void;
   onPublishIngredient?: (ingredient: IIngredient) => void;
   onRefresh?: () => void | Promise<void>;
   initialPortraiting?: boolean;
@@ -118,6 +120,7 @@ export function useIngredientActions({
   onArchived,
   onDeleted,
   onDeleteIngredient,
+  onRestored,
   onPublishIngredient,
   onRefresh,
   initialPortraiting = false,
@@ -210,6 +213,7 @@ export function useIngredientActions({
     isMirroring: false,
     isPortraiting: initialPortraiting,
     isPublishing: false,
+    isRestoring: false,
     isReversing: false,
     isSettingAsBanner: false,
     isSettingAsLogo: false,
@@ -585,6 +589,36 @@ export function useIngredientActions({
       });
     },
     [onRefresh, getIngredientsService],
+  );
+
+  const handleRestore = useCallback(
+    async (ingredient: IIngredient) => {
+      const url = 'POST /ingredients/restore';
+      setActionStates((prev) => ({ ...prev, isRestoring: true }));
+
+      try {
+        const service = await getIngredientsService();
+        const { restored } = await service.bulkRestore([ingredient.id]);
+        if (!restored.includes(ingredient.id)) {
+          notificationsService.error('This item can’t be restored');
+          return;
+        }
+
+        logger.info(`${url} success`);
+        notificationsService.success('Restored from Trash');
+        if (onRestored) {
+          onRestored(ingredient);
+        } else {
+          await onRefresh?.();
+        }
+      } catch (error: unknown) {
+        logger.error(`${url} failed`, error);
+        notificationsService.error('Failed to restore ingredient');
+      } finally {
+        setActionStates((prev) => ({ ...prev, isRestoring: false }));
+      }
+    },
+    [getIngredientsService, notificationsService, onRefresh, onRestored],
   );
 
   const handleDelete = useCallback(
@@ -1151,6 +1185,7 @@ export function useIngredientActions({
       handlePortrait,
       handlePublish,
       handleReprompt,
+      handleRestore,
       handleReverse,
       handleSeeDetails,
       handleSetAsBanner,
@@ -1181,6 +1216,7 @@ export function useIngredientActions({
       isMirroring: actionStates.isMirroring,
       isPortraiting: actionStates.isPortraiting,
       isPublishing: actionStates.isPublishing,
+      isRestoring: actionStates.isRestoring,
       isReversing: actionStates.isReversing,
       isSettingAsBanner: actionStates.isSettingAsBanner,
       isSettingAsLogo: actionStates.isSettingAsLogo,

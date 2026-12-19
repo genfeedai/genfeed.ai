@@ -150,6 +150,7 @@ export default function MasonryVideoActionsBar({
                   onExtend={handlers.handleExtend}
                   onClone={handlers.handleClone}
                   onDelete={handlers.handleDelete}
+                  onRestore={handlers.handleRestore}
                   onConvertToGif={handlers.handleConvertToGif}
                   onPortrait={handlers.handlePortrait}
                   onSquare={handlers.handleSquare}

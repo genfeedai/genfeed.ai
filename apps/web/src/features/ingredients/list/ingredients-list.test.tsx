@@ -24,6 +24,7 @@ const {
 } = vi.hoisted(() => ({
   mockHeaderContext: vi.fn(),
   mockLibraryQuery: {} as {
+    isDeleted?: string;
     origins?: IngredientOrigin[];
     shelf?: LibraryShelf;
   },
@@ -72,11 +73,13 @@ vi.mock(
   () => ({
     default: ({
       canPublishCampaign,
+      onBulkRestore,
       onPublishCampaign,
       placement,
       tagAction,
     }: {
       canPublishCampaign: boolean;
+      onBulkRestore?: () => void;
       onPublishCampaign: () => void;
       placement?: string;
       tagAction?: React.ReactNode;
@@ -92,6 +95,11 @@ vi.mock(
         <button type="button" onClick={onPublishCampaign}>
           Publish Campaign
         </button>
+        {onBulkRestore ? (
+          <button type="button" onClick={onBulkRestore}>
+            Restore
+          </button>
+        ) : null}
       </div>
     ),
   }),
@@ -206,6 +214,7 @@ function buildIngredientsListReturn(overrides: Record<string, unknown> = {}) {
     formatFilter: 'all',
     handleArchiveIngredient: vi.fn(),
     handleBulkDelete: vi.fn(),
+    handleBulkRestore: vi.fn(),
     handleClearSelection: vi.fn(),
     handleCloseImageToVideoModal: vi.fn(),
     handleConvertToPortrait: vi.fn(),
@@ -265,6 +274,7 @@ function buildIngredientsListReturn(overrides: Record<string, unknown> = {}) {
 describe('IngredientsList', () => {
   beforeEach(() => {
     mockHeaderContext.mockReturnValue({});
+    mockLibraryQuery.isDeleted = undefined;
     mockLibraryQuery.origins = undefined;
     mockLibraryQuery.shelf = undefined;
   });
@@ -519,6 +529,27 @@ describe('IngredientsList', () => {
     expect(screen.queryByTestId('selection-header')).not.toBeInTheDocument();
     expect(slot).toBeEmptyDOMElement();
     slot.remove();
+  });
+
+  it('offers bulk restore only while browsing Trash', () => {
+    const handleBulkRestore = vi.fn();
+    mockUseBrand.mockReturnValue({ selectedBrand: undefined });
+    mockUseIngredientsList.mockReturnValue(
+      buildIngredientsListReturn({
+        filteredIngredients: [{ id: 'img-1' }],
+        handleBulkRestore,
+        selectedIngredientIds: ['img-1'],
+      }),
+    );
+
+    const { rerender } = render(<IngredientsList type="images" />);
+    expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+
+    mockLibraryQuery.isDeleted = 'true';
+    rerender(<IngredientsList type="images" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+
+    expect(handleBulkRestore).toHaveBeenCalledTimes(1);
   });
 
   it('puts selection actions in the pinned library bar', () => {
