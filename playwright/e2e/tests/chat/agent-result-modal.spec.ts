@@ -66,6 +66,7 @@ async function mockConversation(page: Page): Promise<void> {
                 uiActions: [
                   {
                     assetId: VIDEO_ID,
+                    assetKind: 'video',
                     id: 'result-1',
                     title: 'Vertical reel',
                     type: 'content_preview_card',
