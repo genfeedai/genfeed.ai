@@ -2,10 +2,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  BRAND_RASTER_SPECS,
+  encodeIco,
   extractMarkPath,
   loadCanonicalSvg,
-  renderBrandRaster,
   svgWithFill,
 } from './render-brand-icons';
 
@@ -24,16 +23,21 @@ describe('renderBrandIcons', () => {
     expect(recolored).not.toContain('fill="#000000"');
   });
 
-  it('rasterizes the app icon as a white G on opaque black', async () => {
-    const source = loadCanonicalSvg(REPO_ROOT);
-    const png = await renderBrandRaster(source, 'mobileAppIcon');
-    const spec = BRAND_RASTER_SPECS.mobileAppIcon;
+  it('writes an ICO directory that points at each image', () => {
+    const images = [
+      { png: Buffer.from('first'), size: 16 },
+      { png: Buffer.from('second!'), size: 32 },
+    ];
+    const ico = encodeIco(images);
 
-    expect(png.subarray(0, 8)).toEqual(
-      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    );
-    expect(spec.canvas).toBe(1024);
-    expect(spec.fill).toBe('#ffffff');
-    expect(spec.background.alpha).toBe(1);
+    expect(ico.readUInt16LE(2)).toBe(1);
+    expect(ico.readUInt16LE(4)).toBe(2);
+    images.forEach(({ png, size }, index) => {
+      const entry = 6 + index * 16;
+      const length = ico.readUInt32LE(entry + 8);
+      const offset = ico.readUInt32LE(entry + 12);
+      expect(ico.readUInt8(entry)).toBe(size);
+      expect(ico.subarray(offset, offset + length)).toEqual(png);
+    });
   });
 });

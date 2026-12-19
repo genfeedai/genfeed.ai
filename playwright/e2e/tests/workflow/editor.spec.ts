@@ -17,6 +17,29 @@ import {
 import { WorkflowPage } from '../../pages/workflow.page';
 import { currentRoute } from '../../utils/app-chrome';
 
+// Tall enough that a plain fit would put the first step under the tool row.
+const TALL_WORKFLOW = {
+  createdAt: '2025-03-01T10:00:00Z',
+  description: 'Steps stacked from top to bottom',
+  edges: [],
+  id: 'workflow-tall-001',
+  name: 'Tall Flow',
+  nodes: [0, 1, 2, 3, 4, 5].map((index) => ({
+    data: {
+      config: {
+        actionId: index === 0 ? 'daily-publishing.resolve' : 'imageGen',
+        parameters: {},
+      },
+      label: `Step ${index + 1}`,
+    },
+    id: `step-${index + 1}`,
+    position: { x: 0, y: index * 420 },
+    type: 'genfeedAction',
+  })),
+  status: 'draft',
+  updatedAt: '2025-03-01T10:05:00Z',
+};
+
 type ReviewGateExecutionState = 'approved' | 'pending' | 'rejected';
 
 const REVIEW_GATE_WORKFLOW = {
@@ -193,6 +216,25 @@ test.describe('Workflow Editor', () => {
 
     // Either save was called or we're still on editor page
     await expect(authenticatedPage).toHaveURL(/\/automation\/workflows/);
+  });
+
+  test('should keep nodes clear of the canvas tools', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockWorkflowCrud(page, [TALL_WORKFLOW]);
+    const workflowPage = new WorkflowPage(page);
+    await workflowPage.gotoEditorById(TALL_WORKFLOW.id);
+    const firstNode = page.locator('.react-flow__node').first();
+    const addNode = page.getByRole('button', { name: 'Add node' });
+    await expect(firstNode).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        const tools = await addNode.boundingBox();
+        const node = await firstNode.boundingBox();
+        return tools && node ? node.y - (tools.y + tools.height) : -1;
+      })
+      .toBeGreaterThan(0);
   });
 
   test('should start executions through the workflow-executions endpoint', async ({

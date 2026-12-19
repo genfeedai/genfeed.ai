@@ -8,6 +8,7 @@ import {
   useUIStore,
   useWorkflowStore,
 } from '@genfeedai/workflows/ui/stores';
+import { NotificationsService } from '@services/core/notifications.service';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
@@ -23,7 +24,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { WorkflowRenameDialog } from '@/features/workflows/components/editor/WorkflowRenameDialog';
 import type { WorkflowEditorSectionTopbarProps } from '@/features/workflows/props/workflow-page-topbar.props';
 import { getLifecycleBadgeVariant } from '@/features/workflows/utils/status-helpers';
@@ -43,7 +44,11 @@ export function WorkflowEditorSectionTopbar({
   const translate = useTranslations('common.automation.workflows.actions');
   const isDirty = useWorkflowStore(selectIsDirty);
   const openModal = useUIStore((state) => state.openModal);
-  const { exportToFile, importFromFile } = useWorkflowFileActions();
+  const notifyImportFailed = useCallback(() => {
+    NotificationsService.getInstance().error(translate('importFailed'));
+  }, [translate]);
+  const { exportToFile, importFromFile } =
+    useWorkflowFileActions(notifyImportFailed);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const canArchive = lifecycle !== 'archived';
   const canPublish = lifecycle === 'draft' && !isUnsavedEmpty;

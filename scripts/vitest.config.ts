@@ -5,7 +5,7 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   test: {
     environment: 'node',
-    include: ['*.test.ts', 'media/*.test.ts'],
+    include: ['*.test.ts', 'brand/*.test.ts', 'media/*.test.ts'],
     name: 'scripts',
   },
 });

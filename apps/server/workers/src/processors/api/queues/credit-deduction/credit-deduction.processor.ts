@@ -324,6 +324,7 @@ export class CreditDeductionProcessor extends WorkerHost {
         isDeleted: false,
       },
       select: {
+        brandId: true,
         userId: true,
         category: true,
         status: true,
@@ -379,6 +380,7 @@ export class CreditDeductionProcessor extends WorkerHost {
       tx,
       {
         actorUserId: data.userId,
+        ...(owned?.brandId ? { brandId: owned.brandId } : {}),
         idempotencyKey: key,
         metadata: { assetId, submissionIntentProvider: 'crun' },
       },

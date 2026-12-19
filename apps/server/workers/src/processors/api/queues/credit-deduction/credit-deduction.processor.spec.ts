@@ -39,6 +39,7 @@ vi.mock('@api/collections/credits/services/never-paid-state.util', () => ({
 type Row = Record<string, unknown>;
 
 interface AssetRow {
+  brandId?: string;
   category: IngredientCategory;
   generationBilling: Row | null;
   id: string;
@@ -1267,6 +1268,20 @@ describe('Crun media BYOK consumer authority', () => {
       ]);
     },
   );
+
+  it('files the usage under the brand that owns the media', async () => {
+    const f = crunWorld();
+    f.ingredient.brandId = 'media-brand';
+
+    await f.run();
+
+    expect(f.w.ledger).toEqual([
+      {
+        ...proofEntry(3, ActivitySource.IMAGE_GENERATION),
+        brandId: 'media-brand',
+      },
+    ]);
+  });
 
   it.each([
     [

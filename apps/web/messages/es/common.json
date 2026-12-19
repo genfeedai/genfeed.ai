@@ -1976,15 +1976,24 @@
           "ads": "Anuncios",
           "analytics": "Analíticas",
           "articles": "Artículos",
+          "brandKit": "Kit de marca",
           "brands": "Marcas",
+          "chat": "Chat del agente",
+          "clips": "Clips",
           "credits": "Créditos",
           "drafts": "Borradores",
           "images": "Imágenes",
+          "inbox": "Bandeja de entrada",
+          "knowledge": "Conocimiento",
+          "motion": "Motion",
           "prompts": "Prompts",
           "publishing": "Publicación",
           "scheduling": "Programación",
+          "settings": "Ajustes",
+          "skills": "Habilidades",
           "trends": "Tendencias",
-          "videos": "Vídeos"
+          "videos": "Vídeos",
+          "workflows": "Flujos de trabajo"
         }
       },
       "result": {
@@ -3005,6 +3014,7 @@
         "duplicate": "Duplicar",
         "export": "Exportar",
         "import": "Importar",
+        "importFailed": "No se pudo importar este archivo. Elige un archivo de flujo de trabajo exportado desde Genfeed.",
         "menu": "Acciones del flujo de trabajo",
         "open": "Abrir",
         "publish": "Publicar",

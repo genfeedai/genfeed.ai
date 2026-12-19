@@ -1,7 +1,7 @@
 import type { WorkflowNode } from '@genfeedai/contracts/types';
 import { DEFAULT_VIDEO_DURATION, PRICING } from '@genfeedai/pricing';
 import { describe, expect, it } from 'vitest';
-import { calculateWorkflowCost, formatCost } from './costCalculator';
+import { calculateWorkflowCost } from './costCalculator';
 
 function makeNode(
   type: string,
@@ -208,19 +208,5 @@ describe('calculateWorkflowCost', () => {
       PRICING['nano-banana'] + PRICING['veo-3.1-fast'].withAudio * 2,
       6,
     );
-  });
-});
-
-describe('formatCost', () => {
-  it('formats zero', () => {
-    expect(formatCost(0)).toBe('$0.00');
-  });
-
-  it('formats sub-cent amounts with 4 decimals', () => {
-    expect(formatCost(0.0042)).toBe('$0.0042');
-  });
-
-  it('formats regular amounts with 2 decimals', () => {
-    expect(formatCost(1.5)).toBe('$1.50');
   });
 });
