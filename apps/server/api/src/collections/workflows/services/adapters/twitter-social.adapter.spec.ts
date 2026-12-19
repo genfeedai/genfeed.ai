@@ -106,11 +106,12 @@ describe('TwitterSocialAdapter', () => {
         'brand1',
         ['https://example.com/image.jpg'],
         'Nice tweet!',
-        'image/jpeg',
+        'detect',
         undefined,
         {},
         undefined,
         'external',
+        'tweet_original',
       );
       expect(result.replyId).toBe('tweet_123');
       expect(result.replyUrl).toContain('tweet_123');
@@ -138,11 +139,12 @@ describe('TwitterSocialAdapter', () => {
         'brand1',
         ['http://localhost:9000/media/image.jpg'],
         'Nice tweet!',
-        'image/jpeg',
+        'detect',
         undefined,
         {},
         undefined,
         'publisher',
+        'tweet_original',
       );
     });
 
