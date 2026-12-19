@@ -943,6 +943,7 @@
     },
     "organizationModules": {
       "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier les paramètres des modules.",
+      "manageApps": "Gérer les applications",
       "paidPlan": "Forfait payant",
       "subscriptionRequired": "Nécessite un abonnement mensuel. Reste hors de la barre tant que vous ne vous abonnez pas.",
       "subscriptionAction": "S'abonner",

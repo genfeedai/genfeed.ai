@@ -1619,6 +1619,7 @@
     },
     "organizationModules": {
       "adminOnly": "Only owners and admins can change module settings.",
+      "manageApps": "Manage apps",
       "paidPlan": "Paid plan",
       "subscriptionRequired": "Needs a monthly subscription. It stays out of the rail until you subscribe.",
       "subscriptionAction": "Subscribe",

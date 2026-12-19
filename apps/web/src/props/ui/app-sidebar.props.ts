@@ -55,8 +55,6 @@ export interface AppSidebarMorePage extends AppSidebarPage {
 }
 
 export interface AppSidebarMoreProps {
-  /** The organization's Apps page. */
-  appsHref?: string;
   /** Pages with no Keep or Hide, e.g. Admin. */
   extraPages?: readonly AppSidebarMoreLink[];
   onKeepChange: (pageId: string, isKept: boolean) => void;

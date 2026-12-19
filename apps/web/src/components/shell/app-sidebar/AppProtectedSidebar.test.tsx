@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   access: { isAssetGateLocked: false, isSuperAdmin: false },
   groups: { needsYou: [] as { id: string }[] },
-  hasApps: true,
   isDesktop: false,
   messagesUnread: 0,
   openExternalPath: vi.fn(),
@@ -77,7 +76,6 @@ vi.mock('@/components/shell/use-available-rail-apps', async () => {
       moduleAccess: {},
       modulePreferences: {},
     }),
-    useHasAppsBeyondDashboard: () => state.hasApps,
   };
 });
 vi.mock('@/components/shell/use-messages-unread-count', () => ({

@@ -41,10 +41,7 @@ import {
   useUnseenGenerationCount,
 } from '@/components/shell/generation-unseen.store';
 import { resolveShellScope } from '@/components/shell/shell-scope';
-import {
-  useAvailableRailApps,
-  useHasAppsBeyondDashboard,
-} from '@/components/shell/use-available-rail-apps';
+import { useAvailableRailApps } from '@/components/shell/use-available-rail-apps';
 import { useMessagesUnreadCount } from '@/components/shell/use-messages-unread-count';
 import AgentThreadsPanel from '@/components/workspace-shell/AgentThreadsPanel';
 import { useAgentThreadDirectory } from '@/components/workspace-shell/agent-thread-directory.provider';
@@ -122,7 +119,6 @@ function AppProtectedSidebarContent({
     });
 
   const { apps } = useAvailableRailApps();
-  const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
   const keptPages = useSidebarKeptPages();
   const workspaceCount = useWorkspaceInboxCount();
   const unseenGenerations = useUnseenGenerationCount();
@@ -357,14 +353,6 @@ function AppProtectedSidebarContent({
         label={translate('navigation')}
         more={
           <AppSidebarMore
-            appsHref={
-              hasAppsBeyondDashboard
-                ? createOrganizationAppRoute(
-                    effectiveOrgSlug,
-                    APP_ROUTES.APPS.ROOT,
-                  )
-                : undefined
-            }
             extraPages={adminPages}
             onKeepChange={handleKeepChange}
             pages={morePages}

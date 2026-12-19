@@ -943,6 +943,7 @@
     },
     "organizationModules": {
       "adminOnly": "Nur Inhaber und Admins können Moduleinstellungen ändern.",
+      "manageApps": "Apps verwalten",
       "paidPlan": "Bezahlter Tarif",
       "subscriptionRequired": "Erfordert ein Monatsabo. Bleibt aus der Leiste, bis Sie abonnieren.",
       "subscriptionAction": "Abonnieren",

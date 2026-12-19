@@ -943,6 +943,7 @@
     },
     "organizationModules": {
       "adminOnly": "Solo los propietarios y administradores pueden cambiar los ajustes de los módulos.",
+      "manageApps": "Gestionar aplicaciones",
       "paidPlan": "Plan de pago",
       "subscriptionRequired": "Requiere una suscripción mensual. Queda fuera de la barra hasta que te suscribas.",
       "subscriptionAction": "Suscribirse",

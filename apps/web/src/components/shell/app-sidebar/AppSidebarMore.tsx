@@ -10,7 +10,7 @@ import {
   PopoverTrigger,
 } from '@ui/primitives/popover';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
-import { ArrowRight, Ellipsis, Lock } from 'lucide-react';
+import { Ellipsis, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -25,18 +25,16 @@ import type {
  * decides whether the page stays in the sidebar.
  */
 export default function AppSidebarMore({
-  appsHref,
   extraPages = [],
   onKeepChange,
   pages,
 }: AppSidebarMoreProps) {
   const translate = useTranslations('common.appSidebar');
-  const translateRail = useTranslations('common.appRail');
   const [isOpen, setIsOpen] = useState(false);
   // The menu's links are not on screen until it opens, so `<Link>` would not
   // have asked for them by the first click.
   useKeepRoutesPrefetched(
-    [...pages.map((page) => page.href), ...(appsHref ? [appsHref] : [])],
+    pages.map((page) => page.href),
     { startDelayMs: 1_500 },
   );
   // A page that is kept shows its own count; a hidden one would lose it.
@@ -165,20 +163,6 @@ export default function AppSidebarMore({
             {renderLink(page)}
           </div>
         ))}
-        {appsHref ? (
-          <Link
-            className={cn(
-              'mt-1 flex items-center justify-between gap-2 border-t border-border px-2 pb-1 pt-2 text-sm text-muted-foreground hover:text-foreground',
-              SHELL_CHROME_FOCUS_CLASS,
-            )}
-            data-testid="app-sidebar-more-apps"
-            href={appsHref}
-            onClick={() => setIsOpen(false)}
-          >
-            {translateRail('allApps')}
-            <ArrowRight aria-hidden="true" className="size-3.5" />
-          </Link>
-        ) : null}
       </PopoverContent>
     </Popover>
   );

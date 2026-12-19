@@ -197,9 +197,6 @@ vi.mock('./impersonation-banner', () => ({ default: () => null }));
 vi.mock('@/components/banners/production-data/ProductionDataBanner', () => ({
   default: () => null,
 }));
-vi.mock('@/components/shell/AppProtectedRail', () => ({
-  default: () => null,
-}));
 vi.mock('@/components/shell/AppProtectedTopbar', () => ({
   default: () => null,
 }));

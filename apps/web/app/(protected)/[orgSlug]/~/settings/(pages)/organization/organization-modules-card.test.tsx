@@ -321,6 +321,18 @@ describe('OrganizationModulesCard', () => {
     });
   });
 
+  it.each([MemberRole.OWNER, MemberRole.USER])(
+    'links to the Apps page for a member with the %s role',
+    (role) => {
+      mocks.role = role;
+      render(<OrganizationModulesCard />);
+      expect(screen.getByRole('link', { name: 'Manage apps' })).toHaveAttribute(
+        'href',
+        '/default/~/apps',
+      );
+    },
+  );
+
   it('keeps member settings readable but prevents changes', () => {
     mocks.role = MemberRole.USER;
     render(<OrganizationModulesCard />);
