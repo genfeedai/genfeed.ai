@@ -3,7 +3,6 @@ import { getSystemWorkflowMetadata } from '@genfeedai/contracts/interfaces';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import WorkflowTemplateCardPreview from '../templates/WorkflowTemplateCardPreview';
-import { templateIllustration } from '../templates/workflow-template-preview';
 import WorkflowCardPreview from './WorkflowCardPreview';
 import type { WorkflowLibraryItemProps } from './workflow-library.types';
 
@@ -22,18 +21,16 @@ export default function WorkflowOpenAction({
       ? source
       : workflow.label.toLowerCase().trim().replaceAll(' ', '-');
   const previewId = `template-${key}`;
-  const thumbnail =
-    workflow.thumbnail || templateIllustration(previewId)?.posterUrl;
   return (
     <Link
       aria-label={translate('openWorkflow', { name: workflow.label })}
       href={openHref}
       className="block overflow-hidden rounded-xl"
     >
-      {thumbnail ? (
+      {workflow.thumbnail ? (
         <WorkflowCardPreview
           name={workflow.label}
-          thumbnail={thumbnail}
+          thumbnail={workflow.thumbnail}
           nodes={workflow.nodes}
           edges={workflow.edges}
         />

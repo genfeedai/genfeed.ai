@@ -303,7 +303,7 @@ describe('ContentPreviewCard', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Image generating 1',
+        name: 'Image generated 1',
       }),
     ).toBeInTheDocument();
     expect(getGeneratedAsset).toHaveBeenCalledWith(
@@ -311,6 +311,81 @@ describe('ContentPreviewCard', () => {
       expect.any(AbortSignal),
     );
   });
+
+  it.each([
+    {
+      kind: 'image',
+      saved: {
+        description: 'Image is generating from: "A red bike"',
+        title: 'Image generating',
+      },
+      asset: { status: 'GENERATED', url: 'https://cdn.test/final.png' },
+      generating: 'Image is generating from: "A red bike"',
+      settled: 'Image generated from: "A red bike"',
+      button: 'Image generated 1',
+    },
+    {
+      kind: 'video',
+      saved: {
+        description: 'Video is generating from: "A red bike"',
+        title: 'Video generating',
+      },
+      asset: { status: 'GENERATED', url: 'https://cdn.test/final.mp4' },
+      generating: 'Video is generating from: "A red bike"',
+      settled: 'Video generated from: "A red bike"',
+      button: 'Video generated 1',
+    },
+    {
+      kind: 'image',
+      saved: {
+        description: 'Image is generating from: "A red bike"',
+        title: 'Image generating',
+      },
+      asset: { status: 'FAILED' },
+      generating: 'Image is generating from: "A red bike"',
+      settled: 'Image failed to generate from: "A red bike"',
+      button: undefined,
+    },
+    {
+      kind: 'video',
+      saved: {
+        description: 'Video is generating from: "A red bike"',
+        title: 'Video generating',
+      },
+      asset: { status: 'FAILED' },
+      generating: 'Video is generating from: "A red bike"',
+      settled: 'Video failed to generate from: "A red bike"',
+      button: undefined,
+    },
+  ] as const)(
+    'rewords a saved $kind card once the asset is $asset.status',
+    async ({ asset, button, generating, kind, saved, settled }) => {
+      render(
+        <ContentPreviewCard
+          action={{
+            ...saved,
+            assetId: 'asset',
+            assetKind: kind,
+            id: 'output-card',
+            status: 'processing',
+            type: 'content_preview_card',
+          }}
+          apiService={{
+            getGeneratedAsset: vi
+              .fn()
+              .mockResolvedValue({ id: 'asset', ...asset }),
+          }}
+        />,
+      );
+
+      expect(screen.getByText(generating)).toBeVisible();
+      expect(await screen.findByText(settled)).toBeVisible();
+      expect(screen.queryByText(generating)).toBeNull();
+      if (button) {
+        expect(screen.getByRole('button', { name: button })).toBeVisible();
+      }
+    },
+  );
 
   it('scopes canonical Publishing CTAs to the active org and brand', () => {
     render(

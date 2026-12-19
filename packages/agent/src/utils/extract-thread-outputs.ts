@@ -4,6 +4,7 @@ import type {
   AgentUiAction,
   AgentUiActionCta,
 } from '@genfeedai/agent/models/agent-chat.model';
+import { resolveGenerationResultText } from '@genfeedai/agent/utils/generation-result-text.util';
 import type {
   AgentContentFormat,
   AgentContentPreviewCardAction,
@@ -312,9 +313,17 @@ function buildSummaryVariants(
 }
 
 function buildActionGroup(
-  action: AgentUiAction,
+  savedAction: AgentUiAction,
   messageId: string,
 ): ThreadOutputGroup | null {
+  // Only a card that has its media becomes an output, so it has generated.
+  const action: AgentUiAction =
+    savedAction.type === 'content_preview_card'
+      ? {
+          ...savedAction,
+          ...resolveGenerationResultText(savedAction, 'generated'),
+        }
+      : savedAction;
   const directVariants = [
     ...buildMediaVariants(action, messageId),
     ...buildTextVariants(action, messageId),

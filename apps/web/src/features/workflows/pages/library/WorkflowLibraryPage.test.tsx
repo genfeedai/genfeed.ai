@@ -373,30 +373,32 @@ describe('WorkflowLibraryPage card semantics', () => {
     ];
   });
 
-  it('shows the source template poster until a saved workflow has a thumbnail of its own', () => {
+  it('shows the source template picture until a saved workflow has a thumbnail of its own', () => {
     const workflow = mocks.workflows[0];
     workflow.metadata = { sourceTemplateId: 'fashion-camera-loop' };
     const view = render(<WorkflowLibraryPage />);
-    const poster = () =>
-      screen.getByRole('img', { name: 'Scheduled workflow thumbnail' });
-    expect(poster()).toHaveAttribute(
+    expect(
+      screen.getByRole('img', { name: 'Preview of Scheduled workflow' }),
+    ).toHaveAttribute(
       'src',
       expect.stringContaining('fashion-camera-loop.webp'),
     );
     workflow.thumbnail = 'https://cdn.example.com/chosen.webp';
     view.rerender(<WorkflowLibraryPage />);
-    expect(poster()).toHaveAttribute(
-      'src',
-      expect.stringContaining('chosen.webp'),
-    );
+    expect(
+      screen.getByRole('img', { name: 'Scheduled workflow thumbnail' }),
+    ).toHaveAttribute('src', expect.stringContaining('chosen.webp'));
   });
 
-  it('recognizes an older camera draft without source metadata', () => {
-    mocks.workflows[0].label = 'One Shot Director';
+  it('recognizes an older template draft without source metadata', () => {
+    mocks.workflows[0].label = 'Camera Motion Test';
     render(<WorkflowLibraryPage />);
     expect(
-      screen.getByRole('img', { name: 'Preview of One Shot Director' }),
-    ).toHaveAttribute('src', expect.stringContaining('lighting-atlas.png'));
+      screen.getByRole('img', { name: 'Preview of Camera Motion Test' }),
+    ).toHaveAttribute(
+      'src',
+      expect.stringContaining('camera-motion-test.webp'),
+    );
   });
 
   it('keeps one toolbar with search on the left and new workflow after it', () => {

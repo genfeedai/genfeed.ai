@@ -113,7 +113,7 @@ describe('WorkflowTemplateCardPreview', () => {
     vi.unstubAllGlobals();
   });
 
-  it('uses a CDN illustration for an editorial template and falls back to the graph if it fails', () => {
+  it('shows its own picture as an illustration and falls back to the graph if it fails', () => {
     render(
       <WorkflowTemplateCardPreview
         name="Editorial"
@@ -126,7 +126,7 @@ describe('WorkflowTemplateCardPreview', () => {
     const cover = screen.getByRole('img', { name: 'Preview of Editorial' });
     expect(cover).toHaveAttribute(
       'src',
-      'https://cdn.genfeed.ai/assets/look-previews/preview-atlas.png',
+      'https://cdn.genfeed.ai/assets/workflow-previews/pictures/founder-editorial-illustration.webp',
     );
     expect(screen.getByText('Illustrative example')).toBeVisible();
     fireEvent.error(cover);
@@ -134,6 +134,21 @@ describe('WorkflowTemplateCardPreview', () => {
       screen.getByRole('img', { name: 'Editorial workflow diagram' }),
     ).toBeVisible();
   });
+
+  it('never turns an unlisted id into a picture', () => {
+    render(
+      <WorkflowTemplateCardPreview
+        name="Constructor"
+        previewId="template-constructor"
+        nodes={nodes}
+        edges={edges}
+      />,
+    );
+    expect(
+      screen.getByRole('img', { name: 'Constructor workflow diagram' }),
+    ).toBeVisible();
+  });
+
   it('keeps the workflow graph when the template has no example output', () => {
     renderPreview();
 

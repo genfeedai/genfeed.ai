@@ -135,4 +135,5 @@ export * from './what-worked.constant';
 export * from './winner-signals.constant';
 export * from './workflow-catalog.constant';
 export * from './workflow-missing-input.constant';
+export * from './workflow-pictures.constant';
 export * from './workflow-template-summary.constant';

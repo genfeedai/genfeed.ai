@@ -26,7 +26,8 @@ export const CDN_BASE_URL = 'https://cdn.genfeed.ai';
  *   site/products/*          product screenshots
  *   branding/agent-logos/*   assistant marks
  *   docs/*                   documentation screenshots and demos
- *   app-catalog/*, look-previews/*, storyboard-presets/*, workflow-previews/*
+ *   app-catalog/*, look-previews/*, storyboard-presets/*
+ *   workflow-previews/pictures/<id>.webp  the own picture of each system workflow
  *   email/platforms/*        platform marks in trend digests
  *   og/<id>.jpg              link-preview artwork rendered by the website OG routes
  *   og/<id>.mp4              link-preview video (og:video), opens on the same card
