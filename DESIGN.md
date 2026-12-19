@@ -878,8 +878,8 @@ what the viewer came to do, not by habit. The building blocks live in
 
 | Collection | Default | Why |
 |------------|---------|-----|
-| Visual-first — media, generated outputs, trend media, video thumbnails | grid or masonry | the image is the identifier |
-| Text-first — agents, workflows, templates, posts, campaigns, projects, catalogs | list, with a grid toggle | cards force a zig-zag scan; a list reads top to bottom |
+| Visual-first — media, generated outputs, workflow templates, trend media, video thumbnails | grid or masonry | the image is the identifier |
+| Text-first — agents, workflows, posts, campaigns, projects, catalogs | list, with a grid toggle | cards force a zig-zag scan; a list reads top to bottom |
 
 The viewer's choice persists per surface as a local preference
 (`useCollectionViewPreference`). Loading skeletons mirror the active view.
@@ -906,6 +906,12 @@ fails shows its own error; the other sections stay interactive.
 
 **One toolbar row, no filter sidebar.** Search, Type/Category dropdowns, sort, and
 the view toggle share one row. Active filters appear beneath it as removable chips.
+
+Workflow templates are the one exception. Their categories sit in a left column
+of sidebar rows with counts, stacked above the templates on narrow pages, and
+replace both **Browse by type** tiles and a category filter. Each template is a
+masonry tile: its output at its own aspect ratio, with the title on the picture
+and the actions on hover and focus. The description and facts open in details.
 
 **Density follows the page column, not the viewport.** Pages render beside the
 rail and sidebar (see Shell Layout), which is roughly 300px narrower than the
