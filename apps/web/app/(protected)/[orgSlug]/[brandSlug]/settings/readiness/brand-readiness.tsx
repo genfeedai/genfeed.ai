@@ -1,6 +1,5 @@
 'use client';
 
-import type { AccountPublishingContext } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { ClipboardService } from '@services/core/clipboard.service';
@@ -221,7 +220,7 @@ export default function BrandReadiness() {
 
   if (!hasBrandId) {
     return (
-      <Container>
+      <Container fullWidth icon={ShieldCheck} label={t('title')}>
         <Alert variant="destructive">{t('invalidBrandId')}</Alert>
       </Container>
     );

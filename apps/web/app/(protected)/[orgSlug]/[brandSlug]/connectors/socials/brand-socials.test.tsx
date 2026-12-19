@@ -95,6 +95,7 @@ describe('BrandSocials', () => {
     render(<BrandSocials />);
 
     expect(screen.getByRole('alert')).toHaveTextContent('Invalid brand ID.');
+    expect(screen.getByRole('main', { name: 'Socials' })).toBeInTheDocument();
   });
 
   it('offers no Connect account button while there is no brand to connect to', () => {

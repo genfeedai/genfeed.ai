@@ -290,7 +290,7 @@ export default function BrandPostingSets() {
 
   if (!hasBrandId) {
     return (
-      <Container>
+      <Container fullWidth icon={ListChecks} label={t('postingSets')}>
         <Alert variant="destructive">{t('invalidBrandId')}</Alert>
       </Container>
     );
