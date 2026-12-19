@@ -230,9 +230,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
   const [activeView, setActiveView] = useState(view ?? initialView);
   const dateRangeRef = useRef<CalendarDateRange | null>(null);
   const [, setDateRange] = useState<CalendarDateRange | null>(null);
-  const [isDayView, setIsDayView] = useState(
-    (view ?? initialView) === 'day',
-  );
+  const [isDayView, setIsDayView] = useState((view ?? initialView) === 'day');
   const [visibleDay, setVisibleDay] = useState<Date | null>(null);
   /**
    * The calendar instance is destroyed and rebuilt whenever its options change

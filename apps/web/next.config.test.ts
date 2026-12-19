@@ -45,10 +45,7 @@ describe('app next.config', () => {
       '/acme/brand/automation/scheduled?status=paused',
       '/acme/brand/automation/runs?status=paused&view=schedules',
     ],
-    [
-      '/acme/~/automation/scheduled',
-      '/acme/~/automation/runs?view=schedules',
-    ],
+    ['/acme/~/automation/scheduled', '/acme/~/automation/runs?view=schedules'],
     [
       '/acme/brand/agent/scheduled',
       '/acme/brand/automation/runs?view=schedules',
