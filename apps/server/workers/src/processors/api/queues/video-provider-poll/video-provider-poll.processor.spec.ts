@@ -1,7 +1,10 @@
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
 import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
-import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
+import {
+  type StoredMediaFinalizationObserver,
+  WebhooksService,
+} from '@api/endpoints/webhooks/webhooks.service';
 import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
 import { ByokService } from '@api/services/byok/byok.service';
 import { byokCredentialId } from '@api/services/byok/byok-credential-id.util';
@@ -11,6 +14,7 @@ import { FliqService } from '@api/services/integrations/fliq/fliq.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { KlingAIService } from '@api/services/integrations/klingai/services/klingai.service';
 import { ByokProvider, IngredientStatus } from '@genfeedai/contracts';
+import type { IFileMetadata } from '@genfeedai/contracts/interfaces';
 import {
   type PolledVideoProvider,
   VIDEO_PROVIDER_POLL_MAX_ATTEMPTS,
@@ -22,6 +26,13 @@ import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
 import { VideoProviderPollProcessor } from './video-provider-poll.processor';
+
+/** What our file service measures on the stored render. */
+const STORED_VIDEO = {
+  duration: 5.04,
+  height: 1080,
+  width: 1920,
+} as IFileMetadata;
 
 async function harness(
   request: VideoProviderRequestState,
@@ -44,6 +55,7 @@ async function harness(
   };
   const scheduled: VideoProviderPollJobData[] = [];
   const proofs: unknown[] = [];
+  const ledger = { error: undefined as Error | undefined };
   const reader = {
     readVideoRequest: async (_id: string, key?: string) => {
       if (readError) throw readError;
@@ -78,7 +90,9 @@ async function harness(
         provide: GenerationBillingService,
         useValue: {
           recordProviderCompletion: async (proof: unknown) => {
-            proofs.push(proof);
+            if (ledger.error) throw ledger.error;
+            // The hold settles on finalization, so later proof is worthless.
+            if (state.held > 0) proofs.push(proof);
           },
         },
       },
@@ -100,7 +114,10 @@ async function harness(
             _id: string,
             _category: string,
             url: string,
+            _externalId: string,
+            observer?: StoredMediaFinalizationObserver,
           ) => {
+            await observer?.beforeFinalize(STORED_VIDEO);
             state.status = IngredientStatus.GENERATED;
             state.videoUrl = url;
             state.charged += state.held;
@@ -130,6 +147,7 @@ async function harness(
   };
   return {
     state,
+    ledger,
     proofs,
     scheduled,
     run: (overrides: Partial<VideoProviderPollJobData> = {}) =>
@@ -200,23 +218,36 @@ describe('durable provider video completion', () => {
     });
     await h.close();
   });
-  it('records actual fal dimensions before storing a completed video', async () => {
-    const quantities = { width: 1920, height: 1080, duration: 5 };
+  it('proves a fal video from the stored file, as fal returns only its URL', async () => {
     const h = await harness({
       state: 'completed',
       videoUrl: 'https://cdn.test/render.mp4',
-      quantities,
     });
     await h.run();
     expect(h.proofs).toEqual([
-      expect.objectContaining({
-        quantities,
-        organizationId: 'org-1',
+      {
         externalId: 'accepted-task',
+        ingredientId: 'ingredient-1',
+        modelKey: 'video-model',
+        organizationId: 'org-1',
         provider: 'fal',
-      }),
+        quantities: { duration: 5.04, height: 1080, width: 1920 },
+      },
     ]);
     expect(h.state.videoUrl).toBe('https://cdn.test/render.mp4');
+    await h.close();
+  });
+  it('still stores the fal video when its proof cannot be saved', async () => {
+    const h = await harness({
+      state: 'completed',
+      videoUrl: 'https://cdn.test/render.mp4',
+    });
+    h.ledger.error = new Error('ledger unavailable');
+    await h.run();
+    expect(h.state).toMatchObject({
+      status: IngredientStatus.GENERATED,
+      videoUrl: 'https://cdn.test/render.mp4',
+    });
     await h.close();
   });
   it.each<PolledVideoProvider>(['fal', 'heygen', 'fliq', 'beatapi', 'klingai'])(

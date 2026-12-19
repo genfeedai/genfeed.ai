@@ -22,5 +22,4 @@ export type VideoProviderRequestState =
   | {
       state: 'completed';
       videoUrl: string;
-      quantities?: { width: number; height: number; duration: number };
     };

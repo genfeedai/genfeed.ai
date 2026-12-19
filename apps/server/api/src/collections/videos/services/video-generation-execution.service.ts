@@ -36,6 +36,7 @@ import {
 } from '@api/collections/videos/services/video-generation-submission-tracker';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
+import { falCompletionObserver } from '@api/helpers/utils/credits/fal-completion-observer.util';
 import type { DeferredCreditsRequest } from '@api/helpers/utils/credits/generation-credit-cost.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
@@ -703,30 +704,19 @@ export class VideoGenerationExecutionService {
     outputIndex?: number,
   ): Promise<void> {
     if (generation.completion === 'remote-output') {
-      if (generation.provider === 'fal' && generation.completionQuantities) {
-        try {
-          await this.generationBilling.recordProviderCompletion({
-            ingredientId,
-            organizationId: context.user.organizationId,
-            externalId: generation.externalId,
-            provider: generation.provider,
-            modelKey: context.model,
-            quantities: generation.completionQuantities,
-          });
-        } catch (error: unknown) {
-          // An accepted result stays available; missing financial proof retains its hold.
-          this.loggerService.error(
-            'Native completion proof persistence failed; retain funding',
-            error,
-            { ingredientId },
-          );
-        }
-      }
       await this.webhooksService.processMediaForIngredient(
         ingredientId,
         IngredientCategory.VIDEO,
         generation.externalId,
         generation.externalId,
+        generation.provider === 'fal'
+          ? falCompletionObserver(this.generationBilling, this.loggerService, {
+              externalId: generation.externalId,
+              ingredientId,
+              modelKey: context.model,
+              organizationId: context.user.organizationId,
+            })
+          : undefined,
       );
       return;
     }
