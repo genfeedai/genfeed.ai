@@ -172,9 +172,11 @@ const WATCH_REQUEST = closedObjectSchema(
   },
   ['attempt', 'brandId', 'maxAttempts', 'organizationId', 'postId'],
 );
+const WATCH_BLOCKED_REASON = enumSchema(['credits_depleted'] as const);
 const WATCH_FETCH_RESULT = closedObjectSchema(
   {
     attempt: INTEGER_SCHEMA,
+    blockedReason: WATCH_BLOCKED_REASON,
     brandId: STRING_SCHEMA,
     commentsFound: INTEGER_SCHEMA,
     items: arraySchema(INBOUND_REQUEST),
@@ -197,6 +199,7 @@ const WATCH_FETCH_RESULT = closedObjectSchema(
 const WATCH_RESULT = closedObjectSchema(
   {
     attempt: INTEGER_SCHEMA,
+    blockedReason: WATCH_BLOCKED_REASON,
     commentsFound: INTEGER_SCHEMA,
     enqueued: INTEGER_SCHEMA,
     organizationId: STRING_SCHEMA,
