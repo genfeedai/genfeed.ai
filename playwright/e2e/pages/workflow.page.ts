@@ -50,7 +50,6 @@ export class WorkflowPage {
   readonly nodeItem: Locator;
 
   // Toolbar
-  readonly toolbar: Locator;
   readonly saveButton: Locator;
   readonly runButton: Locator;
   readonly undoButton: Locator;
@@ -156,11 +155,6 @@ export class WorkflowPage {
     );
 
     // Toolbar
-    this.toolbar = page.locator(
-      '[data-testid="workflow-toolbar"],' +
-        ' [data-testid="toolbar"],' +
-        ' [role="toolbar"]',
-    );
     this.saveButton = page.locator(
       '[data-testid="save-button"],' +
         ' button:has-text("Save"),' +
