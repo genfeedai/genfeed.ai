@@ -702,9 +702,7 @@ test.describe('Analytics Overview', () => {
         .poll(() => new URL(authenticatedPage.url()).pathname)
         .toBe(route);
       await analyticsPage.waitForPageLoad();
-      await expect(
-        analyticsPage.sectionHeading('Organization Analytics'),
-      ).toBeVisible();
+      await expect(analyticsPage.breadcrumbLeaf('Overview')).toBeVisible();
       const orgMetrics = authenticatedPage.getByRole('region', {
         name: 'Organization metrics',
       });

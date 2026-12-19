@@ -254,7 +254,7 @@ test.describe('Personal Settings', () => {
       await settingsPage.goToBilling();
 
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        authenticatedPage.getByTestId('page-header').getByRole('heading', {
           exact: true,
           level: 1,
           name: 'Credits',
