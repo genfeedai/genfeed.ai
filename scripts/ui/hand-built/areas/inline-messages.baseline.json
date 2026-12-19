@@ -101,9 +101,6 @@
     },
     "apps/web/src/features/auth/components/modals/brands/instagram/InstagramAccountSelector.tsx": {
       "inline-message-hand-built": 1
-    },
-    "packages/workflows/src/ui/components/CostModal.tsx": {
-      "inline-message-hand-built": 1
     }
   },
   "version": 1

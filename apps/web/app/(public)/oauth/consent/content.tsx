@@ -2,21 +2,21 @@
 
 import LoginBetterAuth from '@app/(public)/login/login-better-auth';
 import {
-  ApiKeyScope,
   ButtonVariant,
   CardGap,
   CardPadding,
   CardVariant,
 } from '@genfeedai/contracts';
 import {
-  API_KEY_SCOPE_PRESETS,
   APP_ROUTES,
   createOrganizationAppRoute,
   getConnectorsLandingPath,
-  MCP_CLAUDE_SCOPE_CEILING,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
+import {
+  getMcpSupportedScopes,
+  resolveMcpAccessModeForResource,
+} from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -31,20 +31,29 @@ import {
   ArrowUpRight,
   BadgeCheck,
   BarChart3,
+  BookOpen,
+  Bot,
   Building2,
   CalendarClock,
   type Check,
+  Clapperboard,
   Coins,
   Image as ImageIcon,
+  Inbox,
   Lock,
   Megaphone,
   MessageSquareText,
   Newspaper,
   Palette,
   PenLine,
+  Scissors,
+  Settings,
   Sparkles,
+  SwatchBook,
   TrendingUp,
   Video,
+  Wand2,
+  Workflow,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -66,28 +75,30 @@ const WHITESPACE_RUN_PATTERN = /\s+/;
 
 type AccessLevel = 'full' | 'drafts' | 'read';
 
-/** Scopes that let a client schedule or publish, dropped by the drafts level. */
-const PUBLISHING_SCOPES: readonly string[] = [
+/**
+ * Scopes the drafts level drops: those that schedule or publish, and those that
+ * reach outside Genfeed some other way. A workflow or an agent chat can publish,
+ * ad and inbox writes act on the connected accounts, and settings can change how
+ * a brand publishes.
+ */
+const BEYOND_DRAFTS_SCOPES: readonly string[] = [
   'posts:schedule',
   'posts:approve',
   'posts:publish',
+  'ads:write',
+  'agent-chat:write',
+  'brand-settings:write',
+  'organization-settings:write',
+  'social-inbox:write',
+  'workflows:write',
 ];
 
-function getScopeCeiling(isClaude: boolean, isAdmin: boolean): string[] {
-  if (isClaude) {
-    return [...MCP_CLAUDE_SCOPE_CEILING];
-  }
-  return isAdmin
-    ? [...API_KEY_SCOPE_PRESETS.mcp]
-    : [...API_KEY_SCOPE_PRESETS.mcp, ApiKeyScope.ADS_READ];
-}
-
+/** What the server would grant: the request, under the endpoint's own list. */
 function getRequestedScopes(
   scope: string | null,
-  isClaude: boolean,
-  isAdmin: boolean,
+  accessMode: ReturnType<typeof resolveMcpAccessModeForResource>,
 ): string[] {
-  const ceiling = getScopeCeiling(isClaude, isAdmin);
+  const ceiling = getMcpSupportedScopes(accessMode);
   return (
     scope?.split(WHITESPACE_RUN_PATTERN).filter(Boolean) ?? ceiling
   ).filter((candidate) => ceiling.includes(candidate));
@@ -100,7 +111,7 @@ function getRequestedScopes(
  */
 function getAccessLevels(requested: string[]): Record<AccessLevel, string[]> {
   const drafts = requested.filter(
-    (scope) => !PUBLISHING_SCOPES.includes(scope),
+    (scope) => !BEYOND_DRAFTS_SCOPES.includes(scope),
   );
   const read = requested.filter((scope) => scope.endsWith(':read'));
   return { drafts, full: requested, read };
@@ -124,15 +135,24 @@ type ConsentTileKey =
   | 'ads'
   | 'analytics'
   | 'articles'
+  | 'brandKit'
   | 'brands'
+  | 'chat'
+  | 'clips'
   | 'credits'
   | 'drafts'
   | 'images'
+  | 'inbox'
+  | 'knowledge'
+  | 'motion'
   | 'prompts'
   | 'publishing'
   | 'scheduling'
+  | 'settings'
+  | 'skills'
   | 'trends'
-  | 'videos';
+  | 'videos'
+  | 'workflows';
 
 /** One tile per capability; it is on when any of its scopes is granted. */
 const CONSENT_TILES: {
@@ -175,7 +195,32 @@ const CONSENT_TILES: {
   { icon: Coins, key: 'credits', scopes: ['credits:read'] },
   { icon: BarChart3, key: 'analytics', scopes: ['analytics:read'] },
   { icon: TrendingUp, key: 'trends', scopes: ['analytics:read'] },
-  { icon: Megaphone, key: 'ads', scopes: ['ads:read'] },
+  { icon: Megaphone, key: 'ads', scopes: ['ads:read', 'ads:write'] },
+  {
+    icon: Workflow,
+    key: 'workflows',
+    scopes: ['workflows:read', 'workflows:write'],
+  },
+  {
+    icon: Inbox,
+    key: 'inbox',
+    scopes: ['social-inbox:read', 'social-inbox:write'],
+  },
+  { icon: Bot, key: 'chat', scopes: ['agent-chat:write'] },
+  { icon: Scissors, key: 'clips', scopes: ['clips:read', 'clips:write'] },
+  { icon: Clapperboard, key: 'motion', scopes: ['visual-code:use'] },
+  {
+    icon: BookOpen,
+    key: 'knowledge',
+    scopes: ['knowledge:read', 'knowledge:write'],
+  },
+  { icon: Wand2, key: 'skills', scopes: ['skills:write'] },
+  { icon: SwatchBook, key: 'brandKit', scopes: ['brand-kit:write'] },
+  {
+    icon: Settings,
+    key: 'settings',
+    scopes: ['organization-settings:write', 'brand-settings:write'],
+  },
 ];
 
 /**
@@ -316,16 +361,13 @@ export default function OAuthConsentContent() {
     searchParams.get('client_name') || translate('clientName.fallback');
   const redirectUri = searchParams.get('redirect_uri');
   const requestedResource = searchParams.get('resource');
-  const isClaude =
-    Boolean(requestedResource) &&
-    resolveMcpAccessModeForResource(requestedResource ?? '') === 'claude';
-  const isAdmin =
-    Boolean(requestedResource) &&
-    resolveMcpAccessModeForResource(requestedResource ?? '') === 'admin';
+  const accessMode = resolveMcpAccessModeForResource(requestedResource ?? '');
+  const isClaude = Boolean(requestedResource) && accessMode === 'claude';
+  const isAdmin = accessMode === 'admin';
   const requestedScope = searchParams.get('scope') || null;
   const requestedScopes = useMemo(
-    () => getRequestedScopes(requestedScope, isClaude, isAdmin),
-    [requestedScope, isClaude, isAdmin],
+    () => getRequestedScopes(requestedScope, accessMode),
+    [requestedScope, accessMode],
   );
   const accessLevels = useMemo(
     () => getAccessLevels(requestedScopes),
