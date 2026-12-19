@@ -1,5 +1,6 @@
 import { ContentCampaignStatus } from '@genfeedai/contracts';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CampaignDetailShell from '@/features/campaigns/detail/CampaignDetailShell';
@@ -56,11 +57,13 @@ vi.mock('@ui/layout/container/Container', () => ({
     children,
     headerTabs,
     label,
+    overflow,
     right,
   }: {
     children: ReactNode;
     headerTabs?: { items?: Array<{ href: string; label: string }> };
     label: string;
+    overflow?: ReactNode;
     right?: ReactNode;
   }) => (
     <section>
@@ -70,41 +73,30 @@ vi.mock('@ui/layout/container/Container', () => ({
           {tab.label}
         </a>
       ))}
-      {right}
+      <div data-testid="overflow">{overflow}</div>
+      <div data-testid="controls">{right}</div>
       {children}
     </section>
   ),
-}));
-
-vi.mock('@ui/primitives/badge', () => ({
-  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));
 
 vi.mock('@ui/loading/default/Loading', () => ({
   default: () => <div>loading</div>,
 }));
 
-vi.mock('@ui/primitives/button', () => ({
-  Button: ({
-    asChild,
-    children,
-    label,
-    onClick,
-  }: {
-    asChild?: boolean;
-    children?: ReactNode;
-    label?: string;
-    onClick?: () => void;
-  }) =>
-    asChild ? (
-      children
-    ) : (
-      <button onClick={onClick} type="button">
-        {label}
-        {children}
-      </button>
-    ),
-}));
+/** The visible buttons of the bar, then the entries behind its "..." menu. */
+async function readActions() {
+  const visible = within(screen.getByTestId('controls'))
+    .queryAllByRole('button')
+    .map((button) => button.textContent);
+  await userEvent.click(
+    within(screen.getByTestId('overflow')).getByRole('button', {
+      name: 'moreActions',
+    }),
+  );
+  const menu = screen.getAllByRole('menuitem').map((item) => item.textContent);
+  return { menu, visible };
+}
 
 describe('CampaignDetailShell', () => {
   beforeEach(() => {
@@ -154,22 +146,28 @@ describe('CampaignDetailShell', () => {
     expect(screen.getByText('overview body')).toBeInTheDocument();
   });
 
-  it('shows generate and start on a draft campaign', () => {
+  it('shows only generate on a draft campaign and keeps the rest in the menu', async () => {
+    mockUseCampaign.mockReturnValue({
+      campaign: {
+        brandId: 'brand-1',
+        id: 'cmp-1',
+        name: 'Autumn Reveal',
+        status: ContentCampaignStatus.DRAFT,
+      },
+      isLoading: false,
+      isUnavailable: false,
+      refetch: vi.fn(),
+    });
+
     render(<CampaignDetailShell campaignId="cmp-1" section="overview" />);
 
-    expect(
-      screen.getByRole('button', { name: 'generate' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'start' })).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'pause' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'complete' }),
-    ).not.toBeInTheDocument();
+    expect(await readActions()).toEqual({
+      menu: ['start', 'edit', 'archive'],
+      visible: ['generate'],
+    });
   });
 
-  it('shows pause and complete on an active campaign', () => {
+  it('keeps pause and complete in the menu of an active campaign', async () => {
     mockUseCampaign.mockReturnValue({
       campaign: {
         brandId: 'brand-1',
@@ -184,19 +182,34 @@ describe('CampaignDetailShell', () => {
 
     render(<CampaignDetailShell campaignId="cmp-1" section="overview" />);
 
-    expect(
-      screen.getByRole('button', { name: 'generate' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'complete' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'start' }),
-    ).not.toBeInTheDocument();
+    expect(await readActions()).toEqual({
+      menu: ['pause', 'complete', 'edit', 'archive'],
+      visible: ['generate'],
+    });
   });
 
-  it('hides lifecycle controls on an archived campaign', () => {
+  it('keeps the lifecycle menu on the calendar tab', async () => {
+    mockUseCampaign.mockReturnValue({
+      campaign: {
+        brandId: 'brand-1',
+        id: 'cmp-1',
+        name: 'Autumn Reveal',
+        status: ContentCampaignStatus.ACTIVE,
+      },
+      isLoading: false,
+      isUnavailable: false,
+      refetch: vi.fn(),
+    });
+
+    render(<CampaignDetailShell campaignId="cmp-1" section="calendar" />);
+
+    expect(await readActions()).toEqual({
+      menu: ['pause', 'complete', 'archive'],
+      visible: ['generate'],
+    });
+  });
+
+  it('offers only restore and edit on an archived campaign', async () => {
     mockUseCampaign.mockReturnValue({
       campaign: {
         brandId: 'brand-1',
@@ -211,16 +224,10 @@ describe('CampaignDetailShell', () => {
 
     render(<CampaignDetailShell campaignId="cmp-1" section="overview" />);
 
-    expect(screen.getByRole('button', { name: 'restore' })).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'generate' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'start' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'archive' }),
-    ).not.toBeInTheDocument();
+    expect(await readActions()).toEqual({
+      menu: ['edit'],
+      visible: ['restore'],
+    });
   });
 
   it('shows the canonical unavailable state without campaign details', () => {
