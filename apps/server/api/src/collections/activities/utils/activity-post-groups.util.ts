@@ -1,8 +1,5 @@
 import type { ActivityDocument } from '@api/collections/activities/schemas/activity.schema';
-import {
-  compareNewestFirst,
-  normalizeActivityDocument,
-} from '@api/collections/activities/utils/activity-document.util';
+import { normalizeActivityDocument } from '@api/collections/activities/utils/activity-document.util';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -48,6 +45,16 @@ function isPostEvent(activity: ActivityDocument): boolean {
     Boolean(activity.entityId) &&
     Boolean(activity.organizationId)
   );
+}
+
+/** Feed order: newest first, ties broken by id so it never shuffles. */
+export function compareNewestFirst(
+  a: ActivityDocument,
+  b: ActivityDocument,
+): number {
+  const byTime = b.createdAt.getTime() - a.createdAt.getTime();
+  if (byTime !== 0) return byTime;
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
 }
 
 function toStep(event: ActivityDocument): IActivityPostStep | undefined {

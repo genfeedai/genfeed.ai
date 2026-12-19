@@ -27,7 +27,6 @@ export class Activity extends BaseEntity implements IActivity {
   declare public preview?: IActivityPostPreview;
   declare public postGroup?: IActivityPostGroup;
   declare public chargeOutputState?: ChargeOutputState;
-  declare public foldedActivityIds?: string[];
 
   constructor(data: Partial<IActivity> = {}) {
     super(data);

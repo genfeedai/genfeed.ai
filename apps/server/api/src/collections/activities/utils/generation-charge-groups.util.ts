@@ -1,9 +1,10 @@
 import type { ActivityDocument } from '@api/collections/activities/schemas/activity.schema';
+import { normalizeActivityDocument } from '@api/collections/activities/utils/activity-document.util';
+import { compareNewestFirst } from '@api/collections/activities/utils/activity-post-groups.util';
 import {
-  compareNewestFirst,
-  normalizeActivityDocument,
-} from '@api/collections/activities/utils/activity-document.util';
-import { loadChargeOutputs } from '@api/collections/activities/utils/charge-output.util';
+  loadChargeOutputs,
+  toChargeActivity,
+} from '@api/collections/activities/utils/charge-output.util';
 import { hydrateGenerationActivity } from '@api/collections/activities/utils/generation-activity.util';
 import type { GenerationIngredient } from '@api/collections/activities/utils/generation-ingredient.select';
 import { parseActivityValue } from '@api/helpers/utils/activity-value/activity-value.util';
@@ -14,7 +15,6 @@ import {
   isCompletedMediaGenerationKey,
   isMediaGenerationKey,
 } from '@genfeedai/contracts';
-import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { traced } from '@libs/tracing/traced';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -109,18 +109,7 @@ async function loadGenerationCharges(
   // same rules that put the media on a charge row.
   const outputs = await loadChargeOutputs(
     prisma,
-    candidates.map(({ brandId, id, metadata }) => {
-      const recordedBrandId = isRecord(metadata) ? metadata.brandId : null;
-      return {
-        brandId:
-          brandId ??
-          (typeof recordedBrandId === 'string' ? recordedBrandId : null),
-        entityId: id,
-        entityModel: CHARGE_MODEL,
-        id,
-        organizationId,
-      };
-    }),
+    candidates.map((charge) => toChargeActivity(charge, organizationId)),
   );
   const charges = new Map<string, GenerationCharge[]>();
   for (const { amount, createdAt, id } of candidates) {

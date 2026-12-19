@@ -30,6 +30,26 @@ type ChargeActivity = Pick<
   'brandId' | 'entityId' | 'entityModel' | 'id' | 'organizationId'
 >;
 
+/** A charge read from the ledger, as the activity row that would show it. */
+export function toChargeActivity(
+  {
+    brandId,
+    id,
+    metadata,
+  }: Pick<Charge, 'id' | 'metadata'> & { brandId: string | null },
+  organizationId: string,
+): ChargeActivity {
+  const recordedBrandId = isRecord(metadata) ? metadata.brandId : null;
+  return {
+    brandId:
+      brandId ?? (typeof recordedBrandId === 'string' ? recordedBrandId : null),
+    entityId: id,
+    entityModel: 'CreditTransaction',
+    id,
+    organizationId,
+  };
+}
+
 const CHARGE_SELECT = {
   id: true,
   metadata: true,

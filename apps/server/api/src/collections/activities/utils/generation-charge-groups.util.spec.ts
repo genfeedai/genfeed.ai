@@ -1,5 +1,5 @@
 import type { ActivityDocument } from '@api/collections/activities/schemas/activity.schema';
-import { foldGenerationCharges } from '@api/collections/activities/utils/generation-charge-groups.util';
+import { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import {
   ActivityKey,
   ActivitySource,
@@ -9,6 +9,7 @@ import {
   MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
   MEDIA_GENERATION_WORKLOAD_TYPE,
 } from '@genfeedai/contracts/constants';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type Row = Record<string, unknown>;
@@ -161,14 +162,17 @@ async function fold({ assets, charges, listWhere, page, stored }: Feed) {
     creditTransaction: table(charges),
     ingredient: table(assets),
   });
-  return await foldGenerationCharges(prisma, page ?? stored, listWhere);
+  return await new ActivitiesService(
+    prisma,
+    createMockLogger(),
+  ).foldGenerationCharges(page ?? stored, listWhere);
 }
 
 const ids = (rows: ActivityDocument[]) => rows.map(({ id }) => id);
 const creditsOf = (row?: ActivityDocument) =>
   JSON.parse(String(row?.value ?? '{}')).credits;
 
-describe('foldGenerationCharges', () => {
+describe('ActivitiesService.foldGenerationCharges', () => {
   const asset = video('video-1');
   const generation = generationRow(asset);
 
@@ -261,6 +265,18 @@ describe('foldGenerationCharges', () => {
 
     expect(ids(rows)).toEqual(['generation-video-1']);
     expect(creditsOf(rows[0])).toBe(82);
+  });
+
+  it('puts the credits on the newest row of a generation', async () => {
+    const older = { ...generation, createdAt: at(0), id: 'generation-older' };
+    const rows = await fold({
+      assets: [asset],
+      charges: [charge('tx', 78, paidFor('video-1'))],
+      stored: [older, chargeRow('tx'), generation],
+    });
+
+    expect(ids(rows)).toEqual(['generation-older', 'generation-video-1']);
+    expect(rows.map(creditsOf)).toEqual([undefined, 78]);
   });
 
   it('shows the credits when the charge row is on another page', async () => {
