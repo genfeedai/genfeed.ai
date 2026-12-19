@@ -7,12 +7,11 @@ import {
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
-import { PanelTabs } from '@ui/primitives/panel-tabs';
 import DateText from '@ui/time/DateText';
 import { Clock } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { RecordInspectorTabs } from '@/components/record-detail/RecordInspector';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import type { WorkspaceTaskInspectorBodyProps } from '@/features/workspace/props/workspace-task-inspector-body.props';
 import { useWorkspaceTaskHref } from './use-workspace-task-href';
@@ -23,8 +22,6 @@ import {
 import { WorkspaceTaskContinuityQaCard } from './workspace-task-continuity-qa-card';
 import { WorkspaceTaskOutputsCard } from './workspace-task-outputs-card';
 import { WorkspaceTaskThreadCard } from './workspace-task-thread-card';
-
-type WorkspaceTaskInspectorTabId = 'details' | 'activity' | 'records';
 
 export function WorkspaceTaskInspectorBody({
   isBusy,
@@ -41,8 +38,6 @@ export function WorkspaceTaskInspectorBody({
   const isAgentAvailable = useIsAppAvailable('agent');
   const translate = useTranslations('pages.workspaceOverview');
   const translateTabs = useTranslations('pages.tasks.inspector.tabs');
-  const [activeTab, setActiveTab] =
-    useState<WorkspaceTaskInspectorTabId>('details');
   const continuityQa = getTaskContinuityQa(task);
   const taskTimestamp = useTaskTimestamp(task);
 
@@ -259,37 +254,29 @@ export function WorkspaceTaskInspectorBody({
   );
 
   return (
-    <div
-      className="flex min-h-0 flex-1 flex-col"
-      data-testid="workspace-task-inspector-body"
-    >
-      <PanelTabs
-        activeTab={activeTab}
-        ariaLabel={translateTabs('details')}
-        className="flex-1"
-        testId="workspace-task-inspector-tabs"
-        onTabChange={(id) => setActiveTab(id as WorkspaceTaskInspectorTabId)}
-        items={[
-          {
-            id: 'details',
-            label: translateTabs('details'),
-            content: detailsContent,
-            isOpen: true,
-          },
-          {
-            id: 'activity',
-            label: translateTabs('activity'),
-            content: activityContent,
-            isOpen: hasActivity,
-          },
-          {
-            id: 'records',
-            label: translateTabs('records'),
-            content: recordsContent,
-            isOpen: true,
-          },
-        ]}
-      />
-    </div>
+    <RecordInspectorTabs
+      ariaLabel={translateTabs('details')}
+      testId="workspace-task-inspector"
+      items={[
+        {
+          id: 'details',
+          label: translateTabs('details'),
+          content: detailsContent,
+          isOpen: true,
+        },
+        {
+          id: 'activity',
+          label: translateTabs('activity'),
+          content: activityContent,
+          isOpen: hasActivity,
+        },
+        {
+          id: 'records',
+          label: translateTabs('records'),
+          content: recordsContent,
+          isOpen: true,
+        },
+      ]}
+    />
   );
 }

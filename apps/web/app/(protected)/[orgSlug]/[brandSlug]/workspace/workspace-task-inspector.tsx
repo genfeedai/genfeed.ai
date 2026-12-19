@@ -1,6 +1,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
+import { RecordInspector } from '@/components/record-detail/RecordInspector';
 import type { WorkspaceTaskDetailProps } from '@/props/workspace/workspace-task-inspector.props';
 import { useWorkspaceTaskHref } from './use-workspace-task-href';
 import { getAdvancedToolHref } from './workspace-task.helpers';
@@ -21,7 +22,6 @@ import {
  */
 export function WorkspaceTaskDetail({
   busyTaskId,
-  leading,
   onApprove,
   onDismiss,
   onKeepOutput,
@@ -30,7 +30,6 @@ export function WorkspaceTaskDetail({
   onTrashOutput,
   onUnkeepOutput,
   task,
-  trailing,
 }: WorkspaceTaskDetailProps) {
   const taskHref = useWorkspaceTaskHref();
   const translate = useTranslations('pages.workspaceOverview.actions');
@@ -60,11 +59,7 @@ export function WorkspaceTaskDetail({
   }
 
   return (
-    <div
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto"
-      data-testid="workspace-task-inspector"
-    >
-      {leading}
+    <RecordInspector testId="workspace-task-inspector">
       <WorkspaceTaskInspectorHeader
         isBusy={isBusy}
         linkedIssueSummary={linkedIssueSummary}
@@ -88,7 +83,6 @@ export function WorkspaceTaskDetail({
         onUnkeepOutput={onUnkeepOutput}
         task={task}
       />
-      {trailing}
-    </div>
+    </RecordInspector>
   );
 }
