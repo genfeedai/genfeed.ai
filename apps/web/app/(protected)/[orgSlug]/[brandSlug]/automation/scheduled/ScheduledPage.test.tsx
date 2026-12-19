@@ -250,7 +250,7 @@ describe('ScheduledPage', () => {
       within(rowOf('Clip to Reel')).getByText('Every day at noon'),
     ).toBeInTheDocument();
     expect(
-      within(rowOf('Clip to Reel')).getByText('Mon, Dec 7, 12:00 PM'),
+      within(rowOf('Clip to Reel')).getByText('Mon, Dec 7, 12:00 PM UTC'),
     ).toBeInTheDocument();
     expect(
       within(rowOf('Trend scanner')).getByText('Twice a day'),
