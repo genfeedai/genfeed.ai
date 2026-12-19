@@ -59,6 +59,7 @@ function textVariantsMessage(
             textContent,
             title: 'Caption',
           })),
+          summaryText: 'Captions ready.',
           title,
           type: 'completion_summary_card',
         },
