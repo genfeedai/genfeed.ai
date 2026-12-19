@@ -60,6 +60,7 @@ const POSTS_PAGE_SIZE = 12;
 
 export default function AnalyticsPostsList() {
   const translate = useTranslations('pages.analytics.postsList');
+  const translateTotal = useTranslations('ui.listTotals');
   const metricT = useTranslations('pages.analytics.metricLabels');
 
   const { replace } = useRouter();
@@ -383,7 +384,9 @@ export default function AnalyticsPostsList() {
             currentPage={pagination.currentPage}
             totalPages={pagination.totalPages}
             totalItems={isLoading ? undefined : pagination.totalItems}
-            totalLabel="posts"
+            totalLabel={translateTotal('posts', {
+              count: pagination.totalItems,
+            })}
             onPageChange={pagination.goToPage}
           />
         </div>

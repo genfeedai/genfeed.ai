@@ -269,6 +269,15 @@ describe('AnalyticsAccounts', () => {
     expect(screen.getByText('11 accounts')).toBeInTheDocument();
   });
 
+  it('counts a single account in the singular', async () => {
+    requestState.accounts = [account()];
+    requestState.total = 1;
+
+    render(<AnalyticsAccounts />);
+
+    expect(await screen.findByText('1 account')).toBeInTheDocument();
+  });
+
   it('leaves the platform to the account cell instead of repeating it in a column', async () => {
     requestState.accounts = [account()];
 
