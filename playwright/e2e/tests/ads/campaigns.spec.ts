@@ -241,9 +241,9 @@ test.describe('ads campaigns @core', () => {
       async (route) => {
         const request = route.request();
         if (request.method() === 'PUT') {
-          const { adAccountId, credentialId, ...change } =
+          const { adAccountId, credentialId, expected, ...change } =
             request.postDataJSON();
-          changes.push({ adAccountId, change, credentialId });
+          changes.push({ adAccountId, change, credentialId, expected });
           summer = { ...summer, ...change };
           await route.fulfill({
             json: { applied: change, id: 'campaign-1', record: summer },
@@ -294,7 +294,11 @@ test.describe('ads campaigns @core', () => {
       credentialId: 'facebook-login',
     };
     expect(changes).toEqual([
-      { ...account, change: { dailyBudget: 40 } },
+      {
+        ...account,
+        change: { dailyBudget: 40 },
+        expected: { dailyBudget: 25 },
+      },
       { ...account, change: { status: 'PAUSED' } },
     ]);
     await expectNoErrorOverlay(page);
@@ -366,9 +370,20 @@ test.describe('ads campaigns @core', () => {
         const url = new URL(request.url());
         const resource = url.pathname.split('/ads/google/')[1];
         if (request.method() === 'PUT') {
-          const { adAccountId, credentialId, loginCustomerId, ...change } =
-            request.postDataJSON();
-          changes.push({ adAccountId, change, credentialId, loginCustomerId });
+          const {
+            adAccountId,
+            credentialId,
+            expected,
+            loginCustomerId,
+            ...change
+          } = request.postDataJSON();
+          changes.push({
+            adAccountId,
+            change,
+            credentialId,
+            expected,
+            loginCustomerId,
+          });
           campaign = { ...campaign, ...change };
           await route.fulfill({
             json: { applied: change, id: 'g-camp-1', record: campaign },
@@ -469,6 +484,8 @@ test.describe('ads campaigns @core', () => {
         adAccountId: '3333333333',
         change: { dailyBudget: 75 },
         credentialId: 'google-login',
+        // The value the review showed, so the server can refuse a stale edit.
+        expected: { dailyBudget: 50 },
         loginCustomerId: '2222222222',
       },
       {

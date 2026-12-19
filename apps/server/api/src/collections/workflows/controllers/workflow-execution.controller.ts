@@ -219,6 +219,7 @@ export class WorkflowExecutionController {
           : {}),
         nodeIds: query.nodeIds,
         organizationId: user.organizationId,
+        runId: query.runId,
         workflowId,
       });
 

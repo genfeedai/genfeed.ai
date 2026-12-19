@@ -4,6 +4,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page, Route } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { test as base, expect } from '../../fixtures/auth.fixture';
+import { chooseFilterOption } from '../../utils/filter-menu';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 const test = base.extend<{ browserErrors: string[] }>({
@@ -247,13 +248,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
         'Composer remains usable after history recovery',
       );
       await expect(page.getByPlaceholder('Search generations')).toHaveCount(0);
-      const typeFilter = page.getByRole('combobox', {
-        name: 'Type',
+      // With no filter on, the menu button carries no active count.
+      const inactiveFilters = page.getByRole('button', {
+        name: 'Filters',
         exact: true,
       });
-      await expect(typeFilter).toHaveText('All types');
-      await typeFilter.click();
-      await page.getByRole('option', { name: 'Avatar', exact: true }).click();
+      await chooseFilterOption(page, 'Type', /^Avatar$/);
+      await page.keyboard.press('Escape');
+      await expect(inactiveFilters).toHaveCount(0);
       await expect(
         page.getByRole('heading', { name: /No .* generations match/ }),
       ).toBeVisible();
@@ -264,7 +266,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         .getByRole('button', { name: 'Clear filters', exact: true })
         .first()
         .click();
-      await expect(typeFilter).toHaveText('All types');
+      await expect(inactiveFilters).toBeVisible();
       await expect(restoredCard).toBeVisible();
       await expect(composer).toHaveText(
         'Composer remains usable after history recovery',

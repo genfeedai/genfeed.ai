@@ -605,20 +605,27 @@ describe('LoginPage', () => {
     ).toBeVisible();
   });
 
-  it('keeps a signed-out message only for the visitor who typed it', () => {
-    const id = keepSignedOutMessage('Make a reel') ?? '';
-    const query = new URLSearchParams({
-      callbackUrl: getSignedOutMessageContinuation(id),
-    });
-    window.history.replaceState({}, '', `/login?${query}`);
-    const view = render(<LoginPage />);
-    expect(readSignedOutMessage()).toBe('Make a reel');
-    view.unmount();
+  it.each([
+    ['the web', undefined],
+    ['the desktop app', '1'],
+  ])(
+    'keeps a signed-out message only for the visitor who typed it on %s',
+    (_surface, desktopShell) => {
+      vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', desktopShell);
+      const id = keepSignedOutMessage('Make a reel') ?? '';
+      const query = new URLSearchParams({
+        callbackUrl: getSignedOutMessageContinuation(id),
+      });
+      window.history.replaceState({}, '', `/login?${query}`);
+      const view = render(<LoginPage />);
+      expect(readSignedOutMessage()).toBe('Make a reel');
+      view.unmount();
 
-    window.history.replaceState({}, '', '/login');
-    render(<LoginPage />);
-    expect(readSignedOutMessage()).toBeNull();
-  });
+      window.history.replaceState({}, '', '/login');
+      render(<LoginPage />);
+      expect(readSignedOutMessage()).toBeNull();
+    },
+  );
 
   it('preserves callbackUrl across chooser links', () => {
     window.history.replaceState(

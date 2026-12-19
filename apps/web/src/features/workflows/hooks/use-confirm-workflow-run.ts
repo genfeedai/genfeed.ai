@@ -22,6 +22,7 @@ export function useConfirmWorkflowRun() {
     async ({
       name,
       onConfirm,
+      runId,
       workflowId,
     }: ConfirmWorkflowRunInput): Promise<void> => {
       let message = translate('unpriced', { name });
@@ -29,7 +30,9 @@ export function useConfirmWorkflowRun() {
       if (workflowId) {
         try {
           const service = await getService();
-          const estimate = await service.getCreditsEstimate(workflowId);
+          const estimate = await service.getCreditsEstimate(workflowId, {
+            runId,
+          });
           if (estimate.totalCredits !== null) {
             const credits = formatCreditCost(estimate.totalCredits);
 

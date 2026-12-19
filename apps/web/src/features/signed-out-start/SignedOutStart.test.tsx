@@ -10,6 +10,13 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
+const desktopClientMock = vi.hoisted(() => ({ current: false }));
+
+vi.mock('@genfeedai/config/deployment', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/config/deployment')>()),
+  isDesktopClient: () => desktopClientMock.current,
+}));
+
 const getComposer = () => screen.getByRole('textbox', { name: 'Message' });
 
 function send(message: string) {
@@ -22,6 +29,7 @@ describe('SignedOutStart', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    desktopClientMock.current = false;
     fetchSpy.mockReset();
     vi.stubGlobal('fetch', fetchSpy);
     // jsdom has no layout, so it does not implement scrolling.
@@ -68,6 +76,28 @@ describe('SignedOutStart', () => {
       const href = screen.getByRole('link', { name }).getAttribute('href');
       expect(decodeURIComponent(href ?? '')).toContain('/agent/new?kept=');
       expect(href).not.toContain('secret');
+    }
+  });
+
+  it('signs in through the desktop app without offering the app itself', () => {
+    desktopClientMock.current = true;
+    render(<SignedOutStart />);
+
+    const expectOnlySignIn = () => {
+      for (const name of ['Download', 'Get the Mac app', 'Create account']) {
+        expect(screen.queryByRole('link', { name })).toBeNull();
+      }
+      expect(screen.getByRole('link', { name: 'Sign in' })).toBeVisible();
+    };
+    expectOnlySignIn();
+
+    send('Make a reel');
+
+    expectOnlySignIn();
+    for (const name of ['Sign in and buy credits', 'Sign in']) {
+      const href = screen.getByRole('link', { name }).getAttribute('href');
+      expect(href).toMatch(/^\/login\?/);
+      expect(decodeURIComponent(href ?? '')).toContain('/agent/new?kept=');
     }
   });
 

@@ -230,6 +230,12 @@ export interface WorkflowCreditsEstimate {
   totalCredits: number | null;
 }
 
+export interface WorkflowCreditsEstimateOptions {
+  /** Price the inputs of this saved run, for running it again. */
+  runId?: string;
+  signal?: AbortSignal;
+}
+
 /** Query params for listing executions */
 export interface ListExecutionsParams {
   workflowId?: string;

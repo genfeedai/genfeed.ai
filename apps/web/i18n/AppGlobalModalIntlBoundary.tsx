@@ -130,6 +130,16 @@ export function AppPublishingCatalogBoundary({ children }: LayoutProps) {
   );
 }
 
+/** The analytics catalog for numbers shown outside Analytics, likewise. */
+export function AppAnalyticsCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.analytics;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
 export const renderAppGlobalModal: GlobalModalRenderer = (kind, children) => (
   <AppGlobalModalIntlBoundary
     key={isValidElement(children) ? children.key : kind}

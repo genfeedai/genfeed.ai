@@ -35,6 +35,7 @@ interface ResultDetailsFrameProps {
   onClose: () => void;
   /** The page that has this result, when there is one to open. */
   page: { href: string; label: string } | null;
+  size?: 'lg' | 'xl';
   title: ReactNode;
 }
 
@@ -46,6 +47,7 @@ export default function ResultDetailsFrame({
   children,
   onClose,
   page,
+  size = 'lg',
   title,
 }: ResultDetailsFrameProps): ReactElement {
   const translate = useTranslations('agent.resultModal');
@@ -58,7 +60,7 @@ export default function ResultDetailsFrame({
       data-testid="agent-result-modal"
       onEscapeKeyDown={keepOpenWhileEditing}
       showCloseButton={false}
-      size="lg"
+      size={size}
     >
       <ContextSidebarProvider>
         <DialogHeader className="min-h-12 min-w-0 flex-row items-center gap-3 border-b border-border py-2 pl-5 pr-2">

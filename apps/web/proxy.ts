@@ -1129,7 +1129,8 @@ async function routeBetterAuthRequest(
   }
 
   if (!hasSession) {
-    return options.isDesktopSurface !== true && isPlainCloudRootVisit(req)
+    // A desktop that holds its token only lacks a browser session: sign-in.
+    return !options.preferredBearerToken && isPlainCloudRootVisit(req)
       ? redirectDroppingSearch(req, APP_ROUTES.LOGIN_START)
       : redirectToLoginPreservingDestination(req);
   }

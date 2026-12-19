@@ -428,20 +428,23 @@ export default function ContentCalendarPage({
     [credentialOptions, filters, platformOptions],
   );
 
+  // A new article joins no campaign, so only the Publishing desk offers it. The
+  // campaign shell owns the "..." menu of its own bar.
   const newArticleAction = useMemo(
-    () => (
-      <SubbarOverflowMenu
-        actions={[
-          {
-            icon: <FileText className="size-4" />,
-            id: 'new-article',
-            label: translate('newArticle'),
-            onSelect: () => openModal(ModalEnum.ARTICLE),
-          },
-        ]}
-      />
-    ),
-    [translate],
+    () =>
+      campaignId ? null : (
+        <SubbarOverflowMenu
+          actions={[
+            {
+              icon: <FileText className="size-4" />,
+              id: 'new-article',
+              label: translate('newArticle'),
+              onSelect: () => openModal(ModalEnum.ARTICLE),
+            },
+          ]}
+        />
+      ),
+    [campaignId, translate],
   );
 
   // Every control lives in the host's sub bar (the Publishing desk or the

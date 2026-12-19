@@ -467,8 +467,10 @@
     "noData": "No chart data available"
   },
   "resultModal": {
+    "analyticsTitle": "Analytics, last {days} days",
     "details": "Details",
     "done": "Done",
+    "openAnalytics": "Open analytics",
     "openInLibrary": "Open in Library",
     "openPost": "Open post",
     "title": "Result"

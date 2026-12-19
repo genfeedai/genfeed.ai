@@ -36,6 +36,12 @@ describe('DesktopDragStrip', () => {
     expect(document.querySelector('[data-desktop-drag="true"]')).toBeNull();
   });
 
+  it('keeps the drag strip on the signed-out start page', () => {
+    pathnameMock.current = '/login/start';
+    render(<DesktopDragStrip />);
+    expect(document.querySelector('[data-desktop-drag="true"]')).not.toBeNull();
+  });
+
   it('keeps the drag strip after sign-in', () => {
     pathnameMock.current = '/acme/playground';
     render(<DesktopDragStrip />);

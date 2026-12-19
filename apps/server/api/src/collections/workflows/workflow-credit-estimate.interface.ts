@@ -5,6 +5,8 @@ export interface WorkflowCreditEstimateInput {
   /** Price only these steps. Empty means all steps. */
   nodeIds?: string[];
   organizationId: string;
+  /** Price the inputs of this saved run, for running it again. */
+  runId?: string;
   workflowId: string;
 }
 
