@@ -92,6 +92,11 @@ const LazySettingsModal = dynamic(
   { ssr: false },
 );
 
+const LazyWorkflowCanvasModal = dynamic(
+  () => import('@/features/workflows/modal/WorkflowCanvasModal'),
+  { ssr: false },
+);
+
 const LazyUniversalWorkspaceShell = dynamic(
   () => import('@/components/workspace-shell/UniversalWorkspaceShell'),
   {
@@ -561,6 +566,7 @@ function AppLayoutWithDynamicMenu({
         <GlobalTaskComposer />
         <LazyConnectorsModal />
         <LazySettingsModal />
+        <LazyWorkflowCanvasModal />
         <LazyConnectAccountDialogHost />
         <LazyCommandPalette />
       </CommandPaletteProvider>
