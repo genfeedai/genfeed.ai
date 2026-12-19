@@ -11,6 +11,7 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { mockAgentSocketHandshake } from '../../utils/agent-socket';
+import { buildAnalyticsPeriodOverview } from '../../utils/api-interceptor';
 
 const THREAD_ID = 'thread-result-details';
 const VIDEO_ID = 'agent-result-video-e2e';
@@ -46,6 +47,95 @@ const ANALYTICS_CARD = {
   title: 'Analytics summary (30d)',
   type: 'analytics_snapshot_card',
 };
+const TRENDS_CARD = {
+  id: 'trends-tiktok-1766150000000',
+  outcomeBullets: ['Cozy gaming'],
+  primaryCta: { href: '/discovery/trends', label: 'Open trends' },
+  status: 'completed',
+  title: 'TikTok trends loaded',
+  type: 'completion_summary_card',
+};
+const TREND = {
+  createdAt: CREATED_AT,
+  expiresAt: '2026-12-31T10:00:00.000Z',
+  growthRate: 12,
+  id: 'trend-1',
+  isCurrent: true,
+  mentions: 5400,
+  metadata: { growthMeasured: true },
+  platform: 'tiktok',
+  requiresAuth: false,
+  topic: 'Cozy gaming',
+  viralityScore: 72,
+};
+
+/** An organization with one measured brand. */
+async function mockOrganizationAnalytics(page: Page): Promise<void> {
+  const totals = { totalEngagement: 310, totalPosts: 12, totalViews: 4200 };
+  await page.route(/\/organizations\/[^/]+\/analytics(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          attributes: { ...totals, totalBrands: 1, totalUsers: 2 },
+          id: 'organization-analytics',
+          type: 'analytics',
+        },
+      },
+    }),
+  );
+  await page.route(
+    /\/organizations\/[^/]+\/analytics\/platforms(?:\?|$)/,
+    (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              attributes: { platform: 'tiktok', postCount: 12, views: 4200 },
+              id: 'tiktok',
+              type: 'platform-comparison',
+            },
+          ],
+        },
+      }),
+  );
+  await page.route(/\/analytics\/overview(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: buildAnalyticsPeriodOverview({
+        ...totals,
+        coveredDestinations: 12,
+        eligibleDestinations: 12,
+        publishedDestinations: 12,
+        viewDestinations: 12,
+      }),
+    }),
+  );
+  await page.route(/\/analytics\/brands(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          attributes: {
+            data: [
+              {
+                ...totals,
+                activePlatforms: ['tiktok'],
+                avgEngagementRate: 7.4,
+                growth: 3,
+                id: 'brand-1',
+                name: 'Moonrise Studio',
+                organizationId: 'mock-org-id-e2e-test',
+                organizationName: 'Test Organization',
+              },
+            ],
+            pagination: { limit: 64, page: 1, total: 1, totalPages: 1 },
+            totals: { ...totals, growth: 3 },
+          },
+          id: 'brand-stats',
+          type: 'analytics-brand-stats',
+        },
+      },
+    }),
+  );
+}
 
 /** A thread whose reply holds one result card. */
 async function mockConversation(page: Page, card: object): Promise<void> {
@@ -271,6 +361,7 @@ test.describe('Agent result details', () => {
     }, testInfo) => {
       await page.setViewportSize(viewport);
       await mockConversation(page, ANALYTICS_CARD);
+      await mockOrganizationAnalytics(page);
       await page.goto(brandPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
         timeout: ROUTE_TIMEOUT_MS,
         waitUntil: 'domcontentloaded',
@@ -282,8 +373,10 @@ test.describe('Agent result details', () => {
       });
       await expect(
         dialog.getByRole('region', { name: 'Organization metrics' }),
-      ).toBeVisible();
-      await expect(dialog.getByRole('table')).toBeVisible();
+      ).toContainText('4.2K');
+      await expect(
+        dialog.getByRole('link', { name: 'Open Moonrise Studio analytics' }),
+      ).toBeAttached();
       await testInfo.attach('analytics-details', {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -294,6 +387,57 @@ test.describe('Agent result details', () => {
         'href',
         /\/analytics\/overview\?startDate=[\d-]+&endDate=[\d-]+$/,
       );
+      const overflow = await dialog.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      const done = dialog.getByRole('button', { exact: true, name: 'Done' });
+      await expect(done).toBeInViewport({ ratio: 1 });
+      await done.click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText('Your result is ready.')).toBeVisible();
+    });
+
+    test(`opens trends over the conversation at ${viewport.width}`, async ({
+      authenticatedPage: page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await mockConversation(page, TRENDS_CARD);
+      await page.route('**/trends/discovery**', (route) =>
+        route.fulfill({
+          json: {
+            summary: {
+              connectedPlatforms: ['tiktok'],
+              lockedPlatforms: [],
+              totalTrends: 1,
+            },
+            trends: [TREND],
+          },
+        }),
+      );
+      await page.goto(brandPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
+        timeout: ROUTE_TIMEOUT_MS,
+        waitUntil: 'domcontentloaded',
+      });
+      await expect(page.getByText('Cozy gaming')).toBeVisible();
+      await testInfo.attach('trends-card', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await page.getByRole('button', { name: 'See all' }).click();
+
+      const dialog = page.getByRole('dialog', { name: 'Trends' });
+      await expect(
+        dialog.getByRole('link', { name: 'Open Cozy gaming' }),
+      ).toHaveAttribute('href', /\/discovery\/trends\/trend-1$/);
+      await testInfo.attach('trends-details', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await expect(
+        dialog.getByRole('link', { exact: true, name: 'Open trends' }),
+      ).toHaveAttribute('href', /\/discovery\/trends$/);
       const overflow = await dialog.evaluate(
         (element) => element.scrollWidth - element.clientWidth,
       );

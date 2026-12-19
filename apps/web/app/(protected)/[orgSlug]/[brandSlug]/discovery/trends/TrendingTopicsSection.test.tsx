@@ -50,7 +50,11 @@ const trend = {
 } as TrendItem;
 
 function renderSection(
-  props: { relevance?: 'brand' | 'market'; trendingTopics?: TrendItem[] } = {},
+  props: {
+    hasRowSidebar?: boolean;
+    relevance?: 'brand' | 'market';
+    trendingTopics?: TrendItem[];
+  } = {},
 ) {
   return render(
     <TrendingTopicsSection
@@ -58,6 +62,7 @@ function renderSection(
         href: `/acme/moonrise/discovery/trends/${item.id}`,
         label: `Open ${item.topic}`,
       })}
+      hasRowSidebar={props.hasRowSidebar}
       isLoadingTrends={false}
       platformConfigLookup={{ tiktok: { label: 'TikTok' } }}
       relevance={props.relevance ?? 'brand'}
@@ -92,6 +97,19 @@ describe('TrendingTopicsSection', () => {
     const sidebar = screen.getByTestId('context-sidebar');
     expect(sidebar).toHaveAttribute('data-kind', 'trend');
     expect(within(sidebar).getByText('Sample post body')).toBeVisible();
+  });
+
+  it('keeps only the page link where no sidebar can show the summary', () => {
+    renderSection({ hasRowSidebar: false });
+
+    const link = screen.getByRole('link', { name: 'Open Cozy gaming' });
+    fireEvent.click(within(link.closest('tr') as HTMLElement).getByText('72'));
+
+    expect(screen.queryByTestId('context-sidebar')).not.toBeInTheDocument();
+    expect(link).toHaveAttribute(
+      'href',
+      '/acme/moonrise/discovery/trends/trend-1',
+    );
   });
 
   it('keeps the column header in the flow so it cannot float over the rows mid-page', () => {
