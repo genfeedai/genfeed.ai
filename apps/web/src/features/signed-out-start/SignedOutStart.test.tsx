@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { readSignedOutMessage } from '@genfeedai/agent/stores/signed-out-message.store';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import SignedOutStart from './SignedOutStart';
@@ -35,7 +35,19 @@ function send(message: string) {
   fireEvent.keyDown(getComposer(), { key: 'Enter' });
 }
 
+/** jsdom has no `matchMedia`: a phone that a test can widen past `md`. */
+function stubScreenWidth() {
+  const query = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal('matchMedia', () => query);
+  return (isWide: boolean) =>
+    act(() => {
+      query.matches = isWide;
+      query.dispatchEvent(new Event('change'));
+    });
+}
+
 describe('SignedOutStart', () => {
+  let setIsWide: ReturnType<typeof stubScreenWidth>;
   const fetchSpy = vi.fn();
 
   beforeEach(() => {
@@ -44,6 +56,7 @@ describe('SignedOutStart', () => {
     navigationMock.search = '';
     fetchSpy.mockReset();
     vi.stubGlobal('fetch', fetchSpy);
+    setIsWide = stubScreenWidth();
     // jsdom has no layout, so it does not implement scrolling.
     Element.prototype.scrollIntoView = vi.fn();
   });
@@ -222,6 +235,16 @@ describe('SignedOutStart', () => {
     const menu = screen.getByRole('dialog', { name: 'Menu' });
     expect(within(menu).getByText('Your threads show up here.')).toBeVisible();
     fireEvent.click(within(menu).getByRole('link', { name: 'Library' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes the phone menu when the screen grows to show the sidebar', () => {
+    render(<SignedOutStart />);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+
+    setIsWide(true);
 
     expect(screen.queryByRole('dialog')).toBeNull();
   });
