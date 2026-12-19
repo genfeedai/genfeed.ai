@@ -24,12 +24,12 @@ export async function generateMetadata(props: Props) {
 export default async function GiftFilmPage(props: Props) {
   const order = await resolve(props);
   return (
-    <div
+    <main
       className="min-h-screen bg-background text-foreground"
       lang={order.locale}
       style={giftTheme(order.slug)}
     >
       <FilmOrderPage {...order} />
-    </div>
+    </main>
   );
 }
