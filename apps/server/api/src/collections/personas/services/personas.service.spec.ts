@@ -597,6 +597,39 @@ describe('PersonasService', () => {
       expect(update).not.toHaveBeenCalled();
     });
 
+    it('checks a renamed character against the sharing saved just before the lock', async () => {
+      const character = {
+        availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
+        availableBrandIds: [] as string[],
+        brandId: 'brand-a',
+        organizationId: orgId,
+      };
+      prisma.persona.findFirst.mockImplementation(async () => ({
+        ...character,
+      }));
+      prisma.$queryRaw.mockImplementation(async () => {
+        character.availabilityMode = PersonaAvailabilityMode.ALL_BRANDS;
+        return [];
+      });
+      prisma.persona.findMany.mockResolvedValue([
+        {
+          availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
+          availableBrandIds: [],
+          brandId: 'brand-b',
+          label: 'Ben',
+        },
+      ]);
+      prisma.brand.findMany.mockResolvedValue([
+        { id: 'brand-a', label: 'Personal' },
+        { id: 'brand-b', label: 'Podcast' },
+      ]);
+
+      await expect(
+        service.patch('persona-1', { handle: 'Ben', organizationId: orgId }),
+      ).rejects.toThrow(ValidationException);
+      expect(prisma.persona.update).not.toHaveBeenCalled();
+    });
+
     it('refuses a handle change that carries no organization', async () => {
       const update = vi.fn();
       (prisma.persona as unknown as { update: typeof update }).update = update;
@@ -1394,6 +1427,7 @@ describe('PersonasService', () => {
             availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
             availableBrandIds: [],
             brandId: 'brand-b',
+            label: 'Paris loft',
           },
         ]);
         prisma.brand.findMany.mockResolvedValue([
@@ -1414,9 +1448,11 @@ describe('PersonasService', () => {
           .catch((error: unknown) => error);
 
         expect(failure).toBeInstanceOf(ValidationException);
-        expect(
-          JSON.stringify((failure as ValidationException).getResponse()),
-        ).toContain('already exists in Podcast');
+        expect((failure as ValidationException).getResponse()).toMatchObject({
+          detail: expect.stringContaining(
+            'already exists in Podcast: "Paris loft"',
+          ),
+        });
       });
 
       it('lets an element keep its own handle when it is excluded', async () => {
@@ -1455,14 +1491,15 @@ describe('PersonasService', () => {
           {
             availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
             availableBrandIds: [],
+            persona: { label: 'Anna from the agency' },
           },
         ]);
         prisma.brand.findMany.mockResolvedValue([
           { id: 'brand-b', label: 'Podcast' },
         ]);
 
-        await expect(
-          service.assertNoHandleCollision({
+        const failure = await service
+          .assertNoHandleCollision({
             availability: {
               availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
               availableBrandIds: [],
@@ -1471,8 +1508,13 @@ describe('PersonasService', () => {
             handle: 'anna',
             organizationId: orgId,
             owningBrandId: 'brand-b',
-          }),
-        ).rejects.toBeInstanceOf(ValidationException);
+          })
+          .catch((error: unknown) => error);
+
+        expect(failure).toBeInstanceOf(ValidationException);
+        expect((failure as ValidationException).getResponse()).toMatchObject({
+          detail: expect.stringContaining('"Anna from the agency"'),
+        });
       });
     });
 
