@@ -1,4 +1,4 @@
-import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
+import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { hasGenerationLineProtocol } from '@api/helpers/utils/credits/generation-line-reservation.util';
 import {
   generationQuoteGroupMetadataSchema,
@@ -35,13 +35,9 @@ async function serializable<T>(
   prisma: PrismaService,
   run: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await prisma.$transaction(run, { isolationLevel: 'Serializable' });
-    } catch (error: unknown) {
-      if (attempt >= 2 || !isCreditTransactionConflict(error)) throw error;
-    }
-  }
+  return retryOnCreditConflict(() =>
+    prisma.$transaction(run, { isolationLevel: 'Serializable' }),
+  );
 }
 
 /**

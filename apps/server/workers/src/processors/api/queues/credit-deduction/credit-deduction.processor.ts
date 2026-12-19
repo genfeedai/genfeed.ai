@@ -1,4 +1,4 @@
-import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
+import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { RetryCreditBackService } from '@api/collections/credits/services/retry-credit-back.service';
@@ -286,17 +286,13 @@ export class CreditDeductionProcessor extends WorkerHost {
       data.amount < 0
     )
       throw invalid();
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await this.prisma.$transaction(
-          (tx) => this.recordCrunByokUsageInTransaction(tx, data, assetId),
-          { isolationLevel: 'Serializable' },
-        );
-        return true;
-      } catch (error: unknown) {
-        if (attempt >= 2 || !isCreditTransactionConflict(error)) throw error;
-      }
-    }
+    await retryOnCreditConflict(() =>
+      this.prisma.$transaction(
+        (tx) => this.recordCrunByokUsageInTransaction(tx, data, assetId),
+        { isolationLevel: 'Serializable' },
+      ),
+    );
+    return true;
   }
 
   private async recordCrunByokUsageInTransaction(
