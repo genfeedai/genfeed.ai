@@ -93,6 +93,37 @@ test.describe('Mobile Responsive', () => {
     });
   });
 
+  test.describe('Mobile Search', () => {
+    test('opens pages from Search with the menu closed or open', async ({
+      authenticatedPage: page,
+    }) => {
+      await page.setViewportSize({ height: 844, width: 390 });
+      await page.goto(APP_ROUTES.WORKSPACE.OVERVIEW);
+      const menuButton = page.getByRole('button', {
+        name: 'Open navigation menu',
+      });
+      await expect(menuButton).toBeVisible();
+
+      const searchField = page.getByPlaceholder(/search/i).last();
+      await expect(async () => {
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(searchField).toBeFocused({ timeout: 2_000 });
+      }).toPass();
+      await page.keyboard.type('Go to Library');
+      await page.getByText('Go to Library', { exact: true }).click();
+      await expect(page).toHaveURL(/\/library/);
+
+      await menuButton.click();
+      const menu = page.getByRole('dialog', { name: 'Navigation' });
+      await menu.getByRole('button', { name: 'Open command palette' }).click();
+      await expect(searchField).toBeFocused();
+      await page.keyboard.type('Go to Analytics');
+      await page.getByText('Go to Analytics', { exact: true }).click();
+      await expect(page).toHaveURL(/\/analytics/);
+      await expect(menu).toBeHidden();
+    });
+  });
+
   test.describe('Mobile Layout', () => {
     test('should show mobile-friendly studio layout', async ({
       authenticatedPage,
