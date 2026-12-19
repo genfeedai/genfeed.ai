@@ -15,7 +15,7 @@ colors:
   #   100 1.09/1.04 · 200 1.20/1.12 · 300 1.38/1.23 · 400 1.57/1.35
   #   500 2.23/1.71 · 600 3.45/2.42 · 700 5.01/3.10 · 800 6.53/4.54
   #   900 7.66/7.49 · 1000 16.91/17.18
-  gray-100: "#0A0A0A"   # subtle fill · app chrome (rail, topbar)
+  gray-100: "#0A0A0A"   # subtle fill · phone navigation drawer
   gray-200: "#1F1F1F"   # nested fill · hover on a raised surface
   gray-300: "#2A2A2A"   # active / selected fill
   gray-400: "#333333"   # border step for hand-built edges
@@ -754,9 +754,9 @@ border and radius. Apply opacity to the background alone so the editor, controls
 and border stay crisp. Collapsed Studio keeps its inset fill only in Light.
 The shell has no shadow or blur and never changes size or animates on its own.
 
-Reserve plain `border` for structural dividers (the menu sidebar's right
-edge, the topbar's bottom edge, header separators) where there is no elevation
-to express. The app rail is not divided from the sidebar.
+Reserve plain `border` for structural dividers (the shell panel's outline, the
+lines between sidebar, page and side panel, header separators) where there is no
+elevation to express.
 
 ### Focus
 
@@ -914,9 +914,9 @@ masonry tile: its output at its own aspect ratio, with the title on the picture
 and the actions on hover and focus. The description and facts open in details.
 
 **Density follows the page column, not the viewport.** Pages render beside the
-rail and sidebar (see Shell Layout), which is roughly 300px narrower than the
-window once both are open. Grid columns therefore resolve from container
-queries on the collection itself:
+sidebar (see Shell Layout), which is roughly 300px narrower than the window while
+it is open, and narrower again beside the side panel. Grid columns therefore
+resolve from container queries on the collection itself:
 
 | Panel width | Columns |
 |-------------|---------|
@@ -985,52 +985,43 @@ the same overlay surface — never `bg-hover`, never the page canvas.
 
 ### Shell Layout
 
-Flush chrome, in the manner of Vercel and Claude: no gray gutter, no rounded
-card, no inline inset. Single 1px `border-border` lines divide every region.
-Decided 2026-11-25 (issue #11268, prototype approved by Vincent); the earlier
-Codex layout floated the page in a rounded block, which put the panel's header
-icons off the topbar's centre line.
+One top bar runs across the window. Under it, one rounded panel holds the menu
+(the sidebar), the page and the side panel, split by single 1px `border-border`
+lines. From `md` the panel has `rounded-xl`, a `border-border` outline and an 8px
+gutter on its left, right and bottom, on `bg-background`. Below `md` there is no
+panel: the page fills the screen.
 
-The app rail runs the full window height, flush under the titlebar, on
-`gray-100` (`#0A0A0A` dark, `#F5F5F5` light) with `border-r`. Its first row is
-48px, shares the topbar's bottom line and holds the Genfeed mark, which collapses
-the page menu (a plain mark on pages without one). On macOS desktop the traffic
-lights cover that row and run on over the menu's top row: the mark (the toggle),
-back and forward sit in that row after the lights. With the menu collapsed they
-sit in the topbar at the same x, so the toggle does not jump. The rail's bottom
-holds Admin (platform admins), Help, and the account avatar, whose menu carries
-the name, email and settings scopes; the sidebar has no profile row.
+The topbar is a 48px row on the page plane (`bg-background`): a 32px control plus
+8px on each side. It has a bottom line on phones only, since the panel's outline
+divides it on desktop. The leading edge holds the sidebar toggle, back and forward
+(desktop client only) and Search, then the organization and brand switchers. The
+first three start 8px from the edge, or after the macOS traffic lights, and stay
+at the same x when the sidebar closes. The breadcrumb is centred while both sides
+leave room, then follows the switchers, then hides. The trailing edge holds
+credits, apps, sync, and the Notifications, Chat and Context toggles. The toggle
+of the open view is pressed; pressing it again closes the side panel. On phones
+the leading edge starts with the menu button.
 
-The topbar is a 48px row on the page plane (`bg-background`) with
-`border-b border-border`. Organization and brand switchers sit on the leading
-edge; the breadcrumb is centred in the row from `lg` (a `1fr / auto / 1fr`
-grid), so the dropdowns have room; credits, notifications, sync and the panel
-toggles sit on the trailing edge. Side padding is 8px, so the first and last
-icon centres are 24px from the edge, mirroring the rail. Below `lg` the
-breadcrumb follows the switchers.
+The sidebar sits on `bg-menu`, one step off the page. It is 280px wide, resizes
+between 220px and 420px by drag or keyboard, and keeps its width per device.
+Closed, it takes no width and its divider goes with it.
 
-The page menu runs the full window height beside the rail, like the rail and
-the panel, so the topbar and the page start at its right edge. The menu is
-`bg-menu`, one step off the page, with `border-r border-border` while expanded.
-Its first row is 48px with the same bottom line as the topbar (empty on web, the
-window controls on macOS desktop); the items start under it. The page owns
-scrolling, so `sticky top-0` inside a page sticks under the topbar.
+The side panel opens on the right of the same panel, behind a `border-l`, and the
+page keeps clear of it. It resizes too. Chat and its History have a 48px header
+row with the title, History (or Back to chat), New thread and Open full page.
+Context and Notifications have no such row, and no view has tabs or a Close
+button: the topbar toggles do both jobs. Switching views keeps the conversation,
+the draft and running work.
 
-The context panel runs the full window height, like the rail. The topbar and the
-page stop at its left border, which is their divider. Its first row is 48px, in
-line with the topbar: the selection title (or view title) on the left, the page's
-header actions and the panel toggle on the right, with the toggle shown pressed.
-Pressing the topbar's Context toggle or this one closes it.
-Both sidebars use the same width curtain and content fade with shared duration
-and easing; the topbar's and the page's reserved panel space move on that same
-clock. Dragging either sidebar tracks immediately. Reduced motion remains
-respected. Every route starts at the top of the page scroll. Mobile has no
-panel column: document scroll under a fixed topbar, and the rail + menu live in
-the navigation drawer. The page header is the same one at every width; below
-`md` it scrolls with the page.
+From `md` the page owns scrolling, so `sticky top-0` inside a page sticks to the
+panel's top edge. Every route starts at the top of the page scroll. Every page
+starts with `PageHeader`, pinned from `md`: the title and actions, with the main
+button last, then a second row for search and filters on pages that have them.
+Below `md` the document scrolls under a fixed topbar, the header scrolls with the
+page, and the sidebar opens as a drawer from the left.
 
-**Focus on shell chrome is a quiet fill.** Rail items, topbar switchers and icon
-buttons, the logo toggle and switcher menu rows mark keyboard focus with
+**Focus on shell chrome is a quiet fill.** Sidebar rows, topbar switchers and icon
+buttons, the sidebar toggle and switcher menu rows mark keyboard focus with
 `SHELL_CHROME_FOCUS_CLASS` (`focus-visible:bg-accent`, no ring, no offset, no
 browser outline). After a menu closes with Escape, focus returns to its trigger,
 and the 2px white ring stayed there until the next click (issue #11310). The ring
@@ -1038,60 +1029,48 @@ stays for buttons, links and other non-field controls in content.
 
 ### Sidebar
 
-Beside the rail (see Shell Layout), on `bg-menu`, with
-`border-r` against the page. Menu items use ghost semantics: transparent,
-`hover:bg-hover`, active is `bg-hover text-foreground`.
-Section labels are `caption` type, uppercase, `text-gray-800`.
+The app's one navigation column (see Shell Layout). From the top:
 
-The contextual agent panel has one header: Chat, Context, and History tabs,
-a labeled More menu for conversation commands, and Close. Context includes the
-current page, scope, selected records, and their existing details. Switching
-views preserves the conversation, draft, and running work. Empty sidebar actions
-use shared Card controls in a compact grid, with the same icons as their matching
-features. Sidebar composer controls use labeled Attach, mode, and Settings
-triggers. The full-page agent keeps its existing presentation.
+1. The assistant, with the number of threads that need the person.
+2. New thread.
+3. The pages the person keeps. Library, Calendar and Analytics come first and are
+   kept by default; the rest follow the registry. A page that is not kept still
+   shows while it is open.
+4. More, a popover that lists every available page with Keep or Hide beside it,
+   and Admin for superadmins.
+5. The body: the threads, or the open page's own menu with Back to threads on top.
+6. The foot: Connectors, Settings and the account avatar, whose menu carries the
+   name, email and account actions.
 
-### App Rail
+Kept pages are stored per device. The pages scroll on a short screen, so the body
+and the foot stay in reach. In Admin the pages are Back to app and the admin
+categories, and the body is the open category's menu. The phone drawer holds the
+same sidebar with Search on top, and closes once a link is followed.
 
-Persistent top-level navigation at the far left, 40px wide, the same `gray-100`
-plane as the topbar, with no divider. Rail width and topbar height share one
-dimension: a 32px control plus 4px padding on each side. Its 40px top band
-holds the Genfeed mark: the logo at rest, the sidebar collapse
-control on hover. It picks the app; the sidebar to its right
-holds that app's own menu, and collapsing the sidebar leaves the rail in place.
-Items are 32px `rounded-lg` icon-only links with 16px icons: `text-foreground/50` at rest,
-`hover:bg-foreground/[0.06]`, and the active app a filled
-`bg-foreground/[0.12] text-foreground` tile.
-Each item carries a right-side tooltip (label, one-line description, and shortcut).
-The shared `app-rail.registry.ts` owns app order, groups, visibility flags, active
-roots, and scoped destinations for links, palette commands, and shortcuts. Order is Workspace, Agent, Library, Publishing, Analytics. Publishing uses a
-calendar icon. The last control of that section is More, a menu of Studio,
-Automation, Messages, and Discovery. Discovery stays there: it helps people
-find what to make, and it is not the measurement that follows a publish.
-Role-gated Admin sits at the bottom. A signed-in user can pin Studio,
-Automation, Messages, or Discovery onto the rail, ahead of More, in the order
-they pinned them. A short divider separates those pins from the daily pages.
-More never takes the active tile: the current page does, when it is pinned or
-in the daily list. Pins are stored on that user's settings. Unread counts
-render as an `info` pill on the item, and on More while an unpinned app has a
-count. On mobile the rail sits inside the navigation drawer beside the menu.
+Rows are `MenuItem` or `ThreadListRow`: transparent at rest, `bg-foreground/5` on
+hover and when active, and `text-foreground` when active. Library and Workspace
+show a dot for new items and Messages shows its unread count. More shows a dot
+while a page that is not kept has something unread. Zero counts stay hidden, and a
+locked page shows a lock in place of its icon.
 
-Web shortcuts are `G` followed by `1`–`9` within one second; the desktop client
-uses `⌘1`–`⌘9`. Numbers follow the visible daily apps only. More, pinned apps,
-and Admin are never numbered.
-Typing into inputs, textareas, editable content, or menus/dialogs suppresses these
-shortcuts. The G prefix accepts physical `KeyG` or a key that types `g`. Digit
-shortcuts accept physical number-row and numpad keys across keyboard layouts.
-The palette shows localized “Go to <App>” commands with the same shortcuts and
-resolves Agent/Studio through the selected brand on organization-scoped pages.
-Only the rail at the active viewport breakpoint registers commands/listeners.
-Navigation emits `app_rail_navigated` with app identifiers, entry point, and
-`desktop`/`drawer` surface, without URLs or tenant/user identifiers.
+Empty chat actions use shared Card controls in a compact grid, with the same icons
+as their matching features. Composer controls use labeled Attach, mode, and
+Settings triggers.
 
-Workspace reuses the existing unread inbox-task hook and refreshes every minute.
-Messages retains its scoped unread count. Zero
-counts and counts on locked entries stay hidden; large counts display `99+`.
-Organization identity, sidebar controls, geometry, and colors follow Shell Layout.
+**Shortcuts.** On the web, `G` followed by `1`–`9` within one second; in the
+desktop client, `⌘1`–`⌘9`. Numbers follow the daily pages in registry order,
+whether or not they are kept, so a number never moves when someone hides a page.
+The other pages and Admin are not numbered. Typing into inputs, textareas,
+editable content, or menus/dialogs suppresses these shortcuts. The G prefix accepts
+physical `KeyG` or a key that types `g`. Digit shortcuts accept physical number-row
+and numpad keys across keyboard layouts. Search shows localized “Go to <App>”
+commands with the same shortcuts. Only the sidebar at the active viewport
+breakpoint registers commands and listeners.
+
+The shared `app-rail.registry.ts` owns page order, groups, visibility flags, active
+roots and scoped destinations for links, commands and shortcuts. Navigation emits
+`app_rail_navigated` with app identifiers, entry point, and `desktop`/`drawer`
+surface, without URLs or tenant/user identifiers.
 
 ## Iconography
 
