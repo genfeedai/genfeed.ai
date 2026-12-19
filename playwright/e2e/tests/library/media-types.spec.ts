@@ -172,6 +172,7 @@ test.describe('Library Media Types', () => {
         .toBe(brandPath(APP_ROUTES.LIBRARY.VIDEOS));
 
       const search = authenticatedPage.getByRole('textbox', {
+        exact: true,
         name: 'Search',
       });
       await expect(search).toBeVisible();
