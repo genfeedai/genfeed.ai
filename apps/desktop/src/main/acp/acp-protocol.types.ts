@@ -98,19 +98,25 @@ interface AcpSessionModelInfo {
   name?: string;
 }
 
-interface AcpSessionConfigOptionValue {
+export interface AcpSessionConfigOptionValue {
   description?: string;
   name?: string;
   value: string;
 }
 
-interface AcpSessionConfigOption {
+interface AcpSessionConfigOptionGroup {
+  group?: string;
+  name?: string;
+  options: AcpSessionConfigOptionValue[];
+}
+
+export interface AcpSessionConfigOption {
   category?: string;
   currentValue?: string;
   description?: string;
   id: string;
   name?: string;
-  options?: AcpSessionConfigOptionValue[];
+  options?: Array<AcpSessionConfigOptionValue | AcpSessionConfigOptionGroup>;
   type?: string;
 }
 

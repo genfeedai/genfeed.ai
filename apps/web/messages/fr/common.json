@@ -3169,6 +3169,16 @@
         "unpriced": "Exécuter {name} peut utiliser des crédits.",
         "insufficient": "Exécuter {name} nécessite environ {credits} crédits et votre solde est inférieur.",
         "confirm": "Exécuter"
+      },
+      "creation": {
+        "allWorkflows": "Tous les workflows",
+        "browseTemplates": "Voir tous les modèles",
+        "customDescription": "Besoin de quelque chose de sur mesure ? Partez de zéro, ou décrivez-le et l’agent le crée avec vous.",
+        "describeInChat": "Décrire dans le chat",
+        "description": "Partez d’un workflow prêt à l’emploi en un clic, ou créez le vôtre.",
+        "moreWorkflows": "Plus de workflows",
+        "startFromScratch": "Partir de zéro",
+        "title": "Nouveau workflow"
       }
     },
     "runsPage": {
