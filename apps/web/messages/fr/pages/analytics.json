@@ -343,7 +343,6 @@
       "notFound": "Tendance introuvable",
       "error": "Erreur",
       "goBack": "Retour",
-      "backToTrends": "Retour aux tendances",
       "trendingTopic": "Sujet tendance",
       "trendMetrics": "Métriques de la tendance",
       "remixInAgent": "Remixer dans l’agent",
@@ -616,7 +615,6 @@
     "scopePrivate": "Privé"
   },
   "platformDetail": {
-    "backToBrand": "Retour à la marque",
     "totalPosts": "Total des publications",
     "totalViews": "Total des vues",
     "avgViewsPost": "Vues moy./publication",

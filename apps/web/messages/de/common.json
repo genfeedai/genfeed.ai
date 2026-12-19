@@ -2705,7 +2705,6 @@
       "activityRunGenerated": "{count} generiert · {credits} Credits",
       "activityRunPosts": "{count, plural, one {# Beitrag} other {# Beiträge}}: {titles}{more, plural, =0 {} other { und # weitere}}",
       "activityWeeklyReport": "Wochenbericht",
-      "agents": "Agenten",
       "attributed": "Inhalten dieses Agenten zugeordnet.",
       "backToHub": "Zurück zum Agent Hub",
       "deactivate": "Deaktivieren",
@@ -2997,9 +2996,6 @@
       "title": "Workflow ausführen"
     },
     "workflows": {
-      "bot": {
-        "backToAutomation": "Zurück zur Automatisierung"
-      },
       "actions": {
         "archive": "Archivieren",
         "delete": "Löschen",
