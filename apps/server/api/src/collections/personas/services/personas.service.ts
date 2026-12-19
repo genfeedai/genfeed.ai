@@ -231,31 +231,29 @@ export class PersonasService extends BaseService<
           'organizationId',
         );
       }
-      const current = await this.prisma.persona.findFirst({
-        select: {
-          availabilityMode: true,
-          availableBrandIds: true,
-          brandId: true,
-          organizationId: true,
-        },
-        where: scopedWhere(organizationId, { id }),
-      });
-      if (!current) {
-        throw new NotFoundException('Persona', id);
-      }
-      if (!current.brandId) {
-        return await super.patch(id, nextDto, populate);
-      }
-      const owningBrandId = current.brandId;
-      return await this.withHandleLock(current.organizationId, async (tx) => {
-        await this.assertNoHandleCollision({
-          availability: current,
-          client: tx,
-          excludePersonaId: id,
-          handle: normalizedHandle,
-          organizationId: current.organizationId,
-          owningBrandId,
+      return await this.withHandleLock(organizationId, async (tx) => {
+        // Read under the lock so sharing saved just before it is checked too.
+        const current = await tx.persona.findFirst({
+          select: {
+            availabilityMode: true,
+            availableBrandIds: true,
+            brandId: true,
+          },
+          where: scopedWhere(organizationId, { id }),
         });
+        if (!current) {
+          throw new NotFoundException('Persona', id);
+        }
+        if (current.brandId) {
+          await this.assertNoHandleCollision({
+            availability: current,
+            client: tx,
+            excludePersonaId: id,
+            handle: normalizedHandle,
+            organizationId,
+            owningBrandId: current.brandId,
+          });
+        }
         return super.patch(id, nextDto, populate);
       });
     } catch (error: unknown) {
@@ -766,8 +764,8 @@ export class PersonasService extends BaseService<
   /**
    * A handle must stay unique among the characters a brand can see. Rejects
    * when another live character with the same handle is owned by, or shared
-   * to, any brand the character will be available to, naming the handle and
-   * the brand.
+   * to, any brand the character will be available to, naming the handle, the
+   * brand and the character or element that holds it.
    */
   async assertNoHandleCollision(params: {
     availability: PersonaAvailabilityFields;
@@ -791,7 +789,11 @@ export class PersonasService extends BaseService<
     // Characters granted into this organization occupy their handle in the
     // brands they were granted to (#6037).
     const grantedIn = await client.personaGrant.findMany({
-      select: { availabilityMode: true, availableBrandIds: true },
+      select: {
+        availabilityMode: true,
+        availableBrandIds: true,
+        persona: { select: { label: true } },
+      },
       where: {
         persona: {
           handle: params.handle,
@@ -820,26 +822,30 @@ export class PersonasService extends BaseService<
         organizationBrandIds,
       ),
     ]);
-    const occupied = new Set([
-      ...others.flatMap((other) =>
-        resolvePersonaBrandIds(other, organizationBrandIds),
-      ),
-      ...grantedIn.flatMap((grant) =>
-        resolvePersonaBrandIds(
-          { ...grant, brandId: null },
-          organizationBrandIds,
+    const holderLabelByBrandId = new Map(
+      [
+        ...others,
+        ...grantedIn.map(({ persona, ...grant }) => ({
+          ...grant,
+          brandId: null,
+          label: persona.label,
+        })),
+      ].flatMap((holder) =>
+        resolvePersonaBrandIds(holder, organizationBrandIds).map(
+          (brandId) => [brandId, holder.label] as const,
         ),
       ),
-    ]);
+    );
     const conflictingBrandId = [...targetBrandIds].find((brandId) =>
-      occupied.has(brandId),
+      holderLabelByBrandId.has(brandId),
     );
     if (conflictingBrandId) {
       const brandLabel = brands.find(
         (brand) => brand.id === conflictingBrandId,
       )?.label;
+      const holderLabel = holderLabelByBrandId.get(conflictingBrandId);
       throw new ValidationException(
-        `A character or element with the handle @${params.handle} already exists in ${brandLabel ?? 'a target brand'}`,
+        `A character or element with the handle @${params.handle} already exists in ${brandLabel ?? 'a target brand'}: "${holderLabel}"`,
         'handle',
         params.handle,
       );

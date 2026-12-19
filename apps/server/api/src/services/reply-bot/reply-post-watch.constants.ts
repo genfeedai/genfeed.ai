@@ -8,3 +8,12 @@ export const REPLY_POST_WATCH_DELAYS_MINUTES = [
 
 export const REPLY_POST_WATCH_MAX_ATTEMPTS =
   REPLY_POST_WATCH_DELAYS_MINUTES.length;
+
+/** How long X reads pause for a brand after X answers that credits are gone. */
+export const REPLY_POST_WATCH_BACKOFF_FALLBACK_MS = 60 * 60 * 1000;
+export const REPLY_POST_WATCH_BACKOFF_MAX_MS = 6 * 60 * 60 * 1000;
+
+export const replyPostWatchBackoffKey = (
+  organizationId: string,
+  brandId: string,
+): string => `reply-post-watch:x-backoff:${organizationId}:${brandId}`;

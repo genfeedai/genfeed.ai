@@ -490,6 +490,8 @@
     "openInEditorTooltip": "Ouvrir dans l’éditeur du Studio",
     "openFullSize": "Ouvrir l’aperçu en taille réelle",
     "rename": "Renommer",
+    "restore": "Restaurer",
+    "restoreTooltip": "Sortir cet élément de la corbeille",
     "repostVariant": "Republier une variante",
     "repostVariantTooltip": "Créer une nouvelle version à republier",
     "translate": "Traduire",
@@ -514,6 +516,9 @@
     "error": "Impossible de télécharger. Veuillez réessayer.",
     "watermarkError": "Impossible de créer le téléchargement avec filigrane. Configurez un texte de filigrane ou un logo dans Paramètres de la marque → Kit de marque, puis réessayez.",
     "errorTitle": "Échec du téléchargement"
+  },
+  "assetLabel": {
+    "untitled": "Ressource sans titre"
   },
   "generationStatus": {
     "asset": "élément",

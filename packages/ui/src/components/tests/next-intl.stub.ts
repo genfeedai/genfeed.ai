@@ -374,6 +374,7 @@ const UI_TEST_MESSAGES = {
       retry: 'Retry',
       retryAriaLabel: 'Retry generation',
       moveToTrash: 'Move to Trash',
+      restore: 'Restore',
     },
     modelProviderContract: {
       discoveredAtLabel: 'Discovered:',

@@ -2200,6 +2200,7 @@
   "selectionActions": {
     "count": "{count} seleccionados",
     "download": "Descargar",
+    "restore": "Restaurar",
     "merge": "Combinar"
   },
   "commandPalette": {
@@ -3411,6 +3412,7 @@
     "genericFailureReason": "La generación falló.",
     "retry": "Reintentar",
     "retryAriaLabel": "Reintentar la generación",
+    "restore": "Restaurar",
     "moveToTrash": "Mover a la papelera"
   },
   "articleDetail": {

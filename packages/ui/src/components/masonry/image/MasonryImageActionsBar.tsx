@@ -147,6 +147,7 @@ function QuickActionsWrapper({
         onRename={onRename}
         onShare={onShareIngredient || handlers.handleShare}
         onDelete={handlers.handleDelete}
+        onRestore={handlers.handleRestore}
         onToggleFavorite={onToggleFavorite}
         onCopy={onCopyPrompt || handlers.handleCopyPrompt}
         onReprompt={onReprompt}
@@ -214,7 +215,13 @@ export default function MasonryImageActionsBar({
           ) : isUnavailable ? (
             <MasonryUnavailableActions
               isDeleting={actionStates.isDeleting}
+              isRestoring={actionStates.isRestoring}
               onDelete={() => void handlers.handleDelete(image)}
+              onRestore={
+                image.isDeleted
+                  ? () => void handlers.handleRestore(image)
+                  : undefined
+              }
               onMouseEnter={handleQuickActionsMouseEnter}
               onMouseLeave={handleQuickActionsMouseLeave}
             />

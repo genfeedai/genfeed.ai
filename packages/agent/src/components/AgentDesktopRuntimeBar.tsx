@@ -116,13 +116,19 @@ export function AgentDesktopRuntimeBar({
             ariaLabel={option.label}
             className="h-7 max-w-[140px] text-xs"
             key={option.id}
-            onValueChange={(value) => setAcpConfigValue(option.id, value)}
+            onValueChange={(value) =>
+              setAcpConfigValue(selectedRuntime.key, option.id, value)
+            }
             options={option.options.map((choice) => ({
               label: `${option.label}: ${choice.label}`,
               value: choice.value,
             }))}
             testId={`acp-config-select-${option.id}`}
-            value={acpConfigValues[option.id] ?? option.currentValue ?? ''}
+            value={
+              acpConfigValues[selectedRuntime.key]?.[option.id] ??
+              option.currentValue ??
+              ''
+            }
           />
         ))}
 

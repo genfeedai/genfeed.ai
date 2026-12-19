@@ -153,6 +153,7 @@ const {
 const mockGetCharacterReferenceWarning = vi.fn();
 const mockBulkPatch = vi.fn();
 const mockBulkDelete = vi.fn();
+const mockBulkRestore = vi.fn();
 
 vi.mock(
   '@hooks/data/personas/use-character-reference-delete-warning/use-character-reference-delete-warning',
@@ -271,6 +272,7 @@ describe('useIngredientsActions', () => {
     socketSubscriptionsRef.current = [];
     mockGetBulkService.mockResolvedValue({
       bulkDelete: mockBulkDelete,
+      bulkRestore: mockBulkRestore,
       patch: mockBulkPatch,
     });
     mockBulkDelete.mockResolvedValue({
@@ -563,6 +565,60 @@ describe('useIngredientsActions', () => {
     const confirm = mockOpenConfirm.mock.calls[0][0] as ConfirmOptions;
     expect(confirm.children).toBe('Reference for @vincent');
     expect(confirm.label).toBe('Move 2 assets to Trash');
+  });
+
+  it('restores the selection, keeping the items that could not be restored', async () => {
+    mockBulkRestore.mockResolvedValue({
+      failed: ['ing-2'],
+      restored: ['ing-1'],
+    });
+    const refreshEvents: Event[] = [];
+    const recordRefresh = (event: Event) => {
+      refreshEvents.push(event);
+    };
+    window.addEventListener(LIBRARY_ASSETS_REFRESH_EVENT, recordRefresh);
+    const { result } = renderHook(() => useIngredientsActions(baseProps));
+
+    act(() => {
+      result.current.setSelectedIngredientIds(['ing-1', 'ing-2']);
+    });
+    await act(async () => {
+      await result.current.handleBulkRestore();
+    });
+
+    expect(mockBulkRestore).toHaveBeenCalledWith(['ing-1', 'ing-2']);
+    expect(result.current.selectedIngredientIds).toEqual(['ing-2']);
+    const dropRestored = mockSetIngredients.mock.calls.at(-1)?.[0] as (
+      rows: Array<{ id: string }>,
+    ) => Array<{ id: string }>;
+    expect(dropRestored([{ id: 'ing-1' }, { id: 'ing-2' }])).toEqual([
+      { id: 'ing-2' },
+    ]);
+    expect(refreshEvents).toHaveLength(1);
+    expect(mockNotificationsService.success).toHaveBeenCalledWith(
+      'Restored 1 item(s) from Trash',
+    );
+    expect(mockNotificationsService.error).toHaveBeenCalledWith(
+      'Failed to restore 1 item(s). You may not have permission to restore them.',
+    );
+    window.removeEventListener(LIBRARY_ASSETS_REFRESH_EVENT, recordRefresh);
+  });
+
+  it('keeps the selection when the bulk restore request fails', async () => {
+    mockBulkRestore.mockRejectedValue(new Error('offline'));
+    const { result } = renderHook(() => useIngredientsActions(baseProps));
+
+    act(() => {
+      result.current.setSelectedIngredientIds(['ing-1']);
+    });
+    await act(async () => {
+      await result.current.handleBulkRestore();
+    });
+
+    expect(result.current.selectedIngredientIds).toEqual(['ing-1']);
+    expect(mockNotificationsService.error).toHaveBeenCalledWith(
+      'Failed to restore selected items',
+    );
   });
 
   it('bulk deletes the selected ingredients after confirmation', async () => {

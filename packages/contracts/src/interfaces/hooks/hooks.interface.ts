@@ -49,6 +49,7 @@ export interface MasonryActionStates extends Record<string, boolean> {
   isUpscaling: boolean;
   isExtending: boolean;
   isDeleting: boolean;
+  isRestoring: boolean;
   isCloning: boolean;
   isReversing: boolean;
   isMirroring: boolean;
