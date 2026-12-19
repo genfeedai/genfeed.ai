@@ -95,7 +95,7 @@ export default function MediaResultDetails({
           )}
         </AppAssetCatalogBoundary>
       </DialogBody>
-      <DialogFooter className="border-t border-border px-5 py-3 sm:justify-between">
+      <DialogFooter className="flex-row justify-between border-t border-border px-5 py-3 sm:justify-between">
         {asset ? (
           <Button asChild variant={ButtonVariant.SECONDARY}>
             <Link
