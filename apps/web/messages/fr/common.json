@@ -2617,7 +2617,6 @@
         "workflow": "Ouvrir le workflow"
       },
       "detail": {
-        "type": "Type",
         "runs": "Exécution",
         "nextRun": "Prochaine exécution",
         "lastRun": "Dernière exécution"
@@ -2666,6 +2665,15 @@
           "cadenceRequired": "Choisissez une fréquence avant d'enregistrer.",
           "save": "Impossible d'enregistrer la conversation."
         }
+      },
+      "panel": {
+        "tab": "Détails",
+        "runsTab": "Exécutions récentes",
+        "tabs": "Sections de la planification",
+        "noRuns": "Aucune exécution pour le moment",
+        "runsFailed": "Les exécutions récentes n’ont pas pu être chargées.",
+        "conversationRuns": "Chaque exécution ouvre une conversation. La dernière est accessible depuis ce panneau.",
+        "schedule": "Planification"
       }
     },
     "agentDetail": {
@@ -3135,7 +3143,27 @@
         "model": "Modèle",
         "provider": "Fournisseur",
         "retries": "{count, plural, one {# nouvelle tentative} other {# nouvelles tentatives}}",
-        "statusSkipped": "Ignorée"
+        "statusSkipped": "Ignorée",
+        "cancel": "Annuler l’exécution",
+        "cancelFailed": "Cette exécution n’a pas pu être annulée. Réessayez.",
+        "runAgain": "Relancer",
+        "runAgainFailed": "Le workflow n’a pas pu démarrer. Réessayez.",
+        "runAgainStarted": "Exécution lancée",
+        "openRun": "Ouvrir la page complète",
+        "outputs": "Résultats",
+        "outputsFailed": "Les résultats n’ont pas pu être chargés.",
+        "noOutputs": "Cette exécution n’a enregistré aucun média.",
+        "noOutputsYet": "Les médias apparaissent ici à mesure que les étapes se terminent.",
+        "summary": "Résumé",
+        "details": "Détails",
+        "panelTabs": "Sections de l’exécution"
+      },
+      "runConfirm": {
+        "title": "Exécuter maintenant ?",
+        "priced": "Exécuter {name} utilise environ {credits} crédits.",
+        "unpriced": "Exécuter {name} peut utiliser des crédits.",
+        "insufficient": "Exécuter {name} nécessite environ {credits} crédits et votre solde est inférieur.",
+        "confirm": "Exécuter"
       }
     }
   },

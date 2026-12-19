@@ -42,6 +42,14 @@ export interface ScheduledTableProps {
   onToggle: (item: ScheduledItem) => Promise<void>;
 }
 
+export interface ScheduledItemProps {
+  item: ScheduledItem;
+}
+
+/** What a schedule's row and its side panel need to act on it. */
+export type ScheduledItemActionsProps = ScheduledItemProps &
+  Omit<ScheduledTableProps, 'isFiltered' | 'items'>;
+
 export interface ScheduledFilters {
   kinds: readonly string[];
   query: string;

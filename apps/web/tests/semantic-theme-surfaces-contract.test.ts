@@ -62,7 +62,6 @@ const OVERLAY_MENU_SOURCES = [
 
 const ICONIC_STATUS_SOURCES = [
   'app/(protected)/[orgSlug]/[brandSlug]/automation/agents/AgentHubPage.tsx',
-  'app/(protected)/[orgSlug]/[brandSlug]/automation/runs/ActiveRunsPanel.tsx',
   'app/(protected)/[orgSlug]/[brandSlug]/automation/runs/WorkflowExecutionCard.tsx',
   'app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-dashboard.tsx',
   'src/features/workflows/components/editor/CloudCreditsIndicator.tsx',

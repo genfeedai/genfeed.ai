@@ -218,9 +218,21 @@ export interface ExecutionResult {
   updatedAt: string;
 }
 
+/** One image, video or audio file a run made. */
+export interface ExecutionOutput {
+  category: string;
+  id: string;
+}
+
+export interface WorkflowCreditsEstimate {
+  hasInsufficientCredits: boolean;
+  totalCredits: number;
+}
+
 /** Query params for listing executions */
 export interface ListExecutionsParams {
   workflowId?: string;
+  strategyId?: string;
   brandId?: string;
   status?: WorkflowExecutionStatus;
   trigger?: string;

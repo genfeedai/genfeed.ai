@@ -22,6 +22,7 @@ import type {
   CloudWorkflowData,
   CreateWorkflowInput,
   ExecuteOptions,
+  ExecutionOutput,
   ExecutionResult,
   FeaturedWorkflow,
   ListExecutionsParams,
@@ -31,6 +32,7 @@ import type {
   WebhookInfo,
   WebhookSecretResponse,
   WorkflowActionContext,
+  WorkflowCreditsEstimate,
   WorkflowScheduleInput,
   WorkflowSummary,
   WorkflowTemplate,
@@ -416,6 +418,38 @@ export class WorkflowApiService extends HTTPBaseService {
       } else {
         logger.error('Failed to get execution', { error, executionId });
       }
+      throw error;
+    }
+  }
+
+  /** List the media a run made, the final result first. */
+  async listExecutionOutputs(executionId: string): Promise<ExecutionOutput[]> {
+    try {
+      const execBaseURL = `${EnvironmentService.apiEndpoint}${API_ENDPOINTS.WORKFLOW_EXECUTIONS}`;
+      const response = await this.instance.get<{ data: ExecutionOutput[] }>(
+        `${execBaseURL}/${executionId}/outputs`,
+      );
+      return response.data.data;
+    } catch (error) {
+      logger.error('Failed to list run outputs', { error, executionId });
+      throw error;
+    }
+  }
+
+  /** What running this workflow now is expected to cost. */
+  async getCreditsEstimate(
+    workflowId: string,
+  ): Promise<WorkflowCreditsEstimate> {
+    try {
+      const response = await this.instance.get<{
+        data: WorkflowCreditsEstimate;
+      }>(`/${workflowId}/credits-estimate`);
+      return response.data.data;
+    } catch (error) {
+      logger.error('Failed to estimate workflow credits', {
+        error,
+        workflowId,
+      });
       throw error;
     }
   }

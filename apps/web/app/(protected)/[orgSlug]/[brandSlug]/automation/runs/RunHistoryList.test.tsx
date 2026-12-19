@@ -2,7 +2,7 @@ import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { EMPTY_PAGE_TOTALS } from '@genfeedai/contracts/constants';
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
 import '@testing-library/jest-dom/vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import RunHistoryList from './RunHistoryList';
 
@@ -33,6 +33,12 @@ vi.mock('next-intl', async () => {
   );
   return { useTranslations: translateFromCatalog };
 });
+
+vi.mock('@/features/workflows/components/run-inspector/RunInspector', () => ({
+  default: ({ label, runId }: { label: string; runId: string }) => (
+    <p>{`Panel for ${label} (${runId})`}</p>
+  ),
+}));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme/demo${path}` }),
@@ -122,7 +128,7 @@ describe('RunHistoryList', () => {
     expect(screen.queryByRole('navigation', { name: 'pagination' })).toBeNull();
   });
 
-  it('links the run name to its page and summarises the run in the sidebar', () => {
+  it('links the run name to its page and opens the run in the sidebar', () => {
     render(
       <RunHistoryList
         pageTotals={EMPTY_PAGE_TOTALS}
@@ -139,15 +145,8 @@ describe('RunHistoryList', () => {
     expect(rowSidebar?.kind).toBe('run');
     expect(rowSidebar?.getTitle(execution)).toBe('Weekly recap');
 
-    render(<>{rowSidebar?.render(execution)}</>);
-    const summary = screen.getByTestId('table-row-summary');
-    expect(summary).toHaveTextContent('The result could not be saved.');
-    expect(document.body).not.toHaveTextContent('prisma');
-    expect(document.body).not.toHaveTextContent('node-3');
-    expect(within(summary).getByRole('link')).toHaveAttribute(
-      'href',
-      '/acme/demo/automation/runs/run-1',
-    );
+    render(<div>{rowSidebar?.render(execution)}</div>);
+    expect(screen.getByText('Panel for Weekly recap (run-1)')).toBeVisible();
   });
 
   it('shows when the run was created, the value the column sorts by', () => {

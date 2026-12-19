@@ -23,7 +23,9 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
 import { ScheduledConversationDialog } from '@/features/automation/components/ScheduledConversationDialog';
+import type { ScheduledItem } from '@/features/automation/props/scheduled.props';
 import { WorkflowScheduleDialog } from '@/features/workflows/components/schedule/WorkflowScheduleDialog';
+import { useConfirmWorkflowRun } from '@/features/workflows/hooks/use-confirm-workflow-run';
 import ScheduledTable from './ScheduledTable';
 import {
   filterScheduledItems,
@@ -68,6 +70,16 @@ export default function ScheduledPage() {
     ...listParams,
     isReady: isCollectionFetchReady(collectionScope),
   });
+  const confirmRun = useConfirmWorkflowRun();
+  const handleRunNow = useCallback(
+    (item: ScheduledItem) =>
+      confirmRun({
+        name: item.name,
+        onConfirm: () => onRunNow(item),
+        workflowId: item.kind === 'workflow' ? item.id : undefined,
+      }),
+    [confirmRun, onRunNow],
+  );
   const [isRefreshing, setIsRefreshing] = useState(false);
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
@@ -216,7 +228,7 @@ export default function ScheduledPage() {
             items={pageItems}
             onEditConversation={setConversationDialog}
             onEditWorkflowSchedule={setScheduleWorkflowId}
-            onRunNow={onRunNow}
+            onRunNow={handleRunNow}
             onToggle={onToggle}
           />
           <AutoPagination

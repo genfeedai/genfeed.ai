@@ -2126,7 +2126,6 @@
         "workflow": "Open workflow"
       },
       "detail": {
-        "type": "Type",
         "runs": "Runs",
         "nextRun": "Next run",
         "lastRun": "Last run"
@@ -2175,6 +2174,15 @@
           "cadenceRequired": "Pick a cadence before saving.",
           "save": "Couldn't save the conversation."
         }
+      },
+      "panel": {
+        "tab": "Details",
+        "runsTab": "Recent runs",
+        "tabs": "Schedule sections",
+        "noRuns": "No runs yet",
+        "runsFailed": "Recent runs could not be loaded.",
+        "conversationRuns": "Each run opens a conversation. The latest one is linked from this panel.",
+        "schedule": "Schedule"
       }
     },
     "agentDetail": {
@@ -2644,7 +2652,27 @@
         "model": "Model",
         "provider": "Provider",
         "retries": "{count, plural, one {# retry} other {# retries}}",
-        "statusSkipped": "Skipped"
+        "statusSkipped": "Skipped",
+        "cancel": "Cancel run",
+        "cancelFailed": "This run could not be cancelled. Try again.",
+        "runAgain": "Run again",
+        "runAgainFailed": "The workflow could not be started. Try again.",
+        "runAgainStarted": "Run started",
+        "openRun": "Open full page",
+        "outputs": "Outputs",
+        "outputsFailed": "The outputs could not be loaded.",
+        "noOutputs": "This run saved no media.",
+        "noOutputsYet": "Media appears here as steps finish.",
+        "summary": "Summary",
+        "details": "Details",
+        "panelTabs": "Run sections"
+      },
+      "runConfirm": {
+        "title": "Run now?",
+        "priced": "Running {name} uses about {credits} credits.",
+        "unpriced": "Running {name} may use credits.",
+        "insufficient": "Running {name} needs about {credits} credits, and your balance is lower.",
+        "confirm": "Run"
       }
     }
   },

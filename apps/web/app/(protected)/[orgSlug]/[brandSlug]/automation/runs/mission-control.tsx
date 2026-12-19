@@ -1,6 +1,5 @@
 'use client';
 
-import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
 import {
@@ -17,7 +16,6 @@ import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
-import ActiveRunsPanel from './ActiveRunsPanel';
 import RunHistoryList from './RunHistoryList';
 import RunStatsStrip from './RunStatsStrip';
 
@@ -37,7 +35,6 @@ export default function MissionControl() {
     allowedKeys: RUN_SORT_KEYS,
   });
   const {
-    cancelExecution,
     executions,
     pageTotals,
     isLoading,
@@ -64,17 +61,6 @@ export default function MissionControl() {
       return label.toLowerCase().includes(query);
     });
   }, [executions, searchQuery]);
-
-  const activeExecutions = filteredExecutions.filter(
-    (execution) =>
-      execution.status === WorkflowExecutionStatus.PENDING ||
-      execution.status === WorkflowExecutionStatus.RUNNING,
-  );
-  const historyExecutions = filteredExecutions.filter(
-    (execution) =>
-      execution.status !== WorkflowExecutionStatus.PENDING &&
-      execution.status !== WorkflowExecutionStatus.RUNNING,
-  );
 
   return (
     <Container
@@ -110,13 +96,8 @@ export default function MissionControl() {
               stats={stats}
             />
 
-            <ActiveRunsPanel
-              executions={activeExecutions}
-              onCancel={cancelExecution}
-            />
-
             <RunHistoryList
-              executions={historyExecutions}
+              executions={filteredExecutions}
               pageTotals={pageTotals}
               isLoading={isLoading}
               isPaginated

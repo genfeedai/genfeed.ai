@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   getService: vi.fn(),
   notifyError: vi.fn(),
   resumeExecution: vi.fn(),
+  listExecutionOutputs: vi.fn(),
   href: vi.fn((path: string) => `/demo/FUDNEWS${path}`),
 }));
 
@@ -28,6 +29,11 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => mocks.getService,
 }));
+
+vi.mock(
+  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
+  () => ({ useConfirmModal: () => ({ openConfirm: vi.fn() }) }),
+);
 
 vi.mock('@services/core/logger.service', () => ({
   logger: { error: vi.fn(), info: vi.fn() },
@@ -121,6 +127,7 @@ describe('ExecutionDetailPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getExecution.mockResolvedValue(completedRun);
+    mocks.listExecutionOutputs.mockResolvedValue([]);
     mocks.resumeExecution.mockResolvedValue({
       message: 'Resumed',
       runId: 'exec-1',
@@ -128,6 +135,7 @@ describe('ExecutionDetailPage', () => {
     });
     mocks.getService.mockResolvedValue({
       getExecution: mocks.getExecution,
+      listExecutionOutputs: mocks.listExecutionOutputs,
       resumeExecution: mocks.resumeExecution,
     });
   });

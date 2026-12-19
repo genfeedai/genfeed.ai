@@ -2617,7 +2617,6 @@
         "workflow": "Workflow öffnen"
       },
       "detail": {
-        "type": "Typ",
         "runs": "Läuft",
         "nextRun": "Nächster Lauf",
         "lastRun": "Letzter Lauf"
@@ -2666,6 +2665,15 @@
           "cadenceRequired": "Wähle vor dem Speichern einen Rhythmus.",
           "save": "Die Konversation konnte nicht gespeichert werden."
         }
+      },
+      "panel": {
+        "tab": "Einzelheiten",
+        "runsTab": "Letzte Ausführungen",
+        "tabs": "Bereiche des Zeitplans",
+        "noRuns": "Noch keine Ausführungen",
+        "runsFailed": "Die letzten Ausführungen konnten nicht geladen werden.",
+        "conversationRuns": "Jede Ausführung öffnet eine Unterhaltung. Die neueste ist in diesem Bereich verlinkt.",
+        "schedule": "Zeitplan"
       }
     },
     "agentDetail": {
@@ -3135,7 +3143,27 @@
         "model": "Modell",
         "provider": "Anbieter",
         "retries": "{count, plural, one {# Wiederholung} other {# Wiederholungen}}",
-        "statusSkipped": "Übersprungen"
+        "statusSkipped": "Übersprungen",
+        "cancel": "Ausführung abbrechen",
+        "cancelFailed": "Diese Ausführung konnte nicht abgebrochen werden. Versuche es erneut.",
+        "runAgain": "Erneut ausführen",
+        "runAgainFailed": "Der Workflow konnte nicht gestartet werden. Versuche es erneut.",
+        "runAgainStarted": "Ausführung gestartet",
+        "openRun": "Ganze Seite öffnen",
+        "outputs": "Ergebnisse",
+        "outputsFailed": "Die Ergebnisse konnten nicht geladen werden.",
+        "noOutputs": "Diese Ausführung hat keine Medien gespeichert.",
+        "noOutputsYet": "Medien erscheinen hier, sobald Schritte fertig sind.",
+        "summary": "Übersicht",
+        "details": "Einzelheiten",
+        "panelTabs": "Bereiche der Ausführung"
+      },
+      "runConfirm": {
+        "title": "Jetzt ausführen?",
+        "priced": "{name} verbraucht etwa {credits} Credits.",
+        "unpriced": "{name} kann Credits verbrauchen.",
+        "insufficient": "{name} benötigt etwa {credits} Credits, dein Guthaben ist niedriger.",
+        "confirm": "Ausführen"
       }
     }
   },
