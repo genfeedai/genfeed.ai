@@ -87,6 +87,10 @@ const LazyConnectorsModal = dynamic(
   { ssr: false },
 );
 
+const LazyAgentResultModal = dynamic(
+  () => import('@/features/agent-result-modal/AgentResultModal'),
+  { ssr: false },
+);
 const LazySettingsModal = dynamic(
   () => import('@/features/settings/modal/SettingsModal'),
   { ssr: false },
@@ -562,6 +566,7 @@ function AppLayoutWithDynamicMenu({
         <GlobalTaskComposer />
         <LazyConnectorsModal />
         <LazySettingsModal />
+        <LazyAgentResultModal />
         <LazyConnectAccountDialogHost />
         <LazyCommandPalette />
       </CommandPaletteProvider>

@@ -8,6 +8,7 @@ import type { KnowledgeReceipt } from '@genfeedai/contracts/interfaces';
 import { testId } from '@genfeedai/helpers/testing/test-id.helper';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import * as navigation from 'next/navigation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
@@ -587,6 +588,29 @@ describe('ContentPreviewCard', () => {
       title: 'Image generated',
       type: 'content_preview_card',
     };
+
+    it('opens the details of a finished image over the conversation', async () => {
+      const push = vi.fn();
+      vi.spyOn(navigation, 'useRouter').mockReturnValue({
+        push,
+      } as unknown as ReturnType<typeof navigation.useRouter>);
+      render(<ContentPreviewCard action={imageResult} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Details' }));
+
+      expect(push).toHaveBeenCalledWith(`/?result=media%3A${IMAGE_ID}`, {
+        scroll: false,
+      });
+    });
+
+    it.each(['processing', 'failed'])(
+      'offers no details while the image is %s',
+      (status) => {
+        render(<ContentPreviewCard action={{ ...imageResult, status }} />);
+
+        expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+      },
+    );
 
     it('keeps review disabled for a processing asset with a placeholder image', () => {
       render(
