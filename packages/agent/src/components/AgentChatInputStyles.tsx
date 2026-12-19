@@ -7,13 +7,6 @@ export function AgentChatInputStyles(): ReactElement {
         [data-density='dock'] .ProseMirror {
           min-height: 56px;
         }
-        [data-density] .ProseMirror p.is-editor-empty:first-child::before {
-          content: attr(data-placeholder);
-          float: left;
-          pointer-events: none;
-          height: 0;
-          color: hsl(var(--muted-foreground));
-        }
         .mention {
           border-radius: 0.25rem;
           padding: 0.125rem 0.25rem;
