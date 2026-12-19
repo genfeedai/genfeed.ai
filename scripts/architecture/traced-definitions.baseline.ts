@@ -134,7 +134,6 @@ export const TRACED_DEFINITIONS_BASELINE: Readonly<Record<string, number>> = {
   'apps/server/api/src/collections/posts/services/post-publication-credential-link.write.ts': 1,
   'apps/server/api/src/collections/posts/services/post-publication-insights.read.ts': 2,
   'apps/server/api/src/collections/posts/services/post-recent-published.util.ts': 1,
-  'apps/server/api/src/collections/posts/services/post-schedule-approval.util.ts': 1,
   'apps/server/api/src/collections/posts/services/post-strategy-cadence-admission.util.ts': 1,
   'apps/server/api/src/collections/posts/services/post-thread-target.util.ts': 1,
   'apps/server/api/src/collections/posts/services/post-youtube-upload.util.ts': 1,
