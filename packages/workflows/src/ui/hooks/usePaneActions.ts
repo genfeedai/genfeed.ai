@@ -1,6 +1,6 @@
 import type { NodeType } from '@genfeedai/contracts/types';
 import { useReactFlow } from '@xyflow/react';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import { getLayoutedNodes } from '../lib/autoLayout';
 import { FIT_PADDING } from '../lib/fitPadding';
 import { useSettingsStore } from '../stores/settingsStore';
@@ -10,10 +10,6 @@ import { selectAddNode } from '../stores/workflow/selectors';
 export function usePaneActions() {
   const addNode = useWorkflowStore(selectAddNode);
   const reactFlow = useReactFlow();
-  const fitViewTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  // use-effect-audit: ignore releases the pending fit timer on unmount
-  useEffect(() => () => clearTimeout(fitViewTimer.current), []);
 
   const addNodeAtPosition = useCallback(
     (type: string, screenX: number, screenY: number) => {
@@ -58,11 +54,8 @@ export function usePaneActions() {
         })),
       );
 
-      // Fit view after layout with a small delay to allow DOM update
-      clearTimeout(fitViewTimer.current);
-      fitViewTimer.current = setTimeout(() => {
-        void reactFlow.fitView({ padding: FIT_PADDING.graph });
-      }, 50);
+      // React Flow queues this behind setNodes, so it fits the new positions
+      void reactFlow.fitView({ padding: FIT_PADDING.graph });
     },
     [reactFlow],
   );

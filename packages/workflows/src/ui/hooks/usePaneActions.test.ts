@@ -150,31 +150,17 @@ describe('usePaneActions', () => {
       expect(edgeUpdater(mockEdges)).toHaveLength(1);
     });
 
-    it('fits the view after a delay', () => {
+    it('asks for the fit after the new positions, with no timer left behind', () => {
+      const steps: string[] = [];
+      mockSetNodes.mockImplementationOnce(() => steps.push('layout'));
+      mockFitView.mockImplementationOnce(() => steps.push('fit'));
       const { result } = renderHook(() => usePaneActions());
 
       act(() => {
         result.current.autoLayout();
       });
 
-      expect(mockFitView).not.toHaveBeenCalled();
-
-      act(() => {
-        vi.advanceTimersByTime(50);
-      });
-
-      expect(mockFitView).toHaveBeenCalledWith({ padding: '8%' });
-    });
-
-    it('leaves no pending fit behind once the canvas is gone', () => {
-      const { result, unmount } = renderHook(() => usePaneActions());
-
-      act(() => {
-        result.current.autoLayout();
-      });
-      expect(vi.getTimerCount()).toBe(1);
-      unmount();
-
+      expect(steps).toEqual(['layout', 'fit']);
       expect(vi.getTimerCount()).toBe(0);
     });
   });
