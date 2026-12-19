@@ -169,9 +169,11 @@ function AppProtectedTopbarContent({
           className={cn(
             'flex min-w-0 shrink-0 items-center justify-end',
             TOPBAR_CONTROL_GAP_CLASS,
-            // The account controls always sit on the trailing edge: the last
-            // grid column when the breadcrumb is centred, else pushed right.
-            fit === 'center' ? 'md:col-start-3' : 'ml-auto',
+            // The account controls always sit on the trailing edge: pushed right
+            // in a flex row, which phones always get, and in the last grid
+            // column when the breadcrumb is centred.
+            'ml-auto',
+            fit === 'center' && 'md:col-start-3 md:ml-0',
           )}
           data-testid="app-protected-topbar-trailing"
           ref={trailingRef}

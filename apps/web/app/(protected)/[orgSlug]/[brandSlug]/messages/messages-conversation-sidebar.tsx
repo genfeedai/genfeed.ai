@@ -1,4 +1,3 @@
-import { AgentOAuthConnectMenu } from '@genfeedai/agent/components/AgentOAuthConnectMenu';
 import {
   ButtonSize,
   ButtonVariant,
@@ -242,7 +241,6 @@ export function MessagesConversationSidebar({
   onCredentialIdChange,
   onMarkAllRead,
   onNextPage,
-  onOAuthConnect,
   onOpenSyncHealth,
   onPlatformChange,
   onPrefetch,
@@ -530,24 +528,6 @@ export function MessagesConversationSidebar({
                   <RefreshCw aria-hidden="true" className="size-3.5" />
                   {translate('sidebar.syncNow')}
                 </Button>
-              ) : !hasConnectedAccounts && onOAuthConnect ? (
-                <AgentOAuthConnectMenu
-                  hideIcon
-                  onOAuthConnect={onOAuthConnect}
-                  triggerLabel="Connect accounts"
-                  triggerSize={ButtonSize.SM}
-                  triggerVariant={ButtonVariant.DEFAULT}
-                />
-              ) : null}
-              {!hasConnectedAccounts && !onOAuthConnect ? (
-                <InlineMessage
-                  className="leading-4"
-                  role="none"
-                  size="xs"
-                  tone="warning"
-                >
-                  {translate('sidebar.chooseBrandToConnect')}
-                </InlineMessage>
               ) : null}
             </div>
           </div>

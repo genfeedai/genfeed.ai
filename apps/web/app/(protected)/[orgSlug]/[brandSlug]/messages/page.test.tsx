@@ -593,9 +593,12 @@ describe('SocialMessagesPage', () => {
       fireEvent.click(sync);
       expect(mocks.syncYoutube).not.toHaveBeenCalled();
       expect(mocks.syncInstagram).not.toHaveBeenCalled();
-      expect(screen.getByTestId('messages-module-notice')).toHaveTextContent(
-        _notice,
-      );
+      const notice = screen.getByTestId('messages-module-notice');
+      expect(notice).toHaveTextContent(_notice);
+      // The notice fills its row, so a margin of its own would push it past
+      // the right edge of the page.
+      expect(notice.className).not.toMatch(/\bmx-/);
+      expect(notice.parentElement).toHaveClass('mx-4');
       expect(
         screen.queryByRole('textbox', {
           name: 'Social reply or direct message',
@@ -1512,8 +1515,12 @@ describe('SocialMessagesPage', () => {
     expect(
       within(sidebarEmpty).getByText('Connect your social accounts'),
     ).toBeInTheDocument();
+    // One connect button, on the page: the list beside it only explains.
     expect(
-      within(sidebarEmpty).getByRole('button', {
+      screen.getAllByRole('button', { name: 'Connect a social channel' }),
+    ).toHaveLength(1);
+    expect(
+      within(screen.getByTestId('messages-empty-state')).getByRole('button', {
         name: 'Connect a social channel',
       }),
     ).toBeInTheDocument();
