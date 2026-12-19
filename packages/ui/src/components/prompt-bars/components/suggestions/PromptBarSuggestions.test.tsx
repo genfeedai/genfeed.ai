@@ -265,4 +265,34 @@ describe('PromptBarSuggestions', () => {
       'aria-pressed',
     );
   });
+
+  it('shows every picture and drops one that is missing or fails to load', () => {
+    const { container } = render(
+      <PromptBarSuggestions
+        suggestions={suggestions.map((suggestion, index) =>
+          index === 0
+            ? suggestion
+            : {
+                ...suggestion,
+                thumbnailUrl: `https://any-network.test/${suggestion.id}.jpg`,
+              },
+        )}
+        onSuggestionSelect={vi.fn()}
+        variant="pictures"
+      />,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Create a plan' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(3);
+
+    const [firstPicture] = container.querySelectorAll('img');
+    fireEvent.error(firstPicture);
+
+    expect(
+      screen.queryByRole('button', { name: 'Use plan mode' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Summarize' })).toBeVisible();
+  });
 });

@@ -292,7 +292,7 @@ describe('AgentConversationWorkspace', () => {
     expect(mocks.host.onCloseContext).toHaveBeenCalledTimes(1);
   });
 
-  it('offers the start screen only on an onboarded member’s empty assistant', () => {
+  it('offers an onboarded member the start screen on New thread and an empty assistant', () => {
     const startScreen = () =>
       screen
         .getByTestId('agent-workspace-shell')
@@ -306,8 +306,16 @@ describe('AgentConversationWorkspace', () => {
     expect(startScreen()).toBe('false');
     thread.unmount();
 
+    const newThread = renderInShell({ kind: 'thread' });
+    expect(startScreen()).toBe('true');
+    newThread.unmount();
+
     mocks.user = { isOnboardingCompleted: false };
-    renderInShell();
+    const assistantBeforeOnboarding = renderInShell();
+    expect(startScreen()).toBe('false');
+    assistantBeforeOnboarding.unmount();
+
+    renderInShell({ kind: 'thread' });
     expect(startScreen()).toBe('false');
   });
 });
