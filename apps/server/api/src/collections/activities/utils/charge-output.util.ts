@@ -202,6 +202,7 @@ export const loadChargeOutputs = traced(
     const [live, deleted] =
       wantedAssetIds.length || wantedActionIds.length
         ? await Promise.all([
+            // sql-risk-audit: ignore unbounded-read -- Only the outputs of the charges on one activity page: named asset ids, or the assets of one generation action per charge. A take could drop an output and misreport its charge.
             prisma.ingredient.findMany({
               select: { ...GENERATION_INGREDIENT_SELECT, sourceActionId: true },
               where: {
@@ -210,6 +211,7 @@ export const loadChargeOutputs = traced(
                 organizationId: { in: organizationIds },
               },
             }),
+            // sql-risk-audit: ignore unbounded-read -- Same ids as the live read above, for the assets since deleted.
             prisma.ingredient.findMany({
               select: DELETED_ASSET_SELECT,
               where: {

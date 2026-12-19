@@ -659,6 +659,20 @@ describe('GenerationQuoteGroupService', () => {
       ]);
     });
 
+    it('names the output on the charge only when it paid for exactly one', async () => {
+      const single = world();
+      single.recordComplete(2);
+      await single.service.settleGroup('hold-1', 'org-1');
+      expect(single.ledger[0]?.metadata).toMatchObject({ assetId: 'image-2' });
+
+      const several = world();
+      several.recordComplete(0);
+      several.recordComplete(1);
+      await several.service.settleGroup('hold-1', 'org-1');
+      expect(several.ledger).toHaveLength(1);
+      expect(several.ledger[0]?.metadata).not.toHaveProperty('assetId');
+    });
+
     it('settles against the frozen quote, never a later model row', async () => {
       const state = world();
       const frozen = structuredClone(state.hold.metadata.modelQuote);

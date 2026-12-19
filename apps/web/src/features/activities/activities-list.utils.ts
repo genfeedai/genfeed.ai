@@ -152,7 +152,7 @@ export function getBackgroundTaskStatus(
   return getActivityLifecycleStatus(key);
 }
 
-export function getResultTypeFromActivityKey(
+function getResultTypeFromActivityKey(
   key: string,
 ): IngredientCategory | undefined {
   const { subject } = parseActivityKey(key);
