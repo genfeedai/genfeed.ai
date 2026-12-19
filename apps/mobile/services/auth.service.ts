@@ -1,3 +1,4 @@
+import * as Apple from 'expo-apple-authentication';
 import { AuthRequest } from 'expo-auth-session';
 import { randomUUID } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
@@ -196,29 +197,48 @@ export const mobileAuthService = {
     email: string;
     password: string;
   }): Promise<{ cookieHeader: string; user: MobileAuthUser }> {
-    const { cookieHeader, data } = await authFetch<BetterAuthSignInResponse>(
-      '/sign-in/email',
-      {
-        body: JSON.stringify({
-          email: input.email,
-          password: input.password,
-          rememberMe: true,
-        }),
-        method: 'POST',
-      },
-    );
-    const user = normalizeUser(data?.user);
-
-    if (!cookieHeader || !user) {
-      throw new Error('Sign in did not return a usable Better Auth session.');
+    return createSession('/sign-in/email', { ...input, rememberMe: true });
+  },
+  async signInWithApple() {
+    const nonce = randomUUID();
+    try {
+      const credential = await Apple.signInAsync({
+        nonce,
+        requestedScopes: [
+          Apple.AppleAuthenticationScope.EMAIL,
+          Apple.AppleAuthenticationScope.FULL_NAME,
+        ],
+      });
+      if (!credential.identityToken)
+        throw new Error('Apple did not return an identity token.');
+      const name = credential.fullName;
+      return createSession('/sign-in/social', {
+        provider: 'apple',
+        idToken: {
+          token: credential.identityToken,
+          nonce,
+          ...(name
+            ? {
+                user: {
+                  name: {
+                    firstName: name.givenName ?? '',
+                    lastName: name.familyName ?? '',
+                  },
+                },
+              }
+            : {}),
+        },
+      });
+    } catch (error) {
+      if (
+        error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        error.code === 'ERR_REQUEST_CANCELED'
+      )
+        return null;
+      throw error;
     }
-
-    await Promise.all([
-      SecureStore.setItemAsync(SESSION_COOKIE_KEY, cookieHeader),
-      SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)),
-    ]);
-
-    return { cookieHeader, user };
   },
 
   async signInWithGoogle() {
@@ -295,3 +315,22 @@ export const mobileAuthService = {
     await this.clearStoredSession();
   },
 };
+
+async function createSession(path: string, body: Record<string, unknown>) {
+  const { cookieHeader, data } = await authFetch<BetterAuthSignInResponse>(
+    path,
+    { method: 'POST', body: JSON.stringify(body) },
+  );
+  const user = normalizeUser(data?.user);
+
+  if (!cookieHeader || !user) {
+    throw new Error('Sign in did not return a usable Better Auth session.');
+  }
+
+  await Promise.all([
+    SecureStore.setItemAsync(SESSION_COOKIE_KEY, cookieHeader),
+    SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)),
+  ]);
+
+  return { cookieHeader, user };
+}

@@ -236,6 +236,16 @@ export class UsersController {
   }
 
   @AnyMemberWrite()
+  @Post('me/deletion-request')
+  @HttpCode(202)
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async requestAccountDeletion(@CurrentUser() user: User) {
+    if (user.isApiKey || user.apiKeyId || user.mcpAccessMode || !user.userId)
+      throw new ForbiddenException();
+    return this.usersService.requestAccountDeletion(user.userId);
+  }
+
+  @AnyMemberWrite()
   @Post('me/avatar')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

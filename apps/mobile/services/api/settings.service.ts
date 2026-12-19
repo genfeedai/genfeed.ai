@@ -10,6 +10,10 @@ import type {
 import { apiRequest } from '@/services/api/base-http.service';
 
 class MobileSettingsService {
+  async requestAccountDeletion(token: string) {
+    await apiRequest(token, 'users/me/deletion-request', { method: 'POST' });
+  }
+
   async getTheme(token: string): Promise<ThemePreference> {
     const response = await apiRequest<JsonApiSingleResponse<Partial<ISetting>>>(
       token,

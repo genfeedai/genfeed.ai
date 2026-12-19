@@ -1,12 +1,22 @@
 import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { AppearanceSelector } from '@/components/AppearanceSelector';
+import { LegalLinks } from '@/components/LegalLinks';
 import { borderRadius } from '@/constants';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
+import { ApiRequestError } from '@/services/api/base-http.service';
+import { mobileSettingsService } from '@/services/api/settings.service';
 
 const pinnedApps = [
   ['Review', 'checkmark.circle', '/review'],
@@ -16,8 +26,29 @@ const pinnedApps = [
 export default function Settings() {
   const router = useRouter();
   const { colors } = useMobileTheme();
-  const { user, signOut } = useMobileAuth();
+  const { user, signOut, getToken } = useMobileAuth();
   const styles = useThemedStyles(createStyles);
+
+  async function requestDeletion() {
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Missing session');
+      await mobileSettingsService.requestAccountDeletion(token);
+      Alert.alert(
+        'Deletion requested',
+        'Your account is still active until the request is processed.',
+      );
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 409) {
+        Alert.alert(
+          'Transfer ownership first',
+          'Make another active member an owner of each shared workspace you own, then try again.',
+        );
+        return;
+      }
+      Alert.alert('Couldn’t request deletion', 'Sign in again and retry.');
+    }
+  }
 
   return (
     <ScrollView contentContainerStyle={styles.content} style={styles.container}>
@@ -53,8 +84,28 @@ export default function Settings() {
       <View style={styles.section}>
         <AppearanceSelector description="Sync appearance across your devices." />
       </View>
+      <LegalLinks />
       <Pressable accessibilityRole="button" onPress={() => signOut()}>
         <Text style={styles.label}>Sign out</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          Alert.alert(
+            'Delete your account?',
+            'This requests permanent deletion of your account and personal data. Shared workspace content stays with your team.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Request deletion',
+                style: 'destructive',
+                onPress: requestDeletion,
+              },
+            ],
+          )
+        }
+      >
+        <Text style={styles.label}>Delete account</Text>
       </Pressable>
     </ScrollView>
   );

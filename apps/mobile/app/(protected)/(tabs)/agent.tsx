@@ -13,6 +13,7 @@ import {
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
+import { useAIConsent } from '@/hooks/use-ai-consent';
 import { apiRequest } from '@/services/api/base-http.service';
 import { loadRequestScope } from '@/services/api/request-scope';
 
@@ -28,6 +29,7 @@ interface Message {
 }
 
 export default function Agent() {
+  const withConsent = useAIConsent();
   const { colors: c } = useMobileTheme();
 
   const { agentDraft, setAgentDraft } = useGuest();
@@ -166,7 +168,7 @@ export default function Agent() {
           accessibilityRole="button"
           accessibilityLabel="Send"
           disabled={pending || !draft.trim()}
-          onPress={send}
+          onPress={() => withConsent(send)}
           style={{
             alignItems: 'center',
             justifyContent: 'center',

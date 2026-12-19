@@ -675,6 +675,7 @@ enum SocialWarmupSignalSource {
 // ═══════════════════════════════════════════════════════════════
 
 model User {
+  deletionRequestedAt      DateTime?
   dailyCoach AnalyticsDailyCoach?
   postFollowUpsCreated PostFollowUp[] @relation("post_follow_up_creator")
   postFollowUpsApproved PostFollowUp[] @relation("post_follow_up_approver")

@@ -21,6 +21,7 @@ import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles'
 import { useGuest } from '@/contexts/guest-context';
 import { useStudio } from '@/contexts/studio-context';
 import { useMobileTheme } from '@/contexts/theme-context';
+import { useAIConsent } from '@/hooks/use-ai-consent';
 import type { MediaGenerationState } from '@/hooks/use-media-generation';
 import { usePostDraft } from '@/hooks/use-post-draft';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
@@ -103,6 +104,7 @@ function MediaResult({
 }
 
 function PostForm() {
+  const withConsent = useAIConsent();
   const { setCaption } = useStudio();
   const { colors } = useMobileTheme();
   const styles = useThemedStyles(createWorkflowScreenStyles);
@@ -135,7 +137,9 @@ function PostForm() {
         isDisabled={text === ''}
         isLoading={isSubmitting}
         label="Write draft"
-        onPress={() => void generate({ platform, prompt: text })}
+        onPress={() =>
+          withConsent(() => void generate({ platform, prompt: text }))
+        }
       />
       <Text style={styles.meta}>
         Each draft uses credits. Nothing is published.
@@ -166,6 +170,7 @@ function PostForm() {
 }
 
 export default function Generate() {
+  const withConsent = useAIConsent();
   const { colors: c } = useMobileTheme();
   const styles = useThemedStyles(createWorkflowScreenStyles);
   const { page, setPage, prompt, setPrompt, jobs, generate } = useStudio();
@@ -330,10 +335,11 @@ export default function Generate() {
             }
             isDisabled={!text}
             onPress={() => {
-              if (text) {
-                setPage(generate({ category: kind, text, format }));
-                setPrompt('');
-              }
+              if (text)
+                withConsent(() => {
+                  setPage(generate({ category: kind, text, format }));
+                  setPrompt('');
+                });
             }}
           />
         </View>

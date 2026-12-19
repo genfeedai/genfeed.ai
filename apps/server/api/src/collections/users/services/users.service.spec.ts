@@ -258,3 +258,47 @@ describe('UsersService', () => {
     expect(users[0].handle).toBe('jane');
   });
 });
+
+describe('account deletion requests', () => {
+  function setup(blocked: boolean) {
+    const user = { updateMany: vi.fn(async () => ({ count: 1 })) };
+    const organization = {
+      findFirst: vi.fn(async () => (blocked ? { id: 'shared' } : null)),
+    };
+    const service = new UsersService(
+      asPrismaService({ organization, user }),
+      createMockLogger(),
+    );
+    return { user, organization, service };
+  }
+  it('requires an active successor before accepting a shared last owner', async () => {
+    const { user, service, organization } = setup(true);
+    await expect(service.requestAccountDeletion('owner')).rejects.toThrow(
+      'Transfer ownership',
+    );
+    expect(user.updateMany).not.toHaveBeenCalled();
+    expect(organization.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          members: expect.objectContaining({
+            none: expect.objectContaining({
+              isActive: true,
+              isDeleted: false,
+              userId: { not: 'owner' },
+            }),
+          }),
+        }),
+      }),
+    );
+  });
+  it('records only the requesting user and keeps the first request date', async () => {
+    const { service, user } = setup(false);
+    await expect(service.requestAccountDeletion('member')).resolves.toEqual({
+      requested: true,
+    });
+    expect(user.updateMany).toHaveBeenCalledWith({
+      where: { id: 'member', isDeleted: false, deletionRequestedAt: null },
+      data: { deletionRequestedAt: expect.any(Date) },
+    });
+  });
+});

@@ -1,6 +1,7 @@
 import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
+import * as Apple from 'expo-apple-authentication';
 import { Redirect, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -11,25 +12,52 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { LegalLinks } from '@/components/LegalLinks';
 import { borderRadius } from '@/constants';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 
 export default function Login() {
-  const { colors } = useMobileTheme();
+  const { colors, resolvedTheme } = useMobileTheme();
   const styles = useThemedStyles(createStyles);
-  const { isLoaded, isSignedIn, signInWithEmail, signInWithGoogle } =
-    useMobileAuth();
+  const {
+    isLoaded,
+    isSignedIn,
+    signInWithEmail,
+    signInWithApple,
+    signInWithGoogle,
+  } = useMobileAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isAppleLoading, setIsAppleLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  useEffect(() => {
+    Apple.isAvailableAsync()
+      .then(setAppleAvailable)
+      .catch(() => setAppleAvailable(false));
+  }, []);
+  const handleAppleSignIn = async () => {
+    if (!isLoaded || isAppleLoading || isLoading || isGoogleLoading) return;
+    setIsAppleLoading(true);
+    try {
+      await signInWithApple();
+    } catch {
+      Alert.alert(
+        'Apple sign-in failed',
+        'Try again or use another sign-in method.',
+      );
+    } finally {
+      setIsAppleLoading(false);
+    }
+  };
   if (isSignedIn) return <Redirect href="/welcome" />;
   const handleSignIn = async () => {
-    if (!isLoaded || isLoading) {
+    if (!isLoaded || isAppleLoading || isLoading) {
       return;
     }
 
@@ -48,7 +76,7 @@ export default function Login() {
   };
 
   const handleGoogleSignIn = async () => {
-    if (!isLoaded || isGoogleLoading || isLoading) return;
+    if (!isLoaded || isAppleLoading || isGoogleLoading || isLoading) return;
     setIsGoogleLoading(true);
     try {
       await signInWithGoogle();
@@ -66,7 +94,7 @@ export default function Login() {
     <View style={styles.container}>
       <Pressable
         accessibilityRole="button"
-        disabled={isLoading || isGoogleLoading}
+        disabled={isLoading || isAppleLoading || isGoogleLoading}
         onPress={() =>
           router.canGoBack() ? router.back() : router.replace('/guest')
         }
@@ -81,14 +109,33 @@ export default function Login() {
           style={styles.logo}
         />
         <Text style={styles.title}>Genfeed</Text>
-        <Text style={styles.subtitle}>
-          Sign in or create an account with Google.
-        </Text>
+        <Text style={styles.subtitle}>Sign in or create an account.</Text>
       </View>
 
       <View style={styles.form}>
+        {appleAvailable && (
+          <View
+            pointerEvents={
+              isLoading || isAppleLoading || isGoogleLoading || !isLoaded
+                ? 'none'
+                : 'auto'
+            }
+          >
+            <Apple.AppleAuthenticationButton
+              buttonType={Apple.AppleAuthenticationButtonType.CONTINUE}
+              buttonStyle={
+                resolvedTheme === 'dark'
+                  ? Apple.AppleAuthenticationButtonStyle.WHITE
+                  : Apple.AppleAuthenticationButtonStyle.BLACK
+              }
+              cornerRadius={12}
+              style={{ width: '100%', height: 52 }}
+              onPress={handleAppleSignIn}
+            />
+          </View>
+        )}
         <Pressable
-          disabled={isGoogleLoading || isLoading || !isLoaded}
+          disabled={isGoogleLoading || isAppleLoading || isLoading || !isLoaded}
           onPress={handleGoogleSignIn}
           style={[
             styles.googleButton,
@@ -135,7 +182,13 @@ export default function Login() {
         </View>
 
         <Pressable
-          disabled={isGoogleLoading || isLoading || !email || !password}
+          disabled={
+            isGoogleLoading ||
+            isAppleLoading ||
+            isLoading ||
+            !email ||
+            !password
+          }
           onPress={handleSignIn}
           style={[
             styles.signInButton,
@@ -149,6 +202,7 @@ export default function Login() {
             <Text style={styles.signInButtonText}>Sign In</Text>
           )}
         </Pressable>
+        <LegalLinks />
       </View>
     </View>
   );

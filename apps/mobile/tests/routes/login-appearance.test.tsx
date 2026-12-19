@@ -8,3 +8,9 @@ it('offers Google without a native client ID and keeps appearance in Settings', 
   expect(screen.queryByRole('radio')).toBeNull();
   expect(screen.getByText('Sign In')).toBeTruthy();
 });
+
+it('makes the privacy policy and terms available before login', () => {
+  render(<Login />);
+  expect(screen.getByRole('link', { name: 'Privacy Policy' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Terms of Service' })).toBeTruthy();
+});

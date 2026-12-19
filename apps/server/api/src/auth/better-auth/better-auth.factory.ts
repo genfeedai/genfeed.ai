@@ -766,6 +766,14 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
     turnstileSecretKey,
   } = options;
   const socialProviders = {
+    ...(new URL(baseURL).origin === 'https://api.genfeed.ai'
+      ? {
+          apple: {
+            clientId: 'ai.genfeed.mobile',
+            appBundleIdentifier: 'ai.genfeed.mobile',
+          },
+        }
+      : {}),
     ...(google
       ? {
           google: {

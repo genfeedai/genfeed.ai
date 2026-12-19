@@ -18,6 +18,7 @@ import { ChoiceChips } from '@/components/ChoiceChips';
 import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
+import { useAIConsent } from '@/hooks/use-ai-consent';
 import { useAsyncItem } from '@/hooks/use-async-data';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 import {
@@ -36,6 +37,7 @@ export default function Welcome() {
   return <AccountSetup key={user?.id} />;
 }
 function AccountSetup() {
+  const withConsent = useAIConsent();
   const { getToken, signOut } = useMobileAuth();
   const { colors } = useMobileTheme();
   const styles = useThemedStyles(createWorkflowScreenStyles);
@@ -173,7 +175,11 @@ function AccountSetup() {
                 <ActionButton
                   label={url.trim() ? 'Scan website' : 'Continue'}
                   isLoading={busy}
-                  onPress={() => void run(next)}
+                  onPress={() =>
+                    url.trim()
+                      ? withConsent(() => void run(next))
+                      : void run(next)
+                  }
                 />
               </>
             )}
@@ -218,7 +224,7 @@ function AccountSetup() {
                   label="Create first drafts"
                   isLoading={busy}
                   isDisabled={!offer.trim() || setup.credits === 0}
-                  onPress={() => void run(create)}
+                  onPress={() => withConsent(() => void run(create))}
                 />
               </>
             )}

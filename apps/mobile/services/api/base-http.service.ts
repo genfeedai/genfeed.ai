@@ -103,6 +103,8 @@ function messageForStatus(
   statusText: string,
   payload: unknown,
 ): string {
+  if (status === 402 || readErrorCode(payload) === 'insufficient_credits')
+    return 'You don’t have enough credits for this request.';
   if (status === 401) {
     return 'Sign in again to continue.';
   }

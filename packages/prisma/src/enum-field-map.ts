@@ -9670,6 +9670,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'banned',
       'createdAt',
       'dailyCoach',
+      'deletionRequestedAt',
       'email',
       'emailVerified',
       'firstName',

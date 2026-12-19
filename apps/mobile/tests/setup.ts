@@ -365,3 +365,9 @@ vi.mock('expo-video', () => ({
   VideoView: MockDiv,
   useVideoPlayer: () => ({ pause: vi.fn() }),
 }));
+
+vi.mock('expo-apple-authentication', () => ({
+  isAvailableAsync: vi.fn(async () => false),
+  signInAsync: vi.fn(),
+  AppleAuthenticationScope: { EMAIL: 0, FULL_NAME: 1 },
+}));

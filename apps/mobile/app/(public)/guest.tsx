@@ -18,10 +18,12 @@ import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles'
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
+import { useAIConsent } from '@/hooks/use-ai-consent';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 import { tryImage } from '@/services/guest-image.service';
 
 export default function Guest() {
+  const withConsent = useAIConsent();
   const { isSignedIn } = useMobileAuth();
   const { preview, save, agentDraft, setAgentDraft } = useGuest();
   const [tab, setTab] = useState<'Agent' | 'Create'>('Agent');
@@ -157,7 +159,7 @@ export default function Guest() {
                   label="Generate free image"
                   isLoading={busy}
                   isDisabled={!preview.prompt.trim()}
-                  onPress={generate}
+                  onPress={() => withConsent(generate)}
                 />
                 <Text style={styles.meta}>
                   One free image per eligible iPhone. Further generations

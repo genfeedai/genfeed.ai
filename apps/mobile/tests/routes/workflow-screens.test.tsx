@@ -258,6 +258,7 @@ describe('Generate', () => {
       target: { value: ' Launch day ' },
     });
     fireEvent.click(screen.getByText('Write draft'));
+    await pressAlertButton('Allow');
 
     expect(await screen.findByText('We shipped.')).toBeTruthy();
     expect(generateDraft).toHaveBeenCalledWith(

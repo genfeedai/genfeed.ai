@@ -81,11 +81,10 @@ export default function TermsOfService() {
         <View style={styles.section}>
           <Text style={styles.heading}>7. Payment and Billing</Text>
           <Text style={styles.paragraph}>
-            Certain features require a paid subscription. By subscribing, you
-            authorize us to charge your payment method on a recurring basis.
-            Subscriptions automatically renew unless cancelled before the
-            renewal date. Refunds are provided in accordance with our refund
-            policy.
+            Image and video generation uses existing Genfeed credits, except for
+            the one-time image trial on eligible iPhones. You cannot purchase
+            credits or subscriptions in this app. Any existing subscription
+            remains subject to its original billing and cancellation terms.
           </Text>
         </View>
 

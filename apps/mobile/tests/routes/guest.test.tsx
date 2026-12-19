@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
+import { Alert } from 'react-native';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Agent from '@/app/(protected)/(tabs)/agent';
 import Welcome from '@/app/(protected)/welcome';
@@ -48,6 +49,14 @@ it('uses a preset for a single free preview with no paid request', async () => {
     screen.getByPlaceholderText('Describe an image…').getAttribute('value'),
   ).toContain('founder');
   fireEvent.click(screen.getByText('Generate free image'));
+  expect(tryImage).not.toHaveBeenCalled();
+  expect(vi.mocked(Alert.alert).mock.calls.at(-1)?.[2]?.[0]?.style).toBe(
+    'cancel',
+  );
+  vi.mocked(Alert.alert)
+    .mock.calls.at(-1)?.[2]
+    ?.find((button) => button.text === 'Allow')
+    ?.onPress?.();
   expect(await screen.findByText('Your first image')).toBeTruthy();
   expect(screen.queryByText('Generate free image')).toBeNull();
   expect(apiRequest).not.toHaveBeenCalled();
@@ -62,6 +71,10 @@ it('requires login after a redeemed trial', async () => {
   fireEvent.click(screen.getByText('Create'));
   fireEvent.click(screen.getByText('Product launch'));
   fireEvent.click(screen.getByText('Generate free image'));
+  vi.mocked(Alert.alert)
+    .mock.calls.at(-1)?.[2]
+    ?.find((button) => button.text === 'Allow')
+    ?.onPress?.();
   expect(await screen.findByText('Continue to sign in')).toBeTruthy();
   expect(screen.queryByText('Generate free image')).toBeNull();
 });
@@ -114,6 +127,10 @@ it('prefills the native brand form and requires a separate action to generate', 
     target: { value: 'example.com' },
   });
   fireEvent.click(screen.getByText('Scan website'));
+  vi.mocked(Alert.alert)
+    .mock.calls.at(-1)?.[2]
+    ?.find((button) => button.text === 'Allow')
+    ?.onPress?.();
   expect(await screen.findByDisplayValue('Design tools')).toBeTruthy();
   expect(apiRequest).toHaveBeenLastCalledWith(
     'session',
