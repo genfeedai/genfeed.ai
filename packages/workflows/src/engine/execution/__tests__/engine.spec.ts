@@ -223,6 +223,25 @@ describe('WorkflowEngine', () => {
       expect(result.nodeResults.get('n1')?.status).toBe('completed');
     });
 
+    it.each([
+      { creditCosts: undefined, credits: 5 },
+      { creditCosts: { imageGen: 2 }, credits: 2 },
+    ])(
+      'records $credits credits when the workflow prices are $creditCosts',
+      async ({ creditCosts, credits }) => {
+        const fixture = createTestEngine({ creditCosts: { imageGen: 5 } });
+        fixture.registerExecutor('imageGen', async () =>
+          buildFixtureOutput('imageGen'),
+        );
+        const result = await fixture.execute({
+          ...makeWorkflow([makeNode('a', 'imageGen')], []),
+          creditCosts,
+        });
+
+        expect(result.totalCreditsUsed).toBe(credits);
+      },
+    );
+
     it('should pass persisted execution id into node context', async () => {
       const contextEngine = createTestEngine();
       const contextExecutor: NodeExecutor = vi.fn(async () =>
@@ -785,6 +804,21 @@ describe('WorkflowEngine', () => {
 
       expect(result.status).toBe('failed');
       expect(result.error).toContain('Insufficient credits');
+    });
+
+    it('checks the balance against the prices the workflow itself carries', async () => {
+      const workflow = {
+        ...makeWorkflow([makeNode('n1', 'imageGen')]),
+        creditCosts: { imageGen: 4 },
+      };
+
+      const refused = await engine.execute(workflow, { availableCredits: 3 });
+      expect(refused.status).toBe('failed');
+      expect(refused.error).toContain('need 4, have 3');
+
+      const paid = await engine.execute(workflow, { availableCredits: 4 });
+      expect(paid.status).toBe('completed');
+      expect(paid.totalCreditsUsed).toBe(4);
     });
 
     it('should pass when sufficient credits', async () => {

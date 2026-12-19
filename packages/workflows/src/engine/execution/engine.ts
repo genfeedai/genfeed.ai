@@ -283,6 +283,7 @@ export class WorkflowEngine {
         nodesToExecute
           .map((id) => workflow.nodes.find((n) => n.id === id))
           .filter((n): n is NonNullable<typeof n> => n !== undefined),
+        workflow.creditCosts,
       );
       if (estimatedCredits > options.availableCredits) {
         return {
@@ -322,7 +323,13 @@ export class WorkflowEngine {
         gatherInputs: (node, edges, cache, results) =>
           this.gatherInputs(node, edges, cache, results),
         runNode: (node, inputs, executionContext, executionOptions) =>
-          this.runNode(node, inputs, executionContext, executionOptions),
+          this.runNode(
+            node,
+            inputs,
+            executionContext,
+            executionOptions,
+            input.workflow.creditCosts,
+          ),
         emitNodeStatusChange: (executionOptions, event) =>
           this.emitNodeStatusChange(executionOptions, event),
         emitProgress: (executionOptions, event) =>
@@ -440,6 +447,7 @@ export class WorkflowEngine {
     workflow: Pick<
       ExecutableWorkflow,
       | 'brandId'
+      | 'creditCosts'
       | 'id'
       | 'isCustomerWorkflow'
       | 'organizationId'
@@ -464,7 +472,7 @@ export class WorkflowEngine {
       workflowId: workflow.id,
       workflowVersionId: workflow.versionId,
     };
-    return this.runNode(node, inputs, context, options);
+    return this.runNode(node, inputs, context, options, workflow.creditCosts);
   }
 
   private async runNode(
@@ -472,6 +480,7 @@ export class WorkflowEngine {
     inputs: Map<string, unknown>,
     context: ExecutionContext,
     options: EngineExecutionOptions,
+    creditCosts: ExecutableWorkflow['creditCosts'],
   ): Promise<NodeExecutionResult> {
     const startedAt = new Date();
     let retryCount = 0;
@@ -510,6 +519,10 @@ export class WorkflowEngine {
 
     const executionNode = resolved.node;
     const executionType = executionNode.type;
+    const creditCost =
+      creditCosts?.[executionType] ??
+      this.config.creditCosts[executionType] ??
+      0;
     // A provider-callback action acquires durable submission ownership before
     // crossing the provider boundary. Retrying the executor cannot distinguish
     // "request never left" from "provider accepted, process crashed", so it
@@ -541,7 +554,7 @@ export class WorkflowEngine {
       const gateConfig =
         this.config.videoGenerationGate ?? DEFAULT_VIDEO_GENERATION_GATE_CONFIG;
       const gated = await this.videoGenerationGate.execute({
-        baseCreditCost: this.config.creditCosts[executionType] ?? 0,
+        baseCreditCost: creditCost,
         evaluateVideoPilot: context.evaluateVideoPilot,
         executor: runWithTransportRetry,
         gateConfig,
@@ -575,7 +588,7 @@ export class WorkflowEngine {
     try {
       const output = await runWithTransportRetry(executionNode, inputs);
 
-      const creditsUsed = this.config.creditCosts[executionType] ?? 0;
+      const creditsUsed = creditCost;
 
       return this.applyActionCompletionMode(
         executionType,
@@ -702,13 +715,19 @@ export class WorkflowEngine {
     );
   }
 
-  estimateCredits(nodes: ExecutableNode[]): number {
-    return nodes.reduce(
-      (total, node) =>
+  estimateCredits(
+    nodes: ExecutableNode[],
+    creditCosts?: ExecutableWorkflow['creditCosts'],
+  ): number {
+    return nodes.reduce((total, node) => {
+      const operationId = getExecutableNodeOperationId(node);
+      return (
         total +
-        (this.config.creditCosts[getExecutableNodeOperationId(node)] ?? 0),
-      0,
-    );
+        (creditCosts?.[operationId] ??
+          this.config.creditCosts[operationId] ??
+          0)
+      );
+    }, 0);
   }
 
   private validateExecutorCoverage(

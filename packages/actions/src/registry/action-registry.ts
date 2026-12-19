@@ -664,41 +664,19 @@ const WORKFLOW_ACTIONS = [
   ],
 ] as const satisfies readonly WorkflowActionCatalogEntry[];
 
+/** Only steps that charge the balance have a price; every other step is 0. */
 const WORKFLOW_ACTION_CREDIT_POLICIES: Readonly<
   Record<string, ActionCreditPolicy>
 > = {
-  brandCover: { amount: 1, mode: 'fixed' },
-  cinematicColorGrade: { amount: 2, mode: 'fixed' },
-  colorGrade: { amount: 1, mode: 'fixed' },
-  'effect-captions': { amount: 1, mode: 'fixed' },
-  filmGrain: { amount: 1, mode: 'fixed' },
-  hookGenerator: { amount: 1, mode: 'fixed' },
   imageGen: { amount: 5, mode: 'fixed' },
   iterativeSeoRefine: { amount: 15, mode: 'fixed' },
-  lensEffects: { amount: 1, mode: 'fixed' },
   lipSync: { amount: 8, mode: 'fixed' },
   motionControl: { amount: 10, mode: 'fixed' },
-  postReply: { amount: 1, mode: 'fixed' },
-  'process-resize': { amount: 1, mode: 'fixed' },
-  'process-transform': { amount: 1, mode: 'fixed' },
   reframe: { amount: 3, mode: 'fixed' },
-  seoRewrite: { amount: 3, mode: 'fixed' },
-  seoScore: { amount: 2, mode: 'fixed' },
-  socialRead: { amount: 1, mode: 'fixed' },
-  separateDialogue: { amount: 5, mode: 'fixed' },
-  soundOverlay: { amount: 1, mode: 'fixed' },
   talkingHeadScript: { amount: 3, mode: 'fixed' },
   textToSpeech: { amount: 3, mode: 'fixed' },
-  localizeSpeech: { amount: 5, mode: 'fixed' },
-  trendHashtagInspiration: { amount: 1, mode: 'fixed' },
-  trendSoundInspiration: { amount: 1, mode: 'fixed' },
-  trendVideoInspiration: { amount: 1, mode: 'fixed' },
   upscale: { amount: 2, mode: 'fixed' },
-  videoFrameExtract: { amount: 2, mode: 'fixed' },
   videoGen: { amount: 10, mode: 'fixed' },
-  videoQa: { amount: 1, mode: 'fixed' },
-  videoStitch: { amount: 1, mode: 'fixed' },
-  voiceChange: { amount: 5, mode: 'fixed' },
 };
 
 const WORKFLOW_ACTION_DEFINITIONS = WORKFLOW_ACTIONS.map(

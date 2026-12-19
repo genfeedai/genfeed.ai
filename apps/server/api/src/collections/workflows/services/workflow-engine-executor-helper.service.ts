@@ -3,10 +3,12 @@ import { settleIngredientGeneration } from '@api/collections/ingredients/utils/i
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
+import type { WorkflowStepChargeService } from '@api/collections/workflows/services/workflow-step-charge.service';
 import { scopedWhere } from '@api/index';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { isReplicateSubmissionRejected } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { getActionDefinition } from '@genfeedai/actions';
 import {
   IngredientCategory,
   IngredientOrigin,
@@ -14,11 +16,13 @@ import {
   MetadataExtension,
   TransformationCategory,
 } from '@genfeedai/contracts';
-import type {
-  ExecutableNode,
-  ExecutionContext,
-  INodeExecutor,
-  NodeExecutor,
+import {
+  type ActionContractJsonSchema,
+  compileActionContract,
+  type ExecutableNode,
+  type ExecutionContext,
+  type INodeExecutor,
+  type NodeExecutor,
 } from '@genfeedai/workflows/engine';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
@@ -59,6 +63,48 @@ export class WorkflowEngineExecutorHelperService {
       const result = await executor.execute({ context, inputs, node });
 
       return result.data;
+    };
+  }
+
+  /**
+   * Charges the step's fixed price once per finished run of the executor. The
+   * engine rejects a malformed output only after this returns, so it is checked
+   * here too: a step that fails that way is not charged.
+   */
+  wrapChargedExecutor(
+    executor: INodeExecutor,
+    actionId: 'iterativeSeoRefine' | 'talkingHeadScript',
+    stepCharge: WorkflowStepChargeService | undefined,
+  ): NodeExecutor {
+    const execute = this.wrapEngineExecutor(executor);
+    const action = getActionDefinition(actionId);
+    if (!action) throw new Error(`Unknown Genfeed action: ${actionId}`);
+    const contract = compileActionContract(actionId, {
+      inputSchema: action.inputSchema as ActionContractJsonSchema,
+      outputSchema: action.outputSchema as ActionContractJsonSchema,
+    });
+    return async (node, inputs, context) => {
+      if (!stepCharge) throw new Error(`Charging ${actionId} is unavailable`);
+      return stepCharge.run(
+        actionId,
+        {
+          brandId: context.brandId ?? undefined,
+          executionId: context.executionId ?? context.runId,
+          nodeId: node.id,
+          organizationId: context.organizationId,
+          userId: context.userId,
+        },
+        async () => {
+          const output = await execute(node, inputs, context);
+          contract.validateOutput(output, {
+            nodeId: node.id,
+            runId: context.runId,
+            workflowId: context.workflowId,
+            workflowVersionId: context.workflowVersionId,
+          });
+          return output;
+        },
+      );
     };
   }
 

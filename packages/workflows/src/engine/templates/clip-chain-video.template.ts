@@ -154,22 +154,25 @@ function freezeIdentity(
 }
 
 /**
- * Catalog credit estimate: N * videoGen + N * videoQa + N * frameExtract + 1 stitch.
- * Frame extract has no dedicated cost key; `clip` is the existing extract
- * FFmpeg-pass alias.
+ * A clip chain charges its check, frame and stitch steps through the hold taken
+ * when it is created. The same steps are free in any other workflow, so these
+ * prices are not in the action catalog.
  */
+export const CLIP_CHAIN_STEP_CREDIT_COSTS = {
+  videoFrameExtract: 2,
+  videoQa: 1,
+  videoStitch: 1,
+} as const;
+
+/** Credit estimate: N * (videoGen + videoQa + videoFrameExtract) + 1 stitch. */
 export function estimateClipChainCredits(segmentCount: number): number {
-  const videoGenCost = getNodeCreditCost('videoGen');
-  const videoQaCost = getNodeCreditCost('videoQa');
-  const frameExtractCost =
-    getNodeCreditCost('videoFrameExtract') || getNodeCreditCost('clip');
-  const stitchCost = getNodeCreditCost('videoStitch');
+  const { videoFrameExtract, videoQa, videoStitch } =
+    CLIP_CHAIN_STEP_CREDIT_COSTS;
 
   return (
-    segmentCount * videoGenCost +
-    segmentCount * videoQaCost +
-    segmentCount * frameExtractCost +
-    stitchCost
+    segmentCount *
+      (getNodeCreditCost('videoGen') + videoQa + videoFrameExtract) +
+    videoStitch
   );
 }
 
@@ -552,8 +555,7 @@ export function buildVideoExtensionTemplate(
     id: 'video-extension',
     metadata: {
       createdAt: '2026-08-27T00:00:00.000Z',
-      creditEstimate:
-        getNodeCreditCost('videoGen') + getNodeCreditCost('videoStitch'),
+      creditEstimate: getNodeCreditCost('videoGen'),
       tags: ['video', 'clip-chain', 'extend', 'last-frame'],
       version: '1.0.0',
     },

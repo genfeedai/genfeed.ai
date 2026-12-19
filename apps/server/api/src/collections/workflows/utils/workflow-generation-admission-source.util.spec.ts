@@ -61,6 +61,32 @@ function executable(): ExecutableWorkflow {
     lockedNodeIds: ['input'],
   };
 }
+describe('projectWorkflowAdmissionExecutable step prices', () => {
+  it('keeps the prices of a held clip-chain run', () => {
+    const workflow =
+      new WorkflowEngineConverterService().convertToExecutableWorkflow({
+        id: 'clip-chain',
+        metadata: { credits: { reservationId: 'hold-1', reservedCredits: 40 } },
+        organizationId: 'org',
+        userId: 'actor',
+        versionId: 'version',
+      });
+    expect(projectWorkflowAdmissionExecutable(workflow).creditCosts).toEqual({
+      videoFrameExtract: 2,
+      videoQa: 1,
+      videoStitch: 1,
+    });
+  });
+
+  it('refuses a price that is not a positive number or zero', () => {
+    expect(() =>
+      projectWorkflowAdmissionExecutable({
+        ...executable(),
+        creditCosts: { videoQa: -1 },
+      }),
+    ).toThrow();
+  });
+});
 function available(): WorkflowAdmissionAvailableSourceV1 {
   const workflow = projectWorkflowAdmissionExecutable(executable());
   const trigger = { type: 'manual', platform: 'internal', data: {} };
