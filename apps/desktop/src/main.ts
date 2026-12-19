@@ -40,6 +40,7 @@ import {
   ipcMain,
   Notification,
   nativeTheme,
+  powerMonitor,
   shell,
 } from 'electron';
 import { DesktopAppShellService } from './main/app-shell.service';
@@ -83,8 +84,9 @@ import {
 import {
   type DesktopAuthCallbackResult,
   DesktopSessionService,
-  type IDesktopSession,
 } from './main/session.service';
+import type { IDesktopSession } from './main/session-record.util';
+import { DesktopSessionRefreshService } from './main/session-refresh.service';
 import { DesktopShortcutsService } from './main/shortcuts.service';
 import { DesktopStoreService } from './main/store.service';
 import { StudioDelegationRunnerService } from './main/studio-delegation-runner.service';
@@ -122,6 +124,7 @@ let bootstrapCache: IDesktopBootstrap | null = null;
 let desktopStore: DesktopStoreService;
 let loginItemService: DesktopLoginItemService;
 let sessionService: DesktopSessionService;
+let sessionRefreshService: DesktopSessionRefreshService | null = null;
 const terminalService = new DesktopTerminalService(() => {
   const token = sessionService?.getSession()?.token;
   return token
@@ -164,6 +167,9 @@ function emitRuntimeContext(): void {
 }
 
 let logService: DesktopLogService | null = null;
+const writeLog = (level: 'error' | 'info', message: string): void => {
+  logService?.write(level, message);
+};
 
 const telemetryService = new DesktopTelemetryService(environment);
 
@@ -851,7 +857,7 @@ const captureVisualQa = async (): Promise<void> => {
     throw new Error('GENFEED_DESKTOP_VISUAL_QA_DIR is required.');
   }
 
-  await sessionService.clearSession();
+  await sessionService.clearSession('visual QA');
   await loadVisualQaRoute(APP_ROUTES.LOGIN);
   await captureVisualQaScreenshot(
     outputDirectory,
@@ -881,7 +887,7 @@ const captureVisualQa = async (): Promise<void> => {
     `location.pathname !== '/login' && document.body?.classList.contains('gf-desktop-shell') === true`,
   );
 
-  await sessionService.clearSession();
+  await sessionService.clearSession('visual QA');
   await emitSession();
   await loadVisualQaRoute(APP_ROUTES.LOGIN);
   await captureVisualQaScreenshot(
@@ -897,6 +903,7 @@ const captureVisualQa = async (): Promise<void> => {
     environment,
     appShellService.appOrigin,
     electronSession.defaultSession.cookies,
+    writeLog,
   );
   const restoredSession = await sessionService.validateStoredSession();
   if (!restoredSession) {
@@ -913,15 +920,17 @@ const captureVisualQa = async (): Promise<void> => {
     `location.pathname !== '/login' && document.body?.classList.contains('gf-desktop-shell') === true`,
   );
 
+  // The API rejects a web session it does not know, as it does an expired one.
   await sessionService.setSession({
     ...restoredSession,
     sessionCookie: {
       ...restoredSession.sessionCookie,
-      expiresAt: new Date(Date.now() + 250).toISOString(),
+      cookieValue: 'expired',
     },
   });
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  await sessionService.validateStoredSession();
+  if (await sessionService.validateStoredSession()) {
+    throw new Error('Desktop visual QA kept a rejected session.');
+  }
   await emitSession();
   await loadVisualQaRoute(APP_ROUTES.LOGIN);
   await captureVisualQaScreenshot(
@@ -930,6 +939,33 @@ const captureVisualQa = async (): Promise<void> => {
     'login surface after credential expiry',
     `document.body?.innerText.includes('Sign in to Genfeed') === true`,
   );
+};
+
+const showSignedOut = async (): Promise<void> => {
+  await emitSession();
+  await emitBootstrap();
+  if (mainWindow) {
+    await loadCanonicalApp(
+      mainWindow,
+      new URL(APP_ROUTES.LOGIN, appShellService.appOrigin).toString(),
+    );
+  }
+};
+
+/** The page falls back to sign-in during an outage; reopen the app after it. */
+const showRecoveredSession = async (
+  session: IDesktopSession,
+): Promise<void> => {
+  await emitSession();
+  if (
+    mainWindow &&
+    new URL(mainWindow.webContents.getURL()).pathname === APP_ROUTES.LOGIN
+  ) {
+    await loadCanonicalApp(
+      mainWindow,
+      appShellService.buildInitialUrl(session),
+    );
+  }
 };
 
 const handleAuthCallback = async (
@@ -1091,15 +1127,8 @@ const registerIpcHandlers = (): void => {
     },
   );
   registerPrivilegedIpcHandler(DESKTOP_IPC_CHANNELS.authLogout, async () => {
-    await sessionService.clearSession();
-    await emitSession();
-    await emitBootstrap();
-    if (mainWindow) {
-      await loadCanonicalApp(
-        mainWindow,
-        new URL(APP_ROUTES.LOGIN, appShellService.appOrigin).toString(),
-      );
-    }
+    await sessionService.clearSession('the user signed out');
+    await showSignedOut();
   });
   registerPrivilegedIpcHandler(
     DESKTOP_IPC_CHANNELS.cloudListProjects,
@@ -1644,6 +1673,7 @@ app.on('before-quit', (event) => {
         updaterInitTimer = null;
       }
       updaterService?.dispose();
+      sessionRefreshService?.dispose();
       studioDelegationRunner?.dispose();
       studioDelegationRunner = null;
       cliAgentRuntimeService?.dispose();
@@ -1753,9 +1783,9 @@ void app
           // Spawned server processes carve their own storage directories out of the
           // Electron data root.
           () => app.getPath('userData'),
-          (level, message) => logService?.write(level, message),
+          writeLog,
         );
-        const prefetchedUserPromise = DesktopSessionService.prefetchStoredUser(
+        const prefetchedCheck = DesktopSessionService.prefetchSessionCheck(
           desktopStore,
           environment,
         );
@@ -1765,8 +1795,9 @@ void app
           environment,
           appShellService.appOrigin,
           electronSession.defaultSession.cookies,
+          writeLog,
         );
-        await sessionService.validateStoredSession(prefetchedUserPromise);
+        await sessionService.validateStoredSession(prefetchedCheck);
         cloudService = new DesktopCloudService(environment, () =>
           sessionService.getSession(),
         );
@@ -1781,7 +1812,7 @@ void app
             userDataPath: app.getPath('userData'),
             userId: sessionService.getSession()?.userId,
           }),
-          log: (level, message) => logService?.write(level, message),
+          log: writeLog,
         });
         await localControlPlaneServer.start();
         localControlPlaneServer.onStateChanged(() => {
@@ -1794,14 +1825,14 @@ void app
           getMcpEndpoint: () => environment.mcpEndpoint,
           getSessionToken: () => sessionService.getSession()?.token ?? null,
           localControlPlane: localControlPlaneServer,
-          log: (level, message) => logService?.write(level, message),
+          log: writeLog,
           protectedDirs: [app.getPath('userData')],
           workDir: path.join(app.getPath('userData'), 'cli-agent'),
         });
         studioDelegationRunner = new StudioDelegationRunnerService({
           cliAgentRuntime: cliAgentRuntimeService,
           localControlPlane: localControlPlaneServer,
-          log: (level, message) => logService?.write(level, message),
+          log: writeLog,
         });
         runtimeContextCache = null;
         getRuntimeContext();
@@ -1852,6 +1883,15 @@ void app
       }, UPDATER_INITIAL_CHECK_DELAY_MS);
       updaterInitTimer.unref();
     }
+
+    sessionRefreshService = new DesktopSessionRefreshService({
+      log: writeLog,
+      onRecovered: showRecoveredSession,
+      onSignedOut: showSignedOut,
+      powerEvents: powerMonitor,
+      sessionService,
+    });
+    sessionRefreshService.start();
 
     const deepLinkArgument = process.argv.find((value: string) =>
       value.startsWith(`${DESKTOP_APP_PROTOCOL_SCHEME}://`),
