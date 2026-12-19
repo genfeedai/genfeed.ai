@@ -13,17 +13,29 @@ import {
 import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
 import { Menu } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
-import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
+import { useState, useSyncExternalStore } from 'react';
 import type { SignedOutNavigationProps } from './props/signed-out-start.props';
 import SignedOutAccountLinks from './SignedOutAccountLinks';
 import SignedOutSidebar from './SignedOutSidebar';
+
+/** Tailwind `md`: the width where the inline sidebar replaces the drawer. */
+const INLINE_SIDEBAR_QUERY = '(min-width: 48rem)';
+
+function subscribeInlineSidebar(onChange: () => void): () => void {
+  const query = window.matchMedia(INLINE_SIDEBAR_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
 
 /** On a phone, the sidebar opens from here; signing in never needs the menu. */
 export default function SignedOutTopbar(props: SignedOutNavigationProps) {
   const t = useTranslations('common.signedOutStart');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const isSidebarInline = useIsDesktopNavigation();
+  const isSidebarInline = useSyncExternalStore(
+    subscribeInlineSidebar,
+    () => window.matchMedia(INLINE_SIDEBAR_QUERY).matches,
+    () => true,
+  );
 
   return (
     <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1 md:hidden">
