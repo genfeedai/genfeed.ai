@@ -3,6 +3,7 @@ import 'server-only';
 import {
   type BetterAuthServerTokenFailure,
   getBetterAuthServerToken,
+  isTransientBetterAuthTokenFailure,
 } from '@genfeedai/auth-client/server';
 import { isDesktopClient } from '@genfeedai/config/deployment';
 import type { ProtectedBootstrapData } from '@props/layout/protected-bootstrap.props';
@@ -115,37 +116,54 @@ export function toTokenExchangeLogContext(
   };
 }
 
-export const getServerAuthToken = cache(async (): Promise<string> => {
-  if (await isProtectedBootstrapBypassed()) {
-    return '';
-  }
+interface ServerTokenExchange {
+  /** The exchange ended on a network error or 5xx, not on a refused session. */
+  hasTransientFailure: boolean;
+  token: string;
+}
 
-  try {
-    const cookieStore = await cookies();
-    const cookieHeader = cookieStore
-      .getAll()
-      .map((cookie) => `${cookie.name}=${cookie.value}`)
-      .join('; ');
+const exchangeServerAuthToken = cache(
+  async (): Promise<ServerTokenExchange> => {
+    if (await isProtectedBootstrapBypassed()) {
+      return { hasTransientFailure: false, token: '' };
+    }
 
-    // A missing token renders the visitor without admin or bootstrap until the
-    // next load (#8556), so every failed exchange says why.
-    return (
-      (await getBetterAuthServerToken(cookieHeader, {
-        onFailure: (failure) =>
+    let hasTransientFailure = false;
+
+    try {
+      const cookieStore = await cookies();
+      const cookieHeader = cookieStore
+        .getAll()
+        .map((cookie) => `${cookie.name}=${cookie.value}`)
+        .join('; ');
+
+      // A missing token renders the visitor without admin or bootstrap until the
+      // next load (#8556), so every failed exchange says why.
+      const token = await getBetterAuthServerToken(cookieHeader, {
+        onFailure: (failure) => {
+          hasTransientFailure =
+            failure.isFinal && isTransientBetterAuthTokenFailure(failure);
           logger.warn(
             'Better Auth token exchange failed',
             toTokenExchangeLogContext(failure),
-          ),
-      })) ?? ''
-    );
-  } catch (error) {
-    logger.warn('Better Auth token unavailable during protected bootstrap', {
-      error,
-      reportToSentry: false,
-    });
-    return '';
-  }
-});
+          );
+        },
+      });
+
+      return { hasTransientFailure, token: token ?? '' };
+    } catch (error) {
+      logger.warn('Better Auth token unavailable during protected bootstrap', {
+        error,
+        reportToSentry: false,
+      });
+      return { hasTransientFailure, token: '' };
+    }
+  },
+);
+
+export async function getServerAuthToken(): Promise<string> {
+  return (await exchangeServerAuthToken()).token;
+}
 
 export async function hasUsableServerAuthToken(
   token: string,
@@ -217,22 +235,33 @@ export const loadProtectedBootstrap = cache(
 );
 
 /**
+ * {@link ServerAdminAccess}, or `unverified` when the token exchange failed in
+ * transit, so nothing is known about the session and admin stays closed.
+ */
+type LoadedServerAdminAccess = ServerAdminAccess | { status: 'unverified' };
+
+/**
  * The admin-subtree gate. Reads the `isSuperAdmin` claim off the server token
  * instead of loading the whole bootstrap payload, so entering `/admin` costs
  * one token exchange rather than a token exchange, the bootstrap and the
  * platform flags in sequence.
+ *
+ * A failed exchange is not a refusal: a super admin whose token request timed
+ * out is `unverified`, so the layout can ask again instead of sending them away.
  */
 export const loadServerAdminAccess = cache(
-  async (): Promise<ServerAdminAccess> => {
-    const token = await getServerAuthToken();
+  async (): Promise<LoadedServerAdminAccess> => {
+    const { hasTransientFailure, token } = await exchangeServerAuthToken();
 
-    if (
-      shouldSkipCloudBootstrap(token, await isDesktopServerRequest()) ||
-      !(await hasUsableServerAuthToken(token))
-    ) {
-      return { status: 'not-admin' };
-    }
+    const canResolveAccess =
+      !shouldSkipCloudBootstrap(token, await isDesktopServerRequest()) &&
+      (await hasUsableServerAuthToken(token));
+    const access: ServerAdminAccess = canResolveAccess
+      ? await resolveServerAdminAccessFromToken(token)
+      : { status: 'not-admin' };
 
-    return resolveServerAdminAccessFromToken(token);
+    return access.status === 'not-admin' && hasTransientFailure
+      ? { status: 'unverified' }
+      : access;
   },
 );
