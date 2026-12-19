@@ -1,6 +1,7 @@
 'use client';
 
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
+import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-context';
 import { Timeframe } from '@genfeedai/contracts';
 import type { LayoutProps } from '@props/layout/layout.props';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
@@ -24,10 +25,13 @@ function OrgAnalyticsLayoutContent({ children }: LayoutProps) {
     triggerRefresh,
   } = useAnalyticsContext();
   const translate = useTranslations('pages.analytics.layout');
+  // Every organization Analytics page shares this layout, so the page header
+  // names the page the menu has open, not the section.
+  const { breadcrumbPageLabel } = useSidebarNavigation();
 
   return (
     <Container
-      label={translate('organization.title')}
+      label={breadcrumbPageLabel || translate('organization.title')}
       icon={ChartColumn}
       leading={searchNode}
       refresh={
