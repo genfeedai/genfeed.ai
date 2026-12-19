@@ -3109,7 +3109,6 @@
         "title": "Programar flujo de trabajo"
       },
       "runDetail": {
-        "backToRuns": "Ejecuciones",
         "viewWorkflow": "Ver flujo de trabajo",
         "resume": "Reanudar ejecución",
         "resumeFailed": "No se pudo reanudar esta ejecución. Inténtalo de nuevo.",
