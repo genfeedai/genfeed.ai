@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   },
   navigatedTo: null as string | null,
   params: {} as { brandSlug?: string; orgSlug?: string },
+  search: '',
 }));
 
 vi.mock('@genfeedai/hooks/navigation/use-route-params', () => ({
@@ -25,6 +26,7 @@ vi.mock('next/navigation', () => ({
       mocks.navigatedTo = href;
     },
   }),
+  useSearchParams: () => new URLSearchParams(mocks.search),
 }));
 vi.mock('@/components/shell/use-home-app', () => ({
   useHomeApp: () => ({
@@ -46,6 +48,7 @@ describe('BrandIndexRedirect', () => {
     mocks.homeApp.isResolved = true;
     mocks.navigatedTo = null;
     mocks.params = {};
+    mocks.search = '';
   });
 
   it('shows the page placeholder while the brand address is resolving, without redirecting', () => {
@@ -77,5 +80,16 @@ describe('BrandIndexRedirect', () => {
     render(<BrandIndexRedirect />);
 
     expect(mocks.navigatedTo).toBe('/demo/FUDNEWS/workspace');
+  });
+
+  it('carries a task hand-off to the home app, without stale shell state', () => {
+    mocks.params = { brandSlug: 'FUDNEWS', orgSlug: 'demo' };
+    mocks.search =
+      'taskSource=workspace&taskId=task-42&thread=old&overlay=x&overlayRef=y';
+    render(<BrandIndexRedirect />);
+
+    expect(mocks.navigatedTo).toBe(
+      '/demo/FUDNEWS/agent?taskSource=workspace&taskId=task-42',
+    );
   });
 });

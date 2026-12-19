@@ -2,9 +2,7 @@ import {
   ContextSidebarOutlet,
   ContextSidebarProvider,
 } from '@contexts/ui/context-sidebar-context';
-import { metaLineText } from '@ui/typography/meta-line.testing';
 import '@testing-library/jest-dom/vitest';
-import { selectFilterOption } from '@app-tests/filter-menu.helpers';
 import { translateFromCatalog } from '@app-tests/next-intl.stub';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -278,6 +276,23 @@ function featuredSection() {
   return screen.getByRole('region', { name: 'Featured' });
 }
 
+function categoryColumn() {
+  return screen.getByRole('navigation', { name: 'Browse by type' });
+}
+
+/** The category rows' labels, without their counts. */
+function categoryLabels() {
+  return within(categoryColumn())
+    .getAllByRole('button')
+    .map((row) => row.getAttribute('aria-label'));
+}
+
+function activeCategory() {
+  return within(categoryColumn())
+    .getAllByRole('button', { current: 'page' })
+    .map((row) => row.getAttribute('aria-label'));
+}
+
 function digestRow() {
   const row = within(allSection())
     .getAllByTestId('workflow-template-card')
@@ -303,6 +318,15 @@ async function renderLoadedPage() {
     expect(within(allSection()).getByText('Daily digest')).toBeInTheDocument();
   });
   return view;
+}
+
+function renderWithSidebar() {
+  return render(
+    <ContextSidebarProvider>
+      <WorkflowTemplatesPage />
+      <ContextSidebarOutlet />
+    </ContextSidebarProvider>,
+  );
 }
 
 async function openOverflow(container: HTMLElement) {
@@ -620,7 +644,7 @@ describe('WorkflowTemplatesPage', () => {
     expect(mocks.listSystemCatalog).toHaveBeenCalledTimes(1);
   });
 
-  it('hides Browse by type when the catalog has a single type', async () => {
+  it('hides the category column when the catalog has a single type', async () => {
     mocks.listSystemCatalog.mockResolvedValue([]);
     render(<WorkflowTemplatesPage />);
     await waitFor(() => {
@@ -630,10 +654,7 @@ describe('WorkflowTemplatesPage', () => {
     });
 
     expect(
-      screen.queryByRole('region', { name: 'Browse by type' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', { name: 'Browse by type' }),
+      screen.queryByRole('navigation', { name: 'Browse by type' }),
     ).not.toBeInTheDocument();
   });
 
@@ -676,39 +697,36 @@ describe('WorkflowTemplatesPage', () => {
     expect(screen.getAllByTestId('section-topbar')).toHaveLength(1);
   });
 
-  it('puts a clickable full-width preview above each workflow title', async () => {
-    await renderLoadedPage();
+  it('shows each template as a masonry picture that opens its details', async () => {
+    const user = userEvent.setup();
+    renderWithSidebar();
+    await waitFor(() => expect(digestRow()).toBeInTheDocument());
 
-    const all = allSection();
-    expect(within(all).getAllByTestId('workflow-template-card')).toHaveLength(
-      2,
-    );
-    for (const tile of within(all).getAllByTestId('workflow-template-card')) {
-      const media = within(tile).getByRole('button', { name: /^Preview / });
-      expect(
-        media.compareDocumentPosition(within(tile).getByRole('heading')) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+    const tiles = within(allSection()).getAllByTestId('workflow-template-card');
+    expect(tiles).toHaveLength(2);
+    for (const tile of tiles) {
+      expect(tile.closest('.masonry-item')).not.toBeNull();
     }
+
+    await user.click(within(digestRow()).getByRole('heading'));
+    const panel = await screen.findByTestId('workflow-template-details-panel');
+    expect(within(panel).getByText('App-owned automation.')).toBeVisible();
     expect(screen.queryByRole('button', { name: /^(List|Grid)$/ })).toBeNull();
   });
 
-  it('filters All from a type tile, marks it pressed and clears from the Filters menu', async () => {
+  it('filters All from the category column and clears from its All row', async () => {
     const user = userEvent.setup();
     await renderLoadedPage();
 
-    const browse = screen.getByRole('region', { name: 'Browse by type' });
-    const tiles = within(browse).getAllByTestId('workflow-template-type-tile');
-    expect(tiles.map((tile) => tile.textContent)).toEqual([
+    expect(categoryLabels()).toEqual([
+      'All categories',
       'Content',
       'Social Media',
     ]);
-    for (const tile of tiles) {
-      expect(tile).not.toBeChecked();
-    }
+    expect(activeCategory()).toEqual(['All categories']);
 
     await user.click(
-      within(browse).getByRole('radio', { name: 'Social Media' }),
+      within(categoryColumn()).getByRole('button', { name: 'Social Media' }),
     );
 
     expect(screen.queryByText('Founder thread')).toBeNull();
@@ -718,74 +736,58 @@ describe('WorkflowTemplatesPage', () => {
     const all = allSection();
     expect(within(all).getByText('Social blast')).toBeInTheDocument();
     expect(within(all).queryByText('Daily digest')).not.toBeInTheDocument();
-    expect(
-      within(browse).getByRole('radio', { name: 'Social Media' }),
-    ).toBeChecked();
-    expect(
-      within(browse).getByRole('radio', { name: 'Content' }),
-    ).not.toBeChecked();
+    expect(activeCategory()).toEqual(['Social Media']);
 
-    await selectFilterOption(user, 'Category', 'All categories');
+    await user.click(
+      within(categoryColumn()).getByRole('button', { name: 'All categories' }),
+    );
     expect(
       screen.getByTestId('workflow-template-result-count'),
     ).toHaveTextContent('3 templates');
-
     expect(within(all).getByText('Daily digest')).toBeInTheDocument();
-    expect(
-      within(browse).getByRole('radio', { name: 'Social Media' }),
-    ).not.toBeChecked();
+    expect(activeCategory()).toEqual(['All categories']);
   });
 
-  it('activates a type tile from the keyboard', async () => {
+  it('offers categories only in the column, not in the Filters menu', async () => {
     const user = userEvent.setup();
     await renderLoadedPage();
 
-    const browse = screen.getByRole('region', { name: 'Browse by type' });
-    const contentTile = within(browse).getByRole('radio', { name: 'Content' });
-    contentTile.focus();
-    await user.keyboard(' ');
+    await user.click(screen.getByRole('button', { name: /Filters/ }));
 
-    expect(contentTile).toBeChecked();
+    expect(await screen.findByText('Source')).toBeInTheDocument();
+    expect(screen.queryByText('Category')).not.toBeInTheDocument();
+  });
+
+  it('filters by category from the keyboard', async () => {
+    const user = userEvent.setup();
+    await renderLoadedPage();
+
+    within(categoryColumn()).getByRole('button', { name: 'Content' }).focus();
+    await user.keyboard('{Enter}');
+
+    expect(activeCategory()).toEqual(['Content']);
     expect(within(allSection()).getByText('Daily digest')).toBeInTheDocument();
     expect(
       within(allSection()).queryByText('Social blast'),
     ).not.toBeInTheDocument();
-
-    const socialTile = within(browse).getByRole('radio', {
-      name: 'Social Media',
-    });
-    await user.keyboard('{ArrowRight}');
-
-    expect(socialTile).toBeChecked();
-    expect(contentTile).not.toBeChecked();
-    expect(within(allSection()).getByText('Social blast')).toBeInTheDocument();
   });
 
   it('keeps preview separate from the primary install action', async () => {
     const user = userEvent.setup();
     await renderLoadedPage();
 
-    for (const row of within(allSection()).getAllByTestId(
-      'workflow-template-card',
-    )) {
-      expect(visibleActions(row).sort()).toEqual([
-        'More actions',
-        expect.stringMatching(/^Preview /),
-        'Use template',
-      ]);
-    }
-
+    // Only a template that can be installed without opening it has a menu.
+    expect(visibleActions(digestRow())).toEqual([
+      'Preview Daily digest',
+      'Use template',
+      'More actions',
+    ]);
     const featuredCards = within(featuredSection()).getAllByTestId(
       'workflow-template-card',
     );
-    expect(featuredCards).toHaveLength(1);
-    for (const card of featuredCards) {
-      expect(visibleActions(card)).toEqual([
-        'Preview Founder thread',
-        'More actions',
-        'Use template',
-      ]);
-    }
+    expect(featuredCards.map(visibleActions)).toEqual([
+      ['Preview Founder thread', 'Use template'],
+    ]);
 
     expect(
       screen.queryByRole('button', { name: 'Install' }),
@@ -795,24 +797,19 @@ describe('WorkflowTemplatesPage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('renders the card description as passive text', async () => {
+  it('keeps the description off the tile', async () => {
     await renderLoadedPage();
 
-    const description = within(featuredSection()).getByText(
-      PINNED_WORKFLOW.description,
-    );
-    expect(description.tagName).toBe('P');
-    expect(description.closest('button')).toBeNull();
     expect(
-      screen.queryByRole('button', { name: 'App-owned automation.' }),
+      screen.queryByText(PINNED_WORKFLOW.description),
     ).not.toBeInTheDocument();
+    expect(screen.queryByText('App-owned automation.')).not.toBeInTheDocument();
   });
 
   it('keeps the overflow closed until the keyboard opens it', async () => {
     await renderLoadedPage();
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(screen.queryByText('View details')).not.toBeInTheDocument();
 
     const { menu, trigger, user } = await openOverflow(digestRow());
 
@@ -820,7 +817,7 @@ describe('WorkflowTemplatesPage', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['View details', 'Install']);
+    ).toEqual(['Install']);
 
     await user.keyboard('{Escape}');
     await waitFor(() =>
@@ -898,23 +895,15 @@ describe('WorkflowTemplatesPage', () => {
     });
   });
 
-  it('opens template details in the right sidebar from the overflow menu', async () => {
-    render(
-      <ContextSidebarProvider>
-        <WorkflowTemplatesPage />
-        <ContextSidebarOutlet />
-      </ContextSidebarProvider>,
-    );
-    await waitFor(() => {
-      expect(
-        within(allSection()).getByText('Daily digest'),
-      ).toBeInTheDocument();
-    });
+  it('opens template details in the right sidebar from the keyboard', async () => {
+    const user = userEvent.setup();
+    renderWithSidebar();
+    await waitFor(() => expect(digestRow()).toBeInTheDocument());
 
-    const { menu, user } = await openOverflow(digestRow());
-    await user.click(
-      within(menu).getByRole('menuitem', { name: 'View details' }),
-    );
+    within(digestRow())
+      .getByRole('button', { name: 'Preview Daily digest' })
+      .focus();
+    await user.keyboard('{Enter}');
 
     const panel = await screen.findByTestId('workflow-template-details-panel');
     expect(within(panel).getByText('App-owned automation.')).toBeVisible();
@@ -1021,17 +1010,13 @@ describe('WorkflowTemplatesPage', () => {
     mocks.listTemplates.mockResolvedValue([
       { ...POST_HARD_CUT_TEMPLATE, schedule: '0 9 * * 1-5' },
     ]);
-    const { rerender } = await renderLoadedPage();
+    const { rerender } = renderWithSidebar();
+    await waitFor(() => expect(digestRow()).toBeInTheDocument());
+    await user.click(within(allSection()).getByText('Social blast'));
 
-    const socialRow = () =>
-      within(allSection())
-        .getAllByTestId('workflow-template-card')
-        .find((row) => within(row).queryByText('Social blast')) as HTMLElement;
-    expect(
-      within(socialRow()).getByText(
-        metaLineText('Available · Social Media · Weekdays at 9:00 AM'),
-      ),
-    ).toBeInTheDocument();
+    const panel = await screen.findByTestId('workflow-template-details-panel');
+    expect(within(panel).getByText('Social Media')).toBeInTheDocument();
+    expect(within(panel).getByText('Weekdays at 9:00 AM')).toBeInTheDocument();
 
     mocks.useTranslations.mockImplementation(
       translateWithOverrides({
@@ -1041,26 +1026,29 @@ describe('WorkflowTemplatesPage', () => {
         'pages.workflows.templates.categories.social': 'Réseaux sociaux',
       }),
     );
-    rerender(<WorkflowTemplatesPage />);
+    rerender(
+      <ContextSidebarProvider>
+        <WorkflowTemplatesPage />
+        <ContextSidebarOutlet />
+      </ContextSidebarProvider>,
+    );
 
-    const browse = screen.getByRole('region', { name: 'Browse by type' });
+    expect(categoryLabels()).toEqual([
+      'All categories',
+      'Contenu',
+      'Réseaux sociaux',
+    ]);
     expect(
-      within(browse)
-        .getAllByTestId('workflow-template-type-tile')
-        .map((tile) => tile.textContent),
-    ).toEqual(['Contenu', 'Réseaux sociaux']);
-    expect(
-      within(socialRow()).getByText(
-        metaLineText('Available · Réseaux sociaux · En semaine à 9 h'),
-      ),
+      within(allSection()).getByText('Réseaux sociaux'),
     ).toBeInTheDocument();
+    const localized = screen.getByTestId('workflow-template-details-panel');
+    expect(within(localized).getByText('Réseaux sociaux')).toBeInTheDocument();
+    expect(within(localized).getByText('En semaine à 9 h')).toBeInTheDocument();
 
     await user.click(
-      within(browse).getByRole('radio', { name: 'Réseaux sociaux' }),
+      within(categoryColumn()).getByRole('button', { name: 'Réseaux sociaux' }),
     );
-    expect(
-      within(browse).getByRole('radio', { name: 'Réseaux sociaux' }),
-    ).toBeChecked();
+    expect(activeCategory()).toEqual(['Réseaux sociaux']);
   });
 
   it('resolves category and cadence labels through the catalog', () => {
@@ -1092,7 +1080,7 @@ describe('WorkflowTemplatesPage', () => {
     expect(categoryLabel('podcast', keyOnly)).toBe('Podcast');
   });
 
-  it('translates the ads, agents, analytics and campaigns type tiles', async () => {
+  it('translates the ads, agents, analytics and campaigns categories', async () => {
     mocks.listSystemCatalog.mockResolvedValue([]);
     mocks.listTemplates.mockResolvedValue(
       ['ads', 'agents', 'analytics', 'campaigns'].map((category) => ({
@@ -1112,14 +1100,15 @@ describe('WorkflowTemplatesPage', () => {
     );
     render(<WorkflowTemplatesPage />);
 
-    const browse = await screen.findByRole('region', {
-      name: 'Browse by type',
+    await waitFor(() => {
+      expect(categoryLabels()).toEqual([
+        'All categories',
+        'Agents IA',
+        'Analytique',
+        'Opérations',
+        'Publicités',
+      ]);
     });
-    expect(
-      within(browse)
-        .getAllByTestId('workflow-template-type-tile')
-        .map((tile) => tile.textContent),
-    ).toEqual(['Agents IA', 'Analytique', 'Opérations', 'Publicités']);
   });
 
   it('ignores a late Retry response once the auth scope has changed', async () => {

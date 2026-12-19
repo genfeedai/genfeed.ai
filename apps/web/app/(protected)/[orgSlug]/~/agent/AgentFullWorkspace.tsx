@@ -15,7 +15,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import AgentThreadListLayout from '@ui/layout/agent-output-layout/AgentThreadListLayout';
 import { Button } from '@ui/primitives/button';
-import { Minimize2, SquarePen } from 'lucide-react';
+import { Minimize2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect } from 'react';
@@ -105,16 +105,6 @@ export default function AgentFullWorkspace({
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                 {activeThreadTitle}
               </span>
-              <Button
-                ariaLabel={translate('newThread')}
-                data-testid="agent-full-new-thread"
-                icon={<SquarePen className="size-4" />}
-                onClick={() => push(activeHref(APP_ROUTES.AGENT.NEW))}
-                size={ButtonSize.SM}
-                tooltip={translate('newThread')}
-                variant={ButtonVariant.GHOST}
-                withWrapper={false}
-              />
               {threadId ? (
                 <Button
                   ariaLabel={translateWorkspace('exitFullPage')}
@@ -142,6 +132,7 @@ export default function AgentFullWorkspace({
               hasMoreResolved={hasMoreResolved}
               isLoadingMoreResolved={isLoadingMoreResolved}
               onLoadMoreResolved={loadMoreResolved}
+              onNewThread={() => push(activeHref(APP_ROUTES.AGENT.NEW))}
               onOpenThreadChange={(id) => {
                 if (id) {
                   openFullThread(id);

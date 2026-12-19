@@ -51,7 +51,6 @@ const KNOWN_UNRESOLVED_SOURCE_HANDLES: readonly string[] = [
 ];
 const KNOWN_UNDECLARED_PLACEHOLDERS: readonly string[] = [
   'daily-image-generation:prompt',
-  'motivational-quote-image:quote',
   'scheduled-video-creation:prompt',
   'weekly-article-batch:topic',
 ];

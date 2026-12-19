@@ -14,6 +14,7 @@ import { useWorkflowStore } from '@genfeedai/workflows/ui/stores';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
+import { NotificationsService } from '@services/core/notifications.service';
 import { Alert } from '@ui/primitives/alert';
 import { ReactFlowProvider } from '@xyflow/react';
 import dynamic from 'next/dynamic';
@@ -274,6 +275,11 @@ export default function WorkflowDetailPageClient({
         if (askedForInputs) {
           return;
         }
+        NotificationsService.getInstance().error(
+          error instanceof Error
+            ? error.message
+            : 'Could not start workflow. Check Runs before trying again.',
+        );
         logger.error('Failed to run workflow', {
           error,
           workflowId: workflowId ?? currentWorkflowId ?? 'new',
@@ -359,6 +365,7 @@ export default function WorkflowDetailPageClient({
                 rightPanel={
                   showRunPanel ? (
                     <WorkflowRunPanel
+                      key={workflowId}
                       inputVariables={inputVariables}
                       isRunning={isRunning}
                       onClose={() => setShowRunPanel(false)}

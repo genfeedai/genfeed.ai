@@ -28,6 +28,7 @@ import {
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
+import { SquarePen } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
@@ -39,34 +40,29 @@ import AgentThreadLightView from './AgentThreadLightView';
 /** Open by default: what needs the operator, what runs, what just finished. */
 const OPEN_GROUPS = ['needsYou', 'working', 'readyForReview'] as const;
 
+/**
+ * Closed by default, at the bottom, each with its count: idle threads nobody
+ * resolved, then what the operator put aside, then what is done.
+ */
+const FOLDED_GROUPS = ['recent', 'snoozed', 'resolved'] as const;
+
 /** Thread ids in the order the panel lists them, for a Shift-click range. */
 function listedThreadIds(groups: ChildThreadGroups): string[] {
-  return [
-    ...groups.needsYou,
-    ...groups.working,
-    ...groups.readyForReview,
-    ...groups.snoozed,
-    ...groups.recent,
-    ...groups.resolved,
-  ].map((thread) => thread.id);
+  return [...OPEN_GROUPS, ...FOLDED_GROUPS].flatMap((key) =>
+    groups[key].map((thread) => thread.id),
+  );
 }
 
 function countThreads(groups: ChildThreadGroups): number {
-  return (
-    groups.needsYou.length +
-    groups.working.length +
-    groups.readyForReview.length +
-    groups.snoozed.length +
-    groups.recent.length +
-    groups.resolved.length
-  );
+  return listedThreadIds(groups).length;
 }
 
 /**
  * The work queue: beside the master conversation in the split, and in the left
- * column at full size. Every thread the master (or the operator) started, with only what needs the operator, what is running and
- * what is ready for review in sight. Everything older folds under Earlier, and
- * a search reaches it. The brand is the topbar's, so the list takes it as
+ * column at full size. Every thread the master (or the operator) started, with
+ * only what needs the operator, what is running and what is ready for review in
+ * sight. Idle threads fold under Earlier, above the Snoozed and Resolved folds,
+ * and a search reaches all three. The brand is the topbar's, so the list takes it as
  * `brandId` and has no filter of its own. Picking a thread opens it in place,
  * where it can be steered and its plan approved.
  */
@@ -78,6 +74,7 @@ export default function AgentThreadsPanel({
   isLoading = false,
   isLoadingMoreResolved = false,
   onLoadMoreResolved,
+  onNewThread,
   onOpenFullThread,
   onOpenThreadChange,
   onReopenThread,
@@ -88,6 +85,7 @@ export default function AgentThreadsPanel({
   threads,
 }: AgentThreadsPanelProps) {
   const translate = useTranslations('common.agentThreads');
+  const translateOutput = useTranslations('common.agentOutput');
   const locale = useLocale();
   const now = useLocalDayClock();
   const [searchQuery, setSearchQuery] = useState('');
@@ -312,7 +310,12 @@ export default function AgentThreadsPanel({
     }
   };
   const isSearching = searchQuery.trim().length > 0;
-  const earlierCount = groups.recent.length + groups.resolved.length;
+  const canLoadMoreResolved = hasMoreResolved && Boolean(onLoadMoreResolved);
+  const foldTitles = {
+    recent: translate('groups.earlier'),
+    resolved: translate('groups.resolved'),
+    snoozed: translate('groups.snoozed'),
+  };
   const isQueueClear = OPEN_GROUPS.every((key) => groups[key].length === 0);
 
   const describeStatus = (
@@ -429,78 +432,92 @@ export default function AgentThreadsPanel({
       className="flex min-h-0 flex-1 flex-col"
       data-testid="agent-threads-panel"
     >
-      {isSelecting ? (
-        <div
-          aria-label={translate('selection.toolbar')}
-          className="flex h-[3.25rem] shrink-0 items-center gap-2 px-3"
-          data-testid="agent-threads-panel-bulk-bar"
-          role="toolbar"
-        >
-          <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-            {translate('selection.count', { count: selectedIds.size })}
-          </span>
-          {(areAllSelectedResolved ? onReopenThread : onResolveThread) ? (
+      <div className="flex min-h-[3.25rem] shrink-0 items-center gap-1 px-2 pb-1 pt-2">
+        {isSelecting ? (
+          <div
+            aria-label={translate('selection.toolbar')}
+            className="flex min-w-0 flex-1 items-center gap-2 px-1"
+            data-testid="agent-threads-panel-bulk-bar"
+            role="toolbar"
+          >
+            <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+              {translate('selection.count', { count: selectedIds.size })}
+            </span>
+            {(areAllSelectedResolved ? onReopenThread : onResolveThread) ? (
+              <Button
+                isLoading={isBulkPending}
+                onClick={() => void runBulk()}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+                withWrapper={false}
+              >
+                {translate(areAllSelectedResolved ? 'reopen' : 'resolve')}
+              </Button>
+            ) : null}
             <Button
-              isLoading={isBulkPending}
-              onClick={() => void runBulk()}
+              isDisabled={isBulkPending}
+              onClick={clearSelection}
               size={ButtonSize.SM}
-              variant={ButtonVariant.SECONDARY}
+              variant={ButtonVariant.GHOST}
               withWrapper={false}
             >
-              {translate(areAllSelectedResolved ? 'reopen' : 'resolve')}
+              {translate('selection.clear')}
             </Button>
-          ) : null}
+          </div>
+        ) : (
+          <div className="min-w-0 flex-1">
+            <SearchField
+              ariaLabel={translate('search')}
+              className="w-full"
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder={translate('search')}
+              value={searchQuery}
+            >
+              <FilterMenu
+                isAttached
+                facets={[
+                  {
+                    defaultValue: AgentThreadOwnerFilter.ALL,
+                    key: 'owner',
+                    label: translate('filters.owner'),
+                    onChange: (value) =>
+                      setOwnerFilter(value as AgentThreadOwnerFilter),
+                    options: [
+                      {
+                        label: translate('filters.ownerAll'),
+                        value: AgentThreadOwnerFilter.ALL,
+                      },
+                      {
+                        label: translate('filters.ownerMine'),
+                        value: AgentThreadOwnerFilter.MINE,
+                      },
+                      {
+                        label: translate('filters.ownerShared'),
+                        value: AgentThreadOwnerFilter.SHARED,
+                      },
+                    ],
+                    selection: 'single',
+                    value: ownerFilter,
+                  },
+                ]}
+                onClear={() => setOwnerFilter(AgentThreadOwnerFilter.ALL)}
+              />
+            </SearchField>
+          </div>
+        )}
+        {onNewThread ? (
           <Button
-            isDisabled={isBulkPending}
-            onClick={clearSelection}
+            ariaLabel={translateOutput('newThread')}
+            data-testid="agent-threads-panel-new-thread"
+            icon={<SquarePen className="size-4" />}
+            onClick={onNewThread}
             size={ButtonSize.SM}
+            tooltip={translateOutput('newThread')}
             variant={ButtonVariant.GHOST}
             withWrapper={false}
-          >
-            {translate('selection.clear')}
-          </Button>
-        </div>
-      ) : (
-        <div className="p-2 pb-1">
-          <SearchField
-            ariaLabel={translate('search')}
-            className="w-full"
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder={translate('search')}
-            value={searchQuery}
-          >
-            <FilterMenu
-              isAttached
-              facets={[
-                {
-                  defaultValue: AgentThreadOwnerFilter.ALL,
-                  key: 'owner',
-                  label: translate('filters.owner'),
-                  onChange: (value) =>
-                    setOwnerFilter(value as AgentThreadOwnerFilter),
-                  options: [
-                    {
-                      label: translate('filters.ownerAll'),
-                      value: AgentThreadOwnerFilter.ALL,
-                    },
-                    {
-                      label: translate('filters.ownerMine'),
-                      value: AgentThreadOwnerFilter.MINE,
-                    },
-                    {
-                      label: translate('filters.ownerShared'),
-                      value: AgentThreadOwnerFilter.SHARED,
-                    },
-                  ],
-                  selection: 'single',
-                  value: ownerFilter,
-                },
-              ]}
-              onClear={() => setOwnerFilter(AgentThreadOwnerFilter.ALL)}
-            />
-          </SearchField>
-        </div>
-      )}
+          />
+        ) : null}
+      </div>
 
       <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pb-2 pt-1">
         {isLoading && visibleCount === 0 ? (
@@ -533,58 +550,41 @@ export default function AgentThreadsPanel({
                 {groups[key].map(renderRow)}
               </ThreadListSection>
             ))}
-            <ThreadListSection
-              data-testid="agent-threads-panel-group-snoozed"
-              isDefaultCollapsed={!isSearching}
-              itemCount={groups.snoozed.length}
-              key={sectionKey('snoozed')}
-              selection={
-                isSelecting
-                  ? groupSelection(translate('groups.snoozed'), groups.snoozed)
-                  : undefined
-              }
-              title={translate('groups.snoozed')}
-            >
-              {groups.snoozed.map(renderRow)}
-            </ThreadListSection>
-            <ThreadListSection
-              data-testid="agent-threads-panel-group-earlier"
-              isDefaultCollapsed={!isSearching}
-              itemCount={earlierCount}
-              key={sectionKey('earlier')}
-              selection={
-                isSelecting
-                  ? groupSelection(translate('groups.earlier'), [
-                      ...groups.recent,
-                      ...groups.resolved,
-                    ])
-                  : undefined
-              }
-              title={translate('groups.earlier')}
-            >
-              {groups.recent.map(renderRow)}
-              {groups.resolved.length > 0 ? (
-                <li className="px-2 pb-1 pt-2 text-xs text-muted-foreground/70">
-                  {translate('groups.resolved')}
-                </li>
-              ) : null}
-              {groups.resolved.map(renderRow)}
-              {hasMoreResolved && onLoadMoreResolved ? (
-                <li>
-                  <Button
-                    className="w-full justify-center"
-                    isLoading={isLoadingMoreResolved}
-                    onClick={() => void onLoadMoreResolved()}
-                    size={ButtonSize.SM}
-                    textTransform="none"
-                    variant={ButtonVariant.GHOST}
-                    withWrapper={false}
-                  >
-                    {translate('loadMoreResolved')}
-                  </Button>
-                </li>
-              ) : null}
-            </ThreadListSection>
+            {FOLDED_GROUPS.map((key) => {
+              const canLoadMore = key === 'resolved' && canLoadMoreResolved;
+              return (
+                <ThreadListSection
+                  data-testid={`agent-threads-panel-group-${key}`}
+                  hasMore={canLoadMore}
+                  isDefaultCollapsed={!isSearching}
+                  itemCount={groups[key].length}
+                  key={sectionKey(key)}
+                  selection={
+                    isSelecting
+                      ? groupSelection(foldTitles[key], groups[key])
+                      : undefined
+                  }
+                  title={foldTitles[key]}
+                >
+                  {groups[key].map(renderRow)}
+                  {canLoadMore ? (
+                    <li>
+                      <Button
+                        className="w-full justify-center"
+                        isLoading={isLoadingMoreResolved}
+                        onClick={() => void onLoadMoreResolved?.()}
+                        size={ButtonSize.SM}
+                        textTransform="none"
+                        variant={ButtonVariant.GHOST}
+                        withWrapper={false}
+                      >
+                        {translate('loadMoreResolved')}
+                      </Button>
+                    </li>
+                  ) : null}
+                </ThreadListSection>
+              );
+            })}
           </>
         )}
       </div>

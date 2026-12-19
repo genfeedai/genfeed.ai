@@ -104,12 +104,21 @@ const createCookieMock = (): CookieMock => {
   };
 };
 
-const createSessionService = (kvService: KvMock, cookieMock: CookieMock) =>
+const ignoreLog = (): void => {};
+
+const createSessionService = (
+  kvService: KvMock,
+  cookieMock: CookieMock,
+  logs: string[] = [],
+) =>
   new DesktopSessionService(
     kvService,
     TEST_ENVIRONMENT,
     APP_ORIGIN,
     cookieMock.cookies,
+    (_level, message) => {
+      logs.push(message);
+    },
   );
 
 const createSession = () => ({
@@ -121,23 +130,35 @@ const createSession = () => ({
   userName: 'Desktop User',
 });
 
-const stubWhoami = (): void => {
-  globalThis.fetch = (async () =>
-    new Response(
-      JSON.stringify({
-        data: {
-          user: {
-            email: 'desktop@example.com',
-            id: 'user-123',
-            name: 'Desktop User',
-          },
-        },
-      }),
-      {
-        headers: { 'content-type': 'application/json' },
-        status: 200,
-      },
-    )) as typeof fetch;
+const jsonResponse = (body: unknown, status = 200): Response =>
+  new Response(JSON.stringify(body), {
+    headers: { 'content-type': 'application/json' },
+    status,
+  });
+
+const WHOAMI_USER = {
+  email: 'desktop@example.com',
+  id: 'user-123',
+  name: 'Desktop User',
+};
+
+type StubAnswer = () => Promise<Response> | Response;
+
+/** Both questions the desktop asks about a stored login, answered as valid. */
+const stubSessionApi = ({
+  webSession = () =>
+    jsonResponse({ session: { expiresAt: VALID_COOKIE.expiresAt } }),
+  whoami = () => jsonResponse({ data: { user: WHOAMI_USER } }),
+}: {
+  webSession?: StubAnswer;
+  whoami?: StubAnswer;
+} = {}): void => {
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const { pathname } = new URL(String(input));
+    if (pathname === '/v1/auth/whoami') return whoami();
+    if (pathname === '/v1/auth/get-session') return webSession();
+    throw new Error(`Unexpected request: ${pathname}`);
+  }) as typeof fetch;
 };
 
 describe('DesktopSessionService', () => {
@@ -193,7 +214,7 @@ describe('DesktopSessionService', () => {
 
     const restartCookieMock = createCookieMock();
     const restartedService = createSessionService(kvService, restartCookieMock);
-    stubWhoami();
+    stubSessionApi();
 
     await expect(restartedService.validateStoredSession()).resolves.toEqual(
       createSession(),
@@ -216,7 +237,7 @@ describe('DesktopSessionService', () => {
     try {
       expect(service.getSession()).toEqual(session);
 
-      await service.clearSession();
+      await service.clearSession('test sign-out');
       expect(service.getSession()).toBeNull();
     } finally {
       electronMockState.safeStorage.decryptString = originalDecryptString;
@@ -236,7 +257,7 @@ describe('DesktopSessionService', () => {
     unchangedStore.setValue = async () => {
       unchangedWriteHappened = true;
     };
-    stubWhoami();
+    stubSessionApi();
 
     const unchangedService = createSessionService(
       unchangedStore,
@@ -247,9 +268,9 @@ describe('DesktopSessionService', () => {
     );
     expect(unchangedWriteHappened).toBe(false);
 
-    globalThis.fetch = (async () =>
-      new Response(
-        JSON.stringify({
+    stubSessionApi({
+      whoami: () =>
+        jsonResponse({
           data: {
             user: {
               email: 'renamed@example.com',
@@ -258,11 +279,7 @@ describe('DesktopSessionService', () => {
             },
           },
         }),
-        {
-          headers: { 'content-type': 'application/json' },
-          status: 200,
-        },
-      )) as typeof fetch;
+    });
 
     const updatedCookieMock = createCookieMock();
     const updatedService = createSessionService(kvService, updatedCookieMock);
@@ -273,24 +290,6 @@ describe('DesktopSessionService', () => {
     });
     expect(updatedCookieMock.setCalls).toHaveLength(1);
     expect(updatedService.getSession()?.userName).toBe('Renamed User');
-  });
-
-  it('passes a timeout abort signal to /auth/whoami during session validation', async () => {
-    const firstService = createSessionService(kvService, cookieMock);
-    await firstService.setSession(createSession());
-
-    let receivedSignal: AbortSignal | null | undefined;
-    globalThis.fetch = (async (
-      _input: RequestInfo | URL,
-      init?: RequestInit,
-    ) => {
-      receivedSignal = init?.signal;
-      throw new DOMException('Timed out', 'TimeoutError');
-    }) as typeof fetch;
-
-    const restarted = createSessionService(kvService, createCookieMock());
-    await expect(restarted.validateStoredSession()).resolves.toBeNull();
-    expect(receivedSignal).toBeInstanceOf(AbortSignal);
   });
 
   it('installs a __Secure- prefixed cookie on the loopback origin unrenamed', async () => {
@@ -330,36 +329,269 @@ describe('DesktopSessionService', () => {
     expect(kvService.values.has(SESSION_STORAGE_KEY)).toBe(false);
   });
 
-  it('discards an expired descriptor before validating the API key', async () => {
-    const expiredSession = {
-      ...createSession(),
-      sessionCookie: {
-        ...VALID_COOKIE,
-        expiresAt: '2020-01-01T00:00:00.000Z',
-      },
+  describe('checking a stored login', () => {
+    const storeSession = (session: object = createSession()): void => {
+      kvService.values.set(
+        SESSION_STORAGE_KEY,
+        encryptForTest(JSON.stringify(session)),
+      );
     };
-    kvService.values.set(
-      SESSION_STORAGE_KEY,
-      encryptForTest(JSON.stringify(expiredSession)),
-    );
-    globalThis.fetch = (async () => {
-      throw new Error('Expired sessions must not reach the API.');
-    }) as typeof fetch;
+    const failWith =
+      (error: Error): StubAnswer =>
+      () => {
+        throw error;
+      };
+    const timeout = new DOMException('Timed out', 'TimeoutError');
+    const offline = new TypeError('fetch failed', {
+      cause: { code: 'ENOTFOUND' },
+    });
 
+    const outages: [string, string, Parameters<typeof stubSessionApi>[0]][] = [
+      [
+        'an API key check that times out',
+        'API key check failed (TimeoutError)',
+        { whoami: failWith(timeout) },
+      ],
+      [
+        'no network',
+        'API key check failed (ENOTFOUND)',
+        { webSession: failWith(offline), whoami: failWith(offline) },
+      ],
+      [
+        'a server error',
+        'API key check failed (HTTP 503)',
+        { whoami: () => jsonResponse({}, 503) },
+      ],
+      [
+        'a rate limit',
+        'API key check failed (HTTP 429)',
+        { whoami: () => jsonResponse({}, 429) },
+      ],
+      [
+        'an HTML page from a captive portal',
+        'API key check failed (SyntaxError)',
+        { whoami: () => new Response('<html></html>') },
+      ],
+      [
+        'a web session check that fails',
+        'web session check failed (HTTP 500)',
+        { webSession: () => jsonResponse({}, 500) },
+      ],
+      [
+        'a server without a web session endpoint',
+        'web session check failed (HTTP 404)',
+        { webSession: () => jsonResponse({}, 404) },
+      ],
+    ];
+
+    for (const [name, reason, answers] of outages) {
+      it(`keeps the login and its cookie through ${name}`, async () => {
+        storeSession();
+        stubSessionApi(answers);
+        const logs: string[] = [];
+        const service = createSessionService(kvService, cookieMock, logs);
+
+        await expect(service.validateStoredSession()).resolves.toEqual(
+          createSession(),
+        );
+
+        expect(service.hasUnconfirmedSession).toBe(true);
+        expect(service.getSession()).toEqual(createSession());
+        expect(cookieMock.jar.get(VALID_COOKIE.cookieName)).toBe(
+          VALID_COOKIE.cookieValue,
+        );
+        expect(logs).toEqual([`desktop login kept: ${reason}`]);
+      });
+    }
+
+    const rejections: [string, string, Parameters<typeof stubSessionApi>[0]][] =
+      [
+        [
+          'the API key is revoked',
+          'API key rejected (HTTP 401)',
+          { whoami: () => jsonResponse({}, 401) },
+        ],
+        [
+          'the web session is revoked',
+          'web session was revoked or has expired',
+          { webSession: () => jsonResponse(null) },
+        ],
+        [
+          'the web session is revoked and the other check fails',
+          'web session was revoked or has expired',
+          {
+            webSession: () => jsonResponse(null),
+            whoami: failWith(offline),
+          },
+        ],
+      ];
+
+    for (const [name, reason, answers] of rejections) {
+      it(`signs out and logs why when ${name}`, async () => {
+        storeSession();
+        cookieMock.jar.set(VALID_COOKIE.cookieName, VALID_COOKIE.cookieValue);
+        stubSessionApi(answers);
+        const logs: string[] = [];
+        const service = createSessionService(kvService, cookieMock, logs);
+
+        await expect(service.validateStoredSession()).resolves.toBeNull();
+
+        expect(service.hasUnconfirmedSession).toBe(false);
+        expect(kvService.values.has(SESSION_STORAGE_KEY)).toBe(false);
+        expect(cookieMock.jar.size).toBe(0);
+        expect(logs).toEqual([`desktop signed out: ${reason}`]);
+      });
+    }
+
+    it('stores the renewed expiry so the login outlives its first 7 days', async () => {
+      const renewedExpiry = '2099-09-11T12:00:00.000Z';
+      storeSession();
+      stubSessionApi({
+        webSession: () =>
+          jsonResponse({ session: { expiresAt: renewedExpiry } }),
+      });
+
+      await createSessionService(kvService, cookieMock).validateStoredSession();
+
+      expect(
+        createSessionService(kvService, cookieMock).getSession()?.sessionCookie
+          .expiresAt,
+      ).toBe(renewedExpiry);
+      expect(cookieMock.setCalls.at(-1)).toMatchObject({
+        expirationDate: Date.parse(renewedExpiry) / 1_000,
+        value: VALID_COOKIE.cookieValue,
+      });
+    });
+
+    it('asks the server about a past stored expiry, and recovers after an outage', async () => {
+      storeSession({
+        ...createSession(),
+        sessionCookie: {
+          ...VALID_COOKIE,
+          expiresAt: '2020-01-01T00:00:00.000Z',
+        },
+      });
+      const service = createSessionService(kvService, cookieMock);
+
+      stubSessionApi({
+        webSession: failWith(offline),
+        whoami: failWith(offline),
+      });
+      expect(await service.validateStoredSession()).not.toBeNull();
+      expect(service.hasUnconfirmedSession).toBe(true);
+
+      stubSessionApi();
+      await expect(service.validateStoredSession()).resolves.toEqual(
+        createSession(),
+      );
+      expect(service.hasUnconfirmedSession).toBe(false);
+      expect(cookieMock.jar.get(VALID_COOKIE.cookieName)).toBe(
+        VALID_COOKIE.cookieValue,
+      );
+    });
+
+    it('keeps the login when the cookie jar refuses its cookie', async () => {
+      storeSession();
+      stubSessionApi();
+      cookieMock.cookies.set = async () => {
+        throw new Error('cookie store unavailable');
+      };
+      const service = createSessionService(kvService, cookieMock);
+
+      await expect(service.validateStoredSession()).resolves.toEqual(
+        createSession(),
+      );
+      expect(kvService.values.has(SESSION_STORAGE_KEY)).toBe(true);
+    });
+
+    it('keeps a stored login the keychain refuses to read for one launch', async () => {
+      storeSession();
+      const stored = kvService.values.get(SESSION_STORAGE_KEY);
+      const { decryptString } = electronMockState.safeStorage;
+      electronMockState.safeStorage.decryptString = () => {
+        throw new Error('keychain refused');
+      };
+      const logs: string[] = [];
+
+      await expect(
+        createSessionService(
+          kvService,
+          cookieMock,
+          logs,
+        ).validateStoredSession(),
+      ).resolves.toBeNull();
+
+      electronMockState.safeStorage.decryptString = decryptString;
+      expect(kvService.values.get(SESSION_STORAGE_KEY)).toBe(stored);
+      expect(logs).toEqual(['desktop login could not be read; it was kept']);
+      expect(createSessionService(kvService, cookieMock).getSession()).toEqual(
+        createSession(),
+      );
+    });
+
+    it('never undoes a sign-out or new sign-in that happens during a check', async () => {
+      for (const outcome of ['valid', 'rejected'] as const) {
+        for (const next of ['signed-out', 'new-login'] as const) {
+          storeSession();
+          let release: () => void = () => {};
+          const gate = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          stubSessionApi({
+            whoami: async () => {
+              await gate;
+              return outcome === 'valid'
+                ? jsonResponse({ data: { user: WHOAMI_USER } })
+                : jsonResponse({}, 401);
+            },
+          });
+          const service = createSessionService(kvService, cookieMock);
+          const newSession = { ...createSession(), token: 'gf_new_key' };
+          const check = service.validateStoredSession();
+
+          if (next === 'new-login') {
+            await service.setSession(newSession);
+          } else {
+            await service.clearSession('test sign-out');
+          }
+          release();
+
+          const expected = next === 'new-login' ? newSession : null;
+          expect(await check).toEqual(expected);
+          expect(service.getSession()).toEqual(expected);
+        }
+      }
+    });
+  });
+
+  it('keeps the previous login when a new sign-in cannot be stored', async () => {
     const service = createSessionService(kvService, cookieMock);
+    await service.setSession(createSession());
+    const { setValue } = kvService;
+    kvService.setValue = async () => {
+      kvService.setValue = setValue;
+      throw new Error('disk full');
+    };
 
-    await expect(service.validateStoredSession()).resolves.toBeNull();
-    expect(kvService.values.has(SESSION_STORAGE_KEY)).toBe(false);
-    expect(cookieMock.removeCalls).toEqual([
-      [APP_ORIGIN, VALID_COOKIE.cookieName],
-    ]);
+    await expect(
+      service.setSession({
+        ...createSession(),
+        sessionCookie: { ...VALID_COOKIE, cookieValue: 'new.signature' },
+        token: 'gf_new_key',
+      }),
+    ).rejects.toThrow('disk full');
+
+    expect(service.getSession()).toEqual(createSession());
+    expect(cookieMock.jar.get(VALID_COOKIE.cookieName)).toBe(
+      VALID_COOKIE.cookieValue,
+    );
   });
 
   it('clears both the shell cookie and API key on sign-out', async () => {
     const service = createSessionService(kvService, cookieMock);
     await service.setSession(createSession());
 
-    await service.clearSession();
+    await service.clearSession('test sign-out');
 
     expect(kvService.values.has(SESSION_STORAGE_KEY)).toBe(false);
     expect(cookieMock.removeCalls).toEqual([
@@ -374,7 +606,7 @@ describe('DesktopSessionService', () => {
     const service = createSessionService(kvService, cookieMock);
     await service.setSession(createSession());
 
-    await expect(service.clearSession()).rejects.toThrow(
+    await expect(service.clearSession('test sign-out')).rejects.toThrow(
       'cookie store unavailable',
     );
     expect(service.getSession()).toEqual(createSession());
@@ -746,6 +978,7 @@ describe('DesktopSessionService per-server isolation', () => {
       },
       APP_ORIGIN,
       cookieMock.cookies,
+      ignoreLog,
     );
 
     await cloudService.setSession(createSession());
@@ -783,6 +1016,7 @@ describe('DesktopSessionService per-server isolation', () => {
       { ...TEST_ENVIRONMENT, serverId: 'self-hosted-0123456789abcdef' },
       APP_ORIGIN,
       cookieMock.cookies,
+      ignoreLog,
     );
 
     expect(await service.validateStoredSession()).toBeNull();

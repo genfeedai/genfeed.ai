@@ -17,6 +17,10 @@ export default mergeConfig(
     resolve: {
       alias: [
         {
+          find: '@genfeedai/workflows/ui/styles',
+          replacement: require.resolve('@genfeedai/workflows/ui/styles'),
+        },
+        {
           find: /^@app-i18n\/(.*)$/,
           replacement: path.resolve(__dirname, './i18n/$1'),
         },

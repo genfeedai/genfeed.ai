@@ -49,10 +49,12 @@ const STATUS_ICONS: Record<ThreadListStatus, ReactElement> = {
 /**
  * One group of a flat thread list: a quiet header with the count, then plain
  * rows. The header folds the group away, and folded rows stay out of the
- * accessibility tree. A group with nothing in it renders nothing.
+ * accessibility tree. A group with nothing in it, and nothing more to load,
+ * renders nothing.
  */
 export function ThreadListSection({
   children,
+  hasMore = false,
   isDefaultCollapsed = false,
   itemCount,
   selection,
@@ -62,7 +64,7 @@ export function ThreadListSection({
   const listId = useId();
   const [isOpen, setIsOpen] = useState(!isDefaultCollapsed);
 
-  if (itemCount === 0) {
+  if (itemCount === 0 && !hasMore) {
     return null;
   }
 
@@ -78,9 +80,12 @@ export function ThreadListSection({
           withWrapper={false}
         >
           <span>{title}</span>
-          <span className="tabular-nums text-muted-foreground/70">
-            · {itemCount}
-          </span>
+          {itemCount > 0 ? (
+            <span className="tabular-nums text-muted-foreground/70">
+              · {itemCount}
+              {hasMore ? '+' : null}
+            </span>
+          ) : null}
           <ChevronDown
             className={cn(
               'size-3.5 transition-transform motion-reduce:transition-none',

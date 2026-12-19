@@ -67,6 +67,8 @@ export interface AgentThreadsPanelProps {
   /** More resolved threads exist than `resolvedThreads` carries. */
   hasMoreResolved?: boolean;
   isLoadingMoreResolved?: boolean;
+  /** Starts a new thread. Leave out to hide the button. */
+  onNewThread?: () => void;
   /** Loads the next page of resolved threads. Leave out to hide the action. */
   onLoadMoreResolved?: () => void | Promise<void>;
   /** Threads with a resolve or reopen in flight. */

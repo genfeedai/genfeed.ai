@@ -1,0 +1,13 @@
+@import "../../../styles/globals.css";
+@source "../../src/components/AgentFullPage.tsx";
+@source "../../src/components/AgentFullPageMobileDrawers.tsx";
+@source "../../src/components/AgentPanel.tsx";
+@source "../../src/components/AgentOutputsPanel.tsx";
+@source "../../src/components/AgentMediaArtifactPreview.tsx";
+@source "../../../ui/src/components/agent-panel/AgentPanelShell.tsx";
+@source "../../../ui/src/primitives/button.variants.ts";
+@source "../../../ui/src/primitives/drawer.tsx";
+
+body {
+  margin: 0;
+}

@@ -435,14 +435,14 @@ describe('proxy', () => {
     },
   );
 
-  it('redirects a signed-in user on /login without callbackUrl to workspace overview', async () => {
+  it('redirects a signed-in user on /login without callbackUrl to the brand address, which opens their home app', async () => {
     const { default: proxy } = await import('./proxy');
 
     const response = await proxy(makeSignedInRequest('/login'));
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+      'http://localhost:3000/acme/moonrise-studio',
     );
   });
 
@@ -457,7 +457,7 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+      'http://localhost:3000/acme/moonrise-studio',
     );
   });
 
@@ -479,7 +479,7 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+      'http://localhost:3000/acme/moonrise-studio',
     );
   });
 
@@ -495,7 +495,7 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+      'http://localhost:3000/acme/moonrise-studio',
     );
   });
 
@@ -544,7 +544,7 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+      'http://localhost:3000/acme/moonrise-studio',
     );
   });
 
@@ -773,18 +773,18 @@ describe('proxy', () => {
     );
   });
 
-  it('redirects signed-in root to the active workspace overview', async () => {
+  it('redirects signed-in root to the active brand, which opens the home app', async () => {
     const { default: proxy } = await import('./proxy');
 
     const response = await proxy(makeSignedInRequest('/'));
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+      'http://localhost:3000/acme/moonrise-studio',
     );
   });
 
-  it('preserves root task context for workspace overview', async () => {
+  it('preserves root task context on the brand address', async () => {
     const { default: proxy } = await import('./proxy');
 
     const response = await proxy(
@@ -795,7 +795,7 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview?taskSource=workspace&taskId=task-42',
+      'http://localhost:3000/acme/moonrise-studio?taskSource=workspace&taskId=task-42',
     );
   });
 
@@ -1243,7 +1243,7 @@ describe('proxy', () => {
     });
   });
 
-  it('redirects completed users with a seeded brand to workspace overview', async () => {
+  it('redirects completed users with a seeded brand to that brand', async () => {
     fetchMock.mockImplementation(async (input: string | URL) => {
       const url = String(input);
 
@@ -1284,7 +1284,7 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/default/workspace/overview',
+      'http://localhost:3000/acme/default',
     );
   });
 
@@ -1324,7 +1324,7 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+      'http://localhost:3000/acme/moonrise-studio',
     );
   });
 
@@ -1377,7 +1377,7 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+      'http://localhost:3000/acme/moonrise-studio',
     );
   });
 
@@ -1454,7 +1454,7 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+      'http://localhost:3000/acme/moonrise-studio',
     );
   });
 
@@ -2076,7 +2076,7 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+      'http://localhost:3000/acme/moonrise-studio',
     );
   });
 
@@ -2102,7 +2102,7 @@ describe('proxy', () => {
 
     expect(recoveredResponse.status).toBe(307);
     expect(recoveredResponse.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+      'http://localhost:3000/acme/moonrise-studio',
     );
     expect(
       fetchMock.mock.calls.some(([input]) =>
@@ -2364,6 +2364,44 @@ describe('proxy', () => {
     );
   });
 
+  it('redirects signed-in root to the organization address when no brand exists', async () => {
+    fetchMock.mockImplementation(async (input: string | URL) => {
+      const url = String(input);
+
+      if (url.endsWith('/auth/token')) {
+        return new Response(JSON.stringify({ token: BEARER_TOKEN }), {
+          status: 200,
+        });
+      }
+
+      if (url.endsWith('/auth/bootstrap')) {
+        return new Response(
+          JSON.stringify({
+            access: {},
+            brands: [],
+          }),
+          { status: 200 },
+        );
+      }
+
+      if (url.endsWith('/organizations?mine=true')) {
+        return new Response(
+          JSON.stringify([{ isActive: true, slug: 'acme' }]),
+          { status: 200 },
+        );
+      }
+
+      return new Response('not found', { status: 404 });
+    });
+
+    const { default: proxy } = await import('./proxy');
+
+    const response = await proxy(makeSignedInRequest('/'));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('http://localhost:3000/acme');
+  });
+
   it('keeps signed-in personal settings on the canonical personal route', async () => {
     const { default: proxy } = await import('./proxy');
 
@@ -2435,7 +2473,7 @@ describe('proxy', () => {
       if (hasSession) {
         expect(response.status).toBe(307);
         expect(response.headers.get('location')).toBe(
-          'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+          'http://localhost:3000/acme/moonrise-studio',
         );
       } else {
         expect(response.status).toBe(200);
@@ -2465,7 +2503,7 @@ describe('proxy', () => {
       expect(response.status).toBe(307);
       expect(response.headers.get('location')).toBe(
         hasSession
-          ? 'http://localhost:3000/acme/moonrise-studio/workspace/overview'
+          ? 'http://localhost:3000/acme/moonrise-studio'
           : 'http://localhost:3000/login',
       );
     });
@@ -2634,7 +2672,7 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/workspace/overview',
+      'http://localhost:3000/acme/moonrise-studio',
     );
     expect(
       fetchMock.mock.calls.some(([input]) =>
@@ -2772,7 +2810,7 @@ describe('proxy', () => {
     expect(response.status).toBe(200);
   });
 
-  it('redirects the keyless self-hosted root to the seeded workspace overview', async () => {
+  it('redirects the keyless self-hosted root to the seeded brand', async () => {
     vi.stubEnv('NEXT_PUBLIC_BETTER_AUTH_ENABLED', 'false');
     vi.stubEnv('BETTER_AUTH_SECRET', undefined);
 
@@ -2782,7 +2820,7 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/default/default/workspace/overview',
+      'http://localhost:3000/default/default',
     );
   });
 

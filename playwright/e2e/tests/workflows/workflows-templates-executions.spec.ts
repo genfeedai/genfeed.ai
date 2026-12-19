@@ -64,7 +64,7 @@ test.describe('Workflow templates & executions interactions', () => {
     await expectNoErrorOverlay(authenticatedPage);
   });
 
-  test('templates can be filtered by category tabs', async ({
+  test('templates can be filtered by the category column', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(brandPath(WORKFLOW_TEMPLATES_ROUTE), {
@@ -75,10 +75,17 @@ test.describe('Workflow templates & executions interactions', () => {
       authenticatedPage.getByRole('link', { name: 'Templates' }).first(),
     ).toBeVisible();
 
-    // Click through a couple of category filter buttons, then back to All.
-    await tryClick(authenticatedPage, 'button:has-text("Social")');
-    await tryClick(authenticatedPage, 'button:has-text("Video")');
-    await tryClick(authenticatedPage, 'button:has-text("All")');
+    const column = authenticatedPage.getByTestId('templates-browse-section');
+    const tiles = authenticatedPage.getByTestId('workflow-template-card');
+    await expect(tiles.first()).toBeVisible();
+    const total = await tiles.count();
+
+    await column.getByRole('button', { name: /^Video/ }).click();
+    await expect(tiles).toHaveCount(1);
+    await expect(tiles.first()).toContainText(testWorkflowTemplates[1].name);
+
+    await column.getByRole('button', { name: /^All categories/i }).click();
+    await expect(tiles).toHaveCount(total);
 
     await expect(authenticatedPage.locator('body')).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);
@@ -97,9 +104,13 @@ test.describe('Workflow templates & executions interactions', () => {
 
     // A template that is also in the system catalog is one installable row
     // (#7065), so "Use template" is a button that installs and opens it.
-    await authenticatedPage
+    // Like every media tile, it shows its actions while hovered.
+    const tile = authenticatedPage
+      .getByTestId('workflow-template-card')
+      .first();
+    await tile.hover();
+    await tile
       .getByRole('button', { name: 'Use template', exact: true })
-      .first()
       .click();
     await expect
       .poll(() => new URL(authenticatedPage.url()).pathname)
