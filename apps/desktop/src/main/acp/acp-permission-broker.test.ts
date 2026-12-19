@@ -158,7 +158,7 @@ describe('AcpPermissionBroker', () => {
         requestId: emitted[0].requestId,
         turnId: 'turn-2',
       }),
-    ).toBe(true);
+    ).toBe('allowed-workspace');
     expect(await firstPromise).toEqual({
       outcome: { optionId: 'allow', outcome: 'selected' },
     });
@@ -206,6 +206,93 @@ describe('AcpPermissionBroker', () => {
     expect(emitted).toHaveLength(1);
     broker.cancelTurnPermissions('turn-cancel');
     expect(await pending).toEqual({ outcome: { outcome: 'cancelled' } });
+  });
+
+  it('reports what it did with each decision instead of what was asked for', async () => {
+    const broker = new AcpPermissionBroker();
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+    const request = (
+      command: string,
+      turnId: string,
+      options: typeof STD_OPTIONS = STD_OPTIONS,
+    ) =>
+      broker.requestPermission({
+        emitRequest: (e) => emitted.push(e),
+        permissionParams: {
+          options,
+          toolCall: { kind: 'execute', rawInput: { command }, title: command },
+        },
+        redactSecrets: (v) => v,
+        turnId,
+        workspaceRoot: workspaceDir,
+      });
+    const respond = (
+      decision: 'allow-always-workspace' | 'allow-once' | 'deny',
+      turnId: string,
+    ) =>
+      broker.respond({
+        decision,
+        requestId: emitted[emitted.length - 1].requestId,
+        turnId,
+      });
+
+    const once = request('ffmpeg -i a.mp4 b.mp4', 'turn-once');
+    expect(respond('allow-once', 'turn-other')).toBe('expired');
+    expect(respond('allow-once', 'turn-once')).toBe('allowed-once');
+    expect(respond('allow-once', 'turn-once')).toBe('expired');
+    await once;
+
+    const denied = request('ffmpeg -i a.mp4 b.mp4', 'turn-deny');
+    expect(respond('deny', 'turn-deny')).toBe('denied');
+    await denied;
+
+    // A shell interpreter can never get a workspace grant.
+    const shell = request('bash -c "echo hi"', 'turn-shell');
+    expect(respond('allow-always-workspace', 'turn-shell')).toBe(
+      'allowed-once',
+    );
+    await shell;
+
+    // The agent offers no one-time option, so nothing was allowed.
+    const onlyAlways = request('ffmpeg -i a.mp4 b.mp4', 'turn-always', [
+      { kind: 'allow_always', name: 'Allow always', optionId: 'always' },
+    ]);
+    expect(respond('allow-always-workspace', 'turn-always')).toBe('cancelled');
+    expect(await onlyAlways).toEqual({ outcome: { outcome: 'cancelled' } });
+
+    const stopped = request('ffmpeg -i a.mp4 b.mp4', 'turn-stopped');
+    broker.cancelTurnPermissions('turn-stopped');
+    expect(respond('allow-once', 'turn-stopped')).toBe('expired');
+    await stopped;
+  });
+
+  it('reports an answer that arrives after the timeout as expired', async () => {
+    const broker = new AcpPermissionBroker({ permissionTimeoutMs: 1 });
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+    const result = await broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'ffmpeg -i a.mp4 b.mp4' },
+          title: 'Run ffmpeg',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-late',
+      workspaceRoot: workspaceDir,
+    });
+    expect(result).toEqual({
+      outcome: { optionId: 'deny', outcome: 'selected' },
+    });
+    expect(
+      broker.respond({
+        decision: 'allow-once',
+        requestId: emitted[0].requestId,
+        turnId: 'turn-late',
+      }),
+    ).toBe('expired');
   });
 
   it('never honors a cross-kind optionId or hands allow_always to the ACP agent on allow-always-workspace', async () => {
