@@ -51,6 +51,30 @@ describe('mapTwitterApiError', () => {
     ).toBe('X is busy. Try again after 2026-08-18T00:53:20.000Z.');
   });
 
+  it.each([
+    [402, 'https://api.x.com/2/problems/credits-depleted', 'credits depleted'],
+    [
+      403,
+      'https://api.x.com/2/problems/spend-cap-reached',
+      'Monthly spend cap reached',
+    ],
+  ])(
+    'names depleted credits on a %s that carries quota headers',
+    (code, type, detail) => {
+      const error = Object.assign(
+        new Error(`Request failed with code ${code} - ${detail}`),
+        {
+          code,
+          data: { detail, status: code, type },
+          rateLimit: { limit: 300, remaining: 299, reset: 1_797_634_919 },
+        },
+      );
+
+      expect(isTwitterRateLimitError(error)).toBe(false);
+      expect(mapTwitterApiError(error)).toBe(X_CREDITS_DEPLETED_ERROR);
+    },
+  );
+
   it('maps missing-credential failures separately from tier limits', () => {
     expect(
       mapTwitterApiError(new Error('401 Unauthorized — token expired')),

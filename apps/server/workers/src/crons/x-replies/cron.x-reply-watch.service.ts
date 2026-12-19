@@ -8,6 +8,7 @@ import { TwitterService } from '@api/services/integrations/twitter/services/twit
 import type { TwitterInboxTweet } from '@api/services/integrations/twitter/services/twitter-inbox.service';
 import {
   getTwitterRetryAfterMs,
+  isTwitterCreditsDepletedError,
   isTwitterRateLimitError,
   isTwitterScopeOrTierError,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
@@ -494,15 +495,16 @@ export class CronXReplyWatchService {
     credential: XReplyWatchCredential,
     error: unknown,
   ): Promise<void> {
-    const backoffMs = isTwitterRateLimitError(error)
-      ? getTwitterRetryAfterMs(
-          error,
-          X_REPLY_WATCH_RATE_LIMIT_FALLBACK_MS,
-          X_REPLY_WATCH_RATE_LIMIT_MAX_MS,
-        )
-      : isTwitterScopeOrTierError(error)
-        ? X_REPLY_WATCH_TIER_BACKOFF_MS
-        : undefined;
+    const backoffMs =
+      isTwitterRateLimitError(error) || isTwitterCreditsDepletedError(error)
+        ? getTwitterRetryAfterMs(
+            error,
+            X_REPLY_WATCH_RATE_LIMIT_FALLBACK_MS,
+            X_REPLY_WATCH_RATE_LIMIT_MAX_MS,
+          )
+        : isTwitterScopeOrTierError(error)
+          ? X_REPLY_WATCH_TIER_BACKOFF_MS
+          : undefined;
 
     if (backoffMs !== undefined) {
       await this.cacheService.set(
