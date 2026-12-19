@@ -67,6 +67,7 @@ export default function PostsList({
 
   const translate = useTranslations('pages.posts.list.collection');
   const translateRemoval = useTranslations('ui.postRemoval');
+  const translateTotal = useTranslations('ui.listTotals');
   const { setLeadingNode } = usePostsLayout();
   const {
     currentPage,
@@ -307,7 +308,7 @@ export default function PostsList({
           <div className="mt-4">
             <Pagination
               totalItems={pagination.total}
-              totalLabel="posts"
+              totalLabel={translateTotal('posts', { count: pagination.total })}
               currentPage={currentPage}
               totalPages={pagination.totalPages}
               onPageChange={handlePageChange}

@@ -50,6 +50,7 @@ export default function OutreachCampaignDetail() {
   const translateText = useTranslations('pages.outreachCampaign.detail');
 
   const translate = useTranslations('pages.outreachCampaign');
+  const translateTotal = useTranslations('ui.listTotals');
   const {
     campaign,
     handleAddDmRecipients,
@@ -277,7 +278,9 @@ export default function OutreachCampaignDetail() {
 
             <AutoPagination
               showTotal
-              totalLabel="targets"
+              totalLabel={translateTotal('targets', {
+                count: pageTotals.totalDocs,
+              })}
               totals={pageTotals}
             />
           </>

@@ -107,9 +107,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} programs / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -520,5 +520,20 @@ describe('AgentCampaignsPage', () => {
     expect(
       screen.getByRole('navigation', { name: 'pagination' }),
     ).toHaveTextContent('61 programs / 5 pages');
+  });
+
+  it('counts a single program in the singular', () => {
+    mockUseAgentCampaigns.mockReturnValue({
+      campaigns: mockCampaigns.slice(0, 1),
+      pageTotals: { totalDocs: 1, totalPages: 1 },
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    });
+    render(<AgentCampaignsPage />);
+
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent('1 program / 1 pages');
   });
 });
