@@ -182,6 +182,84 @@ test('frontend measurements and comments use the same affected consumers', () =>
   assert.match(links, /docs:[\s\S]*?'\*\*\/\*\.mdx'/);
 });
 
+test('bundle reports open a comment only when a route moved', async (t) => {
+  const bundle = read('.github/workflows/_bundle-size.yml');
+  const source = bundle
+    .split('          script: |\n')
+    .at(-1)
+    .split('\n')
+    .map((line) => line.slice(12))
+    .join('\n');
+  const temp = mkdtempSync(path.join(os.tmpdir(), 'bundle-comment-'));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+
+  const render = (headBytes) => {
+    const manifest = (bytes) => ({
+      app: 'app',
+      generatedAt: '',
+      routes: [{ chunkCount: 1, firstLoadGzipBytes: bytes, route: '/' }],
+      sharedGzipBytes: 1024,
+    });
+    const file = (name) => path.join(temp, name);
+    writeFileSync(file('base.json'), JSON.stringify(manifest(10_000)));
+    writeFileSync(file('head.json'), JSON.stringify(manifest(headBytes)));
+    const result = spawnSync(
+      'bun',
+      [
+        'run',
+        'scripts/compare-bundle-manifests.ts',
+        ...['--base', file('base.json')],
+        ...['--head', file('head.json')],
+        ...['--out', file('report.md')],
+      ],
+      { cwd: root, encoding: 'utf8' },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    return readFileSync(file('report.md'), 'utf8');
+  };
+
+  const run = async (report, comments) => {
+    const calls = [];
+    const AsyncFunction = (async () => {}).constructor;
+    await new AsyncFunction(
+      'require',
+      'process',
+      'github',
+      'context',
+      'core',
+      source,
+    )(
+      () => ({ readFileSync: () => report }),
+      { env: { BUNDLE_APP: 'app' } },
+      {
+        paginate: async () => comments,
+        rest: {
+          issues: {
+            createComment: async ({ body }) => calls.push(['create', body]),
+            updateComment: async ({ body }) => calls.push(['update', body]),
+          },
+        },
+      },
+      { issue: { number: 1 }, repo: { owner: 'o', repo: 'r' } },
+      { info: () => {} },
+    );
+    return calls;
+  };
+
+  const marker = '<!-- bundle-size:app -->';
+  const earlier = [{ body: `${marker}\nold`, id: 7 }];
+  const unchanged = render(10_100);
+  const moved = render(20_000);
+  assert.deepEqual(await run(unchanged, []), []);
+  assert.deepEqual(await run(unchanged, earlier), [
+    ['update', `${marker}\n${unchanged}`],
+  ]);
+  assert.deepEqual(await run(moved, []), [['create', `${marker}\n${moved}`]]);
+  assert.deepEqual(await run(moved, earlier), [
+    ['update', `${marker}\n${moved}`],
+  ]);
+});
+
 test('future delivery workflows default to validation and fail on missing artifacts', () => {
   const browser = read('.github/workflows/browser-extension-submit.yml');
   assert.match(browser, /submit:[\s\S]*?type: boolean\n {8}default: false/);
