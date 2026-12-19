@@ -40,8 +40,9 @@ describe('ArticleAbout', () => {
     expect(
       screen.getByRole('link', { name: 'More from Genfeed' }),
     ).toHaveAttribute('href', '/@genfeedai');
-    // jsdom never preloads the logo, so the avatar shows the initial.
-    expect(screen.getByText('G')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Genfeed logo' }).getAttribute('src'),
+    ).toContain('logo.svg');
     expect(screen.getByRole('link', { name: /twitter\/x/i })).toHaveAttribute(
       'href',
       'https://x.com/genfeedai',
