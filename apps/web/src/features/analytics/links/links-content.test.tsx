@@ -144,6 +144,7 @@ describe('LinksContent', () => {
     expect(screen.getByText('Pricing is live')).toBeInTheDocument();
     expect(screen.getByText('Direct')).toBeInTheDocument();
     expect(await screen.findByText('https://s.test/abc')).toBeInTheDocument();
+    expect(screen.getByText('1 link')).toBeInTheDocument();
     expect(screen.getByText('https://example.com/pricing')).toBeInTheDocument();
     expect(mocks.getResults.mock.calls[0][0]).toMatchObject({
       brandId: 'brand-1',

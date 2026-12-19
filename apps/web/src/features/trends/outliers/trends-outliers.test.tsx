@@ -150,6 +150,13 @@ describe('TrendsOutliers', () => {
     ).toBeInTheDocument();
   });
 
+  it('counts one outlier in the singular', () => {
+    mocks.posts = [post('a')];
+    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+
+    expect(screen.getByText('1 outlier')).toBeInTheDocument();
+  });
+
   it('reloads the outliers from the Refresh button', () => {
     render(<TrendsOutliers onSourceChange={vi.fn()} />);
 

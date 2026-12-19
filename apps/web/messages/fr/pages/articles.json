@@ -11,7 +11,6 @@
     "emptyLabel": "Aucun article trouvé",
     "emptyTitle": "Aucun article pour l’instant",
     "emptyDescription": "Créez votre premier article pour commencer à bâtir votre bibliothèque de contenu.",
-    "totalLabel": "articles",
     "open": "Ouvrir {label}"
   },
   "traffic": {

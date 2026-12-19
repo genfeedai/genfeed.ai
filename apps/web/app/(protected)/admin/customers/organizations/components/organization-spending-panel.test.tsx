@@ -114,7 +114,7 @@ describe('OrganizationSpendingPanel', () => {
 
     expect(screen.getByLabelText('pagination')).toHaveAttribute(
       'data-total-label',
-      'users',
+      'user',
     );
     const row = screen
       .getByText('ada@example.com')
@@ -149,6 +149,10 @@ describe('OrganizationSpendingPanel', () => {
     });
     expect(screen.getByLabelText('pagination')).toHaveTextContent(
       '61 rows / 5 pages',
+    );
+    expect(screen.getByLabelText('pagination')).toHaveAttribute(
+      'data-total-label',
+      'users',
     );
   });
   it('starts with empty totals while the report loads', () => {

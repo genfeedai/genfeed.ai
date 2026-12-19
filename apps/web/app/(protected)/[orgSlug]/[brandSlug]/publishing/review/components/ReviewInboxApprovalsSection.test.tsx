@@ -152,6 +152,12 @@ describe('ReviewInboxApprovalsSection', () => {
     expect(screen.getByText('No preview')).toBeInTheDocument();
   });
 
+  it('counts one approval in the singular', () => {
+    render(<ReviewInboxApprovalsSection approvals={state()} />);
+
+    expect(screen.getByText('1 approval')).toBeInTheDocument();
+  });
+
   it('paginates the approvals ten at a time', () => {
     const items = Array.from({ length: 12 }, (_, index) => ({
       ...approval,

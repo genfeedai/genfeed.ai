@@ -48,7 +48,6 @@
   },
   "search": "Search workflows",
   "title": "Workflows",
-  "totalLabel": "workflows",
   "types": {
     "all": "All",
     "organization": "Organization",

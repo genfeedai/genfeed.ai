@@ -2794,7 +2794,6 @@
         "reviewContext": "Contexto de revisión",
         "reviewContextDescription": "Abierto desde la bandeja de publicación con el contexto de oportunidad del agente.",
         "status": "Estado",
-        "totalLabel": "oportunidades",
         "unavailable": "No disponible"
       }
     },
@@ -3808,7 +3807,6 @@
         "breakout": "Breakout, 10x o más",
         "outlier": "Atípico, 3x o más"
       },
-      "totalLabel": "atípicos",
       "postBy": "Publicación de {handle}",
       "niches": {
         "ai": "IA",

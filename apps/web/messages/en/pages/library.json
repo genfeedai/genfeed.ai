@@ -444,8 +444,7 @@
         "STYLE": "Style"
       },
       "removed": "Removed {name}.",
-      "title": "Elements",
-      "totalLabel": "elements"
+      "title": "Elements"
     }
   },
   "overview": {

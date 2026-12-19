@@ -52,6 +52,7 @@ function openCreateArticleModal(): void {
 
 export default function ArticlesList({ status = 'draft' }: ArticlesListProps) {
   const translate = useTranslations('pages.articles.list');
+  const translateTotal = useTranslations('ui.listTotals');
   const { brandId, organizationId } = useCollectionScope();
   const { href } = useOrgUrl();
   const searchParams = useSearchParams();
@@ -216,7 +217,9 @@ export default function ArticlesList({ status = 'draft' }: ArticlesListProps) {
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={translate('totalLabel')}
+          totalLabel={translateTotal('articles', {
+            count: articlesQuery.data?.totals.totalDocs ?? 0,
+          })}
           totals={articlesQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

@@ -24,6 +24,7 @@ const EMPTY_IMAGES: Image[] = [];
 
 export default function TrainingSourcesTab() {
   const translate = useTranslations('pages.adminTrainings.sourcesTab');
+  const translateTotal = useTranslations('ui.listTotals');
   const { training } = useTraining();
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -84,7 +85,9 @@ export default function TrainingSourcesTab() {
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="sources"
+          totalLabel={translateTotal('sources', {
+            count: sourcesPage?.total ?? 0,
+          })}
           totals={
             sourcesPage
               ? {

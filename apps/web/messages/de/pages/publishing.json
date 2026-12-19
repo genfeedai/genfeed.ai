@@ -495,7 +495,6 @@
     "inbox": {
       "needsYou": "Sie sind gefragt",
       "ariaLabel": "Ausstehende Genehmigungen",
-      "totalLabel": "Genehmigungen",
       "noPreview": "Keine Vorschau",
       "previewImage": "Vorschau des Mediums, das diese Anfrage verwenden würde",
       "previewVideo": "Vorschau des Videos, das diese Anfrage verwenden würde",

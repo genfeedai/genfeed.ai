@@ -29,8 +29,7 @@
       "views": "Vues",
       "engagement": "Engagement",
       "score": "Score"
-    },
-    "totalLabel": "vidéos"
+    }
   },
   "metricDefinitions": {
     "comments": "Commentaires enregistrés sur l’ensemble des contenus publiés sélectionnés.",
@@ -224,7 +223,6 @@
     "window": "Fenêtre",
     "youtubeMultipleNote": "Ce multiple est calculé par Genfeed à partir du nombre de vues YouTube. Ce n’est pas une métrique fournie par YouTube.",
     "postsLabel": "Publications atypiques",
-    "postsTotalLabel": "publications",
     "loadError": "Impossible de charger les publications atypiques"
   },
   "accounts": {
@@ -508,8 +506,7 @@
         "ledger_usage_unavailable": "Les dépenses actuelles ou les crédits réservés n’ont pas pu être vérifiés.",
         "policy_unreadable": "Le budget de l’agent ou la politique de publication n’a pas pu être vérifié."
       }
-    },
-    "totalLabel": "réponses"
+    }
   },
   "winners": {
     "allPosts": "Toutes les publications",

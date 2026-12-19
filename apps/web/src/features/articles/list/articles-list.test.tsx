@@ -33,6 +33,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ArticlesList from '@/features/articles/list/articles-list';
 import '@testing-library/jest-dom/vitest';
 
+const uiMessages = JSON.parse(
+  readFileSync(
+    join(
+      dirname(fileURLToPath(import.meta.url)),
+      '../../../../messages/en/ui.json',
+    ),
+    'utf8',
+  ),
+);
 const pagesMessages = JSON.parse(
   readFileSync(
     join(
@@ -48,7 +57,7 @@ function IntlWrapper({ children }: PropsWithChildren) {
       locale="en"
       messages={{
         pages: { articles: pagesMessages },
-        ui: { dateRangePicker: { quickRanges: 'Quick ranges' } },
+        ui: uiMessages,
       }}
     >
       {children}
@@ -223,6 +232,7 @@ describe('ArticlesList', () => {
     const client = createTestQueryClient();
     const firstVisit = render(<ArticlesList />, client);
     expect(await screen.findByText('My Draft')).toBeInTheDocument();
+    expect(screen.getByText('1 article')).toBeInTheDocument();
     firstVisit.unmount();
 
     mockFindAll.mockReturnValue(new Promise(() => {}));

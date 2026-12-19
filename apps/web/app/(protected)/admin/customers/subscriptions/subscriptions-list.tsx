@@ -78,6 +78,7 @@ export default function SubscriptionsList() {
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
   const subscriptionT = useTranslations('ui.rowSidebar.subscription');
+  const translateTotal = useTranslations('ui.listTotals');
   const clipboardService = ClipboardService.getInstance();
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -332,7 +333,9 @@ export default function SubscriptionsList() {
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={t('subscriptionsTotalLabel')}
+          totalLabel={translateTotal('organizations', {
+            count: billing?.totals.totalDocs ?? 0,
+          })}
           totals={billing?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

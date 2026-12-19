@@ -275,7 +275,9 @@ function FontFamiliesListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel={elementCopy.plural}
+          totalLabel={elementCopy.totalLabel(
+            fontFamiliesQuery.data?.totals.totalDocs ?? 0,
+          )}
           totals={fontFamiliesQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

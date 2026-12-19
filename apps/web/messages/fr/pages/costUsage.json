@@ -59,7 +59,6 @@
     },
     "ledger": {
       "label": "Historique des générations",
-      "entries": "entrées",
       "creditNotice": "Les débits de crédits sont enregistrés séparément. « Non enregistré » signifie qu’une génération n’a aucun montant de crédits associé. Les exports contiennent jusqu’à 10 000 entrées."
     }
   },

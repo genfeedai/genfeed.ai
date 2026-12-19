@@ -39,7 +39,6 @@
     "title": "Roles",
     "add": "Role",
     "empty": "No roles found",
-    "totalLabel": "roles",
     "noColor": "No color",
     "columns": {
       "label": "Label",

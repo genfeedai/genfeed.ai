@@ -51,6 +51,7 @@ export default function AnalyticsOutliers({
   const remix = useOptionalDiscoveryRemix();
   const { openPostRepurposeModal } = usePostRepurposeModal();
   const translate = useTranslations('pages.analytics.outliers');
+  const translateTotal = useTranslations('ui.listTotals');
   const refreshTrigger = useOptionalAnalyticsContext()?.refreshTrigger ?? 0;
   const filterKey = [brandId, platform, tier].join('|');
   const [pageState, setPageState] = useState({ filterKey, page: 1 });
@@ -286,7 +287,7 @@ export default function AnalyticsOutliers({
         currentPage={page}
         onPageChange={(nextPage) => setPageState({ filterKey, page: nextPage })}
         totalItems={total}
-        totalLabel={translate('postsTotalLabel')}
+        totalLabel={translateTotal('posts', { count: total })}
         totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))}
       />
     </div>

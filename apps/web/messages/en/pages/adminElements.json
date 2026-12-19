@@ -27,81 +27,92 @@
   "empty": "No {plural} found",
   "entities": {
     "blacklist": {
-      "title": "Blacklist",
-      "sentence": "Blacklist",
       "lower": "blacklist",
       "plural": "blacklists",
-      "titlePlural": "Blacklists"
+      "sentence": "Blacklist",
+      "title": "Blacklist",
+      "titlePlural": "Blacklists",
+      "total": "{count, plural, one {blacklist} other {blacklists}}"
     },
     "camera": {
-      "title": "Camera",
-      "sentence": "Camera",
       "lower": "camera",
       "plural": "cameras",
-      "titlePlural": "Cameras"
+      "sentence": "Camera",
+      "title": "Camera",
+      "titlePlural": "Cameras",
+      "total": "{count, plural, one {camera} other {cameras}}"
     },
     "cameraMovement": {
-      "title": "Camera Movement",
-      "sentence": "Camera movement",
       "lower": "camera movement",
       "plural": "camera movements",
-      "titlePlural": "Camera Movements"
+      "sentence": "Camera movement",
+      "title": "Camera Movement",
+      "titlePlural": "Camera Movements",
+      "total": "{count, plural, one {camera movement} other {camera movements}}"
     },
     "lens": {
-      "title": "Lens",
-      "sentence": "Lens",
       "lower": "lens",
       "plural": "lenses",
-      "titlePlural": "Lenses"
+      "sentence": "Lens",
+      "title": "Lens",
+      "titlePlural": "Lenses",
+      "total": "{count, plural, one {lens} other {lenses}}"
     },
     "lighting": {
-      "title": "Lighting",
-      "sentence": "Lighting",
       "lower": "lighting",
       "plural": "lightings",
-      "titlePlural": "Lightings"
+      "sentence": "Lighting",
+      "title": "Lighting",
+      "titlePlural": "Lightings",
+      "total": "{count, plural, one {lighting} other {lightings}}"
     },
     "mood": {
-      "title": "Mood",
-      "sentence": "Mood",
       "lower": "mood",
       "plural": "moods",
-      "titlePlural": "Moods"
+      "sentence": "Mood",
+      "title": "Mood",
+      "titlePlural": "Moods",
+      "total": "{count, plural, one {mood} other {moods}}"
     },
     "scene": {
-      "title": "Scene",
-      "sentence": "Scene",
       "lower": "scene",
       "plural": "scenes",
-      "titlePlural": "Scenes"
+      "sentence": "Scene",
+      "title": "Scene",
+      "titlePlural": "Scenes",
+      "total": "{count, plural, one {scene} other {scenes}}"
     },
     "sound": {
-      "title": "Sound",
-      "sentence": "Sound",
       "lower": "sound",
       "plural": "sounds",
-      "titlePlural": "Sounds"
+      "sentence": "Sound",
+      "title": "Sound",
+      "titlePlural": "Sounds",
+      "total": "{count, plural, one {sound} other {sounds}}"
     },
     "style": {
-      "title": "Style",
-      "sentence": "Style",
       "lower": "style",
       "plural": "styles",
-      "titlePlural": "Styles"
+      "sentence": "Style",
+      "title": "Style",
+      "titlePlural": "Styles",
+      "total": "{count, plural, one {style} other {styles}}"
     },
     "fontFamily": {
-      "title": "Font Family",
-      "sentence": "Font family",
       "lower": "font family",
       "plural": "font families",
-      "titlePlural": "Font Families"
+      "sentence": "Font family",
+      "title": "Font Family",
+      "titlePlural": "Font Families",
+      "total": "{count, plural, one {font family} other {font families}}"
     },
     "preset": {
-      "title": "Preset",
-      "sentence": "Preset",
       "lower": "preset",
       "plural": "presets",
-      "titlePlural": "Presets"
+      "sentence": "Preset",
+      "title": "Preset",
+      "titlePlural": "Presets",
+      "total": "{count, plural, one {preset} other {presets}}"
     }
   },
   "layout": {

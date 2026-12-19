@@ -36,6 +36,7 @@ export default function OrganizationSpendingPanel({
   sortKey,
 }: OrganizationSpendingPanelProps) {
   const translate = useTranslations('pages.unitEconomics');
+  const translateTotal = useTranslations('ui.listTotals');
 
   const rows = useMemo<UnitEconomicsTableRow[]>(
     () => (report?.rows ?? []).map((row) => ({ ...row, isTotal: false })),
@@ -125,7 +126,9 @@ export default function OrganizationSpendingPanel({
                 : EMPTY_PAGE_TOTALS
             }
             showTotal
-            totalLabel={translate('spending.totalLabel')}
+            totalLabel={translateTotal('users', {
+              count: report?.pagination.total ?? report?.rows.length ?? 0,
+            })}
           />
         </div>
       </div>

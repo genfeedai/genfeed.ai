@@ -67,7 +67,6 @@
   "searchUsers": "Search users",
   "sendEmail": "Email {email}",
   "title": "Users",
-  "totalLabel": "users",
   "standing": {
     "active": "Active",
     "banned": "Banned",

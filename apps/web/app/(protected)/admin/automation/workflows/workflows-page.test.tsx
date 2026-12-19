@@ -289,6 +289,13 @@ describe('Admin workflows page Featured pins (#5511)', () => {
       expect(screen.getByText('20 workflows')).toBeVisible();
     });
 
+    it('counts one workflow in the singular', async () => {
+      mocks.findAllPages.mockResolvedValue(MANY.slice(0, 1));
+      render(<WorkflowsPage />, { wrapper: queryClientWrapper() });
+
+      expect(await screen.findByText('1 workflow')).toBeVisible();
+    });
+
     it('shows the remaining rows on page 2', async () => {
       mocks.searchParams = new URLSearchParams('page=2');
       render(<WorkflowsPage />, { wrapper: queryClientWrapper() });

@@ -59,7 +59,6 @@
     },
     "ledger": {
       "label": "Historial de generaciones",
-      "entries": "entradas",
       "creditNotice": "Los cargos de créditos se registran por separado. «Sin registrar» significa que una generación no tiene un importe de créditos asociado. Las exportaciones incluyen hasta 10 000 entradas."
     }
   },

@@ -56,6 +56,7 @@ const createService = (token: string) => TrackedLinksService.getInstance(token);
 
 export default function LinksContent() {
   const translate = useTranslations('pages.analytics.links');
+  const translateTotal = useTranslations('ui.listTotals');
   const { dateRange, filters, refreshTrigger, setFilter } =
     useAnalyticsContext();
   const scope = useCollectionScope();
@@ -312,7 +313,9 @@ export default function LinksContent() {
         currentPage={page}
         onPageChange={(nextPage) => setPageState({ filterKey, page: nextPage })}
         totalItems={linksQuery.data?.total ?? 0}
-        totalLabel={translate('linkCount')}
+        totalLabel={translateTotal('links', {
+          count: linksQuery.data?.total ?? 0,
+        })}
         totalPages={linksQuery.data?.totalPages ?? 1}
       />
       {isCreating ? (

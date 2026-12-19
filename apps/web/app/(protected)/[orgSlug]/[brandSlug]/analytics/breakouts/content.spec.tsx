@@ -344,6 +344,13 @@ describe('brand-scoped Breakouts read page', () => {
     expect(screen.queryByText('Response details')).not.toBeInTheDocument();
   });
 
+  it('counts one response in the singular', async () => {
+    mocks.list.mockResolvedValueOnce(page([response()]));
+    render(<BreakoutsContent />);
+
+    expect(await screen.findByText('1 response')).toBeInTheDocument();
+  });
+
   it('paginates a bounded list and resets inspection when changing pages', async () => {
     const user = userEvent.setup();
     mocks.list.mockResolvedValueOnce({
