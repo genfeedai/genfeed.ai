@@ -284,12 +284,12 @@ export function BottomBar() {
       if (batchIndex >= batchCount || batchCancelledRef.current) return;
 
       setCurrentBatchRun(batchIndex + 1);
-      executeWorkflow();
+      // The first run asks for the whole batch; the rest start on that answer.
+      await executeWorkflow(
+        batchIndex === 0 ? { runs: batchCount } : { isConfirmed: true },
+      );
 
-      // Wait a tick for isRunning to be set
-      await new Promise((r) => setTimeout(r, 50));
-
-      // If execution didn't start (validation error), abort
+      // Not started: declined, invalid or refused. Abort the batch.
       if (!useExecutionStore.getState().isRunning) return;
 
       await waitForExecutionEnd();

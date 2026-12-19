@@ -2,6 +2,8 @@ export interface WorkflowCreditEstimateInput {
   actorScopes?: string[];
   actorUserId: string;
   apiKeyId?: string;
+  /** Price these inputs. Wins over the inputs of `runId`. */
+  inputValues?: Record<string, unknown>;
   /** Price only these steps. Empty means all steps. */
   nodeIds?: string[];
   organizationId: string;

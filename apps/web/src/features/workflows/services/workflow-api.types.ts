@@ -225,12 +225,17 @@ export interface ExecutionOutput {
 }
 
 export interface WorkflowCreditsEstimate {
+  availableCredits: number;
   hasInsufficientCredits: boolean;
   /** `null` when at least one step has no known price. */
   totalCredits: number | null;
 }
 
 export interface WorkflowCreditsEstimateOptions {
+  /** Price a run that starts with these inputs. */
+  inputValues?: Record<string, unknown>;
+  /** Price only these steps. Needs `inputValues`. */
+  nodeIds?: string[];
   /** Price the inputs of this saved run, for running it again. */
   runId?: string;
   signal?: AbortSignal;

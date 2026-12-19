@@ -164,6 +164,30 @@ export class CreditEstimateQueryDto {
 }
 
 /**
+ * DTO for the price of a run with the inputs it is about to start with
+ */
+export class CreditEstimateDto {
+  @IsObject()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Input values the run would start with',
+    required: false,
+    type: Object,
+  })
+  readonly inputValues?: Record<string, unknown>;
+
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  @ApiProperty({
+    description: 'Optional node IDs for partial execution estimate',
+    required: false,
+    type: [String],
+  })
+  readonly nodeIds?: string[];
+}
+
+/**
  * DTO for the collapsed node lock/unlock PATCH.
  *
  * Replaces the former `POST /workflows/:id/nodes/lock` and `/nodes/unlock`

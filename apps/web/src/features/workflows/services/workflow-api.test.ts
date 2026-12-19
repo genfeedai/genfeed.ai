@@ -1064,4 +1064,32 @@ describe('WorkflowApiService', () => {
       service().getCreditsEstimate('workflow-1', { runId: 'run-1' }),
     ).resolves.toMatchObject({ totalCredits: 12 });
   });
+
+  it('asks for the price of the inputs and steps about to run', async () => {
+    mocks.post.mockImplementationOnce(
+      async (
+        url: string,
+        body: { inputValues?: { count?: number }; nodeIds?: string[] },
+      ) => ({
+        data: {
+          data: {
+            availableCredits: 100,
+            breakdown: [],
+            totalCredits:
+              url === '/workflow-1/credits-estimate' &&
+              body.nodeIds?.[0] === 'image'
+                ? 12 * (body.inputValues?.count ?? 4)
+                : 0,
+          },
+        },
+      }),
+    );
+
+    await expect(
+      service().getCreditsEstimate('workflow-1', {
+        inputValues: { count: 2 },
+        nodeIds: ['image'],
+      }),
+    ).resolves.toMatchObject({ availableCredits: 100, totalCredits: 24 });
+  });
 });

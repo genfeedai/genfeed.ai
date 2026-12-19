@@ -26,6 +26,7 @@ import { WorkflowCanvasTools } from '@/features/workflows/components/editor/Work
 import { WorkflowEditorContextPanel } from '@/features/workflows/components/editor/WorkflowEditorContextPanel';
 import { WorkflowEditorSectionTopbar } from '@/features/workflows/components/editor/WorkflowEditorSectionTopbar';
 import { WorkflowScheduleDialog } from '@/features/workflows/components/schedule/WorkflowScheduleDialog';
+import { useWorkflowRunQuestion } from '@/features/workflows/hooks/use-workflow-run-question';
 import { useCloudWorkflow } from '@/features/workflows/hooks/useCloudWorkflow';
 import { useWorkflowActionDefaults } from '@/features/workflows/hooks/useWorkflowActionDefaults';
 import { cloudNodeTypes } from '@/features/workflows/nodes/merged-node-types';
@@ -148,10 +149,13 @@ export default function WorkflowDetailPageClient({
     setShowExecutionPanel(false);
   }, [initialExecutionId]);
 
+  const askToRun = useWorkflowRunQuestion();
+
   const workflowUiConfig = useMemo<WorkflowUIConfig>(
     () => ({
       actionParameterDefaults,
       applyEditOperations,
+      confirmRun: askToRun,
       executionApiBaseUrl: EnvironmentService.apiEndpoint,
       executionHeaders: getExecutionProviderHeaders,
       executionHttpClient: {
@@ -185,7 +189,7 @@ export default function WorkflowDetailPageClient({
         },
       },
     }),
-    [actionParameterDefaults, getWorkflowService],
+    [actionParameterDefaults, askToRun, getWorkflowService],
   );
 
   const handlePublish = useCallback(async () => {
@@ -227,6 +231,15 @@ export default function WorkflowDetailPageClient({
           useWorkflowStore.getState().workflowId ?? workflowId;
         if (!runnableWorkflowId) {
           throw new Error('Workflow must be saved before it can run');
+        }
+
+        const mayRun = await askToRun({
+          inputValues,
+          runs: 1,
+          workflowId: runnableWorkflowId,
+        });
+        if (!mayRun) {
+          return;
         }
 
         if (options.saveDefaults) {
@@ -274,6 +287,7 @@ export default function WorkflowDetailPageClient({
     [
       activeThread?.contextVersion,
       activeThreadId,
+      askToRun,
       checkGeometry,
       currentWorkflowId,
       getWorkflowService,

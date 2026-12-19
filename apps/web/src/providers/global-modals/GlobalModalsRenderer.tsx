@@ -93,7 +93,10 @@ export default function GlobalModalsRenderer({
             isError={currentConfirm.isError}
             isOpen={Boolean(currentConfirm)}
             openKey={currentConfirm.id}
-            onClose={closeConfirm}
+            onClose={() => {
+              currentConfirm.onClose?.();
+              closeConfirm();
+            }}
             onConfirm={async () => {
               await currentConfirm.onConfirm();
               closeConfirm();

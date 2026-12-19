@@ -225,7 +225,7 @@ export class WorkflowRunControlService {
         ? await this.quoteStepCredits(
             workflow,
             input,
-            savedRun?.inputValues ?? {},
+            input.inputValues ?? savedRun?.inputValues ?? {},
           )
         : null;
 
