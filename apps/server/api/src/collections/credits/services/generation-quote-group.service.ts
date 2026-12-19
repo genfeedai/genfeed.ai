@@ -1,4 +1,4 @@
-import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
+import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
 import { RetryCreditBackService } from '@api/collections/credits/services/retry-credit-back.service';
@@ -767,14 +767,10 @@ export class GenerationQuoteGroupService {
   private async serializable<T>(
     run: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
-    for (let attempt = 0; ; attempt += 1) {
-      try {
-        return await this.prisma.$transaction(run, {
-          isolationLevel: 'Serializable',
-        });
-      } catch (error: unknown) {
-        if (attempt >= 2 || !isCreditTransactionConflict(error)) throw error;
-      }
-    }
+    return retryOnCreditConflict(() =>
+      this.prisma.$transaction(run, {
+        isolationLevel: 'Serializable',
+      }),
+    );
   }
 }

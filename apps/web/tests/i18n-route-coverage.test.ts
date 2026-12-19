@@ -48,8 +48,35 @@ interface Consumption {
   modals: boolean;
   modules: Set<string>;
 }
-interface ExportConsumption extends Consumption {
-  dependencies: Set<string>;
+/** A page provider rendered inside one export, relative to that export. */
+interface LocalScope {
+  id: string;
+  pages: Catalog;
+  parent?: LocalScope;
+}
+/** An export, or a declaration of the same file that an export mentions. */
+interface Dependency {
+  file: string;
+  symbol: string | ts.Node;
+  scope?: LocalScope;
+}
+/**
+ * What one export or declaration uses and reaches. It does not depend on who
+ * renders it, so its syntax tree is walked once and the result is replayed for
+ * every route, client boundary and enclosing provider.
+ */
+interface SymbolSummary {
+  file: string;
+  isClient: boolean;
+  rendersModals: boolean;
+  uses: Array<{ line: number; key: string; scope?: LocalScope }>;
+  dependencies: Dependency[];
+}
+/** The providers around an export on one concrete route. */
+interface RenderedScope {
+  id: string;
+  pages?: Catalog;
+  children: Map<LocalScope, RenderedScope>;
 }
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -115,10 +142,23 @@ function merge(left: Catalog, right: Catalog): Catalog {
   return result;
 }
 
+/** The kinds `visit` has a rule for; it only descends through the others. */
+const RULED_KINDS = new Set([
+  ts.SyntaxKind.JsxElement,
+  ts.SyntaxKind.Block,
+  ts.SyntaxKind.CallExpression,
+  ts.SyntaxKind.PropertyAccessExpression,
+  ts.SyntaxKind.Identifier,
+]);
+
 class NamespaceCoverage {
   private readonly cache = new Map<string, ModuleIndex>();
   private readonly consumptionCache = new Map<string, Consumption>();
-  private readonly exportGraph = new Map<string, ExportConsumption>();
+  private readonly summaries = new Map<
+    string,
+    Map<string | ts.Node, SymbolSummary | undefined>
+  >();
+  private readonly rootScope: RenderedScope = { id: '', children: new Map() };
   private readonly catalogs = new Map<string, Catalog>();
   private readonly layoutCache = new Map<string, Catalog>();
   private readonly modalCatalogs = new Map<string, Catalog>();
@@ -253,7 +293,8 @@ class NamespaceCoverage {
       }
       ts.forEachChild(node, translators);
     };
-    translators(source);
+    // Walking the whole tree is only worth it where the hook is mentioned.
+    if (source.text.includes('useTranslations')) translators(source);
     return info;
   }
 
@@ -478,111 +519,163 @@ class NamespaceCoverage {
     return entries;
   }
 
-  consume(entries: Array<string | Reference>, variant?: string): Consumption {
-    if (entries.length > 1) {
-      const combined: Consumption = {
-        uses: new Map(),
-        modals: false,
-        modules: new Set(),
-      };
-      for (const entry of entries) {
-        const item = this.consume([entry], variant);
-        for (const [key, use] of item.uses) combined.uses.set(key, use);
-        for (const file of item.modules) combined.modules.add(file);
-        combined.modals ||= item.modals;
-      }
-      return combined;
-    }
-    const file = typeof entries[0] === 'string' ? entries[0] : entries[0]?.file;
-    const selectedVariant =
-      file !== undefined && carriesOrgRootApp(file) ? variant : undefined;
-    const cacheKey = JSON.stringify([entries, selectedVariant]);
+  consume(entry: string | Reference, variant?: string): Consumption {
+    const reference: Reference =
+      typeof entry === 'string' ? { file: entry, name: 'default' } : entry;
+    const selectedVariant = carriesOrgRootApp(reference.file)
+      ? variant
+      : undefined;
+    const cacheKey = JSON.stringify([reference, selectedVariant]);
     const cached = this.consumptionCache.get(cacheKey);
     if (cached) return cached;
-    variant = selectedVariant;
     const result: Consumption = {
       uses: new Map(),
       modals: false,
       modules: new Set(),
     };
-    let localPages: Catalog | undefined;
-    let localScope = '';
-    const roots = new Set<string>();
-    let current: ExportConsumption | undefined;
-    let visitedNodes = new Set<string>();
-    const record = (file: string, node: ts.Node, key: string) => {
-      const line =
-        this.index(file).source.getLineAndCharacterOfPosition(node.getStart())
-          .line + 1;
-      if (!current) throw new Error('Translation outside selected export');
-      current.uses.set(`${file}:${line}:${key}:${localScope}`, {
-        file,
-        line,
-        key,
-        pages: localPages,
-      });
+    const reached = {
+      client: new Map<RenderedScope, Set<SymbolSummary>>(),
+      server: new Map<RenderedScope, Set<SymbolSummary>>(),
     };
-    const walk = (
-      file: string,
-      name: string,
-      inheritedClient: boolean,
-    ): void => {
-      if (
-        file.includes('/node_modules/') ||
-        file.endsWith('.d.ts') ||
-        !/\.[jt]sx?$/.test(file)
-      )
-        return;
-      // The host wrapper's load callback receives registry data at runtime.
-      // modalCatalog evaluates that exact registry and modalEntries checks its
-      // selected children separately, rather than walking every lazy catalog.
-      if (file === MODAL_HOST && name === 'renderAppGlobalModal') {
-        if (this.index(file).translators.length)
-          throw new Error(
-            'The modal host needs explicit translation-consumer coverage',
-          );
-        return;
-      }
-      if (file === MODALS) {
-        if (!current) throw new Error('Modal outside selected export');
-        current.modals = true;
-        return;
-      }
-      const info = this.index(file);
-      const client = inheritedClient || info.client;
-      const key = JSON.stringify([file, name, client, localScope, variant]);
-      if (current) current.dependencies.add(key);
-      else roots.add(key);
-      if (this.exportGraph.has(key)) return;
-      const exported: ExportConsumption = {
-        uses: new Map(),
-        modules: new Set([file]),
-        modals: false,
-        dependencies: new Set(),
+    const reach = (
+      { file, symbol, scope: local }: Dependency,
+      outer: RenderedScope,
+      isClientParent: boolean,
+    ) => {
+      const summary = this.summarize(file, symbol, selectedVariant);
+      if (!summary) return;
+      const isClient = isClientParent || summary.isClient;
+      const scope = this.renderScope(outer, local);
+      const scopes = isClient ? reached.client : reached.server;
+      const visited = scopes.get(scope) ?? new Set();
+      if (visited.has(summary)) return;
+      scopes.set(scope, visited.add(summary));
+      pending.push({ summary, scope, isClient });
+    };
+    const pending: Array<{
+      summary: SymbolSummary;
+      scope: RenderedScope;
+      isClient: boolean;
+    }> = [];
+    reach(
+      { file: reference.file, symbol: reference.name },
+      this.rootScope,
+      !!reference.client,
+    );
+    for (let next = pending.pop(); next; next = pending.pop()) {
+      const { summary, scope, isClient } = next;
+      result.modules.add(summary.file);
+      result.modals ||= summary.rendersModals;
+      if (isClient)
+        for (const { line, key, scope: local } of summary.uses) {
+          const { id, pages } = this.renderScope(scope, local);
+          result.uses.set(`${summary.file}:${line}:${key}:${id}`, {
+            file: summary.file,
+            line,
+            key,
+            pages,
+          });
+        }
+      for (const dependency of summary.dependencies)
+        reach(dependency, scope, isClient);
+    }
+    this.consumptionCache.set(cacheKey, result);
+    return result;
+  }
+
+  /** Places a provider found inside an export under the ones around it. */
+  renderScope(outer: RenderedScope, local?: LocalScope): RenderedScope {
+    if (!local) return outer;
+    const parent = this.renderScope(outer, local.parent);
+    let rendered = parent.children.get(local);
+    if (!rendered) {
+      rendered = {
+        id: `${parent.id}/${local.id}`,
+        pages: merge(parent.pages ?? {}, local.pages),
+        children: new Map(),
       };
-      this.exportGraph.set(key, exported);
-      const previous = current;
+      parent.children.set(local, rendered);
+    }
+    return rendered;
+  }
+
+  summarize(
+    file: string,
+    symbol: string | ts.Node,
+    routeVariant?: string,
+  ): SymbolSummary | undefined {
+    // Only these files read the route's app, so every other file is shared.
+    const variant =
+      routeVariant && carriesOrgRootApp(file) ? routeVariant : undefined;
+    const cacheKey = variant ? `${file}:${variant}` : file;
+    let symbols = this.summaries.get(cacheKey);
+    if (!symbols) {
+      symbols = new Map();
+      this.summaries.set(cacheKey, symbols);
+    }
+    if (!symbols.has(symbol))
+      symbols.set(symbol, this.buildSummary(file, symbol, variant));
+    return symbols.get(symbol);
+  }
+
+  private buildSummary(
+    file: string,
+    symbol: string | ts.Node,
+    variant?: string,
+  ): SymbolSummary | undefined {
+    if (
+      file.includes('/node_modules/') ||
+      file.endsWith('.d.ts') ||
+      !/\.[jt]sx?$/.test(file)
+    )
+      return undefined;
+    // The host wrapper's load callback receives registry data at runtime.
+    // modalCatalog evaluates that exact registry and modalEntries checks its
+    // selected children separately, rather than walking every lazy catalog.
+    if (file === MODAL_HOST && symbol === 'renderAppGlobalModal') {
+      if (this.index(file).translators.length)
+        throw new Error(
+          'The modal host needs explicit translation-consumer coverage',
+        );
+      return undefined;
+    }
+    const info = this.index(file);
+    const summary: SymbolSummary = {
+      file,
+      isClient: info.client,
+      rendersModals: file === MODALS,
+      uses: [],
+      dependencies: [],
+    };
+    if (summary.rendersModals) return summary;
+    let scope: LocalScope | undefined;
+    let visitedNodes = new Set<ts.Node>();
+    const record = (node: ts.Node, key: string) => {
+      const line =
+        info.source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+      summary.uses.push({ line, key, scope });
+    };
+    const walk = (target: string, reached: string | ts.Node) => {
+      const isKnown = summary.dependencies.some(
+        (item) =>
+          item.symbol === reached &&
+          item.file === target &&
+          item.scope === scope,
+      );
+      if (!isKnown)
+        summary.dependencies.push({ file: target, symbol: reached, scope });
+    };
+    const inScope = (node: ts.JsxElement, pages: Catalog) => {
+      const previousScope = scope;
       const previousNodes = visitedNodes;
-      current = exported;
+      scope = { id: `${file}:${node.pos}`, pages, parent: previousScope };
       visitedNodes = new Set();
-      if (name === '*') {
-        for (const symbol of info.exports.keys()) walk(file, symbol, client);
-        for (const star of info.stars) walk(star, '*', client);
-      } else {
-        const target = info.exports.get(name);
-        if (target) {
-          if (isReference(target)) walk(target.file, target.name, client);
-          else visit(file, target, client);
-        } else for (const star of info.stars) walk(star, name, client);
-      }
-      current = previous;
+      for (const child of node.children) visit(child);
+      scope = previousScope;
       visitedNodes = previousNodes;
     };
-    const decision = (
-      file: string,
-      expression: ts.Expression,
-    ): boolean | undefined => {
-      if (!variant || !carriesOrgRootApp(file)) return undefined;
+    const decision = (expression: ts.Expression): boolean | undefined => {
+      if (!variant) return undefined;
       const node = unwrap(expression);
       if (
         ts.isBinaryExpression(node) &&
@@ -601,17 +694,12 @@ class NamespaceCoverage {
       }
       return undefined;
     };
-    const statements = (
-      file: string,
-      nodes: ts.NodeArray<ts.Statement>,
-      client: boolean,
-    ): boolean => {
+    const statements = (nodes: ts.NodeArray<ts.Statement>): boolean => {
       for (const node of nodes) {
         if (ts.isIfStatement(node)) {
-          const known = decision(file, node.expression);
-          if (known !== false) visit(file, node.thenStatement, client);
-          if (known !== true && node.elseStatement)
-            visit(file, node.elseStatement, client);
+          const known = decision(node.expression);
+          if (known !== false) visit(node.thenStatement);
+          if (known !== true && node.elseStatement) visit(node.elseStatement);
           if (
             known === true &&
             (ts.isReturnStatement(node.thenStatement) ||
@@ -620,7 +708,7 @@ class NamespaceCoverage {
             return true;
           continue;
         }
-        visit(file, node, client);
+        visit(node);
         if (ts.isReturnStatement(node)) return true;
       }
       return false;
@@ -636,17 +724,19 @@ class NamespaceCoverage {
             ['notFound', 'redirect'].includes(last.expression.expression.text)))
       );
     };
-    const visit = (file: string, node: ts.Node, client: boolean): void => {
-      const info = this.index(file);
-      const key = `${file}:${node.pos}:${node.end}:${client}:${localScope}`;
-      if (visitedNodes.has(key)) return;
-      visitedNodes.add(key);
+    const visit = (node: ts.Node): void => {
+      if (visitedNodes.has(node)) return;
+      visitedNodes.add(node);
       if (
         ts.isTypeNode(node) ||
         ts.isInterfaceDeclaration(node) ||
         ts.isTypeAliasDeclaration(node)
       )
         return;
+      if (!RULED_KINDS.has(node.kind)) {
+        ts.forEachChild(node, visit);
+        return;
+      }
       if (
         ts.isJsxElement(node) &&
         ts.isIdentifier(node.openingElement.tagName) &&
@@ -657,13 +747,7 @@ class NamespaceCoverage {
       ) {
         // A host-owned panel (ingredient or brand sidebar) lazily gets the
         // same bounded asset catalog the modals do.
-        const previousPages = localPages;
-        const previousScope = localScope;
-        localPages = merge(localPages ?? {}, this.modalCatalog('gallery', ''));
-        localScope = `${localScope}/${file}:${node.pos}`;
-        for (const child of node.children) visit(file, child, client);
-        localPages = previousPages;
-        localScope = previousScope;
+        inScope(node, this.modalCatalog('gallery', ''));
         return;
       }
       if (
@@ -686,27 +770,20 @@ class NamespaceCoverage {
           throw new Error(
             `Unresolved rendered provider in ${path.relative(ROOT, file)}`,
           );
-        const previousPages = localPages;
-        const previousScope = localScope;
-        localPages = merge(localPages ?? {}, value);
-        localScope = `${localScope}/${file}:${node.pos}`;
-        for (const child of node.children) visit(file, child, client);
-        localPages = previousPages;
-        localScope = previousScope;
+        inScope(node, value);
         return;
       }
       if (ts.isBlock(node)) {
-        statements(file, node.statements, client);
+        statements(node.statements);
         return;
       }
-      if (client && ts.isCallExpression(node)) {
+      if (ts.isCallExpression(node)) {
         if (
           ts.isIdentifier(node.expression) &&
           node.expression.text === 'useTranslations'
         ) {
           const argument = node.arguments[0];
           record(
-            file,
             node,
             !argument
               ? ''
@@ -772,7 +849,6 @@ class NamespaceCoverage {
                   : undefined;
               if (suffix)
                 record(
-                  file,
                   node,
                   [translator.namespace, suffix].filter(Boolean).join('.'),
                 );
@@ -833,7 +909,7 @@ class NamespaceCoverage {
                 `Unsupported lazy selection in ${path.relative(ROOT, file)}:${info.source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`,
               );
           } else names.add('default');
-          if (target) for (const name of names) walk(target, name, client);
+          if (target) for (const name of names) walk(target, name);
         }
         return;
       }
@@ -843,7 +919,7 @@ class NamespaceCoverage {
       ) {
         const imported = info.imports.get(node.expression.text);
         if (imported?.name === '*') {
-          walk(imported.file, node.name.text, client);
+          walk(imported.file, node.name.text);
           return;
         }
       }
@@ -855,34 +931,25 @@ class NamespaceCoverage {
         )
           return;
         const imported = info.imports.get(node.text);
-        if (imported) walk(imported.file, imported.name, client);
+        if (imported) walk(imported.file, imported.name);
         else {
           const local = info.locals.get(node.text);
-          if (local && local !== node) visit(file, local, client);
+          if (local && local !== node) walk(file, local);
         }
       }
-      ts.forEachChild(node, (child) => visit(file, child, client));
+      ts.forEachChild(node, visit);
     };
-    for (const entry of entries)
-      walk(
-        typeof entry === 'string' ? entry : entry.file,
-        typeof entry === 'string' ? 'default' : entry.name,
-        typeof entry === 'string' ? false : (entry.client ?? false),
-      );
-    const reached = new Set<string>();
-    const collect = (key: string) => {
-      if (reached.has(key)) return;
-      reached.add(key);
-      const exported = this.exportGraph.get(key);
-      if (!exported) throw new Error(`Missing selected export ${key}`);
-      for (const [id, use] of exported.uses) result.uses.set(id, use);
-      for (const file of exported.modules) result.modules.add(file);
-      result.modals ||= exported.modals;
-      for (const dependency of exported.dependencies) collect(dependency);
-    };
-    for (const root of roots) collect(root);
-    this.consumptionCache.set(cacheKey, result);
-    return result;
+    if (typeof symbol !== 'string') visit(symbol);
+    else if (symbol === '*') {
+      for (const name of info.exports.keys()) walk(file, name);
+      for (const star of info.stars) walk(star, '*');
+    } else {
+      const target = info.exports.get(symbol);
+      if (!target) for (const star of info.stars) walk(star, symbol);
+      else if (isReference(target)) walk(target.file, target.name);
+      else walk(file, target);
+    }
+    return summary;
   }
 }
 
@@ -950,7 +1017,7 @@ describe('namespace coverage negative controls', () => {
         const catalog = {
           pages: guard.layoutPages(path.join(directory, 'layout.tsx')),
         };
-        const uses = guard.consume([path.join(directory, 'page.tsx')]).uses;
+        const uses = guard.consume(path.join(directory, 'page.tsx')).uses;
         expect(
           [...uses.values()]
             .filter((use) => !deliveredTo(catalog, use))
@@ -973,7 +1040,7 @@ describe('namespace coverage negative controls', () => {
       (directory) => {
         const uses = [
           ...new NamespaceCoverage()
-            .consume([path.join(directory, 'page.tsx')])
+            .consume(path.join(directory, 'page.tsx'))
             .uses.values(),
         ].map((use) => use.key);
         expect(uses).toContain('pages.library.emptyOpenPlayground');
@@ -995,20 +1062,16 @@ describe('namespace coverage negative controls', () => {
       },
       (directory) => {
         const guard = new NamespaceCoverage();
-        const first = guard.consume([
-          {
-            file: path.join(directory, 'first.tsx'),
-            name: 'First',
-            client: true,
-          },
-        ]);
-        const second = guard.consume([
-          {
-            file: path.join(directory, 'second.tsx'),
-            name: 'Second',
-            client: true,
-          },
-        ]);
+        const first = guard.consume({
+          file: path.join(directory, 'first.tsx'),
+          name: 'First',
+          client: true,
+        });
+        const second = guard.consume({
+          file: path.join(directory, 'second.tsx'),
+          name: 'Second',
+          client: true,
+        });
         for (const consumption of [first, second]) {
           const keys = [...consumption.uses.values()].map((use) => use.key);
           expect(keys).toContain('pages.library.emptyOpenPlayground');
@@ -1037,7 +1100,7 @@ describe('namespace coverage negative controls', () => {
         (directory) => {
           const uses = [
             ...new NamespaceCoverage()
-              .consume([path.join(directory, 'page.tsx')])
+              .consume(path.join(directory, 'page.tsx'))
               .uses.values(),
           ].map((use) => use.key);
           expect(uses).toContain('pages.library.emptyOpenPlayground');
@@ -1058,7 +1121,7 @@ describe('namespace coverage negative controls', () => {
       (directory) => {
         const uses = [
           ...new NamespaceCoverage()
-            .consume([path.join(directory, 'page.tsx')])
+            .consume(path.join(directory, 'page.tsx'))
             .uses.values(),
         ];
         expect(uses.some((use) => use.key === '<dynamic namespace>')).toBe(
@@ -1078,7 +1141,7 @@ describe('namespace coverage negative controls', () => {
       (directory) => {
         const uses = [
           ...new NamespaceCoverage()
-            .consume([path.join(directory, 'page.tsx')])
+            .consume(path.join(directory, 'page.tsx'))
             .uses.values(),
         ];
         const missing = uses
@@ -1098,7 +1161,7 @@ describe('namespace coverage negative controls', () => {
       (directory) => {
         const uses = [
           ...new NamespaceCoverage()
-            .consume([path.join(directory, 'page.tsx')])
+            .consume(path.join(directory, 'page.tsx'))
             .uses.values(),
         ].filter((use) => use.key === 'pages.library.emptyOpenPlayground');
         expect(uses).toHaveLength(2);
@@ -1117,7 +1180,7 @@ describe('namespace coverage negative controls', () => {
       ),
       name: 'default',
     };
-    const uses = [...guard.consume([reference]).uses.values()];
+    const uses = [...guard.consume(reference).uses.values()];
     const overview = uses.find((use) =>
       use.key.startsWith('pages.brandDetailOverview'),
     );
@@ -1163,6 +1226,19 @@ describe('all current route namespace delivery', () => {
     const modules = new Set<string>();
     const checkedModals = new Set<string>();
     const routeCatalogs = new Map<string, Catalog>();
+    // Layouts and shared entries recur on many routes with the same catalog, so
+    // each pair of them is checked only on the first route that has it.
+    const checked = new Map<Catalog, Set<Consumption>>();
+    const isFirstCheck = (catalog: Catalog, consumption: Consumption) => {
+      const consumptions = checked.get(catalog) ?? new Set();
+      if (consumptions.has(consumption)) return false;
+      checked.set(catalog, consumptions.add(consumption));
+      return true;
+    };
+    const inherited = merge(shared, {
+      pages: coverage.layoutPages(path.join(APP, 'app/(protected)/layout.tsx')),
+    });
+    const confirmCatalogs = new Map<Catalog, Catalog>();
     const modalEntries = coverage.modalEntries();
     expect(new Set(modalEntries.map((entry) => entry.kind)).size).toBe(11);
     let routes = 0;
@@ -1192,36 +1268,38 @@ describe('all current route namespace delivery', () => {
             });
           routeCatalogs.set(catalogKey, catalog);
         }
-        const consumption = coverage.consume([...layouts, page], variant);
-        for (const module of consumption.modules) modules.add(module);
-        if (consumption.modals) {
+        const consumptions = [...layouts, page].map((entry) =>
+          coverage.consume(entry, variant),
+        );
+        for (const consumption of consumptions)
+          for (const module of consumption.modules) modules.add(module);
+        if (consumptions.some((consumption) => consumption.modals)) {
           const route = path
             .relative(path.join(APP, 'app'), page)
             .replace(/\/page\.tsx?$/, '')
             .replace(/(?:^|\/)\([^/]+\)/g, '')
             .replace('[orgRootApp]', variant ?? '[orgRootApp]');
           const pathname = `/${route}`;
-          const inherited = merge(shared, {
-            pages: coverage.layoutPages(
-              path.join(APP, 'app/(protected)/layout.tsx'),
-            ),
-          });
-          const confirm = merge(inherited, {
-            pages: coverage.modalCatalog('confirm', pathname),
-          });
-          for (const use of consumption.uses.values())
-            if (use.key.startsWith('pages.') && !deliveredTo(confirm, use))
-              violations.push(
-                `confirmation on ${route} -> ${path.relative(ROOT, use.file)}:${use.line} ${use.key}`,
-              );
+          const confirmPages = coverage.modalCatalog('confirm', pathname);
+          const confirm =
+            confirmCatalogs.get(confirmPages) ??
+            merge(inherited, { pages: confirmPages });
+          confirmCatalogs.set(confirmPages, confirm);
+          for (const consumption of consumptions)
+            if (isFirstCheck(confirm, consumption))
+              for (const use of consumption.uses.values())
+                if (use.key.startsWith('pages.') && !deliveredTo(confirm, use))
+                  violations.push(
+                    `confirmation on ${route} -> ${path.relative(ROOT, use.file)}:${use.line} ${use.key}`,
+                  );
           for (const entry of modalEntries) {
-            const catalog = merge(inherited, {
-              pages: coverage.modalCatalog(entry.kind, pathname),
-            });
             const key = `${entry.kind}:${resolveModalCatalogScope(entry.kind, pathname) ?? ''}`;
             if (checkedModals.has(key)) continue;
             checkedModals.add(key);
-            const modal = coverage.consume([entry.reference]);
+            const catalog = merge(inherited, {
+              pages: coverage.modalCatalog(entry.kind, pathname),
+            });
+            const modal = coverage.consume(entry.reference);
             for (const [id, use] of modal.uses) {
               uses.add(id);
               if (!deliveredTo(catalog, use))
@@ -1231,12 +1309,15 @@ describe('all current route namespace delivery', () => {
             }
           }
         }
-        for (const [key, use] of consumption.uses) {
-          uses.add(key);
-          if (!deliveredTo(catalog, use))
-            violations.push(
-              `${path.relative(APP, page)}${variant ? ` [${variant}]` : ''} -> ${path.relative(ROOT, use.file)}:${use.line} ${use.key}`,
-            );
+        for (const consumption of consumptions) {
+          if (!isFirstCheck(catalog, consumption)) continue;
+          for (const [key, use] of consumption.uses) {
+            uses.add(key);
+            if (!deliveredTo(catalog, use))
+              violations.push(
+                `${path.relative(APP, page)}${variant ? ` [${variant}]` : ''} -> ${path.relative(ROOT, use.file)}:${use.line} ${use.key}`,
+              );
+          }
         }
       }
     }

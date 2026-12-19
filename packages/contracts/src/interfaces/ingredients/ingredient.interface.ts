@@ -238,6 +238,12 @@ export interface IBulkDeleteResult {
   message: string;
 }
 
+/** Outcome of taking assets back out of Trash, id by id. */
+export interface IBulkRestoreResult {
+  failed: string[];
+  restored: string[];
+}
+
 export interface IBulkDeleteRequest {
   type: string;
   ids: string[];

@@ -1,13 +1,24 @@
 import { AgentDesktopRuntimeBar } from '@genfeedai/agent/components/AgentDesktopRuntimeBar';
-import type { AgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
+import {
+  type AgentRuntimeSelection,
+  useAgentRuntimeSelection,
+} from '@genfeedai/agent/hooks/use-agent-runtime-selection';
+import { useDesktopCliAgentChat } from '@genfeedai/agent/hooks/use-desktop-cli-agent-chat';
+import { resetDesktopLocalToolsCache } from '@genfeedai/agent/hooks/use-desktop-local-tools';
+import type { AgentRuntimeOption } from '@genfeedai/agent/models/agent-runtime.model';
+import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import {
   buildAgentRuntimeCatalog,
   DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
+  DESKTOP_OPENCODE_CLI_RUNTIME_OPTION,
 } from '@genfeedai/agent/utils/agent-runtime-options.util';
+import { AgentThreadStatus } from '@genfeedai/contracts';
+import type { AgentExternalRuntimeKey } from '@genfeedai/contracts/constants';
+import type { IDesktopCliAgentTurnRequest } from '@genfeedai/contracts/desktop';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const UPGRADE_MESSAGE =
   'This Codex CLI is too old to run Genfeed agent turns. Update it with `npm install -g @openai/codex@latest`, then restart Genfeed Desktop.';
@@ -116,9 +127,72 @@ describe('AgentDesktopRuntimeBar', () => {
 
     await user.click(screen.getByTestId('acp-config-select-thought_level'));
     await user.click(screen.getByRole('option', { name: 'Thinking: High' }));
-    expect(useAgentChatStore.getState().acpConfigValues.thought_level).toBe(
-      'high',
+    expect(
+      screen.getByTestId('acp-config-select-thought_level'),
+    ).toHaveTextContent('Thinking: High');
+  });
+
+  it('keeps the options chosen for one CLI off the next one, and restores them on return', async () => {
+    const user = userEvent.setup();
+    useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
+    const buildRuntimeSelection = (
+      runtime: AgentRuntimeOption,
+      runtimeKey: AgentExternalRuntimeKey,
+      currentValue: string,
+      choices: { label: string; value: string }[],
+    ): AgentRuntimeSelection => ({
+      ...buildSelection([]),
+      capabilities: {
+        configOptions: [
+          {
+            currentValue,
+            id: 'thought_level',
+            label: 'Thinking',
+            options: choices,
+          },
+        ],
+        models: [],
+        runtimeKey,
+        transport: 'acp',
+      },
+      selectedRuntime: runtime,
+    });
+    const antigravity = buildRuntimeSelection(
+      DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
+      'local/antigravity-cli',
+      'medium',
+      [
+        { label: 'Medium', value: 'medium' },
+        { label: 'High', value: 'high' },
+      ],
     );
+    const openCode = buildRuntimeSelection(
+      DESKTOP_OPENCODE_CLI_RUNTIME_OPTION,
+      'local/opencode-cli',
+      'brief',
+      [
+        { label: 'Brief', value: 'brief' },
+        { label: 'Deep', value: 'deep' },
+      ],
+    );
+    const { rerender } = render(
+      <AgentDesktopRuntimeBar selection={antigravity} />,
+    );
+    const select = () => screen.getByTestId('acp-config-select-thought_level');
+
+    await user.click(select());
+    await user.click(screen.getByRole('option', { name: 'Thinking: High' }));
+    await waitFor(() => expect(select()).toHaveTextContent('Thinking: High'));
+
+    rerender(<AgentDesktopRuntimeBar selection={openCode} />);
+    await waitFor(() => expect(select()).toHaveTextContent('Thinking: Brief'));
+
+    await user.click(select());
+    await user.click(screen.getByRole('option', { name: 'Thinking: Deep' }));
+    await waitFor(() => expect(select()).toHaveTextContent('Thinking: Deep'));
+
+    rerender(<AgentDesktopRuntimeBar selection={antigravity} />);
+    await waitFor(() => expect(select()).toHaveTextContent('Thinking: High'));
   });
 
   it('starts on the CLI default when the CLI names none, and can go back to it', async () => {
@@ -193,5 +267,173 @@ describe('AgentDesktopRuntimeBar', () => {
 
     render(<AgentDesktopRuntimeBar selection={selection} />);
     expect(screen.getByTestId('agent-desktop-runtime-bar')).toBeInTheDocument();
+  });
+});
+
+const THREAD = {
+  contextVersion: 1,
+  createdAt: '2026-12-19T00:00:00.000Z',
+  id: 'thread-1',
+  runtimeKey: 'local/claude-cli',
+  status: AgentThreadStatus.ACTIVE,
+  updatedAt: '2026-12-19T00:00:00.000Z',
+};
+const apiService = {
+  updateThread: async (
+    _threadId: string,
+    patch: { requestedModel?: string; runtimeKey?: string },
+  ) => ({ ...THREAD, ...patch }),
+} as unknown as AgentApiService;
+
+function Composer() {
+  const selection = useAgentRuntimeSelection({ apiService, isActive: false });
+  const { blockedReason, sendMessage } = useDesktopCliAgentChat();
+  return (
+    <>
+      <AgentDesktopRuntimeBar selection={selection} />
+      <button
+        disabled={blockedReason !== null}
+        onClick={() => void sendMessage('Hi')}
+        type="button"
+      >
+        Send
+      </button>
+    </>
+  );
+}
+
+describe('AgentDesktopRuntimeBar turn options', () => {
+  let requests: IDesktopCliAgentTurnRequest[] = [];
+
+  function buildCapabilities(
+    runtimeKey: string,
+    currentValue: string,
+    choices: string[],
+  ) {
+    return {
+      configOptions: [
+        {
+          currentValue,
+          id: 'thought_level',
+          label: 'Thinking',
+          options: choices.map((value) => ({ label: value, value })),
+        },
+      ],
+      models: [],
+      runtimeKey,
+      transport: 'cli-stream',
+    };
+  }
+
+  beforeEach(() => {
+    requests = [];
+    window.localStorage.clear();
+    resetDesktopLocalToolsCache();
+    useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
+    vi.stubGlobal('genfeedDesktop', {
+      agentRuntime: {
+        cancelTurn: async () => undefined,
+        listCapabilities: async () => [
+          buildCapabilities('local/claude-cli', 'medium', ['medium', 'high']),
+          buildCapabilities('local/codex-cli', 'brief', ['brief', 'deep']),
+        ],
+        onEvent: () => () => undefined,
+        startTurn: (request: IDesktopCliAgentTurnRequest) => {
+          requests.push(request);
+          return new Promise(() => undefined);
+        },
+      },
+      app: {
+        detectLocalTools: async () => ({
+          anyDetected: true,
+          claude: true,
+          codex: true,
+          detected: ['claude', 'codex'],
+          grok: false,
+          upgradesRequired: [],
+        }),
+      },
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetDesktopLocalToolsCache();
+  });
+
+  it.each([
+    ['a draft', { activeThreadId: null, draftRuntimeKey: 'local/claude-cli' }],
+    ['an open thread', { activeThreadId: THREAD.id, threads: [THREAD] }],
+  ])(
+    'sends only the options of the CLI that runs the turn in %s',
+    async (_name, state) => {
+      const user = userEvent.setup();
+      useAgentChatStore.setState(state);
+      render(<Composer />);
+      const pick = async (label: string) => {
+        await user.click(
+          await screen.findByTestId('acp-config-select-thought_level'),
+        );
+        await user.click(
+          await screen.findByRole('option', { name: `Thinking: ${label}` }),
+        );
+      };
+      const switchTo = async (from: RegExp, to: RegExp) => {
+        await user.click(screen.getByRole('button', { name: from }));
+        await user.click(
+          await screen.findByRole('menuitemradio', { name: to }),
+        );
+        await screen.findByRole('button', {
+          name: new RegExp(`Run with .*${to.source}`, 'i'),
+        });
+      };
+
+      await pick('high');
+      await switchTo(/Run with .*claude/i, /codex/i);
+      await waitFor(() =>
+        expect(
+          screen.getByTestId('acp-config-select-thought_level'),
+        ).toHaveTextContent('Thinking: brief'),
+      );
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() => expect(requests).toHaveLength(1));
+      expect(requests[0]).toMatchObject({ runtimeKey: 'local/codex-cli' });
+      expect(requests[0]).not.toHaveProperty('configValues');
+    },
+  );
+
+  it('sends the options chosen earlier when the user returns to that CLI', async () => {
+    const user = userEvent.setup();
+    useAgentChatStore.setState({ draftRuntimeKey: 'local/claude-cli' });
+    render(<Composer />);
+    await user.click(
+      await screen.findByTestId('acp-config-select-thought_level'),
+    );
+    await user.click(
+      await screen.findByRole('option', { name: 'Thinking: high' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /Run with .*claude/i }),
+    );
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: /codex/i }),
+    );
+    await user.click(
+      await screen.findByTestId('acp-config-select-thought_level'),
+    );
+    await user.click(
+      await screen.findByRole('option', { name: 'Thinking: deep' }),
+    );
+    await user.click(screen.getByRole('button', { name: /Run with .*codex/i }));
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: /claude/i }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0]).toMatchObject({
+      configValues: { thought_level: 'high' },
+      runtimeKey: 'local/claude-cli',
+    });
   });
 });

@@ -47,6 +47,8 @@ export interface IngredientsListHeaderProps {
   isMerging: boolean;
   onClearSelection: () => void;
   onBulkDelete: () => void;
+  /** Set only while browsing Trash: offered in place of onBulkDelete. */
+  onBulkRestore?: () => void;
   onDownload?: () => void;
   onMerge: () => void;
   onPublishCampaign?: () => void;
@@ -194,6 +196,7 @@ export interface UseIngredientsListReturn {
   handleMerge: () => Promise<void>;
   handleClearSelection: () => void;
   handleBulkDelete: () => void;
+  handleBulkRestore: () => Promise<void>;
   openIngredientModal: (modalId: ModalEnum, ingredient?: IIngredient) => void;
   openLightboxForIngredient: (ingredient: IIngredient) => boolean;
   closeLightbox: () => void;

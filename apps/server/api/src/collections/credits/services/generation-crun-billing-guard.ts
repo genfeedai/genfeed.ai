@@ -1,4 +1,4 @@
-import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
+import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import {
   crunFailureKind,
@@ -35,100 +35,96 @@ export async function runCrunBillingMutation<T>(
   disposition: 'settle' | 'release',
   mutate: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T | 'held' | undefined> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await prisma.$transaction(
-        async (tx) => {
-          const task = await tx.crunGenerationTask.findFirst({
+  return retryOnCreditConflict(() =>
+    prisma.$transaction(
+      async (tx) => {
+        const task = await tx.crunGenerationTask.findFirst({
+          where: scopedWhere(organizationId, {
+            ingredientId,
+            organizationId,
+            isDeleted: false,
+          }),
+        });
+        if (!task) {
+          const ingredient = await tx.ingredient.findFirst({
             where: scopedWhere(organizationId, {
-              ingredientId,
+              id: ingredientId,
               organizationId,
               isDeleted: false,
             }),
+            select: { generationBilling: true },
           });
-          if (!task) {
-            const ingredient = await tx.ingredient.findFirst({
-              where: scopedWhere(organizationId, {
-                id: ingredientId,
-                organizationId,
-                isDeleted: false,
-              }),
-              select: { generationBilling: true },
-            });
-            const receipt = readUsageReceipt(ingredient?.generationBilling);
-            if (receipt?.submissionIntentProvider === 'crun')
-              return 'held' as const;
-            const group = generationQuoteGroupReceiptSchema.safeParse(
-              ingredient?.generationBilling,
-            );
-            const hold = await tx.creditReservation.findFirst({
-              where: scopedWhere(organizationId, {
-                organizationId,
-                isDeleted: false,
-                ...(group.success
-                  ? { id: group.data.reservationId }
-                  : {
-                      workloadId: ingredientId,
-                      workloadType: MEDIA_GENERATION_WORKLOAD_TYPE,
-                    }),
-              }),
-              select: { metadata: true },
-            });
-            const metadata = modelBillableQuoteSnapshotSchema.safeParse(
-              hold?.metadata &&
-                typeof hold.metadata === 'object' &&
-                !Array.isArray(hold.metadata)
-                ? hold.metadata.modelQuote
-                : undefined,
-            );
-            if (metadata.success && metadata.data.providerQuote)
-              return 'held' as const;
-            return undefined;
-          }
-          if (!crunReceiptAllowsDisposition(task, disposition))
+          const receipt = readUsageReceipt(ingredient?.generationBilling);
+          if (receipt?.submissionIntentProvider === 'crun')
             return 'held' as const;
-          if (task.credentialSource === 'byok') {
-            const ingredient = await tx.ingredient.findFirst({
-              where: scopedWhere(organizationId, {
-                id: ingredientId,
-                organizationId,
-                userId: task.userId,
-                isDeleted: false,
+          const group = generationQuoteGroupReceiptSchema.safeParse(
+            ingredient?.generationBilling,
+          );
+          const hold = await tx.creditReservation.findFirst({
+            where: scopedWhere(organizationId, {
+              organizationId,
+              isDeleted: false,
+              ...(group.success
+                ? { id: group.data.reservationId }
+                : {
+                    workloadId: ingredientId,
+                    workloadType: MEDIA_GENERATION_WORKLOAD_TYPE,
+                  }),
+            }),
+            select: { metadata: true },
+          });
+          const metadata = modelBillableQuoteSnapshotSchema.safeParse(
+            hold?.metadata &&
+              typeof hold.metadata === 'object' &&
+              !Array.isArray(hold.metadata)
+              ? hold.metadata.modelQuote
+              : undefined,
+          );
+          if (metadata.success && metadata.data.providerQuote)
+            return 'held' as const;
+          return undefined;
+        }
+        if (!crunReceiptAllowsDisposition(task, disposition))
+          return 'held' as const;
+        if (task.credentialSource === 'byok') {
+          const ingredient = await tx.ingredient.findFirst({
+            where: scopedWhere(organizationId, {
+              id: ingredientId,
+              organizationId,
+              userId: task.userId,
+              isDeleted: false,
+            }),
+            select: { generationBilling: true },
+          });
+          const usage = readUsageReceipt(ingredient?.generationBilling);
+          const binding = z
+            .object({
+              kind: z.literal('byok'),
+              receipt: usageReceiptSchema.omit({
+                kind: true,
+                state: true,
+                confirmedFailure: true,
               }),
-              select: { generationBilling: true },
-            });
-            const usage = readUsageReceipt(ingredient?.generationBilling);
-            const binding = z
-              .object({
-                kind: z.literal('byok'),
-                receipt: usageReceiptSchema.omit({
-                  kind: true,
-                  state: true,
-                  confirmedFailure: true,
-                }),
-              })
-              .strict()
-              .safeParse(task.fundingBinding);
-            if (!usage || !binding.success) return 'held' as const;
-            const {
-              kind: _kind,
-              state: _state,
-              confirmedFailure: _failure,
-              ...immutable
-            } = usage;
-            if (
-              JSON.stringify(immutable) !== JSON.stringify(binding.data.receipt)
-            )
-              return 'held' as const;
-          }
-          return mutate(tx);
-        },
-        { isolationLevel: 'Serializable' },
-      );
-    } catch (error: unknown) {
-      if (attempt >= 2 || !isCreditTransactionConflict(error)) throw error;
-    }
-  }
+            })
+            .strict()
+            .safeParse(task.fundingBinding);
+          if (!usage || !binding.success) return 'held' as const;
+          const {
+            kind: _kind,
+            state: _state,
+            confirmedFailure: _failure,
+            ...immutable
+          } = usage;
+          if (
+            JSON.stringify(immutable) !== JSON.stringify(binding.data.receipt)
+          )
+            return 'held' as const;
+        }
+        return mutate(tx);
+      },
+      { isolationLevel: 'Serializable' },
+    ),
+  );
 }
 
 async function recordCrunSubmissionFailure(

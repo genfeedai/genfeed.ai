@@ -2212,6 +2212,7 @@
   "selectionActions": {
     "count": "{count} ausgewählt",
     "download": "Herunterladen",
+    "restore": "Wiederherstellen",
     "merge": "Zusammenführen"
   },
   "commandPalette": {
@@ -3423,6 +3424,7 @@
     "genericFailureReason": "Generierung fehlgeschlagen.",
     "retry": "Erneut versuchen",
     "retryAriaLabel": "Generierung erneut versuchen",
+    "restore": "Wiederherstellen",
     "moveToTrash": "In den Papierkorb"
   },
   "articleDetail": {

@@ -18,18 +18,25 @@ import type { Request } from 'express';
 
 type Row = Record<string, unknown>;
 
-/** Prisma `where` over scalars and a JSON path `equals`. */
-function matches(row: Row, where: Row): boolean {
+/** Prisma `where` over scalars, `in`, the parent relation and a JSON path. */
+function matches(row: Row, where: Row, posts: readonly Row[]): boolean {
   return Object.entries(where).every(([key, condition]) => {
-    if (condition !== null && typeof condition === 'object') {
-      const filter = condition as { equals: unknown; path: string[] };
-      const value = filter.path.reduce<unknown>(
-        (current, segment) => (current as Row | undefined)?.[segment],
-        row[key],
-      );
-      return value === filter.equals;
+    if (condition === null || typeof condition !== 'object') {
+      return (row[key] ?? null) === condition;
     }
-    return row[key] === condition;
+    const filter = condition as Row;
+    if ('is' in filter) {
+      const parent = posts.find((post) => post.id === row.parentId);
+      return parent !== undefined && matches(parent, filter.is as Row, posts);
+    }
+    if ('in' in filter) {
+      return (filter.in as unknown[]).includes(row[key]);
+    }
+    const value = (filter.path as string[]).reduce<unknown>(
+      (current, segment) => (current as Row | undefined)?.[segment],
+      row[key],
+    );
+    return value === filter.equals;
   });
 }
 
@@ -38,7 +45,8 @@ const postId = testId('post');
 
 /**
  * The real retry service over an in-memory posts table: a failed parent and
- * two failed thread replies, one failed only because its parent did.
+ * three failed thread replies. One failed only because its parent did, one on
+ * its own, and one was marked with its parent although the provider has it.
  */
 function buildController() {
   const posts: Row[] = [
@@ -66,11 +74,20 @@ function buildController() {
       targetError: { code: 'media_rejected' },
       targetExecutionState: TargetExecutionState.FAILED,
     },
+    {
+      externalId: 'provider-reply-1',
+      id: 'reply-already-sent',
+      isDeleted: false,
+      organizationId,
+      parentId: postId,
+      targetError: { code: 'parent_failed' },
+      targetExecutionState: TargetExecutionState.FAILED,
+    },
   ];
   let approvalActor: string | undefined;
   const postsService = {
     findOne: async (where: Row) =>
-      posts.find((row) => matches(row, where)) ?? null,
+      posts.find((row) => matches(row, where, posts)) ?? null,
     patch: async (
       id: string,
       data: Row,
@@ -84,7 +101,7 @@ function buildController() {
     prisma: {
       post: {
         updateMany: async ({ data, where }: { data: Row; where: Row }) => {
-          const hit = posts.filter((row) => matches(row, where));
+          const hit = posts.filter((row) => matches(row, where, posts));
           for (const row of hit) Object.assign(row, data);
           return { count: hit.length };
         },
@@ -142,6 +159,15 @@ describe('PostsRetryController', () => {
     });
     expect(state('reply-parent-failed')).toBe(TargetExecutionState.SCHEDULED);
     expect(state('reply-own-failure')).toBe(TargetExecutionState.FAILED);
+  });
+
+  it('never schedules a reply the provider already has', async () => {
+    const { controller, state } = buildController();
+
+    await controller.retryPost(request, postId, user);
+
+    expect(state(postId)).toBe(TargetExecutionState.SCHEDULED);
+    expect(state('reply-already-sent')).toBe(TargetExecutionState.FAILED);
   });
 
   it('rejects API-key retry without schedule scope before reads or writes', async () => {
