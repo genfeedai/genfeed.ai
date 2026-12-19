@@ -2216,9 +2216,9 @@
       "modeQuickCreate": "Création rapide",
       "runTechnique": "Lance la technique « {name} » pour ma marque.",
       "startHere": "Commencer ici",
-      "techniqueKind": "Technique",
       "techniques": "Techniques",
-      "title": "Que voulez-vous créer ?"
+      "title": "Que voulez-vous créer ?",
+      "trendPrompt": "Crée une publication sur la tendance « {topic} »."
     },
     "hideOutputs": "Masquer les résultats",
     "showOutputs": "Afficher les résultats"

@@ -1725,9 +1725,9 @@
       "modeQuickCreate": "Quick create",
       "runTechnique": "Run the \"{name}\" technique for my brand.",
       "startHere": "Start here",
-      "techniqueKind": "Technique",
       "techniques": "Techniques",
-      "title": "What do you want to make?"
+      "title": "What do you want to make?",
+      "trendPrompt": "Make a post about the trend \"{topic}\"."
     },
     "hideOutputs": "Hide outputs",
     "showOutputs": "Show outputs"

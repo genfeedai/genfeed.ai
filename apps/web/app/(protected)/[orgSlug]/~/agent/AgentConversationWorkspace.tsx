@@ -107,9 +107,10 @@ export function AgentConversationWorkspace({
   );
 
   const showStartScreen =
-    isAssistant &&
     currentUser?.isOnboardingCompleted === true &&
-    !threads.some((thread) => thread.id !== masterThreadId);
+    (isAssistant
+      ? !threads.some((thread) => thread.id !== masterThreadId)
+      : threadId === undefined);
   const isAssistantPending = isAssistant && isLoading && !hasFailed;
 
   return (

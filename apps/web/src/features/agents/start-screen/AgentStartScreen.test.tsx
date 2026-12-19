@@ -1,17 +1,25 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import { MediaType } from '@genfeedai/contracts';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { TooltipProvider } from '@ui/primitives/tooltip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  AgentStartOutput,
+  AgentStartTechnique,
+  AgentStartTrend,
+} from '@/features/agents/props/agent-start-screen.props';
 import type { WorkflowTemplate } from '@/features/workflows/services/workflow-api';
 import { pickTechniques } from './use-agent-start-techniques';
 
 const mocks = vi.hoisted(() => ({
-  techniques: [] as Array<{
-    description: string;
-    id: string;
-    name: string;
-  }>,
+  media: {
+    isLoading: false,
+    outputs: [] as AgentStartOutput[],
+    trends: [] as AgentStartTrend[],
+  },
+  techniques: [] as AgentStartTechnique[],
 }));
 
 vi.mock('next-intl', async () => {
@@ -21,16 +29,13 @@ vi.mock('next-intl', async () => {
   const { default: common } = await import(
     '../../../../messages/en/common.json'
   );
-  const { default: studioPlayground } = await import(
-    '../../../../messages/en/pages/studioPlayground.json'
-  );
-  return {
-    useTranslations: createTranslateFromCatalog({
-      common,
-      pages: { studioPlayground },
-    }),
-  };
+  return { useTranslations: createTranslateFromCatalog({ common }) };
 });
+
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  usePathname: () => '/acme/~/agent/new',
+}));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme/~${path}` }),
@@ -41,79 +46,115 @@ vi.mock('./use-agent-start-techniques', async (importOriginal) => ({
   useAgentStartTechniques: () => mocks.techniques,
 }));
 
-vi.mock('@ui/display/masonry/Masonry', () => ({
-  default: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
+vi.mock('./use-agent-start-media', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./use-agent-start-media')>()),
+  useAgentStartMedia: () => mocks.media,
 }));
 
 const { AgentStartScreen } = await import('./AgentStartScreen');
 
+function renderStartScreen() {
+  const onSend = vi.fn();
+  render(
+    <TooltipProvider>
+      <AgentStartScreen onSend={onSend} />
+    </TooltipProvider>,
+  );
+  return onSend;
+}
+
+function sectionCards(name: string) {
+  const section = screen
+    .getByRole('heading', { name })
+    .closest('section') as HTMLElement;
+  return within(section).queryAllByRole('button');
+}
+
 describe('AgentStartScreen', () => {
   beforeEach(() => {
+    mocks.media = { isLoading: false, outputs: [], trends: [] };
     mocks.techniques = [];
   });
 
-  it('switches to Quick create through the Playground link', () => {
-    render(<AgentStartScreen onSend={vi.fn()} />);
+  it('keeps Agent on this page and links Quick create to the Playground', () => {
+    renderStartScreen();
 
     expect(screen.getByRole('link', { name: 'Quick create' })).toHaveAttribute(
       'href',
       '/acme/~/playground',
     );
-    expect(screen.getByRole('link', { name: 'Agent' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    const agent = screen.getByRole('link', { name: 'Agent' });
+    expect(agent).toHaveAttribute('aria-current', 'page');
+    expect(agent).toHaveAttribute('href', '/acme/~/agent/new');
+  });
+
+  it('shows every sample prompt under its picture and sends what it says', () => {
+    const onSend = renderStartScreen();
+
+    const cards = sectionCards('Start here');
+    expect(cards).toHaveLength(6);
+    for (const card of cards) {
+      expect(card.querySelector('img')).toHaveAttribute('src');
+      expect(card.textContent).not.toContain('{{');
+    }
+
+    fireEvent.click(cards[0]);
+    expect(onSend).toHaveBeenCalledWith(cards[0].textContent);
+  });
+
+  it('puts the brand’s outputs and trends before the samples', () => {
+    mocks.media.outputs = [
+      { id: 'o1', pictureUrl: 'https://cdn.test/o1.webp', prompt: 'A red car' },
+    ];
+    mocks.media.trends = [
+      { id: 't1', pictureUrl: 'https://cdn.test/t1.webp', topic: 'Slow TV' },
+    ];
+    const onSend = renderStartScreen();
+
+    const cards = sectionCards('Start here');
+    expect(cards).toHaveLength(8);
+    expect(cards[0]).toHaveTextContent('A red car');
+    expect(cards[0].querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cdn.test/o1.webp',
+    );
+
+    fireEvent.click(cards[1]);
+    expect(onSend).toHaveBeenCalledWith(
+      'Make a post about the trend "Slow TV".',
     );
   });
 
-  it('sends a Start here prompt as the first message', () => {
-    const onSend = vi.fn();
-    render(<AgentStartScreen onSend={onSend} />);
+  it('holds the cards back until the brand’s pictures are in', () => {
+    mocks.media.isLoading = true;
+    renderStartScreen();
 
-    const section = screen
-      .getByRole('heading', { name: 'Start here' })
-      .closest('section');
-    expect(section).not.toBeNull();
-    const [firstTile] = within(section as HTMLElement).getAllByTestId(
-      'prompt-gallery-tile',
-    );
-    fireEvent.click(firstTile);
-
-    expect(onSend).toHaveBeenCalledTimes(1);
-    expect(onSend.mock.calls[0]?.[0]).toEqual(expect.any(String));
-    expect(onSend.mock.calls[0]?.[0]).not.toBe('');
+    expect(sectionCards('Start here')).toHaveLength(0);
   });
 
   it('leaves Techniques out until workflow templates arrive', () => {
-    render(<AgentStartScreen onSend={vi.fn()} />);
+    renderStartScreen();
 
     expect(
       screen.queryByRole('heading', { name: 'Techniques' }),
     ).not.toBeInTheDocument();
   });
 
-  it('shows Techniques as text tiles that ask the Orchestrator to run them', () => {
+  it('shows a Technique as a picture that asks the agent to run it', () => {
     mocks.techniques = [
       {
-        description: 'Turn one idea into a week of posts.',
-        id: 'weekly-batch',
-        name: 'Weekly batch',
+        pictureUrl: 'https://cdn.test/batch.webp',
+        template: template('weekly-batch', { name: 'Weekly batch' }),
       },
     ];
-    const onSend = vi.fn();
-    render(<AgentStartScreen onSend={onSend} />);
+    const onSend = renderStartScreen();
 
-    const section = screen
-      .getByRole('heading', { name: 'Techniques' })
-      .closest('section') as HTMLElement;
-    expect(within(section).getByText('Technique')).toBeInTheDocument();
-    expect(
-      within(section).getByText('Turn one idea into a week of posts.'),
-    ).toBeInTheDocument();
-    expect(within(section).queryByRole('img')).not.toBeInTheDocument();
-
-    fireEvent.click(within(section).getByTestId('prompt-gallery-tile'));
+    const [card] = sectionCards('Techniques');
+    expect(card.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cdn.test/batch.webp',
+    );
+    fireEvent.click(card);
 
     expect(onSend).toHaveBeenCalledWith(
       'Run the "Weekly batch" technique for my brand.',
@@ -121,24 +162,32 @@ describe('AgentStartScreen', () => {
   });
 });
 
+function template(
+  id: string,
+  overrides: Partial<WorkflowTemplate> = {},
+): WorkflowTemplate {
+  return { category: 'content', description: id, id, name: id, ...overrides };
+}
+
 describe('pickTechniques', () => {
-  const template = (id: string, featuredRank?: number): WorkflowTemplate => ({
-    category: 'content',
-    description: id,
-    featuredRank,
-    id,
-    name: id,
+  const image = (id: string): Partial<WorkflowTemplate> => ({
+    exampleOutput: {
+      mediaType: MediaType.IMAGE,
+      url: `https://cdn.test/${id}.webp`,
+    },
   });
 
   it('puts curated templates first and keeps eight', () => {
     const picked = pickTechniques([
-      template('a'),
-      template('b', 2),
-      template('c', 1),
-      ...['d', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) => template(id)),
+      template('a', image('a')),
+      template('b', { ...image('b'), featuredRank: 2 }),
+      template('c', { ...image('c'), featuredRank: 1 }),
+      ...['d', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) =>
+        template(id, image(id)),
+      ),
     ]);
 
-    expect(picked.map((item) => item.id)).toEqual([
+    expect(picked.map((item) => item.template.id)).toEqual([
       'c',
       'b',
       'a',
@@ -148,5 +197,23 @@ describe('pickTechniques', () => {
       'g',
       'h',
     ]);
+  });
+
+  it('uses a video’s poster and leaves out a template with no picture', () => {
+    const video = (posterUrl?: string): Partial<WorkflowTemplate> => ({
+      exampleOutput: {
+        mediaType: MediaType.VIDEO,
+        ...(posterUrl ? { posterUrl } : {}),
+        url: 'https://cdn.test/clip.mp4',
+      },
+    });
+
+    expect(
+      pickTechniques([
+        template('no-picture', { featuredRank: 1 }),
+        template('no-poster', video()),
+        template('poster', video('https://cdn.test/poster.webp')),
+      ]).map(({ pictureUrl, template: { id } }) => [id, pictureUrl]),
+    ).toEqual([['poster', 'https://cdn.test/poster.webp']]);
   });
 });
