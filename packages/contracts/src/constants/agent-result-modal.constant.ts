@@ -5,9 +5,16 @@ import { WORKFLOW_CANVAS_MODAL_PARAM } from './workflow-canvas-modal.constant';
 /** The query parameter that holds the agent result open over the conversation. */
 export const AGENT_RESULT_MODAL_PARAM = 'result';
 
-const AGENT_RESULT_KINDS = ['media', 'post'] as const;
+const AGENT_RESULT_KINDS = ['analytics', 'media', 'post'] as const;
 
 export type AgentResultKind = (typeof AGENT_RESULT_KINDS)[number];
+
+/** The periods the agent reports on, which are the ids of `analytics`. */
+export const AGENT_RESULT_ANALYTICS_DAYS: Readonly<Record<string, number>> = {
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+};
 
 /** One result of the agent, written as `<kind>:<id>` in the URL. */
 export interface AgentResultTarget {
@@ -24,6 +31,12 @@ export function parseAgentResultTarget(
   const [kind, id, ...rest] = (value ?? '').split(':');
   const knownKind = AGENT_RESULT_KINDS.find((known) => known === kind);
   if (!knownKind || rest.length > 0 || !SAFE_RESULT_ID_PATTERN.test(id ?? '')) {
+    return null;
+  }
+  if (
+    knownKind === 'analytics' &&
+    !Object.hasOwn(AGENT_RESULT_ANALYTICS_DAYS, id)
+  ) {
     return null;
   }
 

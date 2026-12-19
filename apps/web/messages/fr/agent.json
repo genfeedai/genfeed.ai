@@ -467,8 +467,10 @@
     "noData": "Aucune donnée de graphique disponible"
   },
   "resultModal": {
+    "analyticsTitle": "Analytique, {days} derniers jours",
     "details": "Détails",
     "done": "Terminé",
+    "openAnalytics": "Ouvrir Analytique",
     "openInLibrary": "Ouvrir dans la bibliothèque",
     "openPost": "Ouvrir la publication",
     "title": "Résultat"

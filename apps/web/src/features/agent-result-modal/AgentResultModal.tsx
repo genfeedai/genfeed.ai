@@ -1,7 +1,12 @@
 'use client';
 
+import {
+  AGENT_RESULT_ANALYTICS_DAYS,
+  type AgentResultTarget,
+} from '@genfeedai/contracts/constants';
 import { Dialog, DialogContent } from '@ui/primitives/dialog';
 import type { ReactElement } from 'react';
+import AnalyticsResultDetails from './AnalyticsResultDetails';
 import MediaResultDetails from './MediaResultDetails';
 import PostResultDetails from './PostResultDetails';
 import { useAgentResultModal } from './use-agent-result-modal';
@@ -15,6 +20,28 @@ function keepOpenWhileEditing(event: KeyboardEvent): void {
     event.target.closest(EDITABLE_SELECTOR)
   ) {
     event.preventDefault();
+  }
+}
+
+function ResultDetails({
+  onClose,
+  target,
+}: {
+  onClose: () => void;
+  target: AgentResultTarget;
+}): ReactElement {
+  switch (target.kind) {
+    case 'analytics':
+      return (
+        <AnalyticsResultDetails
+          days={AGENT_RESULT_ANALYTICS_DAYS[target.id]}
+          onClose={onClose}
+        />
+      );
+    case 'media':
+      return <MediaResultDetails assetId={target.id} onClose={onClose} />;
+    case 'post':
+      return <PostResultDetails onClose={onClose} postId={target.id} />;
   }
 }
 
@@ -34,21 +61,13 @@ export default function AgentResultModal(): ReactElement | null {
         data-testid="agent-result-modal"
         onEscapeKeyDown={keepOpenWhileEditing}
         showCloseButton={false}
-        size="lg"
+        size={target.kind === 'analytics' ? 'xl' : 'lg'}
       >
-        {target.kind === 'post' ? (
-          <PostResultDetails
-            key={target.id}
-            onClose={close}
-            postId={target.id}
-          />
-        ) : (
-          <MediaResultDetails
-            assetId={target.id}
-            key={target.id}
-            onClose={close}
-          />
-        )}
+        <ResultDetails
+          key={`${target.kind}:${target.id}`}
+          onClose={close}
+          target={target}
+        />
       </DialogContent>
     </Dialog>
   );

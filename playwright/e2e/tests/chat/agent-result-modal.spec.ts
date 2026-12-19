@@ -39,6 +39,13 @@ const POST_CARD = {
   title: 'Launch post',
   type: 'content_preview_card',
 };
+const ANALYTICS_CARD = {
+  data: { period: '30d' },
+  id: 'analytics-snapshot:mock-org-id-e2e-test:30d',
+  metrics: { items: [{ label: 'Views', value: 4200 }] },
+  title: 'Analytics summary (30d)',
+  type: 'analytics_snapshot_card',
+};
 
 /** A thread whose reply holds one result card. */
 async function mockConversation(page: Page, card: object): Promise<void> {
@@ -247,6 +254,46 @@ test.describe('Agent result details', () => {
       await expect(
         dialog.getByRole('link', { exact: true, name: 'Open post' }),
       ).toHaveAttribute('href', new RegExp(`/publishing/posts/${POST_ID}$`));
+      const overflow = await dialog.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      const done = dialog.getByRole('button', { exact: true, name: 'Done' });
+      await expect(done).toBeInViewport({ ratio: 1 });
+      await done.click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText('Your result is ready.')).toBeVisible();
+    });
+
+    test(`opens analytics over the conversation at ${viewport.width}`, async ({
+      authenticatedPage: page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await mockConversation(page, ANALYTICS_CARD);
+      await page.goto(brandPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
+        timeout: ROUTE_TIMEOUT_MS,
+        waitUntil: 'domcontentloaded',
+      });
+      await page.getByRole('button', { name: 'Details' }).click();
+
+      const dialog = page.getByRole('dialog', {
+        name: 'Analytics, last 30 days',
+      });
+      await expect(
+        dialog.getByRole('region', { name: 'Organization metrics' }),
+      ).toBeVisible();
+      await expect(dialog.getByRole('table')).toBeVisible();
+      await testInfo.attach('analytics-details', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await expect(
+        dialog.getByRole('link', { exact: true, name: 'Open analytics' }),
+      ).toHaveAttribute(
+        'href',
+        /\/analytics\/overview\?startDate=[\d-]+&endDate=[\d-]+$/,
+      );
       const overflow = await dialog.evaluate(
         (element) => element.scrollWidth - element.clientWidth,
       );

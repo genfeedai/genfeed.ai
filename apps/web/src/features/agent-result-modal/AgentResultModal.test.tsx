@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
+import { restoreAnalyticsSurfaceState } from '@app/(protected)/[orgSlug]/[brandSlug]/analytics/_surface/analytics-work-surface-state';
 import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   findByIds: vi.fn(),
@@ -34,6 +35,8 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 vi.mock('@app-i18n/AppGlobalModalIntlBoundary', () => ({
+  AppAnalyticsCatalogBoundary: ({ children }: { children: ReactNode }) =>
+    children,
   AppAssetCatalogBoundary: ({ children }: { children: ReactNode }) => children,
   AppPublishingCatalogBoundary: ({ children }: { children: ReactNode }) =>
     children,
@@ -99,6 +102,39 @@ vi.mock('@/features/posts/detail/PostDetailPanel', async () => {
     ),
   };
 });
+vi.mock('@/components/guards/feature/FeatureGate', () => ({
+  default: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock(
+  '@/features/analytics/organization-overview/analytics-organization-overview',
+  async () => {
+    const { useAnalyticsContext } = await import(
+      '@contexts/analytics/analytics-context'
+    );
+    const { formatApiDate } = await import('@helpers/utils/date-range.util');
+    return {
+      default: function OverviewStub({
+        basePath,
+        hasBrandSidebar,
+      }: {
+        basePath: string;
+        hasBrandSidebar: boolean;
+      }) {
+        const { dateRange } = useAnalyticsContext();
+        return (
+          <p>
+            {[
+              basePath,
+              formatApiDate(dateRange.startDate ?? new Date(0)),
+              formatApiDate(dateRange.endDate ?? new Date(0)),
+              hasBrandSidebar ? 'sidebar' : 'page rows',
+            ].join(' ')}
+          </p>
+        );
+      },
+    };
+  },
+);
 
 import AgentResultModal from './AgentResultModal';
 
@@ -123,16 +159,17 @@ describe('AgentResultModal', () => {
     mocks.findByIds.mockReset().mockResolvedValue([asset]);
   });
 
-  it.each([PAGE, `${PAGE}?result=other%3Aasset-1`])(
-    'renders nothing at %s',
-    (url) => {
-      mocks.history = [url];
-      renderModal();
+  it.each([
+    PAGE,
+    `${PAGE}?result=other%3Aasset-1`,
+    `${PAGE}?result=analytics%3A5d`,
+  ])('renders nothing at %s', (url) => {
+    mocks.history = [url];
+    renderModal();
 
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(mocks.findByIds).not.toHaveBeenCalled();
-    },
-  );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mocks.findByIds).not.toHaveBeenCalled();
+  });
 
   it('shows the asset with a link to its place in the Library', async () => {
     renderModal();
@@ -234,5 +271,65 @@ describe('AgentResultModal', () => {
         expect(mocks.history).toEqual([`${PAGE}?keep=1`]);
       },
     );
+  });
+
+  describe('with analytics', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({
+        now: new Date('2026-12-19T12:00:00.000Z'),
+        toFake: ['Date'],
+      });
+      mocks.history = [`${PAGE}?keep=1&result=analytics%3A7d`];
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('shows the days the agent reported on, and links to the same days', () => {
+      renderModal();
+
+      expect(
+        screen.getByRole('dialog', { name: 'Analytics, last 7 days' }),
+      ).toBeVisible();
+      expect(
+        screen.getByText('/acme/~/analytics 2026-12-12 2026-12-18 page rows'),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: 'Open analytics' }),
+      ).toHaveAttribute(
+        'href',
+        '/acme/~/analytics/overview?startDate=2026-12-12&endDate=2026-12-18',
+      );
+    });
+
+    it.each([7, 30, 90])(
+      'links to days the analytics page accepts, for %i days',
+      (days) => {
+        mocks.history = [`${PAGE}?result=analytics%3A${days}d`];
+        renderModal();
+
+        const href = screen
+          .getByRole('link', { name: 'Open analytics' })
+          .getAttribute('href');
+        const { pathname, searchParams } = new URL(href ?? '', 'http://app');
+        const restored = restoreAnalyticsSurfaceState({
+          pathname,
+          searchParams,
+        });
+
+        expect(restored.dateRangeKeys).toEqual({
+          endDate: searchParams.get('endDate'),
+          startDate: searchParams.get('startDate'),
+        });
+      },
+    );
+
+    it('returns to the conversation with Done', () => {
+      renderModal();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+      expect(mocks.history).toEqual([`${PAGE}?keep=1`]);
+    });
   });
 });
