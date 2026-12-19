@@ -3341,6 +3341,7 @@
       "needsReview": "Prüfung nötig",
       "needsReviewCompact": "Prüfung nötig",
       "readOnly": "Nur Lesen",
+      "viewOnlyAccess": "Sie können Nachrichten nur ansehen und daher nicht antworten.",
       "review": "Prüfen",
       "openExternal": "Öffnen",
       "readSynced": "Lesestatus synchronisiert",
@@ -3387,7 +3388,7 @@
       },
       "previousPage": "Vorherige Seite der Unterhaltungen",
       "searchAria": "Social-Unterhaltungen durchsuchen",
-      "searchPlaceholder": "Nachrichten durchsuchen",
+      "searchPlaceholder": "Suchen",
       "status": "Status",
       "surfaces": {
         "all": "Alle",

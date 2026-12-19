@@ -3341,6 +3341,7 @@
       "needsReview": "Requiere revisión",
       "needsReviewCompact": "Requiere revisión",
       "readOnly": "Solo lectura",
+      "viewOnlyAccess": "Solo puedes consultar los mensajes, así que no puedes responder.",
       "review": "Revisar",
       "openExternal": "Abrir",
       "readSynced": "Lectura sincronizada",
@@ -3387,7 +3388,7 @@
       },
       "previousPage": "Página anterior de conversaciones",
       "searchAria": "Buscar conversaciones sociales",
-      "searchPlaceholder": "Buscar mensajes",
+      "searchPlaceholder": "Buscar",
       "status": "Estado",
       "surfaces": {
         "all": "Todos",

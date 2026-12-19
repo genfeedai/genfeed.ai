@@ -115,6 +115,7 @@ describe('ThreadListRow', () => {
           actions={[{ id: 'delete', label: 'Delete', onSelect: vi.fn() }]}
           actionsLabel="Actions for Spring launch"
           href="/acme/turbo/p1"
+          time="2h"
           title="Spring launch"
         />
       </ul>,
@@ -127,6 +128,33 @@ describe('ThreadListRow', () => {
     expect(
       screen.getByRole('button', { name: 'Actions for Spring launch' }),
     ).toHaveFocus();
+  });
+
+  it('gives the title the width of the menu where the menu covers the time', () => {
+    const row = (time?: string) => (
+      <ul>
+        <ThreadListRow
+          actions={[{ id: 'delete', label: 'Delete', onSelect: vi.fn() }]}
+          actionsLabel="Actions for Spring launch"
+          href="/acme/turbo/p1"
+          time={time}
+          title="Spring launch"
+        />
+      </ul>
+    );
+    const { rerender } = render(row('2h'));
+
+    // Touch has no hover, so the menu keeps its own space there.
+    expect(screen.getByRole('link')).toHaveClass(
+      'pr-10',
+      '[@media(hover:hover)]:pr-2',
+    );
+
+    // Without a time there is nothing to cover: the title must not run under it.
+    rerender(row());
+    expect(screen.getByRole('link')).not.toHaveClass(
+      '[@media(hover:hover)]:pr-2',
+    );
   });
 
   it('shows a thumbnail beside the named status, not instead of it', () => {
