@@ -75,9 +75,9 @@ describe('redactEventUrls', () => {
   });
 
   it('leaves an error without a request unchanged', () => {
-    expect(redactEventUrls({ message: 'Job failed' })).toEqual({
-      message: 'Job failed',
-    });
+    expect(
+      redactEventUrls({ message: 'Job failed', tags: { area: 'jobs' } }),
+    ).toEqual({ message: 'Job failed', tags: { area: 'jobs' } });
   });
 });
 
