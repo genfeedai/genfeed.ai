@@ -11,8 +11,20 @@ const NODES = [
 ] as unknown as WorkflowNode[];
 
 const GROUPS: NodeGroup[] = [
-  { color: 'blue', id: 'group-one', name: 'First', nodeIds: ['one'] },
-  { color: 'red', id: 'group-two', name: 'Second', nodeIds: ['two'] },
+  {
+    color: 'blue',
+    id: 'group-one',
+    isLocked: false,
+    name: 'First',
+    nodeIds: ['one'],
+  },
+  {
+    color: 'red',
+    id: 'group-two',
+    isLocked: false,
+    name: 'Second',
+    nodeIds: ['two'],
+  },
 ];
 
 function renderShortcuts(selectedNodeIds: string[] = []) {
