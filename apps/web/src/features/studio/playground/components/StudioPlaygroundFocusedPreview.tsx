@@ -105,7 +105,7 @@ export default function StudioPlaygroundFocusedPreview({
             event.preventDefault();
         }}
       >
-        <DialogHeader className="flex-row items-center gap-3 py-3 pr-3 pl-6">
+        <DialogHeader className="flex-row items-center gap-3 py-3 pr-3 pl-6 text-left">
           <DialogTitle className="min-w-0 flex-1 truncate">
             {translate('title')}
           </DialogTitle>
