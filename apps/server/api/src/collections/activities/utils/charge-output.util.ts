@@ -90,6 +90,14 @@ function workflowOutputIds(
     .flatMap(({ artifacts }) => ingredientIds(artifacts));
 }
 
+/** Enough of a deleted asset to say so; its media is never read. */
+const DELETED_ASSET_SELECT = {
+  brandId: true,
+  id: true,
+  organizationId: true,
+  sourceActionId: true,
+} satisfies Prisma.IngredientSelect;
+
 /** The asset ids a charge, or the hold it settled, recorded. */
 function recordedAssetIds(charge: Charge): string[] {
   const named = readGeneratedAssetId(charge);
@@ -118,20 +126,19 @@ function isMediaCharge(charge: Charge): boolean {
 function resolveOutput(
   activity: ActivityDocument,
   assetIds: readonly string[],
-  outputs: readonly GenerationIngredient[],
+  live: readonly GenerationIngredient[],
+  deleted: readonly { brandId: string | null }[],
 ): ChargeOutput {
   if (assetIds.length > 1) return { state: ChargeOutputState.MULTIPLE };
   // A charge filed under a brand never shows another brand's asset.
-  const visible = outputs.filter(
-    ({ brandId }) =>
-      !activity.brandId || !brandId || brandId === activity.brandId,
-  );
-  const live = visible.filter(({ isDeleted }) => !isDeleted);
-  if (live.length > 1) return { state: ChargeOutputState.MULTIPLE };
-  if (live[0])
-    return { ingredient: live[0], state: ChargeOutputState.AVAILABLE };
+  const isInBrand = ({ brandId }: { brandId: string | null }) =>
+    !activity.brandId || !brandId || brandId === activity.brandId;
+  const outputs = live.filter(isInBrand);
+  if (outputs.length > 1) return { state: ChargeOutputState.MULTIPLE };
+  if (outputs[0])
+    return { ingredient: outputs[0], state: ChargeOutputState.AVAILABLE };
   return {
-    state: visible.length
+    state: deleted.some(isInBrand)
       ? ChargeOutputState.DELETED
       : ChargeOutputState.UNAVAILABLE,
   };
@@ -188,20 +195,31 @@ export const loadChargeOutputs = traced(
     );
     const wantedAssetIds = [...new Set([...assetIds.values()].flat())];
     const wantedActionIds = [...new Set(actionIds.values())];
-    const ingredients =
+    const matchesCharge = [
+      { id: { in: wantedAssetIds } },
+      { sourceActionId: { in: wantedActionIds } },
+    ];
+    const [live, deleted] =
       wantedAssetIds.length || wantedActionIds.length
-        ? await prisma.ingredient.findMany({
-            select: { ...GENERATION_INGREDIENT_SELECT, sourceActionId: true },
-            where: {
-              OR: [
-                { id: { in: wantedAssetIds } },
-                { sourceActionId: { in: wantedActionIds } },
-              ],
-              // Deleted assets are read too, so the row can say so.
-              organizationId: { in: organizationIds },
-            },
-          })
-        : [];
+        ? await Promise.all([
+            prisma.ingredient.findMany({
+              select: { ...GENERATION_INGREDIENT_SELECT, sourceActionId: true },
+              where: {
+                isDeleted: false,
+                OR: matchesCharge,
+                organizationId: { in: organizationIds },
+              },
+            }),
+            prisma.ingredient.findMany({
+              select: DELETED_ASSET_SELECT,
+              where: {
+                isDeleted: true,
+                OR: matchesCharge,
+                organizationId: { in: organizationIds },
+              },
+            }),
+          ])
+        : [[], []];
 
     const chargeById = new Map(charges.map((charge) => [charge.id, charge]));
     const outputs = new Map<string, ChargeOutput>();
@@ -212,14 +230,24 @@ export const loadChargeOutputs = traced(
         continue;
       const ids = assetIds.get(charge.id) ?? [];
       const actionId = actionIds.get(charge.id);
-      const found = ingredients.filter(
-        (ingredient) =>
-          ingredient.organizationId === activity.organizationId &&
-          (ids.includes(ingredient.id) ||
-            (actionId !== undefined && ingredient.sourceActionId === actionId)),
-      );
-      if (!ids.length && !found.length && !isMediaCharge(charge)) continue;
-      outputs.set(activity.id, resolveOutput(activity, ids, found));
+      const isOutput = (asset: {
+        id: string;
+        organizationId: string | null;
+        sourceActionId: string | null;
+      }) =>
+        asset.organizationId === activity.organizationId &&
+        (ids.includes(asset.id) ||
+          (actionId !== undefined && asset.sourceActionId === actionId));
+      const found = live.filter(isOutput);
+      const gone = deleted.filter(isOutput);
+      if (
+        !ids.length &&
+        !found.length &&
+        !gone.length &&
+        !isMediaCharge(charge)
+      )
+        continue;
+      outputs.set(activity.id, resolveOutput(activity, ids, found, gone));
     }
     return outputs;
   },

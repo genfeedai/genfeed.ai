@@ -43,6 +43,7 @@ interface ChargeWhere {
 
 interface AssetWhere {
   OR: [{ id: { in: string[] } }, { sourceActionId: { in: string[] } }];
+  isDeleted: boolean;
   organizationId: { in: string[] };
 }
 
@@ -85,6 +86,7 @@ function database(
           }))
           .filter(
             (asset) =>
+              asset.isDeleted === where.isDeleted &&
               (where.OR[0].id.in.includes(asset.id) ||
                 where.OR[1].sourceActionId.in.includes(
                   asset.sourceActionId ?? '',
