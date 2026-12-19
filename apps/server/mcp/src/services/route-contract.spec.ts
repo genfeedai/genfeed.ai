@@ -232,10 +232,6 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/organizations/controllers/organizations.controller.ts',
     prefix: 'organizations',
   },
-  authSwitchOrganization: {
-    file: 'auth/controllers/auth-switch-organization.controller.ts',
-    prefix: 'auth',
-  },
   adsGatewayWrite: {
     file: 'services/ads-gateway/ads-gateway-write.controller.ts',
     prefix: 'ads',

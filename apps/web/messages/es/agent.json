@@ -781,6 +781,9 @@
     "alwaysInWorkspace": "Siempre en el espacio",
     "decline": "Rechazar",
     "declined": "Rechazado: {title}",
+    "expired": "Ya no está en espera: {title}",
+    "notAllowed": "No permitido: {title}",
+    "submitFailed": "No se pudo confirmar tu respuesta con el agente local. Inténtalo de nuevo.",
     "title": "¿Permitir comando local?"
   },
   "desktopRuntimeBar": {

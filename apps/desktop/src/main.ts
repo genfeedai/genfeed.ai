@@ -1418,9 +1418,8 @@ const registerIpcHandlers = (): void => {
   );
   registerPrivilegedIpcHandler(
     DESKTOP_IPC_CHANNELS.agentRuntimeRespondPermission,
-    async (_event: unknown, response: unknown) => {
-      requireCliAgentRuntime().respondPermission(response);
-    },
+    async (_event: unknown, response: unknown) =>
+      requireCliAgentRuntime().respondPermission(response),
   );
 
   registerWorkspaceIpcHandlers();

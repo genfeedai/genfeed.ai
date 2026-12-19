@@ -781,6 +781,9 @@
     "alwaysInWorkspace": "Always in workspace",
     "decline": "Decline",
     "declined": "Declined: {title}",
+    "expired": "No longer waiting: {title}",
+    "notAllowed": "Not allowed: {title}",
+    "submitFailed": "Your answer could not be confirmed with the local agent. Try again.",
     "title": "Allow local command?"
   },
   "desktopRuntimeBar": {

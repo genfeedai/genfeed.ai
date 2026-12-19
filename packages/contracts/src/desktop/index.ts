@@ -805,6 +805,18 @@ export interface IDesktopCliAgentPermissionResponse {
   turnId: string;
 }
 
+/**
+ * What Desktop did with a permission answer. `cancelled`: the agent offered no
+ * one-time option, so nothing was allowed. `expired`: the request was already
+ * answered, timed out, or its turn ended.
+ */
+export type DesktopCliAgentPermissionOutcome =
+  | 'allowed-once'
+  | 'allowed-workspace'
+  | 'cancelled'
+  | 'denied'
+  | 'expired';
+
 export interface IDesktopCliAgentCompletedEvent {
   /** False when the turn ran but could not be saved to the Genfeed thread. */
   isPersisted: boolean;
@@ -1053,9 +1065,13 @@ export interface IGenfeedDesktopBridge {
     onEvent: (
       callback: (event: IDesktopCliAgentTurnEvent) => void,
     ) => () => void;
+    /**
+     * Rejects when the answer could not be delivered. Installed Desktop builds
+     * update separately from the web app, and older ones resolve `undefined`.
+     */
     respondPermission?: (
       response: IDesktopCliAgentPermissionResponse,
-    ) => Promise<void>;
+    ) => Promise<DesktopCliAgentPermissionOutcome | undefined>;
     /**
      * Shows a file a workspace turn made in the file manager. Refused for
      * anything outside a folder the user has approved.

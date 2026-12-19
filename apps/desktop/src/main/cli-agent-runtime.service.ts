@@ -14,6 +14,7 @@ import {
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCliAgentEvent,
+  DesktopCliAgentPermissionOutcome,
   IDesktopCliAgentPermissionResponse,
   IDesktopCliAgentRuntimeCapabilities,
   IDesktopCliAgentTurnEvent,
@@ -448,9 +449,9 @@ export class DesktopCliAgentRuntimeService {
     this.modelCatalog.disposeAll();
   }
 
-  respondPermission(rawResponse: unknown): void {
+  respondPermission(rawResponse: unknown): DesktopCliAgentPermissionOutcome {
     if (!isRecord(rawResponse)) {
-      return;
+      throw new Error('Invalid permission response.');
     }
 
     const requestId =
@@ -465,7 +466,7 @@ export class DesktopCliAgentRuntimeService {
         decision !== 'allow-always-workspace' &&
         decision !== 'deny')
     ) {
-      return;
+      throw new Error('Invalid permission response.');
     }
 
     const response: IDesktopCliAgentPermissionResponse = {
@@ -476,7 +477,7 @@ export class DesktopCliAgentRuntimeService {
       requestId,
       turnId,
     };
-    this.permissionBroker.respond(response);
+    return this.permissionBroker.respond(response);
   }
 
   async listCapabilities(

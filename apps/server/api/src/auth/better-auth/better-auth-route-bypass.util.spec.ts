@@ -1,36 +1,57 @@
-import { AuthDesktopController } from '@api/auth/controllers/auth-desktop.controller';
-import { RequestMethod } from '@nestjs/common';
-import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { AuthModule } from '@api/auth/auth.module';
+import { RequestMethod, type Type } from '@nestjs/common';
+import {
+  METHOD_METADATA,
+  MODULE_METADATA,
+  PATH_METADATA,
+} from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
 import {
   isBetterAuthAdminPath,
   shouldBypassBetterAuthHandler,
 } from './better-auth-route-bypass.util';
 
-const DESKTOP_ROUTES = Object.entries(
-  Object.getOwnPropertyDescriptors(AuthDesktopController.prototype),
-).flatMap(([name, { value: handler }]) => {
-  const path: unknown =
-    name === 'constructor'
-      ? undefined
-      : Reflect.getMetadata(PATH_METADATA, handler);
-  return typeof path === 'string'
-    ? [
-        [
-          RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler)],
-          `/desktop/${path}`,
-        ] as const,
-      ]
-    : [];
-});
+function metadataPaths(target: object): string[] {
+  const path: unknown = Reflect.getMetadata(PATH_METADATA, target);
+  return [path].flat().filter((entry) => typeof entry === 'string');
+}
+
+const AUTH_CONTROLLERS: Type[] =
+  Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, AuthModule) ?? [];
+
+const AUTH_CONTROLLER_ROUTES = AUTH_CONTROLLERS.flatMap((controller) =>
+  metadataPaths(controller)
+    .filter((prefix) => prefix === 'auth' || prefix.startsWith('auth/'))
+    .flatMap((prefix) =>
+      Object.entries(
+        Object.getOwnPropertyDescriptors(controller.prototype),
+      ).flatMap(([name, { value: handler }]) =>
+        name === 'constructor' || typeof handler !== 'function'
+          ? []
+          : metadataPaths(handler).map(
+              (path) =>
+                [
+                  RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler)],
+                  `${prefix}/${path}`.slice('auth'.length),
+                ] as const,
+            ),
+      ),
+    ),
+);
 
 describe('shouldBypassBetterAuthHandler', () => {
-  it('finds the desktop sign-in routes', () => {
-    expect(DESKTOP_ROUTES).toContainEqual(['POST', '/desktop/status']);
+  it('finds the routes of every auth controller', () => {
+    expect(AUTH_CONTROLLER_ROUTES).toEqual(
+      expect.arrayContaining([
+        ['GET', '/whoami'],
+        ['GET', '/bootstrap'],
+        ['POST', '/desktop/status'],
+      ]),
+    );
   });
 
-  it.each(DESKTOP_ROUTES)(
-    'lets %s %s reach the desktop sign-in controller',
+  it.each(AUTH_CONTROLLER_ROUTES)(
+    'lets %s %s reach its controller',
     (method, path) => {
       expect(shouldBypassBetterAuthHandler(method, path)).toBe(true);
     },
