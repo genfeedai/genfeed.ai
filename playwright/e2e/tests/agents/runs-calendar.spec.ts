@@ -12,6 +12,24 @@ import { brandPath } from '../../utils/app-chrome';
 
 const runsPath = brandPath(APP_ROUTES.AUTOMATION.RUNS);
 
+const calendarRuns = [
+  { id: 'run-failed', label: 'Podcast clips', status: 'FAILED' },
+  { id: 'run-done', label: 'Trend scan', status: 'COMPLETED' },
+];
+
+function buildRun({ id, label, status }: (typeof calendarRuns)[number]) {
+  const createdAt = new Date().toISOString();
+  return buildExecutionJsonApiResource(id, {
+    createdAt,
+    metadata: { label },
+    nodeResults: [],
+    startedAt: createdAt,
+    status,
+    trigger: 'SCHEDULED',
+    workflow: { id: `workflow-${id}`, label },
+  });
+}
+
 /** Answers the calendar's date window the way the API does. */
 async function fulfillRunsInWindow(route: Route): Promise<void> {
   const { searchParams } = new URL(route.request().url());
@@ -22,25 +40,10 @@ async function fulfillRunsInWindow(route: Route): Promise<void> {
     return;
   }
   const createdAt = new Date().toISOString();
-  const runs = [
-    { id: 'run-failed', label: 'Podcast clips', status: 'FAILED' },
-    { id: 'run-done', label: 'Trend scan', status: 'COMPLETED' },
-  ].filter(() => createdAt >= from && createdAt < to);
+  const isInWindow = createdAt >= from && createdAt < to;
 
   await route.fulfill({
-    json: {
-      data: runs.map(({ id, label, status }) =>
-        buildExecutionJsonApiResource(id, {
-          createdAt,
-          metadata: { label },
-          nodeResults: [],
-          startedAt: createdAt,
-          status,
-          trigger: 'SCHEDULED',
-          workflow: { id: `workflow-${id}`, label },
-        }),
-      ),
-    },
+    json: { data: isInWindow ? calendarRuns.map(buildRun) : [] },
   });
 }
 
@@ -74,6 +77,12 @@ test.describe('Runs calendar', () => {
       (url) => url.pathname.endsWith('/workflow-executions'),
       fulfillRunsInWindow,
     );
+    for (const run of calendarRuns) {
+      await authenticatedPage.route(
+        (url) => url.pathname.endsWith(`/workflow-executions/${run.id}`),
+        (route) => route.fulfill({ json: { data: buildRun(run) } }),
+      );
+    }
   });
 
   test('shows past runs, then every upcoming one, and opens each', async ({
@@ -109,6 +118,9 @@ test.describe('Runs calendar', () => {
       .click();
     await failed.click();
     await expect(authenticatedPage).toHaveURL(/\/automation\/runs\/run-failed/);
+    await expect(
+      authenticatedPage.getByRole('heading', { name: 'Podcast clips' }),
+    ).toBeVisible();
   });
 
   test('switches between the calendar views and the two lists', async ({
@@ -145,5 +157,27 @@ test.describe('Runs calendar', () => {
         name: 'Recent runs',
       }),
     ).toBeVisible();
+  });
+
+  test('keeps names readable in both lists on a phone', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.setViewportSize({ height: 844, width: 390 });
+
+    for (const [view, name] of [
+      ['schedules', 'Clip to Reel'],
+      ['runs', 'Trend scan'],
+    ]) {
+      await authenticatedPage.goto(`${runsPath}?view=${view}`);
+      const label = authenticatedPage
+        .getByRole('table')
+        .getByText(name, { exact: true })
+        .first();
+      await expect(label).toBeVisible();
+      const isCutOff = await label.evaluate(
+        (element) => element.scrollWidth > element.clientWidth,
+      );
+      expect(isCutOff).toBe(false);
+    }
   });
 });

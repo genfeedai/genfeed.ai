@@ -50,7 +50,7 @@ export default function RunHistoryList({
   const columns = useMemo<TableColumn<IWorkflowExecution>[]>(
     () => [
       {
-        className: 'w-full max-w-0',
+        className: 'w-full min-w-48 max-w-0',
         header: translate('columnRun'),
         key: 'label',
         render: (execution) => (
