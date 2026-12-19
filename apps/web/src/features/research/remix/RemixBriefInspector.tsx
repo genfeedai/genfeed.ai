@@ -6,7 +6,6 @@ import {
   ButtonSize,
   ButtonVariant,
   CredentialPlatform,
-  IngredientStatus,
 } from '@genfeedai/contracts';
 import {
   type BrandRemixDraftEdits,
@@ -20,15 +19,10 @@ import {
   isBrandRemixAdPlatform,
   isBrandRemixOrganicPlatform,
 } from '@genfeedai/contracts/api-types/contracts';
-import type {
-  AgentArtifactReference,
-  IAvatar,
-} from '@genfeedai/contracts/interfaces';
+import type { AgentArtifactReference } from '@genfeedai/contracts/interfaces';
 import { formatSnakeCaseLabel } from '@helpers/formatting/format/format.helper';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
-import { getVoiceName } from '@helpers/voice/voice-name.helper';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
-import type { Voice } from '@models/ingredients/voice.model';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
@@ -50,15 +44,13 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { MetaLine } from '@ui/typography/meta-line';
-import { getIngredientDisplayLabel } from '@utils/media/ingredient-type.util';
 import { Library, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo, useState } from 'react';
 import { useCampaignAccounts } from '@/features/campaigns/hooks/use-campaign-accounts';
-import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
 import LibraryPickerOverlay from '@/features/library-remix/LibraryPickerOverlay';
 import { useDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
-import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
+import AvatarIdentityFields from './AvatarIdentityFields';
 import RemixConceptFields, {
   type RemixStoryboardDraft,
 } from './RemixConceptFields';
@@ -100,15 +92,6 @@ const EMPTY_EDITOR: RemixEditorState = {
   targetPlatform: BrandRemixOrganicPlatform.TIKTOK,
   visualDirection: '',
 };
-
-const GENERATION_READY_IDENTITY_STATUSES = [
-  IngredientStatus.GENERATED,
-  IngredientStatus.UPLOADED,
-  IngredientStatus.VALIDATED,
-] as const;
-const GENERATION_READY_IDENTITY_STATUS_SET = new Set<string>(
-  GENERATION_READY_IDENTITY_STATUSES,
-);
 
 function toEditorState(run: BrandRemixRunView): RemixEditorState {
   const identity =
@@ -313,21 +296,6 @@ function getReadinessAlertVariant(
   return 'success';
 }
 
-function isGenerationReadyAvatar(avatar: IAvatar): boolean {
-  return GENERATION_READY_IDENTITY_STATUS_SET.has(String(avatar.status));
-}
-
-function isGenerationReadyVoice(voice: Voice): boolean {
-  return (
-    GENERATION_READY_IDENTITY_STATUS_SET.has(String(voice.status)) &&
-    Boolean(
-      voice.isCloned ||
-        voice.externalVoiceId?.trim() ||
-        voice.sampleAudioUrl?.trim(),
-    )
-  );
-}
-
 function resolveReferenceId(reference: AgentArtifactReference): string | null {
   if (
     (reference.kind === 'asset' || reference.kind === 'ingredient') &&
@@ -336,105 +304,6 @@ function resolveReferenceId(reference: AgentArtifactReference): string | null {
     return reference.recordId;
   }
   return null;
-}
-
-type AvatarIdentityFieldsProps = {
-  avatarAssetId: string;
-  onAvatarAssetIdChange: (avatarAssetId: string) => void;
-  onSpeechVoiceIdChange: (speechVoiceId: string) => void;
-  speechVoiceId: string;
-};
-
-function AvatarIdentityFields({
-  avatarAssetId,
-  onAvatarAssetIdChange,
-  onSpeechVoiceIdChange,
-  speechVoiceId,
-}: AvatarIdentityFieldsProps): ReactElement {
-  const translate = useTranslations('pages.remixBrief');
-  const translateAsset = useTranslations('ui.assetLabel');
-  const { brandId, organizationId } = useBrand();
-  const { avatars, isLoading: isLoadingAvatars } =
-    useAvatarImages(organizationId);
-  const { isLoading: isLoadingVoices, voices } = useVoiceCatalog({
-    isActive: true,
-    status: [...GENERATION_READY_IDENTITY_STATUSES],
-  });
-  const readyAvatars = useMemo(
-    () =>
-      avatars.filter(
-        (avatar) =>
-          isGenerationReadyAvatar(avatar) && avatar.brandId === brandId,
-      ),
-    [avatars, brandId],
-  );
-  const readyVoices = useMemo(
-    () =>
-      voices.filter(
-        (voice) => isGenerationReadyVoice(voice) && voice.brandId === brandId,
-      ),
-    [brandId, voices],
-  );
-
-  return (
-    <div className="grid grid-cols-1 gap-3">
-      <Select
-        disabled={isLoadingAvatars}
-        onValueChange={(value) =>
-          onAvatarAssetIdChange(value === 'none' ? '' : value)
-        }
-        value={avatarAssetId || 'none'}
-      >
-        <SelectTrigger aria-label={translate('identity.avatarLabel')}>
-          <SelectValue
-            placeholder={
-              isLoadingAvatars
-                ? 'Loading avatars…'
-                : translate('identity.chooseAvatar')
-            }
-          />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="none">
-            {translate('identity.chooseAvatar')}
-          </SelectItem>
-          {readyAvatars.map((avatar) => (
-            <SelectItem key={avatar.id} value={avatar.id}>
-              {getIngredientDisplayLabel(avatar) || translateAsset('untitled')}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select
-        disabled={isLoadingVoices}
-        onValueChange={(value) =>
-          onSpeechVoiceIdChange(value === 'none' ? '' : value)
-        }
-        value={speechVoiceId || 'none'}
-      >
-        <SelectTrigger aria-label={translate('identity.voiceLabel')}>
-          <SelectValue
-            placeholder={
-              isLoadingVoices
-                ? 'Loading voices…'
-                : translate('identity.chooseVoice')
-            }
-          />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="none">
-            {translate('identity.chooseVoice')}
-          </SelectItem>
-          {readyVoices.map((voice) => (
-            <SelectItem key={voice.id} value={voice.id}>
-              {getVoiceName(voice)}
-              {voice.provider ? ` (${voice.provider})` : ''}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
 }
 
 export default function RemixBriefInspector(): ReactElement {
