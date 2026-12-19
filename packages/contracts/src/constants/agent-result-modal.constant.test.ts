@@ -39,17 +39,24 @@ describe('agent result modal', () => {
     );
   });
 
-  it('reads a post', () => {
-    expect(parseAgentResultTarget('post:p1')).toEqual({
-      id: 'p1',
-      kind: 'post',
-    });
+  it.each([
+    ['post:p1', { id: 'p1', kind: 'post' }],
+    ['analytics:30d', { id: '30d', kind: 'analytics' }],
+  ])('reads %s', (value, target) => {
+    expect(parseAgentResultTarget(value)).toEqual(target);
   });
 
-  it.each([null, '', 'media', 'media:', 'other:a', 'media:a:b', 'media:../a'])(
-    'ignores %s',
-    (value) => {
-      expect(parseAgentResultTarget(value)).toBeNull();
-    },
-  );
+  it.each([
+    null,
+    '',
+    'media',
+    'media:',
+    'other:a',
+    'media:a:b',
+    'media:../a',
+    'analytics:5d',
+    'analytics:constructor',
+  ])('ignores %s', (value) => {
+    expect(parseAgentResultTarget(value)).toBeNull();
+  });
 });

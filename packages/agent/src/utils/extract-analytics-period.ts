@@ -46,6 +46,13 @@ function periodFromTitle(title: string): string | undefined {
   return inner;
 }
 
+/** Whether the card reports on the whole organization, not one post or campaign. */
+export function isOrganizationAnalyticsSnapshot(
+  action: AgentUiActionOf<'analytics_snapshot_card'>,
+): boolean {
+  return action.id?.startsWith(ANALYTICS_SNAPSHOT_ID_PREFIX) ?? false;
+}
+
 /**
  * Resolve the analytics period an action describes, preferring explicit
  * `data.period`, then the action id, then a parenthesised title suffix.

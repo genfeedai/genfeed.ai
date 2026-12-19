@@ -63,6 +63,8 @@ const PlatformBreakdownChart = dynamic(
 export interface AnalyticsOrganizationOverviewProps {
   organizationId?: string;
   basePath?: string;
+  /** Off where no sidebar can show a brand's summary; a row then opens its page. */
+  hasBrandSidebar?: boolean;
 }
 
 interface OrganizationMetricCard {
@@ -160,6 +162,7 @@ function OrganizationMetricStrip({
 
 export default function AnalyticsOrganizationOverview({
   basePath = APP_ROUTES.ANALYTICS.ROOT,
+  hasBrandSidebar = true,
   organizationId: organizationIdProp,
 }: AnalyticsOrganizationOverviewProps) {
   const translate = useTranslations('pages.analytics.organizationOverview');
@@ -346,18 +349,22 @@ export default function AnalyticsOrganizationOverview({
             href: `${basePath}/brands/${brand.id}`,
             label: `Open ${brand.name} analytics`,
           })}
-          rowSidebar={{
-            getId: (brand) => brand.id,
-            getSubtitle: (brand) => brand.organizationName,
-            getTitle: (brand) => brand.name,
-            kind: 'brand',
-            render: (brand) => (
-              <AnalyticsBrandSummary
-                brand={brand}
-                openHref={`${basePath}/brands/${brand.id}`}
-              />
-            ),
-          }}
+          rowSidebar={
+            hasBrandSidebar
+              ? {
+                  getId: (brand) => brand.id,
+                  getSubtitle: (brand) => brand.organizationName,
+                  getTitle: (brand) => brand.name,
+                  kind: 'brand',
+                  render: (brand) => (
+                    <AnalyticsBrandSummary
+                      brand={brand}
+                      openHref={`${basePath}/brands/${brand.id}`}
+                    />
+                  ),
+                }
+              : undefined
+          }
           columns={[
             {
               header: translate('brand'),

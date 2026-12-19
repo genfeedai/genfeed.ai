@@ -11,6 +11,7 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { mockAgentSocketHandshake } from '../../utils/agent-socket';
+import { buildAnalyticsPeriodOverview } from '../../utils/api-interceptor';
 
 const THREAD_ID = 'thread-result-details';
 const VIDEO_ID = 'agent-result-video-e2e';
@@ -39,6 +40,81 @@ const POST_CARD = {
   title: 'Launch post',
   type: 'content_preview_card',
 };
+const ANALYTICS_CARD = {
+  data: { period: '30d' },
+  id: 'analytics-snapshot:mock-org-id-e2e-test:30d',
+  metrics: { items: [{ label: 'Views', value: 4200 }] },
+  title: 'Analytics summary (30d)',
+  type: 'analytics_snapshot_card',
+};
+
+/** An organization with one measured brand. */
+async function mockOrganizationAnalytics(page: Page): Promise<void> {
+  const totals = { totalEngagement: 310, totalPosts: 12, totalViews: 4200 };
+  await page.route(/\/organizations\/[^/]+\/analytics(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          attributes: { ...totals, totalBrands: 1, totalUsers: 2 },
+          id: 'organization-analytics',
+          type: 'analytics',
+        },
+      },
+    }),
+  );
+  await page.route(
+    /\/organizations\/[^/]+\/analytics\/platforms(?:\?|$)/,
+    (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              attributes: { platform: 'tiktok', postCount: 12, views: 4200 },
+              id: 'tiktok',
+              type: 'platform-comparison',
+            },
+          ],
+        },
+      }),
+  );
+  await page.route(/\/analytics\/overview(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: buildAnalyticsPeriodOverview({
+        ...totals,
+        coveredDestinations: 12,
+        eligibleDestinations: 12,
+        publishedDestinations: 12,
+        viewDestinations: 12,
+      }),
+    }),
+  );
+  await page.route(/\/analytics\/brands(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          attributes: {
+            data: [
+              {
+                ...totals,
+                activePlatforms: ['tiktok'],
+                avgEngagementRate: 7.4,
+                growth: 3,
+                id: 'brand-1',
+                name: 'Moonrise Studio',
+                organizationId: 'mock-org-id-e2e-test',
+                organizationName: 'Test Organization',
+              },
+            ],
+            pagination: { limit: 64, page: 1, total: 1, totalPages: 1 },
+            totals: { ...totals, growth: 3 },
+          },
+          id: 'brand-stats',
+          type: 'analytics-brand-stats',
+        },
+      },
+    }),
+  );
+}
 
 /** A thread whose reply holds one result card. */
 async function mockConversation(page: Page, card: object): Promise<void> {
@@ -247,6 +323,49 @@ test.describe('Agent result details', () => {
       await expect(
         dialog.getByRole('link', { exact: true, name: 'Open post' }),
       ).toHaveAttribute('href', new RegExp(`/publishing/posts/${POST_ID}$`));
+      const overflow = await dialog.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      const done = dialog.getByRole('button', { exact: true, name: 'Done' });
+      await expect(done).toBeInViewport({ ratio: 1 });
+      await done.click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText('Your result is ready.')).toBeVisible();
+    });
+
+    test(`opens analytics over the conversation at ${viewport.width}`, async ({
+      authenticatedPage: page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await mockConversation(page, ANALYTICS_CARD);
+      await mockOrganizationAnalytics(page);
+      await page.goto(brandPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
+        timeout: ROUTE_TIMEOUT_MS,
+        waitUntil: 'domcontentloaded',
+      });
+      await page.getByRole('button', { name: 'Details' }).click();
+
+      const dialog = page.getByRole('dialog', {
+        name: 'Analytics, last 30 days',
+      });
+      await expect(
+        dialog.getByRole('region', { name: 'Organization metrics' }),
+      ).toContainText('4.2K');
+      await expect(
+        dialog.getByRole('link', { name: 'Open Moonrise Studio analytics' }),
+      ).toBeAttached();
+      await testInfo.attach('analytics-details', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await expect(
+        dialog.getByRole('link', { exact: true, name: 'Open analytics' }),
+      ).toHaveAttribute(
+        'href',
+        /\/analytics\/overview\?startDate=[\d-]+&endDate=[\d-]+$/,
+      );
       const overflow = await dialog.evaluate(
         (element) => element.scrollWidth - element.clientWidth,
       );
