@@ -423,7 +423,7 @@ export function MessagesConversationSidebar({
           {syncAction}
         </div>
       </div>
-      <div className="px-3 pb-2">
+      <div className="px-2 pb-2">
         <SearchField
           ariaLabel={translate('sidebar.searchAria')}
           className="w-full"
@@ -493,7 +493,7 @@ export function MessagesConversationSidebar({
       <div
         aria-busy={isLoading}
         className={cn(
-          'min-h-0 flex-1 overflow-y-auto pb-3 scrollbar-thin transition-opacity',
+          'min-h-0 flex-1 overflow-y-auto px-1.5 pb-3 scrollbar-thin transition-opacity',
           isLoading && conversations.length > 0 && 'opacity-60',
         )}
       >
