@@ -21,6 +21,7 @@ interface ClipboardData {
 
 /**
  * Create remapped nodes and edges from clipboard data at the given position offset.
+ * Shared by both `pasteNodes` and `getPasteData`.
  */
 function createPastePayload(
   clipboard: ClipboardData,
@@ -129,6 +130,32 @@ export function useNodeActions() {
   );
 
   /**
+   * Paste nodes from clipboard at the given position offset.
+   * Returns the new node IDs if paste was successful.
+   */
+  const pasteNodes = useCallback(
+    (
+      offsetX: number,
+      offsetY: number,
+    ): { nodeIds: string[]; edgeIds: string[] } | null => {
+      if (!clipboard || clipboard.nodes.length === 0) return null;
+
+      const payload = createPastePayload(clipboard, offsetX, offsetY);
+
+      // Clear cut clipboard after paste (cut is one-time)
+      if (clipboard.isCut) {
+        setClipboard(null);
+      }
+
+      return {
+        edgeIds: payload.edges.map((e) => e.id),
+        nodeIds: payload.nodes.map((n) => n.id),
+      };
+    },
+    [clipboard],
+  );
+
+  /**
    * Get nodes and edges to paste with remapped IDs.
    * Used by the context menu to actually add them to the store.
    */
@@ -158,5 +185,6 @@ export function useNodeActions() {
     deleteNodes,
     duplicateNodes,
     getPasteData,
+    pasteNodes,
   };
 }
