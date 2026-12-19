@@ -51,9 +51,13 @@ export function extractProviderErrorMessage(error: unknown): string {
 /**
  * X answers `dm_events` with 403 when the token's grant has no `dm.read`,
  * which is the case for every account connected before the scope was
- * requested and whose grant predates scope capture.
+ * requested and whose grant predates scope capture. A spend-cap 403 is not
+ * about the grant, so reconnecting would not clear it.
  */
 export function isProviderForbidden(error: unknown): boolean {
+  if (isTwitterCreditsDepletedError(error)) {
+    return false;
+  }
   const status = readProviderStatus(error);
   return status === 403 || status === '403';
 }
