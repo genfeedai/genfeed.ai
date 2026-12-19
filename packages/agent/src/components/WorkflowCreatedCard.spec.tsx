@@ -27,7 +27,7 @@ describe('WorkflowCreatedCard', () => {
 
     expect(screen.getByRole('link', { name: 'Open workflow' })).toHaveAttribute(
       'href',
-      '/automation/workflows/wf-1',
+      '/?workflow-canvas=wf-1',
     );
     expect(
       screen.getByRole('link', { name: 'Open executions' }),
