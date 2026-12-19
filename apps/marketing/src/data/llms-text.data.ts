@@ -2,7 +2,7 @@ import { SIGN_UP_OFFER, STARTER_PRICE } from '@data/app-links';
 /**
  * Content of the website's two LLM discovery files:
  * - `/llms.txt`      — compact index with links (spec: https://llmstxt.org),
- *   written to `public/` at build time by `scripts/generate-llms-txt.ts`.
+ *   served by `app/llms.txt/route.ts`.
  * - `/llms-full.txt` — comprehensive inline content, served by
  *   `app/llms-full.txt/route.ts` so its model list comes from the live public
  *   catalog (the same registry read as `/models`), never a hand-kept key list.
