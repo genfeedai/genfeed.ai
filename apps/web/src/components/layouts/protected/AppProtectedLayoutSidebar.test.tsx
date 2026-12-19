@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { SidebarCloseContext } from '@/components/shell/app-sidebar/sidebar-close.context';
 import type AppSidebar from '@/components/shell/menus/AppSidebar';
 import AppProtectedLayoutSidebar from './AppProtectedLayoutSidebar';
 
@@ -91,4 +92,15 @@ it('opens the post composer from the Publishing primary action only', () => {
   expect(openModal).toHaveBeenCalledWith('modal-post-compose');
   rerender(<AppProtectedLayoutSidebar {...baseProps} isLibraryRoute />);
   expect(screen.queryByRole('button', { name: 'newPost' })).toBeNull();
+});
+
+it('closes the phone drawer when the post composer opens over it', () => {
+  const onClose = vi.fn();
+  render(
+    <SidebarCloseContext.Provider value={onClose}>
+      <AppProtectedLayoutSidebar {...baseProps} isPublishingRoute />
+    </SidebarCloseContext.Provider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'newPost' }));
+  expect(onClose).toHaveBeenCalledOnce();
 });

@@ -38,7 +38,6 @@ import SettingsDefaultModelsCard from './settings-default-models-card';
 import SettingsHomeAppCard from './settings-home-app-card';
 import SettingsMcpApprovalCard from './settings-mcp-approval-card';
 import SettingsProfileNameField from './settings-profile-name-field';
-import SettingsRailCard from './settings-rail-card';
 
 type ExtendedSettingPatch = Partial<ISetting>;
 
@@ -246,8 +245,6 @@ export default function SettingsProfilePage() {
         </SettingsRow>
 
         <SettingsHomeAppCard />
-
-        <SettingsRailCard />
       </SettingsSection>
 
       <SettingsDefaultModelsCard

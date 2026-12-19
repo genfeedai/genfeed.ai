@@ -28,7 +28,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import type {
   MessagesBrandFilterOption,
   MessagesConversationSidebarProps,
@@ -237,6 +237,7 @@ export function MessagesConversationSidebar({
   onAutomationStateChange,
   onBrandFilterChange,
   onClearFilters,
+  onClose,
   onConversationTypeChange,
   onCredentialIdChange,
   onMarkAllRead,
@@ -266,6 +267,18 @@ export function MessagesConversationSidebar({
     [brandOptions],
   );
   const isBusy = Boolean(busyAction);
+  // Stable, so the memoized rows do not all render again with the page.
+  const handleSelect = useCallback(
+    (conversationId: string) => {
+      onSelect(conversationId);
+      onClose?.();
+    },
+    [onClose, onSelect],
+  );
+  const handleOpenSyncHealth = () => {
+    onOpenSyncHealth?.();
+    onClose?.();
+  };
   const renderRow = (conversation: SocialConversationModel) => (
     <li key={conversation.id}>
       <ConversationRow
@@ -278,7 +291,7 @@ export function MessagesConversationSidebar({
         isDisabled={isBusy}
         isSelected={conversation.id === selectedId}
         onPrefetch={onPrefetch}
-        onSelect={onSelect}
+        onSelect={handleSelect}
       />
     </li>
   );
@@ -407,7 +420,7 @@ export function MessagesConversationSidebar({
                   : translate('sidebar.syncStatusAria')
               }
               icon={<AlertTriangle className="size-3.5" />}
-              onClick={onOpenSyncHealth}
+              onClick={handleOpenSyncHealth}
               size={ButtonSize.MICRO}
               tooltip={
                 hasSyncIssue
@@ -441,12 +454,15 @@ export function MessagesConversationSidebar({
         >
           <div className="flex min-w-0 items-center gap-1 overflow-x-auto scrollbar-none">
             <Toggle
+              aria-label={translate('sidebar.platforms.all')}
+              className="shrink-0 whitespace-nowrap"
               onPressedChange={() => onPlatformChange('all')}
               pressed={platform === 'all'}
               size="sm"
+              title={translate('sidebar.platforms.all')}
               variant="outline"
             >
-              {translate('sidebar.platforms.all')}
+              {translate('sidebar.views.all')}
             </Toggle>
             {quickPlatforms.map((connectedPlatform) => {
               const isActive = platform === connectedPlatform;
@@ -455,6 +471,7 @@ export function MessagesConversationSidebar({
                   aria-label={translate(
                     `sidebar.platforms.${connectedPlatform}`,
                   )}
+                  className="shrink-0"
                   key={connectedPlatform}
                   onPressedChange={(pressed) =>
                     onPlatformChange(pressed ? connectedPlatform : 'all')
@@ -474,7 +491,7 @@ export function MessagesConversationSidebar({
             })}
           </div>
           <Toggle
-            className="shrink-0 gap-1.5"
+            className="shrink-0 gap-1.5 whitespace-nowrap"
             onPressedChange={(pressed) =>
               onViewChange(pressed ? 'unread' : 'inbox')
             }

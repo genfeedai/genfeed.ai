@@ -49,6 +49,17 @@ function RailComponent({
   );
 }
 
+function ClosableMenu({
+  onClose,
+  onRender,
+}: {
+  onClose?: () => void;
+  onRender: (onClose?: () => void) => void;
+}): ReactElement {
+  onRender(onClose);
+  return <div data-testid="closable-menu">Menu</div>;
+}
+
 function MenuToggleTopbar({ onMenuToggle }: TopbarProps): ReactElement {
   return (
     <button type="button" onClick={onMenuToggle}>
@@ -558,6 +569,28 @@ describe('AppLayout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('mobile-app-rail')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('menu-component')).toHaveLength(1);
+  });
+
+  it('gives the phone menu the same close handler on every render', () => {
+    const closeHandlers: unknown[] = [];
+    const renderLayout = (content: string) => (
+      <AppLayout
+        menuComponent={
+          <ClosableMenu onRender={(onClose) => closeHandlers.push(onClose)} />
+        }
+        topbarComponent={MenuToggleTopbar}
+      >
+        <div>{content}</div>
+      </AppLayout>
+    );
+    const { rerender } = render(renderLayout('First'));
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    rerender(renderLayout('Second'));
+
+    // The desktop menu gets no handler; the open drawer's is always the same.
+    const phoneHandlers = closeHandlers.filter(Boolean);
+    expect(phoneHandlers.length).toBeGreaterThan(1);
+    expect(new Set(phoneHandlers).size).toBe(1);
   });
 
   it('lets the mobile menu shrink to the drawer instead of its longest line', () => {

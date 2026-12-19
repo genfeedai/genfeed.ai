@@ -13,7 +13,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AgentThreadsPanel from './AgentThreadsPanel';
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
@@ -331,6 +331,80 @@ describe('AgentThreadsPanel', () => {
     expect(
       screen.getByTestId('agent-threads-panel-thread-running'),
     ).toBeVisible();
+  });
+
+  describe('bringing the open thread into view', () => {
+    const LIST_HEIGHT = 600;
+
+    /** Lays the list out at 0–600 with every row at `rowTop`, less its scroll. */
+    function layOutRowsAt(rowTop: number) {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          const list = this.closest('[data-testid="agent-threads-panel-list"]');
+          return this === list
+            ? new DOMRect(0, 0, 280, LIST_HEIGHT)
+            : new DOMRect(0, rowTop - (list?.scrollTop ?? 0), 280, 56);
+        },
+      );
+    }
+    const list = () => screen.getByTestId('agent-threads-panel-list');
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('scrolls to a thread opened below the fold', () => {
+      layOutRowsAt(1246);
+      const { rerenderPanel } = renderPanel();
+      expect(list().scrollTop).toBe(0);
+
+      rerenderPanel({ openThreadId: 'old' });
+
+      expect(list().scrollTop).toBe(1246 + 56 - LIST_HEIGHT);
+    });
+
+    it('scrolls once the open thread arrives in the list', () => {
+      layOutRowsAt(1246);
+      const { rerenderPanel } = renderPanel({
+        openThreadId: 'old',
+        threads: threads.filter((thread) => thread.id !== 'old'),
+      });
+      expect(list().scrollTop).toBe(0);
+
+      rerenderPanel({ threads });
+
+      expect(list().scrollTop).toBe(702);
+    });
+
+    it('leaves the list alone when the row is already visible', () => {
+      layOutRowsAt(300);
+      renderPanel({ openThreadId: 'old' });
+
+      expect(list().scrollTop).toBe(0);
+    });
+
+    it('does not pull the list back after the person scrolls away', () => {
+      layOutRowsAt(1246);
+      const { rerenderPanel } = renderPanel({ openThreadId: 'old' });
+      list().scrollTop = 40;
+
+      rerenderPanel({ threads: [...threads] });
+
+      expect(list().scrollTop).toBe(40);
+    });
+
+    it('does not move a list the person is already scrolling when the row arrives', () => {
+      layOutRowsAt(1246);
+      const { rerenderPanel } = renderPanel({
+        openThreadId: 'old',
+        threads: threads.filter((thread) => thread.id !== 'old'),
+      });
+      fireEvent.wheel(list());
+
+      rerenderPanel({ threads });
+
+      expect(list().scrollTop).toBe(0);
+    });
   });
 
   it('shows what a thread made as its picture', () => {

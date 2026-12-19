@@ -37,6 +37,7 @@ import RailAccount from '@/components/shell/app-rail/RailAccount';
 import AppSidebarCommands from '@/components/shell/app-sidebar/AppSidebarCommands';
 import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
 import AppSidebarMore from '@/components/shell/app-sidebar/AppSidebarMore';
+import { SidebarCloseContext } from '@/components/shell/app-sidebar/sidebar-close.context';
 import {
   setSidebarPageKept,
   useSidebarKeptPages,
@@ -478,7 +479,9 @@ function AppProtectedSidebarContent({
 export default function AppProtectedSidebar(props: AppProtectedSidebarProps) {
   return (
     <Suspense fallback={null}>
-      <AppProtectedSidebarContent {...props} />
+      <SidebarCloseContext.Provider value={props.onClose}>
+        <AppProtectedSidebarContent {...props} />
+      </SidebarCloseContext.Provider>
     </Suspense>
   );
 }

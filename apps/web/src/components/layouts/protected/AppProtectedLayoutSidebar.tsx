@@ -7,6 +7,7 @@ import { openModal } from '@helpers/ui/modal/modal.helper';
 import { useTranslations } from 'next-intl';
 import { SIDEBAR_DEFAULT_WIDTH } from '@/components/layouts/app/app-layout.utils';
 import SidebarSearchTrigger from '@/components/menus/sidebar-search-trigger/SidebarSearchTrigger';
+import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
 import AppSidebar from '@/components/shell/menus/AppSidebar';
 import { ADS_MENU_ITEMS } from '@/config/ads-menu-items.config';
 import { translateMenuLabel } from '@/config/menu-labels';
@@ -101,6 +102,7 @@ export default function AppProtectedLayoutSidebar({
 }: Props) {
   const translate = useTranslations('common.sidebar');
   const translateMenu = useTranslations('common.menu');
+  const closeSidebar = useSidebarClose();
   const sidebarStateProps = {
     isCollapsed,
     onClose,
@@ -168,7 +170,10 @@ export default function AppProtectedLayoutSidebar({
         items: publishingMenuItems,
         primaryAction: {
           label: translate('newPost'),
-          onClick: () => openModal(ModalEnum.POST_COMPOSE),
+          onClick: () => {
+            openModal(ModalEnum.POST_COMPOSE);
+            closeSidebar?.();
+          },
         },
         sectionLabel: APP_DISPLAY_LABELS.publishing,
       },

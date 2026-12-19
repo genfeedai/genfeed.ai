@@ -109,7 +109,7 @@ const mocks = vi.hoisted(() => ({
   syncXDms: vi.fn(),
   syncYoutube: vi.fn(),
   workspaceNavPanel: null as {
-    portalTargets: HTMLElement[];
+    portalTargets: { element: HTMLElement; onClose?: () => void }[];
     registerPortalTarget: ReturnType<typeof vi.fn>;
   } | null,
 }));
@@ -1551,7 +1551,7 @@ describe('SocialMessagesPage', () => {
     const portalTarget = document.createElement('div');
     document.body.append(portalTarget);
     mocks.workspaceNavPanel = {
-      portalTargets: [portalTarget],
+      portalTargets: [{ element: portalTarget }],
       registerPortalTarget: vi.fn(),
     };
 
@@ -1582,6 +1582,41 @@ describe('SocialMessagesPage', () => {
     );
 
     portalTarget.remove();
+  });
+
+  it('closes the phone menu when a conversation is opened in it, not on a filter or search', async () => {
+    const drawerTarget = document.createElement('div');
+    document.body.append(drawerTarget);
+    const onClose = vi.fn();
+    mocks.workspaceNavPanel = {
+      portalTargets: [{ element: drawerTarget, onClose }],
+      registerPortalTarget: vi.fn(),
+    };
+
+    render(<SocialMessagesPage />);
+    const drawer = within(drawerTarget);
+    await drawer.findByRole('button', {
+      name: 'Open social conversation with Taylor',
+    });
+
+    fireEvent.change(
+      drawer.getByRole('textbox', { name: 'Search social conversations' }),
+      { target: { value: 'Tay' } },
+    );
+    fireEvent.click(drawer.getByRole('button', { name: 'Unread' }));
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      await drawer.findByRole('button', {
+        name: 'Open social conversation with Taylor',
+      }),
+    );
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(window.location.search).toContain(
+      'socialConversation=conversation-1',
+    );
+
+    drawerTarget.remove();
   });
 
   it('switches to the DM surface, queries DMs, and syncs direct messages', async () => {

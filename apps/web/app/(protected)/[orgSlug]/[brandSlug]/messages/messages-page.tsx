@@ -558,7 +558,7 @@ export default function MessagesPage() {
     [dmReconnectAccounts, handleOAuthConnect],
   );
 
-  const conversationNavPanel = (
+  const renderConversationNavPanel = (onClose?: () => void) => (
     <MessagesConversationSidebar
       accounts={filteredAccounts}
       automationState={filters.automationState}
@@ -579,6 +579,7 @@ export default function MessagesPage() {
       onAutomationStateChange={filters.setAutomationState}
       onBrandFilterChange={handleBrandFilterChange}
       onClearFilters={handleClearFilters}
+      onClose={onClose}
       onConversationTypeChange={handleConversationTypeChange}
       onCredentialIdChange={filters.setCredentialId}
       onMarkAllRead={handleMarkAllRead}
@@ -648,7 +649,11 @@ export default function MessagesPage() {
         </div>
       ) : null}
       {workspaceNavPanel?.portalTargets.map((target, index) =>
-        createPortal(conversationNavPanel, target, `messages-nav-${index}`),
+        createPortal(
+          renderConversationNavPanel(target.onClose),
+          target.element,
+          `messages-nav-${index}`,
+        ),
       )}
       {pageError ? (
         <div className="mx-4 mt-3 shrink-0">
@@ -675,7 +680,7 @@ export default function MessagesPage() {
       >
         {!isConversationNavProjected ? (
           <div className="w-[20rem] shrink-0 border-r border-border">
-            {conversationNavPanel}
+            {renderConversationNavPanel()}
           </div>
         ) : null}
 

@@ -107,6 +107,7 @@ vi.mock('@ui/primitives/tooltip', () => ({
   TooltipTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
+import { SidebarCloseContext } from '@/components/shell/app-sidebar/sidebar-close.context';
 import RailAccount from './RailAccount';
 
 describe('RailAccount', () => {
@@ -234,6 +235,22 @@ describe('RailAccount', () => {
 
     expect(settings.open).toHaveBeenCalledWith('personal/personal');
   });
+
+  it.each(['Connectors', 'Settings'])(
+    'closes the phone drawer when %s opens over it',
+    (name) => {
+      const onClose = vi.fn();
+      render(
+        <SidebarCloseContext.Provider value={onClose}>
+          <RailAccount />
+        </SidebarCloseContext.Provider>,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name }));
+
+      expect(onClose).toHaveBeenCalledOnce();
+    },
+  );
 
   it('drops the avatar when signed out', () => {
     auth.isSignedIn = false;

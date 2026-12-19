@@ -124,6 +124,7 @@ vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
 }));
 
 import { CommandPaletteService } from '@genfeedai/services/core/command-palette.service';
+import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
 import { readBootRecordText } from '@/lib/boot-record/boot-record';
 import AppProtectedSidebar from './AppProtectedSidebar';
 
@@ -151,6 +152,15 @@ const pageNames = () =>
 function openMore() {
   fireEvent.click(screen.getByTestId('app-sidebar-more'));
   return within(screen.getByTestId('app-sidebar-more-menu'));
+}
+
+function ModuleRow() {
+  const closeSidebar = useSidebarClose();
+  return (
+    <button onClick={closeSidebar} type="button">
+      {closeSidebar ? 'In the drawer' : 'On desktop'}
+    </button>
+  );
 }
 
 describe('AppProtectedSidebar', () => {
@@ -293,6 +303,20 @@ describe('AppProtectedSidebar', () => {
 
     fireEvent.click(pages.getByRole('link', { name: 'Library' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the page menu the close of the phone drawer, and none on desktop', () => {
+    state.pathname = MESSAGES_PATH;
+    const onClose = vi.fn();
+    const { unmount } = renderSidebar({ moduleMenu: <ModuleRow />, onClose });
+    fireEvent.click(screen.getByRole('button', { name: 'In the drawer' }));
+    expect(onClose).toHaveBeenCalledOnce();
+    unmount();
+
+    renderSidebar({ moduleMenu: <ModuleRow /> });
+    expect(
+      screen.getByRole('button', { name: 'On desktop' }),
+    ).toBeInTheDocument();
   });
 
   it('offers Admin only to people who have it', () => {

@@ -63,7 +63,6 @@ vi.mock('@contexts/user/user-context/user-context', () => ({
 
 // Covered by its own suite; it reads shell providers this page test does not mount.
 vi.mock('./settings-home-app-card', () => ({ default: () => null }));
-vi.mock('./settings-rail-card', () => ({ default: () => null }));
 vi.mock('./settings-mcp-approval-card', () => ({ default: () => null }));
 vi.mock('./settings-default-models-card', () => ({
   default: ({ onChange }: SettingsDefaultModelsCardProps) => (
@@ -131,6 +130,12 @@ describe('SettingsProfilePage', () => {
     expect(container.firstChild).toBeInTheDocument();
     expect(screen.getByText('Language')).toBeInTheDocument();
     expect(screen.queryByText('Email Notifications')).not.toBeInTheDocument();
+  });
+
+  it('offers no settings for the app rail, which the sidebar replaced', () => {
+    render(<SettingsProfilePage />);
+    expect(screen.getByText('Language')).toBeInTheDocument();
+    expect(screen.queryByText('Rail')).not.toBeInTheDocument();
   });
 
   it('saves a personal default model and says so when it cannot', async () => {
