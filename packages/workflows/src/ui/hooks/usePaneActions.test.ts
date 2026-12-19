@@ -165,5 +165,17 @@ describe('usePaneActions', () => {
 
       expect(mockFitView).toHaveBeenCalledWith({ padding: '8%' });
     });
+
+    it('leaves no pending fit behind once the canvas is gone', () => {
+      const { result, unmount } = renderHook(() => usePaneActions());
+
+      act(() => {
+        result.current.autoLayout();
+      });
+      expect(vi.getTimerCount()).toBe(1);
+      unmount();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });
