@@ -282,12 +282,13 @@ describe('runCheckProductRouteInventory', () => {
     // The Ads module came: its entry and Campaigns, per brand and per organization.
     // Schedules became a view of Runs, so both Scheduled routes left.
     // Analytics gained Short links, per brand and per organization (#13577).
+    // Login gained its signed-out start page (/login/start, #13757).
     expect(runCheckProductRouteInventory()).toMatchObject({
-      appPublicRouteCount: 26,
+      appPublicRouteCount: 27,
       issues: [],
       protectedPageCount: 253,
       protectedRouteCount: 282,
-      publicRouteCount: 160,
+      publicRouteCount: 161,
       websitePublicRouteCount: 134,
     });
   });

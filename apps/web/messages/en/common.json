@@ -4133,5 +4133,53 @@
     "yourAccount": "your account",
     "copy": "Copy",
     "copied": "Copied"
+  },
+  "signedOutStart": {
+    "pageTitle": "Start",
+    "pageDescription": "See Genfeed before you sign in: start a thread, look around with sample content, and get the Mac app.",
+    "navLabel": "Genfeed",
+    "newThread": "New thread",
+    "library": "Library",
+    "calendar": "Calendar",
+    "analytics": "Analytics",
+    "threads": "Threads",
+    "threadsEmpty": "Your threads show up here.",
+    "signIn": "Sign in",
+    "createAccount": "Create account",
+    "getMacApp": "Get the Mac app",
+    "title": "What do you want to make?",
+    "suggestions": {
+      "reel": "Make a reel for my next launch",
+      "clips": "Cut my podcast into shorts",
+      "trends": "What's trending in my niche?",
+      "weekly": "Every Monday, turn my podcast into clips"
+    },
+    "macTitle": "Genfeed is better on your Mac",
+    "macDescription": "Work with the files already on your computer.",
+    "download": "Download",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Describe what you want to make",
+    "send": "Send",
+    "notSignedIn": "I can't run this yet: you're not signed in and have no credits.",
+    "signInAndBuy": "Sign in and buy credits",
+    "messageKept": "Your message is kept.",
+    "sample": "Sample content. Sign in to see yours.",
+    "librarySamples": {
+      "reel": "Sample reel",
+      "portrait": "Sample portrait",
+      "clip": "Sample clip",
+      "cover": "Sample cover",
+      "voice": "Sample voiceover",
+      "post": "Sample post"
+    },
+    "days": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri"
+    },
+    "free": "Free",
+    "analyticsTitle": "Views by post"
   }
 }
