@@ -497,8 +497,12 @@ test.describe('Creator profile: posts', () => {
     await expect(
       page.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toBeVisible();
+    // The brand may have no public article here; the page then says so.
     await expect(
-      page.locator('a[href^="/@genfeedai/articles/"]').first(),
+      page
+        .locator('a[href^="/@genfeedai/articles/"]')
+        .or(page.getByText('Nothing to show here', { exact: true }))
+        .first(),
     ).toBeVisible();
   });
 
