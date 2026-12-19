@@ -85,11 +85,6 @@ vi.mock('@hooks/ui/use-storyboard-entry/use-storyboard-entry', () => ({
   }),
 }));
 
-vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
-});
-
 vi.mock('@genfeedai/contexts/ui/asset-selection.context', () => ({
   useAssetSelection: () => ({
     lightboxRequestCount: assetSelection.lightboxRequestCount,
@@ -111,8 +106,15 @@ vi.mock('next/image', () => ({
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
+  // Not English, so hard-coded English text cannot pass for a translation.
+  const translateAssetLabel = (key: string) => `ui.assetLabel.${key}`;
 
-  return { useTranslations: translateFromCatalog };
+  return {
+    useTranslations: (namespace: string) =>
+      namespace === 'ui.assetLabel'
+        ? translateAssetLabel
+        : translateFromCatalog(namespace),
+  };
 });
 
 vi.mock('@/components/ingredients/IngredientReviewActions', () => ({
@@ -1134,6 +1136,18 @@ describe('IngredientsListContent inspector handoff', () => {
     expect(
       screen.queryByRole('link', { name: 'Avatar Source' }),
     ).not.toBeInTheDocument();
+  });
+
+  it("names an unnamed row in the reader's language", () => {
+    renderContent({
+      filteredIngredients: [
+        { ...baseIngredient, metadata: undefined, metadataLabel: undefined },
+      ],
+      scope: PageScope.BRAND,
+      viewMode: 'list',
+    });
+
+    expect(screen.getByText('ui.assetLabel.untitled')).toBeInTheDocument();
   });
 
   it('selects a clicked brand asset instead of opening the lightbox', () => {

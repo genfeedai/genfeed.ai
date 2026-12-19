@@ -174,12 +174,13 @@ export default function StudioPlaygroundCard({
   parentJob,
   previewRevision = 0,
 }: StudioPlaygroundCardProps): ReactElement {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const translate = useTranslations('pages.studioPlayground');
   const translateRecovery = useTranslations('pages.library.recovery');
   const translateStatus = useTranslations('ui.generationStatus');
   const { href } = useOrgUrl();
   const { label } = getStudioPlaygroundTypeConfig(job.type);
-  const accessibleLabel = studioAssetAccessibleLabel(job);
+  const accessibleLabel = studioAssetAccessibleLabel(job, untitledLabel);
   // A failure belongs to the URL and retry revision it happened under, so a
   // successful Inspector retry (a new revision) brings the tile back.
   const [failedMediaKey, setFailedMediaKey] = useState<string | null>(null);
