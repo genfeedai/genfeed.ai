@@ -58,9 +58,13 @@ function WorkflowCanvasSidebar(): ReactElement | null {
 }
 
 function WorkflowCanvas({ workflowId }: { workflowId: string }): ReactElement {
-  useSaveWorkflowOnClose(workflowId);
+  const saveOnCloseRef = useSaveWorkflowOnClose(workflowId);
 
-  return <WorkflowEditor workflowId={workflowId} />;
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col" ref={saveOnCloseRef}>
+      <WorkflowEditor workflowId={workflowId} />
+    </div>
+  );
 }
 
 /**
@@ -138,11 +142,7 @@ export default function WorkflowCanvasModal(): ReactElement | null {
               >
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                   <DesktopGate>
-                    <ErrorBoundary
-                      description="Something went wrong in the automation editor. Please try again."
-                      presentation="inline"
-                      title="Automation Editor Error"
-                    >
+                    <ErrorBoundary presentation="inline">
                       <WorkflowCanvas
                         key={workflowId}
                         workflowId={workflowId}

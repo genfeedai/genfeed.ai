@@ -5,7 +5,7 @@ import { useWorkflowStore } from '@genfeedai/workflows/ui/stores';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
-import { useEffect, useRef } from 'react';
+import { type RefCallback, useCallback, useRef } from 'react';
 import {
   createWorkflowApiService,
   type WorkflowApiService,
@@ -63,15 +63,17 @@ async function saveClosedWorkflow(
 /**
  * Closing the canvas cancels the pending auto-save, and nobody is sent back to
  * an editor that would pick the edits up. Save them on the way out, however
- * the modal closed (button, Escape, Back).
+ * the modal closed (button, Escape, Back): put the returned ref on the
+ * canvas's wrapper, and its cleanup runs when the canvas leaves the page.
  */
-export function useSaveWorkflowOnClose(workflowId: string): void {
+export function useSaveWorkflowOnClose(
+  workflowId: string,
+): RefCallback<HTMLElement> {
   const getService = useAuthedService(createWorkflowApiService);
   const getServiceRef = useRef(getService);
   getServiceRef.current = getService;
 
-  // use-effect-audit: ignore saves pending edits when the canvas unmounts
-  useEffect(
+  return useCallback(
     () => () => {
       void saveClosedWorkflow(workflowId, () => getServiceRef.current());
     },
