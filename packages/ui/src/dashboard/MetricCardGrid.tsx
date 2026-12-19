@@ -42,7 +42,7 @@ export function MetricCardGrid({
       <div
         className={cn(
           'grid grid-cols-1 gap-3',
-          getColumnClasses(Children.toArray(children).length, columns),
+          ...getColumnClasses(Children.toArray(children).length, columns),
         )}
       >
         {children}
