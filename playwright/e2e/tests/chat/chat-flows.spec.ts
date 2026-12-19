@@ -602,7 +602,7 @@ test.describe('Agent Chat', () => {
     await expect(analyticsCard.getByText('24')).toBeVisible();
   });
 
-  test('renders a creative-app project card that plays its clips and opens the project in its app (reload)', async ({
+  test('renders a creative-app project card that plays its clips and opens the project over the thread (reload)', async ({
     authenticatedPage,
   }) => {
     const agentPage = new AgentPage(authenticatedPage);
@@ -662,7 +662,7 @@ test.describe('Agent Chat', () => {
     await expect(card.getByText('2 clips · 0:08')).toBeVisible();
     await expect(
       card.getByRole('link', { name: 'Open in Editor' }),
-    ).toHaveAttribute('href', /\/editor\/project-e2e$/);
+    ).toHaveAttribute('href', /\/agent\/[^?]+\?tool=editor%3Aproject-e2e$/);
     await expect(card.getByRole('button', { name: 'Export it' })).toBeVisible();
 
     // A finished clip plays in the shared full-width viewer, in the thread.
