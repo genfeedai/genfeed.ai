@@ -255,10 +255,8 @@ describe('Brand Kit workspace', () => {
     );
     const dialog = screen.getByRole('dialog', { name: 'Scan website' });
     const close = within(dialog).getByRole('button', { name: 'Close' });
-    const header = within(dialog).getByRole('heading', {
-      name: 'Scan website',
-    }).parentElement?.parentElement;
-    expect(close.parentElement).toBe(header);
+    const title = within(dialog).getByRole('heading', { name: 'Scan website' });
+    expect(close.previousElementSibling).toBe(title.parentElement);
     fireEvent.click(close);
     expect(dialog).not.toBeInTheDocument();
   });
