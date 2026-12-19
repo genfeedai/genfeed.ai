@@ -607,7 +607,7 @@ describe('ContentPreviewCard', () => {
       ['social_post', 1],
       ['article', 0],
       ['newsletter', 0],
-    ])(
+    ] as const)(
       'offers post details for a saved %s: %i',
       async (contentFormat, count) => {
         const push = vi.fn();
