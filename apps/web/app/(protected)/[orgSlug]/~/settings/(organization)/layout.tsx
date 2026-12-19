@@ -1,5 +1,6 @@
 'use client';
 
+import { SettingsSurface } from '@genfeedai/contracts';
 import type { LayoutProps } from '@props/layout/layout.props';
 import Container from '@ui/layout/container/Container';
 import { useSelectedLayoutSegment } from 'next/navigation';
@@ -10,7 +11,7 @@ export default function OrganizationSettingsContainerLayout({
   children,
 }: LayoutProps) {
   const segment = useSelectedLayoutSegment();
-  const title = useSettingsPageTitle('organization');
+  const title = useSettingsPageTitle(SettingsSurface.ORGANIZATION);
   // These pages own their full-width chrome and body inset.
   if (segment === 'usage' || segment === 'members') {
     return <OrganizationSettingsLayout>{children}</OrganizationSettingsLayout>;
