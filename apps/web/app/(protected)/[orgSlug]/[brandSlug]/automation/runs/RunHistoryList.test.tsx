@@ -78,7 +78,8 @@ function makeExecutions(count: number): IWorkflowExecution[] {
 const execution = {
   createdAt: '2026-09-01T10:00:00.000Z',
   durationMs: 4200,
-  error: 'Provider timed out',
+  error: 'Invalid `prisma.metadata.update()` invocation',
+  failureReason: 'DATA_SAVE_FAILED',
   failedNodeId: 'node-3',
   id: 'run-1',
   status: WorkflowExecutionStatus.FAILED,
@@ -140,10 +141,31 @@ describe('RunHistoryList', () => {
 
     render(<>{rowSidebar?.render(execution)}</>);
     const summary = screen.getByTestId('table-row-summary');
-    expect(summary).toHaveTextContent('node-3: Provider timed out');
+    expect(summary).toHaveTextContent('The result could not be saved.');
+    expect(document.body).not.toHaveTextContent('prisma');
+    expect(document.body).not.toHaveTextContent('node-3');
     expect(within(summary).getByRole('link')).toHaveAttribute(
       'href',
       '/acme/demo/automation/runs/run-1',
     );
+  });
+
+  it('shows when the run was created, the value the column sorts by', () => {
+    vi.useFakeTimers({ now: new Date('2026-09-04T10:00:00.000Z') });
+    const late = { ...execution, completedAt: '2026-09-04T09:00:00.000Z' };
+    render(
+      <RunHistoryList
+        pageTotals={EMPTY_PAGE_TOTALS}
+        executions={[late]}
+        isLoading={false}
+      />,
+    );
+    const column = tableProps.current?.columns.find(
+      ({ key }) => key === 'createdAt',
+    );
+    const started = column?.render?.(late);
+    vi.useRealTimers();
+
+    expect(started).toBe('3d ago');
   });
 });

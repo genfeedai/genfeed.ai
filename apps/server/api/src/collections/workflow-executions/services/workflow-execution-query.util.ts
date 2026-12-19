@@ -6,7 +6,7 @@ import { EXCLUDE_SYSTEM_WORKFLOW } from '@api/collections/workflows/utils/workfl
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
-import type { Prisma } from '@genfeedai/prisma';
+import { Prisma } from '@genfeedai/prisma';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 
 type CustomerExecutionQuery = Pick<
@@ -131,6 +131,45 @@ function buildCustomerExecutionIdsWhere(
       ...(query.strategyId ? [{ strategyId: query.strategyId }] : []),
     ],
   };
+}
+
+/**
+ * `buildCustomerExecutionIdsWhere` as a predicate on an unaliased
+ * `"workflow_executions"`, for reads Prisma cannot express. Keep the two in
+ * step: `workflow-execution-charges.postgres.spec.ts` compares them.
+ */
+export function buildCustomerExecutionSql(
+  organizationId: string,
+  query: CustomerExecutionQuery,
+  ids: CustomerExecutionWorkflowIds,
+): Prisma.Sql {
+  const isWorkflowIn = (workflowIds: string[]) =>
+    Prisma.sql`"workflowId" = ANY(${workflowIds}::text[])`;
+  const arms = [
+    isWorkflowIn(ids.authored),
+    Prisma.sql`(${isWorkflowIn(ids.agentTurn)}
+      AND "canonicalId" = ${PROACTIVE_AGENT_TURN.canonicalId}
+      AND "source" = ${PROACTIVE_AGENT_TURN.source}
+      AND "strategyId" IS NOT NULL
+      ${query.brandId ? Prisma.sql`AND "result" #> '{metadata,brandId}'::text[] = to_jsonb(${query.brandId}::text)` : Prisma.empty})`,
+    ...(query.brandId ? [] : [isWorkflowIn(ids.batch)]),
+  ];
+  const filters = [
+    Prisma.sql`"organizationId" = ${organizationId}`,
+    Prisma.sql`"isDeleted" = false`,
+    Prisma.sql`(${Prisma.join(arms, ' OR ')})`,
+    ...(query.workflowId
+      ? [Prisma.sql`"workflowId" = ${query.workflowId}`]
+      : []),
+    ...(query.status
+      ? [Prisma.sql`"status" = ${query.status}::"WorkflowExecutionStatus"`]
+      : []),
+    ...(query.trigger ? [Prisma.sql`"trigger" = ${query.trigger}`] : []),
+    ...(query.strategyId
+      ? [Prisma.sql`"strategyId" = ${query.strategyId}`]
+      : []),
+  ];
+  return Prisma.join(filters, ' AND ');
 }
 
 /**

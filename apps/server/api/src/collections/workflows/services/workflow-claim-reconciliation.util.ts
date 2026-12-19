@@ -19,6 +19,19 @@ export function isAvatarClaimAbort(run: WorkflowExecutionDocument): boolean {
   );
 }
 
+/**
+ * A failed run can be resumed from the step that stopped it, or, when only the
+ * claim bookkeeping failed, by checking the results it already saved.
+ */
+export function isWorkflowExecutionResumable(
+  run: WorkflowExecutionDocument,
+): boolean {
+  return (
+    run.status === WorkflowExecutionStatus.FAILED &&
+    (Boolean(run.failedNodeId) || isAvatarClaimAbort(run))
+  );
+}
+
 // A late callback proves only its own output. Do not retry the graph, settle
 // credits again or infer success from the number of callbacks received.
 export const reconcileAvatarClaimAbort = traced(

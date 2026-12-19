@@ -1,0 +1,52 @@
+import {
+  CREDIT_USAGE_AMOUNT_SQL,
+  CREDIT_USAGE_FILTER_SQL,
+} from '@api/collections/credits/services/credit-usage.util';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { Prisma } from '@genfeedai/prisma';
+
+/** Net credits the ledger charged for each named run; uncharged runs are absent. */
+export async function readWorkflowExecutionCharges(
+  prisma: PrismaService,
+  organizationId: string,
+  executionIds: string[],
+): Promise<Map<string, number>> {
+  if (executionIds.length === 0) return new Map();
+  const rows = await prisma.$queryRaw<
+    { credits: number; executionId: string }[]
+  >(Prisma.sql`
+    SELECT "workflowExecutionId" AS "executionId",
+      SUM(${CREDIT_USAGE_AMOUNT_SQL})::float8 AS "credits"
+    FROM "credit_transactions"
+    WHERE "organizationId" = ${organizationId}
+      AND "isDeleted" = false
+      AND "workflowExecutionId" = ANY(${executionIds}::text[])
+      AND ${CREDIT_USAGE_FILTER_SQL}
+    GROUP BY "workflowExecutionId"
+  `);
+  return new Map(
+    rows.map(({ credits, executionId }) => [executionId, credits]),
+  );
+}
+
+/**
+ * Net credits charged across every run a predicate on `"workflow_executions"`
+ * selects. Summed in SQL because a tenant's run history is unbounded.
+ */
+export async function readTotalWorkflowExecutionCharges(
+  prisma: PrismaService,
+  organizationId: string,
+  executions: Prisma.Sql,
+): Promise<number> {
+  const [row] = await prisma.$queryRaw<{ credits: number }[]>(Prisma.sql`
+    SELECT COALESCE(SUM(${CREDIT_USAGE_AMOUNT_SQL}), 0)::float8 AS "credits"
+    FROM "credit_transactions"
+    WHERE "organizationId" = ${organizationId}
+      AND "isDeleted" = false
+      AND ${CREDIT_USAGE_FILTER_SQL}
+      AND "workflowExecutionId" IN (
+        SELECT "id" FROM "workflow_executions" WHERE ${executions}
+      )
+  `);
+  return row?.credits ?? 0;
+}

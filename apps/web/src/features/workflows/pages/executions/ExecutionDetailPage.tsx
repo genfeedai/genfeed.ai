@@ -38,8 +38,11 @@ import RecordFactLine from '@/components/record-detail/RecordFactLine';
 import {
   formatExecutionDuration,
   getExecutionCredits,
+  getExecutionDurationMs,
+  getExecutionStartedAt,
   getExecutionStatusLabel,
 } from '@/features/automation/utils/workflow-execution.helpers';
+import { failureMessageKey } from '@/features/home/workflow-run-presentation';
 import type {
   ExecutionDetailFrameProps,
   ExecutionDetailPageProps,
@@ -48,7 +51,6 @@ import type { ExecutionResult } from '@/features/workflows/services/workflow-api
 import { createWorkflowApiService } from '@/features/workflows/services/workflow-api';
 import { getExecutionEtaDisplayState } from '@/features/workflows/utils/eta-display';
 import {
-  getElapsedMs,
   getExecutionStepLabel,
   getStepIdLabel,
   sortExecutionSteps,
@@ -103,6 +105,7 @@ export default function ExecutionDetailPage({
   executionId: runId,
 }: ExecutionDetailPageProps) {
   const translate = useTranslations('common.automation.workflows.runDetail');
+  const translateCommon = useTranslations('common');
   const translateStatus = useTranslations(
     'common.automation.workflowExecutions',
   );
@@ -182,8 +185,7 @@ export default function ExecutionDetailPage({
 
   const isSystemAction = execution.metadata?.isSystemAction === true;
   const isFailed = execution.status === WorkflowExecutionStatus.FAILED;
-  const isResumable =
-    isFailed && !isSystemAction && Boolean(execution.failedNodeId);
+  const isResumable = !isSystemAction && execution.isResumable === true;
   const workflowHref = isSystemAction
     ? null
     : href(
@@ -194,7 +196,13 @@ export default function ExecutionDetailPage({
     setIsResuming(true);
     try {
       const service = await getService();
-      await service.resumeExecution(execution.workflowId, execution.id);
+      const result = await service.resumeExecution(
+        execution.workflowId,
+        execution.id,
+      );
+      if (result.status === WorkflowExecutionStatus.FAILED) {
+        NotificationsService.getInstance().error(translate('resumeFailed'));
+      }
     } catch (err) {
       NotificationsService.getInstance().error(
         getJsonApiErrorMessage(err, translate('resumeFailed')),
@@ -260,11 +268,9 @@ export default function ExecutionDetailPage({
     eta: execution.metadata?.eta,
     status: execution.status,
   });
-  const durationMs =
-    execution.durationMs ||
-    getElapsedMs(execution.startedAt, execution.completedAt);
+  const startedAt = getExecutionStartedAt(execution);
+  const durationMs = getExecutionDurationMs(execution);
   const credits = getExecutionCredits(execution);
-  const estimatedCredits = execution.accounting?.estimatedCredits;
 
   return (
     <ExecutionDetailFrame
@@ -286,8 +292,8 @@ export default function ExecutionDetailPage({
         {isFailed ? (
           <ExecutionFailureNotice
             completedSteps={completedSteps}
-            error={execution.error}
             isResumable={isResumable}
+            message={translateCommon(failureMessageKey(execution))}
             stepName={getFailedStepName(execution)}
           />
         ) : null}
@@ -297,9 +303,7 @@ export default function ExecutionDetailPage({
             {
               id: 'started',
               label: translate('started'),
-              value: execution.startedAt ? (
-                <DateText value={execution.startedAt} />
-              ) : undefined,
+              value: startedAt ? <DateText value={startedAt} /> : undefined,
             },
             {
               id: 'duration',
@@ -335,9 +339,10 @@ export default function ExecutionDetailPage({
             {
               id: 'estimate',
               label: translate('creditsEstimated'),
-              value: estimatedCredits
-                ? formatCreditCost(estimatedCredits)
-                : undefined,
+              value:
+                credits.isEstimate && credits.value > 0
+                  ? formatCreditCost(credits.value)
+                  : undefined,
             },
           ]}
         />

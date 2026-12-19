@@ -118,7 +118,7 @@ describe('MissionControl', () => {
       screen.getByPlaceholderText('Search runs').closest('header'),
     ).not.toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Workflow executions could not be loaded.',
+      'Runs could not be loaded.',
     );
     expect(screen.queryByText('No runs yet.')).toBeNull();
     await act(async () => {
@@ -131,9 +131,7 @@ describe('MissionControl', () => {
     fireEvent.change(screen.getByPlaceholderText('Search runs'), {
       target: { value: 'missing' },
     });
-    expect(
-      screen.getByText('No workflow executions match your search.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('No runs match your search.')).toBeInTheDocument();
     const clearButtons = screen.getAllByRole('button', {
       name: 'Clear search',
     });

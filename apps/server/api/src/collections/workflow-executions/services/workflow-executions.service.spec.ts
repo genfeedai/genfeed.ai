@@ -242,6 +242,53 @@ describe('WorkflowExecutionsService', () => {
     ).resolves.toMatchObject({ id: 'execution-1' });
   });
 
+  it('keeps the first start of a run that a callback or a resume re-enters', async () => {
+    const { prisma, service } = makeService();
+    const firstStart = new Date('2026-06-29T00:00:00.000Z');
+
+    await service.startExecution('execution-1', 'org-1');
+
+    expect(
+      prisma.workflowExecution.updateMany.mock.calls[0]?.[0].data.startedAt,
+    ).toEqual(firstStart);
+  });
+
+  it('stamps the start of a run that never started', async () => {
+    const { prisma, service } = makeService();
+    prisma.workflowExecution.findFirst.mockResolvedValueOnce({
+      startedAt: null,
+    });
+    const before = Date.now();
+
+    await service.startExecution('execution-1', 'org-1');
+
+    const startedAt =
+      prisma.workflowExecution.updateMany.mock.calls[0]?.[0].data.startedAt;
+    expect(startedAt?.getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  it('lists each run with what the ledger charged for it', async () => {
+    const { prisma, service } = makeService();
+    vi.spyOn(service, 'findAll').mockResolvedValue({
+      docs: [
+        { creditsUsed: 0, id: 'charged' },
+        { creditsUsed: 9, id: 'refunded' },
+      ],
+      totalDocs: 2,
+    } as never);
+    prisma.$queryRaw.mockResolvedValue([
+      { credits: 65, executionId: 'charged' },
+    ]);
+
+    const page = await service.findCustomerPage('org-1', {}, {});
+
+    expect(page.docs.map(({ creditsUsed, id }) => [id, creditsUsed])).toEqual([
+      ['charged', 65],
+      ['refunded', 0],
+    ]);
+    expect(page.totalDocs).toBe(2);
+  });
+
   it('writes Prisma workflow execution statuses with database enum casing', async () => {
     const { prisma, service } = makeService();
 
@@ -594,6 +641,18 @@ describe('WorkflowExecutionsService', () => {
         trigger: 'manual',
       },
     );
+  });
+
+  it('loads the workflow id, without which the run page loses its title', async () => {
+    const { prisma, service } = makeService();
+    prisma.workflowExecution.findFirst.mockResolvedValue({ id: 'execution-1' });
+
+    await service.findOne({ id: 'execution-1' });
+
+    expect(
+      prisma.workflowExecution.findFirst.mock.calls[0][0].include.workflow
+        .select,
+    ).toMatchObject({ id: true, label: true });
   });
 
   it('counts execution stats in SQL, averaging only positive durations', async () => {

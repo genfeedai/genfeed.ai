@@ -17,11 +17,27 @@ export type ForEachChildContext = {
   userId: string;
 };
 
+const FOR_EACH_FAILURE_MODES = [
+  'fail-fast',
+  'collect',
+  'collect-unless-all-failed',
+] as const;
+
+type ForEachFailureMode = (typeof FOR_EACH_FAILURE_MODES)[number];
+
+/**
+ * Fixed wording on purpose. A system run is retried when its message looks
+ * transient, so quoting an item's "timeout" (or a count such as 500) would
+ * re-run the batch and re-enter children that may already have paid a provider.
+ */
+export const FOR_EACH_ALL_ITEMS_FAILED_MESSAGE =
+  'Every item in this run failed';
+
 export type ForEachOptions = {
   baseInput: Record<string, unknown>;
   childWorkflowId: string;
   childWorkflowVersionId?: string;
-  failureMode: 'collect' | 'fail-fast';
+  failureMode: ForEachFailureMode;
   initialDelayMs: number;
   interItemDelayMs: number;
   itemInputKey: string;
@@ -74,9 +90,14 @@ export function parseForEachOptions(
     );
   }
   const failureMode = optionalString(input.failureMode) ?? 'fail-fast';
-  if (failureMode !== 'fail-fast' && failureMode !== 'collect') {
+  if (!isForEachFailureMode(failureMode)) {
     throw new Error(
-      `${WORKFLOW_FOR_EACH_ACTION_ID} failureMode must be fail-fast or collect`,
+      `${WORKFLOW_FOR_EACH_ACTION_ID} failureMode must be one of ${FOR_EACH_FAILURE_MODES.join(', ')}`,
+    );
+  }
+  if (failureMode === 'collect-unless-all-failed' && mode === 'scheduled') {
+    throw new Error(
+      `${WORKFLOW_FOR_EACH_ACTION_ID} collect-unless-all-failed requires await mode`,
     );
   }
 
@@ -192,6 +213,13 @@ export async function executeAwaitedForEach(input: {
   if (failure !== undefined) {
     throw failure;
   }
+  if (
+    input.failureMode === 'collect-unless-all-failed' &&
+    results.length > 0 &&
+    results.every((result) => 'status' in result)
+  ) {
+    throw new Error(FOR_EACH_ALL_ITEMS_FAILED_MESSAGE);
+  }
   return { count: results.length, results };
 }
 
@@ -297,6 +325,10 @@ export function buildForEachChildIdempotencyKey(input: {
     )
     .digest('hex');
   return `workflow-for-each:${identity}`;
+}
+
+function isForEachFailureMode(value: string): value is ForEachFailureMode {
+  return FOR_EACH_FAILURE_MODES.some((mode) => mode === value);
 }
 
 function boundedOptionalInteger(

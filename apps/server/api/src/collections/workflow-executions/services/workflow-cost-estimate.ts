@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { getActionDefinition } from '@genfeedai/actions';
 import type {
   WorkflowCostEstimate,
   WorkflowNodeCostEstimate,
@@ -59,10 +60,16 @@ export async function captureWorkflowCostEstimate(
     const height =
       typeof node.config.height === 'number' ? node.config.height : undefined;
     const hasDynamicInputs = JSON.stringify(node.config).includes('{{');
+    // A provider render is priced by the model it ends up using, so without one
+    // its cost is unknown, not the action's fixed (zero) price.
+    const isProviderRender =
+      getActionDefinition(operation)?.completionMode === 'provider-callback';
     const fixedCredits =
-      !key && Object.hasOwn(DEFAULT_CREDIT_COSTS, operation)
+      !key &&
+      !isProviderRender &&
+      Object.hasOwn(DEFAULT_CREDIT_COSTS, operation)
         ? DEFAULT_CREDIT_COSTS[operation]
-        : !key && isEngineNativeNodeType(operation)
+        : !key && !isProviderRender && isEngineNativeNodeType(operation)
           ? 0
           : null;
     const reason =

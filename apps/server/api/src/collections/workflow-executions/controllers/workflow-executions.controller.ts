@@ -195,7 +195,8 @@ export class WorkflowExecutionsController {
     const parsedLimit =
       limit !== undefined ? Number(limit) : (query.limit ?? undefined);
     const parsedOffset = offset !== undefined ? Number(offset) : 0;
-    const result = await this.workflowExecutionsService.findAll(
+    const result = await this.workflowExecutionsService.findCustomerPage(
+      tenant.organizationId,
       await this.buildFindAllQuery(tenant.organizationId, query),
       {
         customLabels,

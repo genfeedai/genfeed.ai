@@ -37,7 +37,7 @@ export default function ExecutionStepRow({
     step.output !== null &&
     Object.keys(step.output).length > 0;
   const hasDetails = Boolean(
-    step.error || hasOutput || accounting?.model || accounting?.provider,
+    hasOutput || accounting?.model || accounting?.provider,
   );
 
   return (
@@ -93,14 +93,6 @@ export default function ExecutionStepRow({
                   },
                 ]}
               />
-              {step.error ? (
-                <div className="space-y-1">
-                  <p className="text-sm text-foreground">
-                    {translate('error')}
-                  </p>
-                  <Pre size="md">{step.error}</Pre>
-                </div>
-              ) : null}
               {hasOutput ? (
                 <div className="space-y-1">
                   <p className="text-sm text-foreground">
