@@ -385,7 +385,9 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await expectModelCategoryChecked(settingsPage, /^Video\b/);
       await expect(
-        settingsPage.canvas.getByRole('button', { name: /^Filters/ }),
+        authenticatedPage
+          .getByTestId('page-header')
+          .getByRole('button', { name: /^Filters/ }),
       ).toBeVisible();
     });
   });
@@ -576,7 +578,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.open(BRANDS_ROUTE);
 
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        authenticatedPage.getByTestId('page-header').getByRole('heading', {
           exact: true,
           level: 1,
           name: 'Brands',

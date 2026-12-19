@@ -172,6 +172,11 @@ describe('AppLayout', () => {
 
     expect(layoutRoot).toHaveClass('h-dvh', 'overflow-hidden');
     expect(contentShell).toHaveClass('h-dvh', 'overflow-hidden', 'flex');
+    // Every box between the shell and the page may shrink at every width.
+    // One that cannot pushes the prompt bar below the screen on phones.
+    const contentPanel = screen.getByTestId('app-content-panel');
+    expect(contentPanel).toHaveClass('min-h-0', 'flex-1');
+    expect(contentPanel.parentElement).toHaveClass('min-h-0', 'flex-1');
     expect(mainContent).toHaveClass(
       'flex',
       'min-h-0',
