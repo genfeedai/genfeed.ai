@@ -203,12 +203,10 @@ describe('parseModelFamilyAndVariant', () => {
 function createOption(
   overrides: Partial<IModel> & Pick<IModel, 'key' | 'label'>,
   favoriteModelKeys: string[] = [],
-  sourceGroupResolver?: (model: IModel) => string | undefined,
 ) {
   return transformModelsToOptions(
     [createModel(overrides)],
     favoriteModelKeys,
-    sourceGroupResolver,
   )[0];
 }
 
