@@ -208,7 +208,6 @@ function ClipperProjectControls({
   pendingReferenceFrameId,
   project,
   referenceFrameError,
-  resetToInput,
   retryReferenceFrameSelection,
   selectedCount,
   selectedIds,
@@ -287,7 +286,6 @@ function ClipperProjectControls({
         isRetrying={isSubmitting}
         selectedCount={project.estimatedClips ?? selectedCount}
         clipsService={clipsService}
-        onReset={resetToInput}
         onRetryFailedClips={handleRetryFailedClips}
         onRetrySource={handleRetrySource}
       />
@@ -486,13 +484,7 @@ function ClipperProjectControls({
               </Alert>
             ) : null}
 
-            <div className="mt-6 flex items-center justify-between">
-              <Button
-                variant={ButtonVariant.LINK}
-                onClick={resetToInput}
-                label={t('back')}
-              />
-
+            <div className="mt-6 flex items-center justify-end">
               <Button
                 variant={ButtonVariant.DEFAULT}
                 action="clipper.generate"
@@ -523,16 +515,6 @@ function ClipperProjectControls({
             </div>
           </>
         )}
-
-        {project.status === 'failed' ? (
-          <div className="mt-4">
-            <Button
-              variant={ButtonVariant.LINK}
-              onClick={resetToInput}
-              label={t('backToProjects')}
-            />
-          </div>
-        ) : null}
       </div>
     );
   }
