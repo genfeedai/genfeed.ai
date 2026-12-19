@@ -3,6 +3,7 @@ import './styles.css';
 import { stringifyJsonLd } from '@data/json-ld';
 import { buildGenfeedOrganizationJsonLd } from '@data/organization-jsonld';
 import { fontVariables } from '@genfeedai/fonts';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import { metadata as metadataHelper } from '@helpers/media/metadata/metadata.helper';
 import type { LayoutProps } from '@props/layout/layout.props';
 import AppProviders from '@ui/providers/AppProviders';
@@ -63,7 +64,7 @@ export const metadata = createAppMetadata({
 
 const organizationJsonLd = {
   '@context': 'https://schema.org',
-  ...buildGenfeedOrganizationJsonLd(),
+  '@type': 'Organization',
   contactPoint: {
     '@type': 'ContactPoint',
     contactType: 'customer service',
@@ -87,6 +88,8 @@ const organizationJsonLd = {
     'content analytics',
     'content marketing',
   ],
+  logo: cdnAsset('/assets/branding/logo.jpg'),
+  name: 'Genfeed',
   sameAs: [
     'https://x.com/genfeedai',
     'https://linkedin.com/company/genfeedai',
@@ -95,6 +98,7 @@ const organizationJsonLd = {
     'https://instagram.com/genfeedai',
     'https://tiktok.com/@genfeedai',
   ],
+  url: 'https://genfeed.ai',
 };
 
 const websiteJsonLd = {
