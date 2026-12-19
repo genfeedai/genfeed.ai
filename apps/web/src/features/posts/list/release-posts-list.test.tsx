@@ -119,10 +119,15 @@ vi.mock('@tanstack/react-query', () => ({
   }),
 }));
 
-vi.mock('next-intl', () => ({
-  useTranslations: (namespace: string) => (key: string) =>
-    key === 'loadError' ? `${namespace}.${key}` : key,
-}));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return {
+    useTranslations: (namespace: string) =>
+      namespace === 'ui.listTotals'
+        ? translateFromCatalog(namespace)
+        : (key: string) => (key === 'loadError' ? `${namespace}.${key}` : key),
+  };
+});
 
 vi.mock('./captured-posts-list', () => ({
   __esModule: true,
@@ -189,6 +194,19 @@ describe('ReleasePostsList selection from the release URL param', () => {
     expect(screen.queryByTestId('captured-list')).not.toBeInTheDocument();
     expect(queryOptions.at(-1)?.enabled).toBe(true);
     expect(setRefresh).toHaveBeenCalled();
+  });
+
+  it('counts a single post in the singular', () => {
+    queryReleases = releases.slice(0, 1);
+    render(
+      <ReleasePostsList
+        scope={PageScope.PUBLISHING}
+        search=""
+        sort="createdAt: -1"
+      />,
+    );
+
+    expect(screen.getByText('1 post')).toBeInTheDocument();
   });
 
   it('links the release name to its primary target post and leaves a targetless release unlinked', () => {

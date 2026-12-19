@@ -31,12 +31,9 @@ export default function CampaignDetailOverview({
 
   return (
     <div className="grid min-w-0 gap-4 py-5">
-      <div className="flex flex-col gap-2">
-        <h2 className="break-words text-xl font-semibold">{campaign.name}</h2>
-        {campaign.status === ContentCampaignStatus.DRAFT ? (
-          <p className="text-sm">{translate('accounts.nextStep')}</p>
-        ) : null}
-      </div>
+      {campaign.status === ContentCampaignStatus.DRAFT ? (
+        <p className="text-sm">{translate('accounts.nextStep')}</p>
+      ) : null}
       <CampaignAccounts brandId={campaign.brandId} />
       <Card label={translate('overviewDetails')}>
         <dl className="grid gap-3 text-sm">

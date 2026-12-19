@@ -152,6 +152,26 @@ describe('publish_article delivery', () => {
     );
   });
 
+  it('delivers from the named brand, not the active one', async () => {
+    const deliverArticle = vi
+      .fn()
+      .mockResolvedValue({ id: 'release-1', status: 'draft' });
+    const client = { deliverArticle } as unknown as ClientService;
+
+    await handleContentTool(client, 'publish_article', {
+      articleId: 'article-1',
+      brandId: 'brand-2',
+      credentialId: 'cred-1',
+      mode: 'draft',
+    });
+
+    expect(deliverArticle).toHaveBeenCalledWith('article-1', {
+      brandId: 'brand-2',
+      credentialId: 'cred-1',
+      mode: 'draft',
+    });
+  });
+
   it('rejects mode=schedule without scheduledDate', async () => {
     const client = {
       deliverArticle: vi.fn(),

@@ -290,6 +290,7 @@ describe('AnalyticsPostsList', () => {
     expect(
       screen.getByText('Comments 6.0× baseline (60 vs 10, 8 posts)'),
     ).toBeInTheDocument();
+    expect(screen.getByText('1 winner')).toBeInTheDocument();
     expect(
       screen.queryByRole('group', { name: 'Rank by' }),
     ).not.toBeInTheDocument();
@@ -530,6 +531,27 @@ describe('AnalyticsPostsList', () => {
     expect(screen.getByText('Post 25')).toBeInTheDocument();
     expect(screen.getByText('#25')).toBeInTheDocument();
     expect(screen.queryByText('Post 1')).not.toBeInTheDocument();
+  });
+
+  it('counts a single post in the singular', () => {
+    useTopPostsMock.mockReturnValue({
+      isLoading: false,
+      topPosts: [
+        {
+          brandName: 'Acme',
+          engagementRate: 1,
+          label: 'Only post',
+          platform: 'twitter',
+          postId: 'post-1',
+          totalEngagement: 1,
+          totalViews: 100,
+        },
+      ],
+    });
+
+    renderPostsList();
+
+    expect(screen.getByText('1 post')).toBeInTheDocument();
   });
 
   it('shows an empty state instead of an empty grid', () => {

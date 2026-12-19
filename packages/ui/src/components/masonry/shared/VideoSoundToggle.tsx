@@ -48,13 +48,21 @@ export default function VideoSoundToggle({
       return;
     }
 
+    const toggle = event.currentTarget;
     video.muted = false;
     video.volume = 1;
     // A click is the user gesture the browser needs. If it still refuses,
     // fall back to the muted clip instead of leaving the tile silent and paused.
-    video.play?.()?.catch(() => {
+    video.play?.()?.catch((error: unknown) => {
+      // The clip was paused before it could play: nobody is waiting for it.
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return;
+      }
       video.muted = true;
-      video.play?.()?.catch(() => undefined);
+      // This button is gone once the preview is hidden, which must stay stopped.
+      if (toggle.isConnected) {
+        video.play?.()?.catch(() => undefined);
+      }
     });
   };
 

@@ -21,6 +21,7 @@ import {
 import { getVoiceName } from '@helpers/voice/voice-name.helper';
 import type { Voice } from '@models/ingredients/voice.model';
 import { getIngredientDisplayLabel } from '@utils/media/ingredient-type.util';
+import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
 import { useHeyGenSpeechVoices } from '@/features/studio/hooks/use-heygen-speech-voices';
@@ -72,9 +73,15 @@ function toIdentityLabel(name: string, source: string) {
   return { label: `${name} (${source})`, name, source };
 }
 
-function toCatalogVoiceOption(voice: Voice): StudioIdentityOption {
+function toCatalogVoiceOption(
+  voice: Voice,
+  untitledLabel: string,
+): StudioIdentityOption {
   return {
-    ...toIdentityLabel(getVoiceName(voice), String(voice.provider)),
+    ...toIdentityLabel(
+      getVoiceName(voice) || untitledLabel,
+      String(voice.provider),
+    ),
     // A clone with no provider-side id is told apart by its own id, so
     // deduping by value never folds two distinct clones into one.
     value: encodeCatalogVoiceValue(
@@ -127,6 +134,7 @@ export function useStudioPlaygroundIdentities({
   modelKey,
   type,
 }: UseStudioPlaygroundIdentitiesParams): UseStudioPlaygroundIdentitiesReturn {
+  const translateAsset = useTranslations('ui.assetLabel');
   const { organizationId } = useBrand();
   const isVoiceType = type === 'voice';
   // Avatar video uses HeyGen's stock catalogue; Voice uses HeyGen Voice
@@ -143,7 +151,10 @@ export function useStudioPlaygroundIdentities({
     () => [
       ...avatars
         .map((avatar) => ({
-          ...toIdentityLabel(getIngredientDisplayLabel(avatar), 'Photo'),
+          ...toIdentityLabel(
+            getIngredientDisplayLabel(avatar) || translateAsset('untitled'),
+            'Photo',
+          ),
           ingredientId: avatar.id,
           value: resolveStudioAssetUrl(avatar) ?? '',
           preview: resolveStudioAssetUrl(avatar),
@@ -161,9 +172,10 @@ export function useStudioPlaygroundIdentities({
         disabled: !avatar.avatarRef.readiness.usable,
       })),
     ],
-    [avatars, heygen.avatars],
+    [avatars, heygen.avatars, translateAsset],
   );
 
+  const untitledVoice = translateAsset('untitledVoice');
   const voiceOptions = useMemo<StudioIdentityOption[]>(() => {
     if (isVoiceType) {
       const speakingProvider = getVoiceSpeechModel(modelKey)?.voiceProvider;
@@ -174,7 +186,7 @@ export function useStudioPlaygroundIdentities({
               Boolean(voice.externalVoiceId || voice.isCloned) &&
               voice.provider === VoiceProvider.ELEVENLABS,
           )
-          .map(toCatalogVoiceOption),
+          .map((voice) => toCatalogVoiceOption(voice, untitledVoice)),
         ...heygenSpeech.voices.map(toSpeechVoiceOption),
       ]).filter(
         (option) =>
@@ -189,7 +201,7 @@ export function useStudioPlaygroundIdentities({
             Boolean(voice.externalVoiceId || voice.isCloned) &&
             voice.provider !== VoiceProvider.HEYGEN,
         )
-        .map(toCatalogVoiceOption),
+        .map((voice) => toCatalogVoiceOption(voice, untitledVoice)),
       ...heygen.voices.map((voice) => ({
         ...toIdentityLabel(voice.name, `HeyGen · ${voice.ownership}`),
         value: heyGenVoiceValue(voice),
@@ -198,7 +210,14 @@ export function useStudioPlaygroundIdentities({
         voiceRef: heyGenDefaultVoice(voice),
       })),
     ]);
-  }, [heygen.voices, heygenSpeech.voices, isVoiceType, modelKey, voices]);
+  }, [
+    heygen.voices,
+    heygenSpeech.voices,
+    isVoiceType,
+    modelKey,
+    untitledVoice,
+    voices,
+  ]);
   const identitySource = isVoiceType ? heygenSpeech : heygen;
   return {
     retry: identitySource.retry,

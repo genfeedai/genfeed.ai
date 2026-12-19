@@ -159,6 +159,22 @@ describe('HttpExceptionFilter', () => {
     );
   });
 
+  it('redacts a key in the request address it answers with', () => {
+    const host = createMockExecutionContext({
+      request: {
+        ...mockRequest,
+        originalUrl: '/v1/public/events/orders/kQzNwXyRtPbLmVcD',
+      },
+      response: mockResponse,
+    });
+
+    filter.catch(new HttpException('Missing', 404), host);
+
+    expect(mockResponse.json.mock.calls[0][0].errors[0].source).toEqual({
+      pointer: '/v1/public/events/orders/[REDACTED]',
+    });
+  });
+
   it('should handle HttpException with object response', () => {
     const errorResponse = {
       errors: ['Field is required'],

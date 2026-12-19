@@ -141,7 +141,7 @@ export default function BrandLinks() {
 
   if (!hasBrandId) {
     return (
-      <Container>
+      <Container icon={LinkIcon} label={t('linksTitle')}>
         <Alert variant="destructive">{t('invalidBrandId')}</Alert>
       </Container>
     );

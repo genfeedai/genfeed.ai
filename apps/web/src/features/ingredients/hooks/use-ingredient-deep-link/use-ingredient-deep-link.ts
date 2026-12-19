@@ -2,28 +2,15 @@
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { LIBRARY_ASSET_QUERY_KEY } from '@genfeedai/contracts/constants';
-import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { usePageScope } from '@hooks/navigation/use-page-scope/use-page-scope';
 import { writeSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
-import { IngredientsService } from '@services/content/ingredients.service';
 import { logger } from '@services/core/logger.service';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useLibraryAsset } from '@/features/ingredients/hooks/use-library-asset/use-library-asset';
 import { readRelationshipId } from '@/features/library-remix/library-remix-reference';
 import { useIngredientSidebar } from '@/hooks/ui/ingredient/use-ingredient-sidebar/use-ingredient-sidebar';
-
-const SAFE_IDENTIFIER_PATTERN = /^[A-Za-z0-9_-]{1,200}$/;
-
-// A link opened straight from another page races auth, brand and organization
-// settling: the first lookup can fail for a reason that clears a moment later.
-// Retry quietly and keep the neutral "opening" state instead of flashing the
-// unavailable error before the real answer arrives.
-const LOOKUP_RETRY_DELAYS_MS = [400, 1200];
-
-type LinkedIngredient = Awaited<
-  ReturnType<IngredientsService['findByIds']>
->[number];
 
 /**
  * Opens the `?asset=` Library asset in the sidebar. The lookup is cached per
@@ -41,41 +28,19 @@ export function useIngredientDeepLink() {
   const isBrandScoped = usePageScope() !== 'org';
   const { closeIngredientSidebar, openIngredientSidebar } =
     useIngredientSidebar();
-  const isSafeId = assetId !== null && SAFE_IDENTIFIER_PATTERN.test(assetId);
   // Scope still settling: wait for it rather than reporting the asset gone.
-  const isScopeReady =
-    isReady && Boolean(organizationId) && (!isBrandScoped || Boolean(brandId));
-  const isLookupEnabled = isSafeId && isScopeReady;
-
-  const assetQuery = useAuthedQuery<
-    IngredientsService,
-    LinkedIngredient | null
-  >({
-    enabled: isLookupEnabled,
-    queryFn: async (service, signal) => {
-      // A lookup superseded while it waited for its token never reaches the API.
-      signal.throwIfAborted();
-      if (!assetId) return null;
-      const [asset] = await service.findByIds([assetId], signal);
-      return asset ?? null;
-    },
-    queryKey: ['library-asset', organizationId ?? null, assetId],
-    retry: LOOKUP_RETRY_DELAYS_MS.length,
-    retryDelay: (failureCount) =>
-      LOOKUP_RETRY_DELAYS_MS[failureCount] ?? LOOKUP_RETRY_DELAYS_MS[0],
-    service: (token: string) => IngredientsService.getInstance(token),
-  });
-
-  const ingredient = isLookupEnabled ? assetQuery.data : undefined;
-  const isInScope = ingredient
-    ? ingredient.id === assetId &&
-      !ingredient.isDeleted &&
-      (!isBrandScoped ||
-        (ingredient.brandId ?? readRelationshipId(ingredient.brand)) ===
-          brandId) &&
-      (ingredient.organizationId ??
-        readRelationshipId(ingredient.organization)) === organizationId
-    : false;
+  const isBrandReady = !isBrandScoped || Boolean(brandId);
+  const {
+    error: lookupError,
+    ingredient,
+    isInOrganization,
+    isSafeId,
+  } = useLibraryAsset(assetId, { isEnabled: isReady && isBrandReady });
+  const isInScope =
+    isInOrganization &&
+    (!isBrandScoped ||
+      (ingredient?.brandId ?? readRelationshipId(ingredient?.brand)) ===
+        brandId);
   const openKey = `${organizationId}:${brandId}:${assetId}`;
   const [openedKey, setOpenedKey] = useState<string | null>(null);
 
@@ -102,7 +67,6 @@ export function useIngredientDeepLink() {
     setOpenedKey(null);
   }, [closeIngredientSidebar, ingredient, isInScope, openKey, openedKey]);
 
-  const lookupError = isLookupEnabled ? assetQuery.error : null;
   // use-effect-audit: ignore reports a failed load to the logger or a notification
   useEffect(() => {
     if (!lookupError) return;

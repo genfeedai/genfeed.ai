@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
+  DesktopCliAgentPermissionOutcome,
   IDesktopCliAgentPermissionOption,
   IDesktopCliAgentPermissionRequestEvent,
   IDesktopCliAgentPermissionResponse,
@@ -431,10 +432,12 @@ export class AcpPermissionBroker {
     });
   }
 
-  respond(response: IDesktopCliAgentPermissionResponse): boolean {
+  respond(
+    response: IDesktopCliAgentPermissionResponse,
+  ): DesktopCliAgentPermissionOutcome {
     const entry = this.pending.get(response.requestId);
     if (!entry || entry.turnId !== response.turnId) {
-      return false;
+      return 'expired';
     }
 
     this.pending.delete(response.requestId);
@@ -444,23 +447,25 @@ export class AcpPermissionBroker {
 
     if (response.decision === 'deny') {
       entry.resolve(selectReject(entry.options, response.optionId));
-      return true;
+      return 'denied';
     }
 
     // Keep Desktop's workspace broker as the policy authority: never hand the
     // child agent a global `allow_always` option, and only store a workspace
     // grant when the current request actually selected an eligible allow option.
     const result = selectAllow(entry.options, response.optionId);
+    entry.resolve(result);
+    if (result.outcome.outcome !== 'selected') {
+      return 'cancelled';
+    }
     if (
       response.decision === 'allow-always-workspace' &&
-      entry.workspaceAllowKey &&
-      result.outcome.outcome === 'selected'
+      entry.workspaceAllowKey
     ) {
       this.workspaceAllowlist.add(entry.workspaceAllowKey);
+      return 'allowed-workspace';
     }
-
-    entry.resolve(result);
-    return true;
+    return 'allowed-once';
   }
 
   cancelTurnPermissions(turnId: string): void {

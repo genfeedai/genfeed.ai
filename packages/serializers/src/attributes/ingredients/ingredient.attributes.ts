@@ -40,6 +40,7 @@ export const ingredientAttributes = createEntityAttributes([
   'scope',
   'isHighlighted',
   'isDefault',
+  'isDeleted',
   'isFavorite',
   'storageExpiredAt',
   'viewCount',

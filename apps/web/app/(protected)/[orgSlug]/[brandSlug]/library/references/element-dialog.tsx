@@ -67,6 +67,7 @@ export default function ElementDialog({
     element?.referenceIngredientIds ?? [],
   );
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const files = useIngredientsById(fileIds);
   const normalizedHandle = normalizePersonaHandle(
     handle.replace(LEADING_AT, ''),
@@ -113,9 +114,11 @@ export default function ElementDialog({
       label: label.trim(),
       referenceIngredientIds: fileIds,
     };
+    setIsSaving(true);
     const isSaved = element
       ? await onUpdate(element.id, fields)
       : await onCreate({ ...fields, type });
+    setIsSaving(false);
     if (isSaved) {
       onClose();
     }
@@ -124,7 +127,7 @@ export default function ElementDialog({
   return (
     <Dialog
       onOpenChange={(isOpen) => {
-        if (!isOpen) {
+        if (!isOpen && !isSaving) {
           onClose();
         }
       }}

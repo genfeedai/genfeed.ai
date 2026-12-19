@@ -3,7 +3,10 @@
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { toDateTimeLocalInput } from '@helpers/formatting/timezone/timezone.helper';
-import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
+import {
+  getJsonApiErrorMember,
+  getJsonApiErrorMessage,
+} from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { Alert } from '@ui/primitives/alert';
@@ -28,6 +31,8 @@ import {
   canEditEndDate,
   formatAdMoney,
   getEditableBudget,
+  getReviewedValues,
+  rebaseEntityDraft,
   reviewEntityDraft,
   toEntityDraft,
 } from '@/features/ads/ads-manager.helpers';
@@ -52,11 +57,18 @@ export default function AdsEntityEditDialog({
   const { openConfirm } = useConfirmModal();
   // As opened: a background refresh must not turn an untouched field into a
   // change back to its old value.
-  const [row] = useState(currentRow);
+  const [row, setRow] = useState(currentRow);
+  const [hasConflict, setHasConflict] = useState(false);
   const [draft, setDraft] = useState(() =>
     toEntityDraft(row, account.timezone),
   );
   const [saveError, setSaveError] = useState<string>();
+  // After a refused save the form follows the refreshed item, so the next
+  // review starts from the values that are live now.
+  if (hasConflict && row !== currentRow) {
+    setDraft(rebaseEntityDraft(draft, row, currentRow, account.timezone));
+    setRow(currentRow);
+  }
   const budget = getEditableBudget(row);
   const { changes, errors } = reviewEntityDraft(row, draft, account.timezone);
   const hasErrors = Object.keys(errors).length > 0;
@@ -108,14 +120,23 @@ export default function AdsEntityEditDialog({
       onConfirm: async () => {
         setSaveError(undefined);
         try {
-          await onSave(changes);
+          await onSave({
+            ...changes,
+            expected: getReviewedValues(row, changes),
+          });
           NotificationsService.getInstance().success(
             translate('success', { name: changes.name ?? row.name }),
           );
           onClose();
         } catch (error) {
           logger.error('Failed to edit an ad platform item', error);
-          setSaveError(getJsonApiErrorMessage(error, translate('error')));
+          const isConflict = getJsonApiErrorMember(error)?.status === 409;
+          if (isConflict) setHasConflict(true);
+          setSaveError(
+            isConflict
+              ? translate('conflict')
+              : getJsonApiErrorMessage(error, translate('error')),
+          );
         }
       },
     });

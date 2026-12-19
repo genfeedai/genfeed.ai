@@ -70,7 +70,9 @@ describe('CreditsUtilsService', () => {
     ),
   };
 
-  function buildService(): CreditsUtilsService {
+  function buildService(
+    transactions = transactionUtil as unknown as TransactionUtil,
+  ): CreditsUtilsService {
     return new CreditsUtilsService(
       loggerService,
       asPrismaService(prisma),
@@ -81,7 +83,7 @@ describe('CreditsUtilsService', () => {
       organizationSettingsService as unknown as OrganizationSettingsService,
       websocketService as unknown as NotificationsPublisherService,
       accessBootstrapCacheService as unknown as AccessBootstrapCacheService,
-      transactionUtil as unknown as TransactionUtil,
+      transactions,
     );
   }
 
@@ -1110,4 +1112,60 @@ describe('CreditsUtilsService', () => {
     );
     expect(creditBalanceService.getOrCreateBalance).not.toHaveBeenCalled();
   });
+
+  it.each<{
+    operation: string;
+    run: (service: CreditsUtilsService) => Promise<void>;
+  }>([
+    {
+      operation: 'credits.deduct',
+      run: (service) =>
+        service.deductCreditsFromOrganization('org_1', 'user_1', 5, 'Image'),
+    },
+    {
+      operation: 'credits.add',
+      run: (service) =>
+        service.addOrganizationCreditsWithExpiration(
+          'org_1',
+          5,
+          'top-up',
+          'Top-up',
+          new Date('2027-01-01'),
+        ),
+    },
+    {
+      operation: 'credits.refund',
+      run: (service) =>
+        service.refundOrganizationCredits(
+          'org_1',
+          5,
+          'refund',
+          'Refund',
+          new Date('2027-01-01'),
+        ),
+    },
+    {
+      operation: 'credits.reset',
+      run: (service) =>
+        service.resetOrganizationCredits('org_1', 5, 'renewal', 'Renewal'),
+    },
+  ])(
+    'reports an aborted $operation transaction by name',
+    async ({ operation, run }) => {
+      const failure = Object.assign(new Error('Foreign key failed'), {
+        code: 'P2003',
+      });
+      const errors: string[] = [];
+      const transactions = new TransactionUtil(
+        asPrismaService({ $transaction: () => Promise.reject(failure) }),
+        createMockLogger({ error: (message: string) => errors.push(message) }),
+      );
+
+      await expect(run(buildService(transactions))).rejects.toBe(failure);
+
+      expect(errors).toEqual([
+        `Transaction aborted: ${operation} (foreign_key)`,
+      ]);
+    },
+  );
 });

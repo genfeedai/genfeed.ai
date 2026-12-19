@@ -118,6 +118,7 @@ export class AcpStdioClient {
   private readonly toolAttribution = new AcpToolAttributionRegistry();
   private nextRequestId = 1;
   private stdoutBuffer = '';
+  private stdoutBufferBytes = 0;
   private stderrTail = '';
   private closedError: Error | null = null;
   private isDisposed = false;
@@ -233,10 +234,7 @@ export class AcpStdioClient {
       params,
       timeoutMs,
     );
-    return {
-      models: result?.models,
-      sessionId: result?.sessionId ?? params.sessionId,
-    };
+    return { ...result, sessionId: result?.sessionId ?? params.sessionId };
   }
 
   async loadSession(
@@ -248,10 +246,7 @@ export class AcpStdioClient {
       params,
       timeoutMs,
     );
-    return {
-      models: result?.models,
-      sessionId: result?.sessionId ?? params.sessionId,
-    };
+    return { ...result, sessionId: result?.sessionId ?? params.sessionId };
   }
 
   async setSessionModel(
@@ -393,33 +388,40 @@ export class AcpStdioClient {
   }
 
   private handleStdoutChunk(chunk: string): void {
-    const buffer = this.stdoutBuffer + chunk;
     let cursor = 0;
-    let newlineIndex = buffer.indexOf('\n', cursor);
 
-    while (newlineIndex !== -1) {
-      if (newlineIndex - cursor > MAX_ACP_STDOUT_FRAME_BYTES) {
+    while (cursor < chunk.length) {
+      const newlineIndex = chunk.indexOf('\n', cursor);
+      const isFrameComplete = newlineIndex !== -1;
+      const segment = chunk.slice(
+        cursor,
+        isFrameComplete ? newlineIndex : undefined,
+      );
+      // Count only the new segment, so a frame that arrives in many chunks is
+      // never encoded again from its start.
+      this.stdoutBufferBytes += Buffer.byteLength(segment, 'utf8');
+      if (this.stdoutBufferBytes > MAX_ACP_STDOUT_FRAME_BYTES) {
         this.failOversizedStdoutFrame();
         return;
       }
-      const line = buffer.slice(cursor, newlineIndex).trim();
+      this.stdoutBuffer += segment;
+      if (!isFrameComplete) {
+        return;
+      }
+
+      const line = this.stdoutBuffer.trim();
+      this.stdoutBuffer = '';
+      this.stdoutBufferBytes = 0;
       cursor = newlineIndex + 1;
       if (line) {
         this.handleLine(line);
       }
-      newlineIndex = buffer.indexOf('\n', cursor);
     }
-
-    const remainder = cursor === 0 ? buffer : buffer.slice(cursor);
-    if (remainder.length > MAX_ACP_STDOUT_FRAME_BYTES) {
-      this.failOversizedStdoutFrame();
-      return;
-    }
-    this.stdoutBuffer = remainder;
   }
 
   private failOversizedStdoutFrame(): void {
     this.stdoutBuffer = '';
+    this.stdoutBufferBytes = 0;
     const error = new AcpProcessError(
       `ACP stdout frame exceeded maximum size of ${MAX_ACP_STDOUT_FRAME_BYTES} bytes.`,
     );

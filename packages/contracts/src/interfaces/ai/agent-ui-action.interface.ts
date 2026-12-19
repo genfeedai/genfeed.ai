@@ -662,7 +662,7 @@ export interface AgentOAuthConnectCardAction
 export interface AgentContentPreviewCardAction
   extends AgentUiActionBase<'content_preview_card'> {
   assetId?: string;
-  assetKind?: 'image' | 'video' | 'voice';
+  assetKind?: 'image' | 'music' | 'video' | 'voice';
   audio?: string[];
   brandId?: string | null;
   /** Branded-generation receipt behind this written proposal. */

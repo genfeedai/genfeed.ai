@@ -132,6 +132,24 @@ describe('BrandedPublishHoldService', () => {
     expect(JSON.stringify(error.getResponse())).not.toContain('private text');
   });
 
+  it.each([
+    ['policy_judge_unavailable', 'the brand Policy check is unavailable'],
+    ['member_approval_required', 'a person to approve every post'],
+    ['video_always_reviewed', 'it breaks the brand Policy'],
+  ] as const)(
+    'carries the reason in its message, where a failed run reads it: %s',
+    (rule, reason) => {
+      const error = new BrandedPublishHoldException({
+        brandId: 'brand-1',
+        reason: 'policy_violation',
+        violations: [{ detail: 'Rule detail', rule }],
+      });
+
+      expect(error.message).toContain(reason);
+      expect(error.getResponse()).toMatchObject({ detail: error.message });
+    },
+  );
+
   it('preserves a proven Policy violation when another check is unavailable', () => {
     const error = new BrandedPublishHoldException({
       brandId: 'brand-1',

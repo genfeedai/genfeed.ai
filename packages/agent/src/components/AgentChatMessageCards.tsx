@@ -1,5 +1,6 @@
 import { AgentMediaArtifactPreview } from '@genfeedai/agent/components/AgentMediaArtifactPreview';
 import { AgentTextArtifactPreview } from '@genfeedai/agent/components/AgentTextArtifactPreview';
+import { useOpenAgentResult } from '@genfeedai/agent/hooks/use-open-agent-result';
 import type {
   AgentUiActionHandler,
   AgentUiActionOf,
@@ -16,6 +17,7 @@ import {
   CardVariant,
 } from '@genfeedai/contracts';
 import {
+  type AgentResultTarget,
   APP_ROUTES,
   buildResultFollowUps,
   CONNECT_ACCOUNT_DIALOG_PARAM,
@@ -36,6 +38,7 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
+import { readSavedPostId } from './post-result-card.helpers';
 
 const QUERY_OR_HASH_PATTERN = /[?#]/u;
 
@@ -227,6 +230,8 @@ function ContentPreview({
   onUiAction,
 }: ContentPreviewCardProps): ReactElement {
   const translate = useTranslations('agent.messageCards');
+  const translateResult = useTranslations('agent.resultModal');
+  const openResult = useOpenAgentResult();
   const { href: scopedHref } = useOrgUrl();
   const [reconciledUrl, setReconciledUrl] = useState<string>();
   const [assetStatus, setAssetStatus] = useState<string>();
@@ -296,10 +301,10 @@ function ContentPreview({
     action.assetKind === 'video' && reconciledUrl
       ? [reconciledUrl]
       : action.videos;
+  const isAudioAsset =
+    action.assetKind === 'voice' || action.assetKind === 'music';
   const resolvedAudio =
-    action.assetKind === 'voice' && reconciledUrl
-      ? [reconciledUrl]
-      : action.audio;
+    isAudioAsset && reconciledUrl ? [reconciledUrl] : action.audio;
   const hasNoMedia =
     (!resolvedImages || resolvedImages.length === 0) &&
     (!resolvedVideos || resolvedVideos.length === 0) &&
@@ -324,11 +329,7 @@ function ContentPreview({
         ? '16 / 9'
         : '1 / 1';
   const assetKindLabel =
-    action.assetKind === 'video'
-      ? 'Video'
-      : action.assetKind === 'voice'
-        ? 'Audio'
-        : 'Image';
+    action.assetKind === 'video' ? 'Video' : isAudioAsset ? 'Audio' : 'Image';
   const textOutputs = action.tweets?.length
     ? action.tweets
     : action.textContent?.trim()
@@ -348,22 +349,33 @@ function ContentPreview({
         : 'generated',
   );
   const previewTitle = title?.trim() || 'Generated content';
-  // A finished picture or video carries the buttons that continue the work.
-  const resultKind =
-    action.assetKind === 'image' || action.assetKind === 'video'
-      ? action.assetKind
-      : undefined;
-  const hasResult =
-    resultKind === 'image'
-      ? (resolvedImages?.length ?? 0) > 0
-      : (resolvedVideos?.length ?? 0) > 0;
+  const resultMedia =
+    action.assetKind === 'image'
+      ? resolvedImages
+      : action.assetKind === 'video'
+        ? resolvedVideos
+        : isAudioAsset
+          ? resolvedAudio
+          : undefined;
   const ownLabels = new Set((action.ctas ?? []).map((cta) => cta.label));
+  const finishedAssetId =
+    resultMedia?.length && !isProcessing && !isUnavailable
+      ? action.assetId
+      : undefined;
+  // A finished picture or video carries the buttons that continue the work.
   const followUps =
-    resultKind && action.assetId && hasResult && !isProcessing && !isUnavailable
-      ? buildResultFollowUps(resultKind, action.assetId).filter(
+    finishedAssetId &&
+    (action.assetKind === 'image' || action.assetKind === 'video')
+      ? buildResultFollowUps(action.assetKind, finishedAssetId).filter(
           (followUp) => !ownLabels.has(followUp.label),
         )
       : [];
+  const savedPostId = readSavedPostId(action);
+  const resultTarget: AgentResultTarget | undefined = finishedAssetId
+    ? { id: finishedAssetId, kind: 'media' }
+    : savedPostId
+      ? { id: savedPostId, kind: 'post' }
+      : undefined;
 
   return (
     <div className="mt-2 space-y-2">
@@ -517,8 +529,15 @@ function ContentPreview({
           title={previewTitle}
         />
       )}
-      {followUps.length > 0 && (
+      {resultTarget && (
         <div className="flex flex-wrap gap-2">
+          <Button
+            variant={ButtonVariant.SECONDARY}
+            size={ButtonSize.SM}
+            onClick={() => openResult(resultTarget)}
+          >
+            {translateResult('details')}
+          </Button>
           {followUps.map((followUp) => (
             <Button
               key={`${action.id}-follow-up-${followUp.id}`}

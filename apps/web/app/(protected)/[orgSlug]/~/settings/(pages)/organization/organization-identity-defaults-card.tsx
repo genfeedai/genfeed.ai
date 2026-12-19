@@ -48,6 +48,7 @@ import { useOrganization } from '@/hooks/data/organization/use-organization/use-
 
 export default function OrganizationIdentityDefaultsCard() {
   const translate = useTranslations('pages.identityDefaults');
+  const translateAsset = useTranslations('ui.assetLabel');
   const { push } = useRouter();
   const { brandSlug, href, orgHref } = useOrgUrl();
   const connectorsHref = useConnectorsModalHref();
@@ -109,7 +110,7 @@ export default function OrganizationIdentityDefaultsCard() {
   const catalogOptions = useMemo(
     () => [
       ...catalog.map((voice) => ({
-        label: `${getVoiceName(voice)} (${voice.provider})`,
+        label: `${getVoiceName(voice) || translateAsset('untitledVoice')} (${voice.provider})`,
         value: voice.id,
       })),
       ...heygen.voices.map((voice) => ({
@@ -117,7 +118,7 @@ export default function OrganizationIdentityDefaultsCard() {
         value: heyGenVoiceValue(voice),
       })),
     ],
-    [catalog, heygen.voices],
+    [catalog, heygen.voices, translateAsset],
   );
 
   const currentVoiceSummary = useMemo(() => {
@@ -132,7 +133,7 @@ export default function OrganizationIdentityDefaultsCard() {
         ),
       );
       return selectedVoice
-        ? `${getVoiceName(selectedVoice)} (${selectedVoice.provider})`
+        ? `${getVoiceName(selectedVoice) || translateAsset('untitledVoice')} (${selectedVoice.provider})`
         : 'Saved voice default';
     }
 
@@ -142,6 +143,7 @@ export default function OrganizationIdentityDefaultsCard() {
     settings?.defaultVoiceId,
     orgDefaultVoiceRef,
     settings?.defaultVoiceRef,
+    translateAsset,
   ]);
 
   const selectedAvatar = useMemo(
@@ -157,11 +159,16 @@ export default function OrganizationIdentityDefaultsCard() {
         (avatar) => avatar.id === settings?.defaultAvatarIngredientId,
       ) ?? null;
 
-    return getIngredientDisplayLabel(currentAvatar) || 'No default';
+    if (!currentAvatar) return 'No default';
+
+    return (
+      getIngredientDisplayLabel(currentAvatar) || translateAsset('untitled')
+    );
   }, [
     avatars,
     settings?.defaultAvatarIngredientId,
     settings?.defaultAvatarRef,
+    translateAsset,
   ]);
 
   const handleSave = useCallback(async () => {
@@ -274,7 +281,8 @@ export default function OrganizationIdentityDefaultsCard() {
               ))}
               {avatars.map((avatar) => (
                 <SelectItem key={avatar.id} value={avatar.id}>
-                  {getIngredientDisplayLabel(avatar)}
+                  {getIngredientDisplayLabel(avatar) ||
+                    translateAsset('untitled')}
                 </SelectItem>
               ))}
             </SelectContent>

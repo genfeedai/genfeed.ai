@@ -1,15 +1,22 @@
 'use client';
 
 import { AgentCardCollapseToggle } from '@genfeedai/agent/components/AgentCardCollapseToggle';
+import { useOpenAgentResult } from '@genfeedai/agent/hooks/use-open-agent-result';
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
-import { extractAnalyticsPeriod } from '@genfeedai/agent/utils/extract-analytics-period';
+import {
+  extractAnalyticsPeriod,
+  isOrganizationAnalyticsSnapshot,
+} from '@genfeedai/agent/utils/extract-analytics-period';
 import {
   ButtonSize,
   ButtonVariant,
   CardGap,
   CardPadding,
 } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  AGENT_RESULT_ANALYTICS_DAYS,
+  APP_ROUTES,
+} from '@genfeedai/contracts/constants';
 import type { IconComponent } from '@genfeedai/contracts/types/icon';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -19,6 +26,7 @@ import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Button } from '@ui/primitives/button';
 import { buttonVariants } from '@ui/primitives/button.variants';
 import { ChartColumn, Eye, Heart, MessageCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo, useState } from 'react';
 
 interface AnalyticsSnapshotCardProps {
@@ -132,6 +140,22 @@ function buildMetrics(data: Record<string, unknown> | undefined): MetricData[] {
   ];
 }
 
+/** Opens the overview of one period over the conversation. */
+function AnalyticsDetailsButton({ period }: { period: string }): ReactElement {
+  const translate = useTranslations('agent.resultModal');
+  const openResult = useOpenAgentResult();
+
+  return (
+    <Button
+      onClick={() => openResult({ id: period, kind: 'analytics' })}
+      size={ButtonSize.SM}
+      variant={ButtonVariant.SECONDARY}
+    >
+      {translate('details')}
+    </Button>
+  );
+}
+
 export function AnalyticsSnapshotCard({
   action,
 }: AnalyticsSnapshotCardProps): ReactElement {
@@ -152,6 +176,9 @@ export function AnalyticsSnapshotCard({
   const metrics = buildMetrics(activeSnapshot?.metrics ?? action.metrics);
   const previewMetrics = metrics.slice(0, PREVIEW_METRIC_COUNT);
   const hasMoreMetrics = metrics.length > PREVIEW_METRIC_COUNT;
+  const hasDetails =
+    isOrganizationAnalyticsSnapshot(action) &&
+    Object.hasOwn(AGENT_RESULT_ANALYTICS_DAYS, selectedPeriod);
   const analyticsHref = orgHref(APP_ROUTES.ANALYTICS.OVERVIEW);
 
   return (
@@ -242,6 +269,9 @@ export function AnalyticsSnapshotCard({
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
+            {hasDetails ? (
+              <AnalyticsDetailsButton period={selectedPeriod} />
+            ) : null}
             <a
               href={analyticsHref}
               className={cn(

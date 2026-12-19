@@ -5,7 +5,6 @@ export {
   GroupOverlay,
   HelperLines,
   NodeSearch,
-  PauseEdge,
   ReferenceEdge,
   ShortcutHelpModal,
   WorkflowCanvas,

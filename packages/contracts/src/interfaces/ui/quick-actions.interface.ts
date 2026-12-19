@@ -8,6 +8,7 @@ export interface IActionHandlers {
   onUpscale?: (ingredient: IIngredient) => void;
   onExtend?: (ingredient: IIngredient) => void;
   onDelete?: (ingredient: IIngredient) => void;
+  onRestore?: (ingredient: IIngredient) => void;
   onClone?: (ingredient: IIngredient) => void;
   onReverse?: (ingredient: IIngredient) => void;
   onMirror?: (ingredient: IIngredient) => void;
@@ -46,6 +47,7 @@ export interface IQuickActionCopy {
   repostVariant?: { label: string; tooltip: string };
   translate?: { label: string; tooltip: string };
   rename: string;
+  restore?: { label: string; tooltip: string };
   resize: Record<IngredientFormat, string>;
 }
 
@@ -72,6 +74,7 @@ export interface ILoadingStates {
   isUpscaling?: boolean;
   isExtending?: boolean;
   isDeleting?: boolean;
+  isRestoring?: boolean;
   isCloning?: boolean;
   isReversing?: boolean;
   isMirroring?: boolean;

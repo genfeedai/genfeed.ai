@@ -8,6 +8,7 @@ import type { KnowledgeReceipt } from '@genfeedai/contracts/interfaces';
 import { testId } from '@genfeedai/helpers/testing/test-id.helper';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import * as navigation from 'next/navigation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
@@ -587,6 +588,100 @@ describe('ContentPreviewCard', () => {
       title: 'Image generated',
       type: 'content_preview_card',
     };
+
+    it('opens the details of a finished image over the conversation', async () => {
+      const push = vi.fn();
+      vi.spyOn(navigation, 'useRouter').mockReturnValue({
+        push,
+      } as unknown as ReturnType<typeof navigation.useRouter>);
+      render(<ContentPreviewCard action={imageResult} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Details' }));
+
+      expect(push).toHaveBeenCalledWith(`/?result=media%3A${IMAGE_ID}`, {
+        scroll: false,
+      });
+    });
+
+    it.each([
+      ['voice', 'https://cdn.test/voice.mp3'],
+      ['music', 'https://cdn.test/music.mp3'],
+    ] as const)(
+      'opens the details of finished %s, once its sound is there',
+      async (assetKind, url) => {
+        const push = vi.fn();
+        vi.spyOn(navigation, 'useRouter').mockReturnValue({
+          push,
+        } as unknown as ReturnType<typeof navigation.useRouter>);
+        const action: AgentUiActionOf<'content_preview_card'> = {
+          assetId: 'audio-1',
+          assetKind,
+          audio: [],
+          id: 'audio-result',
+          status: 'processing',
+          title: 'Audio result',
+          type: 'content_preview_card',
+        };
+        const { rerender } = render(<ContentPreviewCard action={action} />);
+        expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+
+        rerender(
+          <ContentPreviewCard
+            action={{ ...action, audio: [url], status: 'completed' }}
+          />,
+        );
+        await userEvent.click(screen.getByRole('button', { name: 'Details' }));
+
+        expect(push).toHaveBeenCalledWith('/?result=media%3Aaudio-1', {
+          scroll: false,
+        });
+        // The follow-ups continue a picture or a video.
+        expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+      },
+    );
+
+    it.each([
+      ['social_post', 1],
+      ['article', 0],
+      ['newsletter', 0],
+    ] as const)(
+      'offers post details for a saved %s: %i',
+      async (contentFormat, count) => {
+        const push = vi.fn();
+        vi.spyOn(navigation, 'useRouter').mockReturnValue({
+          push,
+        } as unknown as ReturnType<typeof navigation.useRouter>);
+        render(
+          <ContentPreviewCard
+            action={{
+              contentFormat,
+              id: 'saved-post-post-1',
+              textContent: 'Hello',
+              title: 'Draft saved',
+              type: 'content_preview_card',
+            }}
+          />,
+        );
+
+        const details = screen.queryAllByRole('button', { name: 'Details' });
+        expect(details).toHaveLength(count);
+        for (const button of details) {
+          await userEvent.click(button);
+          expect(push).toHaveBeenCalledWith('/?result=post%3Apost-1', {
+            scroll: false,
+          });
+        }
+      },
+    );
+
+    it.each(['processing', 'failed'])(
+      'offers no details while the image is %s',
+      (status) => {
+        render(<ContentPreviewCard action={{ ...imageResult, status }} />);
+
+        expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+      },
+    );
 
     it('keeps review disabled for a processing asset with a placeholder image', () => {
       render(

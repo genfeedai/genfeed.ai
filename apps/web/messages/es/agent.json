@@ -466,6 +466,18 @@
   "dynamicChart": {
     "noData": "No hay datos de gráfico disponibles"
   },
+  "resultModal": {
+    "analyticsTitle": "Analíticas, últimos {days} días",
+    "details": "Detalles",
+    "done": "Listo",
+    "openAnalytics": "Abrir analíticas",
+    "openInLibrary": "Abrir en la biblioteca",
+    "openPost": "Abrir publicación",
+    "openTrends": "Abrir tendencias",
+    "seeAll": "Ver todo",
+    "title": "Resultado",
+    "trendsTitle": "Tendencias"
+  },
   "messageCards": {
     "openIntegrations": "Abrir integraciones",
     "generationFailed": "Falló la generación: {kind}",
@@ -775,6 +787,9 @@
     "alwaysInWorkspace": "Siempre en el espacio",
     "decline": "Rechazar",
     "declined": "Rechazado: {title}",
+    "expired": "Ya no está en espera: {title}",
+    "notAllowed": "No permitido: {title}",
+    "submitFailed": "No se pudo confirmar tu respuesta con el agente local. Inténtalo de nuevo.",
     "title": "¿Permitir comando local?"
   },
   "desktopRuntimeBar": {

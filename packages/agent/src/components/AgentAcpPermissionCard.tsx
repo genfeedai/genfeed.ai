@@ -6,6 +6,10 @@ import {
 } from '@genfeedai/agent/stores/agent-chat.store';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import type {
+  DesktopCliAgentPermissionOutcome,
+  IDesktopCliAgentPermissionResponse,
+} from '@genfeedai/contracts/desktop';
 import {
   Alert,
   AlertActions,
@@ -14,11 +18,20 @@ import {
 } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { CheckCircle2, ShieldAlert, XCircle } from 'lucide-react';
+import { InlineMessage } from '@ui/primitives/inline-message';
+import { CheckCircle2, Clock, ShieldAlert, XCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 
 const EMPTY_PERMISSIONS: PendingAcpPermission[] = [];
+
+const RECEIPT_KEYS = {
+  'allowed-once': 'allowedOnce',
+  'allowed-workspace': 'allowedInWorkspace',
+  cancelled: 'notAllowed',
+  denied: 'declined',
+  expired: 'expired',
+} as const satisfies Record<DesktopCliAgentPermissionOutcome, string>;
 
 interface AgentAcpPermissionCardProps {
   permission: PendingAcpPermission;
@@ -32,10 +45,21 @@ export function AgentAcpPermissionCard({
     (s) => s.resolvePendingAcpPermission,
   );
 
-  const handleDecision = (
-    decision: 'allow-always-workspace' | 'allow-once' | 'deny',
-  ): void => {
-    const bridge = getGenfeedDesktopBridge();
+  const [submittingDecision, setSubmittingDecision] = useState<
+    IDesktopCliAgentPermissionResponse['decision'] | null
+  >(null);
+  const [hasSubmitFailed, setHasSubmitFailed] = useState(false);
+
+  const handleDecision = async (
+    decision: IDesktopCliAgentPermissionResponse['decision'],
+  ): Promise<void> => {
+    const respondPermission =
+      getGenfeedDesktopBridge()?.agentRuntime?.respondPermission;
+    if (!respondPermission) {
+      setHasSubmitFailed(true);
+      return;
+    }
+
     const preferredKind =
       decision === 'deny'
         ? 'reject_once'
@@ -46,36 +70,46 @@ export function AgentAcpPermissionCard({
       (option) => option.kind === preferredKind,
     );
 
-    resolvePendingAcpPermission(permission.requestId, decision);
-    void bridge?.agentRuntime
-      ?.respondPermission?.({
+    setHasSubmitFailed(false);
+    setSubmittingDecision(decision);
+    try {
+      const outcome = await respondPermission({
         decision,
         ...(matchingOption ? { optionId: matchingOption.id } : {}),
         requestId: permission.requestId,
         turnId: permission.turnId,
-      })
-      .catch(() => undefined);
+      });
+      // A Desktop build that reports no outcome has closed the request, but
+      // never said whether it allowed anything.
+      resolvePendingAcpPermission(permission.requestId, outcome ?? 'expired');
+    } catch {
+      setHasSubmitFailed(true);
+    } finally {
+      setSubmittingDecision(null);
+    }
   };
 
   if (permission.resolution) {
-    const isDenied = permission.resolution === 'deny';
+    const isAllowed =
+      permission.resolution === 'allowed-once' ||
+      permission.resolution === 'allowed-workspace';
     return (
       <div
         className="flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/60 px-3 py-2 text-xs"
         data-testid={`acp-permission-resolved-${permission.requestId}`}
       >
         <div className="flex min-w-0 items-center gap-2">
-          {isDenied ? (
-            <XCircle className="size-4 shrink-0 text-destructive" />
-          ) : (
+          {isAllowed ? (
             <CheckCircle2 className="size-4 shrink-0 text-success" />
+          ) : permission.resolution === 'expired' ? (
+            <Clock className="size-4 shrink-0 text-muted-foreground" />
+          ) : (
+            <XCircle className="size-4 shrink-0 text-destructive" />
           )}
           <span className="truncate font-medium text-foreground">
-            {isDenied
-              ? translate('declined', { title: permission.title })
-              : permission.resolution === 'allow-always-workspace'
-                ? translate('allowedInWorkspace', { title: permission.title })
-                : translate('allowedOnce', { title: permission.title })}
+            {translate(RECEIPT_KEYS[permission.resolution], {
+              title: permission.title,
+            })}
           </span>
         </div>
         {permission.commandPreview ? (
@@ -108,10 +142,17 @@ export function AgentAcpPermissionCard({
             {permission.commandPreview}
           </pre>
         ) : null}
+        {hasSubmitFailed ? (
+          <InlineMessage size="xs" tone="error">
+            {translate('submitFailed')}
+          </InlineMessage>
+        ) : null}
       </AlertDescription>
 
       <AlertActions>
         <Button
+          isDisabled={submittingDecision !== null}
+          isLoading={submittingDecision === 'allow-once'}
           onClick={() => handleDecision('allow-once')}
           size={ButtonSize.SM}
           variant={ButtonVariant.DEFAULT}
@@ -120,6 +161,8 @@ export function AgentAcpPermissionCard({
           {translate('allowOnce')}
         </Button>
         <Button
+          isDisabled={submittingDecision !== null}
+          isLoading={submittingDecision === 'allow-always-workspace'}
           onClick={() => handleDecision('allow-always-workspace')}
           size={ButtonSize.SM}
           variant={ButtonVariant.SECONDARY}
@@ -128,6 +171,8 @@ export function AgentAcpPermissionCard({
           {translate('alwaysInWorkspace')}
         </Button>
         <Button
+          isDisabled={submittingDecision !== null}
+          isLoading={submittingDecision === 'deny'}
           onClick={() => handleDecision('deny')}
           size={ButtonSize.SM}
           variant={ButtonVariant.GHOST}

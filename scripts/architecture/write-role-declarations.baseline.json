@@ -223,7 +223,6 @@
   "apps/server/api/src/endpoints/ai-actions/ai-actions.controller.ts": 1,
   "apps/server/api/src/endpoints/dev/dev.controller.ts": 1,
   "apps/server/api/src/endpoints/integrations/integrations.controller.ts": 1,
-  "apps/server/api/src/endpoints/mcp/mcp.controller.ts": 1,
   "apps/server/api/src/endpoints/onboarding/onboarding.controller.ts": 5,
   "apps/server/api/src/endpoints/public/controllers/articles/public.articles.controller.ts": 1,
   "apps/server/api/src/endpoints/public/controllers/brand-os/public.brand-os.controller.ts": 1,

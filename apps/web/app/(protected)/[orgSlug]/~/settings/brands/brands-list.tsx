@@ -73,6 +73,7 @@ const STATS_PAGE_SIZE = 100;
 
 function BrandsListContent() {
   const translateText = useTranslations('pages.organizationSettings.brands');
+  const translateTotal = useTranslations('ui.listTotals');
   const translateSearch = useTranslations('common.listSearch');
   const { search, setSearch } = useAdminSearchParam();
 
@@ -420,7 +421,7 @@ function BrandsListContent() {
 
       <AutoPagination
         showTotal
-        totalLabel="brands"
+        totalLabel={translateTotal('brands', { count: brandsPage?.total ?? 0 })}
         totals={
           brandsPage
             ? { totalDocs: brandsPage.total, totalPages: brandsPage.totalPages }

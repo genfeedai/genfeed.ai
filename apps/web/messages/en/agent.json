@@ -466,6 +466,18 @@
   "dynamicChart": {
     "noData": "No chart data available"
   },
+  "resultModal": {
+    "analyticsTitle": "Analytics, last {days} days",
+    "details": "Details",
+    "done": "Done",
+    "openAnalytics": "Open analytics",
+    "openInLibrary": "Open in Library",
+    "openPost": "Open post",
+    "openTrends": "Open trends",
+    "seeAll": "See all",
+    "title": "Result",
+    "trendsTitle": "Trends"
+  },
   "messageCards": {
     "openIntegrations": "Open integrations",
     "generationFailed": "{kind} generation failed",
@@ -775,6 +787,9 @@
     "alwaysInWorkspace": "Always in workspace",
     "decline": "Decline",
     "declined": "Declined: {title}",
+    "expired": "No longer waiting: {title}",
+    "notAllowed": "Not allowed: {title}",
+    "submitFailed": "Your answer could not be confirmed with the local agent. Try again.",
     "title": "Allow local command?"
   },
   "desktopRuntimeBar": {

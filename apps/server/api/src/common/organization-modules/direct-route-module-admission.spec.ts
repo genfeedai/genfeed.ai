@@ -42,7 +42,6 @@ import {
 } from '@api/common/organization-modules/organization-module.decorator';
 import { OrganizationModuleGuard } from '@api/common/organization-modules/organization-module.guard';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
-import { MCPController } from '@api/endpoints/mcp/mcp.controller';
 import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
 import { AdsGatewayController } from '@api/services/ads-gateway/ads-gateway.controller';
 import { AdsGatewayWriteController } from '@api/services/ads-gateway/ads-gateway-write.controller';
@@ -331,38 +330,6 @@ describe('direct product route module admission inventory', () => {
       }
       expect(assertAccess).not.toHaveBeenCalled();
     }
-  });
-
-  it('requires Playground admission on legacy MCP video writes, including keys and admins, without gating saved reads', async () => {
-    const assertAccess = vi.fn().mockRejectedValue(new Error('unavailable'));
-    const guard = new OrganizationModuleGuard(reflector, {
-      assertAccess,
-    } as never);
-    for (const flags of [{}, { isApiKey: true }, { isSuperAdmin: true }]) {
-      await expect(
-        guard.canActivate(
-          context(
-            MCPController,
-            MCPController.prototype.createVideo,
-            'POST',
-            flags,
-          ),
-        ),
-      ).rejects.toThrow('unavailable');
-      expect(assertAccess).toHaveBeenLastCalledWith(
-        'org-1',
-        'playground',
-        'write',
-        expect.any(Object),
-      );
-    }
-    assertAccess.mockClear();
-    await expect(
-      guard.canActivate(
-        context(MCPController, MCPController.prototype.getAnalytics, 'GET'),
-      ),
-    ).resolves.toBe(true);
-    expect(assertAccess).not.toHaveBeenCalled();
   });
 
   it.each(['markConversationRead', 'markAllConversationsRead'] as const)(

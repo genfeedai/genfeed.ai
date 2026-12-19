@@ -143,6 +143,7 @@ describe('About', () => {
     expect(link.getAttribute('href')).toBe(
       'https://github.com/genfeedai/genfeed.ai/commit/abc123456',
     );
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
   it('shows a non-hash commit as plain text', () => {
     metadata.commitSha = 'dev';

@@ -21,6 +21,9 @@ import {
  * `canonical` is the proxy's hop. `next.config` redirects may run before it
  * (`/workspace` → `/workspace/overview`) and pages may redirect after it
  * (calendar → posts), so the whole server redirect chain is checked.
+ *
+ * `/` goes to the bare brand address, whose page opens the member's home app:
+ * the agent, unless they chose another one.
  */
 function serverRedirectChain(response: Response | null): string[] {
   const chain: string[] = [];
@@ -33,10 +36,15 @@ function serverRedirectChain(response: Response | null): string[] {
   return chain;
 }
 
-const CANONICALIZED_ROUTES = [
+const CANONICALIZED_ROUTES: {
+  bare: string;
+  canonical: string;
+  landing?: string;
+}[] = [
   {
     bare: APP_ROUTES.ROOT,
-    canonical: brandPath(APP_ROUTES.WORKSPACE.OVERVIEW),
+    canonical: E2E_BRAND_BASE,
+    landing: brandPath(APP_ROUTES.AGENT.ROOT),
   },
   {
     bare: APP_ROUTES.WORKSPACE.ROOT,
@@ -60,7 +68,7 @@ test.describe('Unscoped route canonicalization', () => {
     });
   });
 
-  for (const { bare, canonical } of CANONICALIZED_ROUTES) {
+  for (const { bare, canonical, landing } of CANONICALIZED_ROUTES) {
     test(`${bare} redirects server-side to ${canonical}`, async ({
       authenticatedPage,
     }) => {
@@ -79,6 +87,12 @@ test.describe('Unscoped route canonicalization', () => {
           .slice(0, chain.indexOf(canonical))
           .every((route) => !route.startsWith(`${E2E_BRAND_BASE}/`)),
       ).toBe(true);
+
+      if (landing) {
+        await expect
+          .poll(() => new URL(authenticatedPage.url()).pathname)
+          .toBe(landing);
+      }
 
       await expectNoErrorOverlay(authenticatedPage);
       await assertNoErrorBoundaryFallback(authenticatedPage, bare);

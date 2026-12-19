@@ -230,6 +230,55 @@ describe('BrandDetailIdentityCard.tsx', () => {
     ).toHaveAttribute('href', '?connectors=providers');
   });
 
+  it('names an unnamed avatar in the picker and in the summary', () => {
+    mockDefaults();
+    mockUseAvatarImages.mockReturnValue({
+      avatars: [{ id: 'avatar-1' }],
+      isLoading: false,
+    });
+    render(
+      <BrandDetailIdentityCard
+        {...props}
+        brand={{
+          ...props.brand,
+          agentConfig: { defaultAvatarIngredientId: 'avatar-1' },
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Untitled asset' }),
+    ).toHaveAttribute('data-value', 'avatar-1');
+    expect(screen.getByTestId('brand-identity-card')).toHaveTextContent(
+      /avatar[^.]*: Untitled asset/i,
+    );
+  });
+
+  it('names an unnamed voice in the picker and in its preview', () => {
+    mockDefaults();
+    mockUseVoiceCatalog.mockReturnValue({
+      isLoading: false,
+      voices: [
+        createVoice({
+          id: 'voice-1',
+          metadataLabel: undefined,
+          sampleAudioUrl: 'https://example.com/voice.mp3',
+        }),
+      ],
+    });
+    render(
+      <BrandDetailIdentityCard
+        {...props}
+        brand={{ ...props.brand, agentConfig: { defaultVoiceId: 'voice-1' } }}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: /^Untitled voice/ }),
+    ).toHaveAttribute('data-value', 'voice-1');
+    expect(
+      screen.getByTestId('brand-default-voice-preview-label'),
+    ).toHaveTextContent('Untitled voice (heygen)');
+  });
+
   it('shows no reconnect link for a plain catalogue outage', () => {
     mockDefaults();
     mockUseHeyGenCatalog.mockReturnValue({

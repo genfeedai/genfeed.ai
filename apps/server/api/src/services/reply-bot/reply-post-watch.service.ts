@@ -4,18 +4,30 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
+import { CacheService } from '@api/services/cache/cache.service';
+import {
+  getTwitterRetryAfterMs,
+  isTwitterCreditsDepletedError,
+} from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import {
   buildReplyPostWatchWorkflowDefinition,
   REPLY_INGESTION_ACTION_IDS,
   type ReplyInboundWorkflowInput,
+  type ReplyPostWatchBlockedReason,
   type ReplyPostWatchWorkflowInput,
   type ReplyPostWatchWorkflowResult,
 } from '@api/services/reply-bot/reply-ingestion-workflow-definition';
 import {
+  REPLY_POST_WATCH_BACKOFF_FALLBACK_MS,
+  REPLY_POST_WATCH_BACKOFF_MAX_MS,
   REPLY_POST_WATCH_DELAYS_MINUTES,
   REPLY_POST_WATCH_MAX_ATTEMPTS,
+  replyPostWatchBackoffKey,
 } from '@api/services/reply-bot/reply-post-watch.constants';
-import { SocialMonitorService } from '@api/services/reply-bot/social-monitor.service';
+import {
+  type SocialContentData,
+  SocialMonitorService,
+} from '@api/services/reply-bot/social-monitor.service';
 import {
   Platform,
   ReplyBotPlatform,
@@ -27,6 +39,7 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 
 type WatchFetchResult = ReplyPostWatchWorkflowInput & {
+  blockedReason?: ReplyPostWatchBlockedReason;
   commentsFound: number;
   items: ReplyInboundWorkflowInput[];
 };
@@ -39,6 +52,7 @@ export class ReplyPostWatchService implements OnModuleInit {
     private readonly processedTweetsService: ProcessedTweetsService,
     private readonly workflowRunner: SystemWorkflowRunnerService,
     private readonly workflowQueue: WorkflowExecutionQueueService,
+    private readonly cacheService: CacheService,
   ) {}
 
   onModuleInit(): void {
@@ -140,15 +154,15 @@ export class ReplyPostWatchService implements OnModuleInit {
       watchPlatform === ReplyBotPlatform.YOUTUBE
         ? Platform.YOUTUBE
         : Platform.TWITTER;
-    const comments = await this.socialMonitorService.getContentComments(
-      watchPlatform,
-      request.postId,
-      {
-        brandId: request.brandId,
-        limit: 40,
-        organizationId: request.organizationId,
-      },
-    );
+    const comments = await this.readComments(watchPlatform, request);
+    if (comments === 'credits_depleted') {
+      return {
+        ...request,
+        blockedReason: comments,
+        commentsFound: 0,
+        items: [],
+      };
+    }
     const items: ReplyInboundWorkflowInput[] = [];
     for (const comment of comments) {
       const already = await this.processedTweetsService.isProcessed(
@@ -179,6 +193,49 @@ export class ReplyPostWatchService implements OnModuleInit {
     return { ...request, commentsFound: comments.length, items };
   }
 
+  /**
+   * The post's comments, or why X could not be read. Out of credits is not a
+   * failed attempt: a retry cannot help, so X is left alone for the brand until
+   * the backoff ends and a later attempt of the series reads the post again.
+   */
+  private async readComments(
+    platform: ReplyBotPlatform,
+    request: ReplyPostWatchWorkflowInput,
+  ): Promise<SocialContentData[] | ReplyPostWatchBlockedReason> {
+    const backoffKey = replyPostWatchBackoffKey(
+      request.organizationId,
+      request.brandId,
+    );
+    const isX = platform === ReplyBotPlatform.TWITTER;
+    if (isX && (await this.cacheService.get(backoffKey))) {
+      return 'credits_depleted';
+    }
+    try {
+      return await this.socialMonitorService.getContentComments(
+        platform,
+        request.postId,
+        {
+          brandId: request.brandId,
+          limit: 40,
+          organizationId: request.organizationId,
+        },
+      );
+    } catch (error: unknown) {
+      if (!isX || !isTwitterCreditsDepletedError(error)) throw error;
+      const backoffMs = getTwitterRetryAfterMs(
+        error,
+        REPLY_POST_WATCH_BACKOFF_FALLBACK_MS,
+        REPLY_POST_WATCH_BACKOFF_MAX_MS,
+      );
+      await this.cacheService.set(
+        backoffKey,
+        { until: new Date(Date.now() + backoffMs).toISOString() },
+        { ttl: Math.max(60, Math.ceil(backoffMs / 1000)) },
+      );
+      return 'credits_depleted';
+    }
+  }
+
   private async finalizeAction(
     action: SystemWorkflowActionRequest,
   ): Promise<ReplyPostWatchWorkflowResult> {
@@ -188,6 +245,9 @@ export class ReplyPostWatchService implements OnModuleInit {
     const batch = this.readRecord(action.input.batch);
     return {
       attempt: state.attempt,
+      ...(state.blockedReason === undefined
+        ? {}
+        : { blockedReason: state.blockedReason }),
       commentsFound: state.commentsFound,
       enqueued: typeof batch.count === 'number' ? batch.count : 0,
       organizationId: state.organizationId,

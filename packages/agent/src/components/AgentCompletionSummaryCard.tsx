@@ -4,12 +4,15 @@ import {
   AGENT_CONVERSATION_INLINE_ROW_CLASS,
   AGENT_CONVERSATION_SURFACE_CLASS,
 } from '@genfeedai/agent/constants/conversation-layout.constant';
+import { useOpenAgentResult } from '@genfeedai/agent/hooks/use-open-agent-result';
+import { useWorkflowCanvasHref } from '@genfeedai/agent/hooks/use-workflow-canvas-href';
 import type {
   AgentUiActionCta,
   AgentUiActionHandler,
   AgentUiActionOf,
   AgentUiActionOutputVariant,
 } from '@genfeedai/agent/models/agent-chat.model';
+import { extractTrendsPlatform } from '@genfeedai/agent/utils/extract-trends-platform';
 import { normalizeAgentAppHref } from '@genfeedai/agent/utils/normalize-agent-app-href';
 import {
   ButtonSize,
@@ -33,6 +36,8 @@ import {
   ThumbsUp,
   Video,
 } from 'lucide-react';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo, useState } from 'react';
 
 interface AgentCompletionSummaryCardProps {
@@ -89,6 +94,7 @@ function CompletionActionButton({
   onUiAction?: AgentUiActionHandler;
   size?: 'default' | 'compact';
 }): ReactElement {
+  const toCanvasHref = useWorkflowCanvasHref();
   // Always go through Button so global `a { color }` rules cannot paint
   // black text on dark card chrome (raw anchors were unreadable).
   const buttonSize = size === 'compact' ? ButtonSize.SM : ButtonSize.DEFAULT;
@@ -99,7 +105,7 @@ function CompletionActionButton({
   );
 
   if (cta.href) {
-    const href = normalizeAgentAppHref(cta.href) ?? cta.href;
+    const href = toCanvasHref(normalizeAgentAppHref(cta.href) ?? cta.href);
     return (
       <Button
         asChild
@@ -108,7 +114,7 @@ function CompletionActionButton({
         withWrapper={false}
         className={className}
       >
-        <a href={href}>{cta.label}</a>
+        <Link href={href}>{cta.label}</Link>
       </Button>
     );
   }
@@ -131,6 +137,23 @@ function CompletionActionButton({
   );
 }
 
+/** Opens the trends of one platform, or of all, over the conversation. */
+function TrendsSeeAllButton({ platform }: { platform: string }): ReactElement {
+  const translate = useTranslations('agent.resultModal');
+  const openResult = useOpenAgentResult();
+
+  return (
+    <Button
+      onClick={() => openResult({ id: platform, kind: 'trends' })}
+      size={ButtonSize.SM}
+      variant={ButtonVariant.SECONDARY}
+      withWrapper={false}
+    >
+      {translate('seeAll')}
+    </Button>
+  );
+}
+
 /**
  * T3/Codex density: default is a single inline status row (no card shell).
  * Expands to a bordered surface only when there are media previews or detail.
@@ -142,14 +165,18 @@ export function AgentCompletionSummaryCard({
   onUiAction,
 }: AgentCompletionSummaryCardProps): ReactElement {
   const outputVariants = (action.outputVariants ?? []).slice(0, 4);
+  const trendsPlatform = extractTrendsPlatform(action.id);
   const hasRichBody =
     outputVariants.length > 0 ||
     Boolean(action.summaryText?.trim()) ||
     (action.outcomeBullets?.length ?? 0) > 0 ||
     Boolean(action.secondaryCtas?.length);
 
-  // Media previews open by default; text-only stays collapsed (one-line row).
-  const [isExpanded, setIsExpanded] = useState(outputVariants.length > 0);
+  // Media previews and trends open by default; other text stays collapsed
+  // (one-line row).
+  const [isExpanded, setIsExpanded] = useState(
+    outputVariants.length > 0 || trendsPlatform !== null,
+  );
   const [feedbackState, setFeedbackState] = useState<
     'positive' | 'negative' | null
   >(null);
@@ -187,7 +214,9 @@ export function AgentCompletionSummaryCard({
         />
       </div>
 
-      {action.primaryCta ? (
+      {trendsPlatform ? (
+        <TrendsSeeAllButton platform={trendsPlatform} />
+      ) : action.primaryCta ? (
         <CompletionActionButton
           cta={action.primaryCta}
           isPrimary

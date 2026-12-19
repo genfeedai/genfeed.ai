@@ -3,6 +3,11 @@ import MagicLinkLoginPage from '@app/(public)/login/magic-link/page';
 import AppLoginPage from '@app/(public)/login/page';
 import PasswordLoginPage from '@app/(public)/login/password/page';
 import {
+  getSignedOutMessageContinuation,
+  keepSignedOutMessage,
+  readSignedOutMessage,
+} from '@genfeedai/agent/stores/signed-out-message.store';
+import {
   act,
   fireEvent,
   render,
@@ -599,6 +604,28 @@ describe('LoginPage', () => {
       screen.getByText(/desktop bridge could not be loaded/i),
     ).toBeVisible();
   });
+
+  it.each([
+    ['the web', undefined],
+    ['the desktop app', '1'],
+  ])(
+    'keeps a signed-out message only for the visitor who typed it on %s',
+    (_surface, desktopShell) => {
+      vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', desktopShell);
+      const id = keepSignedOutMessage('Make a reel') ?? '';
+      const query = new URLSearchParams({
+        callbackUrl: getSignedOutMessageContinuation(id),
+      });
+      window.history.replaceState({}, '', `/login?${query}`);
+      const view = render(<LoginPage />);
+      expect(readSignedOutMessage()).toBe('Make a reel');
+      view.unmount();
+
+      window.history.replaceState({}, '', '/login');
+      render(<LoginPage />);
+      expect(readSignedOutMessage()).toBeNull();
+    },
+  );
 
   it('preserves callbackUrl across chooser links', () => {
     window.history.replaceState(

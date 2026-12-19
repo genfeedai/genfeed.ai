@@ -30,6 +30,7 @@ function FocusedThumbnail({
   isSelected,
   onSelect,
 }: StudioPlaygroundFocusedThumbnailProps) {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const preview = useAuthorizedMediaPreview(job.ingredient ?? null);
   const src = preview
     ? preview.state === 'READY'
@@ -38,7 +39,7 @@ function FocusedThumbnail({
         : job.ingredient?.thumbnailUrl
       : null
     : job.ingredient?.thumbnailUrl;
-  const label = studioAssetAccessibleLabel(job);
+  const label = studioAssetAccessibleLabel(job, untitledLabel);
   return (
     <Button
       ariaLabel={label}
@@ -68,6 +69,7 @@ export default function StudioPlaygroundFocusedPreview({
   onClose,
   onSelect,
 }: StudioPlaygroundFocusedPreviewProps) {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const translate = useTranslations('pages.studioPlayground.focusedPreview');
   const { brandId } = useBrand();
   const { orgId } = useAuthIdentity();
@@ -105,12 +107,12 @@ export default function StudioPlaygroundFocusedPreview({
             event.preventDefault();
         }}
       >
-        <DialogHeader className="flex-row items-center gap-3 py-3 pr-3 pl-6">
+        <DialogHeader className="flex-row items-center gap-3 py-3 pr-3 pl-6 text-left">
           <DialogTitle className="min-w-0 flex-1 truncate">
             {translate('title')}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            {studioAssetAccessibleLabel(job)}
+            {studioAssetAccessibleLabel(job, untitledLabel)}
           </DialogDescription>
           <div className="flex items-center gap-1">
             {isJobInScope ? (

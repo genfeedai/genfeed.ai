@@ -131,6 +131,7 @@ export function useWorkflowRunActions(
           },
           translate('runAgainFailed'),
         ),
+      runId: execution.id,
       workflowId: execution.workflowId,
     });
 

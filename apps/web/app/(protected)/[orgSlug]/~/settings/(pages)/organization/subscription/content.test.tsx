@@ -799,8 +799,8 @@ describe('SettingsSubscriptionPage', () => {
         runtime.mockReturnValue(snapshot);
         render(await Route({ params: Promise.resolve({ orgSlug: 'acme' }) }));
         expect(
-          screen.getByRole('heading', { name: 'Subscription' }),
-        ).toHaveClass('sr-only');
+          screen.queryByRole('heading', { level: 1 }),
+        ).not.toBeInTheDocument();
         expect(screen.getByText('Subscription unavailable')).toBeVisible();
         expect(
           screen.getByText(

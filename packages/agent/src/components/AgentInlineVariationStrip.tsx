@@ -32,10 +32,13 @@ export function AgentInlineVariationStrip(): ReactElement | null {
       data-testid="agent-inline-output-chips"
     >
       {outputs.map((group) => {
-        const isFocused = focusedOutputId === group.id;
+        const isFocused =
+          focusedOutputId === group.id ||
+          group.variants.some((variant) => variant.id === focusedOutputId);
         return (
           <Button
             key={group.id}
+            aria-pressed={isFocused}
             onClick={() => setFocusedOutputId(group.id)}
             size={ButtonSize.SM}
             variant={isFocused ? ButtonVariant.SECONDARY : ButtonVariant.GHOST}

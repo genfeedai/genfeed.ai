@@ -490,6 +490,8 @@
     "openInEditorTooltip": "Abrir en el editor del Studio",
     "openFullSize": "Abrir la vista previa a tamaño completo",
     "rename": "Cambiar nombre",
+    "restore": "Restaurar",
+    "restoreTooltip": "Sacar este elemento de la papelera",
     "repostVariant": "Republicar una variante",
     "repostVariantTooltip": "Crear una versión nueva para republicar",
     "translate": "Traducir",
@@ -514,6 +516,10 @@
     "error": "No se pudo descargar. Inténtalo de nuevo.",
     "watermarkError": "No se pudo crear la descarga con marca de agua. Configura un texto de marca de agua o un logotipo en Ajustes de la marca → Kit de marca y vuelve a intentarlo.",
     "errorTitle": "Falló la descarga"
+  },
+  "assetLabel": {
+    "untitled": "Recurso sin título",
+    "untitledVoice": "Voz sin título"
   },
   "generationStatus": {
     "asset": "recurso",
@@ -1904,5 +1910,20 @@
       "videoCodec": "Formato de vídeo",
       "width": "Anchura"
     }
+  },
+  "listTotals": {
+    "accounts": "{count, plural, one {cuenta} other {cuentas}}",
+    "brands": "{count, plural, one {marca} other {marcas}}",
+    "campaigns": "{count, plural, one {campaña} other {campañas}}",
+    "members": "{count, plural, one {miembro} other {miembros}}",
+    "memories": "{count, plural, one {memoria} other {memorias}}",
+    "models": "{count, plural, one {modelo} other {modelos}}",
+    "posts": "{count, plural, one {publicación} other {publicaciones}}",
+    "programs": "{count, plural, one {programa} other {programas}}",
+    "runs": "{count, plural, one {ejecución} other {ejecuciones}}",
+    "sequences": "{count, plural, one {secuencia} other {secuencias}}",
+    "skills": "{count, plural, one {habilidad} other {habilidades}}",
+    "targets": "{count, plural, one {destinatario} other {destinatarios}}",
+    "winners": "{count, plural, one {ganador} other {ganadores}}"
   }
 }

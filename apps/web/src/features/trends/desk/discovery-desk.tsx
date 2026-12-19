@@ -474,39 +474,30 @@ function SignalDesk() {
         icon={TrendingUp}
         label={translateDesk('forYou')}
         leading={
-          <>
-            <SearchField
-              onSearch={setSearch}
-              placeholder={translateDesk('searchPlaceholder')}
-              value={search}
-            >
-              <DeskFilterRail
-                activePlatforms={state.filters.platforms}
-                contentType={state.filters.contentType}
-                isAttached
-                items={items}
-                onContentTypeChange={handleContentTypeChange}
-                onOriginChange={handleOriginChange}
-                onProvenOnlyChange={handleProvenOnlyChange}
-                onSort={handleSort}
-                onSourceChange={handleSourceTabChange}
-                onTogglePlatform={handleTogglePlatform}
-                onClearPlatforms={handleClearPlatforms}
-                origin={originParam}
-                provenOnly={provenOnly}
-                sort={state.sort}
-                source={sourceParam}
-                summary={summary}
-              />
-            </SearchField>
-            <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
-              {isLoading
-                ? translateDesk('signalsLoading')
-                : translateDesk('signalsCount', {
-                    count: filteredBySearch.length,
-                  })}
-            </span>
-          </>
+          <SearchField
+            onSearch={setSearch}
+            placeholder={translateDesk('searchPlaceholder')}
+            value={search}
+          >
+            <DeskFilterRail
+              activePlatforms={state.filters.platforms}
+              contentType={state.filters.contentType}
+              isAttached
+              items={items}
+              onContentTypeChange={handleContentTypeChange}
+              onOriginChange={handleOriginChange}
+              onProvenOnlyChange={handleProvenOnlyChange}
+              onSort={handleSort}
+              onSourceChange={handleSourceTabChange}
+              onTogglePlatform={handleTogglePlatform}
+              onClearPlatforms={handleClearPlatforms}
+              origin={originParam}
+              provenOnly={provenOnly}
+              sort={state.sort}
+              source={sourceParam}
+              summary={summary}
+            />
+          </SearchField>
         }
         refresh={
           <ButtonRefresh isRefreshing={isRefreshing} onClick={handleRefresh} />
@@ -549,6 +540,13 @@ function SignalDesk() {
           as="p"
           size="sm"
           items={[
+            <span className="tabular-nums" key="count">
+              {isLoading
+                ? translateDesk('signalsLoading')
+                : translateDesk('signalsCount', {
+                    count: filteredBySearch.length,
+                  })}
+            </span>,
             <span key="description">
               {translateDesk('overviewDescription')}{' '}
               <a

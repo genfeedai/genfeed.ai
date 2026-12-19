@@ -44,6 +44,7 @@ export default function TabsLayout() {
         name="agent"
         options={{
           title: 'Agent',
+          headerShown: false,
           tabBarIcon: ({ color, size }) => (
             <TabIcon color={color} name="sparkles" size={size} />
           ),
@@ -80,9 +81,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: 'Apps',
+          title: 'Account',
           tabBarIcon: ({ color, size }) => (
-            <TabIcon color={color} name="square.grid.2x2" size={size} />
+            <TabIcon color={color} name="person.crop.circle" size={size} />
           ),
         }}
       />

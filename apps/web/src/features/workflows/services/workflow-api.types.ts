@@ -226,7 +226,14 @@ export interface ExecutionOutput {
 
 export interface WorkflowCreditsEstimate {
   hasInsufficientCredits: boolean;
-  totalCredits: number;
+  /** `null` when at least one step has no known price. */
+  totalCredits: number | null;
+}
+
+export interface WorkflowCreditsEstimateOptions {
+  /** Price the inputs of this saved run, for running it again. */
+  runId?: string;
+  signal?: AbortSignal;
 }
 
 /** Query params for listing executions */

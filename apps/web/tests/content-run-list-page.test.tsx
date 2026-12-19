@@ -19,9 +19,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} runs / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -219,5 +219,20 @@ describe('ContentRunListPage', () => {
     expect(
       screen.getByRole('navigation', { name: 'pagination' }),
     ).toHaveTextContent('61 runs / 5 pages');
+  });
+
+  it('counts a single run in the singular', async () => {
+    list.mockResolvedValue(
+      paginatedResponse(
+        [{ id: 'run-1', brief: { angle: 'Only run' }, status: 'completed' }],
+        { totalDocs: 1, totalPages: 1 },
+      ),
+    );
+    renderContentRunList();
+    await screen.findByRole('link', { name: /Only run/ });
+
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent('1 run / 1 pages');
   });
 });

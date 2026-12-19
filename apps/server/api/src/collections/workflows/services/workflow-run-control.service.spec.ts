@@ -1,0 +1,166 @@
+import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
+import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const step = (id: string, actionId: string) => ({
+  data: { config: { actionId, parameters: {} }, label: id },
+  id,
+  position: { x: 0, y: 0 },
+  type: 'genfeedAction',
+});
+const input = {
+  data: { config: {}, label: 'Topic' },
+  id: 'topic',
+  position: { x: 0, y: 0 },
+  type: 'workflowInput',
+};
+
+describe('WorkflowRunControlService.validateCredits', () => {
+  const findOne = vi.fn();
+  const getBalance = vi.fn();
+  const quoteRun = vi.fn();
+  const findRun = vi.fn();
+  const service = new WorkflowRunControlService(
+    { findOne } as never,
+    {} as never,
+    { findOne: findRun } as never,
+    { getOrganizationCreditsBalance: getBalance } as never,
+    { quoteRun } as never,
+  );
+  const estimate = (nodeIds?: string[]) =>
+    service.validateCredits({
+      actorUserId: 'user-1',
+      nodeIds,
+      organizationId: 'org-1',
+      workflowId: 'wf-1',
+    });
+  const saveWorkflow = (
+    nodes: object[],
+    { brandId = 'brand-1' }: { brandId?: string | null } = {},
+  ) =>
+    findOne.mockResolvedValue({
+      brandId,
+      edges: [],
+      id: 'wf-1',
+      nodes,
+      versionId: 'version-1',
+    });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    getBalance.mockResolvedValue(100);
+    quoteRun.mockResolvedValue({
+      breakdown: [{ credits: 12, nodeId: 'image' }],
+      totalCredits: 12,
+    });
+  });
+
+  it('prices a media step with the quote that funds the run', async () => {
+    saveWorkflow([input, step('image', 'imageGen')]);
+
+    expect(await estimate()).toEqual({
+      availableCredits: 100,
+      breakdown: [
+        { credits: 0, nodeId: 'topic', nodeType: 'workflowInput' },
+        { credits: 12, nodeId: 'image', nodeType: 'imageGen' },
+      ],
+      hasInsufficientCredits: false,
+      totalCredits: 12,
+    });
+  });
+
+  it('says when the balance does not cover the run', async () => {
+    getBalance.mockResolvedValue(11);
+    saveWorkflow([step('image', 'imageGen')]);
+
+    expect(await estimate()).toMatchObject({
+      hasInsufficientCredits: true,
+      totalCredits: 12,
+    });
+  });
+
+  it.each([
+    ['an AI step', 'llm'],
+    ['an unknown step', 'removed-action'],
+  ])('gives no total when the workflow has %s', async (_name, actionId) => {
+    getBalance.mockResolvedValue(0);
+    saveWorkflow([step('image', 'imageGen'), step('other', actionId)]);
+
+    expect(await estimate()).toMatchObject({
+      hasInsufficientCredits: false,
+      totalCredits: null,
+    });
+  });
+
+  it('gives no total when the workflow is not ready to be priced', async () => {
+    quoteRun.mockRejectedValue(new BusinessLogicException('Prompt is missing'));
+    saveWorkflow([step('image', 'imageGen')]);
+
+    expect(await estimate()).toMatchObject({ totalCredits: null });
+  });
+
+  it('gives no total when the media step has no brand', async () => {
+    saveWorkflow([step('image', 'imageGen')], { brandId: null });
+
+    expect(await estimate()).toMatchObject({ totalCredits: null });
+  });
+
+  it('does not hide an unexpected failure', async () => {
+    quoteRun.mockRejectedValue(new Error('database is down'));
+    saveWorkflow([step('image', 'imageGen')]);
+
+    await expect(estimate()).rejects.toThrow();
+  });
+
+  it('prices only the chosen steps', async () => {
+    saveWorkflow([step('image', 'imageGen'), step('text', 'llm')]);
+
+    const result = await estimate(['image']);
+    expect(result.totalCredits).toBe(12);
+    expect(result.breakdown.map(({ nodeId }) => nodeId)).toEqual(['image']);
+  });
+
+  describe('when a saved run is started again', () => {
+    const estimateAgain = (organizationId = 'org-1') =>
+      service.validateCredits({
+        actorUserId: 'user-1',
+        organizationId,
+        runId: 'run-1',
+        workflowId: 'wf-1',
+      });
+
+    beforeEach(() => {
+      getBalance.mockResolvedValue(20);
+      saveWorkflow([step('image', 'imageGen')]);
+      // Four variations by default, 12 credits each.
+      quoteRun.mockImplementation(async ({ trigger }) => {
+        const credits = 12 * (trigger.data.variations ?? 4);
+        return {
+          breakdown: [{ credits, nodeId: 'image' }],
+          totalCredits: credits,
+        };
+      });
+      findRun.mockImplementation(async ({ id, organizationId, workflowId }) =>
+        id === 'run-1' && organizationId === 'org-1' && workflowId === 'wf-1'
+          ? { id, inputValues: { variations: 1 } }
+          : null,
+      );
+    });
+
+    it('prices the inputs of that run, not the defaults', async () => {
+      expect(await estimate()).toMatchObject({
+        hasInsufficientCredits: true,
+        totalCredits: 48,
+      });
+      expect(await estimateAgain()).toMatchObject({
+        hasInsufficientCredits: false,
+        totalCredits: 12,
+      });
+    });
+
+    it('does not price a run of another organization', async () => {
+      await expect(estimateAgain('org-2')).rejects.toThrow();
+      expect(quoteRun).not.toHaveBeenCalled();
+    });
+  });
+});

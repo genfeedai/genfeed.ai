@@ -738,6 +738,7 @@
   "selectionActions": {
     "count": "{count} selected",
     "download": "Download",
+    "restore": "Restore",
     "merge": "Merge"
   },
   "sidebar": {
@@ -767,7 +768,6 @@
       "referralTitle": "Earn 10% in credits",
       "resets": "Resets",
       "retryBalance": "Retry balance",
-      "title": "Credits",
       "viewReferrals": "View affiliates"
     },
     "members": {
@@ -1211,7 +1211,6 @@
         "load": "Could not load organization memory",
         "update": "Could not update that memory entry"
       },
-      "heading": "Organization memory",
       "notifications": {
         "archived": "Memory archived",
         "corrected": "Memory corrected",
@@ -1726,9 +1725,9 @@
       "modeQuickCreate": "Quick create",
       "runTechnique": "Run the \"{name}\" technique for my brand.",
       "startHere": "Start here",
-      "techniqueKind": "Technique",
       "techniques": "Techniques",
-      "title": "What do you want to make?"
+      "title": "What do you want to make?",
+      "trendPrompt": "Make a post about the trend \"{topic}\"."
     },
     "hideOutputs": "Hide outputs",
     "showOutputs": "Show outputs"
@@ -2151,7 +2150,6 @@
         "run": "Couldn't start the run.",
         "update": "Couldn't update the schedule."
       },
-      "newConversation": "Schedule a conversation",
       "conversation": {
         "titleCreate": "Schedule a conversation",
         "titleEdit": "Edit scheduled conversation",
@@ -2230,6 +2228,7 @@
       "factCreditsToday": "Credits today",
       "factLastRun": "Last run",
       "factNextRun": "Next run",
+      "factStatus": "Status",
       "factType": "Type",
       "contentError": "Could not load agent content.",
       "contentLabel": "Agent content",
@@ -2248,6 +2247,8 @@
       "needsYouFailures": "{count, plural, one {# consecutive run failed} other {# consecutive runs failed}}.",
       "needsYouLowCredits": "Paused until your organization has at least {threshold} credits. The agent restarts by itself at its next run after you add credits.",
       "pausedLowCredits": "Paused: not enough credits",
+      "statusActive": "Active",
+      "statusInactive": "Inactive",
       "topUp": "Add credits",
       "needsYouPendingReview": "{count, plural, one {# post is} other {# posts are}} awaiting review.",
       "needsYouTitle": "Needs you",
@@ -2679,6 +2680,52 @@
         "unpriced": "Running {name} may use credits.",
         "insufficient": "Running {name} needs about {credits} credits, and your balance is lower.",
         "confirm": "Run"
+      },
+      "creation": {
+        "allWorkflows": "All workflows",
+        "browseTemplates": "Browse all templates",
+        "customDescription": "Need something custom? Start from scratch, or describe it and the agent builds it with you.",
+        "describeInChat": "Describe in chat",
+        "description": "Start from a ready-made workflow in one click, or build your own.",
+        "moreWorkflows": "More workflows",
+        "startFromScratch": "Start from scratch",
+        "title": "New workflow"
+      }
+    },
+    "runsPage": {
+      "title": "Runs",
+      "views": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month",
+        "runs": "Run history",
+        "schedules": "Schedules"
+      },
+      "new": {
+        "label": "New",
+        "workflow": "Run or schedule a workflow",
+        "conversation": "Schedule a conversation",
+        "agent": "Add an agent"
+      },
+      "states": {
+        "cancelled": "Cancelled",
+        "completed": "Completed",
+        "failed": "Failed",
+        "running": "Running",
+        "upcoming": "Upcoming"
+      },
+      "counts": {
+        "cancelled": "{count} cancelled",
+        "completed": "{count} completed",
+        "failed": "{count} failed",
+        "running": "{count} running",
+        "upcoming": "{count} upcoming"
+      },
+      "notices": {
+        "paused": "{count, plural, one {# paused schedule is} other {# paused schedules are}} not on the calendar.",
+        "showPaused": "Show paused",
+        "truncated": "This period has too many runs to show them all. The oldest are missing.",
+        "schedulesFailed": "Some schedules could not be loaded, so upcoming runs may be missing."
       }
     }
   },
@@ -2817,7 +2864,6 @@
       "allAccounts": "All accounts",
       "allBrands": "All brands",
       "brand": "Brand",
-      "chooseBrandToConnect": "Choose a brand in Filters before connecting an account.",
       "navAria": "Social conversations",
       "needsYou": "Needs you",
       "nextPage": "Next conversations page",
@@ -2910,6 +2956,7 @@
     "genericFailureReason": "Generation failed.",
     "retry": "Retry",
     "retryAriaLabel": "Retry generation",
+    "restore": "Restore",
     "moveToTrash": "Move to Trash"
   },
   "articleDetail": {
@@ -4088,5 +4135,53 @@
     "yourAccount": "your account",
     "copy": "Copy",
     "copied": "Copied"
+  },
+  "signedOutStart": {
+    "pageTitle": "Start",
+    "pageDescription": "See Genfeed before you sign in: start a thread, look around with sample content, and get the Mac app.",
+    "navLabel": "Genfeed",
+    "newThread": "New thread",
+    "library": "Library",
+    "calendar": "Calendar",
+    "analytics": "Analytics",
+    "threads": "Threads",
+    "threadsEmpty": "Your threads show up here.",
+    "signIn": "Sign in",
+    "createAccount": "Create account",
+    "getMacApp": "Get the Mac app",
+    "title": "What do you want to make?",
+    "suggestions": {
+      "reel": "Make a reel for my next launch",
+      "clips": "Cut my podcast into shorts",
+      "trends": "What's trending in my niche?",
+      "weekly": "Every Monday, turn my podcast into clips"
+    },
+    "macTitle": "Genfeed is better on your Mac",
+    "macDescription": "Work with the files already on your computer.",
+    "download": "Download",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Describe what you want to make",
+    "send": "Send",
+    "notSignedIn": "I can't run this yet: you're not signed in and have no credits.",
+    "signInAndBuy": "Sign in and buy credits",
+    "messageKept": "Your message is kept.",
+    "sample": "Sample content. Sign in to see yours.",
+    "librarySamples": {
+      "reel": "Sample reel",
+      "portrait": "Sample portrait",
+      "clip": "Sample clip",
+      "cover": "Sample cover",
+      "voice": "Sample voiceover",
+      "post": "Sample post"
+    },
+    "days": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri"
+    },
+    "free": "Free",
+    "analyticsTitle": "Views by post"
   }
 }

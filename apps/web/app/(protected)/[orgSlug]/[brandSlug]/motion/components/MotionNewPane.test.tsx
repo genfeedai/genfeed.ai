@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   seedComposer: vi.fn(),
   isProjectsLoading: false,
+  libraryItems: [] as { category: string; id: string }[],
   publishContext: vi.fn(),
   projectPages: [] as { projects: { id: string; label: string }[] }[],
   identity: { orgId: 'org', userId: 'user', sessionId: 'session' },
@@ -153,7 +154,7 @@ vi.mock('@ui/primitives/select', () => ({
 }));
 vi.mock('@/hooks/data/content/use-visual-projects', () => ({
   useVisualProjects: () => ({
-    library: { data: [] },
+    library: { data: mocks.libraryItems },
     catalog: {
       data: mocks.catalog,
     },
@@ -202,6 +203,7 @@ beforeEach(() => {
   mocks.projectData = undefined;
   mocks.projectPages = [];
   mocks.isProjectsLoading = false;
+  mocks.libraryItems = [];
   mocks.source.mockResolvedValue('retained source');
   mocks.quote.mockResolvedValue(quote);
   mocks.submit.mockResolvedValue({ id: 'project' });
@@ -210,6 +212,13 @@ beforeEach(() => {
 import MotionNewPane from './MotionNewPane';
 
 describe('Motion quote review', () => {
+  it('names an unnamed library asset as untitled instead of showing its ID', () => {
+    mocks.libraryItems = [{ category: 'image', id: 'image-1' }];
+    render(<MotionNewPane />);
+    fireEvent.click(screen.getByRole('button', { name: 'settings' }));
+    expect(screen.getByText('untitled')).toBeInTheDocument();
+    expect(screen.queryByText(/image-1/)).not.toBeInTheDocument();
+  });
   it('hides creation and quote controls under disabled cloud defaults', () => {
     mocks.settings = {
       hasOrganizationBilling: true,

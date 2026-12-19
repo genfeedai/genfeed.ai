@@ -33,6 +33,7 @@ import type {
   WebhookSecretResponse,
   WorkflowActionContext,
   WorkflowCreditsEstimate,
+  WorkflowCreditsEstimateOptions,
   WorkflowScheduleInput,
   WorkflowSummary,
   WorkflowTemplate,
@@ -436,14 +437,15 @@ export class WorkflowApiService extends HTTPBaseService {
     }
   }
 
-  /** What running this workflow now is expected to cost. */
+  /** What running this workflow now, or a saved run again, is expected to cost. */
   async getCreditsEstimate(
     workflowId: string,
+    { runId, signal }: WorkflowCreditsEstimateOptions = {},
   ): Promise<WorkflowCreditsEstimate> {
     try {
       const response = await this.instance.get<{
         data: WorkflowCreditsEstimate;
-      }>(`/${workflowId}/credits-estimate`);
+      }>(`/${workflowId}/credits-estimate`, { params: { runId }, signal });
       return response.data.data;
     } catch (error) {
       logger.error('Failed to estimate workflow credits', {

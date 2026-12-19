@@ -2,7 +2,7 @@ import { paginatedResponse } from '@app-tests/paginated-response';
 import { AgentAutonomyMode } from '@genfeedai/contracts';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type { AgentStrategy } from '@genfeedai/services/automation/agent-strategies.service';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import AgentDetailPage from './AgentDetailPage';
 import '@testing-library/jest-dom/vitest';
@@ -40,15 +40,18 @@ vi.mock('./AgentLatestReport', () => ({
 
 const openConversation = vi.hoisted(() => vi.fn());
 
-vi.mock('../open-content-agent-conversation', () => ({
+vi.mock('../content-agent-prompts', () => ({
   buildContentAgentUpdatePrompt: (input: {
     brandId?: string;
     id: string;
     label: string;
   }) =>
     `Update the content agent "${input.label}" (id: ${input.id}). Brand id: ${input.brandId}.`,
-  useOpenContentAgentConversation: () => openConversation,
 }));
+vi.mock(
+  '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation',
+  () => ({ useOpenAgentConversation: () => openConversation }),
+);
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({ listOpportunities }),
@@ -162,15 +165,18 @@ vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
     label,
+    overflow,
     right,
   }: {
     children: ReactNode;
     label: string;
+    overflow?: ReactNode;
     right?: ReactNode;
   }) => (
     <section>
       <h1>{label}</h1>
-      {right}
+      {overflow}
+      <div data-testid="header-controls">{right}</div>
       {children}
     </section>
   ),
@@ -206,23 +212,16 @@ vi.mock('@ui/primitives/button', () => ({
     ),
 }));
 
-vi.mock('@ui/primitives/badge', () => ({
-  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-}));
-
 // Flattened like the other collection-actions consumers: the real Radix
 // dropdown needs pointer events jsdom does not implement.
-vi.mock('@ui/collection/CollectionItemActions', () => ({
+vi.mock('@ui/layout/subbar-overflow-menu/SubbarOverflowMenu', () => ({
   default: ({
-    primary,
-    overflow,
+    actions,
   }: {
-    primary?: ReactNode;
-    overflow: Array<{ id: string; label: string; onSelect?: () => void }>;
+    actions: Array<{ id: string; label: string; onSelect?: () => void }>;
   }) => (
-    <div data-testid="header-actions">
-      {primary}
-      {overflow.map((action) => (
+    <div data-testid="header-menu">
+      {actions.map((action) => (
         <button key={action.id} onClick={action.onSelect} type="button">
           {action.label}
         </button>
@@ -333,13 +332,42 @@ describe('AgentDetailPage', () => {
   it('shows exactly one primary button — Run now — with the rest in the overflow menu', () => {
     render(<AgentDetailPage agentId="strategy-1" />);
 
-    const actions = screen.getByTestId('header-actions');
-    expect(actions.querySelectorAll('button')).toHaveLength(4);
-    expect(actions).toHaveTextContent('Run now');
-    expect(actions).toHaveTextContent('Edit agent');
-    expect(actions).not.toHaveTextContent('Schedule');
-    expect(actions).toHaveTextContent('Run workflow');
-    expect(actions).toHaveTextContent('Deactivate');
+    const labels = (testId: string) =>
+      within(screen.getByTestId(testId))
+        .getAllByRole('button')
+        .map((button) => button.textContent);
+    expect(labels('header-controls')).toEqual(['Run now']);
+    expect(labels('header-menu')).toEqual([
+      'Run workflow',
+      'Edit agent',
+      'Deactivate',
+    ]);
+    expect(screen.getByTestId('header-controls')).toHaveTextContent(
+      /^Run now$/,
+    );
+  });
+
+  it('names the agent once and states each fact once', () => {
+    render(<AgentDetailPage agentId="strategy-1" />);
+
+    expect(screen.getAllByText('Content agent')).toHaveLength(1);
+    expect(screen.getAllByText('Auto-Publish')).toHaveLength(1);
+  });
+
+  it.each([
+    [{ isActive: true }, 'Active'],
+    [{ isActive: false }, 'Inactive'],
+    [
+      { isActive: true, pauseReason: 'insufficient_credits' as const },
+      'Paused: not enough credits',
+    ],
+  ])('shows the status among the facts for %o', (strategy, status) => {
+    mockQueries({ strategy });
+    render(<AgentDetailPage agentId="strategy-1" />);
+
+    expect(screen.getByTestId('record-fact-line')).toHaveTextContent(
+      new RegExp(`^Status${status}·`),
+    );
   });
 
   it('opens agent changes in the agent conversation', () => {

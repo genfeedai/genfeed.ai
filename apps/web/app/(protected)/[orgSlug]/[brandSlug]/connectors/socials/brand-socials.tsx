@@ -33,7 +33,7 @@ export default function BrandSocials() {
 
   if (!hasBrandId) {
     return (
-      <Container>
+      <Container icon={Share2} label={t('socialsTitle')}>
         <Alert variant="destructive">{t('invalidBrandId')}</Alert>
       </Container>
     );

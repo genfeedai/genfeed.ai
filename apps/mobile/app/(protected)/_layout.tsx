@@ -30,11 +30,15 @@ export default function ProtectedLayout() {
           headerTintColor: colors.textPrimary,
         }}
       >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="(tabs)"
+          options={{ headerShown: false, title: 'Back' }}
+        />
         <Stack.Screen
           name="batch/[approvalId]"
           options={{ title: 'Review posts' }}
         />
+        <Stack.Screen name="threads" options={{ title: 'Threads' }} />
         <Stack.Screen name="welcome" options={{ headerShown: false }} />
         <Stack.Screen
           name="connections"

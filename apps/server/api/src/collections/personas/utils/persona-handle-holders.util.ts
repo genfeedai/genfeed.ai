@@ -7,6 +7,7 @@ const HOLDER_SELECT = {
   availabilityMode: true,
   availableBrandIds: true,
   brandId: true,
+  label: true,
 } as const;
 
 /**
@@ -24,7 +25,7 @@ export const findHandleHolders = traced(
       handle: string;
       organizationId: string;
     },
-  ): Promise<PersonaAvailabilityFields[]> => {
+  ): Promise<Array<PersonaAvailabilityFields & { label: string }>> => {
     const [characters, elements] = await Promise.all([
       client.persona.findMany({
         select: HOLDER_SELECT,

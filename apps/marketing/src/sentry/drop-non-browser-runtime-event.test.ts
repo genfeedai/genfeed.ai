@@ -99,6 +99,62 @@ describe('dropNonBrowserRuntimeEvent', () => {
     expect(dropNonBrowserRuntimeEvent(event)).toBe(event);
   });
 
+  describe('the metrics script the Facebook iOS browser injects', () => {
+    const missingBridge =
+      "undefined is not an object (evaluating 'window.webkit.messageHandlers')";
+    const injectedFrames = [
+      { filename: 'app:///pricing' },
+      {
+        filename: 'app:///pricing',
+        function: 'processLargestContentfulPaintEvent',
+      },
+      { filename: 'app:///pricing', function: 'sendDataToNative' },
+    ];
+    const bridgeEvent = (
+      frames: { filename: string; function?: string }[] | undefined,
+      value = missingBridge,
+    ) => ({
+      exception: {
+        values: [
+          { stacktrace: frames && { frames }, type: 'TypeError', value },
+        ],
+      },
+    });
+
+    it('is dropped when its native bridge is missing', () => {
+      expect(
+        dropNonBrowserRuntimeEvent(bridgeEvent(injectedFrames)),
+      ).toBeNull();
+    });
+
+    it.each([
+      [
+        'the same message from the site bundle',
+        bridgeEvent([
+          { filename: 'app:///_next/static/chunks/page.js', function: 'share' },
+        ]),
+      ],
+      [
+        'the same script called from the site bundle',
+        bridgeEvent([
+          { filename: 'app:///_next/static/chunks/page.js', function: 'share' },
+          ...injectedFrames,
+        ]),
+      ],
+      [
+        'the same message from an unknown inline script',
+        bridgeEvent([{ filename: 'app:///pricing', function: 'share' }]),
+      ],
+      ['the same message without a stack', bridgeEvent(undefined)],
+      [
+        'another failure in the same script, with the bridge present',
+        bridgeEvent(injectedFrames, 'Load failed'),
+      ],
+    ])('keeps %s', (_name, event) => {
+      expect(dropNonBrowserRuntimeEvent(event)).toBe(event);
+    });
+  });
+
   it('keeps events without a stack trace', () => {
     const event = { message: 'Hydration Error' };
 

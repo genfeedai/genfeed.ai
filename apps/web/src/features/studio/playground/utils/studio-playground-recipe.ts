@@ -466,24 +466,23 @@ function boundedAssetLabel(name: string): string {
 /** Reference names preserve recorded labels, never a provider-prompt fallback. */
 export function studioIngredientAccessibleLabel(
   ingredient: IIngredient,
+  untitledLabel: string,
 ): string {
   const original = readStudioOriginalPrompt(ingredient);
   return boundedAssetLabel(
-    original?.trim() ||
-      ingredient.metadataLabel?.trim() ||
-      `Asset ${ingredient.id}`,
+    original?.trim() || ingredient.metadataLabel?.trim() || untitledLabel,
   );
 }
 
-/** A control name is recorded intent or asset identity; the full recipe stays in its rail. */
-export function studioAssetAccessibleLabel(job: StudioPlaygroundJob): string {
+/** A control name is the recorded intent, never an ID; the full recipe stays in its rail. */
+export function studioAssetAccessibleLabel(
+  job: StudioPlaygroundJob,
+  untitledLabel: string,
+): string {
   const original =
     job.recipe?.originalText ??
     (job.ingredient ? readStudioOriginalPrompt(job.ingredient) : undefined);
-  const name =
-    original?.trim() ||
-    `${getStudioPlaygroundTypeConfig(job.type).label} ${job.id}`;
-  return boundedAssetLabel(name);
+  return boundedAssetLabel(original?.trim() || untitledLabel);
 }
 
 /**

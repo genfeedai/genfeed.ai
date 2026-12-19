@@ -22,7 +22,9 @@ test.describe('Workflow Execution Runs', () => {
   test('loads the runs page with execution stats and history', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS));
+    await authenticatedPage.goto(
+      brandPath(`${APP_ROUTES.AUTOMATION.RUNS}?view=runs`),
+    );
 
     await expect(authenticatedPage).toHaveURL(/automation\/runs/);
     await expect(
@@ -91,7 +93,9 @@ test.describe('Workflow Execution Runs', () => {
   test('filters run history from the search box', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS));
+    await authenticatedPage.goto(
+      brandPath(`${APP_ROUTES.AUTOMATION.RUNS}?view=runs`),
+    );
 
     await expect(authenticatedPage.getByText('Caption draft')).toBeVisible();
 

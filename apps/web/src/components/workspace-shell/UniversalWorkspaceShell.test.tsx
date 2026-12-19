@@ -1174,6 +1174,28 @@ describe('UniversalWorkspaceShell', () => {
     expect(screen.getByText('Routed agent page')).toBeInTheDocument();
   });
 
+  it.each([
+    ['/acme/moonrise/playground', true],
+    ['/acme/~/agent/thread-1', true],
+    ['/acme/moonrise/workspace', false],
+  ])(
+    'sizes %s to the space its header and banner leave: %s',
+    (pathname, isFilled) => {
+      navigation.pathname = pathname;
+
+      render(
+        <UniversalWorkspaceShell agentApiService={agentApiService}>
+          <div>Page</div>
+        </UniversalWorkspaceShell>,
+      );
+
+      const regions = screen.getByTestId('workspace-shell-regions');
+      const hasScreenHeight = regions.className.includes('100dvh');
+      expect(hasScreenHeight).toBe(!isFilled);
+      expect(regions.classList.contains('flex-1')).toBe(isFilled);
+    },
+  );
+
   it('restores a registered overlay above the canvas from a direct URL load', () => {
     navigation.pathname = '/acme/moonrise/storyboard';
     navigation.searchParams = new URLSearchParams({

@@ -18,6 +18,7 @@
       "tags": "Tags",
       "type": "Type"
     },
+    "openVideoWithSound": "Ouvrir {label} : lecture avec le son",
     "toolbar": {
       "activeFilterCount": "{count, plural, one {# filtre appliqué} other {# filtres appliqués}}",
       "canvas": "Canevas",
@@ -388,7 +389,7 @@
         "type": "Type"
       },
       "create": {
-        "description": "Un lieu, un style ou un accessoire réutilisable. Mentionnez-le par son @identifiant dans le Studio ou avec l’agent, et sa description et ses fichiers accompagnent la génération.",
+        "description": "Un lieu, un style ou un accessoire réutilisable, enregistré pour cette marque avec sa description et ses fichiers de référence.",
         "save": "Créer l’élément",
         "title": "Nouvel élément"
       },
@@ -396,17 +397,18 @@
         "save": "Enregistrer les modifications",
         "title": "Modifier l’élément"
       },
-      "empty": "Créez ici un lieu, un style ou un accessoire, puis réutilisez-le avec @identifiant dans le Studio ou avec l’agent.",
+      "empty": "Conservez ici les lieux, styles et accessoires que cette marque réutilise, chacun avec sa description et ses fichiers de référence.",
       "errors": {
         "createFailed": "Impossible de créer l’élément. Vérifiez que l’identifiant est unique dans cette marque et réessayez.",
         "invalidHandle": "L’identifiant doit comporter de 2 à 32 caractères : lettres minuscules, chiffres, tirets ou tirets bas.",
+        "loadFailed": "Impossible de charger les éléments",
         "missingName": "Le nom est obligatoire.",
         "removeFailed": "Impossible de retirer l’élément. Réessayez.",
         "updateFailed": "Impossible d’enregistrer l’élément. Vérifiez que l’identifiant est unique dans cette marque et réessayez."
       },
       "fields": {
         "description": "Description",
-        "descriptionPlaceholder": "Ce que chaque génération doit savoir à ce sujet",
+        "descriptionPlaceholder": "Ce qu’il faut retenir à ce sujet",
         "handle": "Identifiant",
         "handleHelp": "Partagé avec les personnages de cette marque, il doit donc être unique.",
         "handlePlaceholder": "loft-studio",
@@ -442,7 +444,8 @@
         "STYLE": "Style"
       },
       "removed": "{name} retiré.",
-      "title": "Éléments"
+      "title": "Éléments",
+      "totalLabel": "éléments"
     }
   },
   "overview": {

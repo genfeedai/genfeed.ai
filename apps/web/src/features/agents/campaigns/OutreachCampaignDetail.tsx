@@ -12,10 +12,10 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/outreach-capabilities.contract';
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
-import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
+import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import Loading from '@ui/loading/default/Loading';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
@@ -27,7 +27,6 @@ import RecordFactLine from '@/components/record-detail/RecordFactLine';
 import CampaignNeedsYou from './CampaignNeedsYou';
 import { getCampaignPrimaryActionKind } from './campaign-primary-action.helper';
 import OutreachCampaignAddTargets from './OutreachCampaignAddTargets';
-import OutreachCampaignDetailHeader from './OutreachCampaignDetailHeader';
 import OutreachCampaignTargetsTable from './OutreachCampaignTargetsTable';
 import { buildOutreachCampaignFacts } from './outreach-campaign-detail-facts.helper';
 import { useOutreachCampaignDetail } from './useOutreachCampaignDetail';
@@ -51,6 +50,7 @@ export default function OutreachCampaignDetail() {
   const translateText = useTranslations('pages.outreachCampaign.detail');
 
   const translate = useTranslations('pages.outreachCampaign');
+  const translateTotal = useTranslations('ui.listTotals');
   const {
     campaign,
     handleAddDmRecipients,
@@ -216,13 +216,8 @@ export default function OutreachCampaignDetail() {
           isRefreshing={isRefreshing}
         />
       }
-      right={
-        <SubbarControls
-          primaryAction={
-            <CollectionItemActions overflow={overflow} primary={primary} />
-          }
-        />
-      }
+      overflow={<SubbarOverflowMenu actions={overflow} />}
+      right={primary ? <SubbarControls primaryAction={primary} /> : undefined}
     >
       <div className="space-y-6">
         {campaign && !isPairExecutable && pairEvaluation ? (
@@ -234,11 +229,6 @@ export default function OutreachCampaignDetail() {
 
         {campaign ? (
           <>
-            <OutreachCampaignDetailHeader
-              platform={campaign.platform}
-              status={campaign.status}
-            />
-
             <RecordFactLine
               facts={buildOutreachCampaignFacts(
                 campaign,
@@ -288,7 +278,9 @@ export default function OutreachCampaignDetail() {
 
             <AutoPagination
               showTotal
-              totalLabel="targets"
+              totalLabel={translateTotal('targets', {
+                count: pageTotals.totalDocs,
+              })}
               totals={pageTotals}
             />
           </>

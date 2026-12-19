@@ -1,5 +1,6 @@
 'use client';
 
+import { dropUnclaimedSignedOutMessage } from '@genfeedai/agent/stores/signed-out-message.store';
 import { getSession, signIn } from '@genfeedai/auth-client';
 import { resolveAuthContinuation } from '@genfeedai/auth-client/callback';
 import { ButtonVariant } from '@genfeedai/contracts';
@@ -242,6 +243,7 @@ export default function LoginBetterAuth({
 
   // use-effect-audit: ignore synchronize the native sign-in handoff and unsubscribe from desktop session changes
   useEffect(() => {
+    dropUnclaimedSignedOutMessage(callbackURL);
     if (!isDesktop) {
       if (
         mobileGoogle &&
@@ -281,7 +283,13 @@ export default function LoginBetterAuth({
       unsubscribeSession();
       unsubscribeProgress?.();
     };
-  }, [isDesktop, mobileGoogle, isActionsDisabled, isGoogleSignInAvailable]);
+  }, [
+    callbackURL,
+    isDesktop,
+    mobileGoogle,
+    isActionsDisabled,
+    isGoogleSignInAvailable,
+  ]);
 
   async function handleDesktopLogin() {
     const bridge = getDesktopBridge();

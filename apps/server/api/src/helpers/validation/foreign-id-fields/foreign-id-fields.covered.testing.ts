@@ -45,6 +45,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'services/router/media-task-model.service.spec.ts',
     },
     {
+      // An estimate stores nothing. The run is looked up inside the caller's
+      // organization and the named workflow: one of another organization is
+      // not found, so its saved inputs are never read or quoted.
+      fields: ['CreditEstimateQueryDto.runId'],
+      spec: 'collections/workflows/services/workflow-run-control.service.spec.ts',
+    },
+    {
       fields: ['CreateVideoDto.sourceVideoId'],
       spec: 'collections/videos/services/source-video-edit.util.spec.ts',
     },
@@ -268,6 +275,12 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       // post, so the edit is refused with 404 and nothing is changed.
       fields: ['EditPostOnPlatformDto.brandId'],
       spec: 'collections/posts/services/post-platform-edit.service.spec.ts',
+    },
+    {
+      // The named brand is looked up inside the caller's organization: a brand
+      // of another organization is not found and no release is created.
+      fields: ['CreateArticleDeliveryDto.brandId'],
+      spec: 'collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
     },
   ];
 

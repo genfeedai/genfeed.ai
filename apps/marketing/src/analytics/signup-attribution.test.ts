@@ -47,6 +47,23 @@ describe('captureSignupFirstTouch', () => {
     ).toEqual({ landingPath: '/pricing' });
   });
 
+  it.each([
+    '/u/acme/invite/key',
+    '/creator-profile/acme/invite/key',
+    '/@acme/invite/key',
+    '/christmas/film/key',
+    '/de/christmas/photos/key',
+    '/fr/wedding/film/key',
+    '/wedding/thanks',
+  ])('records no landing path on the private page %s', (pathname) => {
+    expect(
+      captureSignupFirstTouch(
+        { hostname: 'genfeed.ai', pathname, search: '?utm_source=google' },
+        '',
+      ),
+    ).toEqual({ utmSource: 'google' });
+  });
+
   it('keeps a referral code off the attribution record', () => {
     expect(
       captureSignupFirstTouch(
@@ -151,5 +168,66 @@ describe('initSignupAttribution', () => {
     link.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
     expect(new URL(link.href).searchParams.has('ref')).toBe(false);
+  });
+
+  describe('when client navigation brings the referral code', () => {
+    function clickLink(href: string): HTMLAnchorElement {
+      const link = anchor(href);
+      document.body.append(link);
+      link.addEventListener('click', (event) => event.preventDefault());
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      return link;
+    }
+
+    function refOf(link: HTMLAnchorElement): string | null {
+      return new URL(link.href).searchParams.get('ref');
+    }
+
+    it('forwards the code from a creator page that had none', () => {
+      window.history.replaceState({}, '', '/@creator?utm_source=youtube');
+      initSignupAttribution();
+
+      clickLink('/?ref=ABCDEF23JKMN');
+      window.history.pushState({}, '', '/?ref=ABCDEF23JKMN');
+      const url = new URL(clickLink(`${APP_ORIGIN}/sign-up`).href);
+
+      expect(url.searchParams.get('ref')).toBe('abcdef23jkmn');
+      // The creator page stays the first touch.
+      expect(url.searchParams.get('utm_source')).toBe('youtube');
+      expect(url.searchParams.get('signup_landing')).toBe('/@creator');
+    });
+
+    it('remembers the code after the visitor moves on to another page', () => {
+      window.history.replaceState({}, '', '/@creator');
+      initSignupAttribution();
+
+      window.history.pushState({}, '', '/?ref=ABCDEF23JKMN');
+      clickLink('/pricing');
+      window.history.pushState({}, '', '/pricing');
+
+      expect(refOf(clickLink(`${APP_ORIGIN}/sign-up`))).toBe('abcdef23jkmn');
+    });
+
+    it('keeps the first valid code over a later one', () => {
+      window.history.replaceState({}, '', '/?ref=ABCDEF23JKMN');
+      initSignupAttribution();
+
+      window.history.pushState({}, '', '/?ref=FREND2345XYZ');
+
+      expect(refOf(clickLink(`${APP_ORIGIN}/sign-up`))).toBe('abcdef23jkmn');
+    });
+
+    it('rejects an invalid code and keeps a code the link already has', () => {
+      window.history.replaceState({}, '', '/@creator');
+      initSignupAttribution();
+
+      window.history.pushState({}, '', '/?ref=not+a+code');
+      expect(refOf(clickLink(`${APP_ORIGIN}/sign-up`))).toBeNull();
+
+      window.history.pushState({}, '', '/?ref=ABCDEF23JKMN');
+      expect(refOf(clickLink(`${APP_ORIGIN}/sign-up?ref=FREND2345XYZ`))).toBe(
+        'FREND2345XYZ',
+      );
+    });
   });
 });

@@ -50,6 +50,7 @@ export default function BrandDetailIdentityCard({
   onRefreshBrand,
 }: BrandDetailIdentityCardProps) {
   const translate = useTranslations('pages.identityDefaults');
+  const translateAsset = useTranslations('ui.assetLabel');
   const router = useRouter();
   const { orgSlug, orgHref } = useOrgUrl();
   const connectorsHref = useConnectorsModalHref();
@@ -120,7 +121,7 @@ export default function BrandDetailIdentityCard({
   const catalogOptions = useMemo(
     () => [
       ...catalog.map((voice) => ({
-        label: `${getVoiceName(voice)} (${voice.provider})`,
+        label: `${getVoiceName(voice) || translateAsset('untitledVoice')} (${voice.provider})`,
         value: voice.id,
       })),
       ...heygen.voices.map((voice) => ({
@@ -128,7 +129,7 @@ export default function BrandDetailIdentityCard({
         value: heyGenVoiceValue(voice),
       })),
     ],
-    [catalog, heygen.voices],
+    [catalog, heygen.voices, translateAsset],
   );
 
   const selectedVoice = useMemo(
@@ -177,7 +178,7 @@ export default function BrandDetailIdentityCard({
         ),
       );
       return selectedVoice
-        ? `${getVoiceName(selectedVoice)} (${selectedVoice.provider})`
+        ? `${getVoiceName(selectedVoice) || translateAsset('untitledVoice')} (${selectedVoice.provider})`
         : 'Saved voice default';
     }
 
@@ -192,7 +193,7 @@ export default function BrandDetailIdentityCard({
         ),
       );
       return selectedVoice
-        ? `${getVoiceName(selectedVoice)} (${selectedVoice.provider})`
+        ? `${getVoiceName(selectedVoice) || translateAsset('untitledVoice')} (${selectedVoice.provider})`
         : 'Organization voice default';
     }
 
@@ -201,6 +202,7 @@ export default function BrandDetailIdentityCard({
     brand.agentConfig?.defaultVoiceId,
     brandDefaultVoiceRef,
     catalog,
+    translateAsset,
     orgSettings?.defaultVoiceId,
     orgDefaultVoiceRef,
     orgSettings?.defaultVoiceRef,
@@ -230,13 +232,16 @@ export default function BrandDetailIdentityCard({
         : 'No brand-specific default avatar';
     }
 
-    return getIngredientDisplayLabel(currentAvatar);
+    return (
+      getIngredientDisplayLabel(currentAvatar) || translateAsset('untitled')
+    );
   }, [
     avatars,
     brand.agentConfig?.defaultAvatarIngredientId,
     orgSettings?.defaultAvatarIngredientId,
     brand.agentConfig?.defaultAvatarRef,
     orgSettings?.defaultAvatarRef,
+    translateAsset,
   ]);
 
   const isUsingOrgFallback = useMemo(

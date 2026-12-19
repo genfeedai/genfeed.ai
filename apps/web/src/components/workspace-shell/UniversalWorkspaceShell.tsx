@@ -21,7 +21,11 @@ import {
 import { useResetAgentOnOrganizationChange } from '@genfeedai/agent/hooks/use-reset-agent-on-organization-change';
 import { buildConversationComposerDraftScopeKey } from '@genfeedai/agent/stores/conversation-composer-draft.store';
 import { ButtonVariant } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  WORKFLOW_CANVAS_MODAL_PARAM,
+  withModalParam,
+} from '@genfeedai/contracts/constants';
 import type {
   AgentArtifactReference,
   WorkspaceShellOverlayRequest,
@@ -62,6 +66,7 @@ import {
   AnalyticsWorkspaceSurfaceAdapterProvider,
   useActiveAnalyticsWorkspaceSurfaceAdapter,
 } from '@/features/analytics/work-surface/analytics-workspace-surface-adapter-context';
+import { useConversationContextPane } from '@/features/creative-tools/use-conversation-context-pane';
 import { buildLibraryRemixIntentHref } from '@/features/library-remix/library-remix-reference';
 import {
   type ResearchWorkspaceSurfaceAdapterRegistration,
@@ -115,7 +120,6 @@ import { useAgentDockThreads } from './use-agent-dock-threads';
 import { useAgentFullPage } from './use-agent-full-page';
 import { useIsCompactViewport } from './use-compact-viewport';
 import { useConversationScopeControls } from './use-conversation-scope-controls';
-import { useOutputContextOpen } from './use-output-context-open';
 import WorkspaceAgentContext from './WorkspaceAgentContext';
 import { WorkspaceContextSidebarDrawerBody } from './WorkspaceContextSidebar';
 import WorkspaceOverlayHost from './WorkspaceOverlayHost';
@@ -127,12 +131,21 @@ import {
   useWorkspaceSurfaceAdapter,
   WorkspaceSurfaceAdapterProvider,
 } from './WorkspaceSurfaceAdapterContext';
+import { getWorkspaceShellHeightClasses } from './workspace-shell-height';
 
 const loadConversationDockPanel = () =>
   import('@genfeedai/agent/components/ConversationDockPanel').then(
     (module) => module.ConversationDockPanel,
   );
 
+const LazyWorkflowCanvasModal = dynamic(
+  () => import('@/features/workflows/modal/WorkflowCanvasModal'),
+  { ssr: false },
+);
+const LazyCreativeToolPanel = dynamic(
+  () => import('@/features/creative-tools/CreativeToolPanel'),
+  { ssr: false },
+);
 // The dock conversation (timeline, markdown, Tiptap composer, model pickers)
 // renders only after the dock is first opened. Keeping it out of this chunk
 // keeps ~2.3 MB of JS off the path every workspace page waits on.
@@ -318,6 +331,7 @@ function UniversalWorkspaceShellContent({
   const isAgentRoute =
     normalizedPathname === APP_ROUTES.AGENT.ROOT ||
     normalizedPathname.startsWith(`${APP_ROUTES.AGENT.ROOT}/`);
+  const heightClasses = getWorkspaceShellHeightClasses(normalizedPathname);
   // Pages that render `AgentOutputShell` are the conversation's other half:
   // like `/agent`, the product dock stays off and the composer sits in flow.
   const isAgentOutputSurface = isAgentOutputRoute(normalizedPathname);
@@ -732,11 +746,12 @@ function UniversalWorkspaceShellContent({
     }
   }, [isAgentDockHost, isCompactViewport, isMobileContextOpen, openAgentDock]);
 
-  const [isOutputContextOpen, setIsOutputContextOpen] = useOutputContextOpen(
-    normalizedPathname,
-    hasContextView,
-    isAgentRoute ? contextSidebar : null,
-  );
+  const { isCreativeToolOpen, isOutputContextOpen, setIsOutputContextOpen } =
+    useConversationContextPane(
+      normalizedPathname,
+      hasContextView,
+      isAgentRoute ? contextSidebar : null,
+    );
 
   const handleSelectPanelTab = useCallback(
     (tab: WorkspacePanelTab) => {
@@ -1026,28 +1041,39 @@ function UniversalWorkspaceShellContent({
     );
   }, [back, rawPathname, replace, searchParamsString]);
 
+  // The canvas opens over the conversation, so the thread stays mounted.
   const openWorkflowCanvas = useCallback(
-    (workflow?: WorkflowSummary) => {
-      const destinationHref = href(
-        workflow
-          ? `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${workflow.id}`
-          : APP_ROUTES.AUTOMATION.WORKFLOWS,
-      );
-      const launch = resolveWorkspaceSurfaceLaunch({
-        currentHref,
-        destinationHref,
-        threadId: effectiveThreadId ?? activeThreadId,
-      });
-      if (launch.history !== 'push' || launch.mode !== 'canvas') {
-        return;
-      }
-
+    (workflow: WorkflowSummary) => {
       pendingTransitionRef.current = 'canvas_launch';
       overlayCompletedRef.current = true;
-      push(launch.href);
+      push(
+        withModalParam(
+          removeWorkspaceShellOverlayParams(
+            rawPathname,
+            new URLSearchParams(searchParamsString),
+          ),
+          WORKFLOW_CANVAS_MODAL_PARAM,
+          workflow.id,
+        ),
+      );
     },
-    [activeThreadId, currentHref, effectiveThreadId, href, push],
+    [push, rawPathname, searchParamsString],
   );
+
+  const openWorkflowLibrary = useCallback(() => {
+    const launch = resolveWorkspaceSurfaceLaunch({
+      currentHref,
+      destinationHref: href(APP_ROUTES.AUTOMATION.WORKFLOWS),
+      threadId: effectiveThreadId ?? activeThreadId,
+    });
+    if (launch.history !== 'push' || launch.mode !== 'canvas') {
+      return;
+    }
+
+    pendingTransitionRef.current = 'canvas_launch';
+    overlayCompletedRef.current = true;
+    push(launch.href);
+  }, [activeThreadId, currentHref, effectiveThreadId, href, push]);
 
   const handleAttachWorkflow = useCallback(
     (workflow: WorkflowSummary) => {
@@ -1205,7 +1231,11 @@ function UniversalWorkspaceShellContent({
     return {
       agent: <ConversationDockPanel apiService={agentApiService} />,
       agentTitle: activeThread?.title?.trim() || undefined,
-      contextPanel: <WorkspaceAgentContext contextSidebar={contextSidebar} />,
+      contextPanel: isCreativeToolOpen ? (
+        <LazyCreativeToolPanel />
+      ) : (
+        <WorkspaceAgentContext contextSidebar={contextSidebar} />
+      ),
       isContextOpen: isOutputContextOpen,
       onCloseContext: () => setIsOutputContextOpen(false),
       onNewThread: dockThreads.startThread,
@@ -1232,6 +1262,7 @@ function UniversalWorkspaceShellContent({
     openFullConversation,
     orgHref,
     isAgentOutputSurface,
+    isCreativeToolOpen,
     isOutputContextOpen,
     setIsOutputContextOpen,
     threads,
@@ -1272,9 +1303,7 @@ function UniversalWorkspaceShellContent({
       <div
         className={cn(
           'relative overflow-hidden bg-background',
-          // Desktop: fill the page column under the topbar. Mobile keeps
-          // viewport sizing under the fixed topbar.
-          'min-h-[calc(100dvh-var(--desktop-titlebar-height)-3rem)] md:flex md:min-h-0 md:flex-1 md:flex-col',
+          heightClasses.frame,
         )}
         data-shell-state={state}
         data-workspace-surface={surfaceKey}
@@ -1288,7 +1317,7 @@ function UniversalWorkspaceShellContent({
         </div>
 
         <div
-          className="h-[calc(100dvh-var(--desktop-titlebar-height)-3rem)] min-h-0 md:h-auto md:flex-1"
+          className={heightClasses.regions}
           data-testid="workspace-shell-regions"
         >
           {/* The route owns the canvas. Only the conversation route overlays
@@ -1489,7 +1518,7 @@ function UniversalWorkspaceShellContent({
               <WorkflowPickerOverlay
                 activeBrandId={activeThread?.brandId}
                 onAttachWorkflow={handleAttachWorkflow}
-                onOpenLibrary={() => openWorkflowCanvas()}
+                onOpenLibrary={openWorkflowLibrary}
                 onOpenWorkflow={openWorkflowCanvas}
               />
             ) : undefined
@@ -1522,6 +1551,7 @@ export default function UniversalWorkspaceShell({
           >
             {children}
           </UniversalWorkspaceShellContent>
+          <LazyWorkflowCanvasModal />
         </AnalyticsWorkspaceSurfaceAdapterProvider>
       </WorkspaceSurfaceAdapterProvider>
     </AgentWorkspaceLayoutClient>

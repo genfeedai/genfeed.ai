@@ -1,4 +1,5 @@
 import {
+  downloadDetectedTwitterMedia,
   downloadTwitterImage,
   downloadTwitterMedia,
   type TwitterMediaSource,
@@ -32,6 +33,7 @@ interface TweetMediaOptions {
       | [string, string, string, string];
   };
   quote_tweet_id?: string;
+  reply?: { in_reply_to_tweet_id: string };
   reply_settings?: string;
 }
 
@@ -146,11 +148,12 @@ export class TwitterPublishingService {
     brandId: string,
     mediaUrls: string[],
     caption: string,
-    mediaType: 'image/jpeg' | 'video/mp4' = 'video/mp4',
+    mediaType: 'image/jpeg' | 'video/mp4' | 'detect' = 'video/mp4',
     quoteTweetId?: string,
     settings: ChannelTargetSettings = {},
     credentialId?: string,
     mediaSource: TwitterMediaSource = 'external',
+    inReplyToTweetId?: string,
   ): Promise<string> {
     const url = `TwitterService ${CallerUtil.getCallerName()}`;
 
@@ -170,15 +173,25 @@ export class TwitterPublishingService {
 
       const mediaIds: string[] = [];
       for (const mediaUrl of mediaUrls) {
-        const media = await downloadTwitterMedia(
-          mediaUrl,
-          mediaType,
-          this.configuredMediaUrl,
-          mediaSource,
-        );
+        const media =
+          mediaType === 'detect'
+            ? await downloadDetectedTwitterMedia(
+                mediaUrl,
+                this.configuredMediaUrl,
+                mediaSource,
+              )
+            : {
+                buffer: await downloadTwitterMedia(
+                  mediaUrl,
+                  mediaType,
+                  this.configuredMediaUrl,
+                  mediaSource,
+                ),
+                mediaType,
+              };
         mediaIds.push(
-          await userClient.v2.uploadMedia(media, {
-            media_type: mediaType,
+          await userClient.v2.uploadMedia(media.buffer, {
+            media_type: media.mediaType,
           }),
         );
       }
@@ -191,7 +204,12 @@ export class TwitterPublishingService {
       if (quoteTweetId) {
         tweetOptions.quote_tweet_id = quoteTweetId;
       }
-      const replySettings = resolveTwitterReplySettings(settings);
+      if (inReplyToTweetId) {
+        tweetOptions.reply = { in_reply_to_tweet_id: inReplyToTweetId };
+      }
+      const replySettings = inReplyToTweetId
+        ? undefined
+        : resolveTwitterReplySettings(settings);
       if (replySettings) {
         tweetOptions.reply_settings = replySettings;
       }

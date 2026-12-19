@@ -23,7 +23,7 @@ export default function AgentSettingsShell({
   if (!hasBrandId || isLoading) return <Loading isFullSize={false} />;
   if (!brand)
     return (
-      <Container>
+      <Container label={t('title')}>
         <p className="text-sm text-muted-foreground">{t('brandMissing')}</p>
       </Container>
     );

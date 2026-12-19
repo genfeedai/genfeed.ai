@@ -56,6 +56,16 @@ function ordinaryPosts(prefix: string): OutlierLibraryPostInput[] {
   );
 }
 
+function readMigration(name: string): string {
+  return readFileSync(
+    path.resolve(
+      __dirname,
+      `../../../../../../../packages/prisma/prisma/migrations/${name}/migration.sql`,
+    ),
+    'utf8',
+  );
+}
+
 describe.skipIf(!connectionString)(
   'outlier library store PostgreSQL (#11641)',
   () => {
@@ -89,13 +99,7 @@ describe.skipIf(!connectionString)(
           '20261214110000_outlier_library_x_platform',
           '20261215100000_outlier_post_cover_link',
         ]) {
-          const sql = readFileSync(
-            path.resolve(
-              __dirname,
-              `../../../../../../../packages/prisma/prisma/migrations/${name}/migration.sql`,
-            ),
-            'utf8',
-          );
+          const sql = readMigration(name);
           // platform_settings is not part of this fixture.
           const cut = sql.indexOf('ALTER TABLE "platform_settings"');
           await client.query(cut === -1 ? sql : sql.slice(0, cut));
@@ -109,6 +113,16 @@ describe.skipIf(!connectionString)(
       });
       service = new OutlierLibraryService(asPrismaService(prisma));
     });
+
+    async function runInSchema(sql: string): Promise<void> {
+      const client = await pool.connect();
+      try {
+        await client.query(`SET search_path TO "${schema}"`);
+        await client.query(sql);
+      } finally {
+        client.release(true);
+      }
+    }
 
     afterAll(async () => {
       await prisma?.$disconnect();
@@ -423,6 +437,63 @@ describe.skipIf(!connectionString)(
         ['rank-huge-multiple', 500],
         ['rank-lower', 20],
       ]);
+    });
+
+    it('gives rows an older release wrote the rank the current writer stores, however often it runs (#12378)', async () => {
+      const creatorId = await service.trackCreator({
+        externalId: 'ig-reconcile',
+        handle: 'reconcile',
+        platform: Platform.INSTAGRAM,
+      });
+      await service.recordRead(
+        creatorId,
+        [
+          ...ordinaryPosts('rc'),
+          post('reconcile-capped', 3, 500_000),
+          post('reconcile-never-ranked', 3, 60_000),
+          post('reconcile-stale-high', 3, 40_000),
+          post('reconcile-current', 3, 20_000),
+        ],
+        NOW,
+      );
+      const readRows = async () => ({
+        order: (await service.listOutliers({ limit: 100 }, NOW))
+          .filter((row) => row.creator.id === creatorId)
+          .map((row) => row.externalId),
+        ranks: await prisma.outlierPost.findMany({
+          orderBy: { externalId: 'asc' },
+          select: { externalId: true, rankRatio: true },
+          where: { creatorId },
+        }),
+      });
+      const written = await readRows();
+      expect(written.order).toEqual([
+        'reconcile-capped',
+        'reconcile-never-ranked',
+        'reconcile-stale-high',
+        'reconcile-current',
+      ]);
+
+      // The older release inserts without a rank, or changes the ratio only.
+      for (const [externalId, rankRatio] of [
+        ['reconcile-capped', 12],
+        ['reconcile-never-ranked', 0],
+        ['reconcile-stale-high', 90],
+      ] as const) {
+        await prisma.outlierPost.updateMany({
+          data: { rankRatio },
+          where: { creatorId, externalId },
+        });
+      }
+      expect((await readRows()).order).not.toEqual(written.order);
+
+      const reconcile = readMigration(
+        '20261219100000_reconcile_outlier_rank_ratio',
+      );
+      for (let run = 0; run < 2; run += 1) {
+        await runInSchema(reconcile);
+        expect(await readRows()).toEqual(written);
+      }
     });
 
     it('filters the list by niche, post type and account size, and says which creators have no niche (#12356)', async () => {

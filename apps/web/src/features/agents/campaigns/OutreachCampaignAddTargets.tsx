@@ -44,8 +44,8 @@ export default function OutreachCampaignAddTargets({
         isReadOnly={isUnavailable}
         placeholder={
           isDm
-            ? 'Paste usernames (one per line)&#10;@johndoe&#10;janedoe&#10;@creator123'
-            : 'Paste X post URLs (one per line)&#10;https://x.com/user/status/123456789'
+            ? 'Paste usernames (one per line)\n@johndoe\njanedoe\n@creator123'
+            : 'Paste X post URLs (one per line)\nhttps://x.com/user/status/123456789'
         }
         value={urlInput}
         onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {

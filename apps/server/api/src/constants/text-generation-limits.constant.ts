@@ -15,6 +15,7 @@ function withReasoningAllowance(answerTokens: number): number {
 export const TEXT_GENERATION_LIMITS = {
   articleImagePrompt: withReasoningAllowance(400),
   articleVirality: withReasoningAllowance(700),
+  brandPolicyJudgment: withReasoningAllowance(800),
   contentGeneration: 3000,
   hookGeneration: withReasoningAllowance(900),
   newsletterDraft: 3000,

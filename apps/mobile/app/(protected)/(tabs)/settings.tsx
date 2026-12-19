@@ -8,9 +8,9 @@ import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 
-const pinnedApps = [
-  ['Review', 'checkmark.circle', '/review'],
-  ['Analytics', 'chart.bar', '/analytics'],
+const legalPages = [
+  ['Privacy Policy', '/legal/privacy'],
+  ['Terms of Service', '/legal/terms'],
 ] as const;
 
 export default function Settings() {
@@ -21,39 +21,35 @@ export default function Settings() {
 
   return (
     <ScrollView contentContainerStyle={styles.content} style={styles.container}>
-      <Text style={styles.title}>Pinned apps</Text>
-      <View style={styles.grid}>
-        {pinnedApps.map(([label, icon, path]) => (
-          <Pressable
-            key={path}
-            accessibilityRole="button"
-            style={styles.tile}
-            onPress={() => router.push(path)}
-          >
-            <SymbolView name={icon} size={23} tintColor={colors.primary} />
-            <Text style={styles.label}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
       <View style={styles.header}>
-        <Text style={styles.title}>Settings</Text>
+        <Text style={styles.title}>Account</Text>
         <Text style={styles.subtitle}>{user?.email}</Text>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/connections')}
-        style={[
-          styles.section,
-          { flexDirection: 'row', alignItems: 'center', gap: 12 },
-        ]}
-      >
-        <SymbolView name="link" size={20} tintColor={colors.primary} />
-        <Text style={styles.label}>Social accounts</Text>
-      </Pressable>
       <View style={styles.section}>
         <AppearanceSelector description="Sync appearance across your devices." />
       </View>
-      <Pressable accessibilityRole="button" onPress={() => signOut()}>
+      <View style={styles.section}>
+        {legalPages.map(([label, path]) => (
+          <Pressable
+            key={path}
+            accessibilityRole="button"
+            onPress={() => router.push(path)}
+            style={styles.row}
+          >
+            <Text style={styles.label}>{label}</Text>
+            <SymbolView
+              name="chevron.right"
+              size={14}
+              tintColor={colors.textMuted}
+            />
+          </Pressable>
+        ))}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => signOut()}
+        style={[styles.section, styles.row]}
+      >
         <Text style={styles.label}>Sign out</Text>
       </Pressable>
     </ScrollView>
@@ -62,20 +58,16 @@ export default function Settings() {
 
 const createStyles = (colors: NativeThemeColors) =>
   StyleSheet.create({
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-    tile: {
-      width: '48%',
-      paddingVertical: 12,
-      alignItems: 'center',
-      gap: 8,
-      backgroundColor: colors.bgSecondary,
-      borderRadius: 18,
-    },
     label: {
       color: colors.textPrimary,
-      textAlign: 'center',
-      fontSize: 13,
+      fontSize: 16,
       fontWeight: '600',
+    },
+    row: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      minHeight: 44,
     },
     container: {
       backgroundColor: colors.bgPrimary,

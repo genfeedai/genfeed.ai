@@ -212,11 +212,16 @@ export class WorkflowExecutionController {
     @CurrentUser() user: User,
   ): Promise<{ data: CreditEstimate }> {
     return wrapError(async () => {
-      const estimate = await this.workflowRunControlService.validateCredits(
+      const estimate = await this.workflowRunControlService.validateCredits({
+        actorUserId: user.userId ?? user.id,
+        ...(user.apiKeyId
+          ? { actorScopes: user.scopes ?? [], apiKeyId: user.apiKeyId }
+          : {}),
+        nodeIds: query.nodeIds,
+        organizationId: user.organizationId,
+        runId: query.runId,
         workflowId,
-        user.organizationId,
-        query.nodeIds,
-      );
+      });
 
       return { data: estimate };
     }, 'Failed to estimate credits');

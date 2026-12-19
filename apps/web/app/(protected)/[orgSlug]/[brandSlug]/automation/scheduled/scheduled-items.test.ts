@@ -126,6 +126,27 @@ describe('toAgentScheduledItem', () => {
   });
 });
 
+describe('toAgentScheduledItem next run', () => {
+  const nextRunAt = '2026-12-20T09:00:00.000Z';
+
+  it('keeps the next run of an agent the scheduler will start', () => {
+    expect(
+      toAgentScheduledItem(agent({ consecutiveFailures: 4, nextRunAt }))
+        .nextRunAt,
+    ).toBe(nextRunAt);
+  });
+
+  it.each([
+    { consecutiveFailures: 5 },
+    { requiresManualReactivation: true },
+    { isActive: false },
+  ])('promises no next run when the scheduler skips the agent: %o', (state) => {
+    expect(
+      toAgentScheduledItem(agent({ nextRunAt, ...state })).nextRunAt,
+    ).toBeNull();
+  });
+});
+
 describe('toConversationScheduledItem', () => {
   it('maps a healthy conversation to an active item on its cron with its thread', () => {
     expect(toConversationScheduledItem(conversation())).toEqual({
@@ -250,19 +271,19 @@ describe('filterScheduledItems', () => {
 });
 
 describe('formatScheduledTime', () => {
-  it('formats in the schedule timezone, not the viewer timezone', () => {
+  it('formats in the schedule timezone and names it', () => {
     const noonUtc = '2026-12-07T12:00:00.000Z';
     expect(formatScheduledTime(noonUtc, 'Europe/Paris')).toBe(
-      'Mon, Dec 7, 1:00 PM',
+      'Mon, Dec 7, 1:00 PM GMT+1',
     );
     expect(formatScheduledTime(noonUtc, 'America/Los_Angeles')).toBe(
-      'Mon, Dec 7, 4:00 AM',
+      'Mon, Dec 7, 4:00 AM PST',
     );
   });
 
   it('falls back to UTC for an unknown timezone and returns null for no date', () => {
     expect(formatScheduledTime('2026-12-07T12:00:00.000Z', 'Not/AZone')).toBe(
-      'Mon, Dec 7, 12:00 PM',
+      'Mon, Dec 7, 12:00 PM UTC',
     );
     expect(formatScheduledTime(null, 'UTC')).toBeNull();
     expect(formatScheduledTime('nope', 'UTC')).toBeNull();

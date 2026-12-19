@@ -306,13 +306,23 @@ test.describe('Workflows builder & canvas interactions', () => {
     });
 
     await expect(
-      authenticatedPage.locator('a[href*="/automation/workflows/new"]').first(),
-    ).toBeVisible();
-    await expect(
       authenticatedPage
         .locator('a[href*="/automation/workflows/templates"]')
         .first(),
     ).toBeVisible();
+
+    await authenticatedPage
+      .getByRole('button', { name: 'New Workflow' })
+      .first()
+      .click();
+    const addWorkflow = authenticatedPage.getByRole('dialog', {
+      name: 'New workflow',
+    });
+    await expect(
+      addWorkflow.getByRole('link', { name: 'Browse all templates' }),
+    ).toBeVisible();
+    await addWorkflow.getByRole('link', { name: 'Start from scratch' }).click();
+    await expect(authenticatedPage).toHaveURL(/\/automation\/workflows\/new/);
 
     await expect(authenticatedPage.locator('body')).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);

@@ -122,6 +122,7 @@ function getAccountName(account: IAccountAnalytics): string {
 
 export default function AnalyticsAccounts() {
   const translate = useTranslations('pages.analytics.accounts');
+  const translateTotal = useTranslations('ui.listTotals');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
   const summaryT = useTranslations('ui.rowSidebar.analytics');
   const scope = useCollectionScope();
@@ -515,7 +516,7 @@ export default function AnalyticsAccounts() {
           currentPage={list?.page ?? currentPage}
           onPageChange={changePage}
           totalItems={list?.total}
-          totalLabel="accounts"
+          totalLabel={translateTotal('accounts', { count: list?.total ?? 0 })}
           totalPages={list?.totalPages ?? 1}
         />
       </div>

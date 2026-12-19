@@ -553,7 +553,6 @@ export default function MessagesPage() {
 
   const conversationNavPanel = (
     <MessagesConversationSidebar
-      onOAuthConnect={availableOAuthConnect}
       accounts={filteredAccounts}
       automationState={filters.automationState}
       brandFilter={filters.brandFilter}
@@ -600,34 +599,36 @@ export default function MessagesPage() {
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
       <h1 className="sr-only">{translate('title')}</h1>
       {writeBlockedReason ? (
-        <Alert
-          className="mx-4 mt-3 shrink-0"
-          data-testid="messages-module-notice"
-          variant="info"
-        >
-          <AlertDescription>
-            <p>{writeBlockedReason}</p>
-            {blockedHelp ? (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {blockedHelp}
-              </p>
+        <div className="mx-4 mt-3 shrink-0">
+          <Alert data-testid="messages-module-notice" variant="info">
+            <AlertDescription>
+              <p>{writeBlockedReason}</p>
+              {blockedHelp ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {blockedHelp}
+                </p>
+              ) : null}
+            </AlertDescription>
+            {blockedSettingsHref ? (
+              <AlertActions>
+                <Button
+                  asChild
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.LINK}
+                >
+                  <Link href={blockedSettingsHref}>
+                    {translateModules(
+                      !moduleAccess.isAllowed &&
+                        moduleAccess.reason === 'subscription-required'
+                        ? 'manageSubscription'
+                        : 'manageModules',
+                    )}
+                  </Link>
+                </Button>
+              </AlertActions>
             ) : null}
-          </AlertDescription>
-          {blockedSettingsHref ? (
-            <AlertActions>
-              <Button asChild size={ButtonSize.SM} variant={ButtonVariant.LINK}>
-                <Link href={blockedSettingsHref}>
-                  {translateModules(
-                    !moduleAccess.isAllowed &&
-                      moduleAccess.reason === 'subscription-required'
-                      ? 'manageSubscription'
-                      : 'manageModules',
-                  )}
-                </Link>
-              </Button>
-            </AlertActions>
-          ) : null}
-        </Alert>
+          </Alert>
+        </div>
       ) : null}
       {dmReconnectAccounts.length > 0 ? (
         <div className="mx-4 mt-3 shrink-0">
@@ -643,9 +644,9 @@ export default function MessagesPage() {
         createPortal(conversationNavPanel, target, `messages-nav-${index}`),
       )}
       {pageError ? (
-        <Alert className="mx-4 mt-3 shrink-0" variant="destructive">
-          {pageError}
-        </Alert>
+        <div className="mx-4 mt-3 shrink-0">
+          <Alert variant="destructive">{pageError}</Alert>
+        </div>
       ) : !hasComposer && actionNotice ? (
         <InlineMessage className="mx-4 mt-3 shrink-0" size="xs">
           {actionNotice}

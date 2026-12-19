@@ -173,7 +173,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
               },
               tx,
             ),
-          BALANCE_TX_OPTIONS,
+          { ...BALANCE_TX_OPTIONS, operation: 'credits.deduct' },
         ),
       );
 
@@ -581,7 +581,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     return retryOnCreditConflict(() =>
       this.transactionUtil.runInTransaction(
         (tx) => this.addCreditsCore(input, tx),
-        BALANCE_TX_OPTIONS,
+        { ...BALANCE_TX_OPTIONS, operation: 'credits.add' },
       ),
     );
   }
@@ -725,10 +725,10 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
       const { currentBalance, newBalance, wasApplied } =
         await retryOnCreditConflict(() =>
-          this.transactionUtil.runInTransaction(
-            (tx) => refundCore(tx),
-            BALANCE_TX_OPTIONS,
-          ),
+          this.transactionUtil.runInTransaction((tx) => refundCore(tx), {
+            ...BALANCE_TX_OPTIONS,
+            operation: 'credits.refund',
+          }),
         );
 
       if (!wasApplied) return;
@@ -925,10 +925,10 @@ export class CreditsUtilsService implements ICreditsUtilsService {
       // concurrent write is possible and is retried like a credit addition.
       const { balanceAfterReset, currentBalance } = await retryOnCreditConflict(
         () =>
-          this.transactionUtil.runInTransaction(
-            (tx) => resetCore(tx),
-            BALANCE_TX_OPTIONS,
-          ),
+          this.transactionUtil.runInTransaction((tx) => resetCore(tx), {
+            ...BALANCE_TX_OPTIONS,
+            operation: 'credits.reset',
+          }),
       );
 
       if (newCreditAmount > 0) {

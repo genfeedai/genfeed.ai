@@ -46,6 +46,7 @@ export default function OutreachCampaignsList() {
   const currentPage = Number(searchParams.get('page')) || 1;
   const { href } = useOrgUrl();
   const translate = useTranslations('common.outreachCampaign');
+  const translateTotal = useTranslations('ui.listTotals');
   const { brandId, isReady, organizationId, pageScope } = useCollectionScope();
   const isFetchReady = isCollectionFetchReady({
     brandId,
@@ -108,6 +109,7 @@ export default function OutreachCampaignsList() {
   const isLoading = isPending;
   const campaigns = campaignsQuery.data?.all ?? EMPTY_CAMPAIGNS;
   const pageCampaigns = campaignsQuery.data?.page ?? EMPTY_CAMPAIGNS;
+  const pageTotals = campaignsQuery.data?.totals ?? EMPTY_PAGE_TOTALS;
   const isRefreshing = isFetching && !isPending;
 
   useNotifyOnLoadError({
@@ -304,8 +306,10 @@ export default function OutreachCampaignsList() {
         {!isLoading && pageCampaigns.length > 0 ? (
           <AutoPagination
             showTotal
-            totalLabel="sequences"
-            totals={campaignsQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
+            totalLabel={translateTotal('sequences', {
+              count: pageTotals.totalDocs,
+            })}
+            totals={pageTotals}
           />
         ) : null}
       </div>

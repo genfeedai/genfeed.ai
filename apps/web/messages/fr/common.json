@@ -189,7 +189,6 @@
       "referralTitle": "Gagnez 10 % en crédits",
       "resets": "Réinitialisation",
       "retryBalance": "Réessayer le solde",
-      "title": "Crédits",
       "viewReferrals": "Voir les affiliés"
     },
     "members": {
@@ -633,7 +632,6 @@
         "load": "Impossible de charger la mémoire de l'organisation",
         "update": "Impossible de mettre à jour cette entrée de mémoire"
       },
-      "heading": "Mémoire de l'organisation",
       "notifications": {
         "archived": "Mémoire archivée",
         "corrected": "Mémoire corrigée",
@@ -2200,6 +2198,7 @@
   "selectionActions": {
     "count": "{count} sélectionné(s)",
     "download": "Télécharger",
+    "restore": "Restaurer",
     "merge": "Fusionner"
   },
   "commandPalette": {
@@ -2217,9 +2216,9 @@
       "modeQuickCreate": "Création rapide",
       "runTechnique": "Lance la technique « {name} » pour ma marque.",
       "startHere": "Commencer ici",
-      "techniqueKind": "Technique",
       "techniques": "Techniques",
-      "title": "Que voulez-vous créer ?"
+      "title": "Que voulez-vous créer ?",
+      "trendPrompt": "Crée une publication sur la tendance « {topic} »."
     },
     "hideOutputs": "Masquer les résultats",
     "showOutputs": "Afficher les résultats"
@@ -2642,7 +2641,6 @@
         "run": "Impossible de lancer l'exécution.",
         "update": "Impossible de mettre à jour la planification."
       },
-      "newConversation": "Planifier une conversation",
       "conversation": {
         "titleCreate": "Planifier une conversation",
         "titleEdit": "Modifier la conversation planifiée",
@@ -2721,6 +2719,7 @@
       "factCreditsToday": "Crédits aujourd'hui",
       "factLastRun": "Dernière exécution",
       "factNextRun": "Prochaine exécution",
+      "factStatus": "Statut",
       "factType": "Type",
       "contentError": "Impossible de charger le contenu de l'agent.",
       "contentLabel": "Contenu de l'agent",
@@ -2739,6 +2738,8 @@
       "needsYouFailures": "{count, plural, one {# exécution consécutive a échoué} other {# exécutions consécutives ont échoué}}.",
       "needsYouLowCredits": "En pause jusqu'à ce que votre organisation ait au moins {threshold} crédits. L'agent reprend seul à sa prochaine exécution après l'ajout de crédits.",
       "pausedLowCredits": "En pause : crédits insuffisants",
+      "statusActive": "Actif",
+      "statusInactive": "Inactif",
       "topUp": "Ajouter des crédits",
       "needsYouPendingReview": "{count, plural, one {# publication attend} other {# publications attendent}} une relecture.",
       "needsYouTitle": "Besoin de vous",
@@ -3170,6 +3171,52 @@
         "unpriced": "Exécuter {name} peut utiliser des crédits.",
         "insufficient": "Exécuter {name} nécessite environ {credits} crédits et votre solde est inférieur.",
         "confirm": "Exécuter"
+      },
+      "creation": {
+        "allWorkflows": "Tous les workflows",
+        "browseTemplates": "Voir tous les modèles",
+        "customDescription": "Besoin de quelque chose de sur mesure ? Partez de zéro, ou décrivez-le et l’agent le crée avec vous.",
+        "describeInChat": "Décrire dans le chat",
+        "description": "Partez d’un workflow prêt à l’emploi en un clic, ou créez le vôtre.",
+        "moreWorkflows": "Plus de workflows",
+        "startFromScratch": "Partir de zéro",
+        "title": "Nouveau workflow"
+      }
+    },
+    "runsPage": {
+      "title": "Exécutions",
+      "views": {
+        "day": "Jour",
+        "week": "Semaine",
+        "month": "Mois",
+        "runs": "Historique des exécutions",
+        "schedules": "Planifications"
+      },
+      "new": {
+        "label": "Nouveau",
+        "workflow": "Exécuter ou planifier un workflow",
+        "conversation": "Planifier une conversation",
+        "agent": "Ajouter un agent"
+      },
+      "states": {
+        "cancelled": "Annulée",
+        "completed": "Terminée",
+        "failed": "Échouée",
+        "running": "En cours",
+        "upcoming": "À venir"
+      },
+      "counts": {
+        "cancelled": "{count, plural, one {# annulée} other {# annulées}}",
+        "completed": "{count, plural, one {# terminée} other {# terminées}}",
+        "failed": "{count, plural, one {# échouée} other {# échouées}}",
+        "running": "{count} en cours",
+        "upcoming": "{count} à venir"
+      },
+      "notices": {
+        "paused": "{count, plural, one {# planification en pause n’apparaît} other {# planifications en pause n’apparaissent}} pas dans le calendrier.",
+        "showPaused": "Voir celles en pause",
+        "truncated": "Cette période contient trop d’exécutions pour toutes les afficher. Les plus anciennes manquent.",
+        "schedulesFailed": "Certaines planifications n’ont pas pu être chargées. Des exécutions à venir peuvent manquer."
       }
     }
   },
@@ -3308,7 +3355,6 @@
       "allAccounts": "Tous les comptes",
       "allBrands": "Toutes les marques",
       "brand": "Marque",
-      "chooseBrandToConnect": "Choisissez une marque dans les filtres avant de connecter un compte.",
       "navAria": "Conversations sociales",
       "needsYou": "Besoin de vous",
       "nextPage": "Page suivante des conversations",
@@ -3401,6 +3447,7 @@
     "genericFailureReason": "La génération a échoué.",
     "retry": "Réessayer",
     "retryAriaLabel": "Réessayer la génération",
+    "restore": "Restaurer",
     "moveToTrash": "Mettre à la corbeille"
   },
   "articleDetail": {
@@ -4088,5 +4135,53 @@
       "enhance": "Améliorer - 1 crédit",
       "enhancing": "Amélioration…"
     }
+  },
+  "signedOutStart": {
+    "pageTitle": "Accueil",
+    "pageDescription": "Découvrez Genfeed avant de vous connecter : commencez un fil, parcourez des exemples et obtenez l’app Mac.",
+    "navLabel": "Genfeed",
+    "newThread": "Nouveau fil",
+    "library": "Bibliothèque",
+    "calendar": "Calendrier",
+    "analytics": "Analytique",
+    "threads": "Fils",
+    "threadsEmpty": "Vos fils apparaîtront ici.",
+    "signIn": "Se connecter",
+    "createAccount": "Créer un compte",
+    "getMacApp": "Obtenir l’app Mac",
+    "title": "Que voulez-vous créer ?",
+    "suggestions": {
+      "reel": "Créer un reel pour mon prochain lancement",
+      "clips": "Découper mon podcast en shorts",
+      "trends": "Quelles sont les tendances dans ma niche ?",
+      "weekly": "Chaque lundi, transformer mon podcast en clips"
+    },
+    "macTitle": "Genfeed est encore mieux sur votre Mac",
+    "macDescription": "Travaillez avec les fichiers déjà présents sur votre ordinateur.",
+    "download": "Télécharger",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Décrivez ce que vous voulez créer",
+    "send": "Envoyer",
+    "notSignedIn": "Je ne peux pas encore lancer ceci : vous n’êtes pas connecté et n’avez pas de crédits.",
+    "signInAndBuy": "Se connecter et acheter des crédits",
+    "messageKept": "Votre message est conservé.",
+    "sample": "Contenu d’exemple. Connectez-vous pour voir le vôtre.",
+    "librarySamples": {
+      "reel": "Exemple de reel",
+      "portrait": "Exemple de portrait",
+      "clip": "Exemple de clip",
+      "cover": "Exemple de couverture",
+      "voice": "Exemple de voix off",
+      "post": "Exemple de publication"
+    },
+    "days": {
+      "mon": "Lun",
+      "tue": "Mar",
+      "wed": "Mer",
+      "thu": "Jeu",
+      "fri": "Ven"
+    },
+    "free": "Libre",
+    "analyticsTitle": "Vues par publication"
   }
 }

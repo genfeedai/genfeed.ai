@@ -490,6 +490,8 @@
     "openInEditorTooltip": "Ouvrir dans l’éditeur du Studio",
     "openFullSize": "Ouvrir l’aperçu en taille réelle",
     "rename": "Renommer",
+    "restore": "Restaurer",
+    "restoreTooltip": "Sortir cet élément de la corbeille",
     "repostVariant": "Republier une variante",
     "repostVariantTooltip": "Créer une nouvelle version à republier",
     "translate": "Traduire",
@@ -514,6 +516,10 @@
     "error": "Impossible de télécharger. Veuillez réessayer.",
     "watermarkError": "Impossible de créer le téléchargement avec filigrane. Configurez un texte de filigrane ou un logo dans Paramètres de la marque → Kit de marque, puis réessayez.",
     "errorTitle": "Échec du téléchargement"
+  },
+  "assetLabel": {
+    "untitled": "Ressource sans titre",
+    "untitledVoice": "Voix sans titre"
   },
   "generationStatus": {
     "asset": "élément",
@@ -1904,5 +1910,20 @@
       "videoCodec": "Format vidéo",
       "width": "Largeur"
     }
+  },
+  "listTotals": {
+    "accounts": "{count, plural, one {compte} other {comptes}}",
+    "brands": "{count, plural, one {marque} other {marques}}",
+    "campaigns": "{count, plural, one {campagne} other {campagnes}}",
+    "members": "{count, plural, one {membre} other {membres}}",
+    "memories": "{count, plural, one {mémoire} other {mémoires}}",
+    "models": "{count, plural, one {modèle} other {modèles}}",
+    "posts": "{count, plural, one {publication} other {publications}}",
+    "programs": "{count, plural, one {programme} other {programmes}}",
+    "runs": "{count, plural, one {exécution} other {exécutions}}",
+    "sequences": "{count, plural, one {séquence} other {séquences}}",
+    "skills": "{count, plural, one {compétence} other {compétences}}",
+    "targets": "{count, plural, one {cible} other {cibles}}",
+    "winners": "{count, plural, one {gagnant} other {gagnants}}"
   }
 }

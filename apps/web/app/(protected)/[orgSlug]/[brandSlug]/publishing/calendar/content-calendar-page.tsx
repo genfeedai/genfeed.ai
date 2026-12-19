@@ -238,7 +238,6 @@ export default function ContentCalendarPage({
   const {
     setOverflowNode,
     setFiltersNode,
-    setLeadingNode,
     setRefresh,
     setScheduleActionsNode,
     setViewToggleNode,
@@ -429,26 +428,28 @@ export default function ContentCalendarPage({
     [credentialOptions, filters, platformOptions],
   );
 
+  // A new article joins no campaign, so only the Publishing desk offers it. The
+  // campaign shell owns the "..." menu of its own bar.
   const newArticleAction = useMemo(
-    () => (
-      <SubbarOverflowMenu
-        actions={[
-          {
-            icon: <FileText className="size-4" />,
-            id: 'new-article',
-            label: translate('newArticle'),
-            onSelect: () => openModal(ModalEnum.ARTICLE),
-          },
-        ]}
-      />
-    ),
-    [translate],
+    () =>
+      campaignId ? null : (
+        <SubbarOverflowMenu
+          actions={[
+            {
+              icon: <FileText className="size-4" />,
+              id: 'new-article',
+              label: translate('newArticle'),
+              onSelect: () => openModal(ModalEnum.ARTICLE),
+            },
+          ]}
+        />
+      ),
+    [campaignId, translate],
   );
 
   // Every control lives in the host's sub bar (the Publishing desk or the
-  // campaign shell): the period navigation on the left, then filters, the view
-  // dropdown, the cadence actions and the primary action. Nothing sits above
-  // the grid.
+  // campaign shell), on the title row: the cadence actions, filters, then the
+  // view dropdown and its period navigation. Nothing sits above the grid.
   // use-effect-audit: ignore registers the toolbar nodes with the page shell
   useEffect(() => {
     setFiltersNode(filterMenu);
@@ -466,7 +467,6 @@ export default function ContentCalendarPage({
   // use-effect-audit: ignore clears the layout slots it registered when the page unmounts
   useEffect(() => {
     return () => {
-      setLeadingNode(null);
       setViewToggleNode(null);
       setFiltersNode(null);
       setScheduleActionsNode(null);
@@ -475,17 +475,20 @@ export default function ContentCalendarPage({
   }, [
     setOverflowNode,
     setFiltersNode,
-    setLeadingNode,
     setScheduleActionsNode,
     setViewToggleNode,
   ]);
 
   const handleToolbarChange = useCallback(
     ({ navigation, viewMenu }: CalendarToolbar) => {
-      setLeadingNode(navigation);
-      setViewToggleNode(viewMenu);
+      setViewToggleNode(
+        <>
+          {viewMenu}
+          {navigation}
+        </>,
+      );
     },
-    [setLeadingNode, setViewToggleNode],
+    [setViewToggleNode],
   );
 
   const modal = (

@@ -12,13 +12,28 @@ import {
 import ReleaseContent from './release-content';
 
 export const revalidate = 300;
+export const dynamicParams = true;
 
 interface ReleasePageProps {
   params: Promise<{ version: string }>;
 }
 
+/** A failed list leaves release pages to render, then cache, on first visit. */
+export async function generateStaticParams(): Promise<{ version: string }[]> {
+  try {
+    const releases = await getPublishedReleases();
+    return releases.map((release) => ({ version: release.tag }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Lets a failed lookup throw: only a version missing from a complete list is a
+ * 404, and Next.js keeps serving the last good page when a refresh throws.
+ */
 async function findRelease(version: string) {
-  const releases = await getPublishedReleases().catch(() => []);
+  const releases = await getPublishedReleases();
   return releases.find(
     (release) => release.tag === decodeURIComponent(version),
   );

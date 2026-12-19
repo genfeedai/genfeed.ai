@@ -3,11 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { ExecutableNode } from '../types';
 import { createExecutableActionNode } from './action-node';
 import {
-  calculateCreditEstimate,
   DEFAULT_CREDIT_COSTS,
   filterByBudget,
   getNodeCreditCost,
-  hasInsufficientCredits,
 } from './credit-calculator';
 
 function makeNode(
@@ -42,88 +40,6 @@ function makeNode(
   };
 }
 
-describe('calculateCreditEstimate', () => {
-  it('should return zero credits for empty node list', () => {
-    const result = calculateCreditEstimate([], 100);
-
-    expect(result.totalCredits).toBe(0);
-    expect(result.breakdown).toHaveLength(0);
-    expect(result.hasInsufficientCredits).toBe(false);
-    expect(result.availableCredits).toBe(100);
-  });
-
-  it('should calculate cost for a single node using default costs', () => {
-    const result = calculateCreditEstimate([makeNode('n1', 'imageGen')], 100);
-
-    expect(result.totalCredits).toBe(5);
-    expect(result.breakdown).toHaveLength(1);
-    expect(result.breakdown[0]).toEqual({
-      credits: 5,
-      nodeId: 'n1',
-      nodeType: 'imageGen',
-    });
-  });
-
-  it('should sum costs for multiple nodes', () => {
-    const result = calculateCreditEstimate(
-      [
-        makeNode('n1', 'imageGen'),
-        makeNode('n2', 'videoGen'),
-        makeNode('n3', 'upscale'),
-      ],
-      100,
-    );
-
-    // imageGen=5, videoGen=10, upscale=2
-    expect(result.totalCredits).toBe(17);
-    expect(result.breakdown).toHaveLength(3);
-  });
-
-  it('should use custom costs when provided', () => {
-    const result = calculateCreditEstimate([makeNode('n1', 'imageGen')], 100, {
-      imageGen: 20,
-    });
-
-    expect(result.totalCredits).toBe(20);
-    expect(result.breakdown[0].credits).toBe(20);
-  });
-
-  it('should reject raw product node types', () => {
-    expect(() =>
-      calculateCreditEstimate([makeNode('n1', 'unknownType')], 100),
-    ).toThrow('must use the Genfeed action envelope');
-  });
-
-  it('should flag insufficient credits when total exceeds available', () => {
-    const result = calculateCreditEstimate([makeNode('n1', 'videoGen')], 5);
-
-    // videoGen = 10, available = 5
-    expect(result.hasInsufficientCredits).toBe(true);
-  });
-
-  it('should not flag insufficient credits when total equals available', () => {
-    const result = calculateCreditEstimate([makeNode('n1', 'videoGen')], 10);
-
-    // videoGen = 10, available = 10
-    expect(result.hasInsufficientCredits).toBe(false);
-  });
-
-  it('should not flag insufficient credits when under budget', () => {
-    const result = calculateCreditEstimate(
-      [makeNode('n1', 'effect-captions')],
-      100,
-    );
-
-    expect(result.hasInsufficientCredits).toBe(false);
-  });
-
-  it('should correctly report available credits', () => {
-    const result = calculateCreditEstimate([makeNode('n1', 'imageGen')], 42);
-
-    expect(result.availableCredits).toBe(42);
-  });
-});
-
 describe('getNodeCreditCost', () => {
   it('should return default cost for known node types', () => {
     expect(getNodeCreditCost('imageGen')).toBe(5);
@@ -152,47 +68,6 @@ describe('getNodeCreditCost', () => {
 
   it('should fall back to default if custom cost does not cover the type', () => {
     expect(getNodeCreditCost('imageGen', { upscale: 99 })).toBe(5);
-  });
-});
-
-describe('hasInsufficientCredits', () => {
-  it('should return true when cost exceeds available credits', () => {
-    const result = hasInsufficientCredits(
-      [makeNode('n1', 'videoGen'), makeNode('n2', 'imageGen')],
-      10,
-    );
-
-    // 10 + 5 = 15 > 10
-    expect(result).toBe(true);
-  });
-
-  it('should return false when cost is within budget', () => {
-    const result = hasInsufficientCredits(
-      [makeNode('n1', 'effect-captions')],
-      100,
-    );
-
-    expect(result).toBe(false);
-  });
-
-  it('should return false when cost equals available credits', () => {
-    const result = hasInsufficientCredits([makeNode('n1', 'videoGen')], 10);
-
-    expect(result).toBe(false);
-  });
-
-  it('should return false for empty nodes', () => {
-    const result = hasInsufficientCredits([], 0);
-
-    expect(result).toBe(false);
-  });
-
-  it('should use custom costs when provided', () => {
-    const result = hasInsufficientCredits([makeNode('n1', 'imageGen')], 3, {
-      imageGen: 100,
-    });
-
-    expect(result).toBe(true);
   });
 });
 

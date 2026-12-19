@@ -317,8 +317,20 @@ vi.mock('@/features/workflows/utils/status-helpers', () => ({
     lifecycle === 'published' || lifecycle === 'archived',
 }));
 
+vi.mock('./AddWorkflowDialog', () => ({
+  default: ({ isOpen }: { isOpen: boolean }) =>
+    isOpen ? <div role="dialog">Add workflow</div> : null,
+}));
+
 vi.mock('./EmptyWorkflowState', () => ({
-  default: () => <div>Empty workflows</div>,
+  default: ({ onCreate }: { onCreate: () => void }) => (
+    <div>
+      Empty workflows
+      <button type="button" onClick={onCreate}>
+        Create Workflow
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('./useWorkflowLibraryPage', () => ({
@@ -407,7 +419,7 @@ describe('WorkflowLibraryPage card semantics', () => {
     expect(screen.getAllByTestId('section-topbar')).toHaveLength(1);
     const toolbar = screen.getByTestId('section-topbar');
     const search = screen.getByPlaceholderText('Search workflows');
-    const newWorkflow = screen.getAllByRole('link', {
+    const newWorkflow = screen.getAllByRole('button', {
       name: 'New Workflow',
     })[0];
 
@@ -651,10 +663,12 @@ describe('WorkflowLibraryPage card semantics', () => {
 
     const topbar = screen.getByTestId('section-topbar');
     const search = screen.getByPlaceholderText('Search workflows');
-    const createLinks = screen.getAllByRole('link', { name: 'New Workflow' });
+    const createButtons = screen.getAllByRole('button', {
+      name: 'New Workflow',
+    });
 
     expect(topbar).toContainElement(search);
-    expect(createLinks.some((link) => topbar.contains(link))).toBe(true);
+    expect(createButtons.some((button) => topbar.contains(button))).toBe(true);
     expect(topbar).toContainElement(
       screen.getByRole('link', { name: 'Templates' }),
     );
@@ -670,8 +684,23 @@ describe('WorkflowLibraryPage card semantics', () => {
 
     expect(screen.getByPlaceholderText('Search workflows')).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: 'New Workflow' }),
+      screen.queryByRole('button', { name: 'New Workflow' }),
     ).not.toBeInTheDocument();
     expect(screen.getByText('Empty workflows')).toBeInTheDocument();
+  });
+
+  it('opens the Add workflow dialog from the toolbar and the empty state', () => {
+    const { unmount } = render(<WorkflowLibraryPage />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'New Workflow' })[0]);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    unmount();
+
+    mocks.isLoading = false;
+    mocks.workflows = [];
+    render(<WorkflowLibraryPage />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Create Workflow' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

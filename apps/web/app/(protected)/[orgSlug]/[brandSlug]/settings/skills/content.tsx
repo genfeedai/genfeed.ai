@@ -67,6 +67,7 @@ const PATH_SEPARATOR_CHAR_PATTERN = /[\\/?#]/;
 
 export default function BrandSettingsSkillsPage() {
   const translate = useTranslations('common.settings.skills');
+  const translateTotal = useTranslations('ui.listTotals');
   const params = useRouteParams<{ brandSlug: string; orgSlug: string }>();
   const { push, replace } = useRouter();
   const pathname = usePathname();
@@ -947,7 +948,11 @@ export default function BrandSettingsSkillsPage() {
         skills={skills}
       />
       <div className="mt-4">
-        <AutoPagination showTotal totalLabel="skills" totals={pageTotals} />
+        <AutoPagination
+          showTotal
+          totalLabel={translateTotal('skills', { count: pageTotals.totalDocs })}
+          totals={pageTotals}
+        />
       </div>
 
       <SkillDetailPanel
