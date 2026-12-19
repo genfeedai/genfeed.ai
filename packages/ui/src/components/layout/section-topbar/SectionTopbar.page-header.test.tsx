@@ -134,7 +134,7 @@ describe('SectionTopbar in the page header', () => {
     ).toBeNull();
   });
 
-  it('lets a long tab strip shrink beside the search', () => {
+  it('moves tabs that do not fit beside the search to their own line', () => {
     renderInPageHeader(
       <SectionTopbar
         title="Cameras"
@@ -146,6 +146,7 @@ describe('SectionTopbar in the page header', () => {
 
     const tabs = within(slots.tools).getByTestId('section-topbar-tabs');
     expect(tabs).toHaveClass('min-w-0', 'max-w-full');
+    expect(tabs.parentElement).toHaveClass('flex-wrap');
     expect(tabs).toContainElement(
       screen.getByRole('navigation', { name: 'Elements' }),
     );
