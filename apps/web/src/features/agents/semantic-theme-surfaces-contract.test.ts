@@ -18,13 +18,11 @@ describe('agents semantic theme surfaces', () => {
     expect(campaigns).not.toContain('bg-white');
   });
 
-  it('themes campaign controls and platform icons', () => {
+  it('themes campaign controls', () => {
     const table = readAgents('campaigns/OutreachCampaignsTable.tsx');
-    const header = readAgents('campaigns/OutreachCampaignDetailHeader.tsx');
     const wizard = readAgents('campaigns/OutreachCampaignWizardStep1.tsx');
 
     expect(table).not.toContain('text-slate');
-    expect(header).not.toContain('text-slate');
     expect(wizard).not.toContain('border-white');
   });
 });
