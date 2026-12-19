@@ -344,7 +344,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockAgentSocketHandshake(page);
     await mockLocalThread(page);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     await expect(
@@ -365,7 +365,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockAgentSocketHandshake(page);
     await mockLocalThread(page, [IMAGE_CARD]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     for (const label of FOLLOW_UPS) {
@@ -387,7 +387,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockAgentSocketHandshake(page);
     await mockLocalThread(page, [WHAT_WORKED_CARD]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     const card = page.getByTestId('what-worked-card');
@@ -414,7 +414,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockAgentSocketHandshake(page);
     await mockLocalThread(page, [{ ...WHAT_WORKED_CARD, items: [] }]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     await expect(page.getByText('Nothing to learn from yet')).toBeVisible();
@@ -458,7 +458,7 @@ test.describe('Cards on a local runtime turn', () => {
       },
     ]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     const card = page.getByTestId('brief-card');
@@ -482,7 +482,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockAgentSocketHandshake(page);
     await mockLocalThread(page, [BRIEF_CARD]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     const card = page.getByTestId('brief-card');
@@ -523,7 +523,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockVersionAssets(page);
     await mockLocalThread(page, [VERSIONS_CARD]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     const card = page.getByTestId('versions-card');
@@ -561,7 +561,7 @@ test.describe('Cards on a local runtime turn', () => {
     await mockVersionAssets(page);
     await mockLocalThread(page, [VERSIONS_CARD]);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page);
 
     await page

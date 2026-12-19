@@ -216,7 +216,7 @@ async function mockThread(
 }
 
 async function openThread(page: Page): Promise<void> {
-  const url = orgPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}?view=full`);
+  const url = orgPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`);
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await assertNoErrorBoundaryFallback(page, url);
 }

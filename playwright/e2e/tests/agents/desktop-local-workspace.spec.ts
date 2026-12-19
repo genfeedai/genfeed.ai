@@ -280,7 +280,7 @@ test.describe('Local agent work on this computer', () => {
     await installDesktopBridge(page, { tools: EDITING_TOOLS });
     await mockLocalThread(page);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page, page.url());
 
     const bar = page.getByTestId('agent-desktop-runtime-bar');
@@ -300,7 +300,7 @@ test.describe('Local agent work on this computer', () => {
     await installDesktopBridge(page, { tools: EDITING_TOOLS });
     await mockLocalThread(page);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page, page.url());
 
     await page
@@ -321,7 +321,7 @@ test.describe('Local agent work on this computer', () => {
     await installDesktopBridge(page, { tools: [] });
     await mockLocalThread(page);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page, page.url());
 
     const card = page.getByTestId('local-run-card');
@@ -347,7 +347,7 @@ test.describe('Local agent work on this computer', () => {
     await mockAgentSocketHandshake(page);
     await mockLocalThread(page);
 
-    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page, page.url());
 
     await expect(

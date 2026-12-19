@@ -303,7 +303,7 @@ test.describe('Agent master conversation layout', () => {
       }
     });
 
-    await page.goto(`${ORG}/agent/${CHILD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${CHILD_ID}`);
     await assertNoErrorBoundaryFallback(page);
     await expect(
       page.getByRole('heading', { name: request.title }),
@@ -464,12 +464,12 @@ test.describe('Agent master conversation layout', () => {
     ).toBeLessThanOrEqual(4);
   });
 
-  test('resizes the master and Threads panes from the divider and remembers it', async ({
+  test('resizes the conversation and outputs panes from the divider and remembers it', async ({
     authenticatedPage: page,
   }) => {
     await openMaster(page);
     await page
-      .getByRole('button', { name: 'Show threads', exact: true })
+      .getByRole('button', { name: 'Show outputs', exact: true })
       .click();
     const agent = page.getByTestId('agent-output-agent-pane');
     const divider = page.getByRole('separator', { name: 'Resize panes' });
@@ -510,7 +510,7 @@ test.describe('Agent master conversation layout', () => {
       page.getByText('Schedule my posts for the week, take 8'),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Hide threads', exact: true }),
+      page.getByRole('button', { name: 'Hide outputs', exact: true }),
     ).toHaveAttribute('aria-expanded', 'true');
     await expect(divider).toBeVisible();
     await expect(divider).toHaveAttribute('aria-valuenow', String(share));
