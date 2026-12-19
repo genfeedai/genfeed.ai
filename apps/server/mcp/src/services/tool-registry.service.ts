@@ -93,6 +93,7 @@ import type { McpApprovalAnswer } from '@mcp/shared/interfaces/approval.interfac
 import type { CardDirectAnswers } from '@mcp/shared/interfaces/mcp-card-direct-answer.interface';
 import type { McpResource } from '@mcp/shared/interfaces/mcp-resource.interface';
 import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
+import type { UngrantedTool } from '@mcp/shared/interfaces/tool-discovery.interface';
 import { accountToolText } from '@mcp/shared/utils/tool-result-text.util';
 import { handleAccountManagementTool } from '@mcp/tools/account-management.tool';
 import { handleAdsGatewayTool } from '@mcp/tools/ads-gateway.tool';
@@ -178,6 +179,7 @@ import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 import {
   type McpPermissions,
   permissionDenial,
+  ungrantedTools,
   visibleTools,
 } from './mcp-permissions';
 
@@ -273,18 +275,35 @@ export class ToolRegistryService implements OnModuleInit {
     accessMode: McpAccessMode = this.requestAccessMode,
     permissions = this.permissions,
   ): McpToolOutput[] {
-    const tools = filterToolsByRole(
+    const tools = this.getRoleCatalog(role, accessMode);
+    return permissions ? visibleTools(tools, permissions, accessMode) : tools;
+  }
+
+  private getRoleCatalog(
+    role: McpRole,
+    accessMode: McpAccessMode,
+  ): McpToolOutput[] {
+    return filterToolsByRole(
       toMcpTools(getToolsForSurface('mcp'))
         .filter((tool) => isToolAllowedInMcpAccessMode(accessMode, tool.name))
         .map(withCardMetadata),
       role,
     );
-    return permissions ? visibleTools(tools, permissions, accessMode) : tools;
   }
 
   /** The tools this connection lists. */
   getTools(): McpToolOutput[] {
     return this.getToolsForRole(this.requestRole);
+  }
+
+  /** The tools this connection would list had it been granted their scope. */
+  get ungrantedTools(): UngrantedTool[] {
+    if (!this.permissions) return [];
+    return ungrantedTools(
+      this.getRoleCatalog(this.requestRole, this.requestAccessMode),
+      this.permissions,
+      this.requestAccessMode,
+    );
   }
 
   getResources(): McpResource[] {

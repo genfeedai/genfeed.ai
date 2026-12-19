@@ -528,6 +528,37 @@ describe('StreamableHttpService (real SDK integration)', () => {
       }
     });
   });
+  it('says which permission a hidden tool needs instead of calling it unknown', async () => {
+    await withServer(async (baseUrl) => {
+      const findTools = async (args: Record<string, string>) => {
+        const call = await postModern(
+          baseUrl,
+          'tools/call',
+          { name: 'find_tools', arguments: args },
+          { Authorization: 'Bearer limited' },
+        );
+        return call.body.result.content[0].text as string;
+      };
+
+      for (const name of ['manage_workflow', 'execute_workflow']) {
+        const described = await findTools({ name });
+        expect(described).toContain('workflows:write');
+        expect(described).toContain('reconnect Genfeed');
+        expect(described).not.toContain('Unknown tool');
+      }
+      expect(await findTools({ query: 'manage_workflow' })).toContain(
+        'workflows:write',
+      );
+      // Operator tools stay undisclosed, and a tool that does not exist is unknown.
+      expect(await findTools({ name: 'manage_operator' })).toContain(
+        'Unknown tool',
+      );
+      expect(await findTools({ name: 'no_such_tool' })).toContain(
+        'Unknown tool',
+      );
+      expect(await findTools({})).not.toContain('manage_operator');
+    });
+  });
   it('delivers tool changes on the authenticated subscription stream', async () => {
     await withServer(async (baseUrl) => {
       const response = await fetch(`${baseUrl}/mcp`, {
