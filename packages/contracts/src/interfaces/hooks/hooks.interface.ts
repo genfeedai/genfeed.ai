@@ -149,6 +149,7 @@ export interface ActivitiesReturn {
   filteredActivities: IActivity[];
   setFilter: (filter: string) => void;
   refresh: () => Promise<void>;
+  clearCompletedActivities: (activityIds: string[]) => Promise<void>;
   markActivitiesAsRead: (activityIds?: string[]) => Promise<void>;
   toggleActivityRead: (activityId: string) => Promise<void>;
   activityStats: {

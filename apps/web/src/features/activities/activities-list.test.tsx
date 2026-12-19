@@ -47,6 +47,7 @@ vi.mock('@/hooks/data/activities/use-activities/use-activities', () => ({
     activities: mockActivities,
     pageTotals: { totalDocs: 61, totalPages: 5 },
     activityStats: { statusCounts: {}, todayCount: 0, total: 0 },
+    clearCompletedActivities: vi.fn(() => Promise.resolve()),
     error: null,
     filter: '',
     filteredActivities: mockActivities,

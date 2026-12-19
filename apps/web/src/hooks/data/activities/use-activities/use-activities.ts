@@ -303,6 +303,30 @@ export function useActivities({
     [getActivitiesService, refetchAfterReadChange],
   );
 
+  const clearCompletedActivities = useCallback(
+    async (activityIds: string[]) => {
+      if (activityIds.length === 0) {
+        return;
+      }
+
+      await withSilentOperation({
+        errorMessage: 'Failed to clear completed activities',
+        onSuccess: refetchAfterReadChange,
+        operation: async () => {
+          const service = await getActivitiesService();
+          return service.bulkPatch({
+            ids: activityIds,
+            isDeleted: true,
+            isRead: true,
+            type: 'activity-bulk-patch',
+          });
+        },
+        url: `PATCH /activities/bulk [clear ${activityIds.length} completed]`,
+      });
+    },
+    [getActivitiesService, refetchAfterReadChange],
+  );
+
   const markActivitiesAsRead = useCallback(
     async (activityIds?: string[]) => {
       let idsToMark: string[];
@@ -331,10 +355,11 @@ export function useActivities({
           errorMessage: 'Failed to update activity status',
           operation: async () => {
             const service = await getActivitiesService();
-            if (activity.postGroup || activity.foldedActivityIds?.length) {
+            const rowIds = rowActivityIds(activity);
+            if (activity.postGroup || rowIds.length > 1) {
               return await bulkPatchReadState(
                 service,
-                rowActivityIds(activity),
+                rowIds,
                 !activity.isRead,
                 () => {
                   isWritten = true;
@@ -370,6 +395,7 @@ export function useActivities({
         }
       : EMPTY_PAGE_TOTALS,
     activityStats,
+    clearCompletedActivities,
     error,
     filter,
     filteredActivities,

@@ -175,6 +175,7 @@ vi.mock('@/hooks/data/activities/use-activities/use-activities', () => ({
     return {
       activities: mocks.activities,
       activityStats: { statusCounts: {}, todayCount: 0, total: 0 },
+      clearCompletedActivities: vi.fn(),
       error: null,
       filter: '',
       filteredActivities: mocks.activities,
