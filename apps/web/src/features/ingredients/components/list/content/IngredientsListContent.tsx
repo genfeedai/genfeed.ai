@@ -17,7 +17,6 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { useAuthorizedMediaPreview } from '@genfeedai/hooks/media/use-authorized-media-preview';
-import { useIntersectionObserver } from '@genfeedai/hooks/ui/use-intersection-observer/use-intersection-observer';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 import { resolveIngredientAspectRatio } from '@genfeedai/utils/media/ingredient-aspect-ratio.util';
 import {
@@ -42,7 +41,6 @@ import CardIcon from '@ui/card/icon/CardIcon';
 import { SkeletonList } from '@ui/display/skeleton/skeleton';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
-import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { Badge } from '@ui/primitives/badge';
@@ -63,7 +61,7 @@ import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import IngredientOriginBadge from '@/components/ingredients/ingredient-origin-badge';
 import IngredientTagChips from '@/components/ingredients/ingredient-tag-chips';
 import { requestLibraryAssetRename } from '@/components/ingredients/inspector/library-asset-metadata-event';
@@ -79,6 +77,7 @@ import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import FailedIngredientsRecovery from '@/features/ingredients/components/ingredients/list/recovery/FailedIngredientsRecovery';
 import IngredientSound from '@/features/ingredients/components/ingredients/sound/IngredientSound';
 import IngredientStatusCell from '@/features/ingredients/components/list/content/IngredientStatusCell';
+import IngredientTableVideoPreview from '@/features/ingredients/components/list/content/IngredientTableVideoPreview';
 import IngredientVideoHoverPreview from '@/features/ingredients/components/list/content/IngredientVideoHoverPreview';
 import { useInspectedIngredientUrl } from '@/features/ingredients/hooks/use-inspected-ingredient-url/use-inspected-ingredient-url';
 import type { IngredientsListContentProps } from '@/features/ingredients/props/ingredients-list.props';
@@ -98,67 +97,13 @@ const LibraryCanvas = dynamic(
   },
 );
 
-function IngredientTableVideoPreview({
-  url,
-  label,
+function IngredientTablePreview({
+  ingredient,
+  onInspect,
 }: {
-  url: string;
-  label: string;
+  ingredient: IIngredient;
+  onInspect: (ingredient: IIngredient) => void;
 }) {
-  const { ref, isIntersecting } = useIntersectionObserver<HTMLDivElement>({
-    rootMargin: '100px',
-    triggerOnce: true,
-  });
-  const [isReady, setIsReady] = useState(false);
-  const [hasError, setHasError] = useState(false);
-
-  return (
-    <div
-      ref={ref}
-      role="img"
-      aria-label={label}
-      className="relative flex size-10 items-center justify-center overflow-hidden rounded-md bg-foreground/5 text-muted-foreground"
-    >
-      {!isReady || hasError ? (
-        <Film className="size-4" data-testid="ingredient-preview-fallback" />
-      ) : null}
-      {isIntersecting && !hasError ? (
-        <div
-          data-testid="ingredient-video-preview"
-          className={`pointer-events-none absolute inset-0 size-10 ${isReady ? 'opacity-100' : 'opacity-0'}`}
-        >
-          <VideoPlayer
-            src={url}
-            mediaClassName="object-cover"
-            config={{
-              autoPlay: false,
-              controls: false,
-              muted: true,
-              loop: false,
-              playsInline: true,
-              preload: 'metadata',
-            }}
-            mediaProps={{
-              'aria-hidden': true,
-              tabIndex: -1,
-              onLoadedMetadata: (event) => {
-                const video = event.currentTarget;
-                if (Number.isFinite(video.duration) && video.duration > 0) {
-                  video.currentTime = Math.min(0.05, video.duration / 2);
-                }
-              },
-              onLoadedData: () => setIsReady(true),
-              onSeeked: () => setIsReady(true),
-              onError: () => setHasError(true),
-            }}
-          />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function IngredientTablePreview({ ingredient }: { ingredient: IIngredient }) {
   const grant = useAuthorizedMediaPreview(ingredient);
   const label = getIngredientDisplayLabel(ingredient) || 'Asset preview';
   const isVideo = isVideoIngredient(ingredient);
@@ -260,6 +205,7 @@ function IngredientTablePreview({ ingredient }: { ingredient: IIngredient }) {
     <IngredientVideoHoverPreview
       aspectRatio={resolveIngredientAspectRatio(ingredient)}
       label={label}
+      onOpen={() => onInspect(ingredient)}
       videoUrl={playableVideoUrl}
     >
       {thumbnail}
@@ -463,6 +409,17 @@ export default function IngredientsListContent({
   const isAdminScope = scope === PageScope.SUPERADMIN;
   const isWorkspaceScope = !isAdminScope;
 
+  const revealInspector = useContextSidebar()?.reveal;
+  const inspectedUrl = useInspectedIngredientUrl();
+  const inspectIngredient = useCallback(
+    (ingredient: IIngredient) => {
+      inspectedUrl.remember(ingredient.id);
+      setSelectedAsset(ingredient);
+      revealInspector?.();
+    },
+    [inspectedUrl, revealInspector, setSelectedAsset],
+  );
+
   const columns = useMemo(
     () => [
       {
@@ -470,7 +427,10 @@ export default function IngredientsListContent({
         header: '',
         key: 'ingredientUrl',
         render: (ingredient: IIngredient) => (
-          <IngredientTablePreview ingredient={ingredient} />
+          <IngredientTablePreview
+            ingredient={ingredient}
+            onInspect={inspectIngredient}
+          />
         ),
       },
       {
@@ -594,19 +554,15 @@ export default function IngredientsListContent({
         ),
       },
     ],
-    [translate, isActionsEnabled, handleReviewUpdated, isAdminScope],
+    [
+      translate,
+      isActionsEnabled,
+      handleReviewUpdated,
+      inspectIngredient,
+      isAdminScope,
+    ],
   );
 
-  const revealInspector = useContextSidebar()?.reveal;
-  const inspectedUrl = useInspectedIngredientUrl();
-  const inspectIngredient = useCallback(
-    (ingredient: IIngredient) => {
-      inspectedUrl.remember(ingredient.id);
-      setSelectedAsset(ingredient);
-      revealInspector?.();
-    },
-    [inspectedUrl, revealInspector, setSelectedAsset],
-  );
   // The name is edited in the inspector, so Rename opens it on the asset with
   // its title field ready to type in.
   const renameIngredient = useCallback(
