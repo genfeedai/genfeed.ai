@@ -6,7 +6,6 @@ import {
   CardGap,
   CardPadding,
   CardVariant,
-  formatEnumLabel,
   WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
@@ -19,29 +18,18 @@ import {
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
 import Loading from '@ui/loading/default/Loading';
-import {
-  Alert,
-  AlertActions,
-  AlertDescription,
-  AlertTitle,
-} from '@ui/primitives/alert';
-import { Badge } from '@ui/primitives/badge';
+import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
-import {
-  Check,
-  Clock,
-  ExternalLink,
-  RefreshCw,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { Clock, ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import RunApproval from '@/features/workflows/components/run-inspector/RunApproval';
+import RunStatusBadge from '@/features/workflows/components/run-inspector/RunStatusBadge';
 import {
   describeCadence,
   formatNextRunAt,
@@ -52,6 +40,7 @@ import {
   type ExecutionResult,
   type WorkflowInputVariable,
 } from '@/features/workflows/services/workflow-api';
+import { getPendingApproval } from '@/features/workflows/utils/workflow-run';
 import {
   appendWorkflowThread,
   resolveWorkflowSurfaceRoute,
@@ -67,12 +56,6 @@ interface WorkflowAgentScopeMetadata {
   readonly threadId?: string;
 }
 
-interface WorkflowPendingApproval {
-  readonly nodeId?: string;
-  readonly requestedAt?: string;
-  readonly timeoutHours?: number;
-}
-
 interface WorkflowLastApproval {
   readonly approved?: boolean;
   readonly approvedAt?: string;
@@ -83,7 +66,6 @@ interface WorkflowLastApproval {
 interface WorkflowInspectorMetadata extends Record<string, unknown> {
   readonly agentScope?: WorkflowAgentScopeMetadata;
   readonly lastApproval?: WorkflowLastApproval;
-  readonly pendingApproval?: WorkflowPendingApproval | null;
   readonly source?: string;
 }
 
@@ -145,7 +127,6 @@ export function WorkflowSurfaceInspector({
     Boolean(selection.executionId || selection.workflowId),
   );
   const [isResuming, setIsResuming] = useState(false);
-  const [isSubmittingApproval, setIsSubmittingApproval] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const getService = useAuthedService(createWorkflowApiService);
@@ -233,7 +214,6 @@ export function WorkflowSurfaceInspector({
 
   const metadata = (execution?.metadata ?? {}) as WorkflowInspectorMetadata;
   const isSystemExecution = metadata.isSystemAction === true;
-  const pendingApproval = metadata.pendingApproval ?? null;
   const requiredInputs =
     workflow?.inputVariables?.filter((variable) => variable.required) ?? [];
   const workflowId =
@@ -256,51 +236,12 @@ export function WorkflowSurfaceInspector({
         )
       : null;
 
-  const submitApproval = useCallback(
-    async (approved: boolean): Promise<void> => {
-      if (!workflowId || !execution || !pendingApproval?.nodeId) {
-        return;
-      }
-
-      setIsSubmittingApproval(true);
-      setError(null);
-      try {
-        const service = await getService();
-        await service.submitApproval(
-          workflowId,
-          execution.id,
-          pendingApproval.nodeId,
-          approved,
-          approved ? undefined : 'Rejected from workflow run inspector',
-          threadId && contextVersion !== undefined
-            ? { expectedContextVersion: contextVersion, threadId }
-            : undefined,
-        );
-        setReloadKey((current) => current + 1);
-      } catch (cause) {
-        logger.error('Failed to submit workflow inspector approval', {
-          approved,
-          cause,
-          executionId: execution.id,
-          workflowId,
-        });
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : 'Failed to submit workflow approval',
-        );
-      } finally {
-        setIsSubmittingApproval(false);
-      }
-    },
-    [
-      contextVersion,
-      execution,
-      getService,
-      pendingApproval?.nodeId,
-      threadId,
-      workflowId,
-    ],
+  const actionContext = useMemo(
+    () =>
+      threadId && contextVersion !== undefined
+        ? { expectedContextVersion: contextVersion, threadId }
+        : undefined,
+    [contextVersion, threadId],
   );
 
   const resumeExecution = useCallback(async (): Promise<void> => {
@@ -315,9 +256,7 @@ export function WorkflowSurfaceInspector({
       const resumed = await service.resumeExecution(
         workflowId,
         execution.id,
-        threadId && contextVersion !== undefined
-          ? { expectedContextVersion: contextVersion, threadId }
-          : undefined,
+        actionContext,
       );
       push(
         appendWorkflowThread(
@@ -340,7 +279,7 @@ export function WorkflowSurfaceInspector({
       setIsResuming(false);
     }
   }, [
-    contextVersion,
+    actionContext,
     execution,
     getService,
     push,
@@ -427,9 +366,10 @@ export function WorkflowSurfaceInspector({
             </p>
           </div>
           {execution ? (
-            <Badge variant="secondary">
-              {formatEnumLabel(execution.status)}
-            </Badge>
+            <RunStatusBadge
+              isAwaitingApproval={getPendingApproval(execution) !== null}
+              status={execution.status}
+            />
           ) : null}
         </div>
 
@@ -528,47 +468,13 @@ export function WorkflowSurfaceInspector({
             Approvals
           </Text>
         </div>
-        {pendingApproval?.nodeId ? (
-          <div className="mt-3 space-y-3">
-            <Alert size="sm" variant="warning">
-              <AlertTitle>Review required</AlertTitle>
-              <AlertDescription>
-                <MetaLine
-                  isInline
-                  items={[
-                    <>
-                      {'Node '}
-                      {pendingApproval.nodeId}
-                    </>,
-                    formatTimestamp(pendingApproval.requestedAt)
-                      ? formatTimestamp(pendingApproval.requestedAt)
-                      : null,
-                  ]}
-                />
-              </AlertDescription>
-            </Alert>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                disabled={isSubmittingApproval}
-                icon={<Check className="size-4" />}
-                onClick={() => void submitApproval(true)}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.DEFAULT}
-                withWrapper={false}
-              >
-                Approve
-              </Button>
-              <Button
-                disabled={isSubmittingApproval}
-                icon={<X className="size-4" />}
-                onClick={() => void submitApproval(false)}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-                withWrapper={false}
-              >
-                Reject
-              </Button>
-            </div>
+        {execution && getPendingApproval(execution) ? (
+          <div className="mt-3">
+            <RunApproval
+              actionContext={actionContext}
+              execution={execution}
+              onDecided={() => setReloadKey((current) => current + 1)}
+            />
           </div>
         ) : metadata.lastApproval ? (
           <MetaLine

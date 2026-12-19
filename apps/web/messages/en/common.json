@@ -2487,6 +2487,7 @@
       "statusCompleted": "Completed",
       "statusFailed": "Failed",
       "statusPending": "Pending",
+      "statusAwaitingApproval": "Waiting for approval",
       "statusRunning": "Running",
       "justNow": "just now",
       "minutesAgo": "{minutes}m ago",
@@ -2677,6 +2678,10 @@
         "noOutputsYet": "Media appears here as steps finish.",
         "summary": "Summary",
         "details": "Details",
+        "awaitingApproval": "This run is waiting for approval",
+        "approve": "Approve",
+        "reject": "Reject",
+        "approvalFailed": "Your decision could not be saved. Try again.",
         "panelTabs": "Run sections"
       },
       "runConfirm": {

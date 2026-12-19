@@ -11,10 +11,8 @@ import {
 import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
-import {
-  formatExecutionDuration,
-  getExecutionStatusLabel,
-} from '@/features/automation/utils/workflow-execution.helpers';
+import { formatExecutionDuration } from '@/features/automation/utils/workflow-execution.helpers';
+import RunStatusBadge from '@/features/workflows/components/run-inspector/RunStatusBadge';
 import type { ExecutionStepRowProps } from '@/features/workflows/props/execution-detail.props';
 import {
   getElapsedMs,
@@ -23,12 +21,10 @@ import {
 
 export default function ExecutionStepRow({
   accounting,
+  isAwaitingApproval,
   step,
 }: ExecutionStepRowProps) {
   const translate = useTranslations('common.automation.workflows.runDetail');
-  const translateStatus = useTranslations(
-    'common.automation.workflowExecutions',
-  );
   const { title, typeLabel } = getExecutionStepLabel(step);
   const elapsedMs = getElapsedMs(step.startedAt, step.completedAt);
   const credits = accounting?.knownActualCredits || step.creditsUsed || 0;
@@ -62,11 +58,16 @@ export default function ExecutionStepRow({
         }
         title={title}
         trailing={
-          <Badge status={step.status.toLowerCase()}>
-            {step.status === WORKFLOW_NODE_RESULT_SKIPPED
-              ? translate('statusSkipped')
-              : getExecutionStatusLabel(step.status, translateStatus)}
-          </Badge>
+          step.status === WORKFLOW_NODE_RESULT_SKIPPED ? (
+            <Badge status={step.status.toLowerCase()}>
+              {translate('statusSkipped')}
+            </Badge>
+          ) : (
+            <RunStatusBadge
+              isAwaitingApproval={isAwaitingApproval}
+              status={step.status}
+            />
+          )
         }
       />
       {hasDetails ? (

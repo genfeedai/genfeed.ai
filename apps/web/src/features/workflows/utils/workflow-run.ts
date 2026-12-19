@@ -1,3 +1,4 @@
+import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { ExecutionResult } from '@/features/workflows/services/workflow-api';
 import {
@@ -10,17 +11,32 @@ export function isSystemRun(execution: ExecutionResult): boolean {
   return execution.metadata?.isSystemAction === true;
 }
 
-export function getFailedStepName(execution: ExecutionResult): string | null {
-  const { failedNodeId } = execution;
-  if (!failedNodeId) {
-    return null;
-  }
-  const failedStep = execution.nodeResults.find(
-    (step) => step.nodeId === failedNodeId,
+/**
+ * The decision a run waits for. Only a running run can be decided: a cancelled
+ * or failed one may still carry the question it stopped at.
+ */
+export function getPendingApproval(execution: ExecutionResult) {
+  const pendingApproval = execution.metadata?.pendingApproval;
+  return execution.status === WorkflowExecutionStatus.RUNNING &&
+    pendingApproval?.nodeId
+    ? pendingApproval
+    : null;
+}
+
+export function getStepName(
+  execution: ExecutionResult,
+  nodeId: string,
+): string | null {
+  const step = (execution.nodeResults ?? []).find(
+    (result) => result.nodeId === nodeId,
   );
-  return failedStep
-    ? getExecutionStepLabel(failedStep).title
-    : getStepIdLabel(failedNodeId);
+  return step ? getExecutionStepLabel(step).title : getStepIdLabel(nodeId);
+}
+
+export function getFailedStepName(execution: ExecutionResult): string | null {
+  return execution.failedNodeId
+    ? getStepName(execution, execution.failedNodeId)
+    : null;
 }
 
 export function getRunPath(executionId: string): string {

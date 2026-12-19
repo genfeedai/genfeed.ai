@@ -1,7 +1,16 @@
+import {
+  createTestQueryClient,
+  queryClientWrapper,
+} from '@app-tests/query-client.harness';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render as renderBare,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { metaLineText } from '@ui/typography/meta-line.testing';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
@@ -56,6 +65,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { WorkflowSurfaceInspector } from './WorkflowSurfaceInspector';
+
+const render = (ui: ReactElement) =>
+  renderBare(ui, { wrapper: queryClientWrapper(createTestQueryClient()) });
 
 describe('WorkflowSurfaceInspector', () => {
   it('renders selected run loading before effects can start its first lookup', () => {
@@ -226,7 +238,11 @@ describe('WorkflowSurfaceInspector', () => {
     expect(screen.getByText('Provided for this run')).toBeInTheDocument();
     expect(screen.getByText('conversation')).toBeInTheDocument();
     expect(screen.getByText(metaLineText('v4 · agent'))).toBeInTheDocument();
-    expect(screen.getByText('Review required')).toBeInTheDocument();
+    expect(
+      screen.getByText('This run is waiting for approval'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Waiting for approval')).toBeInTheDocument();
+    expect(screen.queryByText('Running')).toBeNull();
     expect(
       screen.getByText(metaLineText(/Enabled · Every day at 9:00 AM/)),
     ).toBeInTheDocument();

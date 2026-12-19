@@ -1,5 +1,7 @@
+import type { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
 import type { ExecutionResult } from '@/features/workflows/services/workflow-api';
+import type { WorkflowActionContext } from '@/features/workflows/services/workflow-api.types';
 
 export type WorkflowRunBusyAction = 'cancel' | 'resume' | 'run-again';
 
@@ -46,6 +48,17 @@ export interface RunInspectorProps {
 
 export interface RunSectionProps {
   execution: ExecutionResult;
+}
+
+export interface RunApprovalProps extends RunSectionProps {
+  /** The conversation the decision is made from, when there is one. */
+  actionContext?: WorkflowActionContext;
+  onDecided?: VoidFunction;
+}
+
+export interface RunStatusBadgeProps {
+  isAwaitingApproval: boolean;
+  status: WorkflowExecutionStatus;
 }
 
 export interface RunFailureProps extends RunSectionProps {

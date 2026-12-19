@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
     getExecution: vi.fn(),
     listExecutionOutputs: vi.fn(),
     resumeExecution: vi.fn(),
+    submitApproval: vi.fn(),
   },
   notify: { error: vi.fn(), success: vi.fn() },
 }));
@@ -123,6 +124,25 @@ describe('RunInspector', () => {
     });
     mocks.service.execute.mockResolvedValue({});
     mocks.service.cancel.mockResolvedValue({});
+  });
+
+  it('lets a person approve a waiting run from the panel', async () => {
+    mocks.service.getExecution.mockResolvedValue({
+      ...completedRun,
+      metadata: { pendingApproval: { nodeId: 'finalCheck' } },
+      status: 'RUNNING',
+    });
+    mocks.service.submitApproval.mockImplementation(async () => {
+      mocks.service.getExecution.mockResolvedValue(completedRun);
+    });
+    renderInspector();
+
+    expect(await screen.findByText('Waiting for approval')).toBeInTheDocument();
+    expect(screen.queryByText('Running')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+    expect(await screen.findByText('Completed')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
   it('links each media the run made to its asset in the Library', async () => {

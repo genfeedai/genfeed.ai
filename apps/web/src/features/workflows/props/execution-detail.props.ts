@@ -23,6 +23,8 @@ export interface ExecutionFailureNoticeProps {
 
 export interface ExecutionStepRowProps {
   accounting?: WorkflowNodeAccounting;
+  /** The run waits for a person to decide on this step. */
+  isAwaitingApproval: boolean;
   step: ExecutionNodeResult;
 }
 
