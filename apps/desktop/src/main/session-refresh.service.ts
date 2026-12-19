@@ -1,4 +1,5 @@
-import type { DesktopSessionService, IDesktopSession } from './session.service';
+import type { DesktopSessionService } from './session.service';
+import type { IDesktopSession } from './session-record.util';
 
 /** Well inside the server's 7-day window, so a running app never expires. */
 export const SESSION_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1_000;

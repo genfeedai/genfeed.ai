@@ -1,15 +1,26 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { isObjectLike } from '@genfeedai/contracts/constants/type-guards.constant';
-import type {
-  IDesktopSession as IDesktopContractSession,
-  IDesktopEnvironment,
-} from '@genfeedai/contracts/desktop';
+import type { IDesktopEnvironment } from '@genfeedai/contracts/desktop';
 import {
   assertCredentialStorageAvailable,
   decryptCredential,
   encryptCredential,
   isCredentialStorageAvailable,
 } from './secure-storage.util';
+import {
+  type ConfirmedDesktopSession,
+  checkDesktopSession,
+  type DesktopSessionCheck,
+} from './session-check.util';
+import {
+  deserializeSession,
+  type IDesktopSession,
+  type IDesktopSessionCookie,
+  isOptionalString,
+  parseSessionCookie,
+  SESSION_COOKIE_NAMES,
+  serializeSession,
+} from './session-record.util';
 import type { DesktopKeyValueStore } from './store.service';
 
 const PLUS_SIGNS_PATTERN = /\+/g;
@@ -39,11 +50,6 @@ const DESKTOP_AUTH_SCHEME = 'genfeedai-desktop';
 const DESKTOP_AUTH_PATH = 'auth';
 const DESKTOP_AUTH_PROTOCOL = `${DESKTOP_AUTH_SCHEME}:`;
 const DESKTOP_AUTH_ALLOWED_PATHS = new Set(['', '/']);
-const SESSION_COOKIE_NAMES = new Set([
-  '__Secure-better-auth.session_token',
-  'better-auth.session_token',
-]);
-
 interface DesktopAuthExchangeResponse {
   issuedAt?: string;
   session?: unknown;
@@ -78,20 +84,6 @@ export interface DesktopCookieStore {
   get(filter: DesktopCookieGetFilter): Promise<DesktopStoredCookie[]>;
   remove(url: string, name: string): Promise<void>;
   set(details: DesktopCookieSetDetails): Promise<void>;
-}
-
-export interface IDesktopSessionCookie {
-  cookieName: string;
-  cookieValue: string;
-  expiresAt: string;
-  httpOnly: boolean;
-  path: string;
-  sameSite: 'lax' | 'none' | 'strict';
-  secure: boolean;
-}
-
-export interface IDesktopSession extends IDesktopContractSession {
-  sessionCookie: IDesktopSessionCookie;
 }
 
 interface IDesktopAuthCallbackError {
@@ -133,15 +125,6 @@ function readContinuation(value: unknown): string | undefined {
     : undefined;
 }
 
-interface ResolvedDesktopUser {
-  userEmail?: string;
-  userId: string;
-  userName?: string;
-}
-
-const isOptionalString = (value: unknown): value is string | undefined =>
-  value === undefined || typeof value === 'string';
-
 const parseDesktopAuthExchangeResponse = (
   value: unknown,
 ): DesktopAuthExchangeResponse | null => {
@@ -171,114 +154,6 @@ const parseDesktopAuthExchangeResponse = (
     userName,
   };
 };
-
-const parseWhoamiUser = (value: unknown): ResolvedDesktopUser | null => {
-  if (
-    !isObjectLike(value) ||
-    !isObjectLike(value.data) ||
-    !isObjectLike(value.data.user)
-  ) {
-    return null;
-  }
-
-  const { email, id, name } = value.data.user;
-
-  if (
-    !isOptionalString(email) ||
-    typeof id !== 'string' ||
-    id.length === 0 ||
-    !isOptionalString(name)
-  ) {
-    return null;
-  }
-
-  return {
-    userEmail: email,
-    userId: id,
-    userName: name,
-  };
-};
-
-const parseSessionCookie = (value: unknown): IDesktopSessionCookie | null => {
-  if (!isObjectLike(value)) {
-    return null;
-  }
-
-  const {
-    cookieName,
-    cookieValue,
-    expiresAt,
-    httpOnly,
-    path,
-    sameSite,
-    secure,
-  } = value;
-  const expirationTime =
-    typeof expiresAt === 'string' ? Date.parse(expiresAt) : Number.NaN;
-
-  if (
-    typeof cookieName !== 'string' ||
-    !SESSION_COOKIE_NAMES.has(cookieName) ||
-    typeof cookieValue !== 'string' ||
-    cookieValue.length === 0 ||
-    typeof expiresAt !== 'string' ||
-    !Number.isFinite(expirationTime) ||
-    typeof httpOnly !== 'boolean' ||
-    path !== '/' ||
-    (sameSite !== 'lax' && sameSite !== 'none' && sameSite !== 'strict') ||
-    typeof secure !== 'boolean'
-  ) {
-    return null;
-  }
-
-  return {
-    cookieName,
-    cookieValue,
-    expiresAt,
-    httpOnly,
-    path,
-    sameSite,
-    secure,
-  };
-};
-
-const parseDesktopSession = (value: unknown): IDesktopSession | null => {
-  if (!isObjectLike(value)) {
-    return null;
-  }
-
-  const { issuedAt, sessionCookie, token, userEmail, userId, userName } = value;
-  const parsedCookie = parseSessionCookie(sessionCookie);
-
-  if (
-    typeof issuedAt !== 'string' ||
-    !Number.isFinite(Date.parse(issuedAt)) ||
-    !parsedCookie ||
-    typeof token !== 'string' ||
-    !token.startsWith('gf_') ||
-    !isOptionalString(userEmail) ||
-    typeof userId !== 'string' ||
-    userId.length === 0 ||
-    !isOptionalString(userName)
-  ) {
-    return null;
-  }
-
-  return {
-    issuedAt,
-    sessionCookie: parsedCookie,
-    token,
-    userEmail,
-    userId,
-    userName,
-  };
-};
-
-const serializeSession = (session: IDesktopSession): string =>
-  JSON.stringify(session);
-
-const deserializeSession = (value: string): IDesktopSession | null =>
-  parseDesktopSession(JSON.parse(value) as unknown);
 
 const toBase64Url = (input: Buffer): string =>
   input
@@ -364,134 +239,7 @@ const formatExchangeFailureMessage = (
   return `Genfeed could not finish desktop sign-in (HTTP ${status}). Try again.`;
 };
 
-const SESSION_CHECK_TIMEOUT_MS = 4_000;
-
 type DesktopLog = (level: 'error' | 'info', message: string) => void;
-
-type CredentialCheck<T> =
-  | { status: 'rejected'; reason: string }
-  | { status: 'unavailable'; reason: string }
-  | { status: 'valid'; value: T };
-
-interface ConfirmedDesktopSession {
-  sessionExpiresAt: string;
-  user: ResolvedDesktopUser;
-}
-
-export type DesktopSessionCheck = CredentialCheck<ConfirmedDesktopSession>;
-
-/** Names a failure (`TimeoutError`, `ENOTFOUND`) without its message. */
-const describeNetworkError = (error: unknown): string => {
-  if (!(error instanceof Error)) return 'unknown error';
-  const { cause } = error;
-  return isObjectLike(cause) && typeof cause.code === 'string'
-    ? cause.code
-    : error.name;
-};
-
-/**
- * Asks the API one question about a stored credential. Only `parse` (for a 2xx
- * body) or a 401 can reject it; a network error, timeout, 5xx, rate limit or
- * unreadable body says nothing about the credential and is `unavailable`.
- */
-async function checkCredential<T>(
-  name: string,
-  url: string,
-  headers: Record<string, string>,
-  parse: (body: unknown) => CredentialCheck<T>,
-): Promise<CredentialCheck<T>> {
-  try {
-    const response = await fetch(url, {
-      headers,
-      signal: AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS),
-    });
-
-    if (response.status === 401) {
-      return { reason: `${name} rejected (HTTP 401)`, status: 'rejected' };
-    }
-
-    if (!response.ok) {
-      return {
-        reason: `${name} check failed (HTTP ${response.status})`,
-        status: 'unavailable',
-      };
-    }
-
-    return parse(await response.json());
-  } catch (error) {
-    return {
-      reason: `${name} check failed (${describeNetworkError(error)})`,
-      status: 'unavailable',
-    };
-  }
-}
-
-const parseApiKeyCheck = (
-  body: unknown,
-): CredentialCheck<ResolvedDesktopUser> => {
-  const user = parseWhoamiUser(body);
-
-  return user
-    ? { status: 'valid', value: user }
-    : { reason: 'API key check was unreadable', status: 'unavailable' };
-};
-
-/** Better Auth answers 200 `null` once a session is revoked or expired. */
-const parseWebSessionCheck = (body: unknown): CredentialCheck<string> => {
-  if (body === null) {
-    return {
-      reason: 'web session was revoked or has expired',
-      status: 'rejected',
-    };
-  }
-
-  const expiresAt =
-    isObjectLike(body) && isObjectLike(body.session)
-      ? body.session.expiresAt
-      : undefined;
-
-  return typeof expiresAt === 'string' && Number.isFinite(Date.parse(expiresAt))
-    ? { status: 'valid', value: expiresAt }
-    : { reason: 'web session check was unreadable', status: 'unavailable' };
-};
-
-/**
- * Checks both stored credentials. Reading the web session is also what renews
- * it: the server extends a session that is in use and returns the new expiry.
- */
-async function checkDesktopSession(
-  apiEndpoint: string,
-  session: IDesktopSession,
-): Promise<DesktopSessionCheck> {
-  const { cookieName, cookieValue } = session.sessionCookie;
-  const [apiKey, webSession] = await Promise.all([
-    checkCredential(
-      'API key',
-      `${apiEndpoint}/auth/whoami`,
-      {
-        Authorization: `Bearer ${session.token}`,
-        'Content-Type': 'application/json',
-      },
-      parseApiKeyCheck,
-    ),
-    checkCredential(
-      'web session',
-      `${apiEndpoint}/auth/get-session`,
-      { Cookie: `${cookieName}=${cookieValue}` },
-      parseWebSessionCheck,
-    ),
-  ]);
-
-  if (apiKey.status === 'rejected') return apiKey;
-  if (webSession.status === 'rejected') return webSession;
-  if (apiKey.status === 'unavailable') return apiKey;
-  if (webSession.status === 'unavailable') return webSession;
-
-  return {
-    status: 'valid',
-    value: { sessionExpiresAt: webSession.value, user: apiKey.value },
-  };
-}
 
 export class DesktopSessionService {
   static prefetchSessionCheck(

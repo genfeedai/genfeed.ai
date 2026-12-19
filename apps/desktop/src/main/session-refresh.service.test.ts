@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from 'bun:test';
 import { EventEmitter } from 'node:events';
-import type { IDesktopSession } from './session.service';
+import type { IDesktopSession } from './session-record.util';
 import {
   DesktopSessionRefreshService,
   SESSION_REFRESH_INTERVAL_MS,

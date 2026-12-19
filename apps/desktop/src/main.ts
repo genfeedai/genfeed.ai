@@ -84,8 +84,8 @@ import {
 import {
   type DesktopAuthCallbackResult,
   DesktopSessionService,
-  type IDesktopSession,
 } from './main/session.service';
+import type { IDesktopSession } from './main/session-record.util';
 import { DesktopSessionRefreshService } from './main/session-refresh.service';
 import { DesktopShortcutsService } from './main/shortcuts.service';
 import { DesktopStoreService } from './main/store.service';
