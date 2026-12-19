@@ -86,7 +86,7 @@ describe('WorkflowTemplateDetailsPanel', () => {
       name: 'Preview of Keyframe Contact Sheet',
     });
     expect(decodeURIComponent(preview.getAttribute('src') ?? '')).toContain(
-      'https://cdn.genfeed.ai/assets/workflow-previews/keyframes.webp',
+      'https://cdn.genfeed.ai/assets/workflow-previews/pictures/keyframe-contact-sheet.webp',
     );
     expect(screen.getByText('Illustrative example')).toBeVisible();
     expect(

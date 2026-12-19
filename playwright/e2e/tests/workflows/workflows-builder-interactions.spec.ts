@@ -149,15 +149,9 @@ test.describe('Workflows builder & canvas interactions', () => {
     );
     await expect(tiles.nth(2)).toBeVisible();
     const featured = tiles.first();
-    await expect(featured.locator('video')).toHaveAttribute(
-      'src',
-      'https://cdn.genfeed.ai/assets/workflow-previews/fashion-camera-loop.mp4',
-    );
-    await expect
-      .poll(() =>
-        featured.locator('video').evaluate((video) => video.readyState),
-      )
-      .toBeGreaterThan(1);
+    await expect(
+      featured.getByRole('img', { name: 'Preview of Fashion Camera Loop' }),
+    ).toHaveAttribute('src', /workflow-previews.+fashion-camera-loop\.webp/);
     await page.setViewportSize({ width: 1440, height: 940 });
     const sameRow = () =>
       tiles.evaluateAll(
