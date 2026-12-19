@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  AGENT_RESULT_MODAL_PARAM,
   CONNECTORS_MODAL_PARAM,
   SETTINGS_MODAL_PARAM,
   WORKFLOW_CANVAS_MODAL_PARAM,
@@ -11,7 +12,7 @@ import { useCallback, useMemo } from 'react';
 /**
  * The page the URL points at: the same page and query, with
  * `?workflow-canvas=` set to `workflowId`, or removed. One modal at a time, so
- * Settings and Connectors close.
+ * Settings, Connectors and an open agent result close.
  */
 function buildWorkflowCanvasModalHref(
   pathname: string,
@@ -20,6 +21,7 @@ function buildWorkflowCanvasModalHref(
 ): string {
   const params = new URLSearchParams(searchString);
   if (workflowId) {
+    params.delete(AGENT_RESULT_MODAL_PARAM);
     params.delete(CONNECTORS_MODAL_PARAM);
     params.delete(SETTINGS_MODAL_PARAM);
     params.set(WORKFLOW_CANVAS_MODAL_PARAM, workflowId);
