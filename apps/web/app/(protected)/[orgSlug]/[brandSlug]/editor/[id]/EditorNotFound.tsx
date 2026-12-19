@@ -8,7 +8,7 @@ export default function EditorNotFound({ onBack }: EditorNotFoundProps) {
   return (
     <NotFoundState
       backLinkLabel="Go Back"
-      className="h-screen flex-none"
+      className="h-full min-h-64 flex-none"
       onBack={onBack}
       title={translate('projectNotFound')}
     />

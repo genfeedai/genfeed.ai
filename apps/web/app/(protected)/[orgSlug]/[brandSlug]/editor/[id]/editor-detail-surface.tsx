@@ -9,13 +9,11 @@ const EditorPageContent = dynamic(() => import('./editor-page-content'), {
   ssr: false,
 });
 
-export default function EditorDetailSurface({
-  projectId,
-}: EditorPageContentProps) {
+export default function EditorDetailSurface(props: EditorPageContentProps) {
   return (
     <ErrorBoundary>
       <Suspense fallback={null}>
-        <EditorPageContent projectId={projectId} />
+        <EditorPageContent {...props} />
       </Suspense>
     </ErrorBoundary>
   );
