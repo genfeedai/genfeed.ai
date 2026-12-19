@@ -49,6 +49,7 @@ export default function AnalyticsWinnersTable({
   onSelectPost,
 }: AnalyticsWinnersTableProps) {
   const translate = useTranslations('pages.analytics.winners');
+  const translateTotal = useTranslations('ui.listTotals');
   const remix = useOptionalDiscoveryRemix();
 
   const items = useMemo(
@@ -147,7 +148,7 @@ export default function AnalyticsWinnersTable({
         currentPage={pagination.currentPage}
         totalPages={pagination.totalPages}
         totalItems={isLoading ? undefined : pagination.totalItems}
-        totalLabel="winners"
+        totalLabel={translateTotal('winners', { count: pagination.totalItems })}
         onPageChange={pagination.goToPage}
       />
     </div>

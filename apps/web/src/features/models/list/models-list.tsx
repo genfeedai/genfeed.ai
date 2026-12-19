@@ -38,6 +38,7 @@ export default function ModelsList({
   usage,
 }: ModelsListProps) {
   const translate = useTranslations('pages.models');
+  const translateTotal = useTranslations('ui.listTotals');
   const {
     isAdminScope,
     catalogOverviewCards,
@@ -303,7 +304,13 @@ export default function ModelsList({
 
       {!isLoading && (
         <div className="mt-4">
-          <AutoPagination showTotal totalLabel="models" totals={pageTotals} />
+          <AutoPagination
+            showTotal
+            totalLabel={translateTotal('models', {
+              count: pageTotals.totalDocs,
+            })}
+            totals={pageTotals}
+          />
         </div>
       )}
     </>

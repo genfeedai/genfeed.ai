@@ -85,6 +85,7 @@ export default function CapturedPostsList({
   sort,
 }: CapturedPostsListProps): React.JSX.Element {
   const translate = useTranslations('pages.posts.list.captured');
+  const translateTotal = useTranslations('ui.listTotals');
   const { brandId, isReady, organizationId } = useCollectionScope();
   const { activeHref } = useOrgUrl();
   const { setRefresh } = usePostsLayout();
@@ -295,7 +296,7 @@ export default function CapturedPostsList({
           currentPage={currentPage}
           onPageChange={onPageChange}
           totalItems={data.pagination.total}
-          totalLabel="posts"
+          totalLabel={translateTotal('posts', { count: data.pagination.total })}
           totalPages={data.pagination.totalPages}
         />
       </div>

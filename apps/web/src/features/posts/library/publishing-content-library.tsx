@@ -108,6 +108,7 @@ const EMPTY_COLLECTIONS: PublishingContentCollections = {
 export default function PublishingContentLibrary() {
   const translate = useTranslations('pages.posts.list.collection');
   const emptyT = useTranslations('ui.emptyStates.posts');
+  const translateTotal = useTranslations('ui.listTotals');
   const { brandId, isReady, organizationId, pageScope } = useCollectionScope();
   const { credentials } = useBrand();
   const libraryKey = ['publishing-posts-library', organizationId, brandId];
@@ -912,7 +913,7 @@ export default function PublishingContentLibrary() {
           <div className="mt-4">
             <Pagination
               totalItems={listItems.length}
-              totalLabel="posts"
+              totalLabel={translateTotal('posts', { count: listItems.length })}
               currentPage={visiblePage}
               totalPages={totalPages}
               onPageChange={(page) => replaceQueryParam('page', String(page))}

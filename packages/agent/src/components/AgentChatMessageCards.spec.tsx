@@ -604,6 +604,43 @@ describe('ContentPreviewCard', () => {
     });
 
     it.each([
+      ['voice', 'https://cdn.test/voice.mp3'],
+      ['music', 'https://cdn.test/music.mp3'],
+    ] as const)(
+      'opens the details of finished %s, once its sound is there',
+      async (assetKind, url) => {
+        const push = vi.fn();
+        vi.spyOn(navigation, 'useRouter').mockReturnValue({
+          push,
+        } as unknown as ReturnType<typeof navigation.useRouter>);
+        const action: AgentUiActionOf<'content_preview_card'> = {
+          assetId: 'audio-1',
+          assetKind,
+          audio: [],
+          id: 'audio-result',
+          status: 'processing',
+          title: 'Audio result',
+          type: 'content_preview_card',
+        };
+        const { rerender } = render(<ContentPreviewCard action={action} />);
+        expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+
+        rerender(
+          <ContentPreviewCard
+            action={{ ...action, audio: [url], status: 'completed' }}
+          />,
+        );
+        await userEvent.click(screen.getByRole('button', { name: 'Details' }));
+
+        expect(push).toHaveBeenCalledWith('/?result=media%3Aaudio-1', {
+          scroll: false,
+        });
+        // The follow-ups continue a picture or a video.
+        expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+      },
+    );
+
+    it.each([
       ['social_post', 1],
       ['article', 0],
       ['newsletter', 0],

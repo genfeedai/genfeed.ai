@@ -2263,7 +2263,11 @@ describe('AgentMediaGenerationToolHandler direct asset families', () => {
       },
       result: {
         data: { id: 'image-upscaled-1', kind: 'image' },
-        preview: { images: ['https://cdn.example.com/upscaled.png'] },
+        preview: {
+          assetId: 'image-upscaled-1',
+          assetKind: 'image',
+          images: ['https://cdn.example.com/upscaled.png'],
+        },
       },
     },
     {
@@ -2281,7 +2285,11 @@ describe('AgentMediaGenerationToolHandler direct asset families', () => {
       },
       result: {
         data: { id: 'music-1', kind: 'music' },
-        preview: { audio: ['https://cdn.example.com/music.mp3'] },
+        preview: {
+          assetId: 'music-1',
+          assetKind: 'music',
+          audio: ['https://cdn.example.com/music.mp3'],
+        },
       },
     },
     {

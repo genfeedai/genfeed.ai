@@ -605,4 +605,9 @@ describe('ModelsList', () => {
     renderModelsList();
     expect(await screen.findByText('61 models')).toBeVisible();
   });
+
+  it('counts a single model in the singular', async () => {
+    renderModelsList();
+    expect(await screen.findByText('1 model')).toBeVisible();
+  });
 });

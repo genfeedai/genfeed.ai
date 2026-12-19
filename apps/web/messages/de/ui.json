@@ -1910,5 +1910,20 @@
       "videoCodec": "Videoformat",
       "width": "Breite"
     }
+  },
+  "listTotals": {
+    "accounts": "{count, plural, one {Konto} other {Konten}}",
+    "brands": "{count, plural, one {Marke} other {Marken}}",
+    "campaigns": "{count, plural, one {Kampagne} other {Kampagnen}}",
+    "members": "{count, plural, one {Mitglied} other {Mitglieder}}",
+    "memories": "{count, plural, one {Gedächtniseintrag} other {Gedächtniseinträge}}",
+    "models": "{count, plural, one {Modell} other {Modelle}}",
+    "posts": "{count, plural, one {Beitrag} other {Beiträge}}",
+    "programs": "{count, plural, one {Programm} other {Programme}}",
+    "runs": "{count, plural, one {Lauf} other {Läufe}}",
+    "sequences": "{count, plural, one {Sequenz} other {Sequenzen}}",
+    "skills": "{count, plural, one {Skill} other {Skills}}",
+    "targets": "{count, plural, one {Ziel} other {Ziele}}",
+    "winners": "{count, plural, one {Gewinner} other {Gewinner}}"
   }
 }

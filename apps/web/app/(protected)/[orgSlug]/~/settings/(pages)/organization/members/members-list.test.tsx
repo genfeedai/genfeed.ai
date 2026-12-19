@@ -169,9 +169,9 @@ vi.mock('@/components/lazy/modal/LazyModal', () => ({
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} members / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -603,6 +603,18 @@ describe('MembersList seat limit', () => {
     expect(
       screen.getByRole('navigation', { name: 'pagination' }),
     ).toHaveTextContent('61 members / 5 pages');
+  });
+
+  it('counts a single member in the singular', async () => {
+    renderMembers({
+      tier: 'scale',
+      pageCount: 1,
+      totals: { totalDocs: 1, totalPages: 1 },
+    });
+    await screen.findByText('User 0');
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent('1 member / 1 pages');
   });
 
   it('paints the cached members and invitations at once when coming back', async () => {

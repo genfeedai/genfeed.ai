@@ -20,9 +20,9 @@ vi.mock('next-intl', async () => {
 });
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
+  default: ({ totalLabel, totals }: AutoPaginationProps) => (
     <nav aria-label="pagination">
-      {totals?.totalDocs} targets / {totals?.totalPages} pages
+      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
     </nav>
   ),
 }));
@@ -41,6 +41,7 @@ function mockDetail(
     platform: CampaignPlatform;
     status: CampaignStatus;
   } | null,
+  pageTotals = { totalDocs: 61, totalPages: 5 },
 ) {
   mockUseOutreachCampaignDetail.mockReturnValue({
     campaign,
@@ -67,7 +68,7 @@ function mockDetail(
       total: 0,
     },
     targets: [],
-    pageTotals: { totalDocs: 61, totalPages: 5 },
+    pageTotals,
     urlInput: '',
   } as unknown as ReturnType<typeof useOutreachCampaignDetail>);
 }
@@ -249,6 +250,50 @@ describe('OutreachCampaignDetail', () => {
     expect(factLine).toHaveTextContent('Active');
   });
 
+  it('keeps Complete in the header menu, before the main button', async () => {
+    const user = userEvent.setup();
+    const handleCompleteCampaign = vi.fn();
+    mockDetail({
+      campaignType: CampaignType.MANUAL,
+      label: 'Running sequence',
+      platform: CampaignPlatform.TWITTER,
+      status: CampaignStatus.ACTIVE,
+    });
+    mockUseOutreachCampaignDetail.mockReturnValue({
+      ...mockUseOutreachCampaignDetail(),
+      handleCompleteCampaign,
+    });
+
+    render(<OutreachCampaignDetail />);
+
+    const menu = screen.getByRole('button', { name: 'More actions' });
+    expect(
+      menu.compareDocumentPosition(
+        screen.getByRole('button', { name: 'Pause' }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await user.click(menu);
+    await user.click(screen.getByRole('menuitem', { name: 'Complete' }));
+    expect(handleCompleteCampaign).toHaveBeenCalledOnce();
+  });
+
+  it('states the status once, first among the facts', () => {
+    mockDetail({
+      campaignType: CampaignType.MANUAL,
+      label: 'X replies',
+      platform: CampaignPlatform.TWITTER,
+      status: CampaignStatus.ACTIVE,
+    });
+
+    render(<OutreachCampaignDetail />);
+
+    expect(screen.getAllByText(/^active$/i)).toHaveLength(1);
+    expect(screen.getByTestId('record-fact-line')).toHaveTextContent(
+      /^StatusActive·Platform/,
+    );
+  });
+
   it('disables Resume everywhere while a start call is already in flight', () => {
     mockDetail({
       campaignType: CampaignType.MANUAL,
@@ -278,5 +323,22 @@ describe('OutreachCampaignDetail', () => {
     expect(
       screen.getByRole('navigation', { name: 'pagination' }),
     ).toHaveTextContent('61 targets / 5 pages');
+  });
+
+  it('counts a single target in the singular', () => {
+    mockDetail(
+      {
+        campaignType: CampaignType.DM_OUTREACH,
+        platform: CampaignPlatform.TWITTER,
+        status: CampaignStatus.ACTIVE,
+        label: 'Sequence',
+      },
+      { totalDocs: 1, totalPages: 1 },
+    );
+    render(<OutreachCampaignDetail />);
+
+    expect(
+      screen.getByRole('navigation', { name: 'pagination' }),
+    ).toHaveTextContent('1 target / 1 pages');
   });
 });

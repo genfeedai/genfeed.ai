@@ -48,6 +48,7 @@ const MEMORY_SORT_KEYS = [
 
 export default function SettingsOrganizationMemoryPage() {
   const translate = useTranslations('common.settings.memory');
+  const translateTotal = useTranslations('ui.listTotals');
   const notificationsService = NotificationsService.getInstance();
   const userRole = useUserRole();
   const searchParams = useSearchParams();
@@ -363,7 +364,9 @@ export default function SettingsOrganizationMemoryPage() {
       {entries && entries.length > 0 ? (
         <AutoPagination
           showTotal
-          totalLabel="memories"
+          totalLabel={translateTotal('memories', {
+            count: memoriesPage?.totals.totalDocs ?? 0,
+          })}
           totals={memoriesPage?.totals ?? EMPTY_PAGE_TOTALS}
         />
       ) : null}

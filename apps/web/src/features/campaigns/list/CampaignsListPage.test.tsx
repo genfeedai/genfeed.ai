@@ -28,6 +28,7 @@ const mockUseCampaigns = vi.fn(
     isFetching: false,
     isLoading: false,
     refetch: mockRefetch,
+    total: 1,
     totalPages: 1,
   }),
 );
@@ -69,9 +70,15 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mockSearchParams.current),
 }));
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return {
+    useTranslations: (namespace: string) =>
+      namespace === 'ui.listTotals'
+        ? translateFromCatalog(namespace)
+        : (key: string) => key,
+  };
+});
 
 vi.mock('@ui/layout/container/Container', () => ({
   default: ({
@@ -154,16 +161,24 @@ vi.mock('@ui/display/table/Table', () => ({
 vi.mock('@ui/navigation/pagination/Pagination', () => ({
   default: ({
     onPageChange,
+    totalItems,
+    totalLabel,
     totalPages,
   }: {
     onPageChange: (page: number) => void;
+    totalItems?: number;
+    totalLabel?: string;
     totalPages: number;
-  }) =>
-    totalPages > 1 ? (
-      <button type="button" onClick={() => onPageChange(99)}>
-        jump-last
-      </button>
-    ) : null,
+  }) => (
+    <div>
+      <span>{`${totalItems} ${totalLabel}`}</span>
+      {totalPages > 1 ? (
+        <button type="button" onClick={() => onPageChange(99)}>
+          jump-last
+        </button>
+      ) : null}
+    </div>
+  ),
 }));
 
 vi.mock('@ui/primitives/button', () => ({
@@ -198,6 +213,7 @@ describe('CampaignsListPage', () => {
       isFetching: false,
       isLoading: false,
       refetch: mockRefetch,
+      total: 1,
       totalPages: 1,
     });
   });
@@ -246,12 +262,19 @@ describe('CampaignsListPage', () => {
     expect(screen.getByText('Moonrise')).toBeInTheDocument();
   });
 
+  it('counts a single campaign in the singular', () => {
+    render(<CampaignsListPage />);
+
+    expect(screen.getByText('1 campaign')).toBeInTheDocument();
+  });
+
   it('clamps pagination to the last page', () => {
     mockUseCampaigns.mockReturnValue({
       campaigns: mockCampaigns,
       isFetching: false,
       isLoading: false,
       refetch: mockRefetch,
+      total: 30,
       totalPages: 3,
     });
     render(<CampaignsListPage />);
@@ -304,6 +327,7 @@ describe('CampaignsListPage', () => {
       isFetching: false,
       isLoading: false,
       refetch: mockRefetch,
+      total: 0,
       totalPages: 1,
     });
     render(<CampaignsListPage />);

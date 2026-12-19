@@ -38,4 +38,15 @@ describe('AgentInlineVariationStrip', () => {
     fireEvent.click(screen.getByRole('button', { name: /Launch copy/i }));
     expect(useAgentChatStore.getState().focusedOutputId).toBe('m1:a1');
   });
+
+  it('marks the chip whose variation is open on the stage', () => {
+    const { rerender } = render(<AgentInlineVariationStrip />);
+    const chip = () => screen.getByRole('button', { name: /Launch copy/i });
+    expect(chip()).toHaveAttribute('aria-pressed', 'false');
+
+    useAgentChatStore.setState({ focusedOutputId: 'm1:a1:tweet:1' });
+    rerender(<AgentInlineVariationStrip />);
+
+    expect(chip()).toHaveAttribute('aria-pressed', 'true');
+  });
 });

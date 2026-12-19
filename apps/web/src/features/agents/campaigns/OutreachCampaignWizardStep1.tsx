@@ -16,17 +16,17 @@ import type { ReactNode } from 'react';
 
 const platformOptions = [
   {
-    icon: <XTwitterIcon />,
+    icon: <XTwitterIcon className="size-6 shrink-0" />,
     label: 'Twitter / X',
     value: CampaignPlatform.TWITTER,
   },
   {
-    icon: <RedditIcon />,
+    icon: <RedditIcon className="size-6 shrink-0" />,
     label: 'Reddit',
     value: CampaignPlatform.REDDIT,
   },
   {
-    icon: <InstagramIcon className="text-platform-instagram" />,
+    icon: <InstagramIcon className="size-6 shrink-0 text-platform-instagram" />,
     label: 'Instagram',
     value: CampaignPlatform.INSTAGRAM,
   },
@@ -145,7 +145,7 @@ function OutreachCapabilityOption({
   return (
     <OptionTile
       description={reason ?? description}
-      icon={icon ? <span className="text-2xl">{icon}</span> : undefined}
+      icon={icon}
       isUnavailable={isUnavailable}
       layout={layout}
       title={label}

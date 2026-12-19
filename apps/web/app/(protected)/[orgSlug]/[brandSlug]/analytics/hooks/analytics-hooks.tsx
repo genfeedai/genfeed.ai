@@ -61,6 +61,7 @@ export default function AnalyticsHooks({
     useAnalyticsContext();
   const searchParams = useSearchParams();
   const translateFilter = useTranslations('pages.analytics.hooksOutlierFilter');
+  const translateTotal = useTranslations('ui.listTotals');
   const brandId = propBrandId || contextBrandId;
   const postId = searchParams.get('postId')?.trim() || undefined;
   const minOutlierTier = OUTLIER_TIERS.find((tier) => tier === filters.tier);
@@ -257,7 +258,7 @@ export default function AnalyticsHooks({
             currentPage={currentPage}
             onPageChange={goToPage}
             totalItems={videos?.length ?? 0}
-            totalLabel="posts"
+            totalLabel={translateTotal('posts', { count: videos?.length ?? 0 })}
             totalPages={totalPages}
           />
         </section>

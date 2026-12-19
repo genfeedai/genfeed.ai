@@ -9,10 +9,16 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PostsList from '@/features/posts/list/posts-list';
 
-vi.mock('next-intl', () => ({
-  useLocale: () => 'en',
-  useTranslations: () => (key: string) => key,
-}));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return {
+    useLocale: () => 'en',
+    useTranslations: (namespace: string) =>
+      namespace === 'ui.listTotals'
+        ? translateFromCatalog(namespace)
+        : (key: string) => key,
+  };
+});
 
 const replaceMock = vi.fn();
 const pushMock = vi.fn();
@@ -336,6 +342,20 @@ describe('PostsList', () => {
     expect(screen.getByTestId('post-detail-overlay')).toHaveTextContent(
       'post-1',
     );
+  });
+
+  it('counts a single post in the singular', () => {
+    resourceData = [postFixture];
+
+    render(
+      <PostsList
+        scope={PageScope.ANALYTICS}
+        platform="all"
+        status={PostStatus.DRAFT}
+      />,
+    );
+
+    expect(screen.getByText('1 post')).toBeInTheDocument();
   });
 
   it('defaults the publisher list to the not-posted view when no status is given', () => {

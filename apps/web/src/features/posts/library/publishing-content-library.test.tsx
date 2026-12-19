@@ -132,6 +132,7 @@ vi.mock('next-intl', async () => {
     useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),
     useTranslations: (namespace: string) =>
       namespace === 'ui.emptyStates.posts' ||
+      namespace === 'ui.listTotals' ||
       namespace === 'pages.posts.board' ||
       namespace === 'pages.posts.contentLibrary'
         ? translateFromCatalog(namespace)
@@ -288,6 +289,18 @@ describe('PublishingContentLibrary', () => {
     expect(screen.getByText('3 posts')).toBeVisible();
 
     await waitFor(() => expect(mocks.setLeadingNode).toHaveBeenCalled());
+  });
+
+  it('counts a single post in the singular', () => {
+    mocks.queryData = {
+      articles: [],
+      newsletters: [],
+      posts: [collections.posts[0]],
+      releases: [],
+    };
+    render(<PublishingContentLibrary />);
+
+    expect(screen.getByText('1 post')).toBeVisible();
   });
 
   it('offers the Source filter on an empty workspace', async () => {
