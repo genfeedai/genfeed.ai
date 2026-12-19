@@ -187,7 +187,7 @@ export default function WorkflowMarketplace() {
         {featuredItems.map((item) => (
           <Card
             key={item.id}
-            bodyClassName="flex h-full flex-col gap-3"
+            bodyClassName="h-full"
             className="w-64 shrink-0"
             data-testid="workflow-marketplace-card"
           >

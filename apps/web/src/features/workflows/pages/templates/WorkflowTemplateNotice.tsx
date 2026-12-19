@@ -1,4 +1,5 @@
 import { ButtonSize } from '@genfeedai/contracts';
+import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
@@ -17,17 +18,17 @@ export default function WorkflowTemplateNotice({
 
   if (isPreviewOnly) {
     return (
-      <div className="flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:flex-wrap sm:items-center">
-        <InlineMessage className="sm:min-w-56 sm:flex-1" tone="muted">
-          {translate('subscriptionRequired')}
-        </InlineMessage>
-        {previewAction}
-        <Button size={ButtonSize.SM} asChild withWrapper={false}>
-          <Link href={subscriptionHref}>
-            {translate('actions.manageSubscription')}
-          </Link>
-        </Button>
-      </div>
+      <Alert>
+        <AlertDescription>{translate('subscriptionRequired')}</AlertDescription>
+        <AlertActions>
+          {previewAction}
+          <Button size={ButtonSize.SM} asChild withWrapper={false}>
+            <Link href={subscriptionHref}>
+              {translate('actions.manageSubscription')}
+            </Link>
+          </Button>
+        </AlertActions>
+      </Alert>
     );
   }
 

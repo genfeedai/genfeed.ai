@@ -9,7 +9,7 @@ export type DataSourceStatus = 'loading' | 'ready' | 'error';
 export type ActionErrorKey = 'bootstrap' | 'install' | 'copyFeatured';
 
 /** Copy is resolved at render, so a stored error follows the active locale. */
-export type ActionError = {
+type ActionError = {
   subscriptionScope?: string;
   detail?: string;
   key: ActionErrorKey;
