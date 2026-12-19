@@ -461,6 +461,26 @@ describe('MembersList seat limit', () => {
     expect(screen.getByText('Creator')).toBeVisible();
   });
 
+  it('shows the email once for a member without a name', async () => {
+    renderMembers({
+      members: [
+        {
+          brands: [],
+          createdAt: '2026-01-01T00:00:00.000Z',
+          id: 'member-ana',
+          roleLabel: 'Creator',
+          user: { avatar: null, id: 'u3' },
+          userEmail: 'ana@example.test',
+          userFullName: 'ana@example.test',
+        },
+      ],
+      pageCount: 1,
+      tier: 'scale',
+    });
+
+    expect(await screen.findAllByText('ana@example.test')).toHaveLength(1);
+  });
+
   it('never blocks invite for an unlimited tier regardless of member count', async () => {
     renderMembers({ pageCount: 15, tier: 'scale' });
 

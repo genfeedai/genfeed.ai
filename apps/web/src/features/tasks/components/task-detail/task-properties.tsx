@@ -5,9 +5,8 @@ import {
   TaskStatusSelect,
 } from '@app/(protected)/[orgSlug]/[brandSlug]/tasks/task-pills';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import type { TaskPriority, TaskStatus } from '@genfeedai/contracts/interfaces';
 import { getRelativeTime } from '@helpers/formatting/date/date.helper';
-import type { Task } from '@services/management/tasks.service';
+import type { Task, UpdateTaskInput } from '@services/management/tasks.service';
 import { Avatar } from '@ui/primitives/avatar';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import {
@@ -20,17 +19,16 @@ import {
 import { Bot } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import type { AgentThreadMember } from '@/components/workspace-shell/props/agent-threads-panel.props';
 import { useAgentThreadMembers } from '@/components/workspace-shell/use-agent-thread-members';
 
 /** A task is handed to an agent through `assigneeAgentId`, never through this list of people. */
 const AGENT_ASSIGNEE = '__agent__';
 
 interface TaskPropertiesProps {
-  onChange: (input: {
-    assigneeUserId?: string;
-    priority?: TaskPriority;
-    status?: TaskStatus;
-  }) => void;
+  onChange: (
+    input: Pick<UpdateTaskInput, 'assigneeUserId' | 'priority' | 'status'>,
+  ) => void;
   task: Task;
 }
 
@@ -47,6 +45,16 @@ function Field({ children, label }: { children: ReactNode; label: string }) {
   );
 }
 
+/** Keeps a name or email as written: the dropdown title-cases its text. */
+function AssigneeLabel({ member }: { member: AgentThreadMember }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2 normal-case">
+      <Avatar name={member.name} size="xs" src={member.avatarUrl} />
+      <span className="truncate">{member.name}</span>
+    </span>
+  );
+}
+
 /** The task's properties, one labelled field each, the way the person edits them in place. */
 export default function TaskProperties({
   onChange,
@@ -54,16 +62,10 @@ export default function TaskProperties({
 }: TaskPropertiesProps) {
   const translate = useTranslations('pages.tasks.detail');
   const { brands } = useBrand();
-  const { members } = useAgentThreadMembers();
+  const { isLoading, members, membersById } = useAgentThreadMembers();
   const brand = task.brandId
     ? brands.find((candidate) => candidate.id === task.brandId)
     : undefined;
-  const people = members.filter(
-    (member) =>
-      !`${member.roleKey ?? ''} ${member.roleLabel ?? ''}`
-        .toLowerCase()
-        .includes('agent'),
-  );
   const assignee =
     task.assigneeUserId ?? (task.assigneeAgentId ? AGENT_ASSIGNEE : '');
 
@@ -87,7 +89,7 @@ export default function TaskProperties({
         <Select
           onValueChange={(userId) => {
             if (userId !== AGENT_ASSIGNEE) {
-              onChange({ assigneeUserId: userId });
+              onChange({ assigneeUserId: userId || null });
             }
           }}
           value={assignee}
@@ -113,21 +115,16 @@ export default function TaskProperties({
                     </span>
                   );
                 }
-                const member = people.find(
-                  (candidate) => candidate.userId === assignee,
-                );
+                const member = membersById.get(assignee);
                 return member ? (
-                  <span className="flex items-center gap-2">
-                    <Avatar
-                      name={member.name}
-                      size="xs"
-                      src={member.avatarUrl}
-                    />
-                    {member.name}
-                  </span>
+                  <AssigneeLabel member={member} />
                 ) : (
                   <span className="text-muted-foreground">
-                    {translate('unassigned')}
+                    {assignee
+                      ? isLoading
+                        ? '…'
+                        : translate('unavailableAssignee')
+                      : translate('unassigned')}
                   </span>
                 );
               }}
@@ -138,13 +135,12 @@ export default function TaskProperties({
               <SelectItem disabled value={AGENT_ASSIGNEE}>
                 {translate('agentAssignee')}
               </SelectItem>
-            ) : null}
-            {people.map((member) => (
+            ) : (
+              <SelectItem value="">{translate('unassigned')}</SelectItem>
+            )}
+            {members.map((member) => (
               <SelectItem key={member.userId} value={member.userId}>
-                <span className="flex items-center gap-2">
-                  <Avatar name={member.name} size="xs" src={member.avatarUrl} />
-                  {member.name}
-                </span>
+                <AssigneeLabel member={member} />
               </SelectItem>
             ))}
           </SelectContent>

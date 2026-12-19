@@ -23,6 +23,7 @@ import {
   DialogBody,
   DialogContent,
   DialogHeader,
+  DialogHeaderClose,
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { useTranslations } from 'next-intl';
@@ -207,14 +208,21 @@ export default function BrandKitPage() {
           if (!open) setWorkflow(null);
         }}
       >
-        <DialogContent size="lg">
+        <DialogContent showCloseButton={workflow !== 'scan'} size="lg">
           <BrandKitReviewActionsProvider>
-            <DialogHeader className="flex-row flex-wrap items-center gap-3 pr-10 text-left">
-              <DialogTitle className="shrink-0">
-                {workflow === 'scan' ? t('scan') : t('manualImport')}
-              </DialogTitle>
-              {workflow === 'scan' ? <BrandKitReviewApplyBar /> : null}
-            </DialogHeader>
+            {workflow === 'scan' ? (
+              <DialogHeader className="flex-row items-start gap-3 text-left">
+                <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-3">
+                  <DialogTitle className="shrink-0">{t('scan')}</DialogTitle>
+                  <BrandKitReviewApplyBar />
+                </div>
+                <DialogHeaderClose />
+              </DialogHeader>
+            ) : (
+              <DialogHeader className="pr-10 text-left">
+                <DialogTitle>{t('manualImport')}</DialogTitle>
+              </DialogHeader>
+            )}
             <DialogBody>{workflow === 'scan' ? scan : manual}</DialogBody>
           </BrandKitReviewActionsProvider>
         </DialogContent>

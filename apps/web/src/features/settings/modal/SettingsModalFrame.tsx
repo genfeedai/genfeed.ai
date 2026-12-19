@@ -1,16 +1,14 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import SearchField from '@ui/content/search-field/SearchField';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
-import { Button } from '@ui/primitives/button';
 import {
   Dialog,
   DialogBody,
-  DialogClose,
   DialogContent,
   DialogHeader,
+  DialogHeaderClose,
   DialogTitle,
 } from '@ui/primitives/dialog';
 import {
@@ -18,7 +16,6 @@ import {
   type PageHeaderSlotValue,
 } from '@ui/primitives/page-header-slot.context';
 import { Switch } from '@ui/primitives/switch';
-import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
@@ -232,17 +229,10 @@ export default function SettingsModalFrame({
             {title}
           </DialogTitle>
           {headerContent}
-          <DialogClose asChild>
-            <Button
-              ariaLabel={iconTranslate('close')}
-              className="ml-auto size-8 shrink-0"
-              icon={<X className="size-4" />}
-              size={ButtonSize.ICON}
-              type="button"
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-            />
-          </DialogClose>
+          <DialogHeaderClose
+            ariaLabel={iconTranslate('close')}
+            className="ml-auto"
+          />
         </DialogHeader>
         <aside
           className="flex min-h-0 min-w-0 flex-col overflow-hidden border-y border-border bg-gray-alpha-100 max-md:max-h-[35dvh] md:col-start-1 md:row-span-2 md:row-start-1 md:border-y-0 md:border-r"

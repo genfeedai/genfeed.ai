@@ -1,5 +1,5 @@
 import type { TaskComment } from '@services/management/task-comments.service';
-import type { CreateTaskInput, Task } from '@services/management/tasks.service';
+import type { Task, UpdateTaskInput } from '@services/management/tasks.service';
 import type { TaskCommentDraft } from '@/features/tasks/components/task-comment-composer';
 
 /** The task, what hangs off it, and every change a person can make to it. */
@@ -22,10 +22,7 @@ export interface TaskDetailModel {
   /** Opens the task's planning thread in the agent app. */
   planNextSteps: () => Promise<void>;
   /** Updates the task or one of its sub-tasks; resolves false when it failed. */
-  updateTask: (
-    taskId: string,
-    input: Partial<CreateTaskInput>,
-  ) => Promise<boolean>;
+  updateTask: (taskId: string, input: UpdateTaskInput) => Promise<boolean>;
 }
 
 export interface TaskDetailViewProps {

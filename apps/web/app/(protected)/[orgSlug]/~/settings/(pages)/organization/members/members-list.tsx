@@ -244,9 +244,7 @@ function MembersListContent() {
       key: 'userFullName',
       sortable: true,
       render: (member: Member) => {
-        const name = member.userFullName;
-        const hasName = Boolean(name) && name !== '-';
-        const displayName = hasName ? name : member.userEmail || 'Unknown';
+        const displayName = member.userFullName || 'Unknown';
         return (
           <div className="flex min-w-0 items-center gap-2.5">
             <Avatar
@@ -257,7 +255,7 @@ function MembersListContent() {
             />
             <div className="min-w-0">
               <p className="truncate font-medium">{displayName}</p>
-              {hasName && member.userEmail ? (
+              {member.userEmail && member.userEmail !== displayName ? (
                 <p className="truncate text-xs text-muted-foreground">
                   {member.userEmail}
                 </p>
@@ -297,11 +295,9 @@ function MembersListContent() {
 
   const memberSidebar = {
     getId: (member: Member) => member.id,
-    getSubtitle: (member: Member) => member.userEmail || undefined,
-    getTitle: (member: Member) =>
-      member.userFullName && member.userFullName !== '-'
-        ? member.userFullName
-        : member.userEmail || rowSidebarT('unknown'),
+    getSubtitle: (member: Member) =>
+      member.userEmail === member.userFullName ? undefined : member.userEmail,
+    getTitle: (member: Member) => member.userFullName || rowSidebarT('unknown'),
     kind: 'user' as const,
     render: (member: Member) => (
       <MemberDetails

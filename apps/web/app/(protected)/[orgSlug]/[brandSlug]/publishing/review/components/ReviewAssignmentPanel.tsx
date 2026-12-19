@@ -23,10 +23,9 @@ import type {
 
 function getMemberOptionLabel(member: Member): string {
   const handle = member.user?.handle?.trim() ?? '';
+  // Emails stay out of this list: a nameless teammate reads by handle.
   const name =
-    member.userFullName && member.userFullName !== '-'
-      ? member.userFullName
-      : '';
+    member.userFullName === member.userEmail ? '' : (member.userFullName ?? '');
 
   if (name && handle) {
     return `${name} (@${handle})`;

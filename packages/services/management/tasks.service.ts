@@ -99,6 +99,13 @@ export interface CreateTaskInput {
   voiceProvider?: string;
 }
 
+/** A change to a task. `assigneeUserId: null` takes the person off it. */
+export type UpdateTaskInput = Partial<
+  Omit<CreateTaskInput, 'assigneeUserId'>
+> & {
+  assigneeUserId?: string | null;
+};
+
 export interface ListTasksParams {
   assigneeAgentId?: string;
   assigneeUserId?: string;
@@ -129,7 +136,7 @@ export class Task {
   parentId?: string;
   projectId?: string;
   goalId?: string;
-  assigneeUserId?: string;
+  assigneeUserId?: string | null;
   assigneeAgentId?: string;
   checkoutRunId?: string;
   checkoutAgentId?: string;
@@ -210,7 +217,7 @@ export function isUnreadWorkspaceInboxTask(
 export class TasksService extends BaseService<
   Task,
   CreateTaskInput,
-  Partial<CreateTaskInput>
+  UpdateTaskInput
 > {
   constructor(token: string) {
     super('/tasks', token, Task);
@@ -253,8 +260,14 @@ export class TasksService extends BaseService<
     return this.post(input);
   }
 
-  async updateTask(id: string, input: Partial<CreateTaskInput>): Promise<Task> {
-    return this.patch(id, input);
+  /** `patch` drops null values, so unassigning a task needs its own request. */
+  async updateTask(id: string, input: UpdateTaskInput): Promise<Task> {
+    return this.executeWithErrorHandling(
+      `PATCH ${this.baseURL}/${id}`,
+      this.instance
+        .patch<JsonApiResponseDocument>(`/${id}`, input)
+        .then((response) => this.mapOne(response.data)),
+    );
   }
 
   async findInboxReadState(

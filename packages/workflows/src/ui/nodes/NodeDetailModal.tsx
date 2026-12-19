@@ -13,6 +13,7 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
+  DialogHeaderClose,
   DialogTitle,
 } from '@genfeedai/ui/primitives/dialog';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
@@ -20,7 +21,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -128,13 +128,11 @@ function NodeDetailHeader({
   displayUrl,
   nodeLabel,
   nodeTypeLabel,
-  onClose,
   onDownload,
 }: {
   displayUrl: string | null | undefined;
   nodeLabel: string;
   nodeTypeLabel: string;
-  onClose: () => void;
   onDownload: () => void;
 }) {
   return (
@@ -157,15 +155,7 @@ function NodeDetailHeader({
             Download
           </Button>
         )}
-        <Button
-          ariaLabel="Close"
-          withWrapper={false}
-          variant={ButtonVariant.GHOST}
-          size={ButtonSize.ICON}
-          onClick={onClose}
-        >
-          <X className="size-5" />
-        </Button>
+        <DialogHeaderClose />
       </div>
     </div>
   );
@@ -578,7 +568,6 @@ export function NodeDetailModal() {
           displayUrl={displayUrl}
           nodeLabel={nodeData.label}
           nodeTypeLabel={nodeDef.label}
-          onClose={closeNodeDetailModal}
           onDownload={handleDownload}
         />
 
