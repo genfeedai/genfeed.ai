@@ -150,6 +150,29 @@ describe('AgentThreadsPanel', () => {
     }
   });
 
+  it.each([
+    ['missing', undefined],
+    ['invalid', 'not a date'],
+  ])(
+    'gives the title the whole row when the date is %s',
+    (_case, updatedAt) => {
+      renderPanel({
+        threads: [
+          {
+            ...makeThread('running', 'Cut the trailer', {
+              runStatus: 'running',
+            }),
+            // The type requires a date, but nothing checks the response for one.
+            updatedAt: updatedAt as string,
+          },
+        ],
+      });
+
+      const link = screen.getByRole('link', { name: /Cut the trailer/ });
+      expect(link.lastElementChild).toHaveTextContent('Cut the trailer');
+    },
+  );
+
   it('shows what needs the operator, what runs and what is ready, and never the master', () => {
     renderPanel();
 

@@ -353,6 +353,8 @@ export default function AgentThreadsPanel({
   const renderRow = (thread: AgentThread) => {
     const { label, status } = describeStatus(thread);
     const title = thread.title?.trim() || translate('untitled');
+    const movedAt = thread.lastActivityAt ?? thread.updatedAt;
+    const hasMovedAt = !Number.isNaN(Date.parse(movedAt));
     const isResolved = thread.status === AgentThreadStatus.ARCHIVED;
     const onToggleResolved = isResolved ? onReopenThread : onResolveThread;
     const actions: CollectionOverflowAction[] = [];
@@ -423,9 +425,7 @@ export default function AgentThreadsPanel({
             ]}
           />
         }
-        time={
-          <AgentThreadTime value={thread.lastActivityAt ?? thread.updatedAt} />
-        }
+        time={hasMovedAt ? <AgentThreadTime value={movedAt} /> : undefined}
         title={title}
       />
     );
