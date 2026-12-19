@@ -1,4 +1,5 @@
 import {
+  buildScheduledPostFailureWorkflowDefinition,
   buildScheduledPostWorkflowDefinition,
   SCHEDULED_POST_ACTION_IDS,
   SCHEDULED_POST_WORKFLOW_ID,
@@ -21,5 +22,17 @@ describe('scheduled post workflow definition', () => {
     ]);
     expect(workflow.definition.edges).toHaveLength(3);
     expect(workflow.resultNodeId).toBe('finalize-publish');
+  });
+
+  it('gives the failure action the reason the publish run failed', () => {
+    const { definition } = buildScheduledPostFailureWorkflowDefinition();
+
+    expect(definition.inputVariables?.map(({ key }) => key)).toContain(
+      'workflowError',
+    );
+    expect(definition.nodes?.[0]?.data.inputVariableKeys).toEqual([
+      'request',
+      'workflowError',
+    ]);
   });
 });

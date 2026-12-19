@@ -131,7 +131,7 @@ export default function AvatarIdentityFields({
           </SelectItem>
           {readyVoices.map((voice) => (
             <SelectItem key={voice.id} value={voice.id}>
-              {getVoiceName(voice)}
+              {getVoiceName(voice) || translateAsset('untitledVoice')}
               {voice.provider ? ` (${voice.provider})` : ''}
             </SelectItem>
           ))}

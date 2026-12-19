@@ -1032,4 +1032,19 @@ describe('WorkflowApiService', () => {
     expect(templates[1]).not.toHaveProperty('exampleOutput');
     expect(templates[2]).toEqual({ id: 'plain' });
   });
+
+  it('stops a price request once the editor has moved on', async () => {
+    mocks.get.mockImplementationOnce(
+      async (_url: string, config?: { signal?: AbortSignal }) => {
+        config?.signal?.throwIfAborted();
+        return { data: { data: { breakdown: [], totalCredits: 7 } } };
+      },
+    );
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      service().getCreditsEstimate('workflow-1', controller.signal),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
 });

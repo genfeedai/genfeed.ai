@@ -206,6 +206,63 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
     },
   );
 
+  it('prices a run per node and leaves a step without a known price open', async () => {
+    const workflowVersion = {
+      findFirst: vi.fn().mockResolvedValue({
+        id: 'version',
+        contentHash: `sha256:v1:${'b'.repeat(64)}`,
+        organizationId: 'org',
+        userId: 'actor',
+        version: 1,
+        inputSchema: [],
+        graph: {
+          nodes: ['quoted', 'own-key', 'unknown'].map((id) => ({
+            id,
+            type: 'genfeedAction',
+            data: { label: 'Image', config: { actionId: 'imageGen' } },
+          })),
+        },
+        workflow: {
+          id: 'workflow',
+          organizationId: 'org',
+          userId: 'actor',
+          brandId: 'brand',
+          isDeleted: false,
+        },
+      }),
+    };
+    const { prisma, billingPlan, generationBilling } = makeService();
+    const terms: Record<string, object> = {
+      quoted: { billingMode: 'hosted', quote: { credits: 7 } },
+      'own-key': { billingMode: 'byok' },
+      unknown: { billingMode: 'hosted' },
+    };
+    billingPlan.prepareAllocation.mockImplementation(async ({ node }) => ({
+      allocation: { actionId: 'imageGen', nodeId: node.id, ...terms[node.id] },
+    }));
+    const service = new WorkflowGenerationAdmissionPlanService(
+      { ...prisma, workflowVersion } as never,
+      billingPlan as never,
+      generationBilling as never,
+      { assert: vi.fn() } as never,
+    );
+
+    const quote = await service.quoteRun({
+      actorUserId: 'actor',
+      organizationId: 'org',
+      selection: { mode: 'full', respectLocks: false },
+      trigger: { data: {}, platform: 'manual', type: 'manual' },
+      workflowId: 'workflow',
+      workflowVersionId: 'version',
+    });
+
+    expect(
+      Object.fromEntries(
+        quote.breakdown.map(({ credits, nodeId }) => [nodeId, credits]),
+      ),
+    ).toEqual({ 'own-key': 0, quoted: 7, unknown: null });
+  });
+
   it('recovers an existing funded execution instead of rewriting the source', async () => {
     const { generationBilling, billingPlan, service } = makeService({
       billing: { state: 'funded' },

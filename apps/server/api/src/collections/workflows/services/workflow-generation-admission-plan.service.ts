@@ -151,9 +151,10 @@ export class WorkflowGenerationAdmissionPlanService {
     const allocations = await this.quoteAllocations('run-quote', input, false);
     return {
       totalCredits: sumCredits(allocations),
-      breakdown: allocations.map(({ nodeId, quote }) => ({
+      // Only the customer's own provider key makes a missing quote free.
+      breakdown: allocations.map(({ billingMode, nodeId, quote }) => ({
         nodeId,
-        credits: quote?.credits ?? 0,
+        credits: quote?.credits ?? (billingMode === 'byok' ? 0 : null),
       })),
     };
   }

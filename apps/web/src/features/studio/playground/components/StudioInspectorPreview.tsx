@@ -32,6 +32,7 @@ export default function StudioInspectorPreview({
   previewScope,
   previewUrl,
 }: StudioInspectorPreviewProps): ReactElement | null {
+  const untitledLabel = useTranslations('ui.assetLabel')('untitled');
   const translate = useTranslations('pages.studioPlayground');
   if (!isReady) {
     return null;
@@ -71,7 +72,7 @@ export default function StudioInspectorPreview({
         src={previewUrl}
         className="w-full"
         variant="inspector"
-        label={studioAssetAccessibleLabel(job)}
+        label={studioAssetAccessibleLabel(job, untitledLabel)}
       />
     );
   }

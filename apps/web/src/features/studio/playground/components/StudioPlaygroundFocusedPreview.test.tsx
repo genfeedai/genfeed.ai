@@ -139,7 +139,9 @@ describe('focused Playground iteration', () => {
         <div>Inspector</div>
       </StudioPlaygroundFocusedPreview>,
     );
-    expect(screen.getByRole('button', { name: 'Image legacy' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Untitled asset' }),
+    ).toBeVisible();
     const name = `${originalText.slice(0, 99)}…`;
     await userEvent.click(screen.getByRole('button', { name }));
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(recorded);

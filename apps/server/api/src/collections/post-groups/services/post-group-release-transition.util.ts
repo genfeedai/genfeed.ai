@@ -127,10 +127,8 @@ function readHeldApprovalBody(error: Error): HeldApprovalBody | null {
 }
 
 /**
- * A publish hold is an HttpException whose message is only its humanised class
- * name, so the release history would say "Branded Publish Hold Exception" and
- * nothing about what held it. The hold's own detail and the Policy rules it
- * broke say it.
+ * A publish hold's message says why the post is held but not which Policy rules
+ * it broke. The release history names both.
  */
 function describeApprovalFailure(error: unknown): string {
   if (!(error instanceof Error)) return 'unknown error';

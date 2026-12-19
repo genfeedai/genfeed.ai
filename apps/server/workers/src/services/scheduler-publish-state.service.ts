@@ -25,7 +25,10 @@ import {
   deriveReleaseStatusProjectionFromTargets,
   releaseRollupTargetState,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
-import type { IChannelTargetError } from '@genfeedai/contracts/interfaces';
+import type {
+  IChannelTargetError,
+  IScheduleStatusTransition,
+} from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import type { Post, Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -89,6 +92,7 @@ type SchedulerPublicationSourceRow = LearningPublicationPostRow &
 type SchedulerGroupRow = {
   id: string;
   publishedAt: Date | null;
+  statusTransitions: Prisma.JsonValue;
 };
 
 export class SchedulerPublishStateService {
@@ -206,13 +210,18 @@ export class SchedulerPublishStateService {
       select: { ...learningPublicationPostSelect, workflowExecutionId: true },
     });
     if (!discovered) {
+      const statusBefore = await this.readReleaseStatus(input, tx);
       const unavailable = await this.postLifecycleService.transition(
         request,
         tx,
       );
       if (unavailable.kind === 'stale') return NOT_APPLIED;
       if (input.groupId)
-        await this.rollUpRelease({ ...input, groupId: input.groupId }, tx);
+        await this.rollUpRelease(
+          { ...input, groupId: input.groupId },
+          statusBefore,
+          tx,
+        );
       return { applied: true, finalizationCreated: false };
     }
     const { before, lockedAccounts, accountWhere } =
@@ -242,6 +251,7 @@ export class SchedulerPublishStateService {
       });
       return NOT_APPLIED;
     }
+    const statusBefore = await this.readReleaseStatus(input, tx);
     const transition = await this.postLifecycleService.transition(request, tx);
     if (transition.kind === 'stale') {
       this.logger.warn(`${this.logContext} ignored stale publish transition`, {
@@ -268,45 +278,10 @@ export class SchedulerPublishStateService {
         before.targetExecutionState === TargetExecutionState.PUBLISHED &&
         before.visibility === PostVisibility.PUBLIC
       );
-    let associationInserted = false;
-    let finalizationCreated = false;
-    if (newPublic && input.finalization) {
-      const result = this.publicationResult(input.finalization.result);
-      const existing = await tx.postPublishFinalization.findUnique({
-        where: {
-          organizationId_postId: {
-            organizationId: input.organizationId,
-            postId: input.postId,
-          },
-        },
-        select: { id: true },
-      });
-      if (
-        !existing &&
-        result &&
-        result.externalId === after.externalId &&
-        result.platform === fromPrismaCredentialPlatform(after.platform ?? '')
-      ) {
-        const association = await loadLearningPublicationAssociationV1(
-          tx,
-          input.organizationId,
-          input.postId,
-        );
-        await tx.postPublishFinalization.create({
-          data: {
-            organizationId: input.organizationId,
-            postId: input.postId,
-            result: {
-              ...result,
-              ...(association ? { learningPublication: association } : {}),
-            },
-            source: input.finalization.source,
-          },
-        });
-        associationInserted = association !== null;
-        finalizationCreated = true;
-      }
-    }
+    const { associationInserted, finalizationCreated } =
+      newPublic && input.finalization
+        ? await this.createFinalization(input, input.finalization, after, tx)
+        : { associationInserted: false, finalizationCreated: false };
     if (
       associationInserted ||
       this.factualTuple(before) !== this.factualTuple(after)
@@ -331,9 +306,60 @@ export class SchedulerPublishStateService {
     }
 
     if (input.groupId) {
-      await this.rollUpRelease({ ...input, groupId: input.groupId }, tx);
+      await this.rollUpRelease(
+        { ...input, groupId: input.groupId },
+        statusBefore,
+        tx,
+      );
     }
     return { applied: true, finalizationCreated };
+  }
+
+  /** Records a newly public post once, only when the provider result matches it. */
+  private async createFinalization(
+    input: SchedulerPublishStateInput,
+    finalization: SchedulerPublishFinalizationInput,
+    after: LearningPublicationPostRow,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ associationInserted: boolean; finalizationCreated: boolean }> {
+    const result = this.publicationResult(finalization.result);
+    const existing = await tx.postPublishFinalization.findUnique({
+      where: {
+        organizationId_postId: {
+          organizationId: input.organizationId,
+          postId: input.postId,
+        },
+      },
+      select: { id: true },
+    });
+    if (
+      existing ||
+      !result ||
+      result.externalId !== after.externalId ||
+      result.platform !== fromPrismaCredentialPlatform(after.platform ?? '')
+    ) {
+      return { associationInserted: false, finalizationCreated: false };
+    }
+    const association = await loadLearningPublicationAssociationV1(
+      tx,
+      input.organizationId,
+      input.postId,
+    );
+    await tx.postPublishFinalization.create({
+      data: {
+        organizationId: input.organizationId,
+        postId: input.postId,
+        result: {
+          ...result,
+          ...(association ? { learningPublication: association } : {}),
+        },
+        source: finalization.source,
+      },
+    });
+    return {
+      associationInserted: association !== null,
+      finalizationCreated: true,
+    };
   }
 
   /**
@@ -523,8 +549,48 @@ export class SchedulerPublishStateService {
     };
   }
 
+  private readReleaseTargets(
+    input: { groupId: string; organizationId: string },
+    tx: Prisma.TransactionClient,
+  ) {
+    return tx.post.findMany({
+      select: {
+        externalId: true,
+        publicationDate: true,
+        publishedAt: true,
+        targetExecutionState: true,
+      },
+      where: {
+        groupId: input.groupId,
+        isDeleted: false,
+        organizationId: input.organizationId,
+        parentId: null,
+      },
+    });
+  }
+
+  /** The release status its targets give right now; undefined with no release. */
+  private async readReleaseStatus(
+    input: SchedulerPublishStateInput,
+    tx: Prisma.TransactionClient,
+  ): Promise<ReleaseStatus | undefined> {
+    if (!input.groupId) return undefined;
+    const targets = await this.readReleaseTargets(
+      { groupId: input.groupId, organizationId: input.organizationId },
+      tx,
+    );
+    return deriveReleaseStatusProjectionFromTargets(
+      targets.map(releaseRollupTargetState),
+    ).status;
+  }
+
+  /**
+   * Stores what the target's change did to the whole release: when it first
+   * published, and the status change with its reason on the release history.
+   */
   private async rollUpRelease(
     input: SchedulerPublishStateInput & { groupId: string },
+    statusBefore: ReleaseStatus | undefined,
     tx: Prisma.TransactionClient,
   ): Promise<void> {
     const [group, targets] = await Promise.all([
@@ -532,6 +598,7 @@ export class SchedulerPublishStateService {
         select: {
           id: true,
           publishedAt: true,
+          statusTransitions: true,
         },
         where: {
           id: input.groupId,
@@ -539,20 +606,7 @@ export class SchedulerPublishStateService {
           organizationId: input.organizationId,
         },
       }) as Promise<SchedulerGroupRow | null>,
-      tx.post.findMany({
-        select: {
-          externalId: true,
-          publicationDate: true,
-          publishedAt: true,
-          targetExecutionState: true,
-        },
-        where: {
-          groupId: input.groupId,
-          isDeleted: false,
-          organizationId: input.organizationId,
-          parentId: null,
-        },
-      }),
+      this.readReleaseTargets(input, tx),
     ]);
     if (!group) {
       throw new Error(
@@ -576,9 +630,25 @@ export class SchedulerPublishStateService {
     const terminalPublished =
       projection.status === ReleaseStatus.PUBLISHED ||
       projection.status === ReleaseStatus.PARTIALLY_PUBLISHED;
-    if (terminalPublished && !group.publishedAt) {
+    const data: Prisma.PostGroupUpdateManyMutationInput = {
+      ...(terminalPublished && !group.publishedAt
+        ? { publishedAt: new Date() }
+        : {}),
+      ...(statusBefore !== undefined && projection.status !== statusBefore
+        ? {
+            statusTransitions: this.appendTransition(group.statusTransitions, {
+              actorId: null,
+              at: new Date().toISOString(),
+              from: statusBefore,
+              reason: input.reason ?? input.update.error?.message,
+              to: projection.status,
+            }),
+          }
+        : {}),
+    };
+    if (Object.keys(data).length > 0) {
       const updatedGroup = await tx.postGroup.updateMany({
-        data: { publishedAt: new Date() },
+        data,
         where: {
           id: input.groupId,
           isDeleted: false,
@@ -591,6 +661,16 @@ export class SchedulerPublishStateService {
         );
       }
     }
+  }
+
+  private appendTransition(
+    stored: Prisma.JsonValue,
+    { reason, ...change }: IScheduleStatusTransition,
+  ): Prisma.InputJsonArray {
+    const earlier = Array.isArray(stored)
+      ? (stored as Prisma.InputJsonArray)
+      : [];
+    return [...earlier, { ...change, ...(reason ? { reason } : {}) }];
   }
 
   private readIdentifier(value: unknown): string | undefined {

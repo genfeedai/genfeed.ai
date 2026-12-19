@@ -23,6 +23,7 @@ export async function loadStudioAudioLibrary(
   service: Pick<IngredientsService, 'findAllPage'>,
   brandId: string,
   organizationId: string,
+  untitledLabel: string,
   signal: AbortSignal,
 ): Promise<AgentContentMentionItem[]> {
   if (!brandId || !organizationId) return [];
@@ -61,7 +62,7 @@ export async function loadStudioAudioLibrary(
       if (!items.has(asset.id))
         items.set(asset.id, {
           brandId,
-          contentTitle: studioIngredientAccessibleLabel(asset),
+          contentTitle: studioIngredientAccessibleLabel(asset, untitledLabel),
           contentType: String(asset.category),
           id: asset.id,
         });

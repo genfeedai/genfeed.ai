@@ -4145,5 +4145,53 @@
       "enhance": "Améliorer - 1 crédit",
       "enhancing": "Amélioration…"
     }
+  },
+  "signedOutStart": {
+    "pageTitle": "Accueil",
+    "pageDescription": "Découvrez Genfeed avant de vous connecter : commencez un fil, parcourez des exemples et obtenez l’app Mac.",
+    "navLabel": "Genfeed",
+    "newThread": "Nouveau fil",
+    "library": "Bibliothèque",
+    "calendar": "Calendrier",
+    "analytics": "Analytique",
+    "threads": "Fils",
+    "threadsEmpty": "Vos fils apparaîtront ici.",
+    "signIn": "Se connecter",
+    "createAccount": "Créer un compte",
+    "getMacApp": "Obtenir l’app Mac",
+    "title": "Que voulez-vous créer ?",
+    "suggestions": {
+      "reel": "Créer un reel pour mon prochain lancement",
+      "clips": "Découper mon podcast en shorts",
+      "trends": "Quelles sont les tendances dans ma niche ?",
+      "weekly": "Chaque lundi, transformer mon podcast en clips"
+    },
+    "macTitle": "Genfeed est encore mieux sur votre Mac",
+    "macDescription": "Travaillez avec les fichiers déjà présents sur votre ordinateur.",
+    "download": "Télécharger",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Décrivez ce que vous voulez créer",
+    "send": "Envoyer",
+    "notSignedIn": "Je ne peux pas encore lancer ceci : vous n’êtes pas connecté et n’avez pas de crédits.",
+    "signInAndBuy": "Se connecter et acheter des crédits",
+    "messageKept": "Votre message est conservé.",
+    "sample": "Contenu d’exemple. Connectez-vous pour voir le vôtre.",
+    "librarySamples": {
+      "reel": "Exemple de reel",
+      "portrait": "Exemple de portrait",
+      "clip": "Exemple de clip",
+      "cover": "Exemple de couverture",
+      "voice": "Exemple de voix off",
+      "post": "Exemple de publication"
+    },
+    "days": {
+      "mon": "Lun",
+      "tue": "Mar",
+      "wed": "Mer",
+      "thu": "Jeu",
+      "fri": "Ven"
+    },
+    "free": "Libre",
+    "analyticsTitle": "Vues par publication"
   }
 }

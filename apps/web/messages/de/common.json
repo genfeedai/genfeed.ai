@@ -4145,5 +4145,53 @@
       "enhance": "Verbessern - 1 Credit",
       "enhancing": "Wird verbessert…"
     }
+  },
+  "signedOutStart": {
+    "pageTitle": "Start",
+    "pageDescription": "Sehen Sie sich Genfeed vor der Anmeldung an: Starten Sie einen Thread, entdecken Sie Beispielinhalte und laden Sie die Mac-App.",
+    "navLabel": "Genfeed",
+    "newThread": "Neuer Thread",
+    "library": "Bibliothek",
+    "calendar": "Kalender",
+    "analytics": "Analysen",
+    "threads": "Threads",
+    "threadsEmpty": "Ihre Threads erscheinen hier.",
+    "signIn": "Anmelden",
+    "createAccount": "Konto erstellen",
+    "getMacApp": "Mac-App laden",
+    "title": "Was möchten Sie erstellen?",
+    "suggestions": {
+      "reel": "Ein Reel für meinen nächsten Launch erstellen",
+      "clips": "Meinen Podcast in Shorts schneiden",
+      "trends": "Was liegt in meiner Nische im Trend?",
+      "weekly": "Jeden Montag aus meinem Podcast Clips machen"
+    },
+    "macTitle": "Genfeed ist auf Ihrem Mac noch besser",
+    "macDescription": "Arbeiten Sie mit den Dateien, die schon auf Ihrem Computer liegen.",
+    "download": "Herunterladen",
+    "messageLabel": "Nachricht",
+    "messagePlaceholder": "Beschreiben Sie, was Sie erstellen möchten",
+    "send": "Senden",
+    "notSignedIn": "Das geht noch nicht: Sie sind nicht angemeldet und haben keine Credits.",
+    "signInAndBuy": "Anmelden und Credits kaufen",
+    "messageKept": "Ihre Nachricht bleibt erhalten.",
+    "sample": "Beispielinhalte. Melden Sie sich an, um Ihre eigenen zu sehen.",
+    "librarySamples": {
+      "reel": "Beispiel-Reel",
+      "portrait": "Beispielporträt",
+      "clip": "Beispielclip",
+      "cover": "Beispielcover",
+      "voice": "Beispiel-Voiceover",
+      "post": "Beispielbeitrag"
+    },
+    "days": {
+      "mon": "Mo",
+      "tue": "Di",
+      "wed": "Mi",
+      "thu": "Do",
+      "fri": "Fr"
+    },
+    "free": "Frei",
+    "analyticsTitle": "Aufrufe pro Beitrag"
   }
 }
