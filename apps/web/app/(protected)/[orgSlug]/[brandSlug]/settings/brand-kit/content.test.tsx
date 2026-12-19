@@ -6,6 +6,12 @@ import type { BrandOsSettingsCardProps } from '@/features/brands/props/brand-os-
 import BrandKitPage from './content';
 
 const mocks = vi.hoisted(() => ({
+  brand: null as {
+    id: string;
+    label: string;
+    description: string;
+    slug: string;
+  } | null,
   role: 'owner',
   isDirty: true,
   capture: vi.fn(),
@@ -68,7 +74,7 @@ vi.mock('@/lib/analytics', () => ({
 }));
 vi.mock('@/hooks/pages/use-brand-detail/use-brand-detail', () => ({
   useBrandDetail: () => ({
-    brand: { id: 'brand-1', label: 'Acme', description: 'Acme', slug: 'acme' },
+    brand: mocks.brand,
     brandId: 'brand-1',
     deletingRefId: null,
     handleOpenUploadModal: mocks.upload,
@@ -143,26 +149,41 @@ vi.mock('@ui/card/brand-completeness-card/BrandCompletenessCard', () => ({
 vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
+    label,
     overflow,
     right,
   }: {
     children: ReactNode;
+    label?: string;
     overflow?: ReactNode;
     right?: ReactNode;
   }) => (
-    <div>
+    <main aria-label={label}>
       <div data-testid="subbar">
         {overflow}
         {right}
       </div>
       {children}
-    </div>
+    </main>
   ),
 }));
 describe('Brand Kit workspace', () => {
   beforeEach(() => {
+    mocks.brand = {
+      id: 'brand-1',
+      label: 'Acme',
+      description: 'Acme',
+      slug: 'acme',
+    };
     mocks.role = 'owner';
     mocks.isDirty = true;
+  });
+
+  it('keeps the page title when the brand is missing', () => {
+    mocks.brand = null;
+    render(<BrandKitPage />);
+    expect(screen.getByRole('main', { name: 'Brand Kit' })).toBeInTheDocument();
+    expect(screen.queryByTestId('scan')).not.toBeInTheDocument();
   });
 
   it('shows every section on one page, with no tabs and no duplicate page heading', () => {

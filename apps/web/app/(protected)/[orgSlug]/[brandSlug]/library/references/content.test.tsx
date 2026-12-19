@@ -67,6 +67,7 @@ const mocks = vi.hoisted(() => {
   };
   return {
     addReferences,
+    brandId: 'brand-1',
     openGallery,
     removeReference,
     reorderReferences,
@@ -111,7 +112,7 @@ vi.mock('next-intl', async () => {
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
-    brandId: 'brand-1',
+    brandId: mocks.brandId,
     brands: [
       { id: 'brand-1', label: 'Personal brand' },
       { id: 'brand-2', label: 'Podcast' },
@@ -238,6 +239,7 @@ function renderPage() {
 describe('LibraryCharactersPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.brandId = 'brand-1';
     mocks.role = MemberRole.USER;
     mocks.listCharactersPage.mockResolvedValue(paginatedResponse([]));
     mocks.updateAvailability.mockResolvedValue({ id: 'p1' });
@@ -260,6 +262,16 @@ describe('LibraryCharactersPage', () => {
       id: 'p1',
       label: 'Anna',
     });
+  });
+
+  it('keeps the page title when no brand is available', () => {
+    mocks.brandId = '';
+    renderPage();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'References' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
   it('renders section chrome and the characters table while the list loads', async () => {

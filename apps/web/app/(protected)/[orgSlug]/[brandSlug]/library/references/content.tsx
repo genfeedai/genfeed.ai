@@ -113,7 +113,7 @@ export default function LibraryCharactersPage({
 
   if (!isOrganizationScope && !brandId) {
     return (
-      <Container>
+      <Container label={translateReferences('title')}>
         <Card>
           <p className="text-sm text-muted-foreground">
             {translate('errors.brandUnavailable')}

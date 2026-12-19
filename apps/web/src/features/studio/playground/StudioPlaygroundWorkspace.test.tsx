@@ -1287,16 +1287,18 @@ describe('StudioPlaygroundWorkspace', () => {
     });
     render(<StudioPlaygroundWorkspace />);
 
-    const leading = screen.getByTestId('section-topbar-leading');
     expect(
       screen.queryByPlaceholderText('searchPlaceholder'),
     ).not.toBeInTheDocument();
+    // The row under the title is for search; filters sit on the title row.
     expect(
-      within(leading).getByRole('combobox', { name: 'filters.type' }),
-    ).toHaveTextContent('filters.allTypes');
+      screen.queryByTestId('section-topbar-leading'),
+    ).not.toBeInTheDocument();
     expect(
-      within(leading).getByRole('combobox', { name: 'filters.sort' }),
-    ).toHaveTextContent('filters.newest');
+      within(screen.getByTestId('section-topbar-actions')).getByRole('button', {
+        name: 'menu',
+      }),
+    ).toBeVisible();
     expect(screen.queryByTestId('section-topbar-tabs')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
     expect(mocks.gallery).toHaveBeenCalledWith({
@@ -1326,12 +1328,14 @@ describe('StudioPlaygroundWorkspace', () => {
     render(<StudioPlaygroundWorkspace />);
     const composer = mocks.composer.mock.calls.at(-1)?.[0];
     act(() => composer.onPromptChange('Keep this draft'));
+    await userEvent.click(screen.getByRole('button', { name: 'menu' }));
+    screen.getByRole('menuitem', { name: /filters\.type/ }).focus();
+    await userEvent.keyboard('{ArrowRight}');
     await userEvent.click(
-      screen.getByRole('combobox', { name: 'filters.type' }),
+      await screen.findByRole('menuitemradio', { name: 'Avatar' }),
     );
-    await userEvent.click(
-      await screen.findByRole('option', { name: 'Avatar' }),
-    );
+    await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard('{Escape}');
     expect(
       screen.getByRole('heading', { name: 'filters.noMatch' }),
     ).toBeVisible();
@@ -1339,11 +1343,11 @@ describe('StudioPlaygroundWorkspace', () => {
       screen.queryByTestId('studio-playground-empty-state'),
     ).not.toBeInTheDocument();
     await userEvent.click(
-      screen.getAllByRole('button', { name: 'filters.clear' })[0],
+      screen.getByRole('button', { name: 'filters.clear' }),
     );
     expect(
-      screen.getByRole('combobox', { name: 'filters.type' }),
-    ).toHaveTextContent('filters.allTypes');
+      screen.queryByRole('heading', { name: 'filters.noMatch' }),
+    ).not.toBeInTheDocument();
     expect(mocks.composer.mock.calls.at(-1)?.[0].prompt).toBe(
       'Keep this draft',
     );
