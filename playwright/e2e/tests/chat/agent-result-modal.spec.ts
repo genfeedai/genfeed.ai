@@ -1,10 +1,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { brandPath } from '@e2e/utils/app-chrome';
-import { IngredientCategory } from '@genfeedai/contracts';
+import { IngredientCategory, PostStatus } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
-import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
+import {
+  generateMockPost,
+  mockActiveSubscription,
+  mockPostDetail,
+} from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 
@@ -19,8 +23,25 @@ const VIDEO_FIXTURE = path.join(
   'playwright/e2e/fixtures/media/studio-clip.mp4',
 );
 
-/** A thread whose reply holds one finished video. */
-async function mockConversation(page: Page): Promise<void> {
+const VIDEO_CARD = {
+  assetId: VIDEO_ID,
+  assetKind: 'video',
+  id: 'result-1',
+  title: 'Vertical reel',
+  type: 'content_preview_card',
+  videos: [VIDEO_URL],
+};
+const POST_ID = 'agent-result-post-e2e';
+const POST_CARD = {
+  contentFormat: 'social_post',
+  id: `saved-post-${POST_ID}`,
+  textContent: 'Doors open at nine.',
+  title: 'Launch post',
+  type: 'content_preview_card',
+};
+
+/** A thread whose reply holds one result card. */
+async function mockConversation(page: Page, card: object): Promise<void> {
   await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
   await mockAgentSocketHandshake(page);
   await page.route(VIDEO_URL, (route) =>
@@ -60,19 +81,10 @@ async function mockConversation(page: Page): Promise<void> {
         data: [
           {
             attributes: {
-              content: 'Your video is ready.',
+              content: 'Your result is ready.',
               createdAt: CREATED_AT,
               metadata: {
-                uiActions: [
-                  {
-                    assetId: VIDEO_ID,
-                    assetKind: 'video',
-                    id: 'result-1',
-                    title: 'Vertical reel',
-                    type: 'content_preview_card',
-                    videos: [VIDEO_URL],
-                  },
-                ],
+                uiActions: [card],
               },
               role: 'assistant',
               threadId: THREAD_ID,
@@ -154,13 +166,13 @@ test.describe('Agent result details', () => {
       authenticatedPage: page,
     }, testInfo) => {
       await page.setViewportSize(viewport);
-      await mockConversation(page);
+      await mockConversation(page, VIDEO_CARD);
       await page.goto(brandPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
         timeout: ROUTE_TIMEOUT_MS,
         waitUntil: 'domcontentloaded',
       });
 
-      const reply = page.getByText('Your video is ready.');
+      const reply = page.getByText('Your result is ready.');
       await expect(reply).toBeVisible();
       await page.getByRole('button', { name: 'Details' }).click();
 
@@ -202,6 +214,49 @@ test.describe('Agent result details', () => {
       await page.goBack();
       await expect(dialog).toBeHidden();
       await expect(reply).toBeVisible();
+    });
+
+    test(`opens a post over the conversation at ${viewport.width}`, async ({
+      authenticatedPage: page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await mockConversation(page, POST_CARD);
+      await mockPostDetail(
+        page,
+        generateMockPost({
+          description: '<p>Doors open at nine.</p>',
+          id: POST_ID,
+          label: 'Launch post',
+          status: PostStatus.DRAFT,
+        }),
+      );
+      await page.goto(brandPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
+        timeout: ROUTE_TIMEOUT_MS,
+        waitUntil: 'domcontentloaded',
+      });
+      await page.getByRole('button', { name: 'Details' }).click();
+
+      const dialog = page.getByRole('dialog', { name: 'Launch post' });
+      await expect(
+        dialog.getByText('Doors open at nine.').first(),
+      ).toBeVisible();
+      await testInfo.attach('post-details', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await expect(
+        dialog.getByRole('link', { exact: true, name: 'Open post' }),
+      ).toHaveAttribute('href', new RegExp(`/publishing/posts/${POST_ID}$`));
+      const overflow = await dialog.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      const done = dialog.getByRole('button', { exact: true, name: 'Done' });
+      await expect(done).toBeInViewport({ ratio: 1 });
+      await done.click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText('Your result is ready.')).toBeVisible();
     });
   }
 });

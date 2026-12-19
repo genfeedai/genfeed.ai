@@ -117,6 +117,19 @@ export function AppAssetCatalogBoundary({ children }: LayoutProps) {
   );
 }
 
+/**
+ * The publishing catalog for a post shown outside Publishing, such as an
+ * agent result over its conversation. Loads only when it mounts.
+ */
+export function AppPublishingCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.publishing;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
 export const renderAppGlobalModal: GlobalModalRenderer = (kind, children) => (
   <AppGlobalModalIntlBoundary
     key={isValidElement(children) ? children.key : kind}

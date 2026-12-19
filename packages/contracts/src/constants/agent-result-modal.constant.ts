@@ -5,7 +5,7 @@ import { WORKFLOW_CANVAS_MODAL_PARAM } from './workflow-canvas-modal.constant';
 /** The query parameter that holds the agent result open over the conversation. */
 export const AGENT_RESULT_MODAL_PARAM = 'result';
 
-const AGENT_RESULT_KINDS = ['media'] as const;
+const AGENT_RESULT_KINDS = ['media', 'post'] as const;
 
 export type AgentResultKind = (typeof AGENT_RESULT_KINDS)[number];
 

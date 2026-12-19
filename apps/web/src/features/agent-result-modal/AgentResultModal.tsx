@@ -3,6 +3,7 @@
 import { Dialog, DialogContent } from '@ui/primitives/dialog';
 import type { ReactElement } from 'react';
 import MediaResultDetails from './MediaResultDetails';
+import PostResultDetails from './PostResultDetails';
 import { useAgentResultModal } from './use-agent-result-modal';
 
 const EDITABLE_SELECTOR = 'input, textarea, [contenteditable="true"]';
@@ -35,11 +36,19 @@ export default function AgentResultModal(): ReactElement | null {
         showCloseButton={false}
         size="lg"
       >
-        <MediaResultDetails
-          assetId={target.id}
-          key={target.id}
-          onClose={close}
-        />
+        {target.kind === 'post' ? (
+          <PostResultDetails
+            key={target.id}
+            onClose={close}
+            postId={target.id}
+          />
+        ) : (
+          <MediaResultDetails
+            assetId={target.id}
+            key={target.id}
+            onClose={close}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
