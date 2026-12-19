@@ -1,18 +1,17 @@
 'use client';
 
 import {
-  APP_ROUTES,
   CREATIVE_TOOL_PARAM,
   type CreativeTool,
   type CreativeToolProject,
   getCreativeToolPath,
+  isConversationPathname,
   parseCreativeToolParam,
   withCreativeToolParam,
 } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
-import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 
 export interface CreativeToolPanelState {
   /** The project open beside the conversation, or `null` while closed. */
@@ -37,10 +36,7 @@ export function useCreativeToolPanel(): CreativeToolPanelState {
   const searchParams = useSearchParams();
   const searchString = searchParams.toString();
   const value = searchParams.get(CREATIVE_TOOL_PARAM);
-  const appPath = normalizeProtectedPathname(pathname);
-  const isConversation =
-    appPath === APP_ROUTES.AGENT.ROOT ||
-    appPath.startsWith(`${APP_ROUTES.AGENT.ROOT}/`);
+  const isConversation = isConversationPathname(pathname);
   const project = useMemo(
     () => (isConversation ? parseCreativeToolParam(value) : null),
     [isConversation, value],

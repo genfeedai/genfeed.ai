@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const history = vi.hoisted(() => ({ entries: [] as string[] }));
+
+function currentUrl(): URL {
+  return new URL(history.entries.at(-1) ?? '/', 'https://app.test');
+}
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => currentUrl().pathname,
+  useRouter: () => ({
+    push: (target: string) => {
+      history.entries.push(target);
+    },
+    replace: (target: string) => {
+      history.entries[history.entries.length - 1] = target;
+    },
+  }),
+  useSearchParams: () => currentUrl().searchParams,
+}));
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ activeHref: (path: string) => `/acme/moonrise${path}` }),
+}));
+
+import { useCreativeToolPanel } from './use-creative-tool-panel';
+
+const CONVERSATION = '/acme/moonrise/agent/t1';
+
+describe('useCreativeToolPanel', () => {
+  beforeEach(() => {
+    history.entries = [CONVERSATION];
+  });
+
+  it('opens with a new history entry and closes by replacing it', () => {
+    const { result, rerender } = renderHook(() => useCreativeToolPanel());
+    expect(result.current.project).toBeNull();
+
+    act(() => result.current.open('clipper', 'p1'));
+    rerender();
+    expect(history.entries).toEqual([
+      CONVERSATION,
+      `${CONVERSATION}?tool=clipper%3Ap1`,
+    ]);
+    expect(result.current.project).toEqual({
+      projectId: 'p1',
+      tool: 'clipper',
+    });
+
+    act(() => result.current.close());
+    expect(history.entries).toEqual([CONVERSATION, CONVERSATION]);
+  });
+
+  it('goes to the tool page away from a conversation', () => {
+    history.entries = ['/acme/moonrise/posts'];
+    const { result } = renderHook(() => useCreativeToolPanel());
+
+    act(() => result.current.open('editor', 'p1'));
+
+    expect(history.entries.at(-1)).toBe('/acme/moonrise/editor/p1');
+  });
+
+  it('ignores the parameter on any other page', () => {
+    history.entries = ['/acme/moonrise/editor/p1?tool=editor:p2'];
+    const { result } = renderHook(() => useCreativeToolPanel());
+
+    expect(result.current.project).toBeNull();
+  });
+});

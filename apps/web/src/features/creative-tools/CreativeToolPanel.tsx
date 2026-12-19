@@ -8,10 +8,7 @@ import {
 } from '@contexts/ui/context-sidebar-context';
 import { AgentOutputHostContext } from '@genfeedai/contexts/ui/agent-output-host-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import {
-  type CreativeToolProject,
-  getCreativeToolPath,
-} from '@genfeedai/contracts/constants';
+import { getCreativeToolPath } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import { Button } from '@ui/primitives/button';
@@ -24,10 +21,8 @@ import type { ReactElement } from 'react';
 import { useOutputContextOpen } from '@/components/workspace-shell/use-output-context-open';
 import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import { useModalHeaderSlot } from '@/features/settings/modal/SettingsModalFrame';
-import {
-  type CreativeToolPanelState,
-  useCreativeToolPanel,
-} from './use-creative-tool-panel';
+import type { CreativeToolProps } from './creative-tool-panel.props';
+import { useCreativeToolPanel } from './use-creative-tool-panel';
 
 const ClipperWorkspace = dynamic(
   () =>
@@ -48,12 +43,6 @@ const MotionProjectView = dynamic(
     ),
   { ssr: false },
 );
-
-interface CreativeToolProps {
-  close: CreativeToolPanelState['close'];
-  open: CreativeToolPanelState['open'];
-  project: CreativeToolProject;
-}
 
 function CreativeToolSurface({
   close,
@@ -106,13 +95,14 @@ function CreativeToolFrame({
       data-testid="creative-tool-panel"
     >
       <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border py-1.5 pl-4 pr-2">
-        <h2 className="shrink-0 text-sm font-medium text-foreground">
-          {translateApp(`${project.tool}.label`)}
-        </h2>
+        {/* A tool that titles its page names this header; the Editor doesn't. */}
         <div
-          className="min-w-0 truncate text-sm text-muted-foreground"
+          className="peer min-w-0 truncate empty:hidden [&_h1]:truncate [&_h1]:text-sm [&_h1]:font-medium"
           ref={refs.titleElement}
         />
+        <h2 className="hidden shrink-0 text-sm font-medium text-foreground peer-empty:block">
+          {translateApp(`${project.tool}.label`)}
+        </h2>
         <div
           className="flex items-center gap-2 empty:hidden"
           ref={refs.iconActionsElement}

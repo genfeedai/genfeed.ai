@@ -24,6 +24,16 @@ export function isCreativeTool(value: string): value is CreativeTool {
   return Object.hasOwn(CREATIVE_TOOL_ROUTES, value);
 }
 
+/** Whether a URL path is a conversation's page, with or without its scope. */
+export function isConversationPathname(
+  pathname: string | null | undefined,
+): boolean {
+  const segments = pathname?.split('/').filter(Boolean) ?? [];
+  const root = APP_ROUTES.AGENT.ROOT.slice(1);
+
+  return segments[0] === root || segments[2] === root;
+}
+
 /** `null` for anything but a known tool and a project id. */
 export function parseCreativeToolParam(
   value: string | null | undefined,
