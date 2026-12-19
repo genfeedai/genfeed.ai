@@ -81,9 +81,6 @@
     "apps/web/src/components/workspace-shell/AgentDockHistory.tsx": {
       "inline-message-hand-built": 1
     },
-    "apps/web/src/components/workspace-shell/AgentThreadsPanel.tsx": {
-      "inline-message-hand-built": 1
-    },
     "apps/web/src/components/workspace-shell/use-conversation-scope-controls.tsx": {
       "inline-message-hand-built": 1
     },

@@ -28,6 +28,7 @@ import {
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Sparkles, SquarePen } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -561,15 +562,15 @@ export default function AgentThreadsPanel({
           <AgentThreadsLoadFailed onRetry={onRetryLoad} />
         ) : null}
         {isSearchIncomplete ? (
-          <p className="px-2 text-sm text-muted-foreground" role="status">
+          <InlineMessage className="px-2" tone="muted">
             {translate('searching')}
-          </p>
+          </InlineMessage>
         ) : null}
         {visibleCount === 0 ? (
           isSearchIncomplete ? null : isLoading ? (
-            <p className="px-2 text-sm text-muted-foreground" role="status">
+            <InlineMessage className="px-2" tone="muted">
               {translate('loading')}
-            </p>
+            </InlineMessage>
           ) : loadMoreRows.recent || loadMoreRows.resolved ? (
             <ul>
               {loadMoreRows.recent}
