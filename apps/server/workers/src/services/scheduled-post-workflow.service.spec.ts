@@ -862,6 +862,7 @@ describe('finalize of a claim that found the approval already published (#10385)
       h.deliveryService.persistRecordedAcceptedPublish,
     ).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'post-1' }),
+      'scheduled_sweep',
       'execution-2',
     );
     expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();

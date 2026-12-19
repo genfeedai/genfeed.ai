@@ -399,21 +399,32 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
    * already PUBLISHED, so no later delivery ran). Apply the recorded result to
    * the post instead of failing or deferring it, so a publish the provider
    * accepted is never lost. Null when no accepted result is recorded.
+   *
+   * Thread replies go out only if this run's guarded PUBLISHED write applies.
+   * No run sends a reply before that write and only one run can win it, so a
+   * reply sent here was never sent or parked by the run that crashed.
    */
   async persistRecordedAcceptedPublish(
     post: PostEntity,
+    source: ScheduledPostWorkflowInput['source'],
     workflowExecutionId: string,
   ): Promise<PublishResult | null> {
     const attempt = await this.attempts.inspect(post);
     if (attempt.kind !== 'replay') return null;
     await this.attempts.linkRecordedPublish(post, attempt, workflowExecutionId);
+    const url = `${this.constructorName} persistRecordedAcceptedPublish`;
     return this.persistAcceptedPublish(
       post,
       attempt,
       attempt.result,
-      null,
+      await this.gates.loadRecoveryDelivery(
+        post,
+        source,
+        readDeliveryIds(post),
+        url,
+      ),
       workflowExecutionId,
-      `${this.constructorName} persistRecordedAcceptedPublish`,
+      url,
     );
   }
 
