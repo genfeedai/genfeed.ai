@@ -151,7 +151,7 @@ export default function EconomicsOverviewReport() {
         <div className="flex flex-col gap-6">
           <KPISection
             className="mb-0"
-            gridCols={{ desktop: 3, mobile: 1 }}
+            gridCols={{ desktop: 4, mobile: 1 }}
             isLoading={isLoading}
             items={items}
             size="md"
