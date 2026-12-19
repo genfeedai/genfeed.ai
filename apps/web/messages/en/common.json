@@ -508,6 +508,7 @@
         "returnsTo": "Returns to {host}",
         "adminNotice": "This is the Genfeed staff admin connection. This client can also perform administrative actions in this organization and approve its own queued actions.",
         "scopesLabel": "{clientName} can",
+        "addHint": "{clientName} did not ask for the unticked permissions. Tick any you want to add.",
         "mediaInvite": "Need images, video or audio?",
         "mediaInviteAction": "Connect all tools",
         "tiles": {
