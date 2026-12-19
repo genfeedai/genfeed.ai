@@ -4,6 +4,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page, Route } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { test as base, expect } from '../../fixtures/auth.fixture';
+import { chooseFilterOption } from '../../utils/filter-menu';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 const test = base.extend<{ browserErrors: string[] }>({
@@ -252,11 +253,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         name: 'Filters',
         exact: true,
       });
-      await inactiveFilters.click();
-      await page.getByRole('menuitem', { name: /^Type/ }).click();
-      await page
-        .getByRole('menuitemradio', { name: 'Avatar', exact: true })
-        .click();
+      await chooseFilterOption(page, 'Type', /^Avatar$/);
       await page.keyboard.press('Escape');
       await expect(inactiveFilters).toHaveCount(0);
       await expect(

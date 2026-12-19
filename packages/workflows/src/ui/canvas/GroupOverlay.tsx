@@ -364,7 +364,7 @@ function GroupControls({ group, bounds, nodeMap, zoom }: GroupControlsProps) {
               toggleGroupLock(group.id);
             }}
             className={colors.text}
-            title={group.isLocked ? 'LockOpen group' : 'Lock group'}
+            title={group.isLocked ? 'Unlock group' : 'Lock group'}
           >
             {group.isLocked ? (
               <Lock className="size-4" />

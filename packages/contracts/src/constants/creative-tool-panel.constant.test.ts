@@ -17,6 +17,17 @@ describe('creative tool panel parameter', () => {
     expect(withCreativeToolParam(query, null)).toBe('keep=1');
   });
 
+  it('closes an open result only when it opens a project', () => {
+    const query = 'keep=1&result=media%3Aa';
+
+    expect(
+      withCreativeToolParam(query, { projectId: 'p1', tool: 'motion' }),
+    ).toBe('keep=1&tool=motion%3Ap1');
+    expect(withCreativeToolParam(`${query}&tool=motion%3Ap1`, null)).toBe(
+      query,
+    );
+  });
+
   it.each([null, '', 'editor', 'editor:', ':p1', 'toString:p1', 'library:p1'])(
     'opens nothing for %s',
     (value) => {

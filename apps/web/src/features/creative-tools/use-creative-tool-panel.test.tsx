@@ -53,6 +53,17 @@ describe('useCreativeToolPanel', () => {
     expect(history.entries).toEqual([CONVERSATION, CONVERSATION]);
   });
 
+  it('closes an open result, so it does not cover the tool', () => {
+    history.entries = [`${CONVERSATION}?keep=1&result=media%3Aa`];
+    const { result } = renderHook(() => useCreativeToolPanel());
+
+    act(() => result.current.open('clipper', 'p1'));
+
+    expect(history.entries.at(-1)).toBe(
+      `${CONVERSATION}?keep=1&tool=clipper%3Ap1`,
+    );
+  });
+
   it('goes to the tool page away from a conversation', () => {
     history.entries = ['/acme/moonrise/posts'];
     const { result } = renderHook(() => useCreativeToolPanel());
