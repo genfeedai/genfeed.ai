@@ -1129,8 +1129,7 @@ async function routeBetterAuthRequest(
   }
 
   if (!hasSession) {
-    // A desktop that still holds its token is connected and only waits for its
-    // browser session, so it gets sign-in, not a page that calls it signed out.
+    // A desktop that holds its token only lacks a browser session: sign-in.
     return !options.preferredBearerToken && isPlainCloudRootVisit(req)
       ? redirectDroppingSearch(req, APP_ROUTES.LOGIN_START)
       : redirectToLoginPreservingDestination(req);
