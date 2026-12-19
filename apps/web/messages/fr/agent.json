@@ -466,6 +466,12 @@
   "dynamicChart": {
     "noData": "Aucune donnée de graphique disponible"
   },
+  "resultModal": {
+    "details": "Détails",
+    "done": "Terminé",
+    "openInLibrary": "Ouvrir dans la bibliothèque",
+    "title": "Résultat"
+  },
   "messageCards": {
     "openIntegrations": "Ouvrir les intégrations",
     "generationFailed": "Échec de la génération : {kind}",
