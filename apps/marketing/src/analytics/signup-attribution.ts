@@ -92,7 +92,21 @@ function resolveAppOrigin(): string | null {
   }
 }
 
+/**
+ * Remember the first valid referral code a page URL carries. Client navigation
+ * can bring one after the landing page: a creator page's footer logo links to
+ * `/?ref=<code>`.
+ */
+function rememberReferralCode(): void {
+  forwardedReferralCode ??= readSignupReferralCode(
+    new URLSearchParams(window.location.search),
+  );
+}
+
 function handleLinkIntent(event: Event): void {
+  // Runs before the click navigates, so a code is kept when its page is left.
+  rememberReferralCode();
+
   const target = event.target;
   if (!firstTouch || !(target instanceof Element)) {
     return;
@@ -112,9 +126,8 @@ export function initSignupAttribution(): void {
   }
   hasInitStarted = true;
 
-  const landingParams = new URLSearchParams(window.location.search);
   firstTouch = captureSignupFirstTouch(window.location, document.referrer);
-  forwardedReferralCode = readSignupReferralCode(landingParams);
+  rememberReferralCode();
 
   for (const type of LINK_INTENT_EVENTS) {
     document.addEventListener(type, handleLinkIntent, { capture: true });
