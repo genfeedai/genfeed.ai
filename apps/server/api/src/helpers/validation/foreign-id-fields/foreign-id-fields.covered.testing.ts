@@ -269,6 +269,12 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       fields: ['EditPostOnPlatformDto.brandId'],
       spec: 'collections/posts/services/post-platform-edit.service.spec.ts',
     },
+    {
+      // The named brand is looked up inside the caller's organization: a brand
+      // of another organization is not found and no release is created.
+      fields: ['CreateArticleDeliveryDto.brandId'],
+      spec: 'collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
+    },
   ];
 
 export const COVERED_FOREIGN_ID_FIELDS: readonly string[] =
