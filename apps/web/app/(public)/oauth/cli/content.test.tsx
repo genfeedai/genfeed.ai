@@ -464,6 +464,8 @@ describe('CliAuthPage', () => {
     expect(redirectToCallbackMock.mock.calls[0][0]).toContain(
       'gf_desktop_code',
     );
+    expect(screen.getByText('Redirecting to Desktop')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Sign-in code')).not.toBeInTheDocument();
   });
 
   it('never opens the desktop app when the user signs out before the code arrives', async () => {

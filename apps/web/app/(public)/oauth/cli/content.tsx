@@ -750,7 +750,7 @@ function CliAuthPageContent() {
                     : 'redirecting.description.cli',
                 )}
               />
-              {flowState.apiKey && (
+              {!isDesktopMode && flowState.apiKey && (
                 <CopyKeyFallback
                   apiKey={flowState.apiKey}
                   copyError={copyError}
