@@ -143,11 +143,14 @@ test.describe('Workflow templates & executions interactions', () => {
   test('executions history renders the runs table', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS), {
-      waitUntil: 'domcontentloaded',
-    });
+    await authenticatedPage.goto(
+      brandPath(`${APP_ROUTES.AUTOMATION.RUNS}?view=runs`),
+      {
+        waitUntil: 'domcontentloaded',
+      },
+    );
 
-    await expect(authenticatedPage).toHaveURL(/\/automation\/runs(?:\/)?$/);
+    await expect(authenticatedPage).toHaveURL(/\/automation\/runs\?view=runs$/);
     await expect(
       executionsHistoryLocator(authenticatedPage).first(),
     ).toBeVisible();
@@ -157,9 +160,12 @@ test.describe('Workflow templates & executions interactions', () => {
   });
 
   test('execution rows link to the run page', async ({ authenticatedPage }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS), {
-      waitUntil: 'domcontentloaded',
-    });
+    await authenticatedPage.goto(
+      brandPath(`${APP_ROUTES.AUTOMATION.RUNS}?view=runs`),
+      {
+        waitUntil: 'domcontentloaded',
+      },
+    );
 
     await expect(
       executionsHistoryLocator(authenticatedPage).first(),
@@ -208,9 +214,12 @@ test.describe('Workflow templates & executions interactions', () => {
   test('executions list pagination controls are interactive', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS), {
-      waitUntil: 'domcontentloaded',
-    });
+    await authenticatedPage.goto(
+      brandPath(`${APP_ROUTES.AUTOMATION.RUNS}?view=runs`),
+      {
+        waitUntil: 'domcontentloaded',
+      },
+    );
 
     await expect(
       executionsHistoryLocator(authenticatedPage).first(),
@@ -226,9 +235,12 @@ test.describe('Workflow templates & executions interactions', () => {
   test('opening an execution from the list navigates to a detail view', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS), {
-      waitUntil: 'domcontentloaded',
-    });
+    await authenticatedPage.goto(
+      brandPath(`${APP_ROUTES.AUTOMATION.RUNS}?view=runs`),
+      {
+        waitUntil: 'domcontentloaded',
+      },
+    );
 
     await expect(
       executionsHistoryLocator(authenticatedPage).first(),
@@ -313,11 +325,14 @@ test.describe('Workflow templates & executions interactions', () => {
     await mockWorkflowExecutions(authenticatedPage, []);
     await mockWorkflowTemplates(authenticatedPage, []);
 
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS), {
-      waitUntil: 'domcontentloaded',
-    });
+    await authenticatedPage.goto(
+      brandPath(`${APP_ROUTES.AUTOMATION.RUNS}?view=runs`),
+      {
+        waitUntil: 'domcontentloaded',
+      },
+    );
 
-    await expect(authenticatedPage).toHaveURL(/\/automation\/runs(?:\/)?$/);
+    await expect(authenticatedPage).toHaveURL(/\/automation\/runs\?view=runs$/);
     await expect(authenticatedPage.locator('body')).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);
   });

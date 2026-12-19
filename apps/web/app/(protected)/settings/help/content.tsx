@@ -97,9 +97,6 @@ export default function SettingsHelpPage() {
 
   return (
     <div className="flex flex-col gap-8 pb-8">
-      <Heading as="h1" size="lg" className="sr-only">
-        {translate('title')}
-      </Heading>
       <section aria-labelledby="help-learning-path" className="space-y-3">
         <Heading as="h2" id="help-learning-path" size="md">
           {translate('learningPath')}

@@ -768,7 +768,6 @@
       "referralTitle": "Earn 10% in credits",
       "resets": "Resets",
       "retryBalance": "Retry balance",
-      "title": "Credits",
       "viewReferrals": "View affiliates"
     },
     "members": {
@@ -1212,7 +1211,6 @@
         "load": "Could not load organization memory",
         "update": "Could not update that memory entry"
       },
-      "heading": "Organization memory",
       "notifications": {
         "archived": "Memory archived",
         "corrected": "Memory corrected",
@@ -2152,7 +2150,6 @@
         "run": "Couldn't start the run.",
         "update": "Couldn't update the schedule."
       },
-      "newConversation": "Schedule a conversation",
       "conversation": {
         "titleCreate": "Schedule a conversation",
         "titleEdit": "Edit scheduled conversation",
@@ -2690,6 +2687,42 @@
         "moreWorkflows": "More workflows",
         "startFromScratch": "Start from scratch",
         "title": "New workflow"
+      }
+    },
+    "runsPage": {
+      "title": "Runs",
+      "views": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month",
+        "runs": "Run history",
+        "schedules": "Schedules"
+      },
+      "new": {
+        "label": "New",
+        "workflow": "Run or schedule a workflow",
+        "conversation": "Schedule a conversation",
+        "agent": "Add an agent"
+      },
+      "states": {
+        "cancelled": "Cancelled",
+        "completed": "Completed",
+        "failed": "Failed",
+        "running": "Running",
+        "upcoming": "Upcoming"
+      },
+      "counts": {
+        "cancelled": "{count} cancelled",
+        "completed": "{count} completed",
+        "failed": "{count} failed",
+        "running": "{count} running",
+        "upcoming": "{count} upcoming"
+      },
+      "notices": {
+        "paused": "{count, plural, one {# paused schedule is} other {# paused schedules are}} not on the calendar.",
+        "showPaused": "Show paused",
+        "truncated": "This period has too many runs to show them all. The oldest are missing.",
+        "schedulesFailed": "Some schedules could not be loaded, so upcoming runs may be missing."
       }
     }
   },

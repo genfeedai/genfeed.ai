@@ -346,6 +346,9 @@ describe('BrandPostingSets', () => {
       wrapper: queryClientWrapper(),
     });
     expect(screen.getByRole('alert')).toHaveTextContent('Invalid brand ID.');
+    expect(
+      screen.getByRole('main', { name: 'Posting sets' }),
+    ).toBeInTheDocument();
 
     mocks.brandDetail = {
       ...mocks.brandDetail,

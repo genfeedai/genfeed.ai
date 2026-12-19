@@ -131,6 +131,22 @@ describe('AllExceptionFilter', () => {
     filter = new AllExceptionFilterClass(mockLoggerService, mockConfigService);
   });
 
+  it('redacts a key in the request address it answers with', () => {
+    const host = createMockExecutionContext({
+      request: {
+        ...mockRequest,
+        originalUrl: '/v1/public/events/orders/kQzNwXyRtPbLmVcD',
+      },
+      response: mockResponse,
+    });
+
+    filter.catch(new Error('Test error'), host);
+
+    expect(mockResponse.json.mock.calls[0][0].errors[0].source).toEqual({
+      pointer: '/v1/public/events/orders/[REDACTED]',
+    });
+  });
+
   it('should handle generic exceptions', () => {
     const exception = new Error('Test error');
 

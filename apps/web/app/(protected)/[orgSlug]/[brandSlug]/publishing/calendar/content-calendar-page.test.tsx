@@ -37,7 +37,7 @@ import {
   AppRouterContext,
   type AppRouterInstance,
 } from 'next/dist/shared/lib/app-router-context.shared-runtime';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeQueryClient } from '@/components/providers/query-client';
 import { usePostsLayoutSlots } from '@/features/posts/hooks/use-posts-layout-slots/use-posts-layout-slots';
@@ -47,6 +47,7 @@ import type {
   CalendarEventBadge,
   CalendarEventChannel,
   CalendarEventDrop,
+  CalendarToolbar,
   CalendarViewKey,
 } from '@/props/components/calendar.props';
 import { CALENDAR_SLOT_EVENT_COLOR } from './calendar-item-color.helper';
@@ -265,6 +266,7 @@ vi.mock(
       onEventOpen,
       renderEventPreview,
       onEventIntent,
+      onToolbarChange,
       onViewChange,
       preferredTimes,
       timezone,
@@ -285,6 +287,7 @@ vi.mock(
       onEventIntent?: (item: CalendarItemShape) => void;
       onEventOpen?: (item: CalendarItemShape) => void;
       renderEventPreview?: (item: CalendarItemShape) => ReactNode;
+      onToolbarChange: (toolbar: CalendarToolbar) => void;
       onViewChange?: (view: CalendarViewKey) => void;
       preferredTimes?: Array<{ hour: number; minute: number }>;
       timezone?: string;
@@ -307,6 +310,12 @@ vi.mock(
         preferredTimes: preferredTimes ?? [],
         timezone: timezone ?? 'UTC',
       });
+      useEffect(() => {
+        onToolbarChange({
+          navigation: <button type="button">Next period</button>,
+          viewMenu: <button type="button">Month view</button>,
+        });
+      }, [onToolbarChange]);
 
       return (
         <div>
@@ -505,7 +514,7 @@ function SubbarHost({ children }: { children: ReactNode }) {
   return (
     <PostsLayoutContext.Provider value={contextValue}>
       <div data-testid="subbar">
-        {slots.leadingNode}
+        <div data-testid="search-row">{slots.leadingNode}</div>
         {slots.filtersNode}
         {slots.viewToggleNode}
         {slots.scheduleActionsNode}
@@ -855,6 +864,19 @@ describe('ContentCalendarPage', () => {
     expect(
       within(subbar).getByRole('button', { name: 'Filter scheduled' }),
     ).toBeVisible();
+  });
+
+  it('keeps the period navigation after the view menu, off the search row', () => {
+    renderCalendarPage();
+
+    const subbar = within(screen.getByTestId('subbar'));
+    const viewMenu = subbar.getByRole('button', { name: 'Month view' });
+    const navigation = subbar.getByRole('button', { name: 'Next period' });
+    expect(screen.getByTestId('search-row')).toBeEmptyDOMElement();
+    expect(
+      viewMenu.compareDocumentPosition(navigation) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('sends an article to its dedicated editor rather than the release drawer', async () => {

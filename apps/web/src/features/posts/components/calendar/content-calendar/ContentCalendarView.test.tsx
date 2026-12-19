@@ -286,6 +286,45 @@ describe('ContentCalendarView', () => {
     expect(calendarMocks.instances[1]?.options.initialView).toBe('listWeek');
   });
 
+  it('opens on the initial date and keeps the visible one when the host switches the view', async () => {
+    const initialDate = new Date('2026-02-03T12:00:00.000Z');
+    const props = {
+      getEventColor: () => '#8b5cf6',
+      initialDate,
+      items: [makeItem()],
+      onDatesChange: vi.fn(),
+      onEventClick: vi.fn(),
+    };
+    const { rerender } = render(<ContentCalendarView {...props} view="week" />);
+
+    await waitFor(() => {
+      expect(calendarMocks.instances).toHaveLength(1);
+    });
+    expect(calendarMocks.instances[0]?.options).toMatchObject({
+      initialDate,
+      initialView: 'timeGridWeek',
+    });
+
+    act(() => {
+      calendarMocks.instances[0]?.options.datesSet?.(
+        calendarMocks.createDatesSetArg(
+          '2026-03-09',
+          '2026-03-16',
+          'timeGridWeek',
+        ),
+      );
+    });
+    rerender(<ContentCalendarView {...props} view="month" />);
+
+    await waitFor(() => {
+      expect(calendarMocks.instances).toHaveLength(2);
+    });
+    expect(calendarMocks.instances[1]?.options).toMatchObject({
+      initialDate: new Date('2026-03-09T00:00:00.000Z'),
+      initialView: 'dayGridMonth',
+    });
+  });
+
   it('paints each event with the color the host supplies', async () => {
     render(
       <ContentCalendarView

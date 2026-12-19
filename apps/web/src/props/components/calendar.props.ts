@@ -189,6 +189,13 @@ export interface ContentCalendarProps<T extends CalendarItem> {
    */
   initialView?: CalendarViewKey;
   /**
+   * Layout chosen by the host, which then owns the view switcher. The calendar
+   * keeps the visible date when this changes.
+   */
+  view?: CalendarViewKey;
+  /** Day the calendar opens on, as a date or `YYYY-MM-DD`. Defaults to today. */
+  initialDate?: Date | string;
+  /**
    * Layouts offered in the header toolbar, in display order. A single-entry list
    * hides the switcher entirely.
    */

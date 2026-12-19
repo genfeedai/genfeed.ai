@@ -1,4 +1,5 @@
 {
+  "pageTitle": "Creator unterstützen",
   "title": "{creator} ein Trinkgeld geben",
   "description": "Senden Sie Credits an @{handle}. Sie werden für Generierungen in Genfeed verwendet.",
   "amountLabel": "Betrag",

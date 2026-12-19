@@ -791,9 +791,130 @@ describe('FirstDraftsOnboarding', () => {
       await waitFor(() =>
         expect(mocks.patchBrand).toHaveBeenLastCalledWith('brand-1', {
           description: 'Direct-trade espresso bars.',
-          label: 'Kova',
         }),
       );
+    });
+
+    const openInterviewedKit = async () => {
+      mocks.isNeverPaid = true;
+      mocks.selectedBrand = {
+        description: 'Placeholder from signup',
+        label: 'Acme',
+        primaryColor: '#222222',
+        secondaryColor: '#eeeeee',
+      };
+      render(<FirstDraftsOnboarding />);
+      await chooseNoWebsite();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Complete interview' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Edit inline' }),
+      );
+      expect(screen.getByLabelText('Description')).toHaveValue(
+        'Calendar software',
+      );
+    };
+    const renameInChat = (name: string) => {
+      fireEvent.change(
+        within(screen.getByTestId('onboarding-composer')).getByRole('textbox'),
+        { target: { value: `rename to ${name}` } },
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    };
+    const editDescription = (description: string) =>
+      fireEvent.change(screen.getByLabelText('Description'), {
+        target: { value: description },
+      });
+    const saveKit = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    it('keeps a chat rename and a description saved from the editor that was already open, also after reload', async () => {
+      const stored: Record<string, unknown> = {};
+      mocks.patchBrand.mockImplementation(async (_id, edits) =>
+        Object.assign(stored, edits),
+      );
+      await openInterviewedKit();
+      renameInChat('Kova');
+      await waitFor(() =>
+        expect(screen.getByLabelText('Brand name')).toHaveValue('Kova'),
+      );
+      editDescription('Direct-trade espresso bars.');
+      saveKit();
+      await waitFor(() =>
+        expect(screen.queryByLabelText('Description')).not.toBeInTheDocument(),
+      );
+      expect(mocks.patchBrand.mock.calls).toEqual([
+        ['brand-1', { label: 'Kova' }],
+        ['brand-1', { description: 'Direct-trade espresso bars.' }],
+      ]);
+      const kit = screen.getByTestId('onboarding-brand-kit-card');
+      expect(within(kit).getByText('Kova')).toBeInTheDocument();
+      expect(
+        within(kit).getByText('Direct-trade espresso bars.'),
+      ).toBeInTheDocument();
+
+      cleanup();
+      mocks.isNeverPaid = false;
+      mocks.search = new URLSearchParams('checkout=success');
+      mocks.selectedBrand = Object.assign({}, mocks.selectedBrand, stored);
+      render(<FirstDraftsOnboarding />);
+      await screen.findByText('twitter draft text');
+      const reloaded = screen.getByTestId('onboarding-brand-kit-card');
+      expect(within(reloaded).getByText('Kova')).toBeInTheDocument();
+      expect(
+        within(reloaded).getByText('Direct-trade espresso bars.'),
+      ).toBeInTheDocument();
+      // The posts are written from the saved brand, so no stale name is sent.
+      expect(mocks.generateDrafts).toHaveBeenCalledWith(
+        'brand-1',
+        {},
+        expect.any(AbortSignal),
+      );
+    });
+
+    it('keeps a chat rename that finishes while the description is still saving', async () => {
+      await openInterviewedKit();
+      let finishSave: (value: unknown) => void = () => {};
+      mocks.patchBrand.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishSave = resolve;
+        }),
+      );
+      editDescription('Direct-trade espresso bars.');
+      saveKit();
+      await waitFor(() => expect(mocks.patchBrand).toHaveBeenCalledTimes(1));
+      renameInChat('Kova');
+      await screen.findByText('Updated your Brand Kit name to Kova.');
+      await act(async () => finishSave({}));
+      const kit = screen.getByTestId('onboarding-brand-kit-card');
+      expect(within(kit).getByText('Kova')).toBeInTheDocument();
+      expect(
+        within(kit).getByText('Direct-trade espresso bars.'),
+      ).toBeInTheDocument();
+    });
+
+    it('lets a name typed in the editor win over a chat rename', async () => {
+      await openInterviewedKit();
+      fireEvent.change(screen.getByLabelText('Brand name'), {
+        target: { value: 'Typed Name' },
+      });
+      renameInChat('Kova');
+      await screen.findByText('Updated your Brand Kit name to Kova.');
+      expect(screen.getByLabelText('Brand name')).toHaveValue('Typed Name');
+      saveKit();
+      await waitFor(() =>
+        expect(mocks.patchBrand).toHaveBeenLastCalledWith('brand-1', {
+          label: 'Typed Name',
+        }),
+      );
+    });
+
+    it('closes the editor without saving when nothing changed', async () => {
+      await openInterviewedKit();
+      saveKit();
+      expect(screen.queryByLabelText('Description')).not.toBeInTheDocument();
+      expect(mocks.patchBrand).not.toHaveBeenCalled();
     });
 
     it('supports natural rename and rewrite commands from the docked composer', async () => {

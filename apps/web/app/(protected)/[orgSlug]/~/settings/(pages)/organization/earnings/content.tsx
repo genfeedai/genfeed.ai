@@ -128,7 +128,6 @@ export default function SettingsEarningsPage() {
   if (error) {
     return (
       <div className="flex flex-col gap-4 pb-10">
-        <h1 className="sr-only">{translate('title')}</h1>
         <Card label={translate('title')} gap={CardGap.LG}>
           <Alert
             variant="destructive"
@@ -154,8 +153,6 @@ export default function SettingsEarningsPage() {
 
   return (
     <div className="flex flex-col gap-4 pb-10">
-      <h1 className="sr-only">{translate('title')}</h1>
-
       <Card
         label={translate('title')}
         padding={CardPadding.LG}

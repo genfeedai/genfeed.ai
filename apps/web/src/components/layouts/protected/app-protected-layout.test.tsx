@@ -962,6 +962,20 @@ describe('AppProtectedLayout', () => {
     },
   );
 
+  it.each([
+    ['/org-123/~/agent/thread-123', true],
+    ['/org-123/brand-123/playground', true],
+    ['/org-123/brand-123/publishing/posts', false],
+  ])('locks %s to the screen height: %s', (pathname, isLocked) => {
+    mockPathname.value = pathname;
+
+    render(<AppProtectedLayout />);
+
+    expect(appLayoutSpy.mock.lastCall?.[0]).toMatchObject({
+      lockViewportHeight: isLocked,
+    });
+  });
+
   it('keeps the global new-task shortcut available in the agent-first shell', () => {
     render(
       <AppProtectedLayout>

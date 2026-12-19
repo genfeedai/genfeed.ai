@@ -15,6 +15,7 @@ import './coverage-failure-reporter.test.mjs';
 import './cla-status-recovery.test.mjs';
 import './flake-ledger.test.mjs';
 import './full-suite-evidence.test.mjs';
+import './master-status-tracker.test.mjs';
 import './nightly-e2e-failure-reporter.test.mjs';
 import './nightly-playwright-full-failure-reporter.test.mjs';
 import './playwright-full-nightly.test.mjs';
@@ -870,6 +871,35 @@ test('master merge check runs the API tiers once per merge burst and skips the b
   );
   assert.equal(parsed.jobs.e2e.permissions.actions, 'read');
   assert.equal(parsed.jobs.report.permissions.issues, 'write');
+});
+
+test('every check on master records its status through the retrying tracker', () => {
+  for (const [fileName, resultVariable] of [
+    ['master-merge-check.yml', 'CHECK_RESULT'],
+    ['playwright-master-core.yml', 'CORE_RESULT'],
+    ['playwright-master-website.yml', 'WEBSITE_RESULT'],
+  ]) {
+    const { report } = parseYaml(readWorkflow(fileName)).jobs;
+    assert.equal(report.permissions.contents, 'read', fileName);
+    assert.equal(report['continue-on-error'], undefined, fileName);
+
+    const [checkout, record] = report.steps;
+    assert.match(checkout.uses, /^actions\/checkout@/, fileName);
+    assert.equal(record['continue-on-error'], undefined, fileName);
+    assert.ok(record.env[resultVariable], fileName);
+    assert.match(record.with.script, /await recordMasterStatus\(/, fileName);
+    assert.ok(
+      record.with.script.includes(
+        `const isGreen = process.env.${resultVariable} === 'success';`,
+      ),
+      fileName,
+    );
+    assert.doesNotMatch(
+      record.with.script,
+      /rest\.issues\./,
+      `${fileName} must not write the issue outside the retry`,
+    );
+  }
 });
 
 test('only the master merge check may skip the browser jobs of e2e.yml', () => {

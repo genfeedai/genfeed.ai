@@ -126,6 +126,31 @@ describe('PersonaGrantReadService (#6037)', () => {
     ).resolves.toEqual([]);
   });
 
+  it('narrows the granted list to names containing the search', async () => {
+    const { prisma, service } = setup();
+    prisma.personaGrant.findMany.mockResolvedValue([]);
+
+    await service.listForBrand({
+      brandId: 'brand-x',
+      organizationId: 'org-2',
+      search: 'nna',
+    });
+
+    expect(prisma.personaGrant.findMany.mock.calls[0][0].where).toMatchObject({
+      persona: {
+        is: {
+          isDeleted: false,
+          OR: [
+            { handle: { contains: 'nna', mode: 'insensitive' } },
+            { label: { contains: 'nna', mode: 'insensitive' } },
+          ],
+        },
+      },
+      recipientOrganizationId: 'org-2',
+      revokedAt: null,
+    });
+  });
+
   it('answers null for a character the brand cannot use, never revealing it', async () => {
     const { prisma, service } = setup();
     prisma.personaGrant.findFirst.mockResolvedValue(

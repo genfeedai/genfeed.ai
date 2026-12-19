@@ -1,5 +1,5 @@
 import { isClientAbortedRequest } from '@api/helpers/utils/client-aborted-request/client-aborted-request.util';
-import { getSentryConfig } from '@libs/config/sentry.config';
+import { getSentryConfig, redactEventUrls } from '@libs/config/sentry.config';
 import {
   continueIncomingTraceparent,
   registerSpanRequestContext,
@@ -48,7 +48,7 @@ if (config) {
         }
       }
 
-      return event;
+      return redactEventUrls(event);
     },
     integrations: [],
   });

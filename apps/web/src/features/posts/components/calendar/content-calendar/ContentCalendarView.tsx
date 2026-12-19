@@ -211,6 +211,8 @@ export default function ContentCalendarView<T extends CalendarItem>({
   onDateClick,
   onViewChange,
   initialView = 'week',
+  view,
+  initialDate,
   views = DEFAULT_VIEWS,
   embedded = false,
   onToolbarChange,
@@ -223,12 +225,12 @@ export default function ContentCalendarView<T extends CalendarItem>({
 }: ContentCalendarProps<T>) {
   const translate = useTranslations('pages.publishing.calendar');
   const calendarRef = useRef<FullCalendarInstance | null>(null);
-  const visibleDateRef = useRef<Date | undefined>(undefined);
+  const visibleDateRef = useRef<Date | string | undefined>(initialDate);
   const [dateTitle, setDateTitle] = useState('Calendar');
-  const [activeView, setActiveView] = useState(initialView);
+  const [activeView, setActiveView] = useState(view ?? initialView);
   const dateRangeRef = useRef<CalendarDateRange | null>(null);
   const [, setDateRange] = useState<CalendarDateRange | null>(null);
-  const [isDayView, setIsDayView] = useState(initialView === 'day');
+  const [isDayView, setIsDayView] = useState((view ?? initialView) === 'day');
   const [visibleDay, setVisibleDay] = useState<Date | null>(null);
   /**
    * The calendar instance is destroyed and rebuilt whenever its options change
@@ -238,7 +240,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
    * when the options are next rebuilt, and holding it in state would rebuild the
    * calendar a second time on every view switch.
    */
-  const viewIdRef = useRef<string>(toViewId(initialView));
+  const viewIdRef = useRef<string>(toViewId(view ?? initialView));
   const iconSpriteRef = useRef<HTMLDivElement | null>(null);
   const {
     anchor: previewAnchor,
@@ -774,7 +776,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
       headerToolbar: false,
       height: 'auto',
       initialDate: visibleDateRef.current,
-      initialView: viewIdRef.current,
+      initialView: view ? toViewId(view) : viewIdRef.current,
       nowIndicator: true,
       slotDuration: '00:15:00',
       slotMaxTime: '24:00:00',
@@ -795,6 +797,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
       onDateClick,
       isDragEnabled,
       timezone,
+      view,
     ],
   );
 

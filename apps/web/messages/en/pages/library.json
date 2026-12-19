@@ -388,7 +388,7 @@
         "type": "Type"
       },
       "create": {
-        "description": "A reusable location, style or prop. Mention it by @handle in Studio or the agent and its description and files go with the generation.",
+        "description": "A reusable location, style or prop, saved for this brand with its description and reference files.",
         "save": "Create element",
         "title": "New element"
       },
@@ -396,17 +396,18 @@
         "save": "Save changes",
         "title": "Edit element"
       },
-      "empty": "Create a location, style or prop here, then reuse it with @handle in Studio or the agent.",
+      "empty": "Keep the locations, styles and props this brand reuses here, each with its description and reference files.",
       "errors": {
         "createFailed": "Could not create the element. Check that the handle is unique in this brand and try again.",
         "invalidHandle": "Handle must be 2–32 characters of lowercase letters, numbers, hyphens, or underscores.",
+        "loadFailed": "Could not load elements",
         "missingName": "Name is required.",
         "removeFailed": "Could not remove the element. Try again.",
         "updateFailed": "Could not save the element. Check that the handle is unique in this brand and try again."
       },
       "fields": {
         "description": "Description",
-        "descriptionPlaceholder": "What every generation should know about it",
+        "descriptionPlaceholder": "What to remember about it",
         "handle": "Handle",
         "handleHelp": "Shared with characters in this brand, so it must be unique.",
         "handlePlaceholder": "loft-studio",
@@ -442,7 +443,8 @@
         "STYLE": "Style"
       },
       "removed": "Removed {name}.",
-      "title": "Elements"
+      "title": "Elements",
+      "totalLabel": "elements"
     }
   },
   "overview": {
