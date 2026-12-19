@@ -373,8 +373,7 @@ test.describe('Agent master conversation layout', () => {
     const paneBox = await pane.boundingBox();
     // The placeholder bar is a bar in the conversation track, not a band
     // across the pane: never wider than the track (max-w-3xl, 768px) and inset
-    // by the track's side padding (16px) on both sides. At 1440px the agent
-    // pane is half the workspace, narrower than the track's maximum.
+    // by the track's side padding (16px) on both sides.
     const paneLeft = paneBox?.x ?? 0;
     const paneRight = paneLeft + (paneBox?.width ?? 0);
     const barLeft = loadingBar?.x ?? 0;
