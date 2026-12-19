@@ -236,7 +236,12 @@ export default function AppLayout({
                 }}
               >
                 <DialogTitle className="sr-only">Navigation</DialogTitle>
-                <DialogBody scrollable={false} className="flex h-full flex-row">
+                {/* min-w-0: a long message preview must truncate, not widen the
+                    menu past the drawer. */}
+                <DialogBody
+                  scrollable={false}
+                  className="flex h-full min-w-0 flex-row"
+                >
                   {mobileRailContent ? (
                     <div
                       // The drawer keeps the topbar band clear (its close button
