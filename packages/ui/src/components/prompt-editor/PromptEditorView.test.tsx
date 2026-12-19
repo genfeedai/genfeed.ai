@@ -117,6 +117,26 @@ describe('PromptEditorView', () => {
     );
   });
 
+  it('gives a wrapped placeholder its own height instead of cutting it off', () => {
+    render(
+      <PromptEditorView
+        placeholder="Write a comment. Type @ to mention a teammate."
+        value=""
+      />,
+    );
+    const emptyParagraph = '[&_.ProseMirror_p.is-editor-empty:first-child]:';
+    const classes = screen.getByTestId('prompt-editor').className.split(' ');
+
+    expect(classes).not.toContain(`${emptyParagraph}before:h-0`);
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        `${emptyParagraph}flow-root`,
+        `${emptyParagraph}before:w-full`,
+        `${emptyParagraph}before:-mr-[100%]`,
+      ]),
+    );
+  });
+
   it('serializes typed content to plain text', async () => {
     const onValueChange = vi.fn();
 

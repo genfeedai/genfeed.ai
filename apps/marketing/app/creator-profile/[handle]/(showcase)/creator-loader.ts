@@ -182,7 +182,8 @@ async function settledPage<T>(
 
 /**
  * One page of the creator's images or videos, newest first: the profile's
- * sections read the first page, the media's own view pages on.
+ * sections read the first page, the media's own view pages on. A page past the
+ * end, because items were removed since they were counted, reads as the last one.
  */
 export const getCreatorWall = cache(
   async (
@@ -208,6 +209,9 @@ export const getCreatorWall = cache(
             publicService.findPublicVideosPage(mediaQuery),
             CREATOR_PAGE_SIZE,
           );
+    if (result.total > 0 && page > result.totalPages) {
+      return await getCreatorWall(brandId, type, result.totalPages);
+    }
     // The gallery is a Client Component: it gets plain data, not models.
     return {
       ...result,

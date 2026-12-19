@@ -555,6 +555,41 @@ describe('CreatorProfile', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps the way to every post and article when the highlights cannot be loaded', async () => {
+    findPublicProfileBySlug.mockResolvedValue(
+      brand({ id: 'brand-highlights-down' }),
+    );
+    // The counts are read first, one item at a time; the highlights then fail.
+    findPublicPostsPage
+      .mockResolvedValueOnce(page([POST], 7))
+      .mockRejectedValue(new Error('posts down'));
+    findPublicArticlesPage
+      .mockResolvedValueOnce(page([ARTICLE], 12))
+      .mockRejectedValue(new Error('articles down'));
+
+    render(await CreatorProfile({ handle: 'highlights-down', page: 1 }));
+
+    expect(
+      screen.getByRole('link', { name: 'See all 7 posts' }),
+    ).toHaveAttribute('href', '/@acme/posts');
+    expect(
+      screen.getByRole('link', { name: 'See all 12 articles' }),
+    ).toHaveAttribute('href', '/@acme/articles');
+  });
+
+  it('links to every post when all the loaded ones are top posts', async () => {
+    findPublicProfileBySlug.mockResolvedValue(brand({ id: 'brand-top-only' }));
+    findPublicPostsPage.mockResolvedValue(
+      page([reacted('p1', 3), reacted('p2', 2)], 7),
+    );
+
+    render(await CreatorProfile({ handle: 'top-only', page: 1 }));
+
+    expect(
+      screen.getByRole('link', { name: 'See all 7 posts' }),
+    ).toHaveAttribute('href', '/@acme/posts');
+  });
+
   it('says so when the creator has published nothing', async () => {
     findPublicArticlesPage.mockResolvedValue(EMPTY);
     findPublicPostsPage.mockResolvedValue(EMPTY);
@@ -577,6 +612,56 @@ describe('CreatorProfile', () => {
     expect(
       screen.queryByRole('heading', { name: 'Latest posts' }),
     ).not.toBeInTheDocument();
+  });
+
+  describe('when images are removed after they were counted', () => {
+    /** The API: no items past the end, and the real number of pages. */
+    function serveImages(byPage: Record<number, string>, totalPages: number) {
+      findPublicImagesPage.mockImplementation(
+        async ({ limit, page: number }: { limit: number; page: number }) =>
+          limit === 1
+            ? page([{ id: 'counted' }], 60)
+            : {
+                ...page(byPage[number] ? [{ id: byPage[number] }] : [], 21),
+                page: number,
+                totalPages,
+              },
+      );
+    }
+
+    it('shows the last page there is', async () => {
+      findPublicProfileBySlug.mockResolvedValue(brand({ id: 'brand-shrunk' }));
+      serveImages({ 1: 'img-first', 2: 'img-last' }, 2);
+
+      render(
+        await CreatorProfile({ handle: 'shrunk', page: 3, type: 'images' }),
+      );
+
+      expect(screen.getByText('img-last')).toBeVisible();
+      expect(
+        within(
+          screen.getByRole('navigation', { name: /pagination/i }),
+        ).getByText('2'),
+      ).toHaveAttribute('aria-current', 'page');
+    });
+
+    it('does not stand in another page for one that failed to load', async () => {
+      findPublicProfileBySlug.mockResolvedValue(brand({ id: 'brand-flaky' }));
+      findPublicImagesPage.mockImplementation(
+        async ({ limit, page: number }: { limit: number; page: number }) => {
+          if (limit !== 1 && number === 3) {
+            throw new Error('images down');
+          }
+          return page([{ id: 'img-first' }], 60);
+        },
+      );
+
+      render(
+        await CreatorProfile({ handle: 'wall-down', page: 3, type: 'images' }),
+      );
+
+      expect(screen.queryByText('img-first')).not.toBeInTheDocument();
+    });
   });
 
   it('shows the profile for a kind the creator has not published', async () => {

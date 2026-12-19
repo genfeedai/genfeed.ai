@@ -507,14 +507,13 @@ export function runDesktopCliAgentTurn(params: {
     };
     options?.signal?.addEventListener('abort', handleAbort, { once: true });
 
-    const acpConfigValues = store.getState().acpConfigValues;
-    const hasConfigValues = Object.keys(acpConfigValues).length > 0;
+    const configValues = store.getState().acpConfigValues[runtimeKey];
     const selectedSpecialistRole = store.getState().selectedSpecialistRole;
 
     bridge.agentRuntime
       .startTurn({
         brandId,
-        ...(hasConfigValues ? { configValues: acpConfigValues } : {}),
+        ...(configValues ? { configValues } : {}),
         // The model the thread was set to for this CLI; empty lets the CLI decide.
         ...(requestedModel ? { model: requestedModel } : {}),
         ...(pageContext ? { pageContext } : {}),
