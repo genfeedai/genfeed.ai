@@ -2,17 +2,14 @@
 
 import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { Kbd } from '@genfeedai/ui';
 import { useHoverAnimatedIcon } from '@ui/primitives/animated-icons/use-hover-animated-icon';
 import { Button } from '@ui/primitives/button';
-import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import type { ReactElement, ReactNode } from 'react';
 
 interface SidebarActionTriggerProps {
   label: string;
   icon: ReactNode;
-  shortcut?: string;
   onClick: () => void;
   ariaLabel?: string;
   className?: string;
@@ -23,7 +20,6 @@ interface SidebarActionTriggerProps {
 export default function SidebarActionTrigger({
   label,
   icon,
-  shortcut,
   onClick,
   ariaLabel,
   className,
@@ -55,17 +51,6 @@ export default function SidebarActionTrigger({
       <span className="min-w-0 flex-1 truncate text-sm font-medium tracking-normal text-foreground/90 transition-colors duration-200">
         {label}
       </span>
-      {shortcut ? (
-        <Kbd
-          variant="ghost"
-          className={cn(
-            'ml-auto rounded-md border border-foreground/10 bg-foreground/5 text-xs text-foreground/60 transition-opacity duration-200',
-            hoverRevealClassName({ isInteractive: false }),
-          )}
-        >
-          {shortcut}
-        </Kbd>
-      ) : null}
     </Button>
   );
 }

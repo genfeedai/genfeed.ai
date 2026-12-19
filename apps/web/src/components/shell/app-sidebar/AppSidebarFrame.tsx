@@ -1,7 +1,6 @@
 'use client';
 
 import { ThreadListRow } from '@ui/lists/thread-list/ThreadList';
-import { Avatar } from '@ui/primitives/avatar';
 import { SidebarHighlightGroup } from '@ui/primitives/sidebar-active-highlight';
 import { Lock, Sparkles, SquarePen } from 'lucide-react';
 import MenuItem from '@/components/menus/item/MenuItem';
@@ -36,12 +35,12 @@ export default function AppSidebarFrame({
               href={assistant.href}
               isCurrent={assistant.isActive}
               leading={
-                <Avatar
-                  fallback={<Sparkles aria-hidden="true" className="size-4" />}
-                  shape="square"
-                  size="md"
-                />
+                // Placed like the icons of the rows below, so both line up.
+                <span className="ml-0.5 mr-1 flex size-5 shrink-0 items-center justify-center text-muted-foreground">
+                  <Sparkles aria-hidden="true" className="size-4" />
+                </span>
               }
+              status={null}
               subtitle={assistant.subtitle}
               title={assistant.label}
             />

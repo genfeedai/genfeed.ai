@@ -36,4 +36,23 @@ describe('AppSidebarFrame', () => {
     );
     expect(screen.queryByTestId('app-sidebar-assistant')).toBeNull();
   });
+
+  it('shows the assistant with its own icon only, not an empty thread status', () => {
+    render(
+      <AppSidebarFrame
+        assistant={{
+          href: '/agent',
+          isActive: false,
+          label: 'Assistant',
+          subtitle: 'Runs your threads',
+        }}
+        label="Main navigation"
+        pages={[]}
+      />,
+    );
+
+    const assistant = screen.getByTestId('app-sidebar-assistant');
+    expect(assistant.querySelectorAll('svg')).toHaveLength(1);
+    expect(assistant).toHaveTextContent('AssistantRuns your threads');
+  });
 });

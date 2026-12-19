@@ -216,18 +216,20 @@ export function ThreadListRow({
             : undefined
         }
       >
-        <span
-          className={cn(
-            'mt-0.5 shrink-0',
-            selection &&
-              (isCheckboxPinned ? 'opacity-0' : hoverConcealClassName()),
-          )}
-          {...(statusLabel
-            ? { 'aria-label': statusLabel, role: 'img' }
-            : { 'aria-hidden': true })}
-        >
-          {STATUS_ICONS[status]}
-        </span>
+        {status ? (
+          <span
+            className={cn(
+              'mt-0.5 shrink-0',
+              selection &&
+                (isCheckboxPinned ? 'opacity-0' : hoverConcealClassName()),
+            )}
+            {...(statusLabel
+              ? { 'aria-label': statusLabel, role: 'img' }
+              : { 'aria-hidden': true })}
+          >
+            {STATUS_ICONS[status]}
+          </span>
+        ) : null}
         {leading}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm text-foreground">{title}</span>
