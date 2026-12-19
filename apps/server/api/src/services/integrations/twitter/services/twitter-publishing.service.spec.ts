@@ -14,25 +14,40 @@ vi.mock('twitter-api-v2', () => ({
   }),
 }));
 
+vi.mock('@libs/security/destination-guard', () => ({ safeFetch: vi.fn() }));
+
 vi.mock('@libs/utils/encryption/encryption.util', () => ({
   EncryptionUtil: { decrypt: vi.fn((val: string) => `decrypted-${val}`) },
 }));
 
 vi.mock(
   '@api/services/integrations/twitter/services/twitter-media-download.util',
-  () => ({
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@api/services/integrations/twitter/services/twitter-media-download.util')
+    >()),
     downloadTwitterImage: vi.fn(),
     downloadTwitterMedia: vi.fn(),
   }),
 );
 
-import { downloadTwitterImage } from '@api/services/integrations/twitter/services/twitter-media-download.util';
+import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { TwitterSocialAdapter } from '@api/collections/workflows/services/adapters/twitter-social.adapter';
+import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
+import {
+  downloadTwitterImage,
+  downloadTwitterMedia,
+} from '@api/services/integrations/twitter/services/twitter-media-download.util';
 import {
   TwitterArticleMediaScopeError,
   TwitterPublishingService,
 } from '@api/services/integrations/twitter/services/twitter-publishing.service';
+import { TwitterResponseMapper } from '@api/services/integrations/twitter/services/twitter-response.mapper';
 import { XArticleValidationError } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { safeFetch } from '@libs/security/destination-guard';
 
 describe('TwitterPublishingService (X Articles)', () => {
   let service: TwitterPublishingService;
@@ -211,6 +226,68 @@ describe('TwitterPublishingService (X Articles)', () => {
         ),
       ).rejects.toThrow('Invalid X article ID');
       expect(mockPost).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('workflow reply', () => {
+    it.each([
+      ['with an image', 'https://cdn.example.com/reply', 'image/jpeg'],
+      ['with a video', 'https://cdn.example.com/reply', 'video/mp4'],
+      ['with text only', undefined, undefined],
+    ])('answers the post it was given %s', async (_label, mediaUrl, type) => {
+      vi.mocked(downloadTwitterMedia).mockResolvedValue(Buffer.from('media'));
+      vi.mocked(safeFetch).mockResolvedValue(
+        new Response('media', { headers: { 'content-type': type ?? '' } }),
+      );
+      mockUploadMedia.mockResolvedValue('media-1');
+      mockTweet.mockResolvedValue({ data: { id: 'reply-1' } });
+      const credentials = {
+        findBrandAccounts: vi.fn().mockResolvedValue([
+          {
+            accessToken: 'enc-token',
+            accessTokenExpiry: new Date(Date.now() + 86_400_000),
+            id: 'credential-1',
+            isConnected: true,
+            refreshToken: 'enc-refresh',
+          },
+        ]),
+      } as unknown as CredentialsService;
+      const adapter = new TwitterSocialAdapter(
+        new TwitterService(
+          asConfigService({
+            get: vi.fn(),
+            ingredientsEndpoint: 'https://api.test/ingredients',
+          }),
+          logger,
+          {} as ActivityRecorderService,
+          credentials,
+          new TwitterResponseMapper(),
+        ),
+        credentials,
+        logger,
+      );
+
+      await adapter.createReplyPublisher()({
+        brandId: 'brand-1',
+        isAutoSendEnabled: true,
+        mediaUrl,
+        organizationId: 'org-1',
+        platform: 'twitter',
+        postId: '1999888777',
+        text: 'Nice post',
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowRunId: 'run-1',
+        workflowVersionId: 'version-1',
+      });
+
+      expect(mockTweet).toHaveBeenCalledExactlyOnceWith('Nice post', {
+        ...(mediaUrl ? { media: { media_ids: ['media-1'] } } : {}),
+        reply: { in_reply_to_tweet_id: '1999888777' },
+      });
+      expect(mockUploadMedia.mock.calls).toEqual(
+        type ? [[Buffer.from('media'), { media_type: type }]] : [],
+      );
     });
   });
 
