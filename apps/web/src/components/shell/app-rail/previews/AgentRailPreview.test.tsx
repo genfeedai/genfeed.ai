@@ -79,7 +79,7 @@ describe('AgentRailPreview', () => {
 
     expect(
       screen.getByRole('link', { name: 'common.automation.scheduled.title' }),
-    ).toHaveAttribute('href', '/acme/moonrise/agent/scheduled');
+    ).toHaveAttribute('href', '/acme/moonrise/automation/runs?view=schedules');
   });
 
   it('falls back to the org scheduled route when no brand is active', () => {
@@ -89,6 +89,6 @@ describe('AgentRailPreview', () => {
 
     expect(
       screen.getByRole('link', { name: 'common.automation.scheduled.title' }),
-    ).toHaveAttribute('href', '/acme/~/automation/scheduled');
+    ).toHaveAttribute('href', '/acme/~/automation/runs?view=schedules');
   });
 });

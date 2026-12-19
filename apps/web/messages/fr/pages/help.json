@@ -29,11 +29,7 @@
   },
   "automationRuns": {
     "title": "Exécutions",
-    "body": "Chaque exécution de workflow avec son statut, sa durée et ses crédits. Ouvrez une exécution pour inspecter chaque nœud et sa sortie."
-  },
-  "automationScheduled": {
-    "title": "Planifié",
-    "body": "Tout ce qui s'exécute selon un calendrier : workflows avec une cadence et vos agents. Voyez chaque prochaine exécution, lancez-en une maintenant, mettez en pause ou reprenez, ou modifiez son calendrier."
+    "body": "Ce qui s'est exécuté et ce qui est prévu, sur un seul calendrier. Ouvrez une exécution passée pour l'examiner, ou une exécution à venir pour modifier sa planification. L'historique et les planifications listent tout, avec exécuter maintenant, mettre en pause et modifier."
   },
   "automationAgents": {
     "title": "Agents",

@@ -2642,7 +2642,6 @@
         "run": "Impossible de lancer l'exécution.",
         "update": "Impossible de mettre à jour la planification."
       },
-      "newConversation": "Planifier une conversation",
       "conversation": {
         "titleCreate": "Planifier une conversation",
         "titleEdit": "Modifier la conversation planifiée",
@@ -3170,6 +3169,42 @@
         "unpriced": "Exécuter {name} peut utiliser des crédits.",
         "insufficient": "Exécuter {name} nécessite environ {credits} crédits et votre solde est inférieur.",
         "confirm": "Exécuter"
+      }
+    },
+    "runsPage": {
+      "title": "Exécutions",
+      "views": {
+        "day": "Jour",
+        "week": "Semaine",
+        "month": "Mois",
+        "runs": "Historique des exécutions",
+        "schedules": "Planifications"
+      },
+      "new": {
+        "label": "Nouveau",
+        "workflow": "Exécuter ou planifier un workflow",
+        "conversation": "Planifier une conversation",
+        "agent": "Ajouter un agent"
+      },
+      "states": {
+        "cancelled": "Annulée",
+        "completed": "Terminée",
+        "failed": "Échouée",
+        "running": "En cours",
+        "upcoming": "À venir"
+      },
+      "counts": {
+        "cancelled": "{count, plural, one {# annulée} other {# annulées}}",
+        "completed": "{count, plural, one {# terminée} other {# terminées}}",
+        "failed": "{count, plural, one {# échouée} other {# échouées}}",
+        "running": "{count} en cours",
+        "upcoming": "{count} à venir"
+      },
+      "notices": {
+        "paused": "{count, plural, one {# planification en pause n’apparaît} other {# planifications en pause n’apparaissent}} pas dans le calendrier.",
+        "showPaused": "Voir celles en pause",
+        "truncated": "Cette période contient trop d’exécutions pour toutes les afficher. Les plus anciennes manquent.",
+        "schedulesFailed": "Certaines planifications n’ont pas pu être chargées. Des exécutions à venir peuvent manquer."
       }
     }
   },

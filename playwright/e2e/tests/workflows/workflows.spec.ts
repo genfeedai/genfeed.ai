@@ -134,7 +134,7 @@ test.describe('Workflows', () => {
   }) => {
     const executionsPath = brandPath(APP_ROUTES.AUTOMATION.RUNS);
 
-    await authenticatedPage.goto(executionsPath, {
+    await authenticatedPage.goto(`${executionsPath}?view=runs`, {
       waitUntil: 'domcontentloaded',
     });
 

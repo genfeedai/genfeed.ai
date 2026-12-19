@@ -27,7 +27,7 @@ import {
 import type { WorkflowSummary } from '@/features/workflows/services/workflow-api.types';
 import { buildScheduledItems } from './scheduled-items';
 
-const SCHEDULED_QUERY_KEY = ['automation-scheduled'] as const;
+export const SCHEDULED_QUERY_KEY = ['automation-scheduled'] as const;
 const WORKFLOWS_PAGE_SIZE = 100;
 /** A schedule list that needs more than this is a data problem, not a page. */
 const MAX_WORKFLOW_PAGES = 20;

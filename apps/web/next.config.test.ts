@@ -41,7 +41,19 @@ describe('app next.config', () => {
       '/acme/brand/edit/newsletter/n1?source=desk',
       '/acme/brand/newsletter/issues/n1?source=desk',
     ],
-  ])('preserves newsletter deep links %s', async (source, destination) => {
+    [
+      '/acme/brand/automation/scheduled?status=paused',
+      '/acme/brand/automation/runs?status=paused&view=schedules',
+    ],
+    [
+      '/acme/~/automation/scheduled',
+      '/acme/~/automation/runs?view=schedules',
+    ],
+    [
+      '/acme/brand/agent/scheduled',
+      '/acme/brand/automation/runs?view=schedules',
+    ],
+  ])('preserves moved deep links %s', async (source, destination) => {
     const response = await unstable_getResponseFromNextConfig({
       url: `https://example.com${source}`,
       nextConfig: { redirects: config.redirects },

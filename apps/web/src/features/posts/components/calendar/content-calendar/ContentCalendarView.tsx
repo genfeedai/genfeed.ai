@@ -225,7 +225,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
 }: ContentCalendarProps<T>) {
   const translate = useTranslations('pages.publishing.calendar');
   const calendarRef = useRef<FullCalendarInstance | null>(null);
-  const visibleDateRef = useRef<Date | undefined>(initialDate);
+  const visibleDateRef = useRef<Date | string | undefined>(initialDate);
   const [dateTitle, setDateTitle] = useState('Calendar');
   const [activeView, setActiveView] = useState(view ?? initialView);
   const dateRangeRef = useRef<CalendarDateRange | null>(null);

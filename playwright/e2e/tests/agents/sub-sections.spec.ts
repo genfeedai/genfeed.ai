@@ -93,9 +93,12 @@ test.describe('Agents — Sub-Sections', () => {
 
   test('runs page shows run history', async ({ authenticatedPage }) => {
     await mockAutomationData(authenticatedPage);
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS), {
-      waitUntil: 'domcontentloaded',
-    });
+    await authenticatedPage.goto(
+      brandPath(`${APP_ROUTES.AUTOMATION.RUNS}?view=runs`),
+      {
+        waitUntil: 'domcontentloaded',
+      },
+    );
 
     await expect(authenticatedPage).toHaveURL(/automation\/runs/);
     await expect(pageIdentity(authenticatedPage, 'Runs')).toBeVisible();

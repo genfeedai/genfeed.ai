@@ -2642,7 +2642,6 @@
         "run": "Der Lauf konnte nicht gestartet werden.",
         "update": "Der Zeitplan konnte nicht aktualisiert werden."
       },
-      "newConversation": "Konversation planen",
       "conversation": {
         "titleCreate": "Konversation planen",
         "titleEdit": "Geplante Konversation bearbeiten",
@@ -3170,6 +3169,42 @@
         "unpriced": "{name} kann Credits verbrauchen.",
         "insufficient": "{name} benötigt etwa {credits} Credits, dein Guthaben ist niedriger.",
         "confirm": "Ausführen"
+      }
+    },
+    "runsPage": {
+      "title": "Läufe",
+      "views": {
+        "day": "Tag",
+        "week": "Woche",
+        "month": "Monat",
+        "runs": "Laufverlauf",
+        "schedules": "Zeitpläne"
+      },
+      "new": {
+        "label": "Neu",
+        "workflow": "Workflow ausführen oder planen",
+        "conversation": "Konversation planen",
+        "agent": "Agent hinzufügen"
+      },
+      "states": {
+        "cancelled": "Abgebrochen",
+        "completed": "Abgeschlossen",
+        "failed": "Fehlgeschlagen",
+        "running": "Läuft",
+        "upcoming": "Anstehend"
+      },
+      "counts": {
+        "cancelled": "{count} abgebrochen",
+        "completed": "{count} abgeschlossen",
+        "failed": "{count} fehlgeschlagen",
+        "running": "{count} laufend",
+        "upcoming": "{count} anstehend"
+      },
+      "notices": {
+        "paused": "{count, plural, one {# pausierter Zeitplan steht} other {# pausierte Zeitpläne stehen}} nicht im Kalender.",
+        "showPaused": "Pausierte anzeigen",
+        "truncated": "Dieser Zeitraum enthält zu viele Läufe, um alle anzuzeigen. Die ältesten fehlen.",
+        "schedulesFailed": "Einige Zeitpläne konnten nicht geladen werden. Anstehende Läufe können fehlen."
       }
     }
   },
