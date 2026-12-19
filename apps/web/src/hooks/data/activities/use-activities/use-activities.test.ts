@@ -307,6 +307,42 @@ describe('useActivities', () => {
       expect(mockPatch).not.toHaveBeenCalled();
     });
 
+    it('reaches the charges folded into a generation row', async () => {
+      serveRows([
+        {
+          createdAt: today.toISOString(),
+          foldedActivityIds: ['charge-1', 'charge-2'],
+          id: 'generation-row',
+          isRead: false,
+          key: 'video-completed',
+          value: '{"credits":78}',
+        } as IActivity,
+      ]);
+      const { result } = renderHook(() => useActivities(), {
+        wrapper: createQueryWrapper(),
+      });
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      const everyRowRead = {
+        ids: ['generation-row', 'charge-1', 'charge-2'],
+        isRead: true,
+        type: 'activity-bulk-patch',
+      };
+
+      await act(async () => {
+        await result.current.markActivitiesAsRead(['generation-row']);
+      });
+      expect(mockBulkPatch).toHaveBeenLastCalledWith(everyRowRead);
+
+      mockBulkPatch.mockClear();
+      await act(async () => {
+        await result.current.toggleActivityRead('generation-row');
+      });
+      expect(mockBulkPatch).toHaveBeenCalledWith(everyRowRead);
+      expect(mockPatch).not.toHaveBeenCalled();
+    });
+
     it('toggles a row of more than a hundred activities in API-sized chunks', async () => {
       const eventIds = Array.from(
         { length: 150 },

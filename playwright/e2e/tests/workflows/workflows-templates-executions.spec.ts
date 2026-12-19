@@ -156,9 +156,7 @@ test.describe('Workflow templates & executions interactions', () => {
     await expectNoErrorOverlay(authenticatedPage);
   });
 
-  test('execution rows link to the run page', async ({
-    authenticatedPage,
-  }) => {
+  test('execution rows link to the run page', async ({ authenticatedPage }) => {
     await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS), {
       waitUntil: 'domcontentloaded',
     });

@@ -27,6 +27,8 @@ export interface ActivityDocument extends Activity {
   chargeOutputState?: ChargeOutputState;
   /** Set on the one row that stands for a whole post. */
   postGroup?: IActivityPostGroup;
+  /** Set on a generation's row: the charge activities folded into it. */
+  foldedActivityIds?: string[];
   entityId: string | null;
   entityModel: ActivityEntityModel | string | null;
   [key: string]: unknown;

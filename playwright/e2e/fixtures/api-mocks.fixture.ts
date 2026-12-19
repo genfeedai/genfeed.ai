@@ -1,5 +1,6 @@
 import {
   ActivityKey,
+  AgentFailureReason,
   type CredentialPlatform,
   FleetReviewStatus,
   IngredientCategory,
@@ -356,7 +357,7 @@ function normalizeExecution(
             detail: null,
             isConfigurationError: false,
             isRetryable: true,
-            reason: 'rate_limited',
+            reason: AgentFailureReason.RATE_LIMITED,
             recovery: null,
             summary: 'The provider is rate limiting requests.',
             title: 'Provider rate limited',

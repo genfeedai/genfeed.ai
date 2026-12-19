@@ -78,6 +78,11 @@ export interface IActivity extends IBaseEntity {
   postGroup?: IActivityPostGroup;
   /** Set on a credit charge for media: whether its output can be shown. */
   chargeOutputState?: ChargeOutputState;
+  /**
+   * Set on a generation's row: the credit charge activities folded into it, so
+   * a read-state change reaches them too.
+   */
+  foldedActivityIds?: string[];
 
   label?: string;
 }

@@ -47,7 +47,11 @@ function isPostEvent(activity: ActivityDocument): boolean {
   );
 }
 
-function compareNewestFirst(a: ActivityDocument, b: ActivityDocument): number {
+/** Feed order: newest first, ties broken by id so it never shuffles. */
+export function compareNewestFirst(
+  a: ActivityDocument,
+  b: ActivityDocument,
+): number {
   const byTime = b.createdAt.getTime() - a.createdAt.getTime();
   if (byTime !== 0) return byTime;
   return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
