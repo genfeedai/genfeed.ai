@@ -1,6 +1,6 @@
 import { orgPath } from '@e2e/utils/app-chrome';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { playwrightApiOrigin } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
@@ -210,8 +210,23 @@ async function routeTaskApi(
   await page.route(`${playwrightApiOrigin}/**${suffix}`, handler);
 }
 
-async function mockTasksArea(page: Page) {
-  let tasks = [TASK_ONE, TASK_TWO].map((task) => ({ ...task }));
+/** Enough rows for the table to pin its column header and to scroll. */
+const LONG_TASK_LIST = Array.from({ length: 30 }, (_, index) => ({
+  ...TASK_ONE,
+  id: `task-long-${index + 1}`,
+  identifier: `GEN-${201 + index}`,
+  taskNumber: 201 + index,
+  title: `Review launch draft number ${index + 1}`,
+}));
+
+async function mockTasksArea(
+  page: Page,
+  initialTasks: ReadonlyArray<Record<string, string | boolean | undefined>> = [
+    TASK_ONE,
+    TASK_TWO,
+  ],
+) {
+  let tasks = initialTasks.map((task) => ({ ...task }));
   let comments: TaskCommentFixture[] = INITIAL_COMMENTS.map((comment) => ({
     ...comment,
   }));
@@ -452,6 +467,38 @@ test.describe('Tasks', () => {
     await mockTasksArea(authenticatedPage);
   });
 
+  test('keeps the column header of a long list at the top of the table', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockTasksArea(page, LONG_TASK_LIST);
+    await page.goto(orgPath(APP_ROUTES.WORKSPACE.TASKS), {
+      waitUntil: 'domcontentloaded',
+    });
+
+    const canvas = page.getByTestId('workspace-canvas-layout');
+    const table = canvas.getByRole('table');
+    const columnHeader = table.locator('thead');
+    await expect(taskRow(page, 'draft number 30')).toBeAttached();
+    // The bug only shows while the page header publishes its own height.
+    await expect(page.getByTestId('page-header')).toBeVisible();
+
+    const topOf = (locator: Locator) =>
+      locator.evaluate((element) => element.getBoundingClientRect().top);
+    await expect
+      .poll(async () =>
+        Math.abs((await topOf(columnHeader)) - (await topOf(table))),
+      )
+      .toBeLessThanOrEqual(1);
+
+    // Scrolled, it stays at the top of the area the rows scroll in.
+    await canvas.evaluate((element) => element.scrollTo({ top: 600 }));
+    await expect.poll(() => topOf(table)).toBeLessThan(await topOf(canvas));
+    expect(
+      Math.abs((await topOf(columnHeader)) - (await topOf(canvas))),
+    ).toBeLessThanOrEqual(1);
+  });
+
   test('loads the tasks list, filters it, and opens the task modal', async ({
     authenticatedPage,
   }) => {
@@ -557,6 +604,31 @@ test.describe('Tasks', () => {
       assigneeUserId: MENTIONABLE_MEMBER.userId,
     });
     await expect(assignee).toContainText('Marco Rossi');
+  });
+
+  test('gives the task title the width of the list on a phone', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.setViewportSize({ height: 844, width: 390 });
+    await authenticatedPage.goto(orgPath('/workspace/tasks'), {
+      waitUntil: 'domcontentloaded',
+    });
+
+    const table = authenticatedPage.getByRole('table', { name: 'Tasks' });
+    const row = table.getByRole('row', { name: /Analytics export is failing/ });
+    await expect(row).toBeVisible();
+
+    const tableBox = await table.boundingBox();
+    const titleCellBox = await row.getByRole('cell').first().boundingBox();
+    expect(titleCellBox?.width).toBeGreaterThan((tableBox?.width ?? 0) * 0.9);
+
+    // One select each: the copies in their own columns are for wide screens.
+    await expect(
+      row.getByRole('combobox', { name: /^Status for/ }),
+    ).toBeVisible();
+    await expect(
+      row.getByRole('combobox', { name: /^Priority for/ }),
+    ).toBeVisible();
   });
 
   test('creates a new task from the list view', async ({
