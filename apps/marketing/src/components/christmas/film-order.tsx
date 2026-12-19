@@ -18,6 +18,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
+import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Label } from '@ui/primitives/label';
@@ -45,6 +46,8 @@ import {
   WEBSITE_ANALYTICS_EVENTS,
 } from './christmas-track';
 import { filmCopy } from './film-copy';
+import { FilmProgress, type FilmStage } from './film-progress';
+import { progressCopy } from './film-progress-copy';
 import { sample } from './film-questions';
 
 interface Props {
@@ -372,6 +375,28 @@ function FileLink({
     </Button>
   );
 }
+/** The wait to show, or null when the buyer has something to do or to watch. */
+function filmStage({ paid, phase }: EventFilmView): FilmStage | null {
+  if (!paid) {
+    // Back from Stripe before the payment has reached us. Showing the offer
+    // again here would ask the buyer to pay twice.
+    return phase === 'preview' && hasSession() ? 'confirm' : null;
+  }
+  switch (phase) {
+    case 'review':
+    case 'ready':
+      return null;
+    case 'scenes':
+    case 'render':
+    case 'failed':
+      return phase;
+    default:
+      return 'script';
+  }
+}
+function hasSession() {
+  return new URLSearchParams(window.location.search).has('session_id');
+}
 export function FilmOrderPage({ token, locale, slug }: Props) {
   const { t } = filmCopy(locale, slug);
   const store = useMemo(
@@ -387,8 +412,7 @@ export function FilmOrderPage({ token, locale, slug }: Props) {
         isGone: (e) => e instanceof EventApiError && e.status === 404,
         isDone: (d) =>
           ['ready', 'failed'].includes(d.phase) ||
-          (d.phase === 'preview' &&
-            !window.location.search.includes('session_id')),
+          (d.phase === 'preview' && !hasSession()),
       }),
     [token],
   );
@@ -398,28 +422,30 @@ export function FilmOrderPage({ token, locale, slug }: Props) {
   if (status === 'gone' || status === 'error')
     return (
       <InlineMessage className="mx-auto max-w-lg p-12" tone="error">
-        {t('failed')}
+        {status === 'gone' ? t('failed') : progressCopy(locale)('offline')}
       </InlineMessage>
     );
-  if (!data)
-    return (
-      <InlineMessage className="p-16 text-center" tone="muted">
-        {t('busy')}
-      </InlineMessage>
-    );
+  if (!data) return <Loading className="min-h-[60vh]" message={t('busy')} />;
   const props = { token, locale, slug, data, refresh: store.refresh };
   const { phase, files } = data;
+  const stage = filmStage(data);
   return (
-    <main className="mx-auto max-w-2xl space-y-8 px-5 py-16">
+    <div className="mx-auto max-w-2xl space-y-8 px-5 py-16">
       <h1 className="text-center font-serif text-4xl">{t('title')}</h1>
-      {(phase === 'preview' || data.paid) && (
+      {stage !== 'confirm' && (phase === 'preview' || data.paid) && (
         <FilmTracked
           key={String(!!data.purchase)}
           data={data}
           locale={locale}
         />
       )}
-      {data.videoUrl ? (
+      {stage ? (
+        <FilmProgress
+          locale={locale}
+          posterUrl={data.posterUrl}
+          stage={stage}
+        />
+      ) : data.videoUrl ? (
         <VideoPlayer
           src={data.videoUrl}
           mediaProps={{ poster: data.posterUrl }}
@@ -439,22 +465,13 @@ export function FilmOrderPage({ token, locale, slug }: Props) {
           />
         )
       )}
-      {phase === 'failed' ? (
+      {!data.paid && phase === 'failed' && (
         <InlineMessage tone="error">
           {t(data.failureKind === 'photo' ? 'refused' : 'failed')}
         </InlineMessage>
-      ) : (
-        !['preview', 'review', 'ready'].includes(phase) && (
-          <InlineMessage tone="muted">
-            {t(
-              phase === 'poster'
-                ? 'poster'
-                : phase === 'render'
-                  ? 'render'
-                  : 'writing',
-            )}
-          </InlineMessage>
-        )
+      )}
+      {!data.paid && phase === 'poster' && (
+        <InlineMessage tone="muted">{t('poster')}</InlineMessage>
       )}
       <div className="flex flex-wrap gap-3">
         {data.videoUrl && (
@@ -482,10 +499,11 @@ export function FilmOrderPage({ token, locale, slug }: Props) {
       {phase === 'review' && (
         <Review {...props} draft={draft} setDraft={setDraft} />
       )}
-      {['preview', 'script', 'scenes', 'review'].includes(phase) && (
-        <Offer key={String(data.paid)} {...props} />
-      )}
-      {!data.paid && (
+      {stage !== 'confirm' &&
+        ['preview', 'script', 'scenes', 'review'].includes(phase) && (
+          <Offer key={String(data.paid)} {...props} />
+        )}
+      {!data.paid && stage !== 'confirm' && (
         <div id="unsubscribe">
           <Button
             type="button"
@@ -505,6 +523,6 @@ export function FilmOrderPage({ token, locale, slug }: Props) {
           {failed && <InlineMessage tone="error">{t('error')}</InlineMessage>}
         </div>
       )}
-    </main>
+    </div>
   );
 }

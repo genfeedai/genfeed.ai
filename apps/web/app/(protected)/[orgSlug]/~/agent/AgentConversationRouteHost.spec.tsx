@@ -1,226 +1,114 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AgentConversationRouteHost from './AgentConversationRouteHost';
 
-const pathnameState = { current: '/test-org/~/agent' };
-const searchState = { current: '' };
-const shellRenderSpy = vi.fn();
-const shellMountSpy = vi.fn();
-const shellUnmountSpy = vi.fn();
+const pathnameState = { current: '/test-org/~/agent' as string | null };
+const mountSpy = vi.fn();
+const unmountSpy = vi.fn();
 
 vi.mock('next/navigation', () => ({
   usePathname: () => pathnameState.current,
-  useSearchParams: () => new URLSearchParams(searchState.current),
 }));
 
-vi.mock('./AgentFullWorkspace', () => ({
-  default: ({
-    onExitFullView,
+vi.mock('./AgentConversationWorkspace', () => ({
+  AgentConversationWorkspace: ({
+    kind,
     threadId,
   }: {
-    onExitFullView: () => void;
+    kind: string;
     threadId?: string;
   }) => {
-    shellRenderSpy(threadId);
     useEffect(() => {
-      shellMountSpy();
+      mountSpy();
       return () => {
-        shellUnmountSpy();
+        unmountSpy();
       };
     }, []);
     return (
-      <div data-testid="conversation-shell">
-        {threadId ?? 'none'}
-        {threadId ? (
-          <button onClick={onExitFullView} type="button">
-            Back to master and threads
-          </button>
-        ) : null}
+      <div data-testid="conversation">
+        {kind}:{threadId ?? 'none'}
       </div>
     );
   },
 }));
 
-vi.mock('./AgentMasterWorkspace', () => ({
-  default: ({ openThreadId }: { openThreadId: string | null }) => (
-    <div data-testid="master-workspace">{openThreadId ?? 'list'}</div>
-  ),
-}));
+const tree = (
+  <AgentConversationRouteHost>
+    <div data-testid="route-page" />
+  </AgentConversationRouteHost>
+);
 
-function setLocation(url: string | null) {
-  const [pathname, search = ''] = (url ?? '').split('?');
-  pathnameState.current = (url === null ? null : pathname) as string;
-  searchState.current = search;
-}
-
-function renderHost(url: string | null) {
-  setLocation(url);
-  return render(
-    <AgentConversationRouteHost>
-      <div data-testid="route-page" />
-    </AgentConversationRouteHost>,
-  );
+function renderHost(pathname: string | null) {
+  pathnameState.current = pathname;
+  return render(tree);
 }
 
 describe('AgentConversationRouteHost', () => {
   beforeEach(() => {
-    shellRenderSpy.mockClear();
-    shellMountSpy.mockClear();
-    shellUnmountSpy.mockClear();
+    mountSpy.mockClear();
+    unmountSpy.mockClear();
   });
 
-  it('exposes the documented default export', () => {
-    expect(typeof AgentConversationRouteHost).toBe('function');
-    expect(AgentConversationRouteHost.name).toBe('AgentConversationRouteHost');
-  });
+  it.each([
+    ['/test-org/~/agent', 'assistant:none'],
+    ['/test-org/moonrise/agent', 'assistant:none'],
+    ['/test-org/~/agent/new', 'thread:none'],
+    ['/test-org/~/agent/thread-1', 'thread:thread-1'],
+    ['/test-org/~/agent/undefined', 'thread:none'],
+    // The first App Router paint has no pathname yet.
+    [null, 'thread:none'],
+  ])('shows the conversation %s names', (pathname, expected) => {
+    const { getByTestId } = renderHost(pathname);
 
-  it('renders the master workspace ahead of the route page on /agent', () => {
-    const { getByTestId, queryByTestId } = renderHost('/test-org/~/agent');
-
-    const workspace = getByTestId('master-workspace');
-    const page = getByTestId('route-page');
-
-    expect(queryByTestId('conversation-shell')).toBeNull();
-    expect(
-      workspace.compareDocumentPosition(page) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
-  it('renders a single full-page conversation on /agent/new', () => {
-    const { getByTestId, queryByTestId } = renderHost('/test-org/~/agent/new');
-
-    expect(getByTestId('conversation-shell')).toHaveTextContent('none');
-    expect(queryByTestId('master-workspace')).toBeNull();
-  });
-
-  it('shows the Threads list beside the master on /agent/threads', () => {
-    const { getByTestId, queryByTestId } = renderHost(
-      '/test-org/~/agent/threads',
-    );
-
-    expect(getByTestId('master-workspace')).toHaveTextContent('list');
-    expect(queryByTestId('conversation-shell')).toBeNull();
-  });
-
-  it('opens the thread named in the URL beside the master on /agent/[id]', () => {
-    const { getByTestId, queryByTestId } = renderHost(
-      '/test-org/~/agent/thread-1',
-    );
-
-    expect(getByTestId('master-workspace')).toHaveTextContent('thread-1');
-    expect(queryByTestId('conversation-shell')).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Back to master and threads' }),
-    ).toBeNull();
-  });
-
-  it('renders a thread full size on /agent/[id]?view=full with a way back to the two columns', () => {
-    const pushState = vi.spyOn(window.history, 'pushState');
-    const { getByTestId, queryByTestId } = renderHost(
-      '/test-org/~/agent/thread-1?view=full',
-    );
-
-    expect(getByTestId('conversation-shell')).toHaveTextContent('thread-1');
-    expect(queryByTestId('master-workspace')).toBeNull();
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Back to master and threads' }),
-    );
-
-    expect(pushState).toHaveBeenCalledWith(
-      null,
-      '',
-      '/test-org/~/agent/thread-1',
-    );
-    pushState.mockRestore();
-  });
-
-  it('serves no full view from the retired /agent/[id]/full path', () => {
-    const { queryByTestId, getByTestId } = renderHost(
-      '/test-org/~/agent/thread-1/full',
-    );
-
-    expect(queryByTestId('conversation-shell')).toBeNull();
-    expect(queryByTestId('master-workspace')).toBeNull();
+    expect(getByTestId('conversation')).toHaveTextContent(expected);
     expect(getByTestId('route-page')).toBeInTheDocument();
   });
 
-  it('has no way back on /agent/new, which has no thread to return from', () => {
-    renderHost('/test-org/~/agent/new');
+  it('keeps one mounted workspace while the picked conversation changes', () => {
+    const { getByTestId, rerender } = renderHost('/test-org/~/agent');
+
+    for (const [pathname, expected] of [
+      ['/test-org/~/agent/thread-1', 'thread:thread-1'],
+      ['/test-org/~/agent/thread-2', 'thread:thread-2'],
+      ['/test-org/~/agent/new', 'thread:none'],
+    ]) {
+      pathnameState.current = pathname;
+      // A new element, so the host renders again with the new pathname.
+      rerender(
+        <AgentConversationRouteHost>
+          <div data-testid="route-page" />
+        </AgentConversationRouteHost>,
+      );
+      expect(getByTestId('conversation')).toHaveTextContent(expected);
+    }
+
+    expect(mountSpy).toHaveBeenCalledTimes(1);
+    expect(unmountSpy).not.toHaveBeenCalled();
+  });
+
+  it('puts the conversation ahead of the route page, in a full-height frame', () => {
+    const { getByTestId } = renderHost('/test-org/~/agent/thread-9');
+    const conversation = getByTestId('conversation');
 
     expect(
-      screen.queryByRole('button', { name: 'Back to master and threads' }),
-    ).toBeNull();
-  });
-
-  it('keeps one mounted shell while the full-size thread changes', () => {
-    const { rerender, getByTestId } = renderHost(
-      '/test-org/~/agent/thread-1?view=full',
-    );
-    expect(getByTestId('conversation-shell')).toHaveTextContent('thread-1');
-    expect(shellMountSpy).toHaveBeenCalledTimes(1);
-
-    setLocation('/test-org/~/agent/thread-2?view=full');
-    rerender(
-      <AgentConversationRouteHost>
-        <div data-testid="route-page" />
-      </AgentConversationRouteHost>,
-    );
-
-    expect(getByTestId('conversation-shell')).toHaveTextContent('thread-2');
-    expect(shellMountSpy).toHaveBeenCalledTimes(1);
-    expect(shellUnmountSpy).not.toHaveBeenCalled();
-
-    setLocation('/test-org/~/agent/new');
-    rerender(
-      <AgentConversationRouteHost>
-        <div data-testid="route-page" />
-      </AgentConversationRouteHost>,
-    );
-
-    expect(getByTestId('conversation-shell')).toHaveTextContent('none');
-    expect(shellMountSpy).toHaveBeenCalledTimes(1);
-    expect(shellUnmountSpy).not.toHaveBeenCalled();
-  });
-
-  it('wraps the conversation in a full-height frame', () => {
-    const { getByTestId } = renderHost('/test-org/~/agent/thread-9?view=full');
-
-    const shell = getByTestId('conversation-shell');
-    expect(shell).toHaveTextContent('thread-9');
-    expect(shell.parentElement).toHaveClass(
-      'relative',
-      'flex',
+      conversation.compareDocumentPosition(getByTestId('route-page')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(conversation.parentElement).toHaveClass(
       'h-full',
       'min-h-0',
-      'flex-1',
-      'flex-col',
       'overflow-hidden',
     );
   });
 
-  it('passes no thread id for a malformed full-size thread id', () => {
-    renderHost('/test-org/~/agent/undefined?view=full');
+  it.each(['/test-org/~/agent/journey', '/test-org/~/agent/thread-1/full'])(
+    'renders only the route page on %s',
+    (pathname) => {
+      const { getByTestId, queryByTestId } = renderHost(pathname);
 
-    expect(shellRenderSpy).toHaveBeenLastCalledWith(undefined);
-  });
-
-  it('keeps the conversation shell mounted when pathname is unresolved', () => {
-    const { getByTestId } = renderHost(null);
-
-    expect(getByTestId('conversation-shell')).toHaveTextContent('none');
-    expect(getByTestId('route-page')).toBeInTheDocument();
-  });
-
-  it('renders only the route page outside conversation routes', () => {
-    const { queryByTestId, getByTestId } = renderHost(
-      '/test-org/~/agent/journey',
-    );
-
-    expect(queryByTestId('conversation-shell')).toBeNull();
-    expect(getByTestId('route-page')).toBeInTheDocument();
-    expect(shellRenderSpy).not.toHaveBeenCalled();
-  });
+      expect(queryByTestId('conversation')).toBeNull();
+      expect(getByTestId('route-page')).toBeInTheDocument();
+    },
+  );
 });

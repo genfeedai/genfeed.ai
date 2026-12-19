@@ -83,16 +83,19 @@
     "checkEmail": "Check your email",
     "clickEmailLink": "Click the link in your email to sign in.",
     "connectTitle": "Connect to Genfeed",
+    "continueWithCode": "Continue with code",
     "desktopDescription": "Sign in securely in your system browser.",
     "email": "Email",
     "emailPassword": "Email / Password",
     "emailPlaceholder": "you@example.com",
+    "finishInBrowser": "Finish signing in there. This window continues on its own.",
     "forgotPassword": "Forgot password?",
     "google": "Google",
     "magicLink": "Magic Link",
     "magicLinkDescription": "Enter your email and we'll send you a secure sign-in link.",
     "magicLinkTitle": "Sign in with a magic link",
     "noAccount": "Don't have an account?",
+    "openBrowserAgain": "Open the browser again",
     "password": "Password",
     "passwordDescription": "Use your Genfeed email and password.",
     "passwordPlaceholder": "Enter your password",
@@ -102,10 +105,14 @@
     "signIn": "Sign in",
     "signInCode": "Sign-in code",
     "signInCodePlaceholder": "Paste the code from the browser",
+    "signingIn": "Signing you in",
+    "signingInDescription": "Genfeed opens in a moment.",
+    "signInStalled": "Sign-in is taking too long. Check your connection, then sign in again.",
     "signInWithGenfeed": "Sign in with Genfeed",
     "signOutFailed": "We could not end your session. It may still be active on this device.",
     "signOutRetry": "Try again",
     "signUp": "Sign up",
+    "useCodeInstead": "Use a sign-in code instead",
     "waitingForBrowser": "Waiting for the browser…"
   },
   "signUpForm": {
@@ -343,7 +350,7 @@
     }
   },
   "desktopAuth": {
-    "pasteCodeHint": "Source checkouts cannot open automatically. Copy the code from that tab and paste it here."
+    "pasteCodeHint": "If Genfeed did not open, copy the code from the browser tab and paste it here."
   },
   "oauth": {
     "platformCallback": {
@@ -1704,10 +1711,6 @@
   },
   "agentWorkspace": {
     "conversation": "Conversation",
-    "exitFullPage": "Back to the orchestrator and threads",
-    "hideThreads": "Hide threads",
-    "orchestrator": "Orchestrator",
-    "showThreads": "Show threads",
     "start": {
       "modeAgent": "Agent",
       "modeLabel": "How to create",
@@ -1717,7 +1720,9 @@
       "techniqueKind": "Technique",
       "techniques": "Techniques",
       "title": "What do you want to make?"
-    }
+    },
+    "hideOutputs": "Hide outputs",
+    "showOutputs": "Show outputs"
   },
   "agentOutput": {
     "agent": "Agent",
@@ -1747,21 +1752,17 @@
   },
   "agentThreads": {
     "actions": "Actions for {title}",
-    "breadcrumb": "Thread location",
-    "empty": "No threads yet. Ask the orchestrator to start one.",
+    "empty": "No active threads",
     "filters": {
       "owner": "Owner",
       "ownerAll": "All",
       "ownerMine": "Mine",
       "ownerShared": "Shared with me"
     },
-    "gallery": "Thread gallery",
-    "galleryCount": "{count, plural, one {# output} other {# outputs}}",
     "groups": {
       "earlier": "Earlier",
       "needsYou": "Needs you",
       "readyForReview": "Ready for review",
-      "recent": "Recent",
       "resolved": "Resolved",
       "snoozed": "Snoozed",
       "working": "Working"
@@ -1779,18 +1780,11 @@
       "teammate": "Teammate",
       "title": "Hand off to a teammate"
     },
-    "loadFailed": "Failed to load this thread.",
     "loadMoreResolved": "Load more resolved",
     "loading": "Loading threads",
-    "loadingMessages": "Loading messages",
-    "moreActions": "More actions",
     "noMatches": "No threads match.",
-    "noMessages": "No messages yet.",
     "nothingNeedsYou": "Nothing needs you.",
-    "openFull": "Open full page",
-    "planDecisionFailed": "Could not send your decision. Try again.",
     "reopen": "Reopen",
-    "reopenToSteer": "Reopen this thread to steer it.",
     "resolve": "Resolve",
     "resolved": "Resolved",
     "search": "Search threads",
@@ -1804,15 +1798,12 @@
     },
     "share": {
       "action": "Share",
-      "accessBadge": "{owner} · {level}",
       "accessFor": "Access for {name}",
       "accessLevel": "Access level",
-      "accessUnverified": "Access unverified",
       "brandHint": "Everyone with access to {brand}",
       "brandMembersCan": "Members of {brand} can",
       "canPrompt": "Can prompt",
       "canView": "Can view",
-      "checkingAccess": "Checking access…",
       "description": "Teammates see the history. With “Can prompt”, their messages run with their own permissions and credits.",
       "done": "Done",
       "everyMemberCan": "Every member can",
@@ -1838,9 +1829,7 @@
       "scopeBrand": "Brand",
       "scopeOrganization": "Organization",
       "scopePeople": "{count, plural, one {# person} other {# people}}",
-      "scopePrivate": "Private",
       "sharedScope": "Shared · {scope}",
-      "steerPlaceholderShared": "Message the agent. Everyone in this thread sees it.",
       "thisBrand": "This brand",
       "title": "Share this thread",
       "unverifiedAfterChange": "Couldn’t confirm the change. Access to this thread is unverified until it’s confirmed again.",
@@ -1850,12 +1839,11 @@
     },
     "statusDone": "Done",
     "statusIdle": "Idle",
-    "steerFailed": "Could not send. Try again.",
-    "steerPlaceholder": "Tell this thread what to change",
-    "threads": "Threads",
     "unsnooze": "Unsnooze",
     "waitForGeneration": "Wait for generation",
-    "untitled": "Untitled"
+    "untitled": "Untitled",
+    "assistant": "Assistant",
+    "assistantHint": "Runs all your threads"
   },
   "contextSidebar": {
     "close": "Close details",

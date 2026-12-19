@@ -57,6 +57,7 @@ import {
 import { DesktopCliAgentRuntimeService } from './main/cli-agent-runtime.service';
 import { DesktopCloudService } from './main/cloud.service';
 import { DesktopConfigService } from './main/config.service';
+import { completeDesktopSignIn } from './main/desktop-sign-in.util';
 import { detectDesktopEditingTools } from './main/editing-tools.util';
 import { buildExternalAppUrl } from './main/external-url.util';
 import { detectDesktopLocalTools } from './main/local-tools.util';
@@ -644,6 +645,21 @@ const openBootWindow = async (): Promise<void> => {
   await mainWindow.loadURL(buildDesktopLoadingScreenUrl());
 };
 
+const showAppLoadFailure = async (error: unknown): Promise<void> => {
+  const errorText =
+    error instanceof Error ? error.stack || error.message : String(error);
+  process.stderr.write(`[desktop] app shell boot failed: ${errorText}\n`);
+  telemetryService.captureException(error, { surface: 'app-shell' });
+  logService?.error(`app shell boot failed: ${errorText}`);
+
+  if (isSmokeTest) {
+    app.exit(1);
+    return;
+  }
+
+  await mainWindow?.loadURL(buildDesktopFailureScreenUrl());
+};
+
 const loadAppIntoMainWindow = async (): Promise<void> => {
   if (!mainWindow || mainWindow.isDestroyed()) {
     await openBootWindow();
@@ -683,23 +699,7 @@ const loadAppIntoMainWindow = async (): Promise<void> => {
       return;
     }
   } catch (error) {
-    process.stderr.write(
-      `[desktop] app shell boot failed: ${error instanceof Error ? error.stack || error.message : String(error)}\n`,
-    );
-
-    telemetryService.captureException(error, {
-      surface: 'app-shell',
-    });
-    logService?.error(
-      `app shell boot failed: ${error instanceof Error ? error.stack || error.message : String(error)}`,
-    );
-
-    if (isSmokeTest) {
-      app.exit(1);
-      return;
-    }
-
-    await mainWindow.loadURL(buildDesktopFailureScreenUrl());
+    await showAppLoadFailure(error);
   }
 };
 
@@ -971,38 +971,46 @@ const showRecoveredSession = async (
 const handleAuthCallback = async (
   rawUrl: string,
 ): Promise<DesktopAuthCallbackResult> => {
-  const result = await sessionService.handleCallback(rawUrl);
+  const result = await completeDesktopSignIn({
+    exchange: () => sessionService.handleCallback(rawUrl),
+    openApp: async (session, continuation) => {
+      if (mainWindow) {
+        // Reopen the page the completed sign-in started from (#6276).
+        await loadCanonicalApp(
+          mainWindow,
+          appShellService.buildInitialUrl(session, continuation),
+        );
+      }
+    },
+    reportAppLoadFailure: showAppLoadFailure,
+    reportProgress: (progress) => {
+      mainWindow?.webContents.send(DESKTOP_IPC_CHANNELS.authProgress, progress);
+    },
+    syncSession: async () => {
+      await emitSession();
+      await emitBootstrap();
+    },
+  });
 
   if (!result.isOk) {
     telemetryService.captureException(new Error(result.error.message), {
       code: result.error.code,
       surface: 'auth-callback',
     });
-    await emitSession();
-    await emitBootstrap();
-    if (Notification.isSupported()) {
-      void new Notification({
-        body: result.error.message,
-        title: 'Desktop authentication failed',
-      }).show();
-    }
-    return result;
   }
-
-  const { session } = result;
-  await emitSession();
-  await emitBootstrap();
-  if (mainWindow) {
-    // Reopen the page the completed sign-in started from (#6276).
-    await loadCanonicalApp(
-      mainWindow,
-      appShellService.buildInitialUrl(session, result.continuation),
-    );
+  if (Notification.isSupported()) {
+    new Notification(
+      result.isOk
+        ? {
+            body: result.session.userEmail || 'Authenticated successfully.',
+            title: 'Genfeed',
+          }
+        : {
+            body: result.error.message,
+            title: 'Desktop authentication failed',
+          },
+    ).show();
   }
-  void new Notification({
-    body: session.userEmail || 'Authenticated successfully.',
-    title: 'Genfeed',
-  }).show();
   return result;
 };
 
@@ -1031,11 +1039,24 @@ const handleDeepLink = async (rawUrl: string): Promise<void> => {
   );
 };
 
+/** The browser is in front when it hands back; bring the shell forward. */
+const focusMainWindow = (): void => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) {
+      mainWindow.restore();
+    }
+
+    mainWindow.show();
+    mainWindow.focus();
+  }
+};
+
 const registerProtocolHandling = (): void => {
   app.setAsDefaultProtocolClient(DESKTOP_APP_PROTOCOL_SCHEME);
 
   app.on('open-url', (event: { preventDefault(): void }, url: string) => {
     event.preventDefault();
+    focusMainWindow();
     void handleDeepLink(url);
   });
 };
@@ -1921,14 +1942,7 @@ app.on('second-instance', (_event: unknown, argv: string[]) => {
     void handleDeepLink(deepLinkArgument);
   }
 
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) {
-      mainWindow.restore();
-    }
-
-    mainWindow.show();
-    mainWindow.focus();
-  }
+  focusMainWindow();
 });
 
 app.on('window-all-closed', () => {

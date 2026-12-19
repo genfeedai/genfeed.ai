@@ -1571,16 +1571,19 @@
     "checkEmail": "Revisa tu correo electrónico",
     "clickEmailLink": "Haz clic en el enlace de tu correo para iniciar sesión.",
     "connectTitle": "Conectar con Genfeed",
+    "continueWithCode": "Continuar con el código",
     "desktopDescription": "Inicia sesión de forma segura en el navegador de tu sistema.",
     "email": "Correo electrónico",
     "emailPassword": "Correo electrónico / Contraseña",
     "emailPlaceholder": "tu@ejemplo.com",
+    "finishInBrowser": "Termina de iniciar sesión allí. Esta ventana continuará sola.",
     "forgotPassword": "¿Has olvidado tu contraseña?",
     "google": "Google",
     "magicLink": "Enlace mágico",
     "magicLinkDescription": "Introduce tu correo electrónico y te enviaremos un enlace seguro para iniciar sesión.",
     "magicLinkTitle": "Iniciar sesión con un enlace mágico",
     "noAccount": "¿No tienes una cuenta?",
+    "openBrowserAgain": "Abrir el navegador de nuevo",
     "password": "Contraseña",
     "passwordDescription": "Usa tu correo electrónico y tu contraseña de Genfeed.",
     "passwordPlaceholder": "Introduce tu contraseña",
@@ -1590,10 +1593,14 @@
     "signIn": "Iniciar sesión",
     "signInCode": "Código de inicio de sesión",
     "signInCodePlaceholder": "Pega el código del navegador",
+    "signingIn": "Iniciando sesión",
+    "signingInDescription": "Genfeed se abrirá en un momento.",
+    "signInStalled": "El inicio de sesión está tardando demasiado. Comprueba tu conexión e inicia sesión de nuevo.",
     "signInWithGenfeed": "Iniciar sesión con Genfeed",
     "signOutFailed": "No hemos podido cerrar tu sesión. Puede que siga activa en este dispositivo.",
     "signOutRetry": "Reintentar",
     "signUp": "Registrarse",
+    "useCodeInstead": "Usar un código de inicio de sesión",
     "waitingForBrowser": "Esperando al navegador…"
   },
   "authShowcase": {
@@ -1805,7 +1812,7 @@
     }
   },
   "desktopAuth": {
-    "pasteCodeHint": "Las copias de código fuente no se pueden abrir automáticamente. Copia el código de esa pestaña y pégalo aquí."
+    "pasteCodeHint": "Si Genfeed no se abrió, copia el código de la pestaña del navegador y pégalo aquí."
   },
   "oauth": {
     "platformCallback": {
@@ -2195,10 +2202,6 @@
   },
   "agentWorkspace": {
     "conversation": "Conversación",
-    "exitFullPage": "Volver al orquestador y los hilos",
-    "hideThreads": "Ocultar hilos",
-    "orchestrator": "Orquestador",
-    "showThreads": "Mostrar hilos",
     "start": {
       "modeAgent": "Agente",
       "modeLabel": "Cómo crear",
@@ -2208,7 +2211,9 @@
       "techniqueKind": "Técnica",
       "techniques": "Técnicas",
       "title": "¿Qué quieres crear?"
-    }
+    },
+    "hideOutputs": "Ocultar resultados",
+    "showOutputs": "Mostrar resultados"
   },
   "agentOutput": {
     "agent": "Agente",
@@ -2238,21 +2243,17 @@
   },
   "agentThreads": {
     "actions": "Acciones para {title}",
-    "breadcrumb": "Ubicación del hilo",
-    "empty": "Aún no hay hilos. Pide al orquestador que empiece uno.",
+    "empty": "No hay hilos activos",
     "filters": {
       "owner": "Propietario",
       "ownerAll": "Todos",
       "ownerMine": "Míos",
       "ownerShared": "Compartidos conmigo"
     },
-    "gallery": "Galería del hilo",
-    "galleryCount": "{count, plural, one {# resultado} other {# resultados}}",
     "groups": {
       "earlier": "Anteriores",
       "needsYou": "Te necesita",
       "readyForReview": "Listo para revisar",
-      "recent": "Recientes",
       "resolved": "Resueltos",
       "snoozed": "Pospuestos",
       "working": "En curso"
@@ -2270,18 +2271,11 @@
       "teammate": "Compañero",
       "title": "Traspasar a un compañero"
     },
-    "loadFailed": "No se pudo cargar este hilo.",
     "loadMoreResolved": "Cargar más resueltos",
     "loading": "Cargando hilos",
-    "loadingMessages": "Cargando mensajes",
-    "moreActions": "Más acciones",
     "noMatches": "Ningún hilo coincide.",
-    "noMessages": "Aún no hay mensajes.",
     "nothingNeedsYou": "Nada te necesita.",
-    "openFull": "Abrir a página completa",
-    "planDecisionFailed": "No se pudo enviar tu decisión. Inténtalo de nuevo.",
     "reopen": "Reabrir",
-    "reopenToSteer": "Reabre este hilo para dirigirlo.",
     "resolve": "Resolver",
     "resolved": "Resuelto",
     "search": "Buscar hilos",
@@ -2295,15 +2289,12 @@
     },
     "share": {
       "action": "Compartir",
-      "accessBadge": "{owner} · {level}",
       "accessFor": "Acceso de {name}",
       "accessLevel": "Nivel de acceso",
-      "accessUnverified": "Acceso sin verificar",
       "brandHint": "Todas las personas con acceso a {brand}",
       "brandMembersCan": "Los miembros de {brand} pueden",
       "canPrompt": "Puede enviar prompts",
       "canView": "Puede ver",
-      "checkingAccess": "Comprobando el acceso…",
       "description": "Los compañeros ven el historial. Con «Puede enviar prompts», sus mensajes se ejecutan con sus propios permisos y créditos.",
       "done": "Hecho",
       "everyMemberCan": "Todos los miembros pueden",
@@ -2329,9 +2320,7 @@
       "scopeBrand": "Marca",
       "scopeOrganization": "Organización",
       "scopePeople": "{count, plural, one {# persona} other {# personas}}",
-      "scopePrivate": "Privado",
       "sharedScope": "Compartido · {scope}",
-      "steerPlaceholderShared": "Escribe al agente. Todos los de este hilo lo ven.",
       "thisBrand": "Esta marca",
       "title": "Compartir este hilo",
       "unverifiedAfterChange": "No se pudo confirmar el cambio. El acceso a este hilo no está verificado hasta que se vuelva a confirmar.",
@@ -2341,12 +2330,11 @@
     },
     "statusDone": "Hecho",
     "statusIdle": "Inactivo",
-    "steerFailed": "No se pudo enviar. Inténtalo de nuevo.",
-    "steerPlaceholder": "Dile a este hilo qué cambiar",
-    "threads": "Hilos",
     "unsnooze": "Mostrar ahora",
     "waitForGeneration": "Esperar a que termine la generación",
-    "untitled": "Sin título"
+    "untitled": "Sin título",
+    "assistant": "Asistente",
+    "assistantHint": "Dirige todos tus hilos"
   },
   "contextSidebar": {
     "close": "Cerrar detalles",

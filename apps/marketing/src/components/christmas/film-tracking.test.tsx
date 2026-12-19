@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatPrice } from './christmas-format';
 import { filmCopy } from './film-copy';
 import { FilmOrderPage } from './film-order';
+import { progressCopy } from './film-progress-copy';
 
 const get = vi.fn();
 const checkout = vi.fn();
@@ -36,6 +37,8 @@ const cases = [
   { currency: 'usd', value: 14.99, addon: true },
 ] as const;
 const { t } = filmCopy('en');
+const p = progressCopy('en');
+const currentStep = () => document.querySelector('[aria-current="step"]');
 describe('film conversions in the Christmas GTM data layer', () => {
   beforeEach(() => {
     window.dataLayer = [];
@@ -178,25 +181,72 @@ describe('film conversions in the Christmas GTM data layer', () => {
       expect(window.dataLayer).toHaveLength(1);
     },
   );
-  it.each([true, false])(
-    'ignores a return without a confirmed checkout even when paid is %s',
-    async (paid) => {
-      window.history.replaceState(
-        null,
-        '',
-        '/christmas/film/private?session_id=unconfirmed',
-      );
-      get.mockResolvedValue({
-        ...order,
-        currency: 'eur',
-        paid,
-        phase: paid ? 'script' : 'preview',
-      });
+  it('ignores a paid return without a confirmed checkout', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/christmas/film/private?session_id=unconfirmed',
+    );
+    get.mockResolvedValue({
+      ...order,
+      currency: 'eur',
+      paid: true,
+      phase: 'script',
+    });
+    render(page);
+    await screen.findByText(t('extras'));
+    expect(
+      window.dataLayer?.some((item) => item.event === 'event_purchase'),
+    ).toBe(false);
+  });
+
+  it('never offers the film again while the payment is being confirmed', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/christmas/film/private?session_id=unconfirmed',
+    );
+    get.mockResolvedValue({
+      ...order,
+      currency: 'eur',
+      paid: false,
+      phase: 'preview',
+    });
+    render(page);
+    await screen.findByRole('heading', { name: p('confirmTitle') });
+    expect(currentStep()).toHaveTextContent(p('confirm'));
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(window.dataLayer).toEqual([]);
+  });
+
+  it.each(['script', 'scenes', 'render'] as const)(
+    'shows a paid film at its %s step',
+    async (phase) => {
+      get.mockResolvedValue({ ...order, currency: 'eur', paid: true, phase });
       render(page);
-      await screen.findByText(t('extras'));
-      expect(
-        window.dataLayer?.some((item) => item.event === 'event_purchase'),
-      ).toBe(false);
+      await screen.findByRole('heading', { name: p(`${phase}Title`) });
+      expect(currentStep()).toHaveTextContent(p(phase));
+      expect(screen.getByText(p('close'))).toBeInTheDocument();
     },
   );
+
+  it('tells a buyer whose paid film stopped how to get it or their money', async () => {
+    get.mockResolvedValue({
+      ...order,
+      currency: 'eur',
+      paid: true,
+      phase: 'failed',
+    });
+    render(page);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /support@genfeed\.ai.*refund/,
+    );
+    expect(currentStep()).toBeNull();
+  });
+
+  it('does not call an order lost when it only failed to load', async () => {
+    get.mockRejectedValue(new Error('offline'));
+    render(page);
+    expect(await screen.findByRole('alert')).toHaveTextContent(p('offline'));
+  });
 });

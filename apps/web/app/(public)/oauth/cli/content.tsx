@@ -45,6 +45,10 @@ const MOBILE_CALLBACK_TARGET = 'genfeed://auth';
 const DESKTOP_CALLBACK_TARGET = 'genfeedai-desktop://auth';
 const DESKTOP_CALLBACK_PROTOCOL = 'genfeedai-desktop:';
 const DESKTOP_HANDOFF_SETTLE_MS = 1500;
+// The shell usually redeems the code within a second or two, so ask quickly at
+// first, then slow down to stay well inside the endpoint's rate limit.
+const DESKTOP_STATUS_FAST_POLLS = 6;
+const DESKTOP_STATUS_FAST_POLL_INTERVAL_MS = 500;
 const DESKTOP_STATUS_POLL_INTERVAL_MS = 2000;
 // Matches the server-side desktop auth code TTL; polling past it is pointless.
 const DESKTOP_STATUS_POLL_TIMEOUT_MS = 5 * 60 * 1000;
@@ -98,8 +102,13 @@ async function waitForDesktopExchange({
   const deadline = Date.now() + DESKTOP_STATUS_POLL_TIMEOUT_MS;
   let token = initialToken;
 
-  while (!signal.aborted && Date.now() < deadline) {
-    await sleep(DESKTOP_STATUS_POLL_INTERVAL_MS, signal);
+  for (let poll = 0; !signal.aborted && Date.now() < deadline; poll += 1) {
+    await sleep(
+      poll < DESKTOP_STATUS_FAST_POLLS
+        ? DESKTOP_STATUS_FAST_POLL_INTERVAL_MS
+        : DESKTOP_STATUS_POLL_INTERVAL_MS,
+      signal,
+    );
 
     if (signal.aborted) {
       break;
@@ -741,7 +750,7 @@ function CliAuthPageContent() {
                     : 'redirecting.description.cli',
                 )}
               />
-              {flowState.apiKey && (
+              {!isDesktopMode && flowState.apiKey && (
                 <CopyKeyFallback
                   apiKey={flowState.apiKey}
                   copyError={copyError}

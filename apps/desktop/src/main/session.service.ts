@@ -239,6 +239,9 @@ const formatExchangeFailureMessage = (
   return `Genfeed could not finish desktop sign-in (HTTP ${status}). Try again.`;
 };
 
+/** A sign-in waits longer than a check: giving up costs the one-time code. */
+const CODE_EXCHANGE_TIMEOUT_MS = 20_000;
+
 type DesktopLog = (level: 'error' | 'info', message: string) => void;
 
 export class DesktopSessionService {
@@ -657,6 +660,7 @@ export class DesktopSessionService {
             'Content-Type': 'application/json',
           },
           method: 'POST',
+          signal: AbortSignal.timeout(CODE_EXCHANGE_TIMEOUT_MS),
         },
       );
 
@@ -870,12 +874,9 @@ export class DesktopSessionService {
       const state = url.searchParams.get('state');
 
       if (error) {
-        if (
-          state &&
-          this.pendingAuth &&
-          safeEqual(this.pendingAuth.state, state)
-        ) {
-          this.pendingAuth = null;
+        const pendingAuth = this.getPendingAuth();
+        if (state && pendingAuth && safeEqual(pendingAuth.state, state)) {
+          this.clearPendingAuth();
         }
 
         return failedCallback(

@@ -10,11 +10,10 @@ vi.mock('next-intl', async () => {
 
 const labels = { conversation: 'Conversation', threads: 'Threads' };
 
-function Harness({ conversationKey }: { conversationKey: string | null }) {
+function Harness({ conversationKey }: { conversationKey: string }) {
   return (
     <AgentThreadListLayout
       conversation={<p>Transcript</p>}
-      conversationHeader={<span>Thread title</span>}
       conversationKey={conversationKey}
       labels={labels}
       list={<p>Thread rows</p>}
@@ -36,7 +35,6 @@ describe('AgentThreadListLayout', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(list).toHaveTextContent('Thread rows');
-    expect(conversation).toHaveTextContent('Thread title');
     expect(conversation).toHaveTextContent('Transcript');
   });
 
@@ -48,7 +46,13 @@ describe('AgentThreadListLayout', () => {
     ).toHaveClass('xl:grid-cols-[minmax(18rem,26rem)_minmax(0,1fr)]');
   });
 
-  it('shows the conversation first below xl once a thread is open', () => {
+  it('draws no title bar over either pane', () => {
+    const { container } = render(<Harness conversationKey="thread-1" />);
+
+    expect(container.querySelector('header')).toBeNull();
+  });
+
+  it('shows the conversation first below xl', () => {
     render(<Harness conversationKey="thread-1" />);
 
     expect(screen.getByTestId('agent-thread-list-layout')).toHaveAttribute(
@@ -58,18 +62,6 @@ describe('AgentThreadListLayout', () => {
     expect(screen.getByTestId('agent-thread-list-pane')).toHaveClass(
       'max-xl:hidden',
     );
-  });
-
-  it('shows the list first below xl while no thread is open', () => {
-    render(<Harness conversationKey={null} />);
-
-    expect(screen.getByTestId('agent-thread-list-layout')).toHaveAttribute(
-      'data-mobile-view',
-      'threads',
-    );
-    expect(
-      screen.getByTestId('agent-thread-list-conversation-pane'),
-    ).toHaveClass('max-xl:hidden');
   });
 
   it('brings the conversation forward again when another thread opens', async () => {

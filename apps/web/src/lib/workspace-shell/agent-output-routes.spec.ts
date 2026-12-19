@@ -17,35 +17,17 @@ describe('isAgentOutputRoute', () => {
     expect(isAgentOutputRoute('/storyboard/new-run')).toBe(true);
   });
 
-  it('matches the master conversation, its Threads list and an open thread', () => {
+  it('matches every conversation of the agent, started or not', () => {
     expect(isAgentOutputRoute('/agent')).toBe(true);
     expect(isAgentOutputRoute('/agent/')).toBe(true);
     expect(isAgentOutputRoute('/agent/threads')).toBe(true);
+    expect(isAgentOutputRoute('/agent/new')).toBe(true);
     expect(isAgentOutputRoute('/agent/thread-1')).toBe(true);
   });
 
-  it('leaves the full-width conversations and the journey off the split layout', () => {
-    expect(isAgentOutputRoute('/agent/new')).toBe(false);
+  it('leaves the journey off the split layout', () => {
     expect(isAgentOutputRoute('/agent/journey')).toBe(false);
-    expect(
-      isAgentOutputRoute('/agent/thread-1', new URLSearchParams('view=full')),
-    ).toBe(false);
   });
-
-  it('keeps the split layout for other search params on a thread', () => {
-    expect(
-      isAgentOutputRoute('/agent/thread-1', new URLSearchParams('view=list')),
-    ).toBe(true);
-  });
-
-  it.each(['/agent', '/agent/threads'])(
-    'keeps the split layout on master route %s even with view=full',
-    (path) => {
-      expect(isAgentOutputRoute(path, new URLSearchParams('view=full'))).toBe(
-        true,
-      );
-    },
-  );
 
   it('matches the workflow editor, new or saved', () => {
     expect(isAgentOutputRoute('/automation/workflows/new')).toBe(true);

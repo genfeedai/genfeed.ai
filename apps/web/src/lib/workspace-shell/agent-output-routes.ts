@@ -1,4 +1,3 @@
-import { resolveAgentConversationRoute } from '@/lib/navigation/operator-shell';
 import { createAgentOutputMatcher } from './route-manifest.util';
 
 /**
@@ -10,19 +9,4 @@ import { createAgentOutputMatcher } from './route-manifest.util';
  * same change; the manifest matches the normalized pathname, so no org or
  * brand segment.
  */
-const isAgentOutputPath = createAgentOutputMatcher();
-
-export function isAgentOutputRoute(
-  normalizedPathname: string,
-  searchParams?: Pick<URLSearchParams, 'get'> | null,
-): boolean {
-  // A thread opened full size has no output pane beside it. The master routes
-  // (`/agent`, `/agent/threads`) keep theirs whatever the query says.
-  if (
-    resolveAgentConversationRoute(normalizedPathname, searchParams)?.layout ===
-    'single'
-  ) {
-    return false;
-  }
-  return isAgentOutputPath(normalizedPathname);
-}
+export const isAgentOutputRoute = createAgentOutputMatcher();

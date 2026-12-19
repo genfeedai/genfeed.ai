@@ -28,14 +28,17 @@ import {
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
-import { SquarePen } from 'lucide-react';
+import { Sparkles, SquarePen } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
 import { useAgentThreadGroups } from '@/components/workspace-shell/use-agent-thread-groups';
 import { useAgentThreadMembers } from '@/components/workspace-shell/use-agent-thread-members';
 import { useAgentThreadOwnerFilter } from '@/components/workspace-shell/use-agent-thread-owner-filter';
-import AgentThreadLightView from './AgentThreadLightView';
+import AgentThreadHandoffDialog from './AgentThreadHandoffDialog';
+import AgentThreadPicture from './AgentThreadPicture';
+import AgentThreadShareActionDialog from './AgentThreadShareActionDialog';
+import { reloadOpenThreadMessages } from './reload-open-thread-messages.util';
 
 /** Open by default: what needs the operator, what runs, what just finished. */
 const OPEN_GROUPS = ['needsYou', 'working', 'readyForReview'] as const;
@@ -58,28 +61,29 @@ function countThreads(groups: ChildThreadGroups): number {
 }
 
 /**
- * The work queue: beside the master conversation in the split, and in the left
- * column at full size. Every thread the master (or the operator) started, with
- * only what needs the operator, what is running and what is ready for review in
- * sight. Idle threads fold under Earlier, above the Snoozed and Resolved folds,
- * and a search reaches all three. The brand is the topbar's, so the list takes it as
- * `brandId` and has no filter of its own. Picking a thread opens it in place,
- * where it can be steered and its plan approved.
+ * The one list of conversations, in the left column: the assistant pinned on
+ * top, then every thread it (or the operator) started. What needs the operator,
+ * what is running and what is ready for review is in sight; idle threads fold
+ * under Earlier, above the Snoozed and Resolved folds, and a search reaches all
+ * three. The brand is the topbar's, so the list takes it as `brandId` and has
+ * no filter of its own. Picking a row opens that conversation in the page, so
+ * what a thread offers besides its conversation lives in the row's menu.
  */
 export default function AgentThreadsPanel({
   apiService,
+  assistantHref,
   brandId = null,
   getThreadHref,
   hasMoreResolved = false,
+  isAssistantOpen = false,
   isLoading = false,
   isLoadingMoreResolved = false,
   onLoadMoreResolved,
   onNewThread,
-  onOpenFullThread,
-  onOpenThreadChange,
+  onOpenThread,
   onReopenThread,
   onResolveThread,
-  openThreadId: controlledOpenThreadId,
+  openThreadId = null,
   pendingThreadIds,
   resolvedThreads,
   threads,
@@ -97,17 +101,10 @@ export default function AgentThreadsPanel({
   );
   const [isBulkPending, setIsBulkPending] = useState(false);
   const { ownerFilter, setOwnerFilter } = useAgentThreadOwnerFilter();
-  const [localOpenThreadId, setLocalOpenThreadId] = useState<string | null>(
-    null,
-  );
-  const openThreadId =
-    controlledOpenThreadId !== undefined
-      ? controlledOpenThreadId
-      : localOpenThreadId;
-  const setOpenThreadId = (threadId: string | null) => {
-    setLocalOpenThreadId(threadId);
-    onOpenThreadChange?.(threadId);
-  };
+  const [dialog, setDialog] = useState<{
+    kind: 'handoff' | 'share';
+    threadId: string;
+  } | null>(null);
 
   // One list: the store's threads, plus resolved ones it never loaded. A thread
   // the store knows keeps the store's status, so a reopen shows at once.
@@ -144,7 +141,7 @@ export default function AgentThreadsPanel({
     members,
     membersById,
     retry: retryMembers,
-  } = useAgentThreadMembers(hasSharedThreads || Boolean(openThreadId));
+  } = useAgentThreadMembers(hasSharedThreads || Boolean(dialog));
   const listedThreads = useMemo(
     () =>
       ownerFilter === AgentThreadOwnerFilter.ALL
@@ -185,38 +182,9 @@ export default function AgentThreadsPanel({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isSelecting]);
 
-  const openThread = openThreadId
-    ? allThreads.find((thread) => thread.id === openThreadId)
+  const dialogThread = dialog
+    ? allThreads.find((thread) => thread.id === dialog.threadId)
     : undefined;
-  if (openThread) {
-    const isOpenThreadResolved =
-      openThread.status === AgentThreadStatus.ARCHIVED;
-    return (
-      <AgentThreadLightView
-        apiService={apiService}
-        isMembersFailed={isMembersFailed}
-        isMembersLoading={isMembersLoading}
-        isPending={pendingThreadIds?.has(openThread.id)}
-        isResolved={isOpenThreadResolved}
-        key={openThread.id}
-        members={members}
-        membersById={membersById}
-        onBack={() => setOpenThreadId(null)}
-        onOpenFullThread={onOpenFullThread}
-        onReopen={
-          onReopenThread ? () => void onReopenThread(openThread.id) : undefined
-        }
-        onRetryMembers={retryMembers}
-        onResolve={
-          onResolveThread
-            ? () => void onResolveThread(openThread.id)
-            : undefined
-        }
-        thread={openThread}
-      />
-    );
-  }
-
   const visibleCount = countThreads(groups);
   const orderedIds = listedThreadIds(groups);
   const threadsById = new Map(allThreads.map((thread) => [thread.id, thread]));
@@ -366,14 +334,21 @@ export default function AgentThreadsPanel({
         onSelect: () => void onToggleResolved(thread.id),
       });
     }
-    if (onOpenFullThread) {
+    const isShared = isSharedWithViewer(thread);
+    if (thread.canManageShares) {
       actions.push({
-        id: 'open-full',
-        label: translate('openFull'),
-        onSelect: () => onOpenFullThread(thread.id),
+        id: 'share',
+        label: translate('share.action'),
+        onSelect: () => setDialog({ kind: 'share', threadId: thread.id }),
       });
     }
-    const isShared = isSharedWithViewer(thread);
+    if (!isShared) {
+      actions.push({
+        id: 'handoff',
+        label: translate('handoff.action'),
+        onSelect: () => setDialog({ kind: 'handoff', threadId: thread.id }),
+      });
+    }
     const owner =
       isShared && thread.userId ? membersById.get(thread.userId) : undefined;
     const preview = resolveThreadListPreview(thread);
@@ -384,17 +359,9 @@ export default function AgentThreadsPanel({
         data-testid={`agent-threads-panel-thread-${thread.id}`}
         href={getThreadHref(thread.id)}
         key={thread.id}
-        leading={
-          isShared ? (
-            <Avatar
-              className="mt-0.5"
-              name={owner?.name}
-              size="xs"
-              src={owner?.avatarUrl}
-            />
-          ) : null
-        }
-        onSelect={() => setOpenThreadId(thread.id)}
+        isCurrent={thread.id === openThreadId}
+        leading={<AgentThreadPicture thread={thread} />}
+        onSelect={onOpenThread ? () => onOpenThread(thread.id) : undefined}
         selection={{
           isSelected: selectedIds.has(thread.id),
           isSelecting,
@@ -406,7 +373,12 @@ export default function AgentThreadsPanel({
         subtitle={
           <ThreadListSubtitle
             parts={[
-              owner?.name,
+              owner ? (
+                <span className="inline-flex items-center gap-1" key="owner">
+                  <Avatar name={owner.name} size="2xs" src={owner.avatarUrl} />
+                  {owner.name}
+                </span>
+              ) : null,
               isShared ? null : resolveShareScopeLabel(thread),
               preview,
               brandId ? null : thread.brandLabel,
@@ -520,6 +492,22 @@ export default function AgentThreadsPanel({
       </div>
 
       <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pb-2 pt-1">
+        <ul className="pb-1">
+          <ThreadListRow
+            data-testid="agent-threads-panel-assistant"
+            href={assistantHref}
+            isCurrent={isAssistantOpen}
+            leading={
+              <Avatar
+                fallback={<Sparkles aria-hidden="true" className="size-4" />}
+                shape="square"
+                size="md"
+              />
+            }
+            subtitle={translate('assistantHint')}
+            title={translate('assistant')}
+          />
+        </ul>
         {isLoading && visibleCount === 0 ? (
           <p className="px-2 text-sm text-muted-foreground" role="status">
             {translate('loading')}
@@ -552,8 +540,12 @@ export default function AgentThreadsPanel({
             ))}
             {FOLDED_GROUPS.map((key) => {
               const canLoadMore = key === 'resolved' && canLoadMoreResolved;
+              const openThread = groups[key].find(
+                (thread) => thread.id === openThreadId,
+              );
               return (
                 <ThreadListSection
+                  currentRow={openThread ? renderRow(openThread) : undefined}
                   data-testid={`agent-threads-panel-group-${key}`}
                   hasMore={canLoadMore}
                   isDefaultCollapsed={!isSearching}
@@ -588,6 +580,38 @@ export default function AgentThreadsPanel({
           </>
         )}
       </div>
+      {dialogThread && dialog?.kind === 'share' ? (
+        <AgentThreadShareActionDialog
+          apiService={apiService}
+          isMembersFailed={isMembersFailed}
+          isMembersLoading={isMembersLoading}
+          key={dialogThread.id}
+          members={members}
+          onClose={() => setDialog(null)}
+          onRetryMembers={retryMembers}
+          thread={dialogThread}
+        />
+      ) : null}
+      {dialogThread && dialog?.kind === 'handoff' ? (
+        <AgentThreadHandoffDialog
+          apiService={apiService}
+          isOpen
+          key={dialogThread.id}
+          members={members}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) {
+              setDialog(null);
+            }
+          }}
+          onSent={(name) => {
+            NotificationsService.getInstance().success(
+              translate('handoff.sent', { name }),
+            );
+            void reloadOpenThreadMessages(apiService, dialogThread.id);
+          }}
+          thread={dialogThread}
+        />
+      ) : null}
     </div>
   );
 }

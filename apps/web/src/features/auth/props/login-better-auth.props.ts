@@ -32,7 +32,7 @@ export type LoginSubmitMethod =
   | 'magic_link'
   | 'password'
   | 'social'
-  | 'desktop_code';
+  | 'desktop';
 
 /**
  * The surface an error belongs to. Each login page renders only its own:
@@ -47,7 +47,9 @@ export type LoginErrorMethod = 'magic_link' | 'password' | 'social' | 'desktop';
  *
  * - `submitting` stays set after a success that navigates away, so the form
  *   keeps its controls locked until the next page loads.
- * - `waiting_desktop_session` shows the pasted-code form, with the last code
+ * - `submitting` with `desktop` is the shell finishing a sign-in the browser
+ *   handed back, or one started from a pasted code.
+ * - `waiting_desktop_session` waits for the browser, with the last pasted-code
  *   error when there is one.
  */
 export type LoginFlowState =
@@ -62,5 +64,7 @@ export type LoginFlowAction =
   | { type: 'fail'; method: LoginErrorMethod; message: string }
   | { type: 'link_sent' }
   | { type: 'wait_for_desktop_session'; errorMessage?: string | null }
+  | { type: 'desktop_session_ready' }
+  | { type: 'desktop_sign_in_stalled'; message: string }
   | { type: 'desktop_bridge_ready' }
   | { type: 'reset' };

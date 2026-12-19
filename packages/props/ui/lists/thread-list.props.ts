@@ -15,6 +15,11 @@ export type ThreadRecencyGroup = 'earlier' | 'last7Days' | 'today';
 
 export interface ThreadListSectionProps {
   children: ReactNode;
+  /**
+   * The row of the open thread when it is in this section: it stays in sight
+   * while the section is folded.
+   */
+  currentRow?: ReactNode;
   /** More items exist than are loaded: the count reads "50+". */
   hasMore?: boolean;
   /** Starts folded, for sections the operator rarely needs (done, resolved). */
@@ -38,6 +43,8 @@ export interface ThreadListRowProps {
   /** Everything the ⋯ menu offers; the menu is left out when empty. */
   actions?: CollectionOverflowAction[];
   href: string;
+  /** The thread open on the page now. */
+  isCurrent?: boolean;
   /** Shown after the status icon, for a thumbnail or an avatar. */
   leading?: ReactNode;
   /**

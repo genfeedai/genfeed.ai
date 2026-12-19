@@ -1571,16 +1571,19 @@
     "checkEmail": "Prüfen Sie Ihr E-Mail-Postfach",
     "clickEmailLink": "Klicken Sie auf den Link in Ihrer E-Mail, um sich anzumelden.",
     "connectTitle": "Mit Genfeed verbinden",
+    "continueWithCode": "Mit Code fortfahren",
     "desktopDescription": "Melden Sie sich sicher in Ihrem System-Browser an.",
     "email": "E-Mail",
     "emailPassword": "E-Mail / Passwort",
     "emailPlaceholder": "sie@beispiel.de",
+    "finishInBrowser": "Schließen Sie die Anmeldung dort ab. Dieses Fenster macht von selbst weiter.",
     "forgotPassword": "Passwort vergessen?",
     "google": "Google",
     "magicLink": "Magic Link",
     "magicLinkDescription": "Geben Sie Ihre E-Mail-Adresse ein, und wir senden Ihnen einen sicheren Anmeldelink.",
     "magicLinkTitle": "Mit einem Magic Link anmelden",
     "noAccount": "Sie haben noch kein Konto?",
+    "openBrowserAgain": "Browser erneut öffnen",
     "password": "Passwort",
     "passwordDescription": "Verwenden Sie Ihre Genfeed-E-Mail-Adresse und Ihr Passwort.",
     "passwordPlaceholder": "Geben Sie Ihr Passwort ein",
@@ -1590,10 +1593,14 @@
     "signIn": "Anmelden",
     "signInCode": "Anmeldecode",
     "signInCodePlaceholder": "Code aus dem Browser einfügen",
+    "signingIn": "Sie werden angemeldet",
+    "signingInDescription": "Genfeed öffnet sich gleich.",
+    "signInStalled": "Die Anmeldung dauert zu lange. Prüfen Sie Ihre Verbindung und melden Sie sich erneut an.",
     "signInWithGenfeed": "Mit Genfeed anmelden",
     "signOutFailed": "Ihre Sitzung konnte nicht beendet werden. Sie ist auf diesem Gerät möglicherweise noch aktiv.",
     "signOutRetry": "Erneut versuchen",
     "signUp": "Registrieren",
+    "useCodeInstead": "Stattdessen Anmeldecode verwenden",
     "waitingForBrowser": "Warten auf den Browser…"
   },
   "authShowcase": {
@@ -1805,7 +1812,7 @@
     }
   },
   "desktopAuth": {
-    "pasteCodeHint": "Quell-Checkouts lassen sich nicht automatisch öffnen. Kopieren Sie den Code aus diesem Tab und fügen Sie ihn hier ein."
+    "pasteCodeHint": "Wenn sich Genfeed nicht geöffnet hat, kopieren Sie den Code aus dem Browser-Tab und fügen Sie ihn hier ein."
   },
   "oauth": {
     "platformCallback": {
@@ -2195,10 +2202,6 @@
   },
   "agentWorkspace": {
     "conversation": "Unterhaltung",
-    "exitFullPage": "Zurück zum Orchestrator und zu den Threads",
-    "hideThreads": "Threads ausblenden",
-    "orchestrator": "Orchestrator",
-    "showThreads": "Threads einblenden",
     "start": {
       "modeAgent": "Agent",
       "modeLabel": "Wie erstellen",
@@ -2208,7 +2211,9 @@
       "techniqueKind": "Technik",
       "techniques": "Techniken",
       "title": "Was möchtest du erstellen?"
-    }
+    },
+    "hideOutputs": "Ergebnisse ausblenden",
+    "showOutputs": "Ergebnisse anzeigen"
   },
   "agentOutput": {
     "agent": "Agent",
@@ -2238,21 +2243,17 @@
   },
   "agentThreads": {
     "actions": "Aktionen für {title}",
-    "breadcrumb": "Speicherort des Threads",
-    "empty": "Noch keine Threads. Bitten Sie den Orchestrator, einen zu starten.",
+    "empty": "Keine aktiven Threads",
     "filters": {
       "owner": "Inhaber",
       "ownerAll": "Alle",
       "ownerMine": "Meine",
       "ownerShared": "Mit mir geteilt"
     },
-    "gallery": "Thread-Galerie",
-    "galleryCount": "{count, plural, one {# Ausgabe} other {# Ausgaben}}",
     "groups": {
       "earlier": "Früher",
       "needsYou": "Braucht Sie",
       "readyForReview": "Bereit zur Prüfung",
-      "recent": "Zuletzt",
       "resolved": "Erledigt",
       "snoozed": "Zurückgestellt",
       "working": "In Arbeit"
@@ -2270,18 +2271,11 @@
       "teammate": "Teammitglied",
       "title": "An ein Teammitglied übergeben"
     },
-    "loadFailed": "Dieser Thread konnte nicht geladen werden.",
     "loadMoreResolved": "Weitere erledigte laden",
     "loading": "Threads werden geladen",
-    "loadingMessages": "Nachrichten werden geladen",
-    "moreActions": "Weitere Aktionen",
     "noMatches": "Keine passenden Threads.",
-    "noMessages": "Noch keine Nachrichten.",
     "nothingNeedsYou": "Nichts braucht Sie.",
-    "openFull": "Ganze Seite öffnen",
-    "planDecisionFailed": "Ihre Entscheidung konnte nicht gesendet werden. Versuchen Sie es erneut.",
     "reopen": "Wieder öffnen",
-    "reopenToSteer": "Öffnen Sie diesen Thread wieder, um ihn zu steuern.",
     "resolve": "Erledigen",
     "resolved": "Erledigt",
     "search": "Threads durchsuchen",
@@ -2295,15 +2289,12 @@
     },
     "share": {
       "action": "Teilen",
-      "accessBadge": "{owner} · {level}",
       "accessFor": "Zugriff für {name}",
       "accessLevel": "Zugriffsstufe",
-      "accessUnverified": "Zugriff nicht verifiziert",
       "brandHint": "Alle mit Zugriff auf {brand}",
       "brandMembersCan": "Mitglieder von {brand} können",
       "canPrompt": "Kann Prompts senden",
       "canView": "Kann ansehen",
-      "checkingAccess": "Zugriff wird geprüft…",
       "description": "Teammitglieder sehen den Verlauf. Mit „Kann Prompts senden“ werden ihre Nachrichten mit ihren eigenen Berechtigungen und Credits ausgeführt.",
       "done": "Fertig",
       "everyMemberCan": "Jedes Mitglied kann",
@@ -2329,9 +2320,7 @@
       "scopeBrand": "Marke",
       "scopeOrganization": "Organisation",
       "scopePeople": "{count, plural, one {# Person} other {# Personen}}",
-      "scopePrivate": "Privat",
       "sharedScope": "Geteilt · {scope}",
-      "steerPlaceholderShared": "Schreiben Sie dem Agenten. Alle in diesem Thread sehen es.",
       "thisBrand": "Diese Marke",
       "title": "Diesen Thread teilen",
       "unverifiedAfterChange": "Die Änderung konnte nicht bestätigt werden. Der Zugriff auf diesen Thread ist nicht verifiziert, bis er erneut bestätigt wird.",
@@ -2341,12 +2330,11 @@
     },
     "statusDone": "Erledigt",
     "statusIdle": "Inaktiv",
-    "steerFailed": "Senden nicht möglich. Versuchen Sie es erneut.",
-    "steerPlaceholder": "Sagen Sie diesem Thread, was geändert werden soll",
-    "threads": "Threads",
     "unsnooze": "Jetzt anzeigen",
     "waitForGeneration": "Auf Generierung warten",
-    "untitled": "Ohne Titel"
+    "untitled": "Ohne Titel",
+    "assistant": "Assistent",
+    "assistantHint": "Steuert alle deine Threads"
   },
   "contextSidebar": {
     "close": "Details schließen",

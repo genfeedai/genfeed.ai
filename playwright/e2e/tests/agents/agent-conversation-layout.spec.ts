@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 import { holdRequests } from '../../utils/block-skeleton-helpers';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
@@ -91,33 +92,6 @@ async function fulfillJson(route: Route, body: unknown): Promise<void> {
     body: JSON.stringify(body),
     contentType: 'application/json',
     status: 200,
-  });
-}
-
-// The composer stays disabled until the agent socket connects: complete only
-// the socket.io handshake.
-async function mockAgentSocketHandshake(page: Page): Promise<void> {
-  await page.addInitScript(() =>
-    Object.assign(window, { __playwright_socket_fixture: true }),
-  );
-  await page.routeWebSocket('**/socket.io/**', (connection) => {
-    connection.send(
-      `0${JSON.stringify({
-        maxPayload: 1000000,
-        pingInterval: 25000,
-        pingTimeout: 20000,
-        sid: 'layout-e2e',
-        upgrades: [],
-      })}`,
-    );
-    connection.onMessage((message) => {
-      if (typeof message === 'string' && message.startsWith('40')) {
-        connection.send('40{"sid":"layout-e2e"}');
-      }
-      if (message === '2') {
-        connection.send('3');
-      }
-    });
   });
 }
 
@@ -303,7 +277,7 @@ test.describe('Agent master conversation layout', () => {
       }
     });
 
-    await page.goto(`${ORG}/agent/${CHILD_ID}?view=full`);
+    await page.goto(`${ORG}/agent/${CHILD_ID}`);
     await assertNoErrorBoundaryFallback(page);
     await expect(
       page.getByRole('heading', { name: request.title }),
@@ -399,8 +373,7 @@ test.describe('Agent master conversation layout', () => {
     const paneBox = await pane.boundingBox();
     // The placeholder bar is a bar in the conversation track, not a band
     // across the pane: never wider than the track (max-w-3xl, 768px) and inset
-    // by the track's side padding (16px) on both sides. At 1440px the agent
-    // pane is half the workspace, narrower than the track's maximum.
+    // by the track's side padding (16px) on both sides.
     const paneLeft = paneBox?.x ?? 0;
     const paneRight = paneLeft + (paneBox?.width ?? 0);
     const barLeft = loadingBar?.x ?? 0;
@@ -464,12 +437,12 @@ test.describe('Agent master conversation layout', () => {
     ).toBeLessThanOrEqual(4);
   });
 
-  test('resizes the master and Threads panes from the divider and remembers it', async ({
+  test('resizes the conversation and outputs panes from the divider and remembers it', async ({
     authenticatedPage: page,
   }) => {
     await openMaster(page);
     await page
-      .getByRole('button', { name: 'Show threads', exact: true })
+      .getByRole('button', { name: 'Show outputs', exact: true })
       .click();
     const agent = page.getByTestId('agent-output-agent-pane');
     const divider = page.getByRole('separator', { name: 'Resize panes' });
@@ -504,13 +477,16 @@ test.describe('Agent master conversation layout', () => {
     );
     expect(Math.round(Number(stored) * 100)).toBe(share);
 
-    // A reload keeps the split.
+    // Outputs start closed on a fresh load; opened again, they keep the split.
     await page.reload();
     await expect(
       page.getByText('Schedule my posts for the week, take 8'),
     ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Show outputs', exact: true })
+      .click();
     await expect(
-      page.getByRole('button', { name: 'Hide threads', exact: true }),
+      page.getByRole('button', { name: 'Hide outputs', exact: true }),
     ).toHaveAttribute('aria-expanded', 'true');
     await expect(divider).toBeVisible();
     await expect(divider).toHaveAttribute('aria-valuenow', String(share));

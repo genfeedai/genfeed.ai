@@ -2,39 +2,33 @@
 
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { AgentThreadListLayoutProps } from '@genfeedai/props/ui/agent-output-shell.props';
-import { AGENT_PANE_HEADER_CLASS_NAME } from '@ui/layout/agent-output-layout/agent-pane.constant';
 import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { useState } from 'react';
 
 type MobileView = 'conversation' | 'threads';
 
 /**
- * The full-size arrangement of the agent: the thread list in a narrow column on
- * the left and one conversation taking the rest of the page. It is what the
- * split (the agent beside its output) turns into when the operator expands it.
- * Both panes stay mounted so a draft or a running stream survives a switch;
- * below `xl` an Threads / Conversation switch shows one at a time.
+ * The agent page: the thread list in a narrow column on the left and the picked
+ * conversation taking the rest of the page. Neither pane has a title bar; the
+ * list marks which conversation is open. Both panes stay mounted so a draft or
+ * a running stream survives a switch; below `xl` a Threads / Conversation
+ * switch shows one at a time.
  *
  * Pure layout: the list, the conversation and their labels come in as props.
  */
 export default function AgentThreadListLayout({
   conversation,
-  conversationHeader,
   conversationKey,
   labels,
   list,
 }: AgentThreadListLayoutProps) {
   // The operator's pick holds only for the conversation it was made on.
   const [pick, setPick] = useState<{
-    key: string | null;
+    key: string;
     view: MobileView;
   } | null>(null);
   const mobileView: MobileView =
-    pick && pick.key === conversationKey
-      ? pick.view
-      : conversationKey
-        ? 'conversation'
-        : 'threads';
+    pick?.key === conversationKey ? pick.view : 'conversation';
 
   return (
     <div
@@ -63,11 +57,6 @@ export default function AgentThreadListLayout({
           )}
           data-testid="agent-thread-list-pane"
         >
-          <header className={AGENT_PANE_HEADER_CLASS_NAME}>
-            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-              {labels.threads}
-            </span>
-          </header>
           <div className="flex min-h-0 flex-1 flex-col">{list}</div>
         </section>
 
@@ -79,9 +68,6 @@ export default function AgentThreadListLayout({
           )}
           data-testid="agent-thread-list-conversation-pane"
         >
-          <header className={AGENT_PANE_HEADER_CLASS_NAME}>
-            {conversationHeader}
-          </header>
           <div className="flex min-h-0 flex-1 flex-col">{conversation}</div>
         </section>
       </div>

@@ -1571,16 +1571,19 @@
     "checkEmail": "Vérifiez votre e-mail",
     "clickEmailLink": "Cliquez sur le lien dans votre e-mail pour vous connecter.",
     "connectTitle": "Se connecter à Genfeed",
+    "continueWithCode": "Continuer avec le code",
     "desktopDescription": "Connectez-vous en toute sécurité dans le navigateur de votre système.",
     "email": "E-mail",
     "emailPassword": "E-mail / Mot de passe",
     "emailPlaceholder": "vous@exemple.com",
+    "finishInBrowser": "Terminez la connexion dans le navigateur. Cette fenêtre continuera toute seule.",
     "forgotPassword": "Mot de passe oublié ?",
     "google": "Google",
     "magicLink": "Lien magique",
     "magicLinkDescription": "Saisissez votre e-mail et nous vous enverrons un lien de connexion sécurisé.",
     "magicLinkTitle": "Se connecter avec un lien magique",
     "noAccount": "Vous n'avez pas de compte ?",
+    "openBrowserAgain": "Rouvrir le navigateur",
     "password": "Mot de passe",
     "passwordDescription": "Utilisez votre e-mail et votre mot de passe Genfeed.",
     "passwordPlaceholder": "Saisissez votre mot de passe",
@@ -1590,10 +1593,14 @@
     "signIn": "Se connecter",
     "signInCode": "Code de connexion",
     "signInCodePlaceholder": "Collez le code depuis le navigateur",
+    "signingIn": "Connexion en cours",
+    "signingInDescription": "Genfeed s’ouvre dans un instant.",
+    "signInStalled": "La connexion prend trop de temps. Vérifiez votre réseau, puis reconnectez-vous.",
     "signInWithGenfeed": "Se connecter avec Genfeed",
     "signOutFailed": "Nous n'avons pas pu mettre fin à votre session. Elle est peut-être encore active sur cet appareil.",
     "signOutRetry": "Réessayer",
     "signUp": "S'inscrire",
+    "useCodeInstead": "Utiliser un code de connexion",
     "waitingForBrowser": "En attente du navigateur…"
   },
   "authShowcase": {
@@ -1805,7 +1812,7 @@
     }
   },
   "desktopAuth": {
-    "pasteCodeHint": "Les copies sources ne peuvent pas s'ouvrir automatiquement. Copiez le code depuis cet onglet et collez-le ici."
+    "pasteCodeHint": "Si Genfeed ne s’est pas ouvert, copiez le code depuis l’onglet du navigateur et collez-le ici."
   },
   "oauth": {
     "platformCallback": {
@@ -2195,10 +2202,6 @@
   },
   "agentWorkspace": {
     "conversation": "Conversation",
-    "exitFullPage": "Retour à l'orchestrateur et aux fils",
-    "hideThreads": "Masquer les fils",
-    "orchestrator": "Orchestrateur",
-    "showThreads": "Afficher les fils",
     "start": {
       "modeAgent": "Agent",
       "modeLabel": "Façon de créer",
@@ -2208,7 +2211,9 @@
       "techniqueKind": "Technique",
       "techniques": "Techniques",
       "title": "Que voulez-vous créer ?"
-    }
+    },
+    "hideOutputs": "Masquer les résultats",
+    "showOutputs": "Afficher les résultats"
   },
   "agentOutput": {
     "agent": "Agent",
@@ -2238,21 +2243,17 @@
   },
   "agentThreads": {
     "actions": "Actions pour {title}",
-    "breadcrumb": "Emplacement du fil",
-    "empty": "Aucun fil pour l'instant. Demandez à l'orchestrateur d'en démarrer un.",
+    "empty": "Aucun fil actif",
     "filters": {
       "owner": "Propriétaire",
       "ownerAll": "Tous",
       "ownerMine": "Les miens",
       "ownerShared": "Partagés avec moi"
     },
-    "gallery": "Galerie du fil",
-    "galleryCount": "{count, plural, one {# sortie} other {# sorties}}",
     "groups": {
       "earlier": "Plus tôt",
       "needsYou": "Besoin de vous",
       "readyForReview": "Prêts à relire",
-      "recent": "Récents",
       "resolved": "Résolus",
       "snoozed": "En attente",
       "working": "En cours"
@@ -2270,18 +2271,11 @@
       "teammate": "Coéquipier",
       "title": "Transférer à un coéquipier"
     },
-    "loadFailed": "Impossible de charger ce fil.",
     "loadMoreResolved": "Charger plus de fils résolus",
     "loading": "Chargement des fils",
-    "loadingMessages": "Chargement des messages",
-    "moreActions": "Plus d'actions",
     "noMatches": "Aucun fil ne correspond.",
-    "noMessages": "Aucun message pour l'instant.",
     "nothingNeedsYou": "Rien ne nécessite votre attention.",
-    "openFull": "Ouvrir en pleine page",
-    "planDecisionFailed": "Impossible d'envoyer votre décision. Réessayez.",
     "reopen": "Rouvrir",
-    "reopenToSteer": "Rouvrez ce fil pour le piloter.",
     "resolve": "Résoudre",
     "resolved": "Résolu",
     "search": "Rechercher des fils",
@@ -2295,15 +2289,12 @@
     },
     "share": {
       "action": "Partager",
-      "accessBadge": "{owner} · {level}",
       "accessFor": "Accès de {name}",
       "accessLevel": "Niveau d'accès",
-      "accessUnverified": "Accès non vérifié",
       "brandHint": "Toutes les personnes ayant accès à {brand}",
       "brandMembersCan": "Les membres de {brand} peuvent",
       "canPrompt": "Peut envoyer des prompts",
       "canView": "Peut consulter",
-      "checkingAccess": "Vérification de l'accès…",
       "description": "Les coéquipiers voient l'historique. Avec « Peut envoyer des prompts », leurs messages s'exécutent avec leurs propres autorisations et crédits.",
       "done": "Terminé",
       "everyMemberCan": "Chaque membre peut",
@@ -2329,9 +2320,7 @@
       "scopeBrand": "Marque",
       "scopeOrganization": "Organisation",
       "scopePeople": "{count, plural, one {# personne} other {# personnes}}",
-      "scopePrivate": "Privé",
       "sharedScope": "Partagé · {scope}",
-      "steerPlaceholderShared": "Écrivez à l'agent. Tous les participants de ce fil le voient.",
       "thisBrand": "Cette marque",
       "title": "Partager ce fil",
       "unverifiedAfterChange": "Impossible de confirmer la modification. L'accès à ce fil n'est pas vérifié tant qu'il n'est pas confirmé à nouveau.",
@@ -2341,12 +2330,11 @@
     },
     "statusDone": "Terminé",
     "statusIdle": "Inactif",
-    "steerFailed": "Impossible d'envoyer. Réessayez.",
-    "steerPlaceholder": "Dites à ce fil quoi modifier",
-    "threads": "Fils",
     "unsnooze": "Réafficher",
     "waitForGeneration": "Attendre la fin de la génération",
-    "untitled": "Sans titre"
+    "untitled": "Sans titre",
+    "assistant": "Assistant",
+    "assistantHint": "Pilote tous vos fils"
   },
   "contextSidebar": {
     "close": "Fermer les détails",

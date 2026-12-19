@@ -29,7 +29,7 @@ export function useAgentFullPage({
     () =>
       activeHref(
         destinationThreadId
-          ? buildAgentThreadHref(destinationThreadId, { isFull: true })
+          ? buildAgentThreadHref(destinationThreadId)
           : APP_ROUTES.AGENT.NEW,
       ),
     [activeHref, destinationThreadId],
