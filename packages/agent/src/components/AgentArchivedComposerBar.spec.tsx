@@ -58,6 +58,13 @@ describe('AgentArchivedComposerBar', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows only the notice when there is nothing to unarchive', () => {
+    render(<AgentArchivedComposerBar message="Ask Ana for access." />);
+
+    expect(screen.getByText('Ask Ana for access.')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('calls onUnarchive when the button is pressed', async () => {
     const onUnarchive = vi.fn().mockResolvedValue(undefined);
 

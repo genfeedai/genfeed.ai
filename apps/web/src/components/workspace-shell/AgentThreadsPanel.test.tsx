@@ -3,21 +3,12 @@ import {
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
 import { type AgentThread, useAgentChatStore } from '@genfeedai/agent';
-import { resetDesktopLocalToolsCache } from '@genfeedai/agent/hooks/use-desktop-local-tools';
-import type {
-  AgentChatMessage,
-  AgentProposedPlan,
-} from '@genfeedai/agent/models/agent-chat.model';
 import { AgentThreadKind, AgentThreadStatus } from '@genfeedai/contracts';
-import type { IDesktopCliAgentTurnEvent } from '@genfeedai/contracts/desktop';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AgentThreadsPanel from './AgentThreadsPanel';
 
-// The real composer is a rich-text editor jsdom cannot type into (its own spec
-// covers it). This stand-in keeps its contract: send, clear on success, keep
-// the draft when the send rejects.
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
   useAuthIdentity: (await import('@app-tests/query-client.harness'))
     .useTestViewer,
@@ -28,56 +19,6 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
-
-vi.mock('@genfeedai/agent/components/AgentMediaArtifactPreview', () => ({
-  AgentMediaArtifactPreview: ({ assets }: { assets: { url: string }[] }) => (
-    <div>
-      {assets.map((asset) => (
-        <span data-testid="media-preview-asset" key={asset.url}>
-          {asset.url}
-        </span>
-      ))}
-    </div>
-  ),
-}));
-
-vi.mock('@genfeedai/agent/components/AgentChatInput', async () => {
-  const { useState } = await import('react');
-  const { Button } = await import('@ui/primitives/button');
-  const { Textarea } = await import('@ui/primitives/textarea');
-  return {
-    AgentChatInput: ({
-      disabled,
-      onSend,
-    }: {
-      disabled?: boolean;
-      onSend: (content: string) => Promise<boolean | undefined>;
-    }) => {
-      const [draft, setDraft] = useState('');
-      return (
-        <div>
-          <Textarea
-            aria-label="Message"
-            isDisabled={disabled}
-            onChange={(event) => setDraft(event.target.value)}
-            value={draft}
-          />
-          <Button
-            ariaLabel="Send message"
-            onClick={async () => {
-              try {
-                await onSend(draft);
-                setDraft('');
-              } catch {
-                // The draft stays.
-              }
-            }}
-          />
-        </div>
-      );
-    },
-  };
-});
 
 // The roster needs a signed-in session and a query client; its own spec covers
 // it. These threads are all the viewer's own, so no one needs naming.
@@ -136,58 +77,14 @@ const threads: AgentThread[] = [
   }),
 ];
 
-const message: AgentChatMessage = {
-  content: 'Here are three captions.',
-  createdAt: '2026-10-29T08:01:00Z',
-  id: 'message-1',
-  role: 'assistant',
-  threadId: 'ready',
-};
-
-const getMessages = vi.fn(async (): Promise<AgentChatMessage[]> => [message]);
-const chatStream = vi.fn(async () => ({
-  brandId: null,
-  clientRequestId: 'req-1',
-  contextId: 'context-1',
-  contextVersion: 4,
-  executionId: 'execution-1',
-  queuedAt: '2026-10-29T08:02:00Z',
-  status: 'queued' as const,
-  threadId: 'ready',
-}));
-const respondToUiAction = vi.fn(async () => ({
-  executionId: 'execution-2',
-  status: 'queued' as const,
-  threadId: 'needs',
-}));
 const apiService = {
-  acceptAgentTransfer: vi.fn(),
-  chatStream,
   createAgentHandoff: vi.fn(),
   createThreadShare: vi.fn(),
-  declineAgentTransfer: vi.fn(),
   deleteThreadShare: vi.fn(),
-  getMessages,
+  getMessagesPage: vi.fn(),
   getThreadShares: vi.fn(async () => []),
-  respondToUiAction,
 };
 const getThreadHref = (threadId: string) => `/acme/~/agent/${threadId}`;
-
-const plan: AgentProposedPlan = {
-  content: 'Price ten posts and two videos, then reply with a total.',
-  createdAt: '2026-10-29T08:01:00Z',
-  id: 'plan-1',
-  status: 'awaiting_approval',
-  updatedAt: '2026-10-29T08:01:00Z',
-};
-const planMessage: AgentChatMessage = {
-  content: 'I drafted a plan and paused for your approval.',
-  createdAt: '2026-10-29T08:01:00Z',
-  id: 'message-plan',
-  metadata: { proposedPlan: plan },
-  role: 'assistant',
-  threadId: 'needs',
-};
 
 function renderPanel(
   props: Partial<Parameters<typeof AgentThreadsPanel>[0]> = {},
@@ -195,6 +92,7 @@ function renderPanel(
   return render(
     <AgentThreadsPanel
       apiService={apiService}
+      assistantHref="/acme/~/agent"
       getThreadHref={getThreadHref}
       threads={threads}
       {...props}
@@ -209,9 +107,6 @@ const section = (name: string) =>
 describe('AgentThreadsPanel', () => {
   beforeEach(() => {
     useAgentChatStore.setState({ snoozedThreadIds: new Set<string>() });
-    getMessages.mockClear();
-    chatStream.mockClear();
-    respondToUiAction.mockClear();
   });
 
   it('shows what needs the operator, what runs and what is ready, and never the master', () => {
@@ -340,251 +235,65 @@ describe('AgentThreadsPanel', () => {
     expect(screen.getByText('No threads match.')).toBeVisible();
   });
 
-  it('links each row to its thread and opens it in place on a plain click', async () => {
-    const onOpenThreadChange = vi.fn();
+  it('pins the assistant above every thread, linked to its own page', () => {
+    renderPanel({ isAssistantOpen: true });
+
+    const assistant = screen.getByRole('link', { name: /Assistant/ });
+    expect(assistant).toHaveAttribute('href', '/acme/~/agent');
+    expect(assistant).toHaveAttribute('aria-current', 'page');
+    expect(
+      assistant.compareDocumentPosition(section('Needs you')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('keeps the assistant in reach of an empty list and of a search with no match', async () => {
     const user = userEvent.setup();
-    renderPanel({ onOpenThreadChange });
+    const empty = renderPanel({ threads: [] });
+    expect(screen.getByRole('link', { name: /Assistant/ })).toBeVisible();
+    empty.unmount();
+
+    renderPanel();
+    await user.type(screen.getByLabelText('Search threads'), 'zzz');
+    expect(screen.getByRole('link', { name: /Assistant/ })).toBeVisible();
+  });
+
+  it('opens a thread on a plain click and keeps the link for a new tab', async () => {
+    const onOpenThread = vi.fn();
+    const user = userEvent.setup();
+    renderPanel({ onOpenThread });
 
     const row = screen.getByRole('link', { name: /Spring captions/ });
     expect(row).toHaveAttribute('href', '/acme/~/agent/ready');
     await user.click(row);
 
-    expect(await screen.findByText('Here are three captions.')).toBeVisible();
-    expect(onOpenThreadChange).toHaveBeenCalledWith('ready');
-  });
-
-  it('opens a light view with the last messages and steers the thread', async () => {
-    const user = userEvent.setup();
-    renderPanel();
-
-    await user.click(screen.getByRole('link', { name: /Spring captions/ }));
-
-    expect(await screen.findByText('Here are three captions.')).toBeVisible();
-    await user.type(
-      await screen.findByLabelText('Message'),
-      'Make them shorter',
-    );
-    await user.click(screen.getByLabelText('Send message'));
-
-    await waitFor(() =>
-      expect(chatStream).toHaveBeenCalledWith(
-        expect.objectContaining({
-          content: 'Make them shorter',
-          expectedContextVersion: 3,
-          threadId: 'ready',
-        }),
-      ),
-    );
-    await waitFor(() =>
-      expect(screen.getByLabelText('Message')).toHaveValue(''),
-    );
-  });
-
-  it('keeps the words and reports a steer that failed', async () => {
-    chatStream.mockRejectedValueOnce(new Error('offline'));
-    const user = userEvent.setup();
-    renderPanel();
-
-    await user.click(screen.getByRole('link', { name: /Spring captions/ }));
-    await user.type(await screen.findByLabelText('Message'), 'Shorter');
-    await user.click(screen.getByLabelText('Send message'));
-
-    expect(await screen.findByText('Could not send. Try again.')).toBeVisible();
-    expect(screen.getByLabelText('Message')).toHaveValue('Shorter');
-  });
-
-  it('goes back to the list', async () => {
-    const user = userEvent.setup();
-    renderPanel();
-
-    await user.click(screen.getByRole('link', { name: /Spring captions/ }));
-    await user.click(await screen.findByRole('button', { name: 'Threads' }));
-
+    expect(onOpenThread).toHaveBeenCalledWith('ready');
     expect(screen.getByLabelText('Search threads')).toBeVisible();
   });
 
-  it('shows a thread status and what it produced', async () => {
-    const user = userEvent.setup();
-    getMessages.mockResolvedValueOnce([
-      {
-        ...message,
-        metadata: {
-          contentType: 'image',
-          mediaUrl: 'https://cdn.example.com/frame.png',
-        },
-        threadId: 'child',
-      },
-    ]);
-    renderPanel();
-
-    await user.click(screen.getByRole('link', { name: /Trailer cut/ }));
-
-    expect(await screen.findByTestId('agent-thread-status')).toHaveTextContent(
-      'Running',
-    );
-    const galleryButton = await screen.findByTestId(
-      'agent-thread-gallery-button',
-    );
-    expect(galleryButton).toHaveTextContent('2');
-    expect(screen.queryByRole('list', { name: 'Outputs' })).toBeNull();
-
-    await user.click(galleryButton);
-
-    const gallery = await screen.findByTestId('agent-thread-gallery');
-    expect(within(gallery).getByText('2 outputs')).toBeVisible();
-    expect(within(gallery).getAllByTestId('media-preview-asset')).toHaveLength(
-      2,
-    );
-  });
-
-  it('shows no gallery button for a thread with nothing generated', async () => {
-    const user = userEvent.setup();
-    renderPanel();
-
-    await user.click(screen.getByRole('link', { name: /Spring captions/ }));
-    await screen.findByTestId('agent-thread-status');
-
-    expect(screen.queryByTestId('agent-thread-gallery-button')).toBeNull();
-  });
-
-  it('opens the thread a chip asked for', () => {
+  it('marks only the thread on screen as the current row', () => {
     renderPanel({ openThreadId: 'ready' });
 
     expect(
-      screen.getByRole('heading', { name: 'Spring captions' }),
-    ).toBeVisible();
+      screen
+        .getAllByRole('link')
+        .filter((link) => link.getAttribute('aria-current') === 'page'),
+    ).toEqual([screen.getByRole('link', { name: /Spring captions/ })]);
   });
 
-  describe('approving a plan from the queue', () => {
-    it('approves the plan a waiting thread proposed, in that thread', async () => {
-      getMessages.mockResolvedValueOnce([planMessage]);
-      const user = userEvent.setup();
-      renderPanel();
+  it('shows what a thread made as its picture', () => {
+    renderPanel();
 
-      await user.click(screen.getByRole('link', { name: /Pick a hook/ }));
-      const decision = await screen.findByRole('group', {
-        name: 'Plan decision',
-      });
-      expect(
-        screen.getByText(
-          'Price ten posts and two videos, then reply with a total.',
-        ),
-      ).toBeVisible();
-      await user.click(
-        within(decision).getByRole('button', { name: 'Approve' }),
-      );
-
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('group', { name: 'Plan decision' }),
-        ).toBeNull(),
-      );
-      expect(respondToUiAction).toHaveBeenCalledWith(
-        'needs',
-        'approve_plan',
-        { planId: 'plan-1' },
-        undefined,
-        { brandId: null, expectedContextVersion: 3 },
-      );
-    });
-
-    it('reads Approved at once, before the run records the approval', async () => {
-      getMessages
-        .mockResolvedValueOnce([planMessage])
-        .mockResolvedValueOnce([planMessage]);
-      const user = userEvent.setup();
-      renderPanel();
-
-      await user.click(screen.getByRole('link', { name: /Pick a hook/ }));
-      const decision = await screen.findByRole('group', {
-        name: 'Plan decision',
-      });
-      await user.click(
-        within(decision).getByRole('button', { name: 'Approve' }),
-      );
-
-      const plan = await screen.findByRole('region', { name: 'Plan' });
-      await waitFor(() =>
-        expect(within(plan).getByText('Approved')).toBeVisible(),
-      );
-      expect(within(plan).queryByText('Awaiting review')).toBeNull();
-    });
-
-    it('docks the waiting plan on the prompt bar, then returns it to the transcript once approved', async () => {
-      getMessages
-        .mockResolvedValueOnce([planMessage])
-        .mockResolvedValueOnce([planMessage]);
-      const user = userEvent.setup();
-      renderPanel({ openThreadId: 'needs' });
-
-      const dock = await screen.findByTestId('agent-plan-dock');
-      expect(dock).toContainElement(screen.getByTestId('agent-plan-card'));
-      const composer = dock.closest('[data-composer-stack]');
-      expect(composer).toContainElement(screen.getByLabelText('Message'));
-
-      await user.click(within(dock).getByRole('button', { name: 'Approve' }));
-
-      await waitFor(() =>
-        expect(screen.queryByTestId('agent-plan-dock')).toBeNull(),
-      );
-      expect(screen.getByTestId('agent-plan-card')).toHaveAttribute(
-        'data-placement',
-        'thread',
-      );
-    });
-
-    it('sends a plan back with the changes asked for', async () => {
-      getMessages.mockResolvedValueOnce([planMessage]);
-      const user = userEvent.setup();
-      renderPanel({ openThreadId: 'needs' });
-
-      await user.click(
-        await screen.findByRole('button', { name: 'Request changes' }),
-      );
-      await user.type(
-        screen.getByLabelText('Describe what to change in the plan'),
-        'Only five posts',
-      );
-      await user.click(screen.getByRole('button', { name: 'Send changes' }));
-
-      await waitFor(() =>
-        expect(respondToUiAction).toHaveBeenCalledWith(
-          'needs',
-          'revise_plan',
-          { planId: 'plan-1', revisionNote: 'Only five posts' },
-          undefined,
-          { brandId: null, expectedContextVersion: 3 },
-        ),
-      );
-    });
-
-    it('keeps the decision open and says so when it could not be sent', async () => {
-      getMessages.mockResolvedValueOnce([planMessage]);
-      respondToUiAction.mockRejectedValueOnce(new Error('offline'));
-      const user = userEvent.setup();
-      renderPanel({ openThreadId: 'needs' });
-
-      await user.click(await screen.findByRole('button', { name: 'Approve' }));
-
-      const notice = await screen.findByText(
-        'Could not send your decision. Try again.',
-      );
-      expect(notice).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
-      // The plan tucks under the prompt, so the notice reads above it.
-      expect(
-        notice.compareDocumentPosition(screen.getByTestId('agent-plan-dock')) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    });
-
-    it('offers no decision on a resolved thread', async () => {
-      getMessages.mockResolvedValueOnce([{ ...planMessage, threadId: 'done' }]);
-      renderPanel({ openThreadId: 'done' });
-
-      expect(await screen.findByTestId('agent-plan-card')).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    });
+    const picture = (id: string) =>
+      within(
+        screen.getByTestId(`agent-threads-panel-thread-${id}`),
+      ).getByTestId('agent-thread-picture');
+    expect(picture('child').querySelector('video')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/trailer.mp4',
+    );
+    expect(picture('ready').querySelector('video')).toBeNull();
+    expect(picture('ready').querySelector('svg')).not.toBeNull();
   });
 
   describe('resolving threads', () => {
@@ -647,9 +356,16 @@ describe('AgentThreadsPanel', () => {
     it('snoozes a working row, finds it by search and lets the operator restore it', async () => {
       const user = userEvent.setup();
       renderPanel();
+      await user.click(
+        screen.getByRole('button', { name: 'Actions for Pick a hook' }),
+      );
       expect(
-        screen.queryByRole('button', { name: 'Actions for Pick a hook' }),
+        await screen.findByRole('menuitem', { name: 'Hand Off' }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole('menuitem', { name: 'Wait for generation' }),
       ).toBeNull();
+      await user.keyboard('{Escape}');
       const menu = () =>
         screen.getByRole('button', { name: 'Actions for Cut the trailer' });
       await user.click(menu());
@@ -738,22 +454,6 @@ describe('AgentThreadsPanel', () => {
       expect(
         screen.getByRole('button', { name: 'Load more resolved' }),
       ).toBeDisabled();
-    });
-
-    it('lets a resolved thread be read but not steered until it is reopened', async () => {
-      const onReopenThread = vi.fn();
-      const user = userEvent.setup();
-      renderPanel({ onReopenThread, openThreadId: 'done' });
-
-      expect(screen.getByTestId('agent-thread-status')).toHaveTextContent(
-        'Resolved',
-      );
-      expect(await screen.findByLabelText('Message')).toBeDisabled();
-      expect(screen.getByText('Reopen this thread to steer it.')).toBeVisible();
-
-      await user.click(screen.getByRole('button', { name: 'Reopen' }));
-
-      expect(onReopenThread).toHaveBeenCalledWith('done');
     });
   });
 
@@ -853,106 +553,6 @@ describe('AgentThreadsPanel', () => {
       await user.keyboard('{Escape}');
 
       expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
-    });
-  });
-
-  describe('local CLI threads in light view', () => {
-    it('blocks steering a local CLI thread in a plain browser instead of billing hosted chatStream', async () => {
-      resetDesktopLocalToolsCache();
-      renderPanel({
-        openThreadId: 'local-thread',
-        threads: [
-          makeThread('local-thread', 'Local Claude draft', {
-            runtimeKey: 'local/claude-cli',
-          }),
-        ],
-      });
-
-      expect(
-        await screen.findByText(/only runs in Genfeed Desktop/i),
-      ).toBeInTheDocument();
-      expect(screen.getByLabelText('Message')).toBeDisabled();
-      expect(chatStream).not.toHaveBeenCalled();
-    });
-
-    it('routes steering a local CLI thread through the Desktop agent runtime bridge', async () => {
-      resetDesktopLocalToolsCache();
-      let listener: ((event: IDesktopCliAgentTurnEvent) => void) | null = null;
-      const startTurn = vi.fn(async (request: { turnId: string }) => {
-        queueMicrotask(() => {
-          listener?.({
-            event: {
-              isPersisted: true,
-              sessionId: 'sess-1',
-              text: 'Updated locally.',
-              toolCalls: [],
-              type: 'completed',
-            },
-            threadId: 'local-thread',
-            turnId: request.turnId,
-          });
-        });
-        return { threadId: 'local-thread', turnId: request.turnId };
-      });
-      (
-        window as Window & {
-          genfeedDesktop?: unknown;
-        }
-      ).genfeedDesktop = {
-        agentRuntime: {
-          cancelTurn: vi.fn(),
-          onEvent: vi.fn((cb: (event: IDesktopCliAgentTurnEvent) => void) => {
-            listener = cb;
-            return () => {
-              listener = null;
-            };
-          }),
-          startTurn,
-        },
-        app: {
-          detectLocalTools: vi.fn().mockResolvedValue({
-            anyDetected: true,
-            claude: true,
-            codex: false,
-            detected: ['claude'],
-            grok: false,
-          }),
-        },
-      };
-
-      try {
-        const user = userEvent.setup();
-        renderPanel({
-          openThreadId: 'local-thread',
-          threads: [
-            makeThread('local-thread', 'Local Claude draft', {
-              brandId: 'brand-a',
-              runtimeKey: 'local/claude-cli',
-            }),
-          ],
-        });
-
-        await waitFor(() => {
-          expect(screen.getByLabelText('Message')).not.toBeDisabled();
-        });
-        await user.type(screen.getByLabelText('Message'), 'Tighten the hook');
-        await user.click(screen.getByRole('button', { name: 'Send message' }));
-
-        await waitFor(() => {
-          expect(startTurn).toHaveBeenCalledWith(
-            expect.objectContaining({
-              brandId: 'brand-a',
-              prompt: 'Tighten the hook',
-              runtimeKey: 'local/claude-cli',
-              threadId: 'local-thread',
-            }),
-          );
-        });
-        expect(chatStream).not.toHaveBeenCalled();
-      } finally {
-        delete (window as Window & { genfeedDesktop?: unknown }).genfeedDesktop;
-        resetDesktopLocalToolsCache();
-      }
     });
   });
 });
