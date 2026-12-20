@@ -23,6 +23,7 @@ import {
 } from '~platforms/outlier/outlier-overlays';
 import { readPagePost } from '~platforms/page-post';
 import { extractPostContext } from '~platforms/post-context';
+import { watchPostHover } from '~platforms/post-hover-action';
 import {
   attachSourceButton,
   createImageSourceActions,
@@ -68,6 +69,7 @@ let stopPublicationObserver: (() => void) | null = null;
 let publicationObserverPlatform: PublicationCapturePlatform | null = null;
 let currentPlatform: PlatformConfig | null = null;
 let stopWatching: (() => void) | undefined;
+let stopPostHover: (() => void) | undefined;
 
 initializeErrorTracking('content');
 
@@ -144,6 +146,7 @@ function initializePlatformIntegration(): void {
   function start() {
     if (!platform || document.hidden || platform !== currentPlatform) return;
     injectButtons();
+    stopPostHover = watchPostHover(platform, platformName);
     if (photo)
       document
         .querySelectorAll<HTMLImageElement>(X_PHOTO_IMAGE_SELECTOR)
@@ -195,6 +198,8 @@ function initializePlatformIntegration(): void {
 function cleanup(): void {
   stopWatching?.();
   stopWatching = undefined;
+  stopPostHover?.();
+  stopPostHover = undefined;
   currentPlatform = null;
 }
 
