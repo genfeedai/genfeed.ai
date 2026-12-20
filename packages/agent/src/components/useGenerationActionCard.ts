@@ -1,7 +1,8 @@
 import { findUiActionState } from '@genfeedai/agent/hooks/agent-chat-container.ui-actions';
 import { useGenerationDraftQuote } from '@genfeedai/agent/hooks/use-generation-draft-quote';
+import { useGenerationHdOffer } from '@genfeedai/agent/hooks/use-generation-hd-offer';
 import { useGenerationModelChoice } from '@genfeedai/agent/hooks/use-generation-model-choice';
-import { useSavedGenerationModelKey } from '@genfeedai/agent/hooks/use-saved-generation-model-key';
+import { useSavedGenerationModel } from '@genfeedai/agent/hooks/use-saved-generation-model';
 import type {
   AgentUiActionHandler,
   AgentUiActionOf,
@@ -30,6 +31,12 @@ import {
   getPromptCategoryForGenerationType,
 } from '@genfeedai/agent/utils/generation-request';
 import {
+  getDefaultGenerationResolution,
+  getGenerationBlockReason,
+  getGenerationMaxOutputs,
+  getGenerationResolutionOptions,
+} from '@genfeedai/agent/utils/generation-run-settings.util';
+import {
   didGenerationUseIdentity,
   resolveStudioHandoffIdentityFromSettings,
   resolveStudioHandoffType,
@@ -42,21 +49,13 @@ import {
 } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
-  FLUX_3_RESOLUTIONS,
   getModelMaxVideoReferences,
   hasEndFrame,
   hasInterpolation,
   hasVideoReferences,
-  isFlux3ImageModel,
-  MODEL_KEYS,
   type ModelChoiceSelection,
-  requiresFirstFrame,
   resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
-import {
-  getDefaultVideoResolution,
-  getVideoResolutionsByModel,
-} from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 import { resolveGenerationModelControls } from '@helpers/generation-controls.helper';
 import {
   resolveOrgAllowlistedModels,
@@ -105,6 +104,17 @@ function formatGenerationError(
   }
 
   return message;
+}
+
+/** What one run renders with, whichever button started it. */
+interface GenerationRun {
+  choiceId: string;
+  duration: number;
+  isDraft: boolean;
+  isFullRun?: boolean;
+  modelKey: string;
+  outputs: number;
+  resolution: string | undefined;
 }
 
 interface UseGenerationActionCardParams {
@@ -182,19 +192,25 @@ export function useGenerationActionCard({
   );
   const status: GenerationActionCardStatus = card.phase.status;
   const error = getGenerationCardError(card);
-  const { clearModelChoice, modelChoice, modelChoiceFailure, pickModelChoice } =
-    useGenerationModelChoice({
-      apiService,
-      generationType,
-      isFollowingConversation:
-        !card.isFullRun && (status === 'idle' || status === 'error'),
-      requestedModel: initParams?.model,
-    });
+  const {
+    clearModelChoice,
+    modelChoice,
+    modelChoiceFailure,
+    pickModelChoice,
+    setCardChoice,
+  } = useGenerationModelChoice({
+    apiService,
+    generationType,
+    isFollowingConversation:
+      !card.isFullRun && (status === 'idle' || status === 'error'),
+    requestedModel: initParams?.model,
+  });
   const {
     hasStarted,
     isDeclining,
     isFullRun,
     isPilotCeilingReached,
+    lastChoiceId,
     paidRejectedCount,
     pilotDurationSeconds,
     startedAt: generationStartedAt,
@@ -350,13 +366,17 @@ export function useGenerationActionCard({
     { hasImageInput },
   )?.key;
   // Nobody chose a model: the card starts on the saved default, once known.
-  const savedModelKey = useSavedGenerationModelKey({
+  const savedModel = useSavedGenerationModel({
     generationType,
     hasStartFrame: startFrameId !== null,
     isUnchosen: modelChoice.isUnchosen,
     models: filteredModels,
   });
-  const modelKey = choiceModelKey ?? savedModelKey ?? modelChoice.modelKey;
+  const modelKey =
+    choiceModelKey ?? savedModel?.modelKey ?? modelChoice.modelKey;
+  // Draft saved as the default is the Draft result too, not just its model.
+  const choiceId =
+    (choiceModelKey ? undefined : savedModel?.choiceId) ?? modelChoice.choiceId;
   const isAutoMode = modelChoice.isAutoMode && !modelKey;
 
   if (isAllowlistEmpty && (isAutoMode || modelKey)) {
@@ -380,19 +400,13 @@ export function useGenerationActionCard({
   const modelSelection = useMemo(
     () =>
       toModelChoiceSelection({
-        choiceId: modelChoice.choiceId,
+        choiceId,
         hasImageInput,
         modelKey,
         models: filteredModels,
         type: generationType,
       }),
-    [
-      filteredModels,
-      generationType,
-      hasImageInput,
-      modelChoice.choiceId,
-      modelKey,
-    ],
+    [choiceId, filteredModels, generationType, hasImageInput, modelKey],
   );
 
   const modelControls = useMemo(
@@ -420,26 +434,10 @@ export function useGenerationActionCard({
     ? getModelMaxVideoReferences(modelKey)
     : 0;
   const resolutionOptions = useMemo(
-    () =>
-      generationType === 'image' && !isAutoMode && isFlux3ImageModel(modelKey)
-        ? FLUX_3_RESOLUTIONS.map((value) => ({
-            label: value.toUpperCase(),
-            value,
-          }))
-        : generationType === 'video' && !isAutoMode
-          ? getVideoResolutionsByModel(modelKey).map((option) => ({
-              label: option.label,
-              value: option.value,
-            }))
-          : [],
-    [generationType, isAutoMode, modelKey],
+    () => getGenerationResolutionOptions(generationType, modelKey),
+    [generationType, modelKey],
   );
-  const maxOutputs =
-    typeof selectedModel?.maxOutputs === 'number' &&
-    Number.isFinite(selectedModel.maxOutputs) &&
-    selectedModel.maxOutputs >= 1
-      ? Math.min(8, Math.round(selectedModel.maxOutputs))
-      : 4;
+  const maxOutputs = getGenerationMaxOutputs(selectedModel);
 
   // Reset invalid values when model changes
   if (
@@ -464,17 +462,11 @@ export function useGenerationActionCard({
     setOutputs(maxOutputs);
   }
 
-  const fallbackResolution =
-    (isFlux3ImageModel(modelKey)
-      ? '1k'
-      : getDefaultVideoResolution(modelKey)) ??
-    resolutionOptions[0]?.value ??
-    '';
-  if (resolutionOptions.length === 0) {
-    if (resolution !== '') {
-      setResolution('');
-    }
-  } else if (
+  const fallbackResolution = getDefaultGenerationResolution(
+    modelKey,
+    resolutionOptions,
+  );
+  if (
     !resolutionOptions.some((option) => option.value === resolution) &&
     fallbackResolution !== resolution
   ) {
@@ -554,6 +546,15 @@ export function useGenerationActionCard({
       resolution,
     ],
   );
+  const quoteScope = [
+    referenceIds,
+    startFrameId,
+    endFrameId,
+    videoReferenceIds,
+    organizationId,
+    brandId,
+    activeThreadId,
+  ];
   const {
     draftDuration,
     draftResolution,
@@ -576,261 +577,291 @@ export function useGenerationActionCard({
     isFullRun,
     modelKey,
     models: filteredModels,
-    quoteScope: [
-      referenceIds,
-      startFrameId,
-      endFrameId,
-      videoReferenceIds,
-      organizationId,
-      brandId,
-      activeThreadId,
-    ],
+    quoteScope,
     resolution,
   });
+  const hdOffer = useGenerationHdOffer({
+    apiService,
+    aspectRatio,
+    duration,
+    fullEstimateInput,
+    generationType,
+    hasImageInput,
+    inputs: { endFrameId, startFrameId, videoReferenceIds },
+    isDraftFinished:
+      status === 'done' &&
+      lastChoiceId === 'draft' &&
+      modelSelection.choiceId === 'draft' &&
+      !isReviewBlocked,
+    models: filteredModels,
+    outputs,
+    quoteScope,
+  });
 
-  const handleGenerate = useCallback(async () => {
-    if (
-      isWorkObjectGenerationBlocked(
+  const canStartRun = useCallback(
+    () =>
+      !isWorkObjectGenerationBlocked(
         activeThreadId,
         useAgentWorkObjectGateStore.getState(),
-      ) ||
-      !prompt.trim() ||
-      !isEstimateAvailable ||
-      !resolvedModelKey ||
-      status === 'declined' ||
-      isDeclining ||
-      isDeclineRunPending ||
-      status === 'generating' ||
-      isAllowlistEmpty ||
-      isPilotCeilingReached
-    ) {
-      return;
-    }
+      ) &&
+      prompt.trim() !== '' &&
+      status !== 'declined' &&
+      status !== 'generating' &&
+      !isDeclining &&
+      !isDeclineRunPending &&
+      !isAllowlistEmpty &&
+      !isPilotCeilingReached,
+    [
+      activeThreadId,
+      isAllowlistEmpty,
+      isDeclineRunPending,
+      isDeclining,
+      isPilotCeilingReached,
+      prompt,
+      status,
+    ],
+  );
 
-    if (
-      generationType === 'video' &&
-      !isAutoMode &&
-      requiresFirstFrame(modelKey) &&
-      !startFrameId
-    ) {
+  const runGeneration = useCallback(
+    async (run: GenerationRun) => {
+      const requestDuration =
+        generationType === 'video' ? run.duration : undefined;
+      const requestOutputs =
+        generationType === 'image' ? run.outputs : undefined;
       dispatchCard({
-        message: 'Start Frame is required for the selected model.',
-        type: 'generation_blocked',
+        choiceId: run.choiceId,
+        isFullRun: run.isFullRun,
+        pilotDurationSeconds: run.isDraft ? (requestDuration ?? null) : null,
+        startedAt: Date.now(),
+        type: 'generation_started',
       });
-      return;
-    }
-    if (
-      generationType === 'video' &&
-      modelKey === MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_OMNI_VIDEO &&
-      resolution === '4k' &&
-      videoReferenceIds.length > 0
-    ) {
-      dispatchCard({
-        message: 'Kling Omni video references require Pro quality, not 4K.',
-        type: 'generation_blocked',
-      });
-      return;
-    }
-    if (
-      generationType === 'video' &&
-      modelKey === MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5 &&
-      videoReferenceIds.length > 0 &&
-      (startFrameId !== null || endFrameId !== null)
-    ) {
-      dispatchCard({
-        message:
-          'Seedance 2.5 accepts first/last frames or a video reference, not both.',
-        type: 'generation_blocked',
-      });
-      return;
-    }
+      // Dismiss the sticky composer error stack so it cannot cover this card's
+      // Generate control while the user retries from the card itself.
+      setComposerError(null);
 
-    const requestDuration =
-      generationType === 'video' ? (draftDuration ?? duration) : undefined;
-    const requestResolution = isDraftRun
-      ? draftResolution || undefined
-      : resolution || undefined;
-    dispatchCard({
-      pilotDurationSeconds: isDraftRun ? (requestDuration ?? null) : null,
-      startedAt: Date.now(),
-      type: 'generation_started',
-    });
-    // Dismiss the sticky composer error stack so it cannot cover this card's
-    // Generate control while the user retries from the card itself.
-    setComposerError(null);
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const requestThreadId = activeThreadId;
+      busyThreadIdRef.current = requestThreadId;
+      if (requestThreadId) {
+        setThreadUiBusy(requestThreadId, true);
+      }
 
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const requestThreadId = activeThreadId;
-    busyThreadIdRef.current = requestThreadId;
-    if (requestThreadId) {
-      setThreadUiBusy(requestThreadId, true);
-    }
+      try {
+        if (onUiAction) {
+          const outcome = await onUiAction('confirm_generate_media', {
+            ...(initParams?.requestedSkillSlugs?.length
+              ? { requestedSkillSlugs: initParams.requestedSkillSlugs }
+              : {}),
+            ...(initParams?.harness !== undefined
+              ? { harness: initParams.harness }
+              : {}),
+            aspectRatio,
+            duration: requestDuration,
+            endFrame: endFrameId ?? undefined,
+            generationType,
+            ...(run.isDraft ? { isDraft: true } : {}),
+            model: run.modelKey,
+            outputs: requestOutputs,
+            prioritize,
+            prompt: prompt.trim(),
+            references:
+              generationType === 'video' && startFrameId
+                ? [startFrameId]
+                : referenceIds.length > 0
+                  ? referenceIds
+                  : undefined,
+            resolution: run.resolution,
+            sourceActionId: action.id,
+            videoReferences:
+              videoReferenceIds.length > 0 ? videoReferenceIds : undefined,
+          });
+          // handleAgentUiAction returns false and writes the composer error
+          // instead of throwing. Treating that as success marked the card Done
+          // and hid Generate after a 401.
+          if (outcome === false) {
+            const composerError = useAgentChatStore.getState().error;
+            throw new Error(
+              composerError?.trim() ? composerError : 'Generation failed',
+            );
+          }
+          // Accepted: the run generates server side, and its settlement (see
+          // the effect on `generateRun`) moves the card on.
+          if (outcome === 'pending') {
+            return;
+          }
+          dispatchCard({ type: 'generation_succeeded' });
+          return;
+        }
 
-    try {
-      if (onUiAction) {
-        const outcome = await onUiAction('confirm_generate_media', {
-          ...(initParams?.requestedSkillSlugs?.length
-            ? { requestedSkillSlugs: initParams.requestedSkillSlugs }
-            : {}),
-          ...(initParams?.harness !== undefined
-            ? { harness: initParams.harness }
-            : {}),
+        const promptDoc = await apiService.createPrompt(
+          {
+            category: getPromptCategoryForGenerationType(generationType),
+            duration: requestDuration,
+            isSkipEnhancement: true,
+            model: run.modelKey,
+            original: prompt.trim(),
+            ratio: aspectRatio,
+          },
+          controller.signal,
+        );
+
+        const body = buildAgentGenerationRequestBody({
           aspectRatio,
+          brandId: brandId || undefined,
           duration: requestDuration,
           endFrame: endFrameId ?? undefined,
-          generationType,
-          ...(isDraftRun ? { isDraft: true } : {}),
-          model: resolvedModelKey,
-          outputs: generationType === 'image' ? outputs : undefined,
+          isDraft: run.isDraft,
+          modelKey: run.modelKey,
+          outputs: requestOutputs,
           prioritize,
-          prompt: prompt.trim(),
+          promptId: promptDoc.id,
+          promptText: prompt.trim(),
           references:
             generationType === 'video' && startFrameId
               ? [startFrameId]
               : referenceIds.length > 0
                 ? referenceIds
                 : undefined,
-          resolution: requestResolution,
-          sourceActionId: action.id,
+          resolution: run.resolution,
           videoReferences:
             videoReferenceIds.length > 0 ? videoReferenceIds : undefined,
         });
-        // handleAgentUiAction returns false and writes the composer error
-        // instead of throwing. Treating that as success marked the card Done
-        // and hid Generate after a 401.
-        if (outcome === false) {
-          const composerError = useAgentChatStore.getState().error;
+
+        const result = await apiService.generateIngredient(
+          generationType,
+          {
+            ...body,
+            ...(initParams?.requestedSkillSlugs?.length
+              ? { requestedSkillSlugs: initParams.requestedSkillSlugs }
+              : {}),
+            ...(initParams?.harness !== undefined
+              ? { harness: initParams.harness }
+              : {}),
+          },
+          controller.signal,
+        );
+        dispatchCard({
+          result: {
+            harness: result.generationHarness,
+            id: result.id,
+            url: result.url || null,
+          },
+          type: 'result_received',
+        });
+        if (!result.url) {
           throw new Error(
-            composerError?.trim() ? composerError : 'Generation failed',
+            'Generation completed without a renderable asset preview.',
           );
         }
-        // Accepted: the run generates server side, and its settlement (see
-        // the effect on `generateRun`) moves the card on.
-        if (outcome === 'pending') {
+        dispatchCard({ type: 'generation_succeeded' });
+      } catch (err: unknown) {
+        if (controller.signal.aborted) {
+          dispatchCard({ type: 'generation_aborted' });
           return;
         }
-        dispatchCard({ type: 'generation_succeeded' });
-        return;
+        const rawMessage =
+          err instanceof Error ? err.message : 'Generation failed';
+        dispatchCard({
+          message: formatGenerationError(rawMessage, { isAutoMode }),
+          type: 'generation_failed',
+        });
+        // Keep Generate reachable — the sticky composer stack covers the card
+        // when this error also lives there.
+        setComposerError(null);
+      } finally {
+        abortRef.current = null;
+        if (requestThreadId) {
+          setThreadUiBusy(requestThreadId, false);
+        }
+        if (busyThreadIdRef.current === requestThreadId) {
+          busyThreadIdRef.current = null;
+        }
       }
+    },
+    [
+      initParams,
+      activeThreadId,
+      action.id,
+      brandId,
+      prompt,
+      isAutoMode,
+      aspectRatio,
+      endFrameId,
+      generationType,
+      apiService,
+      prioritize,
+      referenceIds,
+      startFrameId,
+      onUiAction,
+      setComposerError,
+      setThreadUiBusy,
+      videoReferenceIds,
+    ],
+  );
 
-      const promptDoc = await apiService.createPrompt(
-        {
-          category: getPromptCategoryForGenerationType(generationType),
-          duration: requestDuration,
-          isSkipEnhancement: true,
-          model: resolvedModelKey,
-          original: prompt.trim(),
-          ratio: aspectRatio,
-        },
-        controller.signal,
-      );
-
-      const body = buildAgentGenerationRequestBody({
-        aspectRatio,
-        brandId: brandId || undefined,
-        duration: requestDuration,
-        endFrame: endFrameId ?? undefined,
-        isDraft: isDraftRun,
-        modelKey: resolvedModelKey,
-        outputs: generationType === 'image' ? outputs : undefined,
-        prioritize,
-        promptId: promptDoc.id,
-        promptText: prompt.trim(),
-        references:
-          generationType === 'video' && startFrameId
-            ? [startFrameId]
-            : referenceIds.length > 0
-              ? referenceIds
-              : undefined,
-        resolution: requestResolution,
-        videoReferences:
-          videoReferenceIds.length > 0 ? videoReferenceIds : undefined,
-      });
-
-      const result = await apiService.generateIngredient(
-        generationType,
-        {
-          ...body,
-          ...(initParams?.requestedSkillSlugs?.length
-            ? { requestedSkillSlugs: initParams.requestedSkillSlugs }
-            : {}),
-          ...(initParams?.harness !== undefined
-            ? { harness: initParams.harness }
-            : {}),
-        },
-        controller.signal,
-      );
-      dispatchCard({
-        result: {
-          harness: result.generationHarness,
-          id: result.id,
-          url: result.url || null,
-        },
-        type: 'result_received',
-      });
-      if (!result.url) {
-        throw new Error(
-          'Generation completed without a renderable asset preview.',
-        );
-      }
-      dispatchCard({ type: 'generation_succeeded' });
-    } catch (err: unknown) {
-      if (controller.signal.aborted) {
-        dispatchCard({ type: 'generation_aborted' });
-        return;
-      }
-      const rawMessage =
-        err instanceof Error ? err.message : 'Generation failed';
-      dispatchCard({
-        message: formatGenerationError(rawMessage, { isAutoMode }),
-        type: 'generation_failed',
-      });
-      // Keep Generate reachable — the sticky composer stack covers the card
-      // when this error also lives there.
-      setComposerError(null);
-    } finally {
-      abortRef.current = null;
-      if (requestThreadId) {
-        setThreadUiBusy(requestThreadId, false);
-      }
-      if (busyThreadIdRef.current === requestThreadId) {
-        busyThreadIdRef.current = null;
-      }
+  const handleGenerate = useCallback(async () => {
+    if (!isEstimateAvailable || !resolvedModelKey || !canStartRun()) {
+      return;
     }
+    const blockReason =
+      generationType === 'video'
+        ? getGenerationBlockReason({
+            endFrameId,
+            modelKey,
+            resolution,
+            startFrameId,
+            videoReferenceIds,
+          })
+        : null;
+    if (blockReason) {
+      dispatchCard({ message: blockReason, type: 'generation_blocked' });
+      return;
+    }
+    await runGeneration({
+      choiceId: modelSelection.choiceId,
+      duration: draftDuration ?? duration,
+      isDraft: isDraftRun,
+      modelKey: resolvedModelKey,
+      outputs,
+      resolution: (isDraftRun ? draftResolution : resolution) || undefined,
+    });
   }, [
-    initParams,
-    activeThreadId,
-    action.id,
-    brandId,
-    prompt,
-    status,
-    isAutoMode,
-    modelKey,
-    aspectRatio,
-    duration,
-    endFrameId,
-    outputs,
-    generationType,
-    isPilotCeilingReached,
-    apiService,
-    prioritize,
-    referenceIds,
-    resolution,
-    startFrameId,
-    onUiAction,
-    setComposerError,
-    setThreadUiBusy,
-    isAllowlistEmpty,
-    videoReferenceIds,
+    canStartRun,
     draftDuration,
     draftResolution,
+    duration,
+    endFrameId,
+    generationType,
     isDraftRun,
     isEstimateAvailable,
+    modelKey,
+    modelSelection.choiceId,
+    outputs,
+    resolution,
     resolvedModelKey,
-    isDeclining,
-    isDeclineRunPending,
+    runGeneration,
+    startFrameId,
+    videoReferenceIds,
   ]);
+
+  const handleMakeHd = () => {
+    if (!hdOffer || !canStartRun()) {
+      return;
+    }
+    // The card takes the settings over, so a retry runs the same HD render.
+    setCardChoice('hd');
+    setDuration(hdOffer.duration);
+    setOutputs(hdOffer.outputs);
+    setResolution(hdOffer.resolution);
+    void runGeneration({
+      ...hdOffer,
+      choiceId: 'hd',
+      isDraft: false,
+      isFullRun: true,
+      resolution: hdOffer.resolution || undefined,
+    });
+  };
 
   const handleRetry = useCallback(async () => {
     if (isPilotCeilingReached) {
@@ -1193,6 +1224,8 @@ export function useGenerationActionCard({
     onRegenerateProp,
     handleRetryVoid,
     handleGenerateVoid,
+    handleMakeHd,
+    hdOffer,
     handleAcceptPilotVoid,
     handleRejectPilot,
     handleDecline,

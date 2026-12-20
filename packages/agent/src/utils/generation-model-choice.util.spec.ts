@@ -126,6 +126,7 @@ describe('findSavedGenerationModel', () => {
 
     it('runs the model Genfeed recommends for it today', () => {
       expect(find([cheap, offered('best', 9, true)])).toEqual({
+        choiceId: 'hd',
         modelKey: 'best',
         source: 'personal',
       });

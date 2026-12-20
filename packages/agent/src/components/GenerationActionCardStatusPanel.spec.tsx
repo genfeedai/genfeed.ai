@@ -83,6 +83,48 @@ describe('generation result recovery and navigation', () => {
   });
 });
 
+describe('making a finished draft in HD', () => {
+  const hdOffer = {
+    duration: 8,
+    estimatedCredits: 40,
+    modelKey: 'sharp-model',
+    outputs: 1,
+    resolution: '',
+  };
+
+  it.each([
+    ['image', 'makeHd'],
+    ['video', 'makeHdVideo'],
+  ])('offers it under a %s result', (generationType, name) => {
+    const onMakeHd = vi.fn();
+    const { onRetry } = renderPanel({
+      generationType,
+      hdOffer,
+      isImage: generationType === 'image',
+      onMakeHd,
+      status: 'done',
+    });
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(onMakeHd).toHaveBeenCalledOnce();
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('offers it alone when the result is in the conversation', () => {
+    renderPanel({ hdOffer, resultUrl: null, status: 'done' });
+    expect(screen.getAllByRole('button')).toEqual([
+      screen.getByRole('button', { name: 'makeHd' }),
+    ]);
+  });
+
+  it.each(['generating', 'error'] as const)(
+    'offers nothing while the card is %s',
+    (status) => {
+      renderPanel({ hdOffer, status });
+      expect(screen.queryByRole('button', { name: 'makeHd' })).toBeNull();
+    },
+  );
+});
+
 describe('generation in progress', () => {
   it('holds the media shape with an estimated percentage', () => {
     renderPanel({

@@ -26,6 +26,7 @@ export function createGenerationCardState(
     isFullRun: false,
     isPilotCeilingReached: false,
     isPilotRun: false,
+    lastChoiceId: '',
     paidRejectedCount: 0,
     phase:
       decision === 'declined' ? { status: 'declined' } : { status: 'idle' },
@@ -46,6 +47,7 @@ export function createGenerationCardState(
  * - pilot_review → idle with the full-length run armed (accept), or → idle
  *   with the result cleared (reject). The third rejected pilot stops the clip
  *   with an error and no retry.
+ * - done → generating when a finished draft is made again in HD.
  * - error → idle → generating on retry; done → idle when the result is used
  *   as input.
  * - idle → declined once a decline settles, or when the card reloads
@@ -59,12 +61,14 @@ export function generationCardReducer(
     case 'generation_blocked':
       return { ...state, phase: { message: event.message, status: 'error' } };
     case 'generation_started': {
-      const isPilotRun =
-        !state.isFullRun && event.pilotDurationSeconds !== null;
+      const isFullRun = state.isFullRun || event.isFullRun === true;
+      const isPilotRun = !isFullRun && event.pilotDurationSeconds !== null;
       return {
         ...state,
         hasStarted: true,
+        isFullRun,
         isPilotRun,
+        lastChoiceId: event.choiceId,
         phase: { status: 'generating' },
         pilotDurationSeconds: isPilotRun
           ? event.pilotDurationSeconds

@@ -53,6 +53,8 @@ export type SavedMediaModels = Partial<
 >;
 
 export interface SavedGenerationModel {
+  /** Set when the default is a result (Draft, HD) rather than a model. */
+  choiceId?: string;
   modelKey: string;
   source: 'brand' | 'organization' | 'personal';
 }
@@ -115,26 +117,27 @@ export function resolveGenerationModelStart({
   };
 }
 
-/** The offered model a saved value runs on, or undefined when none does. */
-function resolveSavedModelKey(
+/** What a saved value runs on among the offered models, if anything. */
+function resolveSavedModel(
   field: SavedMediaModelField,
   savedValue: string,
   models: readonly GenerationChoiceModel[],
   hasImageInput: boolean,
-): string | undefined {
+): Omit<SavedGenerationModel, 'source'> | undefined {
   if (!isSavedChoice(savedValue)) {
-    return models.find((model) => model.key === savedValue)?.key;
+    return models.some((model) => model.key === savedValue)
+      ? { modelKey: savedValue }
+      : undefined;
   }
   if (field === 'defaultImageEditModel' || field === 'defaultMusicModel') {
     return undefined;
   }
   const type = DEFAULT_MODEL_CHOICE_TYPES[field];
-  return resolveGenerationChoice(
-    type,
-    readSavedChoice(type, savedValue),
-    models,
-    { hasImageInput },
-  )?.key;
+  const choiceId = readSavedChoice(type, savedValue);
+  const modelKey = resolveGenerationChoice(type, choiceId, models, {
+    hasImageInput,
+  })?.key;
+  return modelKey ? { choiceId, modelKey } : undefined;
 }
 
 /**
@@ -174,14 +177,9 @@ export function findSavedGenerationModel({
         ? undefined
         : { modelKey: savedValue, source };
     }
-    const modelKey = resolveSavedModelKey(
-      field,
-      savedValue,
-      models,
-      hasStartFrame,
-    );
-    if (modelKey) {
-      return { modelKey, source };
+    const model = resolveSavedModel(field, savedValue, models, hasStartFrame);
+    if (model) {
+      return { ...model, source };
     }
   }
   return undefined;

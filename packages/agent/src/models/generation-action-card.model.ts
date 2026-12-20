@@ -38,6 +38,8 @@ export interface GenerationCardState {
   /** The generation in flight is a short video pilot that needs review. */
   isPilotRun: boolean;
   isPilotCeilingReached: boolean;
+  /** The result the last run was for (Draft, HD); '' for a named model. */
+  lastChoiceId: string;
   paidRejectedCount: number;
   pilotDurationSeconds: number | null;
   startedAt?: number;
@@ -47,6 +49,9 @@ export type GenerationCardEvent =
   | { type: 'generation_blocked'; message: string }
   | {
       type: 'generation_started';
+      choiceId: string;
+      /** A full render with no pilot first, also when it is retried. */
+      isFullRun?: boolean;
       pilotDurationSeconds: number | null;
       startedAt: number;
     }

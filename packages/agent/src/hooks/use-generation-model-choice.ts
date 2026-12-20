@@ -26,6 +26,8 @@ export interface GenerationModelChoiceState {
   modelChoice: GenerationModelChoice;
   modelChoiceFailure: AgentThreadUpdateFailure | null;
   pickModelChoice: (selection: ModelChoiceSelection) => void;
+  /** Runs this card on a result; the conversation keeps its own choice. */
+  setCardChoice: (choiceId: string) => void;
 }
 
 /**
@@ -87,10 +89,22 @@ export function useGenerationModelChoice({
     [generationType, onModelChoiceChange],
   );
 
+  const setCardChoice = useCallback(
+    (choiceId: string) =>
+      setModelChoice(
+        resolveGenerationModelStart({
+          conversationChoice: { choiceId, modelKey: '' },
+          requestedModel: undefined,
+        }),
+      ),
+    [],
+  );
+
   return {
     clearModelChoice,
     modelChoice,
     modelChoiceFailure: updateFailure,
     pickModelChoice,
+    setCardChoice,
   };
 }
