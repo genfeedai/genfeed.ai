@@ -499,6 +499,7 @@
   "plans": {
     "title": "Wählen Sie, wie Sie starten.",
     "body": "Bis zur ersten Zahlung wird nichts erzeugt: 5 $ zum Start (sie kaufen Guthaben im Wert von 10 $) oder ein Tarif.",
+    "payingFor": "Sie zahlen für {organization}.",
     "choiceLabel": "Tarif",
     "planCredits": "{target}. {credits} jeden Monat.",
     "perMonth": "{price}/Monat",

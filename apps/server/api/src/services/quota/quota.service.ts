@@ -197,7 +197,7 @@ export class QuotaService {
     const quotaCheck = await this.checkQuota(credential, organization);
 
     if (quotaCheck.requiresPayment) {
-      throw new PublishingPaymentRequiredException();
+      throw new PublishingPaymentRequiredException(organization.slug);
     }
 
     if (!quotaCheck.allowed) {

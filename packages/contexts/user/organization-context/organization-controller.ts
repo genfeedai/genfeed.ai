@@ -1,7 +1,4 @@
-import {
-  getOrgSwitchHref,
-  ROUTED_ORGANIZATION_STORAGE_KEY,
-} from '@genfeedai/contracts/constants';
+import { ROUTED_ORGANIZATION_STORAGE_KEY } from '@genfeedai/contracts/constants';
 import {
   isCancelledMembershipRead,
   isClientErrorStatus,
@@ -184,7 +181,8 @@ export class OrganizationController {
   private readonly listeners = new Set<() => void>();
   private generation = 0;
   private queue: Promise<void> = Promise.resolve();
-  private pathname = '';
+  private createHref: (organizationSlug: string) => string = (slug) =>
+    `/${slug}`;
   private routeSlug: string | undefined;
   private getMembershipService: GetMembershipService | null = null;
   private lastInputs: OrganizationReconciliationInputs | null = null;
@@ -230,11 +228,11 @@ export class OrganizationController {
    * message from another tab). Cheap and silent: call it on every render.
    */
   public setLatest(latest: {
+    createHref: (organizationSlug: string) => string;
     getMembershipService: GetMembershipService;
-    pathname: string;
     routeSlug: string | undefined;
   }): void {
-    this.pathname = latest.pathname;
+    this.createHref = latest.createHref;
     this.routeSlug = latest.routeSlug;
     this.getMembershipService = latest.getMembershipService;
   }
@@ -936,9 +934,7 @@ export class OrganizationController {
       return;
     }
 
-    this.ports.navigate(
-      getOrgSwitchHref(activeOrganization.slug, this.pathname),
-    );
+    this.ports.navigate(this.createHref(activeOrganization.slug));
   }
 
   private async synchronizeActiveOrganization(

@@ -1,4 +1,5 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
+import { IsOmittable } from '@api/helpers/validation/is-omittable.validator';
 import {
   type CheckoutOffer,
   ONBOARDING_STARTER_OFFER,
@@ -55,6 +56,15 @@ export class CreateCheckoutSessionDto {
     required: false,
   })
   readonly quantity?: number;
+
+  @IsEntityId()
+  @IsOmittable()
+  @ApiProperty({
+    description:
+      'The organization the payer was shown. Checkout bills the session organization and is refused when this names another one.',
+    required: false,
+  })
+  readonly organizationId?: string;
 
   @IsString()
   @IsOptional()

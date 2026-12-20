@@ -42,7 +42,11 @@ export const assertPublishingPaymentAdmission = traced(
         ? candidate.organizationId
         : '';
     if (await readIsNeverPaid(client, organizationId)) {
-      throw new PublishingPaymentRequiredException();
+      const { slug } = await client.organization.findUniqueOrThrow({
+        select: { slug: true },
+        where: { id: organizationId },
+      });
+      throw new PublishingPaymentRequiredException(slug);
     }
   },
 );

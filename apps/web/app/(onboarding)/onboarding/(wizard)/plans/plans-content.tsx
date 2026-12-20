@@ -1,8 +1,20 @@
 'use client';
 
 import { resolveOnboardingExitHref } from '@app/(onboarding)/onboarding/(wizard)/_expert/use-complete-onboarding.hook';
-import { useBrand } from '@contexts/user/brand-context/brand-context';
+import RoutedOrganizationBoundary from '@app/(protected)/routed-organization-boundary';
+import {
+  BrandProvider,
+  useBrand,
+} from '@contexts/user/brand-context/brand-context';
+import {
+  RoutedOrganizationProvider,
+  useRoutedOrganization,
+} from '@contexts/user/organization-context/organization-context';
 import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
+import {
+  APP_ROUTES,
+  PLANS_ORGANIZATION_PARAM,
+} from '@genfeedai/contracts/constants';
 import {
   AccessStateProvider,
   useAccessState,
@@ -18,7 +30,10 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
+import type {
+  PlanChoice,
+  PlanChoiceScreenProps,
+} from '@/features/onboarding/props/plan-choice.props';
 import { cameraDestination } from '@/lib/onboarding/camera-workflow';
 import {
   PlanChoiceTiles,
@@ -27,22 +42,90 @@ import {
 } from './plan-choice';
 
 const SKILLS_REPOSITORY_URL = 'https://github.com/genfeedai/skills';
+
 /**
  * The plan and credits choice an organization that never paid lands on after
  * the onboarding. Cloud has no free tier: the onboarding drafts stay saved and
  * readable, and publishing starts with the first payment: the $5 start or a
  * plan. The API refuses an unpaid publish on its own, so this page is where
  * the way out is shown, not the gate.
+ *
+ * A payment link names its organization. The page then works in that one: it
+ * switches the session to it first, or refuses when the person is no member.
  */
 export default function PlansContent() {
+  const searchParams = useSearchParams();
+  const linkedOrganizationSlug = searchParams.get(PLANS_ORGANIZATION_PARAM);
+
+  if (!linkedOrganizationSlug) {
+    return (
+      <AccessStateProvider>
+        <SessionOrganizationPlans />
+      </AccessStateProvider>
+    );
+  }
+
+  const createHref = (organizationSlug: string) => {
+    const params = new URLSearchParams(searchParams);
+    params.set(PLANS_ORGANIZATION_PARAM, organizationSlug);
+    return `${APP_ROUTES.ONBOARDING.PLANS}?${params}`;
+  };
+
+  // The brands and the access state above this page were read for the
+  // organization the session was on, so both are read again once it is
+  // confirmed on the linked one.
   return (
-    <AccessStateProvider>
-      <PlanChoiceScreen />
-    </AccessStateProvider>
+    <RoutedOrganizationProvider
+      organizationRoute={{ createHref, slug: linkedOrganizationSlug }}
+    >
+      <RoutedOrganizationBoundary
+        createHref={createHref}
+        pendingView={<PlansPending />}
+      >
+        <BrandProvider>
+          <AccessStateProvider>
+            <LinkedOrganizationPlans />
+          </AccessStateProvider>
+        </BrandProvider>
+      </RoutedOrganizationBoundary>
+    </RoutedOrganizationProvider>
   );
 }
 
-function PlanChoiceScreen() {
+function PlansPending() {
+  return (
+    <Loading
+      className="min-h-[40vh]"
+      layout="block"
+      size={ComponentSize.LG}
+      tone="foreground"
+    />
+  );
+}
+
+function LinkedOrganizationPlans() {
+  const { confirmedOrganizationId, organizations } = useRoutedOrganization();
+
+  return (
+    <PlanChoiceScreen
+      organization={organizations.find(
+        ({ id }) => id === confirmedOrganizationId,
+      )}
+    />
+  );
+}
+
+function SessionOrganizationPlans() {
+  const { brands, selectedBrand } = useBrand();
+
+  return (
+    <PlanChoiceScreen
+      organization={(selectedBrand ?? brands[0])?.organization}
+    />
+  );
+}
+
+function PlanChoiceScreen({ organization }: PlanChoiceScreenProps) {
   const translate = useTranslations('pages.onboarding.plans');
   const { accessState, isLoading, isSuperAdmin, refreshAccessState } =
     useAccessState();
@@ -56,14 +139,7 @@ function PlanChoiceScreen() {
     resolveOnboardingExitHref(selectedBrand ?? brands[0], true);
 
   if (isLoading) {
-    return (
-      <Loading
-        className="min-h-[40vh]"
-        layout="block"
-        size={ComponentSize.LG}
-        tone="foreground"
-      />
-    );
+    return <PlansPending />;
   }
 
   // The access read failed: offer a retry, and the drafts stay reachable.
@@ -114,6 +190,7 @@ function PlanChoiceScreen() {
     setIsStartingCheckout(true);
     try {
       await startCheckout(choice, {
+        organizationId: organization?.id,
         successUrl: `${window.location.origin}${draftsHref}`,
       });
     } catch (error) {
@@ -132,6 +209,11 @@ function PlanChoiceScreen() {
         <Text as="p" color="muted">
           {translate('body')}
         </Text>
+        {organization?.label ? (
+          <Text as="p" color="muted">
+            {translate('payingFor', { organization: organization.label })}
+          </Text>
+        ) : null}
       </div>
 
       <PlanChoiceTiles

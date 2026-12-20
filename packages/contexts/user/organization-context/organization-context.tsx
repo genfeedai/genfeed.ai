@@ -2,6 +2,7 @@
 
 import { isBetterAuthEnabled } from '@genfeedai/auth-client';
 import {
+  getOrgSwitchHref,
   parseScopedAppPath,
   ROUTED_ORGANIZATION_STORAGE_KEY,
 } from '@genfeedai/contracts/constants';
@@ -69,6 +70,7 @@ function broadcastOrganizationChange(): void {
 
 export function RoutedOrganizationProvider({
   children,
+  organizationRoute,
   provisional = null,
   wipeDeviceStores,
 }: RoutedOrganizationProviderProps) {
@@ -82,7 +84,8 @@ export function RoutedOrganizationProvider({
   wipeDeviceStoresRef.current = wipeDeviceStores;
   const pathname = usePathname() ?? '';
   const { replace } = useRouter();
-  const routeOrganizationSlug = parseScopedAppPath(pathname).orgSlug;
+  const routeOrganizationSlug =
+    organizationRoute?.slug ?? parseScopedAppPath(pathname).orgSlug;
   const queryClient = useQueryClient();
   const { isLoaded, isSignedIn, sessionId, userId } = useAuthIdentity();
   const playwrightAuth = getPlaywrightAuthState();
@@ -139,8 +142,10 @@ export function RoutedOrganizationProvider({
   );
   // What the controller reads when it acts on its own, as the render saw it.
   controller.setLatest({
+    createHref:
+      organizationRoute?.createHref ??
+      ((slug) => getOrgSwitchHref(slug, pathname)),
     getMembershipService: getOrganizationsService,
-    pathname,
     routeSlug: routeOrganizationSlug,
   });
 

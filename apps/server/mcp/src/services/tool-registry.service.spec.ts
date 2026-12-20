@@ -10,6 +10,7 @@ import {
   McpResourceUri,
   PUBLIC_MCP_RESOURCES,
 } from '@mcp/mcp/resource-catalog';
+import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import { ClientService } from '@mcp/services/client.service';
 import { withMergedToolCalls } from '@mcp/services/tool-registry.endpoints.testing';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
@@ -1487,6 +1488,30 @@ describe('ToolRegistryService', () => {
     expect(text).toContain('Credits used in the last 7 days: 12');
     expect(text).toContain('Credits used in the last 30 days: 40');
     expect(text).toContain('Usage change (%): 5');
+  });
+
+  it('handleToolCall get_account sends an unpaid organization to its own payment page', async () => {
+    clientService.executeAgentTool.mockResolvedValueOnce({
+      creditsUsed: 0,
+      data: {
+        profile: {
+          needsFirstPayment: true,
+          organizationSlug: 'acme',
+          role: 'owner',
+        },
+      },
+      success: true,
+    });
+
+    const result = await service.handleToolCall({
+      arguments: {},
+      name: 'get_account',
+    });
+
+    const text = (result as { content: { text: string }[] }).content[0].text;
+    expect(text).toContain(
+      `(${getPublicAppUrl()}/onboarding/plans?organization=acme)`,
+    );
   });
 
   it('handleToolCall throws for unknown tool and returns error', async () => {

@@ -499,6 +499,7 @@
   "plans": {
     "title": "Pick how to start.",
     "body": "Nothing generates until your first payment: $5 to start (it buys $10 of credits), or a plan.",
+    "payingFor": "You are paying for {organization}.",
     "choiceLabel": "Plan",
     "planCredits": "{target}. {credits} every month.",
     "perMonth": "{price}/mo",

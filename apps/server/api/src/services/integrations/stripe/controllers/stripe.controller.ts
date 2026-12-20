@@ -46,6 +46,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpException,
   Inject,
@@ -108,6 +109,21 @@ export class StripeController {
   }
 
   /**
+   * The payment is for the organization the session is on. When the page showed
+   * another one, the person would pay for the wrong organization.
+   */
+  private assertShownOrganization(
+    { organizationId }: CreateCheckoutSessionDto,
+    user: User,
+  ): void {
+    if (organizationId && organizationId !== user.organizationId) {
+      throw new ForbiddenException(
+        'You are working in another organization. Switch to the one you want to pay for and try again.',
+      );
+    }
+  }
+
+  /**
    * The $5 start is a first-payment offer: an organization that already paid,
    * or one where billing does not apply, buys credits at the normal rate.
    */
@@ -134,6 +150,8 @@ export class StripeController {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url, { ...createCheckoutSessionDto });
 
+    this.assertShownOrganization(createCheckoutSessionDto, user);
+
     const origin = readRequestOrigin(
       request,
       getCheckoutRedirectBaseUrls(this.configService),
@@ -147,11 +165,10 @@ export class StripeController {
 
     try {
       const { offer, stripePriceId, quantity } = createCheckoutSessionDto;
-      const { emailAddresses } = user;
       const refusal = await this.refuseStarter(offer, user.organizationId);
       if (refusal) return refusal;
 
-      const email = emailAddresses?.[0]?.emailAddress;
+      const email = user.emailAddresses?.[0]?.emailAddress;
 
       if (!email) {
         return returnBadRequest({
