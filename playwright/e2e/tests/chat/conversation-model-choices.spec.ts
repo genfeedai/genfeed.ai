@@ -76,7 +76,9 @@ async function mockAgent(
 ): Promise<Awaited<ReturnType<typeof mockAgentSocketHandshake>>> {
   const emit = await mockAgentSocketHandshake(page);
   await page.route('**/v1/auth/bootstrap**', (route) => {
-    const bootstrap = buildProtectedAppBootstrapPayload();
+    const bootstrap = buildProtectedAppBootstrapPayload({
+      isChoosingModels: true,
+    });
     return route.fulfill({
       json: {
         ...bootstrap,
@@ -355,11 +357,16 @@ test.describe('Results picked for a conversation', () => {
     await mockAgent(page);
     let settings: Record<string, string | null> = {};
     await page.route('**/v1/auth/bootstrap**', (route) => {
-      const bootstrap = buildProtectedAppBootstrapPayload();
+      const bootstrap = buildProtectedAppBootstrapPayload({
+        isChoosingModels: true,
+      });
       return route.fulfill({
         json: {
           ...bootstrap,
-          currentUser: { ...bootstrap.currentUser, settings },
+          currentUser: {
+            ...bootstrap.currentUser,
+            settings: { ...settings, isAdvancedMode: true },
+          },
           settings: {
             ...bootstrap.settings,
             enabledModelIds: MODELS.map((model) => model.key),

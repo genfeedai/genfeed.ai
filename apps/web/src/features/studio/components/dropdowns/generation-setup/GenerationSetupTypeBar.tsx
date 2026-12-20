@@ -22,7 +22,7 @@ import {
 } from '@ui/primitives/dropdown-menu';
 import { TooltipProvider } from '@ui/primitives/tooltip';
 import { keepFocusOnSwitch } from '@ui/prompt-bars/base/keep-focus-on-switch';
-import { ChevronDown, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { GenerationSetupTypeBarProps } from '@/features/studio/props/generation-setup.props';
 
@@ -32,12 +32,10 @@ function toIconType(type: GenerationSetupType): GenerationSetupType {
 
 /**
  * The start of the prompt bar: a Type chip whose menu lists what to generate
- * and holds Edit (a mode of Image), then the Auto / Advanced button, which
- * shows the current mode and switches to the other. Both are ghost chips like
- * every other control on the row.
+ * and holds Edit (a mode of Image). It is a ghost chip like every other control
+ * on the row.
  */
 export default function GenerationSetupTypeBar({
-  advancedMode,
   imageEditing,
   isDisabled = false,
   onTypeChange,
@@ -63,9 +61,6 @@ export default function GenerationSetupTypeBar({
       ? `${activeLabel} · ${translate('modeDraft')}`
       : activeLabel;
   const isTypeLocked = typeOptions.length <= 1;
-  const isAdvanced = advancedMode?.isEnabled === true;
-  const ModeIcon = isAdvanced ? SlidersHorizontal : Sparkles;
-  const modeLabel = translate(isAdvanced ? 'advancedMode' : 'auto');
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -159,26 +154,6 @@ export default function GenerationSetupTypeBar({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
-
-      {advancedMode ? (
-        <Button
-          ariaLabel={translate('setupModeSwitch', { mode: modeLabel })}
-          className={cn(PROMPT_BAR_CHIP_CLASS, PROMPT_BAR_CHIP_FIT_CLASS)}
-          icon={<ModeIcon aria-hidden="true" className={SHELL_ICON_CLASS} />}
-          isDisabled={isDisabled}
-          onClick={() => advancedMode.onChange(!isAdvanced)}
-          size={ButtonSize.SM}
-          textTransform="none"
-          tooltip={translate(
-            isAdvanced ? 'advancedModeTooltip' : 'autoModeTooltip',
-          )}
-          tooltipPosition="top"
-          variant={ButtonVariant.GHOST}
-          withWrapper={false}
-        >
-          <span className={PROMPT_BAR_CHIP_LABEL_CLASS}>{modeLabel}</span>
-        </Button>
-      ) : null}
     </TooltipProvider>
   );
 }

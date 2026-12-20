@@ -1,23 +1,16 @@
 import { expect, type Page } from '@playwright/test';
+import { buildProtectedAppBootstrapPayload } from './api-interceptor';
 
 /**
- * Pick a model in Advanced mode. Auto delegates routing, so an explicit model
- * needs Advanced. The Auto/Advanced mode is one button at the start of the
- * prompt bar that names the current mode and switches to the other; Model,
- * Output, Look, Brand and Presets are chips (`GenerationSetupSectionChips`),
- * each opening only its own section.
+ * Sign in as someone who turned on "Choose models myself" in their settings.
+ * Without it the prompt bar shows no Model, Output, Look, Brand or Presets.
  */
-export async function selectAdvancedModel(
-  page: Page,
-  modelLabel: string,
-): Promise<void> {
-  const mode = page.getByRole('button', { name: /^Setup mode: / });
-  await expect(mode).toBeVisible();
-  if ((await mode.getAttribute('aria-label')) === 'Setup mode: Auto') {
-    await mode.click();
-  }
-
-  await pickSpecificModel(page, modelLabel);
+export async function turnOnModelPicker(page: Page): Promise<void> {
+  await page.route('**/v1/auth/bootstrap**', (route) =>
+    route.fulfill({
+      json: buildProtectedAppBootstrapPayload({ isChoosingModels: true }),
+    }),
+  );
 }
 
 /**

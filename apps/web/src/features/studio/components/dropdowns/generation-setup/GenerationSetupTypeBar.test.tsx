@@ -121,30 +121,6 @@ describe('GenerationSetupTypeBar', () => {
     expect(screen.queryByText(/coming soon/i)).toBeNull();
   });
 
-  it('is one mode button that names the current mode and switches to the other', () => {
-    const onChange = vi.fn();
-    const { rerender } = render(
-      <GenerationSetupTypeBar
-        {...buildProps({ advancedMode: { isEnabled: false, onChange } })}
-      />,
-    );
-
-    const auto = screen.getByRole('button', { name: 'Setup mode: Auto' });
-    expect(auto).toHaveTextContent('Auto');
-    fireEvent.click(auto);
-    expect(onChange).toHaveBeenLastCalledWith(true);
-
-    rerender(
-      <GenerationSetupTypeBar
-        {...buildProps({ advancedMode: { isEnabled: true, onChange } })}
-      />,
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Setup mode: Advanced' }),
-    );
-    expect(onChange).toHaveBeenLastCalledWith(false);
-  });
-
   it('keeps the type chip but locks it when the surface offers one type', () => {
     render(
       <GenerationSetupTypeBar

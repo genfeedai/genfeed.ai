@@ -1,5 +1,6 @@
 import { useAgentModelChoices } from '@genfeedai/agent/hooks/use-agent-model-choices';
 import type { AgentThreadUpdateFailure } from '@genfeedai/agent/hooks/use-agent-thread-update';
+import { useIsChoosingModels } from '@genfeedai/agent/hooks/use-is-choosing-models';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import {
   type GenerationModelChoice,
@@ -42,7 +43,11 @@ export function useGenerationModelChoice({
 }: UseGenerationModelChoiceParams): GenerationModelChoiceState {
   const { modelChoices, onModelChoiceChange, updateFailure } =
     useAgentModelChoices({ apiService });
-  const conversationChoice = modelChoices[generationType];
+  const isChoosingModels = useIsChoosingModels();
+  // A choice nobody can see or change any more must not decide the model.
+  const conversationChoice = isChoosingModels
+    ? modelChoices[generationType]
+    : undefined;
   const [hasPickedAuto, setHasPickedAuto] = useState(false);
   const [modelChoice, setModelChoice] = useState(() =>
     resolveGenerationModelStart({ conversationChoice, requestedModel }),

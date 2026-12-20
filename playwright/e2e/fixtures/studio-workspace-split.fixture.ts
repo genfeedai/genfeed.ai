@@ -60,7 +60,9 @@ export async function installWorkspaceSplitFixture(page: Page) {
   await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
   await mockGenerationQuote(page, { routedModelKey: model });
   await page.route('**/v1/auth/bootstrap**', (route) => {
-    const bootstrap = buildProtectedAppBootstrapPayload();
+    const bootstrap = buildProtectedAppBootstrapPayload({
+      isChoosingModels: true,
+    });
     return route.fulfill({
       json: {
         ...bootstrap,

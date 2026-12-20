@@ -451,7 +451,13 @@ export function buildEmptyElementsAggregatePayload() {
   };
 }
 
-export function buildProtectedAppBootstrapPayload() {
+/** `isChoosingModels`: this person turned on "Choose models myself". */
+export function buildProtectedAppBootstrapPayload({
+  isChoosingModels = false,
+}: {
+  isChoosingModels?: boolean;
+} = {}) {
+  const currentUser = generateMockApiUser();
   return {
     access: {
       brandId: 'brand-1',
@@ -465,7 +471,13 @@ export function buildProtectedAppBootstrapPayload() {
       userId: 'mock-user-id-e2e-test',
     },
     brands: [generateMockBrand()],
-    currentUser: generateMockApiUser(),
+    currentUser: {
+      ...currentUser,
+      settings: {
+        ...(currentUser.settings as object),
+        isAdvancedMode: isChoosingModels,
+      },
+    },
     fleetCapabilities: generateMockFleetCapabilities(),
     settings: generateMockOrganizationSettings(),
     streak: null,

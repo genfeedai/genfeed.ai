@@ -109,6 +109,8 @@
       "defaultModels": {
         "title": "Modèles par défaut",
         "description": "Pour vous uniquement. Chaque tâche démarre avec le modèle choisi ici, dans toutes les marques. Les tâches programmées gardent les modèles de la marque.",
+        "picker": "Choisir les modèles moi-même",
+        "pickerDescription": "Affiche le sélecteur de modèle et les réglages détaillés quand vous demandez quelque chose. Désactivé : Genfeed choisit le meilleur modèle.",
         "inherit": "Utiliser la valeur de la marque ou de l’organisation",
         "retired": "Retiré",
         "retiredHelp": "Ce modèle n’est plus disponible. Choisissez-en un autre.",

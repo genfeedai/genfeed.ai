@@ -12,7 +12,7 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
 import {
   mockGenerationQuote,
-  selectAdvancedModel,
+  pickSpecificModel,
 } from '../../utils/generation-setup';
 
 const pixel = Buffer.from(
@@ -91,7 +91,9 @@ test('measures twenty actual pending, sibling and completion UI transitions', as
     r.fulfill({ contentType: 'image/png', body: pixel }),
   );
   await page.route('**/v1/auth/bootstrap**', (r) => {
-    const b = buildProtectedAppBootstrapPayload();
+    const b = buildProtectedAppBootstrapPayload({
+      isChoosingModels: true,
+    });
     return r.fulfill({
       json: {
         ...b,
@@ -188,7 +190,7 @@ test('measures twenty actual pending, sibling and completion UI transitions', as
     .getByTestId('studio-playground-prompt')
     .getByRole('textbox');
   await expect(editor).toBeVisible();
-  await selectAdvancedModel(page, 'FLUX.3');
+  await pickSpecificModel(page, 'FLUX.3');
   await page.keyboard.press('Escape');
   const pending: number[] = [],
     sibling: number[] = [],
