@@ -1,0 +1,88 @@
+import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { OrganizationBillingAccountService } from '@api/services/integrations/stripe/services/organization-billing-account.service';
+import { BillingAccountMemberRole } from '@genfeedai/contracts';
+import {
+  type ISubscriptionsService,
+  SUBSCRIPTIONS_SERVICE,
+} from '@genfeedai/contracts/interfaces/billing';
+import { Traced } from '@libs/tracing/traced';
+import { Inject, Injectable } from '@nestjs/common';
+
+type CheckoutCustomerInput = {
+  /** Left out when nobody gave one yet: Stripe asks for it at checkout. */
+  billingEmail?: string;
+  organizationId: string;
+  userId: string;
+};
+
+/**
+ * Finds the one Stripe customer an organization pays with, creating what is
+ * missing: billing account, customer and subscription record. Only an
+ * administrator of the billing account may pay for it.
+ */
+@Traced()
+@Injectable()
+export class CheckoutCustomerService {
+  constructor(
+    @Inject(SUBSCRIPTIONS_SERVICE)
+    private readonly subscriptionsService: ISubscriptionsService,
+    private readonly organizationsService: OrganizationsService,
+    private readonly billingAccountService: OrganizationBillingAccountService,
+    private readonly billingAccountsService: BillingAccountsService,
+  ) {}
+
+  async resolveStripeCustomerId({
+    billingEmail,
+    organizationId,
+    userId,
+  }: CheckoutCustomerInput): Promise<string> {
+    const [existingSubscription, organization] = await Promise.all([
+      this.subscriptionsService.findByOrganizationId(organizationId),
+      this.organizationsService.findOne({
+        id: organizationId,
+        isDeleted: false,
+      }),
+    ]);
+    if (!organization) {
+      throw new NotFoundException('Organization', organizationId);
+    }
+
+    await this.billingAccountsService.ensureForOrganization({
+      label: organization.label,
+      organizationId,
+      userId,
+    });
+    const account =
+      await this.billingAccountsService.resolveForOrganization(organizationId);
+    await this.billingAccountsService.requireRole(
+      account.id,
+      userId,
+      BillingAccountMemberRole.ADMINISTRATOR,
+    );
+
+    const { customerId, stripeCustomerId } =
+      await this.billingAccountService.resolveOrProvision({
+        billingAccountId: account.id,
+        billingEmail,
+        organizationId,
+        organizationLabel: organization.label,
+        stripeCustomerId: existingSubscription?.stripeCustomerId,
+        userId,
+      });
+
+    const subscription =
+      existingSubscription ??
+      (await this.subscriptionsService.createForOrganization(
+        organization,
+        billingEmail,
+        userId,
+      ));
+    if (subscription.customerId !== customerId) {
+      await this.subscriptionsService.patch(subscription.id, { customerId });
+    }
+
+    return stripeCustomerId;
+  }
+}

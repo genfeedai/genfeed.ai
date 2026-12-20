@@ -9,6 +9,7 @@ import { UsersModule } from '@api/collections/users/users.module';
 import { ManagedStripeController } from '@api/services/integrations/stripe/controllers/managed-stripe.controller';
 import { StripeController } from '@api/services/integrations/stripe/controllers/stripe.controller';
 import { UserStripeController } from '@api/services/integrations/stripe/controllers/user-stripe.controller';
+import { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
 import { ManagedStripeCheckoutService } from '@api/services/integrations/stripe/services/managed-stripe-checkout.service';
 import { OrganizationBillingAccountService } from '@api/services/integrations/stripe/services/organization-billing-account.service';
 import { StripePaymentRevenueReferenceService } from '@api/services/integrations/stripe/services/stripe-payment-revenue-reference.service';
@@ -24,6 +25,7 @@ import { Module } from '@nestjs/common';
   ],
   exports: [
     StripeCoreModule,
+    CheckoutCustomerService,
     ManagedStripeCheckoutService,
     OrganizationBillingAccountService,
     StripePaymentRevenueReferenceService,
@@ -41,6 +43,7 @@ import { Module } from '@nestjs/common';
     LifecycleEmailsModule,
   ],
   providers: [
+    CheckoutCustomerService,
     ManagedStripeCheckoutService,
     OrganizationBillingAccountService,
     StripePaymentRevenueReferenceService,

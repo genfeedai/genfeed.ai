@@ -298,7 +298,7 @@ export class StripeService {
 
   public async createOrganizationCustomer(
     organizationName: string,
-    billingEmail: string,
+    billingEmail: string | undefined,
     organizationId: string,
     userId: string,
     replacesStripeCustomerId?: string | null,
@@ -340,7 +340,7 @@ export class StripeService {
 
   public async createBillingAccountCustomer(
     accountName: string,
-    billingEmail: string,
+    billingEmail: string | undefined,
     billingAccountId: string,
     organizationId: string,
     userId: string,
@@ -754,6 +754,7 @@ export class StripeService {
     redirectUrls?: { success: string; cancel: string },
     billingContext?: { organizationId: string },
     offer?: CheckoutOffer,
+    expiresAt?: Date,
   ): Promise<StripeCheckoutSession> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -842,6 +843,10 @@ export class StripeService {
           },
           mode: 'payment',
         };
+      }
+
+      if (expiresAt) {
+        sessionConfig.expires_at = Math.floor(expiresAt.getTime() / 1000);
       }
 
       if (billingContext) {

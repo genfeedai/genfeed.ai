@@ -1,3 +1,4 @@
+import { AgentAuthController } from '@api/agent-auth/controllers/agent-auth.controller';
 import { AuthWhoamiController } from '@api/auth/controllers/auth-whoami.controller';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
@@ -72,6 +73,7 @@ const AGENT_SIGNUP = [
   ApiKeyScope.BRANDS_READ,
   ApiKeyScope.POSTS_READ,
   ApiKeyScope.POSTS_DRAFT,
+  ApiKeyScope.CREDITS_READ,
 ];
 const INFERENCE_ONLY = [ApiKeyScope.MANAGED_INFERENCE_EXECUTE];
 const NO_SCOPES: string[] = [];
@@ -432,6 +434,7 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
       keyWithScopes(scopes, { kind: AGENT_SIGNUP_API_KEY_KIND });
 
     it.each([
+      ['POST', AgentAuthController, AgentAuthController.prototype.payment],
       ['GET', AuthWhoamiController, AuthWhoamiController.prototype.whoami],
       ['GET', BrandsController, BrandsController.prototype.findOne],
       ['GET', PostsController, PostsController.prototype.findAll],

@@ -2,6 +2,7 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { CreditPackTier } from '@genfeedai/contracts/interfaces';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  AGENT_SIGNUP_OFFER,
   AVATAR_CREDIT_COSTS,
   applyMargin,
   avatarClipCreditRange,
@@ -337,6 +338,14 @@ describe('credit packs', () => {
     for (const pack of WEBSITE_CREDIT_PACKS) {
       expect(PAYG_CREDIT_PACKS).toContain(pack);
     }
+  });
+  it('adds no bonus to the first payment of an agent workspace', () => {
+    expect(
+      resolvePaygCreditPack(
+        ONBOARDING_STARTER_PACK.credits,
+        AGENT_SIGNUP_OFFER,
+      ),
+    ).toBeUndefined();
   });
   it('sells the $5 start only with its offer and its exact amount', () => {
     expect(resolvePaygCreditPack(500, ONBOARDING_STARTER_OFFER)).toBe(

@@ -557,12 +557,14 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
   },
   AgentSignup: {
     allFields: [
+      'checkoutSessionId',
       'claimTokenHash',
       'createdAt',
       'expiresAt',
       'id',
       'ipHash',
       'organizationId',
+      'paidAt',
       'updatedAt',
       'userId',
     ],

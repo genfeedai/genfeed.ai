@@ -460,7 +460,7 @@ export class SubscriptionsService
   @HandleErrors('create subscription for organization', 'subscriptions')
   async createForOrganization(
     organization: OrganizationDocument,
-    billingEmail: string,
+    billingEmail: string | undefined,
     userId: string,
   ): Promise<SubscriptionDocument> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;

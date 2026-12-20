@@ -1,0 +1,227 @@
+import { AgentSignupPaymentService } from '@api/agent-auth/services/agent-signup-payment.service';
+import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import type { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
+import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
+import type { ConfigService } from '@libs/config/config.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+
+type Signup = {
+  checkoutSessionId: string | null;
+  expiresAt: Date;
+  id: string;
+  organizationId: string;
+  paidAt: Date | null;
+  userId: string;
+};
+type Session = {
+  expires_at: number;
+  id: string;
+  status: 'complete' | 'expired' | 'open';
+  url: string | null;
+};
+type PaymentSessionArgs = Parameters<StripeService['createPaymentSession']>;
+
+const NOW = new Date('2026-12-20T12:00:00.000Z');
+const HOUR_MS = 60 * 60 * 1000;
+const agent: AuthenticatedUser = {
+  brandId: 'brand-1',
+  id: 'user-1',
+  isUnclaimedAgent: true,
+  organizationId: 'org-1',
+  userId: 'user-1',
+};
+
+function buildService({
+  appUrl = 'https://app.example.com',
+  expiresInMs = 72 * HOUR_MS,
+}: {
+  appUrl?: string;
+  expiresInMs?: number;
+} = {}) {
+  const signup: Signup = {
+    checkoutSessionId: null,
+    expiresAt: new Date(NOW.getTime() + expiresInMs),
+    id: 'signup-1',
+    organizationId: 'org-1',
+    paidAt: null,
+    userId: 'user-1',
+  };
+  const sessions = new Map<string, Session>();
+  const customers: unknown[] = [];
+  const offers: unknown[] = [];
+  const prisma = asPrismaService({
+    agentSignup: {
+      findFirst: async ({
+        where,
+      }: {
+        where: { organizationId: string; userId: string };
+      }) =>
+        where.organizationId === signup.organizationId &&
+        where.userId === signup.userId
+          ? { ...signup }
+          : null,
+      updateMany: async ({
+        data,
+        where,
+      }: {
+        data: Partial<Signup>;
+        where: Pick<Signup, 'checkoutSessionId' | 'paidAt'>;
+      }) => {
+        if (
+          signup.checkoutSessionId !== where.checkoutSessionId ||
+          signup.paidAt !== where.paidAt
+        ) {
+          return { count: 0 };
+        }
+        Object.assign(signup, data);
+        return { count: 1 };
+      },
+    },
+  });
+  const read = (id: string) => {
+    const session = sessions.get(id);
+    if (!session) throw new Error(`No session ${id}`);
+    return session;
+  };
+  const service = new AgentSignupPaymentService(
+    {
+      resolveStripeCustomerId: async (input: unknown) => {
+        customers.push(input);
+        return 'cus_1';
+      },
+    } as unknown as CheckoutCustomerService,
+    {
+      get: (key: string) =>
+        key === 'GENFEEDAI_APP_URL' ? appUrl : 'price_payg',
+    } as unknown as ConfigService,
+    prisma,
+    {
+      createPaymentSession: async (...args: PaymentSessionArgs) => {
+        const id = `cs_${sessions.size + 1}`;
+        offers.push(args[6]);
+        const session: Session = {
+          expires_at: Math.floor((args[7]?.getTime() ?? 0) / 1000),
+          id,
+          status: 'open',
+          url: `https://checkout.example.com/${id}`,
+        };
+        sessions.set(id, session);
+        return session;
+      },
+      stripe: {
+        checkout: {
+          sessions: {
+            expire: async (id: string) =>
+              Object.assign(read(id), { status: 'expired', url: null }),
+            retrieve: async (id: string) => ({ ...read(id) }),
+          },
+        },
+      },
+    } as unknown as StripeService,
+  );
+  return { customers, offers, read, service, sessions, signup };
+}
+
+describe('AgentSignupPaymentService', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('creates a link without an email and returns the same one when asked again', async () => {
+    const { customers, offers, service, sessions } = buildService();
+
+    const first = await service.getPayment(agent);
+    const second = await service.getPayment(agent);
+
+    expect(first).toEqual({
+      checkout_expires: '2026-12-21T11:00:00.000Z',
+      checkout_url: 'https://checkout.example.com/cs_1',
+      payment_status: 'unpaid',
+    });
+    expect(second).toEqual(first);
+    expect(sessions.size).toBe(1);
+    expect(customers).toEqual([{ organizationId: 'org-1', userId: 'user-1' }]);
+    expect(offers).toEqual(['agent-signup']);
+  });
+
+  it('never keeps a link open longer than the workspace', async () => {
+    const { service } = buildService({ expiresInMs: 2 * HOUR_MS });
+
+    await expect(service.getPayment(agent)).resolves.toMatchObject({
+      checkout_expires: '2026-12-20T14:00:00.000Z',
+    });
+  });
+
+  it('replaces an expired link', async () => {
+    const { read, service } = buildService();
+    await service.getPayment(agent);
+    read('cs_1').status = 'expired';
+
+    await expect(service.getPayment(agent)).resolves.toMatchObject({
+      checkout_url: 'https://checkout.example.com/cs_2',
+    });
+  });
+
+  it('offers no second link once the first was paid', async () => {
+    const { read, service, sessions, signup } = buildService();
+    await service.getPayment(agent);
+    read('cs_1').status = 'complete';
+
+    await expect(service.getPayment(agent)).resolves.toEqual({
+      payment_status: 'processing',
+    });
+    signup.paidAt = NOW;
+    await expect(service.getPayment(agent)).resolves.toEqual({
+      payment_status: 'paid',
+    });
+    expect(sessions.size).toBe(1);
+  });
+
+  it('leaves one open link when two requests arrive together', async () => {
+    const { service, sessions, signup } = buildService();
+
+    const [first, second] = await Promise.all([
+      service.getPayment(agent),
+      service.getPayment(agent),
+    ]);
+
+    expect(first).toEqual(second);
+    const open = [...sessions.values()].filter(
+      ({ status }) => status === 'open',
+    );
+    expect(open.map(({ id }) => id)).toEqual([signup.checkoutSessionId]);
+  });
+
+  it('refuses a workspace about to expire', async () => {
+    const { service, sessions } = buildService({ expiresInMs: 20 * 60_000 });
+
+    await expect(service.getPayment(agent)).rejects.toMatchObject({
+      response: { error: 'expired_token' },
+      status: 400,
+    });
+    expect(sessions.size).toBe(0);
+  });
+
+  it.each([
+    ['an ordinary key', { ...agent, isUnclaimedAgent: undefined }],
+    ['another organization', { ...agent, organizationId: 'org-2' }],
+  ])('finds nothing for %s', async (_label, user) => {
+    const { service } = buildService();
+
+    await expect(service.getPayment(user)).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it('says so when payments are not configured', async () => {
+    const { service } = buildService({ appUrl: '' });
+
+    await expect(service.getPayment(agent)).rejects.toMatchObject({
+      status: 503,
+    });
+  });
+});

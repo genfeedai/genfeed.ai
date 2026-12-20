@@ -1,4 +1,8 @@
 import { randomBytes } from 'node:crypto';
+import {
+  AGENT_SIGNUP_TTL_MS,
+  HOUR_MS,
+} from '@api/agent-auth/agent-signup.constants';
 import { resolveClientNetwork } from '@api/agent-auth/utils/client-network.util';
 import { hashToken, toBase64Url } from '@api/auth/shared/pkce.util';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
@@ -23,8 +27,6 @@ import {
 } from '@nestjs/common';
 import type { RegisterAgentAuthDto } from '../dto/agent-auth.dto';
 
-const HOUR_MS = 60 * 60 * 1000;
-const AGENT_SIGNUP_TTL_MS = 72 * HOUR_MS;
 const MAX_OPEN_AGENT_SIGNUPS = 100;
 const MAX_AGENT_SIGNUPS_PER_NETWORK_PER_HOUR = 5;
 const AGENT_SIGNUP_KEY_RATE_LIMIT = 120;
@@ -33,6 +35,7 @@ const AGENT_SIGNUP_SCOPES: readonly ApiKeyScope[] = [
   ApiKeyScope.BRANDS_READ,
   ApiKeyScope.POSTS_READ,
   ApiKeyScope.POSTS_DRAFT,
+  ApiKeyScope.CREDITS_READ,
 ];
 
 function signupLimitError(description: string): HttpException {
@@ -155,7 +158,9 @@ export class AgentSignupService {
         );
       }
       // tenant-scope-ignore: the limit covers the whole platform, counted before any organization exists
-      const openCount = await tx.agentSignup.count();
+      const openCount = await tx.agentSignup.count({
+        where: { paidAt: null },
+      });
       if (openCount >= MAX_OPEN_AGENT_SIGNUPS) {
         throw signupLimitError(
           'Agent registration is full right now. Try again later, or register with an email.',

@@ -15,6 +15,7 @@ import { UserEntity } from '@api/collections/users/entities/user.entity';
 import { UserSetupService } from '@api/collections/users/services/user-setup.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
+import { recordAgentSignupPayment } from '@api/endpoints/webhooks/stripe/handlers/agent-signup-payment.util';
 import { resolveOrganizationCheckoutCredits } from '@api/endpoints/webhooks/stripe/handlers/starter-checkout-credits.util';
 import { StripeAttributionTrackerService } from '@api/endpoints/webhooks/stripe/handlers/stripe-attribution-tracker.service';
 import { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/handlers/stripe-webhook-support.service';
@@ -289,6 +290,12 @@ export class StripeCheckoutWebhookHandler {
         sessionId: session.id,
       });
     }
+
+    await recordAgentSignupPayment(
+      { apiKeys: this.apiKeysService, prisma: this.prisma },
+      session,
+      subscription.organizationId,
+    );
 
     const amountTax = session.total_details?.amount_tax ?? 0;
     const amountDiscount = session.total_details?.amount_discount ?? 0;

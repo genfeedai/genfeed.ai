@@ -44,6 +44,7 @@ import { UsersService } from '@api/collections/users/services/users.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { StripeController } from '@api/services/integrations/stripe/controllers/stripe.controller';
+import { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
 import { OrganizationBillingAccountService } from '@api/services/integrations/stripe/services/organization-billing-account.service';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
@@ -268,6 +269,7 @@ describe('StripeController', () => {
     moduleRef = await Test.createTestingModule({
       controllers: [StripeController],
       providers: [
+        CheckoutCustomerService,
         {
           provide: LoggerService,
           useValue: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },

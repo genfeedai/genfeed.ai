@@ -1,0 +1,160 @@
+import { HOUR_MS, MINUTE_MS } from '@api/agent-auth/agent-signup.constants';
+import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
+import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { AGENT_SIGNUP_OFFER } from '@genfeedai/pricing';
+import { ConfigService } from '@libs/config/config.service';
+import { Traced } from '@libs/tracing/traced';
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+
+/** Stripe takes 30 minutes to 24 hours; both ends leave room for clock drift. */
+const MIN_CHECKOUT_MS = 31 * MINUTE_MS;
+const MAX_CHECKOUT_MS = 23 * HOUR_MS;
+
+type CheckoutSession = Awaited<
+  ReturnType<StripeService['createPaymentSession']>
+>;
+
+type AgentSignupPayment =
+  | { payment_status: 'paid' | 'processing' }
+  | {
+      checkout_expires: string;
+      checkout_url: string;
+      payment_status: 'unpaid';
+    };
+
+/**
+ * The payment link an agent hands to its person (#6760). A workspace nobody
+ * has claimed has one open link at a time and is paid for once, so asking
+ * again returns the same link, or says the payment is in.
+ */
+@Traced()
+@Injectable()
+export class AgentSignupPaymentService {
+  constructor(
+    private readonly checkoutCustomerService: CheckoutCustomerService,
+    private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
+    private readonly stripeService: StripeService,
+  ) {}
+
+  async getPayment(user: AuthenticatedUser): Promise<AgentSignupPayment> {
+    const signup = await this.findSignup(user);
+    if (signup.paidAt) {
+      return { payment_status: 'paid' };
+    }
+
+    const current = await this.readSession(signup.checkoutSessionId);
+    if (current && current.status !== 'expired') {
+      return this.describe(current);
+    }
+
+    const created = await this.createSession(user, signup.expiresAt);
+    // sql-risk-audit: ignore bulk-write-tenant-review -- claims this key's own signup, scoped to its organization, only while its link is unchanged
+    const { count } = await this.prisma.agentSignup.updateMany({
+      data: { checkoutSessionId: created.id },
+      where: {
+        checkoutSessionId: signup.checkoutSessionId,
+        id: signup.id,
+        organizationId: user.organizationId,
+        paidAt: null,
+      },
+    });
+    if (count === 1) {
+      return this.describe(created);
+    }
+
+    // A simultaneous request saved its link first. This one was never shown
+    // to anybody; close it so the workspace cannot be paid for twice.
+    await this.stripeService.stripe.checkout.sessions.expire(created.id);
+    const winner = await this.findSignup(user);
+    const session = await this.readSession(winner.checkoutSessionId);
+    if (winner.paidAt || !session) {
+      return { payment_status: winner.paidAt ? 'paid' : 'processing' };
+    }
+    return this.describe(session);
+  }
+
+  private async findSignup(user: AuthenticatedUser) {
+    const signup = user.isUnclaimedAgent
+      ? await this.prisma.agentSignup.findFirst({
+          select: {
+            checkoutSessionId: true,
+            expiresAt: true,
+            id: true,
+            paidAt: true,
+          },
+          where: { organizationId: user.organizationId, userId: user.id },
+        })
+      : null;
+    if (!signup) {
+      throw new BadRequestException({
+        error: 'invalid_request',
+        error_description:
+          'This key does not belong to a workspace an agent registered.',
+      });
+    }
+    return signup;
+  }
+
+  private async readSession(
+    sessionId: string | null,
+  ): Promise<CheckoutSession | null> {
+    return sessionId
+      ? this.stripeService.stripe.checkout.sessions.retrieve(sessionId)
+      : null;
+  }
+
+  private async createSession(
+    user: AuthenticatedUser,
+    signupExpiresAt: Date,
+  ): Promise<CheckoutSession> {
+    const appUrl = this.configService.get('GENFEEDAI_APP_URL');
+    const stripePriceId = this.configService.get('STRIPE_PRICE_PAYG');
+    if (!appUrl || !stripePriceId) {
+      throw new ServiceUnavailableException('Payments are not configured');
+    }
+    if (signupExpiresAt.getTime() - Date.now() < MIN_CHECKOUT_MS) {
+      throw new BadRequestException({
+        error: 'expired_token',
+        error_description:
+          'This workspace is about to expire. Register again to get a new payment link.',
+      });
+    }
+
+    const stripeCustomerId =
+      await this.checkoutCustomerService.resolveStripeCustomerId({
+        organizationId: user.organizationId,
+        userId: user.id,
+      });
+    return this.stripeService.createPaymentSession(
+      stripeCustomerId,
+      stripePriceId,
+      appUrl,
+      undefined,
+      undefined,
+      { organizationId: user.organizationId },
+      AGENT_SIGNUP_OFFER,
+      new Date(
+        Math.min(signupExpiresAt.getTime(), Date.now() + MAX_CHECKOUT_MS),
+      ),
+    );
+  }
+
+  /** A completed session is `processing` until Stripe's webhook records it. */
+  private describe(session: CheckoutSession): AgentSignupPayment {
+    if (session.status !== 'open' || !session.url) {
+      return { payment_status: 'processing' };
+    }
+    return {
+      checkout_expires: new Date(session.expires_at * 1000).toISOString(),
+      checkout_url: session.url,
+      payment_status: 'unpaid',
+    };
+  }
+}
