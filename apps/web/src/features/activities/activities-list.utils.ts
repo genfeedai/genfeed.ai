@@ -419,14 +419,15 @@ export function getActivityLifecycleText(
 /**
  * Credits a generation was charged, stamped on its activity when it settled.
  * A row that stands for its charges shows them in any state: the charges have
- * no row of their own.
+ * no row of their own. The id list is empty when the reader may read none of
+ * the charges; the total still stands.
  */
 export function getGenerationCreditAmount(
   activity: Pick<IActivity, 'foldedActivityIds' | 'key' | 'value'>,
 ): number | null {
   if (
     !isCompletedMediaGenerationKey(activity.key) &&
-    !activity.foldedActivityIds?.length
+    !activity.foldedActivityIds
   )
     return null;
   const credits = parseActivityValue(activity.value ?? '')?.credits;

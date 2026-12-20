@@ -2,11 +2,18 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ActivitiesController } from '@api/collections/activities/controllers/activities.controller';
 import { ActivitiesQueryDto } from '@api/collections/activities/dto/activities-query.dto';
-import type { ActivitiesService } from '@api/collections/activities/services/activities.service';
+import type { BulkUpdateActivitiesDto } from '@api/collections/activities/dto/bulk-update-activities.dto';
+import type { UpdateActivityDto } from '@api/collections/activities/dto/update-activity.dto';
+import { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import {
   activity,
+  charge,
+  chargeRow,
+  generationRow,
+  paidFor,
   type Row,
   table,
+  video,
 } from '@api/collections/activities/utils/activity-feed.fixture';
 import { MemberRole } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -27,6 +34,8 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
     _serializer: unknown,
     data: unknown,
   ) => data,
+  serializeSingle: (_request: unknown, _serializer: unknown, data: unknown) =>
+    data,
 }));
 
 const rows = [
@@ -75,10 +84,14 @@ function accessFor(role: MemberRole, brandIds: string[]): BrandAccessService {
   );
 }
 
-function controllerFor(role: MemberRole, brandIds: string[]) {
+function controllerFor(
+  role: MemberRole,
+  brandIds: string[],
+  service: unknown = activitiesService,
+) {
   return new ActivitiesController(
     createMockLogger(),
-    activitiesService as unknown as ActivitiesService,
+    service as ActivitiesService,
     accessFor(role, brandIds),
   );
 }
@@ -188,4 +201,146 @@ describe('activity feed brand access', () => {
       rows.pop();
     }
   });
+});
+
+describe('charges behind a generation a restricted member can see', () => {
+  const generation = 'generation-video-1';
+
+  const READ = { data: { isRead: true }, isRead: true };
+
+  function activityRows(state: Row = READ): Row[] {
+    const folded = { foldedIntoId: generation };
+    return [
+      { ...generationRow(video('video-1'), state) },
+      { ...chargeRow('tx-own', { ...state, ...folded }) },
+      { ...chargeRow('tx-brandless', { ...folded, brandId: null }) },
+    ];
+  }
+
+  /** A read video whose own-brand charge is read, and its brandless one not. */
+  function feedFor(
+    role: MemberRole,
+    brandIds: string[],
+    activities = activityRows(),
+  ) {
+    const asset = video('video-1');
+    const service = new ActivitiesService(
+      asPrismaService({
+        $transaction: async (writes: Promise<unknown>[]) =>
+          await Promise.all(writes),
+        activity: table(activities),
+        creditTransaction: table([
+          charge('tx-own', 70, paidFor('video-1')),
+          charge('tx-brandless', 8, { ...paidFor('video-1'), brandId: null }),
+        ]),
+        ingredient: table([asset]),
+      }),
+      createMockLogger(),
+    );
+    vi.spyOn(service, 'attachDisplayContext').mockImplementation(
+      async (docs) => docs,
+    );
+    return controllerFor(role, brandIds, service);
+  }
+
+  async function read(controller: ActivitiesController) {
+    const { docs } = (await controller.findAll(
+      {} as Request,
+      query(),
+      member,
+    )) as unknown as { docs: Row[] };
+    const { unreadCount } = await controller.unreadCount(
+      {} as Request,
+      query(),
+      member,
+    );
+    const [row] = docs;
+    return {
+      chargeIds: row?.foldedActivityIds,
+      credits: JSON.parse(String(row?.value)).credits,
+      isRead: row?.isRead,
+      unreadCount,
+    };
+  }
+
+  it('keeps a charge of no brand out of their row, badge and search', async () => {
+    const controller = feedFor(MemberRole.CREATOR, ['brand-1']);
+
+    expect(await read(controller)).toEqual({
+      chargeIds: ['charge-tx-own'],
+      credits: 78,
+      isRead: true,
+      unreadCount: 0,
+    });
+    expect(
+      await idsListedFor(controller, member, { search: 'tx-brandless' }),
+    ).toEqual([]);
+    expect(
+      await idsListedFor(controller, member, { search: 'tx-own' }),
+    ).toEqual([generation]);
+  });
+
+  it('shows all of it to an organization admin', async () => {
+    const controller = feedFor(MemberRole.ADMIN, []);
+
+    expect(await read(controller)).toEqual({
+      chargeIds: ['charge-tx-own', 'charge-tx-brandless'],
+      credits: 78,
+      isRead: false,
+      unreadCount: 1,
+    });
+    expect(
+      await idsListedFor(controller, member, { search: 'tx-brandless' }),
+    ).toEqual([generation]);
+  });
+
+  const markRead = {
+    'one row': (controller: ActivitiesController) =>
+      controller.update(
+        {} as Request,
+        generation,
+        { isRead: true } as UpdateActivityDto,
+        member,
+      ),
+    'several rows': (controller: ActivitiesController) =>
+      controller.bulkUpdate(
+        {} as Request,
+        { ids: [generation], isRead: true } as BulkUpdateActivitiesDto,
+        member,
+      ),
+  };
+
+  it.each(Object.entries(markRead))(
+    'leaves a charge they cannot read unread when they mark %s read',
+    async (_name, mark) => {
+      const activities = activityRows({});
+      const controller = feedFor(MemberRole.CREATOR, ['brand-1'], activities);
+
+      await mark(controller);
+
+      expect(activities.map(({ data }) => (data as Row).isRead)).toEqual([
+        true,
+        true,
+        undefined,
+      ]);
+      expect(
+        await controller.unreadCount({} as Request, query(), member),
+      ).toEqual({ unreadCount: 0 });
+    },
+  );
+
+  it.each(Object.entries(markRead))(
+    'marks every charge read when an organization admin marks %s read',
+    async (_name, mark) => {
+      const activities = activityRows({});
+
+      await mark(feedFor(MemberRole.ADMIN, [], activities));
+
+      expect(activities.map(({ data }) => (data as Row).isRead)).toEqual([
+        true,
+        true,
+        true,
+      ]);
+    },
+  );
 });
