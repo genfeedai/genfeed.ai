@@ -2,6 +2,7 @@ import type {
   OwedSettlement,
   RecordOwedSettlementInput,
 } from '@api/collections/credits/interfaces/owed-settlement.interface';
+import type { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
 import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
@@ -73,11 +74,6 @@ export function createStepChargeLedger(
       };
     },
     getOrganizationCreditsBalance: async () => available(),
-    recordOwedSettlement: async (params: RecordOwedSettlementInput) => {
-      if (!holds.has(params.reservationId)) return false;
-      owed.set(params.reservationId, params.owed);
-      return true;
-    },
     releaseReservation: async (params: { reservationId: string }) => {
       holds.delete(params.reservationId);
     },
@@ -146,7 +142,15 @@ export function createStepChargeLedger(
     },
   });
 
-  const workCharge = new WorkChargeService(credits, logger);
+  const reservations = {
+    recordOwedSettlement: async (params: RecordOwedSettlementInput) => {
+      if (!holds.has(params.reservationId)) return false;
+      owed.set(params.reservationId, params.owed);
+      return true;
+    },
+  } as unknown as CreditReservationService;
+
+  const workCharge = new WorkChargeService(credits, reservations, logger);
 
   return {
     balance: () => balance,

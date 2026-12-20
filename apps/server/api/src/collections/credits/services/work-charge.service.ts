@@ -3,6 +3,7 @@ import type {
   WorkCharge,
   WorkChargeReceipt,
 } from '@api/collections/credits/interfaces/work-charge.interface';
+import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { isPrismaUniqueConstraintError } from '@api/collections/shared/slug-allocation.util';
 import {
@@ -26,6 +27,7 @@ import { Injectable } from '@nestjs/common';
 export class WorkChargeService {
   constructor(
     private readonly credits: CreditsUtilsService,
+    private readonly reservations: CreditReservationService,
     private readonly loggerService: LoggerService,
   ) {}
 
@@ -158,7 +160,7 @@ export class WorkChargeService {
     let isKept = false;
     let recordError: unknown;
     try {
-      isKept = await this.credits.recordOwedSettlement(input);
+      isKept = await this.reservations.recordOwedSettlement(input);
     } catch (caught: unknown) {
       recordError = caught;
     }
