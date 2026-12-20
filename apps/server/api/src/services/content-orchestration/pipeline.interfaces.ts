@@ -101,7 +101,7 @@ export interface StepExecutionContext {
 
 // Step charges
 
-export interface PipelineChargeLabel {
+interface PipelineChargeLabel {
   description: string;
   source: ActivitySource;
 }
