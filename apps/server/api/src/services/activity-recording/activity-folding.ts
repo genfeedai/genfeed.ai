@@ -30,6 +30,34 @@ export type FoldableActivity = Pick<
   'action' | 'entityId' | 'entityModel' | 'organizationId'
 >;
 
+/** What a row is about: the group of rows that one of them stands for. */
+interface Subject {
+  entityId: string;
+  kind: 'charge' | 'generation' | 'post';
+  organizationId: string;
+}
+
+function subjectOf({
+  action,
+  entityId,
+  entityModel,
+  organizationId,
+}: FoldableActivity): Subject | null {
+  if (!organizationId || !entityId || !action) return null;
+  const kind =
+    entityModel === CHARGE_MODEL
+      ? 'charge'
+      : POST_EVENT_KEYS.includes(action)
+        ? 'post'
+        : MEDIA_GENERATION_KEYS.includes(action)
+          ? 'generation'
+          : null;
+  return kind && { entityId, kind, organizationId };
+}
+
+const subjectKey = (subject: Subject | null) =>
+  subject && `${subject.entityId}:${subject.organizationId}:${subject.kind}`;
+
 /** Rows of one subject recorded at the same time cannot see each other. */
 async function lockSubject(client: FoldingClient, id: string): Promise<void> {
   await client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`activity-folding:${id}`}))`;
@@ -83,7 +111,6 @@ async function foldPost(
   organizationId: string,
   postId: string,
 ): Promise<void> {
-  await lockSubject(client, postId);
   const standIn = await findStandIn(
     client,
     organizationId,
@@ -103,10 +130,8 @@ async function foldCharge(
   client: FoldingClient,
   organizationId: string,
   chargeId: string,
+  assetId: string,
 ): Promise<void> {
-  const assetId = await findPaidAsset(client, organizationId, chargeId);
-  if (!assetId) return;
-  await lockSubject(client, assetId);
   const standIn = await findStandIn(
     client,
     organizationId,
@@ -125,7 +150,6 @@ async function foldGeneration(
   organizationId: string,
   assetId: string,
 ): Promise<void> {
-  await lockSubject(client, assetId);
   const charges = await loadAssetCharges(client, organizationId, assetId);
   if (!charges) return;
   const standIn = await findStandIn(
@@ -148,27 +172,61 @@ async function foldGeneration(
     });
 }
 
+/** Takes every lock in one order, so two callers never wait for each other. */
+async function foldSubjects(
+  client: FoldingClient,
+  rows: readonly FoldableActivity[],
+  release?: () => Promise<void>,
+): Promise<void> {
+  const subjects = new Map(
+    rows.flatMap((row) => {
+      const subject = subjectOf(row);
+      return subject ? [[subjectKey(subject), subject] as const] : [];
+    }),
+  );
+  const locks = new Set<string>();
+  const folds: (() => Promise<void>)[] = [];
+  for (const { entityId, kind, organizationId } of subjects.values()) {
+    if (kind === 'charge') {
+      const assetId = await findPaidAsset(client, organizationId, entityId);
+      if (!assetId) continue;
+      locks.add(assetId);
+      folds.push(() => foldCharge(client, organizationId, entityId, assetId));
+    } else {
+      const fold = kind === 'post' ? foldPost : foldGeneration;
+      locks.add(entityId);
+      folds.push(() => fold(client, organizationId, entityId));
+    }
+  }
+  for (const id of [...locks].sort()) await lockSubject(client, id);
+  await release?.();
+  for (const fold of folds) await fold();
+}
+
 /** Brings the marks around the given rows up to date, after they were written. */
 export async function foldActivities(
   client: FoldingClient,
   rows: readonly FoldableActivity[],
 ): Promise<void> {
-  const tasks = new Map<string, () => Promise<void>>();
-  for (const { action, entityId, entityModel, organizationId } of rows) {
-    if (!organizationId || !entityId || !action) continue;
-    const fold =
-      entityModel === CHARGE_MODEL
-        ? foldCharge
-        : POST_EVENT_KEYS.includes(action)
-          ? foldPost
-          : MEDIA_GENERATION_KEYS.includes(action)
-            ? foldGeneration
-            : undefined;
-    if (fold)
-      tasks.set(`${entityId}:${organizationId}`, () =>
-        fold(client, organizationId, entityId),
-      );
-  }
-  // One order for every caller, so two of them never wait for each other.
-  for (const key of [...tasks.keys()].sort()) await tasks.get(key)?.();
+  await foldSubjects(client, rows);
+}
+
+/**
+ * Brings the marks up to date after one row was changed. A row that is now
+ * about something else leaves its old group: it no longer stands for those
+ * rows, and none of them stands for it.
+ */
+export async function refoldActivity(
+  client: FoldingClient,
+  before: FoldableActivity,
+  after: FoldableActivity & Pick<Activity, 'id'>,
+): Promise<void> {
+  const { id, organizationId } = after;
+  const moved = subjectKey(subjectOf(before)) !== subjectKey(subjectOf(after));
+  await foldSubjects(client, moved ? [before, after] : [after], async () => {
+    if (moved && organizationId)
+      await markRows(client, organizationId, null, {
+        OR: [{ id }, { foldedIntoId: id }],
+      });
+  });
 }

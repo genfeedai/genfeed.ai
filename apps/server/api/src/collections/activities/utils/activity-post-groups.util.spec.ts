@@ -318,7 +318,10 @@ describe('collapsePostActivities', () => {
         'scheduled',
         'publishing',
         `2026-11-26T08:${String(10 + index).padStart(2, '0')}:00Z`,
-        { isRead: index !== 0 } as Partial<ActivityDocument>,
+        {
+          foldedIntoId: index === 20 ? null : 'many-20',
+          isRead: index !== 0,
+        } as Partial<ActivityDocument>,
       ),
     );
 

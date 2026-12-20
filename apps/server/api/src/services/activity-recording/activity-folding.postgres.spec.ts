@@ -30,7 +30,7 @@ const connectionString = process.env.BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL;
 const BACKFILL = readFileSync(
   resolve(
     __dirname,
-    '../../../../../../packages/prisma/prisma/migrations/20261220090200_backfill_activity_folded_into/migration.sql',
+    '../../../../../../packages/prisma/prisma/migrations/20261220090400_backfill_activity_folded_into/migration.sql',
   ),
   'utf8',
 );

@@ -44,21 +44,24 @@ function matchesField(actual: unknown, filter: unknown): boolean {
       actual,
     );
     if (isAnyNull(filter.equals)) return value == null;
-    return 'equals' in filter
-      ? value === filter.equals
-      : contains(value, filter.array_contains);
+    if ('equals' in filter) return value === filter.equals;
+    if (typeof filter.string_contains === 'string')
+      return (
+        typeof value === 'string' && value.includes(filter.string_contains)
+      );
+    return contains(value, filter.array_contains);
   }
-  const operators: Record<string, (bound: never) => boolean> = {
-    gt: (bound) => (actual as number) > bound,
-    gte: (bound) => (actual as number) >= bound,
-    in: (values: unknown[]) => values.includes(actual),
-    lte: (bound) => (actual as number) <= bound,
+  const operators: Record<string, (bound: unknown) => boolean> = {
+    gt: (bound) => comparable(actual) > comparable(bound),
+    gte: (bound) => comparable(actual) >= comparable(bound),
+    in: (values) => Array.isArray(values) && values.includes(actual),
+    lte: (bound) => comparable(actual) <= comparable(bound),
     not: (value) => (actual ?? null) !== value,
-    notIn: (values: unknown[]) => !values.includes(actual),
+    notIn: (values) => Array.isArray(values) && !values.includes(actual),
   };
   if (Object.keys(filter).every((key) => key in operators))
     return Object.entries(filter).every(([key, bound]) =>
-      operators[key]?.(bound as never),
+      operators[key]?.(bound),
     );
   return isObject(actual) && matches(actual, filter);
 }
@@ -114,9 +117,22 @@ export function table(rows: Row[]) {
   const findMany = async ({ orderBy, skip = 0, take, where }: FindManyArgs) =>
     listed(where)
       .sort((a, b) => (orderBy ? compareRows(a, b, orderBy) : 0))
-      .slice(skip, take === undefined ? undefined : skip + take);
+      .slice(skip, take === undefined ? undefined : skip + take)
+      .map((row) => ({ ...row }));
   return {
     count: async ({ where }: { where?: Row }) => listed(where).length,
+    create: async ({ data }: { data: Row }) => {
+      const row: Row = {
+        createdAt: AT,
+        foldedIntoId: null,
+        id: `row-${rows.length}`,
+        isDeleted: false,
+        updatedAt: AT,
+        ...data,
+      };
+      rows.push(row);
+      return { ...row };
+    },
     findFirst: async (args: FindManyArgs) => (await findMany(args))[0] ?? null,
     findMany,
     groupBy: async ({ by, where }: { by: string[]; where?: Row }) => {
@@ -136,7 +152,7 @@ export function table(rows: Row[]) {
     update: async ({ data, where }: { data: Row; where: Row }) => {
       const [row] = listed(where);
       if (!row) throw new Error('Record to update not found');
-      return Object.assign(row, data);
+      return { ...Object.assign(row, data) };
     },
     updateMany: async ({ data, where }: { data: Row; where: Row }) => {
       const updated = listed(where);

@@ -20,10 +20,10 @@ import {
 import { hydrateGenerationActivity } from '@api/collections/activities/utils/generation-activity.util';
 import { foldGenerationCharges } from '@api/collections/activities/utils/generation-charge-groups.util';
 import { GENERATION_INGREDIENT_SELECT } from '@api/collections/activities/utils/generation-ingredient.select';
-import { normalizeActionOrigin, withActionOriginMetadata } from '@api/index';
 import {
   type FoldableActivity,
   foldActivities,
+  refoldActivity,
 } from '@api/services/activity-recording/activity-folding';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
@@ -37,9 +37,17 @@ import {
 import type { Prisma } from '@genfeedai/prisma';
 import type { AggregationOptions } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
-import { getTenantContext } from '@libs/prisma/tenant-context';
+import {
+  getTenantContext,
+  runWithTenantContext,
+} from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
+
+/** Whose rows a write may touch: the organization's, or also the user's own. */
+type ActivityAccess =
+  | { organizationId: string }
+  | { OR: ({ organizationId: string } | { userId: string })[] };
 
 /**
  * Reads and read-state edits for activities. Recording an activity (create,
@@ -289,67 +297,79 @@ export class ActivitiesService extends BaseService<
 
     const updated = await super.patch(id, { ...mutation });
     if (updateDto.isRead === true && existing?.organizationId) {
-      const foldedRows = await this.loadUnreadFoldedRows(
-        existing.organizationId,
-        [id],
-      );
+      const access = { organizationId: existing.organizationId };
+      const foldedRows = await this.loadUnreadFoldedRows(access, [id]);
       if (foldedRows.length) {
-        await this.prisma.$transaction(
-          this.markRowsRead(existing.organizationId, foldedRows),
-        );
+        await this.prisma.$transaction(this.markRowsRead(access, foldedRows));
       }
     }
-    if (updateDto.isDeleted !== undefined) await this.refold([updated]);
+    if (
+      existing &&
+      (updateDto.isDeleted !== undefined ||
+        updated.action !== existing.action ||
+        (updated.entityId ?? null) !== (existing.entityId ?? null) ||
+        (updated.entityModel ?? null) !== (existing.entityModel ?? null))
+    ) {
+      await this.prisma.$transaction((tx) =>
+        refoldActivity(tx, existing, updated),
+      );
+    }
     return updated;
   }
 
-  /** The rows a listed row stands for have no row of their own to open. */
+  /**
+   * The rows a listed row stands for have no row of their own to open. `access`
+   * is the proof the listed rows passed, which each folded row must pass too.
+   */
   private async loadUnreadFoldedRows(
-    organizationId: string,
+    access: ActivityAccess,
     ids: string[],
   ): Promise<Pick<ActivityDocument, 'data' | 'id'>[]> {
     // sql-risk-audit: ignore unbounded-read -- Only the rows folded into the given ones: a generation's charges or a post's events. A take could leave one unread that nobody can open.
+    // tenant-scope-ignore: `access` is the caller's owner-or-organization proof, applied to every folded row
     return await this.prisma.activity.findMany({
       select: { data: true, id: true },
-      where: scopedWhere(organizationId, {
-        AND: [FOLDED_WHERE, UNREAD_WHERE],
+      where: {
+        AND: [FOLDED_WHERE, UNREAD_WHERE, access],
         foldedIntoId: { in: ids },
-      }),
+        isDeleted: false,
+      },
     });
   }
 
   private markRowsRead(
-    organizationId: string,
+    access: ActivityAccess,
     rows: Pick<ActivityDocument, 'data' | 'id'>[],
   ) {
     return rows.map((row) =>
+      // tenant-scope-ignore: `access` is the caller's owner-or-organization proof, repeated on the write
       this.prisma.activity.update({
         data: { data: this.withReadState(row.data, true) },
-        where: scopedWhere(organizationId, { id: row.id }),
+        where: { ...access, id: row.id, isDeleted: false },
       }),
     );
   }
 
-  /** A deleted row stands for nothing: its folded rows need another, or none. */
+  /**
+   * A deleted row stands for nothing: its folded rows need another, or none.
+   * A user's own row can belong to another organization than the one they are
+   * in, so each organization's marks are kept under its own scope.
+   */
   private async refold(rows: FoldableActivity[]): Promise<void> {
-    await this.prisma.$transaction((tx) => foldActivities(tx, rows));
+    const organizationIds = new Set(rows.map((row) => row.organizationId));
+    for (const organizationId of organizationIds) {
+      if (!organizationId) continue;
+      const group = rows.filter((row) => row.organizationId === organizationId);
+      await runWithTenantContext({ organizationId }, () =>
+        this.prisma.$transaction((tx) => foldActivities(tx, group)),
+      );
+    }
   }
 
   /** The stored `data` with the read state set and every other key kept. */
   private withReadState(data: unknown, isRead: boolean): Prisma.InputJsonValue {
     const currentData = this.isRecordObject(data) ? data : {};
-    return withActionOriginMetadata(
-      { ...currentData, isRead },
-      {
-        ...(typeof currentData.actorUserId === 'string'
-          ? { actorUserId: currentData.actorUserId }
-          : {}),
-        ...(typeof currentData.apiKeyId === 'string'
-          ? { apiKeyId: currentData.apiKeyId }
-          : {}),
-        origin: normalizeActionOrigin(currentData.origin),
-      },
-    ) as Prisma.InputJsonValue;
+    return { ...currentData, isRead } as Prisma.InputJsonObject;
   }
 
   /**
@@ -379,7 +399,9 @@ export class ActivitiesService extends BaseService<
     }
 
     const uniqueIds = [...new Set(ids)];
+    const access = { OR: [{ userId }, { organizationId }] };
 
+    // tenant-scope-ignore: each row passes the caller's owner-or-organization proof; a user's own row can sit in another organization
     const permitted = await this.prisma.activity.findMany({
       select: {
         action: true,
@@ -427,7 +449,7 @@ export class ActivitiesService extends BaseService<
         }
       } else {
         const foldedRows = isRead
-          ? await this.loadUnreadFoldedRows(organizationId, writeIds)
+          ? await this.loadUnreadFoldedRows(access, writeIds)
           : [];
         await this.prisma.$transaction([
           ...writeIds.map((id) => {
@@ -447,7 +469,7 @@ export class ActivitiesService extends BaseService<
             });
           }),
           ...this.markRowsRead(
-            organizationId,
+            access,
             foldedRows.filter(({ id }) => !permittedById.has(id)),
           ),
         ]);

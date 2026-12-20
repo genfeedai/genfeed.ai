@@ -7501,7 +7501,7 @@ model Activity {
   /// its credit charges, a post's newest event for its older ones. Null for a
   /// row the feed shows on its own. Kept by the recording API.
   foldedIntoId   String?
-  foldedInto     Activity?     @relation("ActivityFolding", fields: [foldedIntoId], references: [id], onDelete: SetNull)
+  foldedInto     Activity?     @relation("ActivityFolding", fields: [foldedIntoId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
   foldedRows     Activity[]    @relation("ActivityFolding")
   isDeleted      Boolean       @default(false)
   createdAt      DateTime      @default(now())
@@ -7509,6 +7509,7 @@ model Activity {
   notificationEvents     NotificationEvent[]
   notificationInboxItems NotificationInboxItem[]
 
+  @@unique([id, organizationId])
   @@index([isDeleted, createdAt(sort: Desc)], map: "activities_deleted_created_at_idx")
   @@index([organizationId, isDeleted, createdAt(sort: Desc)], map: "activities_org_deleted_created_at_idx")
   @@index([organizationId, entityId, isDeleted, createdAt(sort: Desc), id(sort: Desc)], map: "activities_org_entity_deleted_created_id_idx")

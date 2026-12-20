@@ -312,6 +312,7 @@ export const loadChargeOutputs = traced(
   ): Promise<Map<string, ChargeOutput>> =>
     resolveChargeOutputs(prisma, activities, (where) =>
       // sql-risk-audit: ignore unbounded-read -- Only the outputs of the charges on one activity page: named asset ids, or the assets of one generation action per charge. A take could drop an output and misreport its charge.
+      // tenant-scope-ignore: resolveChargeOutputs builds `where` with the charges' own organization ids
       prisma.ingredient.findMany({
         select: { ...GENERATION_INGREDIENT_SELECT, sourceActionId: true },
         where,

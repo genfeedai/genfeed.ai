@@ -61,6 +61,7 @@ async function groupByGeneration(
     ledgerCharges.map((charge) => toChargeActivity(charge, organizationId)),
     (where) =>
       // sql-risk-audit: ignore unbounded-read -- Only the assets the given charges name, or those of their generation action. A take could drop one and fold a charge for several into the first.
+      // tenant-scope-ignore: resolveChargeOutputs builds `where` with the charges' own organization ids
       prisma.ingredient.findMany({ select: PAID_ASSET_SELECT, where }),
   );
   const paid = new Map<string, PaidGeneration>();
@@ -110,7 +111,8 @@ export async function loadAssetCharges(
       OR: [
         { referenceId: ingredientId },
         { reservation: { workloadId: { in: workloadIds } } },
-        { metadata: { equals: ingredientId, path: ['assetId'] } },
+        // The asset id is stored as it was sent, spaces included.
+        { metadata: { path: ['assetId'], string_contains: ingredientId } },
         {
           metadata: {
             array_contains: [{ ingredientId }],

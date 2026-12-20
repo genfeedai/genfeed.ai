@@ -11,14 +11,6 @@
     {
       "delegate": "activity",
       "file": "apps/server/api/src/collections/activities/services/activities.service.ts",
-      "fingerprint": "2a45ea55294aefe841d7",
-      "method": "findMany",
-      "model": "Activity",
-      "reason": "missing-organization-id"
-    },
-    {
-      "delegate": "activity",
-      "file": "apps/server/api/src/collections/activities/services/activities.service.ts",
       "fingerprint": "a12e072d00132dc0d063",
       "method": "updateMany",
       "model": "Activity",

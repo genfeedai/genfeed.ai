@@ -1,7 +1,13 @@
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import {
+  at,
+  charge,
+  chargeRow,
+  generationRow,
+  paidFor,
   type Row,
   table,
+  video,
 } from '@api/collections/activities/utils/activity-feed.fixture';
 import { GENERATION_INGREDIENT_SELECT } from '@api/collections/activities/utils/generation-ingredient.select';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
@@ -14,7 +20,10 @@ import {
   IngredientCategory,
   IngredientStatus,
 } from '@genfeedai/contracts';
-import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import {
+  getTenantContext,
+  runWithTenantContext,
+} from '@libs/prisma/tenant-context';
 
 describe('ActivitiesService action origin', () => {
   const logger = {
@@ -588,5 +597,133 @@ describe('ActivitiesService unread count', () => {
     await expect(
       service.countUnread({ ...scope, foldedIntoId: null }),
     ).resolves.toBe(1);
+  });
+});
+
+describe('ActivitiesService writes to a row that stands for others', () => {
+  const MEMBER = { organizationId: 'org-1', userId: 'user-1' };
+
+  /** A video in `organizationId` generated twice; the newest row stands. */
+  function makeFeed(organizationId = 'org-1', data: Row = {}) {
+    const own = { organizationId };
+    const asset = video('video-1', own);
+    const owned = { ...own, data, userId: 'user-1' };
+    const rows = [
+      generationRow(asset, { ...owned, createdAt: at(1), id: 'older' }),
+      generationRow(asset, { ...owned, createdAt: at(3), id: 'newer' }),
+      chargeRow('tx', { ...owned, foldedIntoId: 'newer' }),
+    ] as unknown as Row[];
+    const activity = table(rows);
+    const spied = {
+      ...activity,
+      findFirst: vi.fn(activity.findFirst),
+      findMany: vi.fn(activity.findMany),
+      update: vi.fn(activity.update),
+      updateMany: vi.fn(activity.updateMany),
+    };
+    const prisma = {
+      $executeRaw: async () => 0,
+      $transaction: async (
+        work: Promise<unknown>[] | ((tx: unknown) => unknown),
+      ) => (typeof work === 'function' ? work(prisma) : Promise.all(work)),
+      activity: spied,
+      creditTransaction: table([
+        charge('tx', 78, { ...own, ...paidFor('video-1') }),
+      ]),
+      ingredient: table([asset]),
+    };
+    const service = new ActivitiesService(
+      prisma as never,
+      { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
+    );
+    const stored = (id: string) => rows.find((row) => row.id === id);
+    const asMember = <T>(work: () => Promise<T>) =>
+      runWithTenantContext({ organizationId: 'org-1' }, work);
+    return { activity: spied, asMember, service, stored };
+  }
+
+  it.each<[string, Row]>([
+    ['is deleted', { isDeleted: true }],
+    ['moves to another asset', { entityId: 'video-2' }],
+    ['stops being a generation', { key: ActivityKey.POST_PUBLISHED }],
+  ])('hands its charge to the next row when one %s', async (_name, change) => {
+    const { asMember, service, stored } = makeFeed();
+
+    await asMember(() => service.patch('newer', change));
+
+    expect(stored('charge-tx')?.foldedIntoId).toBe('older');
+  });
+
+  it('marks its charge read and keeps what else the charge stored', async () => {
+    const provenance = {
+      generationEntry: 'agent',
+      isConfirmedInConversation: true,
+      origin: ActionOrigin.MCP,
+      youtubeApprovalId: 'approval-1',
+    };
+    const { asMember, service, stored } = makeFeed('org-1', provenance);
+
+    await asMember(() => service.patch('newer', { isRead: true }));
+
+    expect(stored('charge-tx')?.data).toEqual({ ...provenance, isRead: true });
+  });
+
+  it('keeps every stored key when a list is marked read', async () => {
+    const provenance = { generationEntry: 'agent', youtubeApprovalId: 'a-1' };
+    const { asMember, service, stored } = makeFeed('org-1', provenance);
+
+    await asMember(() =>
+      service.bulkUpdateScoped({ ids: ['newer'], isRead: true, ...MEMBER }),
+    );
+
+    for (const id of ['newer', 'charge-tx'])
+      expect(stored(id)?.data).toEqual({ ...provenance, isRead: true });
+    expect(stored('older')?.data).toEqual(provenance);
+  });
+
+  it("marks the charge of the user's own row in another organization", async () => {
+    const { activity, asMember, service, stored } = makeFeed('org-2');
+
+    await asMember(() =>
+      service.bulkUpdateScoped({ ids: ['newer'], isRead: true, ...MEMBER }),
+    );
+
+    expect(stored('charge-tx')?.data).toEqual({ isRead: true });
+    await asMember(async () => {
+      expectCloudGuardPasses('Activity', 'findMany', activity.findMany);
+      expectCloudGuardPasses('Activity', 'update', activity.update);
+    });
+  });
+
+  it("leaves a colleague's charge in another organization unread", async () => {
+    const { asMember, service, stored } = makeFeed('org-2');
+    Object.assign(stored('charge-tx') ?? {}, { userId: 'user-2' });
+
+    await asMember(() =>
+      service.bulkUpdateScoped({ ids: ['newer'], isRead: true, ...MEMBER }),
+    );
+
+    expect(stored('newer')?.data).toEqual({ isRead: true });
+    expect(stored('charge-tx')?.data).toEqual({});
+  });
+
+  it('refolds a deleted row under its own organization', async () => {
+    const { activity, asMember, service, stored } = makeFeed('org-2');
+    const scopes: unknown[] = [];
+    const findFirst = activity.findFirst.getMockImplementation();
+    activity.findFirst.mockImplementation(async (args) => {
+      scopes.push([
+        getTenantContext()?.organizationId,
+        args.where?.organizationId,
+      ]);
+      return (await findFirst?.(args)) ?? null;
+    });
+
+    await asMember(() =>
+      service.bulkUpdateScoped({ ids: ['newer'], isDeleted: true, ...MEMBER }),
+    );
+
+    expect(stored('charge-tx')?.foldedIntoId).toBe('older');
+    expect(scopes).toEqual([['org-2', 'org-2']]);
   });
 });

@@ -43,7 +43,7 @@ function isPostEvent(activity: ActivityDocument): boolean {
 }
 
 /** Feed order: newest first, ties broken by id so it never shuffles. */
-export function compareNewestFirst(
+function compareNewestFirst(
   a: Pick<ActivityDocument, 'createdAt' | 'id'>,
   b: Pick<ActivityDocument, 'createdAt' | 'id'>,
 ): number {
@@ -206,10 +206,14 @@ export const collapsePostActivities = traced(
       return {
         ...activity,
         ...(ingredient ? { ingredient } : {}),
-        // Only the row that stands for the post answers for its other events.
-        isRead: activity.foldedIntoId
-          ? activity.isRead
-          : summary.events.every((event) => event.isRead === true),
+        // A row answers for itself and for the events it stands for, so one
+        // listed on its own never reports another row's read state.
+        isRead:
+          activity.isRead === true &&
+          summary.events.every(
+            (event) =>
+              event.foldedIntoId !== activity.id || event.isRead === true,
+          ),
         postGroup: summary.group,
         ...(preview ? { preview } : {}),
       };
