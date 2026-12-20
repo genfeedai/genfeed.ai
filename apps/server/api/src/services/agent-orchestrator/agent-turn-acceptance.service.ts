@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { getActionOriginContext } from '@api/action-origin/action-origin.context';
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
+import { AGENT_THREAD_MODEL_CHOICES_CONFIG_KEY } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
 import { SettingsService } from '@api/collections/settings/services/settings.service';
 import { normalizeRequestedSkillSlugs } from '@api/collections/skills/utils/requested-skill-slugs.util';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
@@ -589,6 +590,13 @@ export class AgentTurnAcceptanceService {
       request.agentMode ?? (await this.resolveDefaultAgentMode(context.userId));
     const createData = {
       ...preparedScope.initialScopeFields,
+      ...(request.modelChoices
+        ? {
+            config: {
+              [AGENT_THREAD_MODEL_CHOICES_CONFIG_KEY]: request.modelChoices,
+            },
+          }
+        : {}),
       id: threadId,
       mode,
       organizationId: context.organizationId,
