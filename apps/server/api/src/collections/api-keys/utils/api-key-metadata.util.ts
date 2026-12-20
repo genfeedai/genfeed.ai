@@ -3,8 +3,10 @@ import {
   API_KEY_ACTION_ORIGIN_PROOF_METADATA_KEY,
 } from '@genfeedai/contracts';
 import {
+  AGENT_SIGNUP_API_KEY_KIND,
   API_KEY_ALLOWED_BRANDS_METADATA_KEY,
   CONNECT_GENFEED_VERIFICATION_METADATA_KEY,
+  isAgentSignupApiKey,
   isOperatorApiKey,
   OPERATOR_API_KEY_ACCESS_METADATA_KEY,
   OPERATOR_API_KEY_KIND,
@@ -87,4 +89,16 @@ export function existingOperatorMetadata(
     [OPERATOR_API_KEY_ACCESS_METADATA_KEY]:
       asMetadataRecord(metadata)[OPERATOR_API_KEY_ACCESS_METADATA_KEY],
   };
+}
+
+/**
+ * Keeps an unclaimed agent's key one when its metadata is edited or the key is
+ * rotated: only its kind holds it to the routes opened for it.
+ */
+export function existingAgentSignupMetadata(
+  metadata: unknown,
+): Record<string, unknown> {
+  return isAgentSignupApiKey(metadata)
+    ? { kind: AGENT_SIGNUP_API_KEY_KIND }
+    : {};
 }

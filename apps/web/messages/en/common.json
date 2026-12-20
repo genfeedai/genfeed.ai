@@ -742,12 +742,11 @@
     "collection": {
       "agents": "{count, plural, one {# agent} other {# agents}}",
       "all": "All programs",
-      "credits": "{used} / {allocated} credits",
-      "creditsProgress": "{percent}% of credits used",
+      "budgetProgress": "{percent}% of budget used",
       "lastRun": "Last run {time}",
       "loadError": "Programs couldn't load.",
       "needsYou": "Needs you",
-      "needsYouDescription": "Paused, or out of allocated credits.",
+      "needsYouDescription": "Paused, or out of budget.",
       "open": "Open",
       "openLabel": "Open {label}",
       "retry": "Retry",
@@ -1422,6 +1421,8 @@
         "loadError": "Your chat accounts did not load.",
         "tryAgain": "Try again",
         "connectDescription": "Scan a code with your phone, or open the chat on this device.",
+        "connectAccount": "Connect {account}",
+        "connectXDescription": "Mention @GenfeedAI in a post or reply on X to start a private thread in {organization}. Anyone who can post from this account can start one.",
         "connect": "Connect",
         "newCode": "Get a new code",
         "scanDescription": "Scan the code with your phone, or open {platform} on this device, then press Start in the chat.",
@@ -1438,6 +1439,7 @@
         "startError": "The code could not be created. Try again.",
         "expired": "This code has expired.",
         "taken": "This chat account is connected to another Genfeed account or workspace. Send /unlink in the chat first.",
+        "takenX": "This X account is connected to another Genfeed account or workspace. Disconnect it there first.",
         "confirmError": "The account was not connected. Try again."
       }
     },
@@ -2148,7 +2150,7 @@
       "edit": "Edit agent",
       "card": {
         "brand": "Brand: {brand}",
-        "creditsToday": "{used} / {budget} credits today",
+        "dailyLimit": "{percent}% of today's limit used",
         "lastRun": "Ran {time}",
         "workflow": "Workflow: {workflow}"
       },
@@ -2165,9 +2167,9 @@
         "lastRunFailed": "Last run failed",
         "paused": "Paused",
         "pausedAfterFailures": "Paused after {count, plural, one {# failed run} other {# failed runs}}",
-        "pausedLowCredits": "Paused: not enough credits (needs {threshold})"
+        "pausedLowCredits": "Paused: usage running low"
       },
-      "topUp": "Add credits"
+      "topUp": "Top up"
     },
     "scheduled": {
       "title": "Scheduled",
@@ -2292,7 +2294,7 @@
       "activityRunBudgetExhausted": "Run stopped — budget exhausted",
       "activityRunCompleted": "Run completed",
       "activityRunFailed": "Run failed",
-      "activityRunGenerated": "{count} generated · {credits} credits",
+      "activityRunGenerated": "{count} generated",
       "activityRunPosts": "{count, plural, one {# post} other {# posts}}: {titles}{more, plural, =0 {} other { and # more}}",
       "activityWeeklyReport": "Weekly report",
       "attributed": "Attributed to content from this agent.",
@@ -2300,7 +2302,6 @@
       "deactivate": "Deactivate",
       "factAutonomy": "Autonomy",
       "factBrand": "Brand",
-      "factCreditsToday": "Credits today",
       "factLastRun": "Last run",
       "factNextRun": "Next run",
       "factStatus": "Status",
@@ -2308,9 +2309,9 @@
       "contentError": "Could not load agent content.",
       "contentLabel": "Agent content",
       "contentTitle": "Content",
-      "counts": "{generated} generated · {published} published · {credits} credits",
-      "creditsThisWeek": "Credits This Week",
-      "creditsToday": "Credits Today",
+      "counts": "{generated} generated · {published} published",
+      "weeklyLimitUsed": "Weekly limit used",
+      "dailyLimitUsed": "Daily limit used",
       "engagement": "{impressions} impressions · {clicks} clicks · {visits} visits",
       "execution": "Execution {id}",
       "executionsError": "Could not load agent executions.",
@@ -2320,11 +2321,11 @@
       "loadingContent": "Loading agent content…",
       "loadingReport": "Loading the latest report…",
       "needsYouFailures": "{count, plural, one {# consecutive run failed} other {# consecutive runs failed}}.",
-      "needsYouLowCredits": "Paused until your organization has at least {threshold} credits. The agent restarts by itself at its next run after you add credits.",
-      "pausedLowCredits": "Paused: not enough credits",
+      "needsYouLowCredits": "Paused because your usage is running low. The agent restarts by itself at its next run after you top up.",
+      "pausedLowCredits": "Paused: usage running low",
       "statusActive": "Active",
       "statusInactive": "Inactive",
-      "topUp": "Add credits",
+      "topUp": "Top up",
       "needsYouPendingReview": "{count, plural, one {# post is} other {# posts are}} awaiting review.",
       "needsYouTitle": "Needs you",
       "noRecommendations": "No allocation recommendations yet.",
@@ -3572,7 +3573,7 @@
       }
     },
     "extend": {
-      "confirmAction": "{cost, plural, one {Extend · # credit} other {Extend · # credits}}",
+      "confirmAction": "Extend",
       "continuationPromptLabel": "Continuation prompt",
       "continuationPromptPlaceholder": "Describe what happens next…",
       "dialogLabel": "Extend video",
@@ -3605,8 +3606,7 @@
       "unconfirmed": "HeyGen has not answered yet for: {languages}. It may still be rendering, so don’t start it again. Finished videos appear as versions."
     },
     "upscale": {
-      "confirmAction": "{cost, plural, one {Upscale · # credit} other {Upscale · # credits}}",
-      "confirmActionUnpriced": "Upscale · pricing…",
+      "confirmAction": "Upscale",
       "dialogLabel": "Upscale video",
       "framesPerSecond": "{fps} fps",
       "quoteUnavailable": "Couldn't price this upscale. Try changing the options or reopen the dialog.",

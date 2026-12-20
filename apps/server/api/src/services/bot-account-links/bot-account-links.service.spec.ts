@@ -1,7 +1,9 @@
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
+import { X_MENTIONS_FEATURE_FLAG } from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
@@ -22,6 +24,17 @@ interface LinkRow {
   verifiedAt: Date;
 }
 
+interface CredentialRow {
+  externalHandle: string | null;
+  externalId: string | null;
+  id: string;
+  isConnected: boolean;
+  isDeleted: boolean;
+  organizationId: string;
+  platform: string;
+  userId: string;
+}
+
 const ADA = { organizationId: 'org-a', userId: 'ada' };
 const ADA_IN_B = { organizationId: 'org-b', userId: 'ada' };
 const BOB = { organizationId: 'org-b', userId: 'bob' };
@@ -31,7 +44,22 @@ const TELEGRAM_42 = {
   remoteUserId: '42',
 };
 
-const TENANT_MODELS = { botAccountLink: 'BotAccountLink', member: 'Member' };
+const ADA_ON_X: CredentialRow = {
+  externalHandle: 'ada',
+  externalId: '7001',
+  id: 'credential-x',
+  isConnected: true,
+  isDeleted: false,
+  organizationId: 'org-a',
+  platform: 'TWITTER',
+  userId: 'ada',
+};
+
+const TENANT_MODELS = {
+  botAccountLink: 'BotAccountLink',
+  credential: 'Credential',
+  member: 'Member',
+};
 
 /** Sends every query through the real CLOUD guard, as the Prisma client does. */
 function guarded<T extends object>(delegate: T, model: string): T {
@@ -57,6 +85,8 @@ function guarded<T extends object>(delegate: T, model: string): T {
 /** Keeps rows and cache entries so each test reads the outcome, not the calls. */
 function setup() {
   const links: LinkRow[] = [];
+  const credentials: CredentialRow[] = [];
+  const xMentions = { isOn: true };
   const inactive = new Set<string>();
   const brands = [
     { id: 'brand-1', label: 'First', organizationId: 'org-a' },
@@ -138,6 +168,16 @@ function setup() {
             (!reachable.ids || reachable.ids.includes(brand.id)),
         ) ?? null,
     },
+    credential: {
+      findMany: async ({
+        where: { externalId: _hasExternalId, ...where },
+      }: {
+        where: Record<string, unknown>;
+      }) =>
+        credentials.filter(
+          (row) => row.externalId !== null && matches(row, where),
+        ),
+    },
     member: {
       findFirst: async ({
         where,
@@ -166,6 +206,7 @@ function setup() {
       tables.botAccountLink,
       TENANT_MODELS.botAccountLink,
     ),
+    credential: guarded(tables.credential, TENANT_MODELS.credential),
     member: guarded(tables.member, TENANT_MODELS.member),
   };
   const prisma = {
@@ -209,6 +250,11 @@ function setup() {
       },
     } as unknown as CacheService,
     asConfigService({ get: (key: string) => settings[key] }),
+    {
+      getFeatureSettingsState: async () => ({
+        settings: { flags: { [X_MENTIONS_FEATURE_FLAG]: xMentions.isOn } },
+      }),
+    } as unknown as PlatformSettingsService,
   );
 
   /** Genfeed's side: a request signed in to the person's open workspace. */
@@ -220,6 +266,8 @@ function setup() {
       );
     return {
       confirm: (code: string) => request(() => service.confirm(code, owner)),
+      connectXAccount: (credentialId: string) =>
+        request(() => service.connectXAccount(credentialId, owner)),
       list: () => request(() => service.list(owner)),
       readChallenge: (code: string) =>
         request(() => service.readChallenge(code, owner)),
@@ -239,6 +287,7 @@ function setup() {
     cache,
     cacheState,
     connect,
+    credentials,
     inactive,
     links,
     reachable,
@@ -246,6 +295,7 @@ function setup() {
     service,
     settings,
     signedIn,
+    xMentions,
   };
 }
 
@@ -509,6 +559,104 @@ describe('BotAccountLinksService', () => {
 
       await expect(connect(BOB)).rejects.toMatchObject({ status: 403 });
       expect(links).toHaveLength(0);
+    });
+  });
+
+  describe('an X account the person signed in to', () => {
+    const resolveX = (service: BotAccountLinksService) =>
+      service.resolve(CredentialPlatform.TWITTER, '7001');
+
+    it('acts for them once they connect it, and not before', async () => {
+      const { credentials, service, signedIn } = setup();
+      credentials.push(ADA_ON_X);
+
+      await expect(signedIn(ADA).list()).resolves.toMatchObject({
+        connectableAccounts: [
+          {
+            id: 'credential-x',
+            organizationLabel: 'Label org-a',
+            platform: CredentialPlatform.TWITTER,
+            remoteLabel: '@ada',
+          },
+        ],
+        links: [],
+      });
+      await expect(resolveX(service)).resolves.toBeNull();
+
+      await signedIn(ADA).connectXAccount('credential-x');
+
+      await expect(resolveX(service)).resolves.toMatchObject(ADA);
+      await expect(signedIn(ADA).list()).resolves.toMatchObject({
+        connectableAccounts: [],
+        links: [{ platform: CredentialPlatform.TWITTER, remoteLabel: '@ada' }],
+      });
+    });
+
+    it.each([
+      ['someone else signed in to', { userId: 'bob' }],
+      ['of another workspace', { organizationId: 'org-b' }],
+      ['that is signed out', { isConnected: false }],
+      ['that was removed', { isDeleted: true }],
+      ['X has not named yet', { externalId: null }],
+      ['on another platform', { platform: 'INSTAGRAM' }],
+    ])('refuses a connection %s', async (_case, change) => {
+      const { credentials, links, signedIn } = setup();
+      credentials.push({ ...ADA_ON_X, ...change });
+
+      await expect(signedIn(ADA).list()).resolves.toMatchObject({
+        connectableAccounts: [],
+      });
+      await expect(
+        signedIn(ADA).connectXAccount('credential-x'),
+      ).rejects.toMatchObject({ status: 404 });
+      expect(links).toEqual([]);
+    });
+
+    it('cannot be connected while X mentions are switched off', async () => {
+      const { credentials, links, signedIn, xMentions } = setup();
+      credentials.push(ADA_ON_X);
+      xMentions.isOn = false;
+
+      await expect(signedIn(ADA).list()).resolves.toMatchObject({
+        connectableAccounts: [],
+      });
+      await expect(
+        signedIn(ADA).connectXAccount('credential-x'),
+      ).rejects.toMatchObject({ status: 404 });
+      expect(links).toEqual([]);
+    });
+
+    it('is offered once when several brands use it', async () => {
+      const { credentials, signedIn } = setup();
+      credentials.push(ADA_ON_X, { ...ADA_ON_X, id: 'credential-x-2' });
+
+      const { connectableAccounts } = await signedIn(ADA).list();
+
+      expect(connectableAccounts.map(({ id }) => id)).toEqual(['credential-x']);
+    });
+
+    it('works in one workspace until it is disconnected there', async () => {
+      const { credentials, service, signedIn } = setup();
+      credentials.push(ADA_ON_X, {
+        ...ADA_ON_X,
+        id: 'credential-x-b',
+        organizationId: 'org-b',
+      });
+      await signedIn(ADA).connectXAccount('credential-x');
+
+      await expect(
+        signedIn(ADA_IN_B).connectXAccount('credential-x-b'),
+      ).rejects.toMatchObject({
+        message: expect.stringContaining('Disconnect it there first'),
+        status: 409,
+      });
+      await expect(resolveX(service)).resolves.toMatchObject(ADA);
+
+      const { links } = await signedIn(ADA).list();
+      await signedIn(ADA).unlink(links[0].id);
+      await signedIn(ADA_IN_B).connectXAccount('credential-x-b');
+
+      await expect(resolveX(service)).resolves.toMatchObject(ADA_IN_B);
     });
   });
 

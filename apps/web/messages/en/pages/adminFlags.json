@@ -13,6 +13,10 @@
       "label": "Weekly usage limit",
       "description": "Give plan usage one week at a time, a quarter of the month each week. Applies from each customer's next payment or plan change."
     },
+    "agent_signup": {
+      "label": "Agent signup",
+      "description": "Let an agent open a Genfeed workspace for its person and write drafts in it. The person pays and signs in later."
+    },
     "studio": {
       "label": "Studio",
       "description": "Generate (Playground), where a prompt becomes an image or video. Each other app has its own switch."

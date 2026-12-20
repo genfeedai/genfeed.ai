@@ -1,19 +1,20 @@
 import { AGENT_CONVERSATION_SURFACE_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { ButtonVariant, ContentFormat } from '@genfeedai/contracts';
 import {
   DEFAULT_TURBO_CONTENT_MIX,
   estimateTurboRunCredits,
-  formatTurboRunPricingHint,
   resolveTurboRunPricingOptions,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Text } from '@ui/typography/text';
-import { DollarSign, Layers } from 'lucide-react';
+import { Layers } from 'lucide-react';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 
 interface TurboRunCardProps {
@@ -33,6 +34,7 @@ export function TurboRunCard({
   action,
   onGenerate,
 }: TurboRunCardProps): ReactElement {
+  const creditsRemaining = useAgentChatStore((s) => s.creditsRemaining);
   const suggestedPlatforms = action.platforms ?? [];
   const [count, setCount] = useState(action.turboRunCount ?? 5);
   const [selectedPlatforms, setSelectedPlatforms] = useState<Set<string>>(
@@ -109,11 +111,6 @@ export function TurboRunCard({
     selectedPlatforms,
   ]);
 
-  const pricingHint = useMemo(
-    () => formatTurboRunPricingHint(pricingOptions),
-    [pricingOptions],
-  );
-
   if (isGenerated) {
     return (
       <Alert className="my-2" variant="success">
@@ -186,21 +183,17 @@ export function TurboRunCard({
         </div>
       </div>
 
-      <div className="mb-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        <DollarSign className="size-3.5 shrink-0" />
-        <span className="min-w-0 break-words">
-          Estimated cost: {estimatedCredits} credit
-          {estimatedCredits === 1 ? '' : 's'}
-        </span>
-      </div>
       <p className="mb-3 break-words text-2xs leading-4 text-muted-foreground/80 [overflow-wrap:anywhere]">
-        Based on default mix (image{' '}
-        {DEFAULT_TURBO_CONTENT_MIX[ContentFormat.IMAGE]}% / video{' '}
-        {DEFAULT_TURBO_CONTENT_MIX[ContentFormat.VIDEO]}% / reel{' '}
+        Default mix: image {DEFAULT_TURBO_CONTENT_MIX[ContentFormat.IMAGE]}% /
+        video {DEFAULT_TURBO_CONTENT_MIX[ContentFormat.VIDEO]}% / reel{' '}
         {DEFAULT_TURBO_CONTENT_MIX[ContentFormat.REEL]}% / carousel{' '}
-        {DEFAULT_TURBO_CONTENT_MIX[ContentFormat.CAROUSEL]}%). {pricingHint}.
-        Chat model round is billed separately.
+        {DEFAULT_TURBO_CONTENT_MIX[ContentFormat.CAROUSEL]}%.
       </p>
+      <UsageCostNote
+        className="mb-3"
+        credits={estimatedCredits}
+        remaining={creditsRemaining}
+      />
 
       <Button
         variant={ButtonVariant.DEFAULT}

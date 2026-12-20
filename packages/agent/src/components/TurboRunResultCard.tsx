@@ -18,10 +18,7 @@ import {
   formatPlatformLabel,
   TurboRunItemStatus,
 } from '@genfeedai/contracts';
-import {
-  createPublishingApprovalsRoute,
-  formatCreditCost,
-} from '@genfeedai/contracts/constants';
+import { createPublishingApprovalsRoute } from '@genfeedai/contracts/constants';
 import type {
   AgentUiActionItem,
   ITurboRunSummary,
@@ -265,7 +262,6 @@ export function TurboRunResultCard({
       ? activeStatuses[statusKey as keyof typeof activeStatuses]
       : undefined;
   const totalPosts = view.totalPosts;
-  const creditsUsed = action.creditsUsed ?? 0;
   const { completedCount, failedCount } = view;
   const platformLabels = view.platforms.map(
     (platform) => formatPlatformLabel(platform) ?? platform,
@@ -303,7 +299,6 @@ export function TurboRunResultCard({
       totalPosts > 0 ||
         completedCount != null ||
         (failedCount != null && failedCount > 0) ||
-        creditsUsed > 0 ||
         platformLabels.length > 0,
     );
 
@@ -314,7 +309,6 @@ export function TurboRunResultCard({
     totalPosts > 0 ? `${totalPosts} requested` : null,
     completedCount != null ? `${completedCount} ready` : null,
     failedCount != null && failedCount > 0 ? `${failedCount} failed` : null,
-    creditsUsed > 0 ? formatCreditCost(creditsUsed, { unit: 'credits' }) : null,
     ...platformLabels,
   ].filter((metric): metric is string => Boolean(metric));
 

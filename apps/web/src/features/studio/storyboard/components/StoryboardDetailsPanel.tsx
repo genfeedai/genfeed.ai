@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
 import Field from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
@@ -23,6 +24,16 @@ export default function StoryboardDetailsPanel({
   supportedFormats,
 }: StoryboardDetailsPanelProps) {
   const translate = useTranslations('pages.studioStoryboard.plan');
+  const isChoosingModels = useIsChoosingModels();
+  // A plan whose model is gone cannot render until someone picks another one.
+  const isModelMissing =
+    modelCapabilities != null &&
+    !(plan.videoModelKey === modelCapabilities.requestedModelKey
+      ? modelCapabilities.effectiveModel
+      : modelCapabilities.eligibleModels.some(
+          ({ key }) => key === plan.videoModelKey,
+        ));
+  const isModelShown = isChoosingModels || isModelMissing;
   return (
     <div className="flex flex-col gap-4" data-testid="storyboard-details">
       <Field label={translate('titleField')}>
@@ -57,34 +68,36 @@ export default function StoryboardDetailsPanel({
       </Field>
       {isSlideshow ? null : (
         <>
-          <Field label={translate('videoModel')}>
-            <StoryboardSelect
-              ariaLabel={translate('videoModel')}
-              value={plan.videoModelKey ?? AUTOMATIC_MODEL}
-              placeholder={translate('chooseVideoModel')}
-              isDisabled={
-                isDisabled || !modelCapabilities?.eligibleModels.length
-              }
-              options={[
-                ...(modelCapabilities?.requestedModelKey === null &&
-                modelCapabilities.effectiveModel
-                  ? [
-                      {
-                        value: AUTOMATIC_MODEL,
-                        label: translate('automaticModel', {
-                          label: modelCapabilities.effectiveModel.label,
-                        }),
-                      },
-                    ]
-                  : []),
-                ...(modelCapabilities?.eligibleModels.map((candidate) => ({
-                  value: candidate.key,
-                  label: candidate.label,
-                })) ?? []),
-              ]}
-              onChange={onChangeModel}
-            />
-          </Field>
+          {isModelShown ? (
+            <Field label={translate('videoModel')}>
+              <StoryboardSelect
+                ariaLabel={translate('videoModel')}
+                value={plan.videoModelKey ?? AUTOMATIC_MODEL}
+                placeholder={translate('chooseVideoModel')}
+                isDisabled={
+                  isDisabled || !modelCapabilities?.eligibleModels.length
+                }
+                options={[
+                  ...(modelCapabilities?.requestedModelKey === null &&
+                  modelCapabilities.effectiveModel
+                    ? [
+                        {
+                          value: AUTOMATIC_MODEL,
+                          label: translate('automaticModel', {
+                            label: modelCapabilities.effectiveModel.label,
+                          }),
+                        },
+                      ]
+                    : []),
+                  ...(modelCapabilities?.eligibleModels.map((candidate) => ({
+                    value: candidate.key,
+                    label: candidate.label,
+                  })) ?? []),
+                ]}
+                onChange={onChangeModel}
+              />
+            </Field>
+          ) : null}
           <Field label={translate('format')}>
             <StoryboardSelect
               ariaLabel={translate('format')}

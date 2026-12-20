@@ -20,6 +20,6 @@
   "buyCredits": "Acheter des crédits",
   "failed": "Le pourboire n’est pas passé. Réessayez.",
   "sentTitle": "Pourboire envoyé",
-  "sentDescription": "{amount, plural, one {# crédit envoyé} other {# crédits envoyés}} à {creator}. Votre solde est maintenant de {balance}.",
+  "sentDescription": "{amount, plural, one {# crédit envoyé} other {# crédits envoyés}} à {creator}.",
   "backToProfile": "Retour à @{handle}"
 }

@@ -62,6 +62,7 @@ describe('StripeWebhookService', () => {
       ]),
       handler<StripePaymentWebhookHandler>('payment', [
         'handleChargeRefunded',
+        'handleDisputeClosed',
         'handleDisputeCreated',
       ]),
       handler<EventFulfilmentService>('events', ['handleCheckoutCompleted']),
@@ -86,6 +87,7 @@ describe('StripeWebhookService', () => {
   it.each([
     ['charge.refunded', 'payment.handleChargeRefunded'],
     ['charge.dispute.created', 'payment.handleDisputeCreated'],
+    ['charge.dispute.closed', 'payment.handleDisputeClosed'],
   ])('routes %s to %s', async (type, route) => {
     await service.handleWebhookEvent(eventOf(type, { id: 'obj_1' }), 'test');
 
@@ -109,11 +111,11 @@ describe('StripeWebhookService', () => {
   });
 
   it('logs unhandled event types without touching any handler', async () => {
-    await service.handleWebhookEvent(eventOf('charge.dispute.closed'), 'test');
+    await service.handleWebhookEvent(eventOf('charge.dispute.updated'), 'test');
 
     expect(routed).toEqual([]);
     expect(logs).toContainEqual(
-      expect.stringContaining('unhandled event type: charge.dispute.closed'),
+      expect.stringContaining('unhandled event type: charge.dispute.updated'),
     );
   });
 });

@@ -371,7 +371,7 @@ describe('AgentDetailPage', () => {
     [{ isActive: false }, 'Inactive'],
     [
       { isActive: true, pauseReason: 'insufficient_credits' as const },
-      'Paused: not enough credits',
+      'Paused: usage running low',
     ],
   ])('shows the status among the facts for %o', (strategy, status) => {
     mockQueries({ strategy });
@@ -449,7 +449,7 @@ describe('AgentDetailPage', () => {
     const factLine = screen.getByTestId('record-fact-line');
     expect(factLine).toHaveTextContent('Autonomy');
     expect(factLine).toHaveTextContent('Auto-Publish');
-    expect(factLine).toHaveTextContent('Credits today');
+    expect(factLine).toHaveTextContent('Daily limit used');
     expect(factLine).not.toHaveTextContent('Brand');
   });
 
@@ -474,7 +474,7 @@ describe('AgentDetailPage', () => {
     );
   });
 
-  it('says the agent is waiting for credits, with the threshold and a top-up link', () => {
+  it('says the agent is waiting for credits, with a top-up link and no credit number', () => {
     mockQueries({
       strategy: {
         isActive: true,
@@ -484,9 +484,9 @@ describe('AgentDetailPage', () => {
     });
     render(<AgentDetailPage agentId="strategy-1" />);
 
-    expect(screen.getByText('Paused: not enough credits')).toBeInTheDocument();
-    expect(screen.getByText(/\b75\b/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Add credits' })).toHaveAttribute(
+    expect(screen.getByText('Paused: usage running low')).toBeInTheDocument();
+    expect(screen.queryByText(/\b75\b/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Top up' })).toHaveAttribute(
       'href',
       expect.stringContaining('/settings/credits'),
     );

@@ -1,3 +1,4 @@
+import { CreditPaymentReversalService } from '@api/collections/credits/services/credit-payment-reversal.service';
 import { ReferralsService } from '@api/collections/referrals/services/referrals.service';
 import { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/handlers/stripe-webhook-support.service';
 import type {
@@ -25,6 +26,15 @@ function resourceId(value: unknown): string | null {
   return null;
 }
 
+function disputeAdjustmentId(dispute: StripeDispute): string {
+  return `dispute:${dispute.id}`;
+}
+
+/** A bank asking about a payment; no money has been withdrawn yet. */
+function isInquiry(dispute: StripeDispute): boolean {
+  return dispute.status.startsWith('warning_');
+}
+
 @Traced()
 @Injectable()
 export class StripePaymentWebhookHandler {
@@ -33,6 +43,7 @@ export class StripePaymentWebhookHandler {
     private readonly logger: LoggerService,
     private readonly paymentReferences: StripePaymentRevenueReferenceService,
     private readonly supportService: StripeWebhookSupportService,
+    private readonly creditReversals: CreditPaymentReversalService,
   ) {}
 
   async handleChargeRefunded(charge: StripeCharge): Promise<void> {
@@ -40,11 +51,12 @@ export class StripePaymentWebhookHandler {
     if (!paymentIntentId) {
       return;
     }
-    await this.subtractFromRevenue({
+    await this.reversePayment({
       adjustedGrossMinor: charge.amount_refunded,
       adjustmentId: `refund:${charge.id}`,
       paymentIntentId,
       source: BillingRevenueSource.REFUND,
+      takesCredits: true,
     });
     await this.referralsService.applyPaymentReversal({
       disputed: false,
@@ -54,23 +66,16 @@ export class StripePaymentWebhookHandler {
   }
 
   async handleDisputeCreated(dispute: StripeDispute): Promise<void> {
-    const paymentIntentId = resourceId(
-      (dispute as unknown as { payment_intent?: unknown }).payment_intent,
-    );
+    const paymentIntentId = this.disputedPaymentIntentId(dispute);
     if (!paymentIntentId) {
-      this.logger.warn(
-        'Stripe dispute missing payment intent; no referral reward matched',
-        {
-          disputeId: dispute.id,
-        },
-      );
       return;
     }
-    await this.subtractFromRevenue({
+    await this.reversePayment({
       adjustedGrossMinor: dispute.amount,
-      adjustmentId: `dispute:${dispute.id}`,
+      adjustmentId: disputeAdjustmentId(dispute),
       paymentIntentId,
       source: BillingRevenueSource.DISPUTE,
+      takesCredits: !isInquiry(dispute),
     });
     await this.referralsService.applyPaymentReversal({
       disputed: true,
@@ -80,16 +85,59 @@ export class StripePaymentWebhookHandler {
   }
 
   /**
-   * Books the refund or dispute against the revenue the payment was recorded
-   * under. Looking the payment up can fail on a Stripe outage; that error
-   * propagates so Stripe redelivers the event, which is safe because every
-   * ledger row is keyed by the adjustment and its cumulative amount.
+   * A lost dispute takes whatever its opening did not, such as the credits of
+   * an inquiry that escalated. A won dispute returns the credits.
    */
-  private async subtractFromRevenue(input: {
+  async handleDisputeClosed(dispute: StripeDispute): Promise<void> {
+    if (dispute.status !== 'lost' && dispute.status !== 'won') {
+      return;
+    }
+    const paymentIntentId = this.disputedPaymentIntentId(dispute);
+    const reference = paymentIntentId
+      ? await this.paymentReferences.resolve(paymentIntentId)
+      : null;
+    if (!reference) {
+      return;
+    }
+    const adjustment = {
+      adjustmentId: disputeAdjustmentId(dispute),
+      checkoutSessionId: reference.revenueObjectId,
+    };
+    if (dispute.status === 'won') {
+      await this.creditReversals.restore(adjustment);
+      return;
+    }
+    await this.creditReversals.withdraw({
+      ...adjustment,
+      adjustedGrossMinor: dispute.amount,
+      originalGrossMinor: reference.grossAmountMinor,
+    });
+  }
+
+  private disputedPaymentIntentId(dispute: StripeDispute): string | null {
+    const paymentIntentId = resourceId(dispute.payment_intent);
+    if (!paymentIntentId) {
+      this.logger.warn(
+        'Stripe dispute missing payment intent; no payment matched',
+        { disputeId: dispute.id },
+      );
+    }
+    return paymentIntentId;
+  }
+
+  /**
+   * Books the refund or dispute against the revenue the payment was recorded
+   * under and takes back the unspent credits it bought. Looking the payment up
+   * can fail on a Stripe outage; that error propagates so Stripe redelivers the
+   * event, which is safe because both ledgers are keyed by the adjustment and
+   * its cumulative amount.
+   */
+  private async reversePayment(input: {
     adjustedGrossMinor: number;
     adjustmentId: string;
     paymentIntentId: string;
     source: BillingRevenueSource.REFUND | BillingRevenueSource.DISPUTE;
+    takesCredits: boolean;
   }): Promise<void> {
     if (!(input.adjustedGrossMinor > 0)) {
       return;
@@ -112,5 +160,13 @@ export class StripePaymentWebhookHandler {
       originalStripeObjectId: reference.revenueObjectId,
       source: input.source,
     });
+    if (input.takesCredits) {
+      await this.creditReversals.withdraw({
+        adjustedGrossMinor: input.adjustedGrossMinor,
+        adjustmentId: input.adjustmentId,
+        checkoutSessionId: reference.revenueObjectId,
+        originalGrossMinor: reference.grossAmountMinor,
+      });
+    }
   }
 }

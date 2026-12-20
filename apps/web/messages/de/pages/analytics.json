@@ -458,7 +458,6 @@
       "capacityUnchecked": "Verbleibende Credits und Veröffentlichungs-Slots wurden für keine Strategie geprüft.",
       "capacityHeld": "Die Kapazität ist angehalten. {reason}",
       "remainingSlots": "Verbleibende Veröffentlichungs-Slots: {value}",
-      "availableCredits": "Verfügbare Credits der Organisation: {value}",
       "snapshot": "Orientierender Snapshot vom {capturedAt}. Diese Abfrage reserviert keine Credits oder Veröffentlichungs-Slots.",
       "statusRead": "Status gelesen: {readAt}",
       "states": {

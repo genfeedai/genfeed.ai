@@ -42,6 +42,8 @@ export enum ActivitySource {
   REFERRAL = 'credits-referral',
   /** Free credits left when a never-paid organization's trial ends. */
   TRIAL_EXPIRED = 'credits-trial-expired',
+  /** Bought credits moved because their payment was refunded or disputed. */
+  PAYMENT_REVERSAL = 'credits-payment-reversal',
   /** Media moderation classifier (#4880). */
   MEDIA_MODERATION = 'media-moderate',
   /** Agent chat LLM rounds, settled at exact provider cost × margin. */

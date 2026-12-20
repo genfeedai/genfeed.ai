@@ -223,7 +223,7 @@ describe('SchedulePostCard', () => {
     render(<SchedulePostCard action={makeAction()} onSchedule={onSchedule} />);
 
     expect(screen.getByText('Schedule launch post')).toBeInTheDocument();
-    expect(screen.getByText(/estimated cost: 12 credits/i)).toBeInTheDocument();
+    expect(screen.queryByText(/credit/i)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Schedule timezone')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /schedule/i }));

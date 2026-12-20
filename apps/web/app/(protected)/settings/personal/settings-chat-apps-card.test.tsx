@@ -2,6 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { CredentialPlatform } from '@genfeedai/contracts';
+import type { IBotAccountLinkOverview } from '@genfeedai/contracts/interfaces';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
@@ -16,6 +17,7 @@ import SettingsChatAppsCard from './settings-chat-apps-card';
 const identity = vi.hoisted(() => ({ orgId: 'org-1', userId: 'user-1' }));
 const service = vi.hoisted(() => ({
   confirm: vi.fn(),
+  connectXAccount: vi.fn(),
   list: vi.fn(),
   readChallenge: vi.fn(),
   start: vi.fn(),
@@ -42,6 +44,18 @@ const LINK = {
   remoteLabel: '@ada',
   verifiedAt: '2026-12-20T10:00:00.000Z',
 };
+const X_ACCOUNT = {
+  id: 'credential-x',
+  organizationLabel: 'Acme',
+  platform: CredentialPlatform.TWITTER,
+  remoteLabel: '@ada_x',
+};
+const overview = (change: Partial<IBotAccountLinkOverview> = {}) => ({
+  connectableAccounts: [],
+  links: [],
+  startablePlatforms: [],
+  ...change,
+});
 const URL = 'https://t.me/example_bot?start=code-1';
 const challenge = (sender: { label: string } | null) => ({
   expiresAt: new Date(Date.now() + 600_000).toISOString(),
@@ -71,11 +85,11 @@ describe('SettingsChatAppsCard', () => {
     identity.orgId = 'org-1';
     for (const method of Object.values(service)) method.mockReset();
     service.confirm.mockResolvedValue(undefined);
+    service.connectXAccount.mockResolvedValue(undefined);
     service.unlink.mockResolvedValue(undefined);
-    service.list.mockResolvedValue({
-      links: [],
-      startablePlatforms: [CredentialPlatform.TELEGRAM],
-    });
+    service.list.mockResolvedValue(
+      overview({ startablePlatforms: [CredentialPlatform.TELEGRAM] }),
+    );
     service.start.mockImplementation(async () => ({
       code: 'code-1',
       expiresAt: new Date(Date.now() + 600_000).toISOString(),
@@ -88,7 +102,7 @@ describe('SettingsChatAppsCard', () => {
   });
 
   it('stays hidden when no chat app is set up and nothing is connected', async () => {
-    service.list.mockResolvedValue({ links: [], startablePlatforms: [] });
+    service.list.mockResolvedValue(overview());
     const { container } = renderCard();
 
     await waitFor(() => expect(service.list).toHaveBeenCalled());
@@ -97,10 +111,7 @@ describe('SettingsChatAppsCard', () => {
   });
 
   it('shows the open workspace only', async () => {
-    service.list.mockResolvedValueOnce({
-      links: [LINK],
-      startablePlatforms: [],
-    });
+    service.list.mockResolvedValueOnce(overview({ links: [LINK] }));
     const { rerenderCard } = renderCard();
     await screen.findByText('@ada');
 
@@ -144,10 +155,12 @@ describe('SettingsChatAppsCard', () => {
     ).toBeVisible();
     expect(service.confirm).not.toHaveBeenCalled();
 
-    service.list.mockResolvedValue({
-      links: [LINK],
-      startablePlatforms: [CredentialPlatform.TELEGRAM],
-    });
+    service.list.mockResolvedValue(
+      overview({
+        links: [LINK],
+        startablePlatforms: [CredentialPlatform.TELEGRAM],
+      }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
 
     expect(
@@ -195,7 +208,7 @@ describe('SettingsChatAppsCard', () => {
   });
 
   it('keeps the account listed and says so when disconnecting fails', async () => {
-    service.list.mockResolvedValue({ links: [LINK], startablePlatforms: [] });
+    service.list.mockResolvedValue(overview({ links: [LINK] }));
     service.unlink.mockRejectedValueOnce(failure(500));
     renderCard();
 
@@ -208,11 +221,68 @@ describe('SettingsChatAppsCard', () => {
       await screen.findByText('The account was not disconnected. Try again.'),
     ).toBeVisible();
 
-    service.list.mockResolvedValue({ links: [], startablePlatforms: [] });
+    service.list.mockResolvedValue(overview());
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect @ada' }));
     await waitFor(() =>
       expect(within(document.body).queryByText('@ada')).not.toBeInTheDocument(),
     );
     expect(service.unlink).toHaveBeenLastCalledWith('link-1');
   });
+
+  it('connects an X account the person signed in to, only on request', async () => {
+    service.list.mockResolvedValue(
+      overview({ connectableAccounts: [X_ACCOUNT] }),
+    );
+    renderCard();
+
+    const connect = await screen.findByRole('button', {
+      name: 'Connect @ada_x',
+    });
+    expect(screen.getByText(/private thread in Acme/)).toBeVisible();
+    expect(service.connectXAccount).not.toHaveBeenCalled();
+
+    service.list.mockResolvedValue(
+      overview({
+        links: [
+          {
+            ...LINK,
+            platform: CredentialPlatform.TWITTER,
+            remoteLabel: '@ada_x',
+          },
+        ],
+      }),
+    );
+    fireEvent.click(connect);
+
+    expect(
+      await screen.findByRole('button', { name: 'Disconnect @ada_x' }),
+    ).toBeVisible();
+    expect(service.connectXAccount).toHaveBeenCalledWith('credential-x');
+    expect(
+      screen.queryByRole('button', { name: 'Connect @ada_x' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [409, /^This X account is connected to another Genfeed account/],
+    [500, 'The account was not connected. Try again.'],
+  ])(
+    'keeps the X account offered when connecting fails with %s',
+    async (status, message) => {
+      service.list.mockResolvedValue(
+        overview({ connectableAccounts: [X_ACCOUNT] }),
+      );
+      service.connectXAccount.mockRejectedValue(failure(status));
+      renderCard();
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Connect @ada_x' }),
+      );
+
+      expect(await screen.findByText(message)).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: 'Connect @ada_x' }),
+      ).toBeEnabled();
+    },
+  );
 });

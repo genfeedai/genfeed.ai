@@ -88,6 +88,10 @@ describe('createPost draft boundary', () => {
           youtubeUploads.push(args);
         },
         prisma: {
+          post: {
+            count: async ({ where }: { where: Row }) =>
+              posts.filter((row) => matches(row, where)).length,
+          },
           brand: {
             findFirst: async ({ where }: { where: Row }) =>
               brands.find((row) => matches(row, where)) ?? null,
@@ -224,6 +228,31 @@ describe('createPost draft boundary', () => {
 
     expect(posts).toHaveLength(1);
     expect(youtubeUploads).toEqual([]);
+  });
+
+  it('holds an unclaimed agent to 20 drafts, deleted ones included', async () => {
+    posts = Array.from({ length: 19 }, (_, index) => ({
+      id: `saved-${index}`,
+      isDeleted: index === 0,
+      organizationId: 'org-1',
+    }));
+    const save = (isUnclaimedAgent: boolean) =>
+      createPost({
+        createPostDto: draft,
+        dependencies,
+        identity: { ...identity, isUnclaimedAgent },
+      });
+    const saveForAgent = async () => {
+      const post = await save(true);
+      posts[posts.length - 1] = { ...post, organizationId: 'org-1' };
+    };
+
+    await saveForAgent();
+    await expect(save(true)).rejects.toMatchObject({ status: 403 });
+    expect(posts).toHaveLength(20);
+
+    await save(false);
+    expect(posts).toHaveLength(21);
   });
 
   describe('a YouTube post that is not a draft (YouTube API policy III.I.15)', () => {

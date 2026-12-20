@@ -1,12 +1,12 @@
 import { useAgentModelChoices } from '@genfeedai/agent/hooks/use-agent-model-choices';
 import type { AgentThreadUpdateFailure } from '@genfeedai/agent/hooks/use-agent-thread-update';
-import { useIsChoosingModels } from '@genfeedai/agent/hooks/use-is-choosing-models';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import {
   type GenerationModelChoice,
   NO_MODEL_CHOICE,
   resolveGenerationModelStart,
 } from '@genfeedai/agent/utils/generation-model-choice.util';
+import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
 import type {
   GenerationChoiceType,
   ModelChoiceSelection,

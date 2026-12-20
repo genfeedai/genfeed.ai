@@ -26,6 +26,39 @@ describe('Agent Auth DTOs', () => {
       assertion_type: 'id-jag',
       requested_credential_type: 'password',
       requested_scopes: ['admin'],
+      type: 'password',
+    });
+
+    expect(await validate(dto)).not.toHaveLength(0);
+  });
+
+  it('trims the brand an agent registers without an email', async () => {
+    const dto = plainToInstance(RegisterAgentAuthDto, {
+      brand_description: '  Single-origin coffee. ',
+      brand_name: ' Northwind Coffee ',
+      requested_credential_type: 'api_key',
+      type: 'anonymous',
+    });
+
+    expect(await validate(dto)).toHaveLength(0);
+    expect(dto).toMatchObject({
+      brand_description: 'Single-origin coffee.',
+      brand_name: 'Northwind Coffee',
+    });
+  });
+
+  it.each([
+    ['no brand', {}],
+    ['a blank name', { brand_description: 'Coffee.', brand_name: '  ' }],
+    ['no sentence', { brand_name: 'Northwind' }],
+    [
+      'a long name',
+      { brand_description: 'Coffee.', brand_name: 'x'.repeat(121) },
+    ],
+  ])('refuses to register without an email given %s', async (_case, brand) => {
+    const dto = plainToInstance(RegisterAgentAuthDto, {
+      ...brand,
+      requested_credential_type: 'api_key',
       type: 'anonymous',
     });
 

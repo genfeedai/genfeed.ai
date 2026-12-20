@@ -32,6 +32,9 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
+/** Drafts an agent may save before a person claims its workspace (#6760). */
+const MAX_UNCLAIMED_AGENT_DRAFTS = 20;
+
 type PostCreateDependencies = {
   activityRecorder: ActivityRecorderService;
   credentialsService: CredentialsService;
@@ -84,6 +87,23 @@ function getPostCategoryFromIngredient(
   return PostCategory.TEXT;
 }
 
+async function assertUnclaimedAgentDraftLimit(
+  prisma: PostsService['prisma'],
+  organizationId: string,
+): Promise<void> {
+  // tenant-scope-ignore: scoped to the organization; deleted drafts count too, so removing one never frees a place
+  const draftCount = await prisma.post.count({ where: { organizationId } });
+  if (draftCount >= MAX_UNCLAIMED_AGENT_DRAFTS) {
+    throw new HttpException(
+      {
+        detail: `This workspace holds up to ${MAX_UNCLAIMED_AGENT_DRAFTS} drafts until a person claims it`,
+        title: 'Draft limit reached',
+      },
+      HttpStatus.FORBIDDEN,
+    );
+  }
+}
+
 export async function createPost({
   createPostDto,
   dependencies,
@@ -96,6 +116,12 @@ export async function createPost({
       identity.organizationId,
     );
     identity = { ...identity, brandId: createPostDto.brandId };
+  }
+  if (identity.isUnclaimedAgent) {
+    await assertUnclaimedAgentDraftLimit(
+      dependencies.postsService.prisma,
+      identity.organizationId,
+    );
   }
   const requestedExecutionState = resolveDefaultTargetExecutionState({
     scheduledDate: createPostDto.scheduledDate,

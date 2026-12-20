@@ -2,7 +2,6 @@ import {
   createSourceRemix,
   executeSourceRemix,
   getSourceRemix,
-  listSourceRemixImageModels,
   openSourceRemix,
   quoteSourceRemix,
   resolveSourceRemixStudioUrl,
@@ -18,7 +17,6 @@ export const SOURCE_REMIX_EVENTS: ReadonlySet<string> = new Set([
   'sourceRemixCreate',
   'sourceRemixExecute',
   'sourceRemixGet',
-  'sourceRemixModels',
   'sourceRemixOpen',
   'sourceRemixQuote',
   'sourceRemixRevise',
@@ -30,7 +28,6 @@ interface SourceRemixRequest {
   edits?: unknown;
   event?: string;
   expectedRevision?: unknown;
-  model?: unknown;
   quoteId?: unknown;
   runId?: unknown;
   sourceId?: unknown;
@@ -96,11 +93,7 @@ async function run(
       return;
     case 'sourceRemixQuote':
       sendResponse({
-        data: await quoteSourceRemix(
-          runId,
-          revision(request.expectedRevision),
-          text(request.model) || undefined,
-        ),
+        data: await quoteSourceRemix(runId, revision(request.expectedRevision)),
         success: true,
       });
       return;
@@ -111,12 +104,6 @@ async function run(
           revision(request.expectedRevision),
           text(request.quoteId),
         ),
-        success: true,
-      });
-      return;
-    case 'sourceRemixModels':
-      sendResponse({
-        data: await listSourceRemixImageModels(),
         success: true,
       });
       return;

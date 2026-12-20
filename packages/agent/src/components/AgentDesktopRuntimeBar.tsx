@@ -8,6 +8,7 @@ import { AgentStudioThreadControls } from '@genfeedai/agent/components/AgentStud
 import { AgentWorkspaceFolderControl } from '@genfeedai/agent/components/AgentWorkspaceFolderControl';
 import type { AgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
 import { Badge } from '@ui/primitives/badge';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import {
@@ -29,6 +30,7 @@ export function AgentDesktopRuntimeBar({
   selection,
 }: AgentDesktopRuntimeBarProps): ReactElement {
   const translate = useTranslations('agent.desktopRuntimeBar');
+  const isChoosingModels = useIsChoosingModels();
   const {
     capabilities,
     catalog,
@@ -94,7 +96,7 @@ export function AgentDesktopRuntimeBar({
           supportsFork={capabilities?.features?.supportsFork ?? false}
         />
 
-        {hasLiveModels && capabilities ? (
+        {isChoosingModels && hasLiveModels && capabilities ? (
           <OptionSelect
             ariaLabel={translate('localModelAria')}
             className="h-7 max-w-[170px] text-xs"
@@ -135,12 +137,12 @@ export function AgentDesktopRuntimeBar({
         {selectedRuntime.category === 'local' ? (
           <Badge
             casing="normal"
-            data-testid="acp-zero-credits-badge"
+            data-testid="acp-no-usage-badge"
             shape="pill"
             size="sm"
             variant="success"
           >
-            {translate('zeroCredits')}
+            {translate('noUsage')}
           </Badge>
         ) : null}
       </div>

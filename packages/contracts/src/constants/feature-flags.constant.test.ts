@@ -11,6 +11,7 @@ import {
   PLATFORM_MODULE_FLAG_KEYS,
   PLATFORM_PAID_INTAKE_FLAG_KEYS,
   PLATFORM_SEASONAL_FLAG_KEYS,
+  PLATFORM_SIGNUP_FLAG_KEYS,
   parsePlatformFlags,
   resolvePlatformFlags,
 } from './feature-flags.constant';
@@ -31,7 +32,10 @@ describe('platform flags (#5468)', () => {
             (seasonalKey) => seasonalKey === key,
           ) &&
           !PLATFORM_PAID_INTAKE_FLAG_KEYS.some((paidKey) => paidKey === key) &&
-          !PLATFORM_BILLING_FLAG_KEYS.some((billingKey) => billingKey === key),
+          !PLATFORM_BILLING_FLAG_KEYS.some(
+            (billingKey) => billingKey === key,
+          ) &&
+          !PLATFORM_SIGNUP_FLAG_KEYS.some((signupKey) => signupKey === key),
       );
     }
   });
@@ -56,6 +60,16 @@ describe('platform flags (#5468)', () => {
     expect(
       resolvePlatformFlags(parsePlatformFlags({ weekly_usage_limit: true }))
         .weekly_usage_limit,
+    ).toBe(true);
+  });
+
+  it('keeps agent signup off until an operator opens it', () => {
+    expect(resolvePlatformFlags(parsePlatformFlags({})).agent_signup).toBe(
+      false,
+    );
+    expect(
+      resolvePlatformFlags(parsePlatformFlags({ agent_signup: true }))
+        .agent_signup,
     ).toBe(true);
   });
 

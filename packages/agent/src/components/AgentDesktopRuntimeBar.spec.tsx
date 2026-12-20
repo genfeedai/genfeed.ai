@@ -20,6 +20,12 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const modelChoice = vi.hoisted(() => ({ isChoosing: false }));
+vi.mock(
+  '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models',
+  () => ({ useIsChoosingModels: () => modelChoice.isChoosing }),
+);
+
 const UPGRADE_MESSAGE =
   'This Codex CLI is too old to run Genfeed agent turns. Update it with `npm install -g @openai/codex@latest`, then restart Genfeed Desktop.';
 
@@ -58,6 +64,43 @@ function buildSelection(
 }
 
 describe('AgentDesktopRuntimeBar', () => {
+  beforeEach(() => {
+    modelChoice.isChoosing = true;
+  });
+
+  it('keeps the CLI model choice out of the bar until the person asks for it', () => {
+    modelChoice.isChoosing = false;
+    useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
+    render(
+      <AgentDesktopRuntimeBar
+        selection={{
+          ...buildSelection([]),
+          capabilities: {
+            configOptions: [
+              {
+                currentValue: 'medium',
+                id: 'thought_level',
+                label: 'Thinking',
+                options: [{ label: 'Medium', value: 'medium' }],
+              },
+            ],
+            models: [{ id: 'gemini-3-pro', label: 'Gemini 3 Pro' }],
+            runtimeKey: 'local/antigravity-cli',
+            transport: 'acp',
+          },
+          selectedRuntime: DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByTestId('acp-config-select-thought_level'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('acp-live-model-select'),
+    ).not.toBeInTheDocument();
+  });
+
   it('tells the user how to update a Codex CLI that is too old', () => {
     render(
       <AgentDesktopRuntimeBar
@@ -81,7 +124,7 @@ describe('AgentDesktopRuntimeBar', () => {
     expect(screen.queryByText(/uses Genfeed credits/)).toBeNull();
   });
 
-  it('renders live ACP model and thinking-level selectors plus a $0 credits badge for local runtimes', async () => {
+  it('renders live ACP model and thinking-level selectors plus a no-usage badge for local runtimes', async () => {
     const user = userEvent.setup();
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
     const onRuntimeChange = vi.fn();
@@ -114,8 +157,8 @@ describe('AgentDesktopRuntimeBar', () => {
 
     render(<AgentDesktopRuntimeBar selection={selection} />);
 
-    expect(screen.getByTestId('acp-zero-credits-badge')).toHaveTextContent(
-      '$0 credits',
+    expect(screen.getByTestId('acp-no-usage-badge')).toHaveTextContent(
+      'No Genfeed usage',
     );
 
     await user.click(screen.getByTestId('acp-live-model-select'));

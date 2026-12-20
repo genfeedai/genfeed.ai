@@ -133,11 +133,6 @@ export const IMPLICIT_LOCALE_ALLOWANCES: ImplicitLocaleAllowance[] = [
     1,
   ),
   legacyUiAllowance(
-    'packages/agent/src/components/CreditsBalanceCard.tsx',
-    'to-locale-string',
-    1,
-  ),
-  legacyUiAllowance(
     'packages/agent/src/components/blocks/DynamicBlockGrid.tsx',
     'to-locale-string',
     2,
@@ -153,16 +148,6 @@ export const IMPLICIT_LOCALE_ALLOWANCES: ImplicitLocaleAllowance[] = [
     'to-locale-string',
     1,
     'Shared opt-in local-time helper intentionally formats for the executing client environment.',
-  ),
-  legacyUiAllowance(
-    'apps/web/src/features/agents/campaigns/AgentCampaignDetailHeader.tsx',
-    'to-locale-string',
-    2,
-  ),
-  legacyUiAllowance(
-    'apps/web/src/features/agents/campaigns/AgentCampaignsPage.tsx',
-    'to-locale-string',
-    5,
   ),
   legacyUiAllowance(
     'apps/web/src/features/agents/campaigns/OutreachCampaignTargetsTable.tsx',

@@ -183,6 +183,8 @@
         "loadError": "Deine Chat-Konten wurden nicht geladen.",
         "tryAgain": "Erneut versuchen",
         "connectDescription": "Scanne einen Code mit deinem Handy oder öffne den Chat auf diesem Gerät.",
+        "connectAccount": "{account} verbinden",
+        "connectXDescription": "Erwähne @GenfeedAI in einem Beitrag oder einer Antwort auf X, um in {organization} einen privaten Thread zu starten. Das kann jede Person, die über dieses Konto posten kann.",
         "connect": "Verbinden",
         "newCode": "Neuen Code holen",
         "scanDescription": "Scanne den Code mit deinem Handy oder öffne {platform} auf diesem Gerät und drücke dann im Chat auf Start.",
@@ -199,6 +201,7 @@
         "startError": "Der Code konnte nicht erstellt werden. Versuche es erneut.",
         "expired": "Dieser Code ist abgelaufen.",
         "taken": "Dieses Chat-Konto ist mit einem anderen Genfeed-Konto oder Arbeitsbereich verbunden. Sende zuerst /unlink im Chat.",
+        "takenX": "Dieses X-Konto ist mit einem anderen Genfeed-Konto oder Arbeitsbereich verbunden. Trenne es zuerst dort.",
         "confirmError": "Das Konto wurde nicht verbunden. Versuche es erneut."
       }
     },
@@ -2239,12 +2242,11 @@
     "collection": {
       "agents": "{count, plural, one {# Agent} other {# Agenten}}",
       "all": "Alle Programme",
-      "credits": "{used} / {allocated} Credits",
-      "creditsProgress": "{percent} % der Credits verbraucht",
+      "budgetProgress": "{percent} % des Budgets genutzt",
       "lastRun": "Letzter Lauf {time}",
       "loadError": "Programme konnten nicht geladen werden.",
       "needsYou": "Braucht Sie",
-      "needsYouDescription": "Pausiert oder zugewiesene Credits aufgebraucht.",
+      "needsYouDescription": "Pausiert oder Budget aufgebraucht.",
       "open": "Öffnen",
       "openLabel": "{label} öffnen",
       "retry": "Erneut versuchen",
@@ -2649,7 +2651,7 @@
       "edit": "Agent bearbeiten",
       "card": {
         "brand": "Marke: {brand}",
-        "creditsToday": "{used} / {budget} Credits heute",
+        "dailyLimit": "{percent} % des Tageslimits genutzt",
         "lastRun": "Lief {time}",
         "workflow": "Workflow: {workflow}"
       },
@@ -2666,9 +2668,9 @@
         "lastRunFailed": "Letzter Lauf fehlgeschlagen",
         "paused": "Pausiert",
         "pausedAfterFailures": "Pausiert nach {count, plural, one {# fehlgeschlagenem Lauf} other {# fehlgeschlagenen Läufen}}",
-        "pausedLowCredits": "Pausiert: nicht genügend Credits ({threshold} nötig)"
+        "pausedLowCredits": "Pausiert: Nutzung fast aufgebraucht"
       },
-      "topUp": "Credits hinzufügen"
+      "topUp": "Aufladen"
     },
     "scheduled": {
       "title": "Geplant",
@@ -2793,7 +2795,7 @@
       "activityRunBudgetExhausted": "Lauf gestoppt — Budget aufgebraucht",
       "activityRunCompleted": "Lauf abgeschlossen",
       "activityRunFailed": "Lauf fehlgeschlagen",
-      "activityRunGenerated": "{count} generiert · {credits} Credits",
+      "activityRunGenerated": "{count} generiert",
       "activityRunPosts": "{count, plural, one {# Beitrag} other {# Beiträge}}: {titles}{more, plural, =0 {} other { und # weitere}}",
       "activityWeeklyReport": "Wochenbericht",
       "attributed": "Inhalten dieses Agenten zugeordnet.",
@@ -2801,7 +2803,6 @@
       "deactivate": "Deaktivieren",
       "factAutonomy": "Autonomie",
       "factBrand": "Marke",
-      "factCreditsToday": "Credits heute",
       "factLastRun": "Letzter Lauf",
       "factNextRun": "Nächster Lauf",
       "factStatus": "Status",
@@ -2809,9 +2810,9 @@
       "contentError": "Die Inhalte des Agenten konnten nicht geladen werden.",
       "contentLabel": "Inhalte des Agenten",
       "contentTitle": "Inhalt",
-      "counts": "{generated} generiert · {published} veröffentlicht · {credits} Credits",
-      "creditsThisWeek": "Credits diese Woche",
-      "creditsToday": "Credits heute",
+      "counts": "{generated} generiert · {published} veröffentlicht",
+      "weeklyLimitUsed": "Wochenlimit genutzt",
+      "dailyLimitUsed": "Tageslimit genutzt",
       "engagement": "{impressions} Impressionen · {clicks} Klicks · {visits} Besuche",
       "execution": "Ausführung {id}",
       "executionsError": "Die Ausführungen des Agenten konnten nicht geladen werden.",
@@ -2821,11 +2822,11 @@
       "loadingContent": "Inhalte des Agenten werden geladen…",
       "loadingReport": "Letzter Bericht wird geladen…",
       "needsYouFailures": "{count, plural, one {# aufeinanderfolgender Lauf ist fehlgeschlagen} other {# aufeinanderfolgende Läufe sind fehlgeschlagen}}.",
-      "needsYouLowCredits": "Pausiert, bis deine Organisation mindestens {threshold} Credits hat. Der Agent startet bei seinem nächsten Lauf nach dem Aufladen von selbst.",
-      "pausedLowCredits": "Pausiert: nicht genügend Credits",
+      "needsYouLowCredits": "Pausiert, weil deine Nutzung fast aufgebraucht ist. Der Agent startet bei seinem nächsten Lauf nach dem Aufladen von selbst.",
+      "pausedLowCredits": "Pausiert: Nutzung fast aufgebraucht",
       "statusActive": "Aktiv",
       "statusInactive": "Inaktiv",
-      "topUp": "Credits hinzufügen",
+      "topUp": "Aufladen",
       "needsYouPendingReview": "{count, plural, one {# Beitrag wartet} other {# Beiträge warten}} auf Prüfung.",
       "needsYouTitle": "Braucht Sie",
       "noRecommendations": "Noch keine Empfehlungen zur Zuteilung.",
@@ -4073,7 +4074,7 @@
       }
     },
     "extend": {
-      "confirmAction": "{cost, plural, one {Verlängern · # Credit} other {Verlängern · # Credits}}",
+      "confirmAction": "Verlängern",
       "continuationPromptLabel": "Fortsetzungs-Prompt",
       "continuationPromptPlaceholder": "Beschreiben Sie, was als Nächstes passiert…",
       "dialogLabel": "Video verlängern",
@@ -4106,8 +4107,7 @@
       "unconfirmed": "HeyGen hat noch nicht geantwortet für: {languages}. Das Rendern läuft möglicherweise noch, starten Sie es daher nicht erneut. Fertige Videos erscheinen als Versionen."
     },
     "upscale": {
-      "confirmAction": "{cost, plural, one {Hochskalieren · # Credit} other {Hochskalieren · # Credits}}",
-      "confirmActionUnpriced": "Hochskalieren · Preis wird ermittelt…",
+      "confirmAction": "Hochskalieren",
       "dialogLabel": "Video hochskalieren",
       "framesPerSecond": "{fps} fps",
       "quoteUnavailable": "Das Hochskalieren konnte nicht bepreist werden. Ändern Sie die Optionen oder öffnen Sie den Dialog erneut.",
