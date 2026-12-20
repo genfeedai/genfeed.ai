@@ -3,7 +3,7 @@ import {
   GENERATION_INGREDIENT_SELECT,
   type GenerationIngredient,
 } from '@api/collections/activities/utils/generation-ingredient.select';
-import { readGeneratedAssetId } from '@api/collections/credits/services/credit-activity.util';
+import { readGeneratedAssetId } from '@api/collections/credits/utils/generated-asset-id.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
