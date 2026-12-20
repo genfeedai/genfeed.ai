@@ -121,6 +121,13 @@ export class StripeWebhookService {
         break;
       }
 
+      case 'charge.dispute.closed': {
+        await this.paymentHandler.handleDisputeClosed(
+          event.data.object as StripeDispute,
+        );
+        break;
+      }
+
       // Marketplace payment webhooks use a separate endpoint and account.
 
       case 'customer.created': {

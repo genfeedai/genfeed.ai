@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ActivityKey } from '../../src/enums/activity.enum';
+import { ActivityKey, ActivitySource } from '../../src/enums/activity.enum';
 import {
   formatActivityMessage,
   getActivityLifecycleStatus,
@@ -7,6 +7,7 @@ import {
   getCreditActivityChangeDescriptor,
   getCreditActivityKey,
   getCreditActivityMessageDescriptor,
+  getCreditActivitySourceLabel,
   isCompletedMediaGenerationKey,
   isMediaGenerationKey,
   parseActivityKey,
@@ -43,6 +44,14 @@ describe('media generation keys', () => {
   ])('leaves %s out', (key) => {
     expect(isMediaGenerationKey(key)).toBe(false);
     expect(isCompletedMediaGenerationKey(key)).toBe(false);
+  });
+});
+
+describe('getCreditActivitySourceLabel', () => {
+  it('names a refunded or disputed payment', () => {
+    expect(getCreditActivitySourceLabel(ActivitySource.PAYMENT_REVERSAL)).toBe(
+      'Refund or dispute',
+    );
   });
 });
 

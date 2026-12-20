@@ -81,6 +81,17 @@ describe('computeRetainedGrants', () => {
     expect(kept).toEqual([{ amount: 70 }]);
   });
 
+  it('drops withdrawn credits from the grant they came from only', () => {
+    const kept = computeRetainedGrants({
+      grantsSinceReset: [topUp(400, later), topUp(50)],
+      now,
+      priorRetained: [{ amount: 300, expiresAt: sooner }],
+      unearnedBalance: 10_000,
+      withdrawnSinceReset: [topUp(250, later), topUp(300, sooner)],
+    });
+    expect(kept).toEqual([{ amount: 150, expiresAt: later }, { amount: 50 }]);
+  });
+
   it('carries a previous reset forward', () => {
     const kept = computeRetainedGrants({
       grantsSinceReset: [topUp(30)],
