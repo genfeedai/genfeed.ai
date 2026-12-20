@@ -4,10 +4,12 @@ import {
   agentReportBindings,
   agentReportTokenKey,
 } from '@api/services/agent-reports/agent-report-binding';
+import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import { IntegrationPlatform, IntegrationStatus } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -27,6 +29,7 @@ export class AgentReportReviewService {
     private readonly cache: CacheService,
     private readonly access: AgentReportAccessService,
     private readonly review: TurboRunReviewService,
+    private readonly accountLinks: BotAccountLinksService,
   ) {}
   async resolve(
     platform: 'telegram' | 'discord',
@@ -38,8 +41,18 @@ export class AgentReportReviewService {
       !receipt ||
       receipt.organizationId !== input.organizationId ||
       receipt.platform !== platform ||
-      receipt.binding.remoteUserId !== input.remoteUserId ||
       receipt.binding.channelId !== input.channelId
+    )
+      throw new BadRequestException('This review action is unavailable');
+    const reviewer = await this.accountLinks.resolve(
+      platform === 'telegram'
+        ? CredentialPlatform.TELEGRAM
+        : CredentialPlatform.DISCORD,
+      input.remoteUserId,
+    );
+    if (
+      reviewer?.organizationId !== receipt.organizationId ||
+      reviewer.userId !== receipt.binding.userId
     )
       throw new BadRequestException('This review action is unavailable');
     const integration = await this.prisma.orgIntegration.findFirst({
@@ -57,8 +70,7 @@ export class AgentReportReviewService {
       (binding) =>
         binding.userId === receipt.binding.userId &&
         binding.brandId === receipt.binding.brandId &&
-        binding.channelId === input.channelId &&
-        binding.remoteUserId === input.remoteUserId,
+        binding.channelId === input.channelId,
     );
     if (
       !stillBound ||
