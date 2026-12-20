@@ -138,6 +138,11 @@ export interface ServerSocialAnalytics {
   }>;
 }
 
+export interface ServerInstagramAnalytics extends ServerSocialAnalytics {
+  /** Comments expose fewer metrics than media and reject media fields. */
+  getCommentAnalytics: ServerSocialAnalytics['getMediaAnalytics'];
+}
+
 export interface ServerPostAnalytics {
   /** Legacy adapters may omit this port; they cannot produce breakout evidence. */
   prepareExposureObservation?(

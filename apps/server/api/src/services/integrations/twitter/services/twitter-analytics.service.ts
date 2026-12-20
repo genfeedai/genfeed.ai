@@ -75,7 +75,6 @@ export class TwitterAnalyticsService {
 
     try {
       const response = await this.fetchTweetMetrics(tweetIds, accessToken);
-      this.loggerService.log('Twitter API  client.v2.get tweets', response);
       const results = this.responseMapper.mapAnalyticsBatch(response);
       this.loggerService.log(
         `${url} success - fetched analytics for ${results.size} tweets`,

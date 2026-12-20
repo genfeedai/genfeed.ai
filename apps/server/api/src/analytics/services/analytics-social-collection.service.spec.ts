@@ -7,10 +7,10 @@ import {
 } from '@api/collections/content-learning/services/learning-publication-source.helper';
 import type {
   ServerCredentialStore,
+  ServerInstagramAnalytics,
   ServerLogger,
   ServerPostAnalytics,
   ServerPosts,
-  ServerSocialAnalytics,
 } from '@api/server.dependencies';
 import { CredentialPlatform, Platform } from '@genfeedai/contracts';
 import type { ServerAnalyticsCollectionState } from '@genfeedai/contracts/interfaces';
@@ -19,8 +19,9 @@ import { AnalyticsSocialCollectionService } from './analytics-social-collection.
 
 function createHarness() {
   const socialAnalytics = {
+    getCommentAnalytics: vi.fn().mockResolvedValue({ comments: 1, likes: 4 }),
     getMediaAnalytics: vi.fn().mockResolvedValue({ views: 42 }),
-  } satisfies ServerSocialAnalytics;
+  } satisfies ServerInstagramAnalytics;
   const postAnalytics = {
     prepareLearningObservation: vi
       .fn<ServerPostAnalytics['prepareLearningObservation']>()
@@ -225,6 +226,32 @@ describe('AnalyticsSocialCollectionService', () => {
         organizationId: 'org-1',
         platform: CredentialPlatform.INSTAGRAM,
       }),
+    );
+  });
+
+  it('saves the metrics a comment has for an Instagram thread child', async () => {
+    const harness = createHarness();
+    harness.socialAnalytics.getMediaAnalytics.mockRejectedValue(
+      new Error('Tried accessing nonexisting field (comments_count)'),
+    );
+    const child = input();
+    child.posts[0].isComment = true;
+
+    await harness.service.collect(
+      child,
+      analyticsCollectionAuthorizationFixture,
+    );
+
+    expect(
+      harness.postAnalytics.processInstagramAnalytics,
+    ).toHaveBeenCalledWith(
+      'post-1',
+      { comments: 1, likes: 4, mediaType: undefined },
+      expect.objectContaining({ credentialId: 'cred-1' }),
+      analyticsCollectionAuthorizationFixture,
+    );
+    expect(harness.collectionState.markReady).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'post-1' }),
     );
   });
 

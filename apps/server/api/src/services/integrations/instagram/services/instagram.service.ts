@@ -49,6 +49,7 @@ import { firstValueFrom } from 'rxjs';
 import { InstagramAccountsService } from './instagram-accounts.service';
 import {
   InstagramAnalyticsService,
+  type InstagramCommentAnalytics,
   type InstagramMediaAnalytics,
 } from './instagram-analytics.service';
 import { InstagramPublishingService } from './instagram-publishing.service';
@@ -793,6 +794,21 @@ export class InstagramService {
       organizationId,
       brandId,
       mediaId,
+      credentialId,
+    );
+  }
+
+  /** Likes and replies of a comment, which is how thread children are posted. */
+  public async getCommentAnalytics(
+    organizationId: string,
+    brandId: string,
+    commentId: string,
+    credentialId: string,
+  ): Promise<InstagramCommentAnalytics> {
+    return this.analyticsService.getCommentAnalytics(
+      organizationId,
+      brandId,
+      commentId,
       credentialId,
     );
   }

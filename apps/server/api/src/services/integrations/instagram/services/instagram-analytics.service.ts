@@ -24,6 +24,11 @@ export interface InstagramMediaAnalytics {
   views: number;
 }
 
+export type InstagramCommentAnalytics = Pick<
+  InstagramMediaAnalytics,
+  'comments' | 'learningMetrics' | 'likes'
+>;
+
 type ResolveInstagramCredential = (
   organizationId: string,
   brandId: string,
@@ -49,30 +54,13 @@ export class InstagramAnalyticsService {
     const url = `InstagramService ${CallerUtil.getCallerName()}`;
 
     try {
-      const credential = await this.resolveCredential(
+      const data = await this.readObject(
         organizationId,
         brandId,
+        mediaId,
         credentialId,
+        'like_count,comments_count,media_type,media_product_type,insights.metric(views,reach,saved,shares,total_interactions)',
       );
-      const accessToken = EncryptionUtil.decrypt(credential.accessToken);
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.graphUrl}/${this.apiVersion}/${mediaId}`, {
-          params: {
-            access_token: accessToken,
-            fields:
-              'like_count,comments_count,media_type,media_product_type,insights.metric(views,reach,saved,shares,total_interactions)',
-          },
-        }),
-      );
-      const data = response.data;
-      if (
-        !data ||
-        typeof data !== 'object' ||
-        Array.isArray(data) ||
-        typeof data.id !== 'string' ||
-        data.id !== mediaId
-      )
-        throw new Error('malformed_provider_response');
       const insights = data.insights?.data || [];
       const getInsightValue = (metricName: string): number => {
         const insight = (
@@ -141,5 +129,74 @@ export class InstagramAnalyticsService {
       this.loggerService.error(`${url} failed`, error);
       throw error;
     }
+  }
+
+  /**
+   * Comments are a different Graph object from media: they have likes and
+   * replies, but no `comments_count` and no insights.
+   */
+  @Traced()
+  async getCommentAnalytics(
+    organizationId: string,
+    brandId: string,
+    commentId: string,
+    credentialId: string,
+  ): Promise<InstagramCommentAnalytics> {
+    const url = `InstagramService ${CallerUtil.getCallerName()}`;
+
+    try {
+      const data = await this.readObject(
+        organizationId,
+        brandId,
+        commentId,
+        credentialId,
+        'like_count,replies.limit(50){id}',
+      );
+      // Graph omits the edge when a comment has no replies.
+      const replies: number = data.replies?.data?.length ?? 0;
+      return {
+        comments: replies,
+        learningMetrics: captureLearningMetrics(
+          { like_count: data.like_count, replies },
+          { comments: 'replies', likes: 'like_count', views: 'views' },
+        ),
+        likes: data.like_count || 0,
+      };
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
+  private async readObject(
+    organizationId: string,
+    brandId: string,
+    objectId: string,
+    credentialId: string,
+    fields: string,
+  ) {
+    const credential = await this.resolveCredential(
+      organizationId,
+      brandId,
+      credentialId,
+    );
+    const response = await firstValueFrom(
+      this.httpService.get(`${this.graphUrl}/${this.apiVersion}/${objectId}`, {
+        params: {
+          access_token: EncryptionUtil.decrypt(credential.accessToken),
+          fields,
+        },
+      }),
+    );
+    const data = response.data;
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      Array.isArray(data) ||
+      typeof data.id !== 'string' ||
+      data.id !== objectId
+    )
+      throw new Error('malformed_provider_response');
+    return data;
   }
 }

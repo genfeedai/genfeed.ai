@@ -25,6 +25,7 @@ import {
 import {
   SERVER_TOKENS,
   type ServerCredentialStore,
+  type ServerInstagramAnalytics,
   type ServerLogger,
   type ServerPostAnalytics,
   type ServerPosts,
@@ -46,7 +47,7 @@ import { Inject, Injectable } from '@nestjs/common';
 export class AnalyticsSocialCollectionService {
   constructor(
     @Inject(SERVER_TOKENS.instagram)
-    private readonly instagramService: ServerSocialAnalytics,
+    private readonly instagramService: ServerInstagramAnalytics,
     @Inject(SERVER_TOKENS.linkedIn)
     private readonly linkedInService: ServerSocialAnalytics,
     @Inject(SERVER_TOKENS.mastodon)
@@ -246,12 +247,9 @@ export class AnalyticsSocialCollectionService {
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<AnalyticsPersistenceContext> {
     await admitAnalyticsCollection(authorization);
-    const analytics = await this.instagramService.getMediaAnalytics(
-      post.organizationId,
-      post.brandId,
-      post.externalId,
-      credentialId,
-    );
+    const analytics = await this.instagramService[
+      post.isComment ? 'getCommentAnalytics' : 'getMediaAnalytics'
+    ](post.organizationId, post.brandId, post.externalId, credentialId);
     const receivedAt = new Date();
     await admitAnalyticsCollection(authorization);
     const mediaTypes = {

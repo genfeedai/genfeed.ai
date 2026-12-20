@@ -289,6 +289,19 @@ describe('TwitterAnalyticsService', () => {
       expect(result.get('t1')?.learningMetrics?.isPaid).toBeUndefined();
     });
 
+    it('keeps the provider response out of the logs', async () => {
+      mockUserClient([{ data: [tweet('t1', ownerMetrics)] }]);
+
+      await service.getMediaAnalyticsBatch(['t1'], 'token');
+
+      const logged = JSON.stringify(
+        [logger.log, logger.warn, logger.error, logger.debug].map(
+          (method) => vi.mocked(method).mock.calls,
+        ),
+      );
+      expect(logged).not.toContain('public_metrics');
+    });
+
     it('never claims organic from the app bearer', async () => {
       bearerGet.mockResolvedValue({ data: [tweet('t1')] });
 

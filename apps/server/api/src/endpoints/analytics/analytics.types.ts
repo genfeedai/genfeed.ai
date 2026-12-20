@@ -158,6 +158,7 @@ export interface ExportPostData {
   createdAt: Date;
   updatedAt: Date;
   externalId?: string;
+  parentId?: string | null;
   credential: {
     /**
      * Which of the brand's accounts published this post. A brand may hold

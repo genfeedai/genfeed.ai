@@ -96,6 +96,7 @@ function harness(
     async () => new Map([['external-a', await providerFetch()]]),
   );
   const provider = {
+    getCommentAnalytics: providerFetch,
     getMediaAnalytics: providerFetch,
     getPostAnalytics: providerFetch,
     getThreadInsights: providerFetch,

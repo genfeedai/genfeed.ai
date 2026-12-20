@@ -25,6 +25,7 @@ describe('AnalyticsExportService', () => {
   };
 
   const mockInstagramService = {
+    getCommentAnalytics: vi.fn(),
     getMediaAnalytics: vi.fn(),
   };
 
@@ -206,6 +207,44 @@ describe('AnalyticsExportService', () => {
       await service.exportData('csv', ['views']);
 
       expect(mockTiktokService.getMediaAnalytics).toHaveBeenCalled();
+    });
+
+    it('exports likes and replies for an Instagram thread child', async () => {
+      mockPostsService.findAll.mockResolvedValue({
+        docs: [
+          {
+            id: 'post-ig-child',
+            brandId: 'brand-1',
+            createdAt: new Date(),
+            credential: {
+              id: 'credential-ig',
+              platform: CredentialPlatform.INSTAGRAM,
+            },
+            externalId: 'comment-1',
+            label: 'First comment',
+            metadata: {},
+            organizationId: 'org-1',
+            parentId: 'post-ig',
+            status: 'published',
+            updatedAt: new Date(),
+          },
+        ],
+      });
+      mockInstagramService.getMediaAnalytics.mockRejectedValue(
+        new Error('Tried accessing nonexisting field (comments_count)'),
+      );
+      mockInstagramService.getCommentAnalytics.mockResolvedValue({
+        comments: 3,
+        likes: 8,
+      });
+
+      const result = await service.exportData('csv', [
+        'comments',
+        'likes',
+        'views',
+      ]);
+
+      expect(result).toBe('comments,likes,views\n3,8,0');
     });
 
     it('should handle analytics fetch errors gracefully', async () => {
