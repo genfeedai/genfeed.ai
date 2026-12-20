@@ -252,10 +252,11 @@ describe('SubscriptionCreditGrantService', () => {
       });
 
     it('grants the whole period while the weekly limit is off', async () => {
-      await expect(grant()).resolves.toEqual({ credits: 1_900, metadata: {} });
+      const metadata = { planEndsAt: '2026-09-01T00:00:00.000Z' };
+      await expect(grant()).resolves.toEqual({ credits: 1_900, metadata });
       await expect(grant({ plan: SubscriptionPlan.YEARLY })).resolves.toEqual({
         credits: 22_800,
-        metadata: {},
+        metadata,
       });
     });
 

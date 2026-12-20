@@ -9,7 +9,11 @@ import type { AccessBootstrapCacheService } from '@api/common/services/access-bo
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import { ActivitySource, SubscriptionPlan } from '@genfeedai/contracts';
+import {
+  ActivitySource,
+  CreditTransactionCategory,
+  SubscriptionPlan,
+} from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -239,13 +243,16 @@ describe.skipIf(!connectionString)(
       amount: number,
       invoiceId: string = randomUUID(),
       plan: SubscriptionPlan = SubscriptionPlan.YEARLY,
+      organizationId = owner.organizationId,
+      planEndsAt = inAYear(),
     ) =>
       credits.resetOrganizationCredits(
-        owner.organizationId,
+        organizationId,
         amount,
         plan,
         'Subscription renewal',
         {
+          metadata: { planEndsAt: planEndsAt.toISOString() },
           referenceId: `stripe-invoice:${invoiceId}`,
           referenceType: 'stripe-invoice:subscription-grant',
         },
@@ -352,6 +359,118 @@ describe.skipIf(!connectionString)(
 
       await renew(1000);
       expect((await wallet()).balance).toBe(1600);
+    });
+
+    describe('two subscriptions on one wallet', () => {
+      const renewSibling = (amount: number, planEndsAt?: Date) =>
+        renew(
+          amount,
+          randomUUID(),
+          SubscriptionPlan.YEARLY,
+          sibling.organizationId,
+          planEndsAt,
+        );
+      const inDays = (days: number) =>
+        new Date(Date.now() + days * 24 * 3_600_000);
+
+      beforeEach(async () => {
+        await seedWorkspace({ balance: 0 });
+        await linkSibling();
+      });
+
+      it('keeps the other plan usage and replaces only its own', async () => {
+        await renewSibling(2000);
+        await renew(1000);
+        expect((await wallet()).balance).toBe(3000);
+
+        // Each renewal again: nothing doubles and nothing is lost.
+        await renew(1000);
+        await renewSibling(2000);
+        await renew(1000);
+        expect((await wallet()).balance).toBe(3000);
+      });
+
+      it('spends the usage that ends soonest first, then bought credits', async () => {
+        await renewSibling(2000, inDays(300));
+        await renew(1000, randomUUID(), undefined, undefined, inDays(20));
+        await topUp(500);
+
+        // 1000 of the owner's usage, then 400 of the sibling's.
+        await spend(1400);
+        await renew(1000, randomUUID(), undefined, undefined, inDays(20));
+        expect((await wallet()).balance).toBe(1000 + 1600 + 500);
+
+        // All usage of both plans and 100 bought credits.
+        await spend(2700);
+        await renew(1000);
+        expect((await wallet()).balance).toBe(1000 + 400);
+
+        // The sibling's usage is gone until its own renewal.
+        await renewSibling(2000);
+        expect((await wallet()).balance).toBe(3000 + 400);
+      });
+
+      it('drops the other plan usage once its period is over', async () => {
+        await renewSibling(2000, aDayAgo());
+        await renew(1000);
+        expect((await wallet()).balance).toBe(1000);
+      });
+
+      it('keeps the usage an organization brought to the wallet', async () => {
+        await renew(1000);
+        await renew(1000);
+        // Joined with 700 left of a reset made on its own wallet.
+        await database().creditTransaction.create({
+          data: {
+            amount: 2000,
+            billingAccountId: owner.billingAccountId,
+            category: CreditTransactionCategory.RESET,
+            createdAt: new Date(Date.now() - 3_600_000),
+            metadata: { planEndsAt: inAYear().toISOString() },
+            organizationId: sibling.organizationId,
+            source: SubscriptionPlan.YEARLY,
+          },
+        });
+        await database().creditBalance.updateMany({
+          data: { balance: { increment: 700 } },
+          where: { organizationId: owner.organizationId },
+        });
+
+        await renew(1000);
+        expect((await wallet()).balance).toBe(1700);
+      });
+
+      it('does not bring back usage an earlier renewal dropped', async () => {
+        await renewSibling(2000);
+        // How a renewal left the wallet before shares were recorded.
+        await renew(1000);
+        await database().creditTransaction.updateMany({
+          data: { metadata: { retainedGrants: [] } },
+          where: {
+            category: CreditTransactionCategory.RESET,
+            organizationId: owner.organizationId,
+          },
+        });
+        await database().creditBalance.updateMany({
+          data: { balance: 1000 },
+          where: { organizationId: owner.organizationId },
+        });
+
+        await renew(1000);
+        expect((await wallet()).balance).toBe(1000);
+      });
+
+      it('reads the percent used over the plan usage of both', async () => {
+        await renewSibling(3000);
+        await renew(1000);
+        await topUp(500);
+        await spend(1000);
+
+        expect(await usage(1000)).toMatchObject({
+          extraUsageUsd: 5,
+          included: { percentUsed: 25 },
+        });
+      });
     });
 
     it('spends plan credits before top-up credits', async () => {

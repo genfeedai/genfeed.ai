@@ -10,7 +10,10 @@ import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/tra
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
-import { ActivitySource } from '@genfeedai/contracts';
+import {
+  ActivitySource,
+  CreditTransactionCategory,
+} from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -932,8 +935,9 @@ describe('CreditsUtilsService', () => {
         async ({
           where,
         }: {
-          where: { OR?: { billingAccountId?: string }[] };
+          where: { category: string; OR?: { billingAccountId?: string }[] };
         }) =>
+          where.category === CreditTransactionCategory.ADD &&
           where.OR?.some(
             (branch) => branch.billingAccountId === topUp.billingAccountId,
           )
