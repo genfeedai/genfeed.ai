@@ -22,7 +22,11 @@ test.describe('Usage with the default API fixtures', () => {
       expect((await summaryResponse).ok()).toBe(true);
 
       await expect(
-        authenticatedPage.getByRole('heading', { name: 'Usage', exact: true }),
+        authenticatedPage.getByRole('heading', {
+          name: 'Usage',
+          exact: true,
+          level: 1,
+        }),
       ).toBeVisible();
       // Usage is a share of the period, never a credit total.
       await expect(authenticatedPage.getByText(/\bGEN\b/)).toHaveCount(0);
