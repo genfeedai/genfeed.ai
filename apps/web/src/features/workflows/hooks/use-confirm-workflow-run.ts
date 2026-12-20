@@ -1,7 +1,7 @@
 'use client';
 
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
-import { formatCreditCost } from '@genfeedai/contracts/constants';
+import { getUsageCostNotice } from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useTranslations } from 'next-intl';
@@ -11,7 +11,8 @@ import { createWorkflowApiService } from '@/features/workflows/services/workflow
 
 /**
  * Asks before a run starts, because a run spends credits. With a `workflowId`
- * the question states the estimated price.
+ * the question names the share of what is left when the run takes a large one,
+ * and a run the balance does not cover never starts.
  */
 export function useConfirmWorkflowRun() {
   const translate = useTranslations('common.automation.workflows.runConfirm');
@@ -29,7 +30,7 @@ export function useConfirmWorkflowRun() {
       runs = 1,
       workflowId,
     }: ConfirmWorkflowRunInput): Promise<void> => {
-      let message = translate('unpriced', { name });
+      let message = translate('ordinary', { name });
 
       if (workflowId) {
         try {
@@ -41,24 +42,28 @@ export function useConfirmWorkflowRun() {
           });
           if (estimate.totalCredits !== null) {
             const totalCredits = estimate.totalCredits * runs;
-            // `formatCreditCost` words zero as "Free"; the question counts it.
-            const credits =
-              totalCredits === 0 ? '0' : formatCreditCost(totalCredits);
-
             if (
               estimate.hasInsufficientCredits ||
               totalCredits > estimate.availableCredits
             ) {
               NotificationsService.getInstance().error(
-                translate('insufficient', { credits, name }),
+                translate('insufficient', { name }),
               );
               onCancel?.();
               return;
             }
-            message = translate('priced', { credits, name });
+            const notice = getUsageCostNotice(
+              totalCredits,
+              estimate.availableCredits,
+            );
+            if (totalCredits === 0) {
+              message = translate('free', { name });
+            } else if (notice?.kind === 'large') {
+              message = translate('large', { name, percent: notice.percent });
+            }
           }
         } catch {
-          // The service logged it. The question still says credits are spent.
+          // The service logged it. The question still says usage is spent.
         }
       }
 

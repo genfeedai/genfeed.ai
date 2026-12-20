@@ -1,5 +1,4 @@
 import { WORKFLOW_NODE_RESULT_SKIPPED } from '@genfeedai/contracts';
-import { formatCreditCost } from '@genfeedai/contracts/constants';
 import { Pre } from '@genfeedai/ui';
 import { ListRow } from '@ui/lists/list-row/ListRow';
 import { Badge } from '@ui/primitives/badge';
@@ -27,7 +26,6 @@ export default function ExecutionStepRow({
   const translate = useTranslations('common.automation.workflows.runDetail');
   const { title, typeLabel } = getExecutionStepLabel(step);
   const elapsedMs = getElapsedMs(step.startedAt, step.completedAt);
-  const credits = accounting?.knownActualCredits || step.creditsUsed || 0;
   const hasOutput =
     step.output !== undefined &&
     step.output !== null &&
@@ -45,11 +43,6 @@ export default function ExecutionStepRow({
             items={[
               typeLabel,
               elapsedMs ? formatExecutionDuration(elapsedMs) : null,
-              credits > 0
-                ? translate('creditAmount', {
-                    value: formatCreditCost(credits),
-                  })
-                : null,
               step.retryCount
                 ? translate('retries', { count: step.retryCount })
                 : null,

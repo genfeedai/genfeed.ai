@@ -504,7 +504,6 @@
         "brand": "Brand",
         "request": "What will happen",
         "preview": "Preview",
-        "cost": "Cost",
         "requested": "Requested"
       },
       "sources": {
@@ -515,8 +514,6 @@
       "emptyFilteredTitle": "Nothing from these sources",
       "emptyFilteredDescription": "No request from the selected sources needs a decision. Try All sources.",
       "organizationWide": "All brands",
-      "credits": "{count, plural, one {# credit} other {# credits}}",
-      "costUnknown": "No charge quoted",
       "requestedBy": "By {name}",
       "notResolvable": "Only an admin can decide this",
       "approve": "Approve",
@@ -530,7 +527,8 @@
       "clearSelection": "Clear",
       "bulkApproveTitle": "{count, plural, one {Approve # request?} other {Approve # requests?}}",
       "bulkRejectTitle": "{count, plural, one {Reject # request?} other {Reject # requests?}}",
-      "bulkApproveMessage": "{credits, plural, =0 {These requests run as asked the next time their client or workflow continues.} other {These requests run as asked. They use an estimated # credits in total.}}",
+      "bulkApproveMessage": "These requests run as asked the next time their client or workflow continues.",
+      "bulkApproveUsageMessage": "These requests run as asked and count toward your usage.",
       "bulkRejectMessage": "{count, plural, one {This request is rejected and will not run.} other {These requests are rejected and will not run.}}",
       "bulkApproved": "{count, plural, one {Approved # request} other {Approved # requests}}",
       "bulkRejected": "{count, plural, one {Rejected # request} other {Rejected # requests}}",

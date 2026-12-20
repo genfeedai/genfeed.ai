@@ -119,6 +119,7 @@ describe('RunInspector', () => {
     mocks.service.getExecution.mockResolvedValue(completedRun);
     mocks.service.listExecutionOutputs.mockResolvedValue([]);
     mocks.service.getCreditsEstimate.mockResolvedValue({
+      availableCredits: 1000,
       hasInsufficientCredits: false,
       totalCredits: 12,
     });
@@ -208,16 +209,19 @@ describe('RunInspector', () => {
     await userEvent.click(await primary('Run again'));
 
     await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
-    expect(mocks.openConfirm.mock.calls[0]?.[0].message).toContain('12');
+    expect(mocks.openConfirm.mock.calls[0]?.[0].message).toContain(
+      'uses about 60% of your remaining usage',
+    );
   });
 
-  it('starts a run again only after its price is confirmed', async () => {
+  it('starts a run again only after it is confirmed', async () => {
     renderInspector();
     await userEvent.click(await primary('Run again'));
 
     await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
     const question = mocks.openConfirm.mock.calls[0]?.[0];
-    expect(question.message).toContain('12');
+    expect(question.message).toContain('counts toward your usage');
+    expect(question.message).not.toMatch(/\d/);
     expect(mocks.service.execute).not.toHaveBeenCalled();
 
     await question.onConfirm();
@@ -226,7 +230,7 @@ describe('RunInspector', () => {
     });
   });
 
-  it('states no price when the run cannot be priced', async () => {
+  it('names no share when the run cannot be priced', async () => {
     mocks.service.getCreditsEstimate.mockResolvedValue({
       hasInsufficientCredits: false,
       totalCredits: null,
@@ -236,7 +240,7 @@ describe('RunInspector', () => {
 
     await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
     const { message } = mocks.openConfirm.mock.calls[0][0];
-    expect(message).toContain('may use credits');
+    expect(message).toContain('counts toward your usage');
     expect(message).not.toMatch(/\d/);
   });
 

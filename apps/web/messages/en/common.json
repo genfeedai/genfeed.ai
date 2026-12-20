@@ -2554,11 +2554,9 @@
     },
     "workflowExecutions": {
       "cancel": "Cancel",
-      "columnCredits": "Credits",
       "columnDuration": "Duration",
       "columnStarted": "Started",
       "columnStatus": "Status",
-      "creditsSuffix": "credits",
       "empty": "No runs yet.",
       "unavailableWorkflow": "Workflow unavailable",
       "recentRuns": "Recent runs",
@@ -2582,9 +2580,7 @@
       "statsCompleted": "Completed",
       "statsCancelled": "Cancelled",
       "statsFailed": "Failed",
-      "statsCredits": "Credits",
       "statsDegraded": "Statistics may be outdated; retrying.",
-      "creditsEstimated": "Estimated credits; the run has not been reconciled yet.",
       "paginationLabel": "runs"
     },
     "workflowRun": {
@@ -2740,8 +2736,6 @@
         "duration": "Duration",
         "trigger": "Trigger",
         "creditsUsed": "Credits used",
-        "creditsEstimated": "Estimated credits",
-        "creditAmount": "{value} credits",
         "currentStep": "Current step",
         "timeLeft": "Time left",
         "stepDetails": "Details",
@@ -2770,10 +2764,11 @@
       },
       "runConfirm": {
         "title": "Run now?",
-        "priced": "Running {name} uses about {credits} credits.",
-        "unpriced": "Running {name} may use credits.",
-        "insufficient": "Running {name} needs about {credits} credits, and your balance is lower.",
-        "confirm": "Run"
+        "insufficient": "Not enough usage left to run {name}.",
+        "confirm": "Run",
+        "ordinary": "Running {name} counts toward your usage.",
+        "large": "Running {name} uses about {percent}% of your remaining usage.",
+        "free": "Running {name} is free."
       },
       "creation": {
         "allWorkflows": "All workflows",

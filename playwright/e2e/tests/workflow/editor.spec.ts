@@ -1,7 +1,6 @@
 import { waitRealTime } from '@e2e/utils/real-time';
 import {
   buildExecutionJsonApiResource,
-  MOCK_WORKFLOW_CREDITS_ESTIMATE,
   mockActiveSubscription,
   mockNodeTypes,
   mockWorkflowCrud,
@@ -259,7 +258,7 @@ test.describe('Workflow Editor', () => {
     await workflowPage.clickRun();
 
     await expect(workflowPage.runQuestion).toContainText(
-      `Running ${testWorkflows[0].name} uses about ${MOCK_WORKFLOW_CREDITS_ESTIMATE.totalCredits} credits.`,
+      `Running ${testWorkflows[0].name} counts toward your usage.`,
     );
     await waitRealTime(300);
     expect(startRequests).toEqual([]);

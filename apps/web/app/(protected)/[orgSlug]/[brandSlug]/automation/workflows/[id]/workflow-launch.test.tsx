@@ -26,8 +26,8 @@ const dialog = vi.hoisted(() => ({
 }));
 
 vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: { credits?: string }) =>
-    values?.credits ? `${key} ${values.credits}` : key,
+  useTranslations: () => (key: string, values?: { percent?: number }) =>
+    values?.percent ? `${key} ${values.percent}` : key,
 }));
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
@@ -120,22 +120,29 @@ it('reports a refused workflow launch to the operator', async () => {
   );
 });
 
-it('shows the total credits and starts only once confirmed', async () => {
+it('asks without a price and starts only once confirmed', async () => {
   render(<WorkflowDetailPageClient workflowId="workflow-1" />);
 
   const question = await clickRun();
-  expect(question.message).toBe('priced 12');
+  expect(question.message).toBe('ordinary');
   expect(api.startedRuns).toEqual([]);
 
   question.onConfirm();
   await waitFor(() => expect(api.startedRuns).toEqual(['workflow-1']));
 });
 
-it('shows 0 credits for a free run', async () => {
+it('names the share of what is left for a large run', async () => {
+  api.estimate = { availableCredits: 40, totalCredits: 12 };
+  render(<WorkflowDetailPageClient workflowId="workflow-1" />);
+
+  expect((await clickRun()).message).toBe('large 30');
+});
+
+it('says a free run is free', async () => {
   api.estimate = { availableCredits: 0, totalCredits: 0 };
   render(<WorkflowDetailPageClient workflowId="workflow-1" />);
 
-  expect((await clickRun()).message).toBe('priced 0');
+  expect((await clickRun()).message).toBe('free');
 });
 
 it('starts nothing when cancelled, and Run asks again', async () => {
@@ -155,7 +162,7 @@ it('says when the balance does not cover the run, and starts nothing', async () 
 
   fireEvent.click(screen.getByRole('button', { name: 'Run' }));
 
-  await waitFor(() => expect(messages).toEqual(['insufficient 12']));
+  await waitFor(() => expect(messages).toEqual(['insufficient']));
   expect(dialog.questions).toEqual([]);
   expect(api.startedRuns).toEqual([]);
 });

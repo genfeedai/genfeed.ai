@@ -31,7 +31,6 @@ export default function RunFactLine({ execution }: RunSectionProps) {
   const startedAt = getExecutionStartedAt(execution);
   const durationMs = getExecutionDurationMs(execution);
   const credits = getExecutionCredits(execution);
-  const cost = credits.value > 0 ? formatCreditCost(credits.value) : undefined;
 
   return (
     <RecordFactLine
@@ -67,12 +66,10 @@ export default function RunFactLine({ execution }: RunSectionProps) {
         {
           id: 'credits',
           label: translate('creditsUsed'),
-          value: credits.isEstimate ? undefined : cost,
-        },
-        {
-          id: 'estimate',
-          label: translate('creditsEstimated'),
-          value: credits.isEstimate ? cost : undefined,
+          value:
+            credits.isEstimate || credits.value <= 0
+              ? undefined
+              : formatCreditCost(credits.value),
         },
       ]}
     />

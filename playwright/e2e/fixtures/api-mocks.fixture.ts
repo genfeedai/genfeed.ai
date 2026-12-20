@@ -2397,8 +2397,8 @@ export async function mockScheduledConversations(
   });
 }
 
-/** What every mocked workflow run costs, as the run question states it. */
-export const MOCK_WORKFLOW_CREDITS_ESTIMATE = {
+/** What every mocked workflow run costs: too little to name a share of it. */
+const MOCK_WORKFLOW_CREDITS_ESTIMATE = {
   availableCredits: 1000,
   hasInsufficientCredits: false,
   totalCredits: 12,

@@ -35,8 +35,8 @@ describe('RunStatsStrip', () => {
 
     expect(screen.getByText('Total')).toBeVisible();
     expect(screen.getByText('Active')).toBeVisible();
-    expect(screen.getByText('Credits')).toBeVisible();
-    expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(6);
+    expect(screen.queryByText('Credits')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(5);
   });
 
   it('renders formatted execution stats', () => {
@@ -44,7 +44,7 @@ describe('RunStatsStrip', () => {
 
     expect(screen.getByText('1,206')).toBeVisible();
     expect(screen.getByText('1,200')).toBeVisible();
-    expect(screen.getByText('5,500')).toBeVisible();
+    expect(screen.queryByText('5,500')).not.toBeInTheDocument();
     expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0);
   });
 

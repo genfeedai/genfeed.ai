@@ -3055,11 +3055,9 @@
     },
     "workflowExecutions": {
       "cancel": "Abbrechen",
-      "columnCredits": "Credits",
       "columnDuration": "Dauer",
       "columnStarted": "Gestartet",
       "columnStatus": "Status",
-      "creditsSuffix": "Credits",
       "empty": "Noch keine Workflow-Ausführungen.",
       "unavailableWorkflow": "Workflow nicht verfügbar",
       "recentRuns": "Letzte Läufe",
@@ -3083,9 +3081,7 @@
       "statsCompleted": "Abgeschlossen",
       "statsCancelled": "Abgebrochen",
       "statsFailed": "Fehlgeschlagen",
-      "statsCredits": "Credits",
       "statsDegraded": "Die Statistiken sind möglicherweise veraltet; neuer Versuch läuft.",
-      "creditsEstimated": "Geschätzte Credits; der Lauf wurde noch nicht abgeglichen.",
       "paginationLabel": "Läufe"
     },
     "workflowRun": {
@@ -3241,8 +3237,6 @@
         "duration": "Dauer",
         "trigger": "Auslöser",
         "creditsUsed": "Verbrauchte Credits",
-        "creditsEstimated": "Geschätzte Credits",
-        "creditAmount": "{value} Credits",
         "currentStep": "Aktueller Schritt",
         "timeLeft": "Verbleibende Zeit",
         "stepDetails": "Details",
@@ -3271,10 +3265,11 @@
       },
       "runConfirm": {
         "title": "Jetzt ausführen?",
-        "priced": "{name} verbraucht etwa {credits} Credits.",
-        "unpriced": "{name} kann Credits verbrauchen.",
-        "insufficient": "{name} benötigt etwa {credits} Credits, dein Guthaben ist niedriger.",
-        "confirm": "Ausführen"
+        "insufficient": "Nicht genug Kontingent übrig, um {name} auszuführen.",
+        "confirm": "Ausführen",
+        "ordinary": "Die Ausführung von {name} zählt zu Ihrem Kontingent.",
+        "large": "Die Ausführung von {name} verbraucht etwa {percent} % Ihres restlichen Kontingents.",
+        "free": "Die Ausführung von {name} ist kostenlos."
       },
       "creation": {
         "allWorkflows": "Alle Workflows",

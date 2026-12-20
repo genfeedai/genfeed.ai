@@ -504,7 +504,6 @@
         "brand": "Marke",
         "request": "Was passieren wird",
         "preview": "Vorschau",
-        "cost": "Kosten",
         "requested": "Angefragt"
       },
       "sources": {
@@ -515,8 +514,6 @@
       "emptyFilteredTitle": "Nichts aus diesen Quellen",
       "emptyFilteredDescription": "Keine Anfrage aus den ausgewählten Quellen erfordert eine Entscheidung. Versuchen Sie Alle Quellen.",
       "organizationWide": "Alle Marken",
-      "credits": "{count, plural, one {# Credit} other {# Credits}}",
-      "costUnknown": "Kein Preis angegeben",
       "requestedBy": "Von {name}",
       "notResolvable": "Nur ein Admin kann dies entscheiden",
       "approve": "Genehmigen",
@@ -530,7 +527,8 @@
       "clearSelection": "Zurücksetzen",
       "bulkApproveTitle": "{count, plural, one {# Anfrage genehmigen?} other {# Anfragen genehmigen?}}",
       "bulkRejectTitle": "{count, plural, one {# Anfrage ablehnen?} other {# Anfragen ablehnen?}}",
-      "bulkApproveMessage": "{credits, plural, =0 {Diese Anfragen werden wie gewünscht ausgeführt, sobald ihr Client oder Workflow das nächste Mal fortfährt.} other {Diese Anfragen werden wie gewünscht ausgeführt. Sie verbrauchen insgesamt schätzungsweise # Credits.}}",
+      "bulkApproveMessage": "Diese Anfragen werden wie gewünscht ausgeführt, sobald ihr Client oder Workflow das nächste Mal fortfährt.",
+      "bulkApproveUsageMessage": "Diese Anfragen werden wie gewünscht ausgeführt und zählen zu Ihrem Kontingent.",
       "bulkRejectMessage": "{count, plural, one {Diese Anfrage wird abgelehnt und nicht ausgeführt.} other {Diese Anfragen werden abgelehnt und nicht ausgeführt.}}",
       "bulkApproved": "{count, plural, one {# Anfrage genehmigt} other {# Anfragen genehmigt}}",
       "bulkRejected": "{count, plural, one {# Anfrage abgelehnt} other {# Anfragen abgelehnt}}",

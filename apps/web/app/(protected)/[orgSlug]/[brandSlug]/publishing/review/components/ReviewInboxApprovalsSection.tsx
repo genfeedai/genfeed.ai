@@ -8,6 +8,7 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import { useUsageCostText } from '@/hooks/data/billing/use-usage-cost-text/use-usage-cost-text';
 import type { ReviewInboxApprovalsSectionProps } from '@/props/publishing/review-inbox-approvals.props';
 import ReviewInboxApprovalsTable from './ReviewInboxApprovalsTable';
 import ReviewInboxBulkBar from './ReviewInboxBulkBar';
@@ -31,6 +32,7 @@ export default function ReviewInboxApprovalsSection({
   const translate = useTranslations('pages.publishing.review.inbox');
   const translateTotal = useTranslations('ui.listTotals');
   const { openConfirm } = useConfirmModal();
+  const describeCost = useUsageCostText();
   const { highlightedItemId, items, sourceFilters } = approvals;
   const [requestedPage, setRequestedPage] = useState(1);
   const [pickedIds, setPickedIds] = useState<string[]>([]);
@@ -100,17 +102,26 @@ export default function ReviewInboxApprovalsSection({
           decision === 'reject' ? 'bulkRejectTitle' : 'bulkApproveTitle',
           { count: targets.length },
         ),
-        message: translate(
-          decision === 'reject' ? 'bulkRejectMessage' : 'bulkApproveMessage',
-          { count: targets.length, credits },
-        ),
+        message:
+          decision === 'reject'
+            ? translate('bulkRejectMessage', { count: targets.length })
+            : [
+                translate(
+                  credits > 0
+                    ? 'bulkApproveUsageMessage'
+                    : 'bulkApproveMessage',
+                ),
+                describeCost(credits),
+              ]
+                .filter(Boolean)
+                .join(' '),
         onConfirm: async () => {
           await approvals.onDecideMany(targets, decision);
           setPickedIds([]);
         },
       });
     },
-    [approvals, openConfirm, selectedItems, translate],
+    [approvals, describeCost, openConfirm, selectedItems, translate],
   );
 
   // A deep link lands once on the page holding its row, so a later refetch

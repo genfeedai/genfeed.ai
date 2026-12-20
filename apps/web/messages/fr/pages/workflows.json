@@ -173,10 +173,7 @@
     "previous": "Image précédente",
     "resultAlt": "Résultat généré {index}"
   },
-  "status": {
-    "creditEstimate": "{credits} crédits",
-    "estimatedCost": "Coût estimé du workflow en crédits"
-  },
+  "status": {},
   "videoQa": {
     "connectVideo": "Connectez une vidéo à inspecter",
     "contactSheet": "Générer la planche contact",

@@ -2,7 +2,6 @@ import { settle } from '@e2e/utils/interaction-helpers';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import {
-  MOCK_WORKFLOW_CREDITS_ESTIMATE,
   mockActiveSubscription,
   mockBrandsData,
   mockNodeTypes,
@@ -586,7 +585,7 @@ test.describe('Workflows builder & canvas interactions', () => {
     await workflowPage.clickRun();
 
     await expect(workflowPage.runQuestion).toContainText(
-      `${MOCK_WORKFLOW_CREDITS_ESTIMATE.totalCredits} credits`,
+      'counts toward your usage',
     );
     await waitRealTime(300);
     expect(startCount).toBe(0);
