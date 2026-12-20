@@ -65,6 +65,12 @@ export const HOME_COPY_ES: HomeCopy = {
     agentsLabel: 'Funciona con tu agente',
     body: 'Los agentes detectan tendencias, crean vídeo, imágenes, publicaciones y artículos con tu marca, publican en tus canales y miden lo que funciona.',
     connectAgent: 'Conectar un agente',
+    copyPrompt: {
+      copied: 'Copiado',
+      errorMessage: 'No se pudo copiar. Inténtalo de nuevo.',
+      label: 'Copiar prompt',
+      successMessage: 'Prompt copiado. Pégalo en tu agente.',
+    },
     start: (price) => `Empieza por ${price}`,
     signUp: 'Empezar',
     title: 'Tu estudio de contenido, dirigido por agentes',
