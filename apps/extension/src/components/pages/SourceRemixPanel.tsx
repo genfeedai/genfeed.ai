@@ -19,7 +19,6 @@ import { usePlatformDetection } from '~hooks/use-platform-detection';
 import type {
   BrandRemixRunView,
   SourceRemixEdits,
-  SourceRemixImageModel,
   SourceRemixPanelProps,
 } from '~models/source-remix.model';
 import { backgroundAction } from '~services/background-action';
@@ -50,8 +49,6 @@ export function SourceRemixPanel({
   const [isBusy, setIsBusy] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [models, setModels] = useState<SourceRemixImageModel[]>([]);
-  const [model, setModel] = useState('');
   const [now, setNow] = useState(() => Date.now());
 
   // use-effect-audit: ignore abortable remix open through the extension background
@@ -86,27 +83,6 @@ export function SourceRemixPanel({
       });
     return () => controller.abort();
   }, [brandId, source.id]);
-
-  const isImage = run?.draft.output.kind === 'image';
-  // use-effect-audit: ignore abortable image model fetch through the extension background
-  useEffect(() => {
-    if (!isImage || models.length > 0) {
-      return;
-    }
-    const controller = new AbortController();
-    backgroundAction<SourceRemixImageModel[]>({ event: 'sourceRemixModels' })
-      .then((loaded) => {
-        if (!controller.signal.aborted) {
-          setModels(loaded);
-        }
-      })
-      .catch((failure: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(messageOf(failure, 'Could not load image models.'));
-        }
-      });
-    return () => controller.abort();
-  }, [isImage, models.length]);
 
   const runId = run?.id;
   const isGenerating = run?.phase === 'generating';
@@ -244,20 +220,16 @@ export function SourceRemixPanel({
       {run && stage === 'draft' ? (
         <SourceRemixDraftView
           isBusy={isBusy}
-          model={model}
-          models={models}
           onEdit={edit}
-          onModelChange={setModel}
           onQuote={() => {
             setIsEditing(false);
             void act(
               {
                 event: 'sourceRemixQuote',
                 expectedRevision: run.revision,
-                ...(isImage ? { model } : {}),
                 runId: run.id,
               },
-              'Could not price this remix.',
+              'Could not prepare this remix.',
             );
           }}
           run={run}
@@ -324,7 +296,7 @@ export function SourceRemixPanel({
             {`Generation failed. ${failureReason(run)}`}
           </InlineMessage>
           <p className="text-xs text-muted-foreground">
-            Trying again needs a new price and your approval.
+            Trying again needs your approval again.
           </p>
           <Button
             isDisabled={isBusy}
