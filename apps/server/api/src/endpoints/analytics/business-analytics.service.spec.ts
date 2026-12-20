@@ -15,7 +15,7 @@ type CreditRow = {
   isDeleted: boolean;
   organizationId: string;
   referenceType?: string;
-  source: ActivitySource;
+  source: string;
 };
 
 type IngredientRow = {
@@ -53,6 +53,25 @@ describe('BusinessAnalyticsService', () => {
       isDeleted: false,
       organizationId: 'org_b',
       source: ActivitySource.SUBSCRIPTION,
+    },
+    // A paid subscription period: the grant is written as a reset.
+    {
+      amount: 40,
+      category: CreditTransactionCategory.RESET,
+      createdAt: new Date('2026-06-10T09:30:00.000Z'),
+      isDeleted: false,
+      organizationId: 'org_b',
+      referenceType: 'stripe-invoice:subscription-grant',
+      source: ActivitySource.SUBSCRIPTION,
+    },
+    // A plan change resets the same credits without a payment of its own.
+    {
+      amount: 700,
+      category: CreditTransactionCategory.RESET,
+      createdAt: new Date('2026-06-18T09:45:00.000Z'),
+      isDeleted: false,
+      organizationId: 'org_b',
+      source: 'change_to_yearly',
     },
     {
       amount: 30,
@@ -135,6 +154,7 @@ describe('BusinessAnalyticsService', () => {
   }
 
   const USAGE_FILTER = `"category" IN (?, ?) AND "referenceType" IS DISTINCT FROM ?`;
+  const SOLD_FILTER = `("category" = ? OR ("category" = ? AND "referenceType" LIKE 'stripe-%'))`;
   const USAGE_AMOUNT = `CASE WHEN "category" = ? THEN -ABS("amount") ELSE ABS("amount") END`;
 
   /**
@@ -145,8 +165,7 @@ describe('BusinessAnalyticsService', () => {
     const text = sql.replace(/\s+/g, ' ');
     const isUsage =
       text.includes(`SUM(${USAGE_AMOUNT})`) && text.includes(USAGE_FILTER);
-    const isSold =
-      text.includes('SUM("amount")') && text.includes('"category" = ?');
+    const isSold = text.includes('SUM("amount")') && text.includes(SOLD_FILTER);
     if (!isUsage && !isSold) {
       throw new Error(`Unexpected credit query: ${text}`);
     }
@@ -164,7 +183,9 @@ describe('BusinessAnalyticsService', () => {
           ? (row.category === CreditTransactionCategory.DEDUCT ||
               row.category === CreditTransactionCategory.REFUND) &&
             row.referenceType !== REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE
-          : row.category === CreditTransactionCategory.ADD),
+          : row.category === CreditTransactionCategory.ADD ||
+            (row.category === CreditTransactionCategory.RESET &&
+              row.referenceType?.startsWith('stripe-'))),
     );
     return rows.map((row) => ({
       ...row,
@@ -331,18 +352,20 @@ describe('BusinessAnalyticsService', () => {
 
     const result = await service.getBusinessAnalytics();
 
+    // Every credit grant a payment made: 100 this week, 50 + 40 last week. The
+    // plan-change reset is not a sale.
     expect(result.revenue).toMatchObject({
       last7d: 100,
-      last30d: 150,
-      mtd: 150,
+      last30d: 190,
+      mtd: 190,
       today: 100,
-      wowGrowth: 100,
+      wowGrowth: 11.11,
     });
     // Refunds net out and the referral reward reversal is not usage:
     // this week 30 - 5, last week 10.
     expect(result.credits).toMatchObject({
       consumed: 35,
-      sold: 150,
+      sold: 190,
       wowGrowth: 150,
     });
     expect(result.ingredients).toMatchObject({
@@ -366,13 +389,13 @@ describe('BusinessAnalyticsService', () => {
       ],
       byRevenue: [
         { amount: 100, organizationId: 'org_a', organizationName: 'Alpha Org' },
-        { amount: 50, organizationId: 'org_b', organizationName: 'Beta Org' },
+        { amount: 90, organizationId: 'org_b', organizationName: 'Beta Org' },
       ],
     });
     expect(result.comparisons).toMatchObject({
-      cashInVsUsageValue: { cashIn: 150, usageValue: 35 },
-      outstandingPrepaid: 115,
-      soldVsConsumed: { consumed: 35, sold: 150 },
+      cashInVsUsageValue: { cashIn: 190, usageValue: 35 },
+      outstandingPrepaid: 155,
+      soldVsConsumed: { consumed: 35, sold: 190 },
     });
 
     expect(prisma.creditTransaction.groupBy).not.toHaveBeenCalled();
@@ -450,7 +473,7 @@ describe('BusinessAnalyticsService', () => {
       expect.objectContaining({ limit: 100 }),
     );
     // Credits/ingredients blocks still come from the database
-    expect(result.credits).toMatchObject({ consumed: 35, sold: 150 });
+    expect(result.credits).toMatchObject({ consumed: 35, sold: 190 });
   });
 
   it('falls back to the credit-transaction proxy when Stripe fetch fails', async () => {
@@ -466,10 +489,10 @@ describe('BusinessAnalyticsService', () => {
 
     expect(result.revenue).toMatchObject({
       last7d: 100,
-      last30d: 150,
-      mtd: 150,
+      last30d: 190,
+      mtd: 190,
       today: 100,
-      wowGrowth: 100,
+      wowGrowth: 11.11,
     });
     expect(loggerService.error).toHaveBeenCalledWith(
       expect.stringContaining('Stripe revenue aggregation failed'),

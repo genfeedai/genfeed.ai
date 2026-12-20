@@ -1662,7 +1662,7 @@
     "customTileRange": "{min} bis {max}",
     "customTileTitle": "Individuell",
     "decreaseAmount": "Betrag um {amount} verringern",
-    "description": "Credits sind in wenigen Minuten verfügbar. Sie gelten bis zu einem Jahr und enden, wenn sich Ihr Tarif erneuert.",
+    "description": "Credits sind in wenigen Minuten verfügbar. Sie gelten bis zu einem Jahr.",
     "enterAmountPrompt": "Geben Sie einen Betrag ein, um fortzufahren.",
     "forAmount": "für {amount}",
     "increaseAmount": "Betrag um {amount} erhöhen",

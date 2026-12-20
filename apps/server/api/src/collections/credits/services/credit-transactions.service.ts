@@ -10,18 +10,17 @@ import {
 } from '@api/collections/credits/services/credit-usage.util';
 import { paidCreditGrantWhere } from '@api/collections/credits/services/never-paid-state.util';
 import { strategyBudgetMetadata } from '@api/collections/credits/services/strategy-budget-attribution.context';
+import {
+  resolveWalletBillingAccountScope,
+  walletLedgerWhere,
+} from '@api/collections/credits/services/wallet-ledger-where.util';
 import { validatedWorkflowAccountingAttribution } from '@api/collections/workflow-executions/services/workflow-accounting.context';
 import { CACHE_PATTERNS } from '@api/common/constants/cache-patterns.constants';
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
-import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
-import {
-  type BillingAccountScope,
-  resolveBillingAccountAccess,
-} from '@api/tenancy/billing-account-scope';
 import {
   billingAccountScopedWhere,
   scopedWhere,
@@ -338,39 +337,13 @@ export class CreditTransactionsService extends BaseService<
     }
   }
 
-  /**
-   * The ledger of the wallet this organization spends from: every row written
-   * against its billing account, whichever linked organization wrote it, plus
-   * this organization's own rows that no account tagged (written before the
-   * ledger carried the account). The balance an organization sees is that
-   * shared wallet, so a total or usage figure read from the organization's
-   * rows alone disagrees with it as soon as two organizations share an account
-   * or one moves to another. Rows tagged with an account the organization has
-   * left are excluded: they belong to the wallet it no longer spends from.
-   */
-  private async walletLedgerWhere(
-    organizationId: string,
-  ): Promise<Prisma.CreditTransactionWhereInput> {
-    const scope = await this.resolveWalletBillingAccountScope(organizationId);
-    if (!scope) {
-      return scopedWhere(organizationId);
-    }
-    return {
-      isDeleted: false,
-      OR: [
-        scopedWhere(organizationId, { billingAccountId: null }),
-        billingAccountScopedWhere(scope),
-      ],
-    };
-  }
-
   /** When the wallet this organization spends from last reset, or null. */
   async getLatestWalletResetAt(organizationId: string): Promise<Date | null> {
     const reset = await this.delegate.findFirst({
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true },
       where: {
-        ...(await this.walletLedgerWhere(organizationId)),
+        ...(await walletLedgerWhere(this.prisma, organizationId)),
         category: CreditTransactionCategory.RESET,
       },
     });
@@ -385,7 +358,7 @@ export class CreditTransactionsService extends BaseService<
       const result = await this.delegate.findFirst({
         orderBy: { createdAt: 'desc' },
         where: {
-          ...(await this.walletLedgerWhere(organizationId)),
+          ...(await walletLedgerWhere(this.prisma, organizationId)),
           createdAt: { lt: before },
         },
       });
@@ -412,7 +385,7 @@ export class CreditTransactionsService extends BaseService<
       const results = await this.delegate.findMany({
         orderBy: { createdAt: 'asc' },
         where: {
-          ...(await this.walletLedgerWhere(organizationId)),
+          ...(await walletLedgerWhere(this.prisma, organizationId)),
           createdAt: { gte: startDate, lte: endDate },
         },
       });
@@ -675,7 +648,10 @@ export class CreditTransactionsService extends BaseService<
   async getLatestPaidGrantCredits(
     organizationId: string,
   ): Promise<number | null> {
-    const scope = await this.resolveWalletBillingAccountScope(organizationId);
+    const scope = await resolveWalletBillingAccountScope(
+      this.prisma,
+      organizationId,
+    );
     const latest = await this.delegate.findFirst({
       orderBy: { createdAt: 'desc' },
       select: { amount: true },
@@ -692,19 +668,6 @@ export class CreditTransactionsService extends BaseService<
       },
     });
     return latest && Number.isFinite(latest.amount) ? latest.amount : null;
-  }
-
-  private async resolveWalletBillingAccountScope(
-    organizationId: string,
-  ): Promise<BillingAccountScope | null> {
-    try {
-      return await resolveBillingAccountAccess(organizationId, this.prisma);
-    } catch (error: unknown) {
-      if (error instanceof NotFoundException) {
-        return null;
-      }
-      throw error;
-    }
   }
 
   async getLastPurchaseBaseline(organizationId: string): Promise<{
@@ -730,7 +693,13 @@ export class CreditTransactionsService extends BaseService<
           createdAt: true,
         },
         where: {
-          category: CreditTransactionCategory.ADD,
+          // A subscription payment is recorded as a reset, a pack as an add.
+          category: {
+            in: [
+              CreditTransactionCategory.ADD,
+              CreditTransactionCategory.RESET,
+            ],
+          },
           isDeleted: false,
           organizationId,
         },

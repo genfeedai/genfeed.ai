@@ -58,6 +58,10 @@ describe('CreditsUtilsService', () => {
   const txCreditTransactionFindFirst = vi.fn();
   const txCreditTransactionFindMany = vi.fn();
   const txClient = {
+    billingAccount: { findFirst: async () => ({ id: 'ba_1' }) },
+    organization: {
+      findFirst: async () => ({ billingAccountId: 'ba_1', id: 'org_1' }),
+    },
     creditTransaction: {
       findFirst: txCreditTransactionFindFirst,
       findMany: txCreditTransactionFindMany,
@@ -940,7 +944,7 @@ describe('CreditsUtilsService', () => {
       expect(websocketService.emit).not.toHaveBeenCalled();
     });
 
-    // #1398: the yearly subscription reset path relies on this reference
+    // #1398: the subscription reset path relies on this reference
     // being persisted on the transaction row — otherwise
     // StripeWebhookSupportService#hasSubscriptionCreditGrant can
     // never find a match and a replayed invoice.paid double-resets credits.

@@ -372,8 +372,8 @@ export class StripeWebhookSupportService {
    * Durable Postgres-level dedup for subscription credit grants. The exact
    * reference is the concurrency guard; optional legacy lookups prevent a
    * historical invoice grant from being repeated after the initial-grant key
-   * introduced by #1608. Category is intentionally unrestricted because
-   * monthly grants write ADD rows while yearly grants write RESET rows.
+   * introduced by #1608. Category is intentionally unrestricted:
+   * grants write RESET rows, but monthly ones used to write ADD rows.
    */
   async hasSubscriptionCreditGrant(
     organizationId: string,

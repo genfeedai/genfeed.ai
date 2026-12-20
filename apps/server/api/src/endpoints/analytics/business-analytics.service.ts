@@ -418,7 +418,8 @@ export class BusinessAnalyticsService {
   }
 
   /**
-   * Sold credits are `add` rows; consumed credits are usage — deductions net
+   * Sold credits are `add` rows plus the `reset` rows a Stripe subscription
+   * payment wrote (a plan change resets without a payment); consumed credits are usage — deductions net
    * of refunds, without referral reward reversals.
    */
   private creditFlowSql(flow: CreditFlow): {
@@ -429,7 +430,7 @@ export class BusinessAnalyticsService {
       ? { amount: CREDIT_USAGE_AMOUNT_SQL, filter: CREDIT_USAGE_FILTER_SQL }
       : {
           amount: Prisma.sql`"amount"`,
-          filter: Prisma.sql`"category" = ${CreditTransactionCategory.ADD}`,
+          filter: Prisma.sql`("category" = ${CreditTransactionCategory.ADD} OR ("category" = ${CreditTransactionCategory.RESET} AND "referenceType" LIKE 'stripe-%'))`,
         };
   }
 
