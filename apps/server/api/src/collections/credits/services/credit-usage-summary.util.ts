@@ -118,11 +118,22 @@ export const readCreditUsage = traced(
           wallet.available - wallet.earned,
         );
         const usageWeek = readUsageWeek(retention.lastReset?.metadata);
+        // A cancelled plan still gets its remaining weeks, but none follows the
+        // last one.
+        const isLastWeekOfEndingPlan =
+          planPeriod.resetsAt === null &&
+          usageWeek !== null &&
+          usageWeek.weekEndsAt >= usageWeek.period.end;
         return computeCreditUsage({
           plan: {
             ...planPeriod,
             ...(usageWeek
-              ? { period: 'week' as const, resetsAt: usageWeek.weekEndsAt }
+              ? {
+                  period: 'week' as const,
+                  resetsAt: isLastWeekOfEndingPlan
+                    ? null
+                    : usageWeek.weekEndsAt,
+                }
               : {}),
             expiredCredits: retention.expiredTotal,
             // The balance is shared, so its share used is too.
