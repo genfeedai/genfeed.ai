@@ -23,6 +23,7 @@ import { FilesClientService } from '@api/services/files-microservice/client/file
 import { RouterService } from '@api/services/router/router.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   IngredientCategory,
   IngredientOrigin,
@@ -294,16 +295,14 @@ export class VideoExtensionExecutionService {
   ) {
     const actorUserId = user.userId ?? user.id;
     const source = await this.prisma.ingredient.findFirst({
-      where: {
+      where: scopedWhere(user.organizationId, {
         id: sourceId,
-        organizationId: user.organizationId,
-        isDeleted: false,
         ...brandRestrictionWhere(user),
         category: IngredientCategory.VIDEO,
         status: {
           in: [IngredientStatus.GENERATED, IngredientStatus.VALIDATED],
         },
-      },
+      }),
       select: { brandId: true, s3Key: true },
     });
     if (!source?.s3Key || !source.brandId)
