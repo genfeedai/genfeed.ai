@@ -65,7 +65,6 @@ import { MediaPromptEnhancementService } from '@api/services/harness/media-promp
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { buildVideoGenerationContext } from '@api/services/prompt-enhancement/media-generation-context.util';
 import { alignVocabularyWithSubmission } from '@api/services/prompt-enhancement/production-vocabulary.util';
-import type { ModelRecommendation } from '@api/services/router/interfaces/router.interfaces';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RouterService } from '@api/services/router/router.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
@@ -163,19 +162,14 @@ export class VideoGenerationPreparationService {
         organizationId: user.organizationId,
         path: 'video',
       });
-    const { autoModel, model, resolution } = await this.resolveVideoModel(
+    const routed = await this.resolveVideoModel(
       createVideoDto,
       brand.id,
       referenceIds,
       user.organizationId,
     );
-    // Auto's own resolution has to be priced, held and generated like one the
-    // person asked for.
-    if (resolution) {
-      createVideoDto = Object.assign(new CreateVideoDto(), createVideoDto, {
-        resolution,
-      });
-    }
+    const { autoModel, model } = routed;
+    createVideoDto = routed.createVideoDto;
     const validationOrgId =
       user.organizationId || request.context?.organizationId;
     const registeredModel = validationOrgId
@@ -784,8 +778,10 @@ export class VideoGenerationPreparationService {
     referenceIds: string[],
     organizationId?: string,
   ): Promise<
-    Pick<ResolvedVideoGenerationRequest, 'autoModel' | 'model'> &
-      Pick<ModelRecommendation, 'resolution'>
+    Pick<
+      ResolvedVideoGenerationRequest,
+      'autoModel' | 'createVideoDto' | 'model'
+    >
   > {
     if (createVideoDto.autoSelectModel) {
       const recommendation = await this.routerService.selectModel({
@@ -811,12 +807,20 @@ export class VideoGenerationPreparationService {
       );
       return {
         autoModel: recommendation.autoModel,
+        // Auto's own resolution has to be priced, held and generated like one
+        // the person asked for.
+        createVideoDto: recommendation.resolution
+          ? Object.assign(new CreateVideoDto(), createVideoDto, {
+              resolution: recommendation.resolution,
+            })
+          : createVideoDto,
         model: recommendation.selectedModel,
-        resolution: recommendation.resolution,
       };
     }
 
-    if (createVideoDto.model) return { model: createVideoDto.model as string };
+    if (createVideoDto.model) {
+      return { createVideoDto, model: createVideoDto.model as string };
+    }
     const isImageToVideo = isImageToVideoRequest({
       endFrame: createVideoDto.endFrame,
       references: referenceIds,
@@ -829,7 +833,7 @@ export class VideoGenerationPreparationService {
       ((await this.routerService.getDefaultModel(
         ModelCategory.VIDEO,
       )) as string);
-    return { model };
+    return { createVideoDto, model };
   }
 }
 
