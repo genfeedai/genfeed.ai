@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
-import { CreditPaymentReversalService } from '@api/collections/credits/services/credit-payment-reversal.service';
+import {
+  CLAIM_BONUS_REFERENCE_TYPE,
+  CreditPaymentReversalService,
+} from '@api/collections/credits/services/credit-payment-reversal.service';
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
@@ -287,6 +290,20 @@ describe.skipIf(!connectionString)(
       );
     }
 
+    /** The bonus for claiming the workspace that the payment opened. */
+    const addClaimBonus = (payment: string, amount: number) =>
+      credits.addOrganizationCreditsWithExpiration(
+        owner.organizationId,
+        amount,
+        CLAIM_BONUS_REFERENCE_TYPE,
+        'Bonus for connecting your email',
+        new Date(inAYear().getTime() + 60_000),
+        {
+          referenceId: `cs_${payment}_${suffix}`,
+          referenceType: CLAIM_BONUS_REFERENCE_TYPE,
+        },
+      );
+
     const refund = (payment: string, refundedCents: number) =>
       handler.handleChargeRefunded({
         amount_refunded: refundedCents,
@@ -382,6 +399,29 @@ describe.skipIf(!connectionString)(
         await buy('b', 500);
         await refund('a', GROSS_CENTS);
         expect(await balanceNow()).toBe(500);
+      });
+
+      it('takes back the unspent part of the bonus that came with the payment', async () => {
+        await seedWorkspace({ balance: 0 });
+        await buy('a', 1000);
+        await addClaimBonus('a', 500);
+        await spend(1200);
+
+        await refund('a', GROSS_CENTS);
+        await refund('a', GROSS_CENTS);
+        expect(await balanceNow()).toBe(0);
+      });
+
+      it('leaves the bonus when another payment is refunded', async () => {
+        await seedWorkspace({ balance: 0 });
+        await buy('a', 1000);
+        await addClaimBonus('a', 500);
+        await buy('b', 300, {
+          expiresAt: new Date(inAYear().getTime() + 120_000),
+        });
+
+        await refund('b', GROSS_CENTS);
+        expect(await balanceNow()).toBe(1500);
       });
 
       it('leaves another purchase alone', async () => {
@@ -481,6 +521,21 @@ describe.skipIf(!connectionString)(
         // Its opening, delivered again late, does not take them twice.
         await openDispute('a');
         expect(await balanceNow()).toBe(600);
+      });
+
+      it('returns the pack and its bonus once when it is won', async () => {
+        await seedWorkspace({ balance: 0 });
+        await buy('a', 1000);
+        await addClaimBonus('a', 500);
+        await spend(400);
+
+        await openDispute('a');
+        expect(await balanceNow()).toBe(0);
+        await closeDispute('a', 'won');
+        await closeDispute('a', 'won');
+        expect(await balanceNow()).toBe(1100);
+        await openDispute('a');
+        expect(await balanceNow()).toBe(1100);
       });
 
       it('keeps returned credits through the next plan renewal', async () => {

@@ -218,6 +218,7 @@ export class AgentSignupClaimService {
           await this.onboardingCreditGrantsService.grantAgentSignupClaimBonus(
             signup.organizationId,
             claimerId,
+            dto.checkout_session,
           );
         return {
           has_login_bonus: hasLoginBonus,
