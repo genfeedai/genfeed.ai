@@ -5,6 +5,7 @@ import {
   getPlatformFlagChildren,
   isPlatformFlagKey,
   isPlatformFlagOn,
+  PLATFORM_BILLING_FLAG_KEYS,
   PLATFORM_FLAG_KEYS,
   PLATFORM_FLAG_PARENTS,
   PLATFORM_MODULE_FLAG_KEYS,
@@ -19,7 +20,7 @@ import {
 } from './release-items.constant';
 
 describe('platform flags (#5468)', () => {
-  it('defaults everyday features on and releases, seasonal collections and paid intakes off', () => {
+  it('defaults everyday features on and releases, seasonal collections, paid intakes and billing rules off', () => {
     expect(Object.keys(DEFAULT_PLATFORM_FLAGS).sort()).toEqual(
       [...PLATFORM_FLAG_KEYS].sort(),
     );
@@ -29,7 +30,8 @@ describe('platform flags (#5468)', () => {
           !PLATFORM_SEASONAL_FLAG_KEYS.some(
             (seasonalKey) => seasonalKey === key,
           ) &&
-          !PLATFORM_PAID_INTAKE_FLAG_KEYS.some((paidKey) => paidKey === key),
+          !PLATFORM_PAID_INTAKE_FLAG_KEYS.some((paidKey) => paidKey === key) &&
+          !PLATFORM_BILLING_FLAG_KEYS.some((billingKey) => billingKey === key),
       );
     }
   });
@@ -45,6 +47,16 @@ describe('platform flags (#5468)', () => {
         parsePlatformFlags({ agent: false, x_mentions: true }),
       ).x_mentions,
     ).toBe(false);
+  });
+
+  it('keeps the weekly usage limit off until an operator turns it on', () => {
+    expect(
+      resolvePlatformFlags(parsePlatformFlags({})).weekly_usage_limit,
+    ).toBe(false);
+    expect(
+      resolvePlatformFlags(parsePlatformFlags({ weekly_usage_limit: true }))
+        .weekly_usage_limit,
+    ).toBe(true);
   });
 
   it('turns a flag off only on an explicit false', () => {

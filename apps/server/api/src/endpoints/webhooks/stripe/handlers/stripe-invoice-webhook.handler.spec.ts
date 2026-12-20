@@ -77,6 +77,8 @@ describe('StripeInvoiceWebhookHandler', () => {
   let subscriptions: ISubscriptionOssReadModel[];
   let users: Row[];
   let grants: Grant[];
+  /** The paid period each plan grant was asked for. */
+  let grantedPeriods: ({ end: Date; start: Date } | undefined)[];
   let activities: Row[];
   let revenue: Row[];
   let fees: Row[];
@@ -133,6 +135,7 @@ describe('StripeInvoiceWebhookHandler', () => {
     subscriptions = [];
     users = [];
     grants = [];
+    grantedPeriods = [];
     activities = [];
     revenue = [];
     fees = [];
@@ -201,8 +204,17 @@ describe('StripeInvoiceWebhookHandler', () => {
       credits,
       {
         logUnresolvedGrant: () => undefined,
-        resolvePlanCredits: async (_plan: string, priceId?: string | null) =>
-          PLAN_CREDITS[priceId ?? ''] ?? null,
+        resolvePlanGrant: async ({
+          period,
+          stripePriceId,
+        }: {
+          period?: { end: Date; start: Date };
+          stripePriceId?: string | null;
+        }) => {
+          grantedPeriods.push(period);
+          const credits = PLAN_CREDITS[stripePriceId ?? ''];
+          return credits ? { credits, metadata: {} } : null;
+        },
       } as unknown as SubscriptionCreditGrantService,
       support,
     );
@@ -339,6 +351,42 @@ describe('StripeInvoiceWebhookHandler', () => {
       const { periodEnd, periodStart } = grants[0]?.metadata ?? {};
       expect({ periodEnd, periodStart }).toEqual(stamped);
       expect(warnings).toEqual([]);
+    });
+
+    it('grants a renewal for the period it pays for, not the one that just ended', async () => {
+      const toSeconds = (iso: string) => new Date(iso).getTime() / 1000;
+
+      await handler.handleInvoicePaid(
+        invoice({
+          lines: {
+            data: [
+              {
+                parent: {
+                  subscription_item_details: {
+                    proration: false,
+                    subscription: 'sub_stripe_1',
+                  },
+                },
+                period: {
+                  end: toSeconds('2026-11-21T00:00:00.000Z'),
+                  start: toSeconds('2026-10-21T00:00:00.000Z'),
+                },
+              },
+            ],
+          },
+          period_end: toSeconds('2026-10-21T00:00:00.000Z'),
+          period_start: toSeconds('2026-09-21T00:00:00.000Z'),
+        }),
+        'test',
+      );
+
+      expect(grants).toHaveLength(1);
+      expect(grantedPeriods).toEqual([
+        {
+          end: new Date('2026-11-21T00:00:00.000Z'),
+          start: new Date('2026-10-21T00:00:00.000Z'),
+        },
+      ]);
     });
 
     it.each([

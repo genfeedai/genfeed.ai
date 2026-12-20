@@ -160,6 +160,31 @@ function unspentNonPlanGrants(input: {
   return kept;
 }
 
+/** The ledger row of the wallet's latest plan reset. */
+export interface LastCreditReset {
+  amount: number;
+  createdAt: Date;
+  id: string;
+  metadata: unknown;
+}
+
+/** The wallet's latest plan reset, whichever of its organizations wrote it. */
+export const readLastReset = traced(
+  'readLastReset',
+  async (
+    client: PrismaTransactionClient | PrismaService,
+    organizationId: string,
+  ): Promise<LastCreditReset | null> => {
+    const ledger = await walletLedgerWhere(client, organizationId);
+    // tenant-scope-ignore: walletLedgerWhere carries isDeleted and the organization or its proven billing account on every branch
+    return await client.creditTransaction.findFirst({
+      orderBy: { createdAt: 'desc' },
+      select: { amount: true, createdAt: true, id: true, metadata: true },
+      where: { ...ledger, category: CreditTransactionCategory.RESET },
+    });
+  },
+);
+
 export function totalRetained(grants: readonly RetainedCreditGrant[]): number {
   return grants.reduce((sum, grant) => sum + grant.amount, 0);
 }
@@ -173,7 +198,7 @@ export function totalRetained(grants: readonly RetainedCreditGrant[]): number {
  * `total` is what the balance gains; `metadata` goes on the RESET ledger row so
  * the next reset carries the same grants forward with their expiry.
  * `expiredTotal` is what it drops besides unspent plan credits.
- * `planCredits` is the allocation the last reset granted, or null before one.
+ * `lastReset` is the reset being replaced, or null before the first one.
  */
 export const readResetRetention = traced(
   'readResetRetention',
@@ -184,17 +209,12 @@ export const readResetRetention = traced(
     now: Date = new Date(),
   ): Promise<{
     expiredTotal: number;
+    lastReset: LastCreditReset | null;
     metadata: Record<string, RetainedCreditGrant[]>;
-    planCredits: number | null;
     total: number;
   }> => {
     const ledger = await walletLedgerWhere(client, organizationId);
-    // tenant-scope-ignore: walletLedgerWhere carries isDeleted and the organization or its proven billing account on every branch
-    const lastReset = await client.creditTransaction.findFirst({
-      orderBy: { createdAt: 'desc' },
-      select: { amount: true, createdAt: true, metadata: true },
-      where: { ...ledger, category: CreditTransactionCategory.RESET },
-    });
+    const lastReset = await readLastReset(client, organizationId);
     // tenant-scope-ignore: walletLedgerWhere carries isDeleted and the organization or its proven billing account on every branch
     const grants = await client.creditTransaction.findMany({
       select: { amount: true, metadata: true, source: true },
@@ -212,8 +232,8 @@ export const readResetRetention = traced(
     const retained = unspent.filter((grant) => isUnexpired(grant, now));
     return {
       expiredTotal: totalRetained(unspent) - totalRetained(retained),
+      lastReset,
       metadata: { [RETAINED_GRANTS_METADATA_KEY]: retained },
-      planCredits: lastReset?.amount ?? null,
       total: totalRetained(retained),
     };
   },

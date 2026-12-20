@@ -114,6 +114,16 @@ export class CreditGrantBillingAccountMismatchException extends BusinessLogicExc
   }
 }
 
+export class CreditResetSupersededException extends BusinessLogicException {
+  constructor(expectedResetId: string) {
+    super(
+      'Credit reset skipped: a newer reset already replaced the plan usage',
+      { expectedResetId },
+      'CREDIT_RESET_SUPERSEDED',
+    );
+  }
+}
+
 export class PlanLimitExceededException extends HttpException {
   constructor(options: PlanLimitExceededOptions) {
     const resourceLabel = PLAN_LIMIT_RESOURCE_LABELS[options.resource];

@@ -202,6 +202,10 @@ describe('StripeSubscriptionWebhookHandler', () => {
           billingReason: 'subscription_create',
           periodEnd: new Date(PERIOD_END * 1000),
           periodStart: new Date(PERIOD_START * 1000),
+          servicePeriod: {
+            end: new Date(PERIOD_END * 1000),
+            start: new Date(PERIOD_START * 1000),
+          },
           stripeSubscriptionId: 'sub_stripe_1',
           subscription: expect.objectContaining({
             organizationId: 'org_1',

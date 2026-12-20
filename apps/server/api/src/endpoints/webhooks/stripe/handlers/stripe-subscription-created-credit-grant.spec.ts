@@ -142,7 +142,7 @@ describe('subscription.created credit grant (#4824)', () => {
           provide: SubscriptionCreditGrantService,
           useValue: {
             logUnresolvedGrant: noop,
-            resolvePlanCredits: async () => 5_900,
+            resolvePlanGrant: async () => ({ credits: 5_900, metadata: {} }),
           },
         },
         { provide: UsersService, useValue: { findOne: async () => null } },

@@ -154,8 +154,19 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
         logUnresolvedGrant: (_url: string, details: Row) => {
           unresolvedGrants.push(details);
         },
-        resolvePlanCredits: async (_plan: string, priceId: string) =>
-          priceId === 'price_pro' ? 5_900 : null,
+        resolvePlanGrant: async ({
+          period,
+          stripePriceId,
+        }: {
+          period?: { end: Date; start: Date };
+          stripePriceId?: string | null;
+        }) =>
+          stripePriceId === 'price_pro'
+            ? {
+                credits: 5_900,
+                metadata: period ? { usageWeek: period } : {},
+              }
+            : null,
       } as unknown as SubscriptionCreditGrantService,
       {
         hasSubscriptionCreditGrant: async (
@@ -287,6 +298,20 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
     // The second event is refused as a duplicate grant, not waved away as an
     // ineligible status: that distinction is the #4824 regression.
     expect(outcomes()).toEqual(['allocated', 'existing_grant']);
+  });
+
+  it('grants by the service period and keeps the weekly marker on the ledger row', async () => {
+    const servicePeriod = {
+      end: new Date('2026-09-01T00:00:00.000Z'),
+      start: new Date('2026-08-01T00:00:00.000Z'),
+    };
+    await service.reconcile(renewal('in_weekly', { servicePeriod }));
+
+    expect(grants).toHaveLength(1);
+    expect(grants[0]?.metadata).toMatchObject({
+      stripeSubscriptionId: 'sub_stripe_1',
+      usageWeek: servicePeriod,
+    });
   });
 
   it('keys each recurring cycle grant by its invoice', async () => {

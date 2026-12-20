@@ -38,6 +38,11 @@ type SubscriptionCreditReconciliationInput = {
   invoiceId?: string;
   periodEnd?: Date;
   periodStart?: Date;
+  /**
+   * The period this payment covers. Unlike `periodStart`/`periodEnd`, which
+   * carry the invoice's own dates, a renewal's is the one that just began.
+   */
+  servicePeriod?: { end: Date; start: Date };
   stripeSubscriptionId: string;
   subscription: ISubscriptionOssReadModel;
   subscriptionStatus?: string | null;
@@ -59,6 +64,7 @@ type SubscriptionCreditReconciliationContext =
   SubscriptionCreditReconciliationInput & {
     creditReference: CreditReference;
     creditsToAdd: number;
+    grantMetadata: Record<string, unknown>;
     organizationId: string;
   };
 
@@ -178,9 +184,21 @@ export class StripeSubscriptionCreditReconcilerService {
       organizationId: string;
     },
   ): Promise<SubscriptionCreditReconciliationContext | null> {
-    const creditsToAdd = await this.resolvePlanCredits(context.subscription);
-    if (creditsToAdd > 0) {
-      return this.requireCreditReference({ ...context, creditsToAdd });
+    // The grant comes from the subscription's own Stripe price. A price we
+    // cannot resolve is reported as skipped, never given a default allowance,
+    // which would grant credits unrelated to what the customer bought.
+    const grant = await this.creditGrantService.resolvePlanGrant({
+      period: context.servicePeriod,
+      plan: context.subscription.plan,
+      stripePriceId: context.subscription.stripePriceId,
+      stripeSubscriptionId: context.stripeSubscriptionId,
+    });
+    if (grant && grant.credits > 0) {
+      return this.requireCreditReference({
+        ...context,
+        creditsToAdd: grant.credits,
+        grantMetadata: grant.metadata,
+      });
     }
 
     this.loggerService.warn(
@@ -204,6 +222,7 @@ export class StripeSubscriptionCreditReconcilerService {
   private requireCreditReference(
     context: SubscriptionCreditReconciliationInput & {
       creditsToAdd: number;
+      grantMetadata: Record<string, unknown>;
       organizationId: string;
     },
   ): SubscriptionCreditReconciliationContext | null {
@@ -362,6 +381,7 @@ export class StripeSubscriptionCreditReconcilerService {
     context: SubscriptionCreditReconciliationContext,
   ): CreditTransactionOptions {
     const metadata: Record<string, unknown> = {
+      ...context.grantMetadata,
       billingReason: context.billingReason,
       stripeSubscriptionId: context.stripeSubscriptionId,
       trigger: context.trigger,
@@ -443,22 +463,6 @@ export class StripeSubscriptionCreditReconcilerService {
       subscriptionPlan: context.subscription.plan,
       trigger: context.trigger,
     });
-  }
-
-  /**
-   * The grant comes from the subscription's own Stripe price. A price we cannot
-   * resolve yields 0, which the caller reports as a skipped reconciliation —
-   * never a default allowance, which would grant credits unrelated to what the
-   * customer actually bought.
-   */
-  private async resolvePlanCredits(
-    subscription: Pick<ISubscriptionOssReadModel, 'plan' | 'stripePriceId'>,
-  ): Promise<number> {
-    const credits = await this.creditGrantService.resolvePlanCredits(
-      subscription.plan,
-      subscription.stripePriceId,
-    );
-    return credits ?? 0;
   }
 
   private logDuplicateFromContext(

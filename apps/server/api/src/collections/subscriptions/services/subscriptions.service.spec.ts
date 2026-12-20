@@ -87,6 +87,7 @@ function buildSubscription(
 /** Minimal Stripe subscription shape the service actually reads. */
 function buildStripeSubscription(options: {
   currentPeriodEnd?: number | null;
+  currentPeriodStart?: number | null;
   interval?: 'month' | 'year' | null;
   priceId?: string;
   status?: string;
@@ -98,6 +99,7 @@ function buildStripeSubscription(options: {
       data: [
         {
           current_period_end: options.currentPeriodEnd ?? null,
+          current_period_start: options.currentPeriodStart ?? null,
           id: 'si_1',
           price: {
             currency: 'usd',
@@ -154,7 +156,7 @@ describe('SubscriptionsService', () => {
   let creditGrantService: {
     logUnresolvedGrant: MockFn;
     resolveMonthlyCredits: MockFn;
-    resolvePlanCredits: MockFn;
+    resolvePlanGrant: MockFn;
     resolveTierFromPriceId: MockFn;
   };
   let logger: MockLogger;
@@ -211,7 +213,7 @@ describe('SubscriptionsService', () => {
     creditGrantService = {
       logUnresolvedGrant: vi.fn(),
       resolveMonthlyCredits: vi.fn().mockResolvedValue(null),
-      resolvePlanCredits: vi.fn().mockResolvedValue(null),
+      resolvePlanGrant: vi.fn().mockResolvedValue(null),
       resolveTierFromPriceId: vi.fn().mockReturnValue(null),
     };
     logger = createMockLogger();
@@ -677,9 +679,13 @@ describe('SubscriptionsService', () => {
       const periodEnd = Math.floor(
         new Date('2027-01-01T00:00:00.000Z').getTime() / 1000,
       );
+      const periodStart = Math.floor(
+        new Date('2026-01-01T00:00:00.000Z').getTime() / 1000,
+      );
       stripeService.changeSubscriptionPlan.mockResolvedValue(
         buildStripeSubscription({
           currentPeriodEnd: periodEnd,
+          currentPeriodStart: periodStart,
           priceId: 'price_yearly_pro',
           status: 'active',
         }),
@@ -691,7 +697,10 @@ describe('SubscriptionsService', () => {
       subscriptionDelegate.update.mockResolvedValue(
         buildSubscription({ plan: SubscriptionPlan.YEARLY }),
       );
-      creditGrantService.resolvePlanCredits.mockResolvedValue(600_000);
+      creditGrantService.resolvePlanGrant.mockResolvedValue({
+        credits: 600_000,
+        metadata: {},
+      });
 
       const result = await service.changeSubscriptionPlan(
         ORGANIZATION_ID,
@@ -710,20 +719,25 @@ describe('SubscriptionsService', () => {
       expect(updateArgs[0].data).toEqual(
         expect.objectContaining({
           currentPeriodEnd: new Date('2027-01-01T00:00:00.000Z'),
+          currentPeriodStart: new Date('2026-01-01T00:00:00.000Z'),
           plan: SubscriptionPlan.YEARLY,
           status: SubscriptionStatus.ACTIVE,
           stripePriceId: 'price_yearly_pro',
         }),
       );
-      expect(creditGrantService.resolvePlanCredits).toHaveBeenCalledWith(
-        SubscriptionPlan.YEARLY,
-        'price_yearly_pro',
+      expect(creditGrantService.resolvePlanGrant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          plan: SubscriptionPlan.YEARLY,
+          stripePriceId: 'price_yearly_pro',
+          stripeSubscriptionId: 'sub_stripe_1',
+        }),
       );
       expect(creditsUtilsService.resetOrganizationCredits).toHaveBeenCalledWith(
         ORGANIZATION_ID,
         600_000,
         'change_to_yearly',
         expect.stringContaining('monthly'),
+        { metadata: {} },
       );
       expect(result).toEqual(
         expect.objectContaining({
@@ -768,7 +782,10 @@ describe('SubscriptionsService', () => {
         buildStripeSubscription({ status: 'trialing' }),
       );
       subscriptionDelegate.update.mockResolvedValue(buildSubscription());
-      creditGrantService.resolvePlanCredits.mockResolvedValue(5_900);
+      creditGrantService.resolvePlanGrant.mockResolvedValue({
+        credits: 5_900,
+        metadata: {},
+      });
 
       await service.changeSubscriptionPlan(
         ORGANIZATION_ID,
@@ -792,6 +809,7 @@ describe('SubscriptionsService', () => {
         5_900,
         'change_to_monthly',
         expect.any(String),
+        { metadata: {} },
       );
     });
 
@@ -802,7 +820,10 @@ describe('SubscriptionsService', () => {
       subscriptionDelegate.update.mockResolvedValue(
         buildSubscription({ stripePriceId: 'price_scale_monthly' }),
       );
-      creditGrantService.resolvePlanCredits.mockResolvedValue(60_000);
+      creditGrantService.resolvePlanGrant.mockResolvedValue({
+        credits: 60_000,
+        metadata: {},
+      });
 
       await service.changeSubscriptionPlan(
         ORGANIZATION_ID,
@@ -814,6 +835,7 @@ describe('SubscriptionsService', () => {
         60_000,
         'change_to_monthly',
         expect.stringContaining('price'),
+        { metadata: {} },
       );
     });
 
@@ -827,7 +849,10 @@ describe('SubscriptionsService', () => {
       subscriptionDelegate.update.mockResolvedValue(
         buildSubscription({ stripePriceId: 'price_pro_monthly' }),
       );
-      creditGrantService.resolvePlanCredits.mockResolvedValue(5_900);
+      creditGrantService.resolvePlanGrant.mockResolvedValue({
+        credits: 5_900,
+        metadata: {},
+      });
 
       await service.changeSubscriptionPlan(
         ORGANIZATION_ID,
@@ -839,6 +864,50 @@ describe('SubscriptionsService', () => {
         5_900,
         'change_to_monthly',
         expect.stringContaining('price'),
+        { metadata: {} },
+      );
+    });
+
+    it('splits the new plan over the period Stripe now bills', async () => {
+      const start = new Date('2026-12-01T00:00:00.000Z');
+      const end = new Date('2027-01-01T00:00:00.000Z');
+      stripeService.changeSubscriptionPlan.mockResolvedValue(
+        buildStripeSubscription({
+          currentPeriodEnd: end.getTime() / 1000,
+          currentPeriodStart: start.getTime() / 1000,
+          priceId: 'price_scale_monthly',
+        }),
+      );
+      subscriptionDelegate.update.mockResolvedValue(
+        buildSubscription({ stripePriceId: 'price_scale_monthly' }),
+      );
+      const metadata = { usageWeek: { monthlyCredits: 70_000 } };
+      creditGrantService.resolvePlanGrant.mockResolvedValue({
+        credits: 17_500,
+        metadata,
+      });
+
+      await service.changeSubscriptionPlan(
+        ORGANIZATION_ID,
+        'price_scale_monthly',
+      );
+
+      const updateArgs = subscriptionDelegate.update.mock.calls[0] as [
+        { data: Record<string, unknown> },
+      ];
+      expect(updateArgs[0].data).toMatchObject({
+        currentPeriodEnd: end,
+        currentPeriodStart: start,
+      });
+      expect(creditGrantService.resolvePlanGrant).toHaveBeenCalledWith(
+        expect.objectContaining({ period: { end, start } }),
+      );
+      expect(creditsUtilsService.resetOrganizationCredits).toHaveBeenCalledWith(
+        ORGANIZATION_ID,
+        17_500,
+        'change_to_monthly',
+        expect.any(String),
+        { metadata },
       );
     });
 
@@ -869,14 +938,20 @@ describe('SubscriptionsService', () => {
           stripePriceId: 'price_opaque',
         }),
       );
-      creditGrantService.resolvePlanCredits.mockResolvedValue(70_800);
+      creditGrantService.resolvePlanGrant.mockResolvedValue({
+        credits: 70_800,
+        metadata: {},
+      });
 
       await service.changeSubscriptionPlan(ORGANIZATION_ID, 'price_opaque');
 
       expect(stripeService.getPrice).toHaveBeenCalledWith('price_opaque');
-      expect(creditGrantService.resolvePlanCredits).toHaveBeenCalledWith(
-        SubscriptionPlan.YEARLY,
-        'price_opaque',
+      expect(creditGrantService.resolvePlanGrant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          plan: SubscriptionPlan.YEARLY,
+          stripePriceId: 'price_opaque',
+          stripeSubscriptionId: 'sub_stripe_1',
+        }),
       );
       const updateArgs = subscriptionDelegate.update.mock.calls[0] as [
         { data: Record<string, unknown> },
@@ -1056,7 +1131,10 @@ describe('SubscriptionsService', () => {
         stripeService.changeSubscriptionPlan.mockResolvedValue(
           buildStripeSubscription({ priceId: 'price_new' }),
         );
-        creditGrantService.resolvePlanCredits.mockResolvedValue(5_900);
+        creditGrantService.resolvePlanGrant.mockResolvedValue({
+          credits: 5_900,
+          metadata: {},
+        });
       });
 
       it('retries the local write once before giving up', async () => {
@@ -1140,7 +1218,7 @@ describe('SubscriptionsService', () => {
 
       it('reports an unresolved grant without touching the balance', async () => {
         subscriptionDelegate.update.mockResolvedValue(buildSubscription());
-        creditGrantService.resolvePlanCredits.mockResolvedValue(null);
+        creditGrantService.resolvePlanGrant.mockResolvedValue(null);
 
         const result = await service.changeSubscriptionPlan(
           ORGANIZATION_ID,

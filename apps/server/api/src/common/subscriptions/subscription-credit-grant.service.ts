@@ -16,12 +16,18 @@
  * skipped grant are recoverable; an unattributed grant is not.
  */
 
+import {
+  buildUsageWeekGrant,
+  type UsageGrant,
+} from '@api/collections/credits/services/usage-week.util';
+import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import {
   parseSubscriptionPlan,
   SubscriptionPlan,
   SubscriptionTier,
 } from '@genfeedai/contracts';
+import { WEEKLY_USAGE_LIMIT_FEATURE_FLAG } from '@genfeedai/contracts/constants';
 import {
   INCLUDED_MONTHLY_CREDITS_METADATA_KEY,
   parseIncludedMonthlyCredits,
@@ -50,6 +56,16 @@ const PLAN_MONTHS: Partial<Record<SubscriptionPlan, number>> = {
   [SubscriptionPlan.YEARLY]: 12,
 };
 
+type PlanGrantInput = {
+  /** Reference time; defaults to now. */
+  now?: Date;
+  /** The paid period, as Stripe states it. */
+  period?: { end: Date; start: Date };
+  plan: string | null | undefined;
+  stripePriceId?: string | null;
+  stripeSubscriptionId: string;
+};
+
 export class SubscriptionCreditGrantService {
   private readonly constructorName: string = String(this.constructor.name);
   private readonly priceCreditsCache = new Map<string, CachedPriceCredits>();
@@ -62,6 +78,7 @@ export class SubscriptionCreditGrantService {
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
     private readonly stripeService: StripeService,
+    private readonly platformSettingsService: PlatformSettingsService,
   ) {}
 
   /**
@@ -115,6 +132,46 @@ export class SubscriptionCreditGrantService {
 
     const monthlyCredits = await this.resolveMonthlyCredits(stripePriceId);
     return monthlyCredits === null ? null : monthlyCredits * months;
+  }
+
+  /**
+   * What a payment or plan change grants right away. With the weekly usage
+   * limit on that is the current week's share, marked on the ledger so the
+   * weekly sweep grants the rest; otherwise it is the whole period.
+   */
+  @Traced()
+  async resolvePlanGrant(input: PlanGrantInput): Promise<UsageGrant | null> {
+    const parsedPlan = parseSubscriptionPlan(input.plan);
+    const months = parsedPlan ? PLAN_MONTHS[parsedPlan] : undefined;
+    const monthlyCredits = months
+      ? await this.resolveMonthlyCredits(input.stripePriceId)
+      : null;
+    if (!months || !monthlyCredits) {
+      return null;
+    }
+
+    const fullGrant = { credits: monthlyCredits * months, metadata: {} };
+    const { flags } = await this.platformSettingsService.getFeatureSettings();
+    if (!flags[WEEKLY_USAGE_LIMIT_FEATURE_FLAG]) {
+      return fullGrant;
+    }
+    if (!input.period || input.period.end <= input.period.start) {
+      this.loggerService.warn(
+        `${this.constructorName} granting the whole period: no usable dates to split into weeks`,
+        { stripeSubscriptionId: input.stripeSubscriptionId },
+      );
+      return fullGrant;
+    }
+
+    const { credits, metadata } = buildUsageWeekGrant(
+      {
+        monthlyCredits,
+        period: { ...input.period, months },
+        stripeSubscriptionId: input.stripeSubscriptionId,
+      },
+      input.now ?? new Date(),
+    );
+    return { credits, metadata };
   }
 
   /**

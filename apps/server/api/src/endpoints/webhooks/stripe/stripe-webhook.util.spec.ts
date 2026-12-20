@@ -1,6 +1,7 @@
 import {
   buildCombinedMetadata,
   extractAttributionMetadata,
+  extractInvoiceServicePeriod,
   extractInvoiceSubscriptionId,
   extractInvoiceSubscriptionMetadata,
   getEmailDomainForLog,
@@ -165,6 +166,74 @@ describe('extractAttributionMetadata', () => {
   it('omits the utm object when no utm keys are present', () => {
     expect(
       extractAttributionMetadata({ sourcePlatform: 'youtube' }, noWarn).utm,
+    ).toBeUndefined();
+  });
+});
+
+describe('extractInvoiceServicePeriod', () => {
+  const seconds = (iso: string) => new Date(iso).getTime() / 1000;
+  const line = (
+    start: string,
+    end: string,
+    details: Record<string, unknown> = {},
+  ) => ({
+    parent: {
+      subscription_item_details: {
+        proration: false,
+        subscription: 'sub_1',
+        ...details,
+      },
+    },
+    period: { end: seconds(end), start: seconds(start) },
+  });
+  const servicePeriod = (data: unknown[]) =>
+    extractInvoiceServicePeriod(
+      invoiceWith({
+        lines: { data },
+        period_end: seconds('2026-03-01T00:00:00Z'),
+        period_start: seconds('2026-02-01T00:00:00Z'),
+      }),
+      'sub_1',
+    );
+  const march = {
+    end: new Date('2026-04-01T00:00:00Z'),
+    start: new Date('2026-03-01T00:00:00Z'),
+  };
+
+  it('reads the period of the subscription line, not the invoice dates', () => {
+    expect(
+      servicePeriod([line('2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z')]),
+    ).toEqual(march);
+  });
+
+  it('skips prorations, other subscriptions and one-off items', () => {
+    expect(
+      servicePeriod([
+        line('2026-02-10T00:00:00Z', '2026-06-01T00:00:00Z', {
+          proration: true,
+        }),
+        line('2026-03-01T00:00:00Z', '2027-03-01T00:00:00Z', {
+          subscription: 'sub_other',
+        }),
+        {
+          parent: null,
+          period: {
+            end: seconds('2026-09-01T00:00:00Z'),
+            start: seconds('2026-03-01T00:00:00Z'),
+          },
+        },
+        line('2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z'),
+      ]),
+    ).toEqual(march);
+  });
+
+  it('has no period without a usable line', () => {
+    expect(
+      extractInvoiceServicePeriod(invoiceWith({}), 'sub_1'),
+    ).toBeUndefined();
+    expect(servicePeriod([])).toBeUndefined();
+    expect(
+      servicePeriod([line('2026-03-01T00:00:00Z', '2026-03-01T00:00:00Z')]),
     ).toBeUndefined();
   });
 });

@@ -36,6 +36,12 @@ export const PLATFORM_SEASONAL_FLAG_KEYS = ['seasonal_christmas'] as const;
  */
 export const PLATFORM_PAID_INTAKE_FLAG_KEYS = ['x_mentions'] as const;
 
+/**
+ * Changes to what customers can spend. They stay off until an operator
+ * switches the new rule on.
+ */
+export const PLATFORM_BILLING_FLAG_KEYS = ['weekly_usage_limit'] as const;
+
 /** Product features, switched from Admin → Flags. */
 export const PLATFORM_FEATURE_FLAG_KEYS = [
   'library_canvas',
@@ -43,6 +49,7 @@ export const PLATFORM_FEATURE_FLAG_KEYS = [
   'turbo_ideas',
   ...PLATFORM_SEASONAL_FLAG_KEYS,
   ...PLATFORM_PAID_INTAKE_FLAG_KEYS,
+  ...PLATFORM_BILLING_FLAG_KEYS,
 ] as const;
 
 export type PlatformModuleFlagKey = (typeof PLATFORM_MODULE_FLAG_KEYS)[number];
@@ -66,11 +73,12 @@ const PLATFORM_DEFAULT_OFF_FLAG_KEY_SET = new Set<string>([
   ...PLATFORM_RELEASE_FLAG_KEYS,
   ...PLATFORM_SEASONAL_FLAG_KEYS,
   ...PLATFORM_PAID_INTAKE_FLAG_KEYS,
+  ...PLATFORM_BILLING_FLAG_KEYS,
 ]);
 
 /**
- * Releases, seasonal collections and paid intakes default off; everyday
- * features default on.
+ * Releases, seasonal collections, paid intakes and billing rules default off;
+ * everyday features default on.
  */
 function isPlatformFlagDefaultOn(key: PlatformFlagKey): boolean {
   return !PLATFORM_DEFAULT_OFF_FLAG_KEY_SET.has(key);
@@ -211,6 +219,10 @@ export const TURBO_IDEAS_FEATURE_FLAG = 'turbo_ideas' satisfies PlatformFlagKey;
 
 /** Starting an agent thread by mentioning Genfeed on X (#13965). */
 export const X_MENTIONS_FEATURE_FLAG = 'x_mentions' satisfies PlatformFlagKey;
+
+/** Granting plan usage one week at a time (#13979). */
+export const WEEKLY_USAGE_LIMIT_FEATURE_FLAG =
+  'weekly_usage_limit' satisfies PlatformFlagKey;
 
 export type AppRailFeatureFlagApp = keyof typeof APP_RAIL_FEATURE_FLAGS;
 

@@ -27,6 +27,7 @@ import { AccessBootstrapCacheService } from '@api/common/services/access-bootstr
 import {
   BusinessLogicException,
   CreditGrantBillingAccountMismatchException,
+  CreditResetSupersededException,
 } from '@api/exceptions/business-logic.exception';
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
@@ -50,6 +51,7 @@ import type {
   IPlanUsagePeriod,
   IReleaseCreditReservationInput,
   IReserveCreditsInput,
+  IResetCreditsOptions,
   ISettleCreditReservationInput,
 } from '@genfeedai/contracts/interfaces/billing';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -862,7 +864,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     newCreditAmount: number,
     source: string,
     description: string,
-    options?: IAddCreditsOptions,
+    options?: IResetCreditsOptions,
   ): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -898,6 +900,12 @@ export class CreditsUtilsService implements ICreditsUtilsService {
           organizationId,
           wallet.settled - wallet.earned,
         );
+        if (
+          options?.replacesResetId &&
+          retention.lastReset?.id !== options.replacesResetId
+        ) {
+          throw new CreditResetSupersededException(options.replacesResetId);
+        }
         const balanceAfterReset =
           newCreditAmount + wallet.earned + retention.total;
 
