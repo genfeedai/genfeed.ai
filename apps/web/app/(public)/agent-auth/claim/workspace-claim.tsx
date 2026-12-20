@@ -332,6 +332,7 @@ export default function WorkspaceClaim({ sessionId }: WorkspaceClaimProps) {
         <Button
           asChild
           className="h-auto p-0 text-xs"
+          textTransform="none"
           variant={ButtonVariant.LINK}
           withWrapper={false}
         >
