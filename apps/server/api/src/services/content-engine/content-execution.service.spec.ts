@@ -282,10 +282,13 @@ describe('ContentExecutionService', () => {
       );
       if (!definition) throw new Error('missing finalize-plan contract');
       expect(() =>
-        compileActionContract(definition.id, definition).validateOutput(
-          { ...result, status: 'processed' },
-          { executionId: 'execution-1', nodeId: 'finalize' } as never,
-        ),
+        compileActionContract(definition.id, {
+          inputSchema: definition.inputSchema as Record<string, unknown>,
+          outputSchema: definition.outputSchema as Record<string, unknown>,
+        }).validateOutput({ ...result, status: 'processed' }, {
+          executionId: 'execution-1',
+          nodeId: 'finalize',
+        } as never),
       ).not.toThrow();
     });
 

@@ -200,10 +200,13 @@ describe('ContentProductionWorkflowService.discoverContentEngineBrands', () => {
       );
       if (!definition) throw new Error('missing discover-brands contract');
       expect(() =>
-        compileActionContract(definition.id, definition).validateOutput(
-          result,
-          { executionId: 'execution-1', nodeId: 'discover' } as never,
-        ),
+        compileActionContract(definition.id, {
+          inputSchema: definition.inputSchema as Record<string, unknown>,
+          outputSchema: definition.outputSchema as Record<string, unknown>,
+        }).validateOutput(result, {
+          executionId: 'execution-1',
+          nodeId: 'discover',
+        } as never),
       ).not.toThrow();
 
       const planned = await service.planContentEngineBrand('org-1', {
