@@ -132,6 +132,15 @@ describe('GENFEED_AGENT_IDENTITY', () => {
   });
 });
 
+describe('AGENT_ORCHESTRATOR_SYSTEM_PROMPT usage wording', () => {
+  it('keeps credit numbers out of chat and points to the usage page', () => {
+    expect(AGENT_ORCHESTRATOR_SYSTEM_PROMPT).toContain(
+      'Never state a credit balance, a credit total or what an item costs in credits',
+    );
+    expect(AGENT_ORCHESTRATOR_SYSTEM_PROMPT).toContain('Settings > Usage');
+  });
+});
+
 describe.each(AGENT_PROMPTS)('$name system prompt', (entry) => {
   const identity = entry.isBrandQuestionAllowed
     ? GENFEED_AGENT_IDENTITY_WITH_BRAND_QUESTIONS

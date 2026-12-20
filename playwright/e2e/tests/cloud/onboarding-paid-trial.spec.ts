@@ -19,7 +19,7 @@ test.describe('Paid trial onboarding', () => {
 
     const topbar = page.getByTestId('onboarding-topbar');
     await expect(topbar.getByText('Agent', { exact: true })).toBeVisible();
-    await expect(topbar.getByText('0 credits')).toBeVisible();
+    await expect(topbar.getByText('No usage yet')).toBeVisible();
     await expect(topbar.locator('[aria-current="step"]')).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Skip onboarding' }),
@@ -76,7 +76,7 @@ test.describe('Paid trial onboarding', () => {
         .getByRole('button', { name: 'Open account menu' }),
     ).toBeEnabled();
     await expect(
-      page.getByTestId('onboarding-topbar').getByText('0 credits'),
+      page.getByTestId('onboarding-topbar').getByText('No usage yet'),
     ).toBeVisible();
     expect(draftRequests).toHaveLength(0);
   });

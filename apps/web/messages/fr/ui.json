@@ -1833,7 +1833,7 @@
     "submit": "{count, plural, =0 {Créer les brouillons} one {Créer le brouillon} other {Créer # brouillons}}",
     "hint": "Créez un brouillon de « {label} » dans chaque langue choisie. Un fil est traduit en entier. Rien n’est publié ni programmé automatiquement.",
     "thisPost": "cette publication",
-    "cost": "{credits, plural, one {# crédit} other {# crédits}} par langue, par tranche de {characters, number} caractères. Vous ne payez que les brouillons enregistrés.",
+    "cost": "Vous ne payez que les brouillons enregistrés.",
     "created": "{count, plural, one {Brouillon traduit créé} other {# brouillons traduits créés}}",
     "partial": "{count, plural, one {Brouillon traduit créé} other {# brouillons traduits créés}}. Non traduit, non facturé : {languages}",
     "failed": "La publication n’a pas pu être traduite"

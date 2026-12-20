@@ -125,7 +125,7 @@
     "firstSystem": {
       "title": "Ihr erstes Content-System",
       "description": "Genfeed entwirft eine Woche Content aus Ihrer Positionierung und Ihrem Korpus. Ohne Ihre Genehmigung wird nichts veröffentlicht — genehmigte Elemente landen in Ihrer Prüfwarteschlange.",
-      "cost": "Das Erzeugen verbraucht {credits} Credits.",
+      "cost": "Das Erzeugen zählt zu Ihrem Kontingent.",
       "generate": "Mein erstes System erzeugen",
       "generating": "Entwurf aus Ihrer Positionierung und Ihrem Korpus…",
       "missingTitle": "Es fehlen noch ein paar Dinge",
@@ -403,7 +403,7 @@
       "editBrandKit": "Brand Kit bearbeiten",
       "notificationsLabel": "Benachrichtigungen",
       "panelLabel": "Panel",
-      "creditsZero": "0 Credits",
+      "creditsZero": "Noch keine Nutzung",
       "creditsActive": "Credits aktiv",
       "paymentPending": "Zahlung wird bestätigt…",
       "rewriteBusy": "Warte, bis der aktuelle Entwurf fertig ist, bevor du erneut umschreibst.",

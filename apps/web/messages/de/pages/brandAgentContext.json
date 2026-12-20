@@ -99,7 +99,6 @@
     }
   },
   "model": {
-    "credits": "{credits, plural, one {# Credit} other {# Credits}} pro Runde",
     "title": "Modell"
   },
   "origin": {

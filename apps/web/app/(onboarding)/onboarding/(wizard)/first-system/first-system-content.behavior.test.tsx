@@ -134,11 +134,11 @@ describe('FirstSystemContent behavior', () => {
     });
   });
 
-  it('shows the credit cost, generates the plan, and lists reviewable items', async () => {
+  it('says generating counts toward usage, generates the plan, and lists reviewable items', async () => {
     render(<FirstSystemContent />);
 
     expect(
-      await screen.findByText('Generating uses 10 credits.'),
+      await screen.findByText('Generating counts toward your usage.'),
     ).toBeInTheDocument();
 
     fireEvent.click(
