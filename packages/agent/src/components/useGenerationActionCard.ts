@@ -1,4 +1,4 @@
-import { findUiActionState } from '@genfeedai/agent/hooks/agent-chat-container.ui-actions';
+import { useGenerationCardRuns } from '@genfeedai/agent/hooks/use-generation-card-runs';
 import { useGenerationDraftQuote } from '@genfeedai/agent/hooks/use-generation-draft-quote';
 import { useGenerationHdOffer } from '@genfeedai/agent/hooks/use-generation-hd-offer';
 import { useGenerationModelChoice } from '@genfeedai/agent/hooks/use-generation-model-choice';
@@ -231,25 +231,9 @@ export function useGenerationActionCard({
   const [referenceIds, setReferenceIds] = useState<string[]>(
     generationType === 'image' ? (initParams?.references ?? []) : [],
   );
-  // The generate or decline this card's source last ran, from the thread's
-  // ui-action states — so a remount mid-run still shows it running, and its
-  // settlement lands whether or not this instance started it.
-  const uiActionStates = useAgentChatStore((s) =>
-    activeThreadId ? s.uiActionStatesByThread[activeThreadId] : undefined,
-  );
-  const sourcePayload = useMemo(
-    () => ({ sourceActionId: action.id }),
-    [action.id],
-  );
-  const generateRun = findUiActionState(
-    uiActionStates,
-    'confirm_generate_media',
-    sourcePayload,
-  );
-  const declineRun = findUiActionState(
-    uiActionStates,
-    'decline_generate_media',
-    sourcePayload,
+  const { declineRun, generateRun } = useGenerationCardRuns(
+    action.id,
+    activeThreadId,
   );
   const isDeclineRunPending = declineRun?.status === 'pending';
   const setThreadUiBusy = useAgentChatStore((s) => s.setThreadUiBusy);
@@ -647,15 +631,26 @@ export function useGenerationActionCard({
         setThreadUiBusy(requestThreadId, true);
       }
 
+      const harnessParams = {
+        ...(initParams?.requestedSkillSlugs?.length && {
+          requestedSkillSlugs: initParams.requestedSkillSlugs,
+        }),
+        ...(initParams?.harness !== undefined && {
+          harness: initParams.harness,
+        }),
+      };
+      const imageIds =
+        generationType === 'video' && startFrameId
+          ? [startFrameId]
+          : referenceIds;
+      const references = imageIds.length > 0 ? imageIds : undefined;
+      const videoReferences =
+        videoReferenceIds.length > 0 ? videoReferenceIds : undefined;
+
       try {
         if (onUiAction) {
           const outcome = await onUiAction('confirm_generate_media', {
-            ...(initParams?.requestedSkillSlugs?.length
-              ? { requestedSkillSlugs: initParams.requestedSkillSlugs }
-              : {}),
-            ...(initParams?.harness !== undefined
-              ? { harness: initParams.harness }
-              : {}),
+            ...harnessParams,
             aspectRatio,
             duration: requestDuration,
             endFrame: endFrameId ?? undefined,
@@ -665,16 +660,10 @@ export function useGenerationActionCard({
             outputs: requestOutputs,
             prioritize,
             prompt: prompt.trim(),
-            references:
-              generationType === 'video' && startFrameId
-                ? [startFrameId]
-                : referenceIds.length > 0
-                  ? referenceIds
-                  : undefined,
+            references,
             resolution: run.resolution,
             sourceActionId: action.id,
-            videoReferences:
-              videoReferenceIds.length > 0 ? videoReferenceIds : undefined,
+            videoReferences,
           });
           // handleAgentUiAction returns false and writes the composer error
           // instead of throwing. Treating that as success marked the card Done
@@ -717,27 +706,16 @@ export function useGenerationActionCard({
           prioritize,
           promptId: promptDoc.id,
           promptText: prompt.trim(),
-          references:
-            generationType === 'video' && startFrameId
-              ? [startFrameId]
-              : referenceIds.length > 0
-                ? referenceIds
-                : undefined,
+          references,
           resolution: run.resolution,
-          videoReferences:
-            videoReferenceIds.length > 0 ? videoReferenceIds : undefined,
+          videoReferences,
         });
 
         const result = await apiService.generateIngredient(
           generationType,
           {
             ...body,
-            ...(initParams?.requestedSkillSlugs?.length
-              ? { requestedSkillSlugs: initParams.requestedSkillSlugs }
-              : {}),
-            ...(initParams?.harness !== undefined
-              ? { harness: initParams.harness }
-              : {}),
+            ...harnessParams,
           },
           controller.signal,
         );
