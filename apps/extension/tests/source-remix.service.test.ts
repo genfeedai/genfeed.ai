@@ -35,7 +35,6 @@ import {
   createSourceRemix,
   executeSourceRemix,
   getSourceRemix,
-  listSourceRemixImageModels,
   openSourceRemix,
   quoteSourceRemix,
   resolveSourceRemixStudioUrl,
@@ -131,7 +130,7 @@ describe('Source remix service', () => {
           ),
         ),
       );
-    const quoted = await quoteSourceRemix(REMIX_RUN, 1, 'model-a');
+    const quoted = await quoteSourceRemix(REMIX_RUN, 1);
     expect(quoted.generationQuote?.id).toBe('quote-1');
     await executeSourceRemix(REMIX_RUN, 1, 'quote-1');
     expect(calls()).toEqual([
@@ -140,7 +139,6 @@ describe('Source remix service', () => {
     ]);
     expect(JSON.parse(mocks.fetch.mock.calls[0][1].body)).toEqual({
       expectedRevision: 1,
-      model: 'model-a',
     });
     expect(JSON.parse(mocks.fetch.mock.calls[1][1].body)).toEqual({
       expectedRevision: 1,
@@ -168,7 +166,7 @@ describe('Source remix service', () => {
         }),
       );
     await expect(executeSourceRemix(REMIX_RUN, 1, 'quote-1')).rejects.toThrow(
-      /not have enough credits/,
+      /not have enough usage left/,
     );
     await expect(executeSourceRemix(REMIX_RUN, 1, 'quote-1')).rejects.toThrow(
       /quote expired/,
@@ -193,41 +191,6 @@ describe('Source remix service', () => {
     );
     await expect(getSourceRemix(REMIX_RUN)).rejects.toBeInstanceOf(
       SourceRemixError,
-    );
-  });
-
-  it('lists only active, non-crun image models for the organization', async () => {
-    mocks.fetch.mockResolvedValueOnce(
-      ok({
-        data: [
-          {
-            attributes: {
-              isActive: true,
-              key: 'img-a',
-              label: 'Image A',
-              provider: 'x',
-            },
-            id: 'm1',
-            type: 'model',
-          },
-          {
-            attributes: { isActive: true, key: 'crun/img', label: 'Crun' },
-            id: 'm2',
-            type: 'model',
-          },
-          {
-            attributes: { isActive: false, key: 'img-b', label: 'Image B' },
-            id: 'm3',
-            type: 'model',
-          },
-        ],
-      }),
-    );
-    expect(await listSourceRemixImageModels()).toEqual([
-      { key: 'img-a', label: 'Image A', provider: 'x' },
-    ]);
-    expect(String(mocks.fetch.mock.calls[0][0])).toContain(
-      'models?category=image&organizationId=org-1',
     );
   });
 
