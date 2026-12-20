@@ -26,10 +26,7 @@ import {
 import type { ICreditWalletSnapshot } from '@genfeedai/contracts/interfaces/billing';
 import type { CreditTransaction } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
-import {
-  crossOrgUnsafe,
-  runWithTenantContext,
-} from '@libs/prisma/tenant-context';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -141,28 +138,35 @@ export class CreditPaymentReversalService {
     });
   }
 
+  /** The grant the payment bought, in the organization its revenue is booked to. */
   private async findPurchaseGrant(
     checkoutSessionId: string,
   ): Promise<PurchaseGrant | null> {
-    return crossOrgUnsafe(
-      async () =>
-        // tenant-scope-ignore: a Stripe event names only its payment; the Checkout session id Stripe returned for it selects the one grant, whose organization scopes everything after
-        await this.prisma.creditTransaction.findFirst({
-          select: {
-            amount: true,
-            billingAccountId: true,
-            id: true,
-            metadata: true,
-            organizationId: true,
-          },
-          where: {
-            category: CreditTransactionCategory.ADD,
-            isDeleted: false,
-            referenceId: checkoutSessionId,
-            referenceType: { startsWith: PURCHASE_REFERENCE_PREFIX },
-          },
-        }),
-    );
+    // tenant-scope-ignore: the signed Stripe payment id establishes the organization scope
+    const payment = await this.prisma.billingRevenueEvent.findFirst({
+      select: { organizationId: true },
+      where: { isDeleted: false, stripeObjectId: checkoutSessionId },
+    });
+    if (!payment) {
+      this.logger.warn('payment reversal skipped: the payment has no revenue', {
+        checkoutSessionId,
+      });
+      return null;
+    }
+    return this.prisma.creditTransaction.findFirst({
+      select: {
+        amount: true,
+        billingAccountId: true,
+        id: true,
+        metadata: true,
+        organizationId: true,
+      },
+      where: scopedWhere(payment.organizationId, {
+        category: CreditTransactionCategory.ADD,
+        referenceId: checkoutSessionId,
+        referenceType: { startsWith: PURCHASE_REFERENCE_PREFIX },
+      }),
+    });
   }
 
   private async withdrawCore(

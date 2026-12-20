@@ -18,7 +18,7 @@ import type {
 } from '@api/services/integrations/stripe/services/stripe.service';
 import type { StripePaymentRevenueReferenceService } from '@api/services/integrations/stripe/services/stripe-payment-revenue-reference.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import { ActivitySource } from '@genfeedai/contracts';
+import { ActivitySource, BillingRevenueSource } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -219,6 +219,9 @@ describe.skipIf(!connectionString)(
       vi.unstubAllEnvs();
       const db = database();
       const organizationIds = [owner.organizationId, sibling.organizationId];
+      await db.billingRevenueEvent.deleteMany({
+        where: { organizationId: { in: organizationIds } },
+      });
       await db.activity.deleteMany({
         where: { organizationId: { in: organizationIds } },
       });
@@ -261,6 +264,16 @@ describe.skipIf(!connectionString)(
     ): Promise<void> {
       const sessionId = `cs_${payment}_${suffix}`;
       payments.set(`pi_${payment}`, sessionId);
+      await database().billingRevenueEvent.create({
+        data: {
+          amountMinor: GROSS_CENTS,
+          currency: 'usd',
+          occurredAt: new Date(),
+          organizationId: options.organizationId ?? owner.organizationId,
+          source: BillingRevenueSource.CREDIT_PURCHASE,
+          stripeObjectId: sessionId,
+        },
+      });
       await credits.addOrganizationCreditsWithExpiration(
         options.organizationId ?? owner.organizationId,
         amount,
