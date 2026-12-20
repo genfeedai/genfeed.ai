@@ -267,7 +267,7 @@ export class ApiKeyAuthGuard implements CanActivate {
     );
     if (isOpen !== true) {
       throw new UnauthorizedException(
-        'This key can only read the brand and write drafts until a person claims the workspace',
+        'This key cannot use this route until a person claims the workspace',
       );
     }
   }

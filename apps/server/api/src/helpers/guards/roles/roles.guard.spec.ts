@@ -1,4 +1,6 @@
+import { ImagesOperationsController } from '@api/collections/images/controllers/operations/images-operations.controller';
 import { MembersService } from '@api/collections/members/services/members.service';
+import { VideosController } from '@api/collections/videos/controllers/videos.controller';
 import {
   ALLOW_TARGET_ORGANIZATION_MEMBERSHIP_KEY,
   API_KEY_ROLE_GRANT_KEY,
@@ -681,6 +683,54 @@ describe('RolesGuard', () => {
         }),
       ).resolves.toBe(true);
       expect(mockMembersService.findOne).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('API keys on the generation routes', () => {
+    describe.each([
+      [
+        'POST /images',
+        ApiKeyScope.IMAGES_CREATE,
+        ImagesOperationsController,
+        ImagesOperationsController.prototype.create,
+      ],
+      [
+        'POST /videos',
+        ApiKeyScope.VIDEOS_CREATE,
+        VideosController,
+        VideosController.prototype.create,
+      ],
+    ] as const)('%s', (_label, scope, controller, handler) => {
+      const activate = (memberRole: MemberRole, scopes: ApiKeyScope[]) => {
+        mockMembersService.findOne.mockResolvedValue({
+          role: { key: memberRole },
+        });
+        const context = createContext({
+          isApiKey: true,
+          organizationId: TOKEN_ORGANIZATION_ID,
+          scopes,
+          userId: USER_ID,
+        });
+        return guard.canActivate({
+          ...context,
+          getClass: () => controller,
+          getHandler: () => handler,
+        } as unknown as ExecutionContext);
+      };
+
+      it("accepts an owner's key that holds the scope", async () => {
+        await expect(activate(MemberRole.OWNER, [scope])).resolves.toBe(true);
+      });
+
+      it("refuses an owner's key without the scope", async () => {
+        await expectForbidden(
+          activate(MemberRole.OWNER, [ApiKeyScope.POSTS_DRAFT]),
+        );
+      });
+
+      it('refuses a key whose issuer may not generate', async () => {
+        await expectForbidden(activate(MemberRole.ANALYTICS, [scope]));
+      });
     });
   });
 });
