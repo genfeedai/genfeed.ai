@@ -1,14 +1,15 @@
-import type { NodeType } from '@genfeedai/contracts/types';
 import { useReactFlow } from '@xyflow/react';
 import { useCallback } from 'react';
 import { getLayoutedNodes } from '../lib/autoLayout';
 import { FIT_PADDING } from '../lib/fitPadding';
 import { useSettingsStore } from '../stores/settingsStore';
-import { useWorkflowStore } from '../stores/workflow';
-import { selectAddNode } from '../stores/workflow/selectors';
+import {
+  catalogEntryForNodeType,
+  useAddCatalogNode,
+} from './useAddCatalogNode';
 
 export function usePaneActions() {
-  const addNode = useWorkflowStore(selectAddNode);
+  const addCatalogNode = useAddCatalogNode();
   const reactFlow = useReactFlow();
 
   const addNodeAtPosition = useCallback(
@@ -17,9 +18,9 @@ export function usePaneActions() {
         x: screenX,
         y: screenY,
       });
-      addNode(type as NodeType, position);
+      addCatalogNode(catalogEntryForNodeType(type), position);
     },
-    [addNode, reactFlow],
+    [addCatalogNode, reactFlow],
   );
 
   const selectAll = useCallback(() => {

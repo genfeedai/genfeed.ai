@@ -1,7 +1,8 @@
 import { getActionDefinition } from '@genfeedai/actions';
 import type { NodeType } from '@genfeedai/contracts/types';
-import { useReactFlow, type XYPosition } from '@xyflow/react';
+import { type NodeTypes, useReactFlow, type XYPosition } from '@xyflow/react';
 import { useCallback } from 'react';
+import { hasEditorNodeType } from '../../nodes/action-node-persistence';
 import type { WorkflowNodeTransferPayload } from '../lib/paletteTransfer';
 import { useWorkflowUIConfig } from '../provider/WorkflowUIProvider';
 import { useWorkflowStore } from '../stores/workflow';
@@ -11,6 +12,37 @@ export type CatalogNodeEntry = Pick<
   WorkflowNodeTransferPayload,
   'actionId' | 'label' | 'type'
 >;
+
+/**
+ * The catalog entry for a registered node type. A product action becomes a
+ * `genfeedAction`, the only action node every canvas can draw, unless it has
+ * its own editor node.
+ */
+export function catalogEntryForNodeType(nodeType: string): CatalogNodeEntry {
+  const action = getActionDefinition(nodeType);
+  if (!action) return { label: nodeType, type: nodeType };
+
+  return {
+    actionId: action.id,
+    label: action.label,
+    type: hasEditorNodeType(action.id) ? action.id : 'genfeedAction',
+  };
+}
+
+/** Whether a canvas with these node components can add and draw the node type. */
+export function canAddNodeType(
+  nodeTypes: NodeTypes,
+  nodeType: string,
+): boolean {
+  const { actionId, type } = catalogEntryForNodeType(nodeType);
+  if (!Object.hasOwn(nodeTypes, type)) return false;
+
+  return (
+    type !== 'genfeedAction' ||
+    (actionId !== undefined &&
+      getActionDefinition(actionId)?.visibility === 'workflow')
+  );
+}
 
 /** Centre of the canvas pane in flow coordinates, or the window centre. */
 function useCanvasCentre() {
@@ -28,7 +60,7 @@ function useCanvasCentre() {
 
 /**
  * Adds a catalog entry (an engine primitive or a `genfeedAction`) to the
- * canvas. Shared by the drag-and-drop path and the Add node menu so both
+ * canvas. Shared by every way to add a node so they all
  * apply the same action validation and parameter defaults.
  */
 export function useAddCatalogNode() {

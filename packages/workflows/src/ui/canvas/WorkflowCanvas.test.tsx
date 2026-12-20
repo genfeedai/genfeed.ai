@@ -87,9 +87,6 @@ vi.mock('./CanvasControls', () => ({ CanvasControls: () => null }));
 vi.mock('./GroupOverlay', () => ({ GroupOverlay: () => null }));
 vi.mock('../nodes', () => ({ nodeTypes: {} }));
 vi.mock('../nodes/NodeDetailModal', () => ({ NodeDetailModal: () => null }));
-vi.mock('../components/GlobalImageHistory', () => ({
-  GlobalImageHistory: () => null,
-}));
 vi.mock('../components/MultiSelectToolbar', () => ({
   MultiSelectToolbar: () => null,
 }));
@@ -534,13 +531,10 @@ describe('WorkflowCanvas', () => {
       ]);
     });
 
-    it.each([
-      ['something else', {}],
-      ['a broken history image', { 'application/history-image': '{' }],
-    ])('ignores %s', (_label, data) => {
+    it('ignores something else', () => {
       renderCanvas([]);
 
-      drop(data);
+      drop({});
 
       expect(workflow().nodes).toEqual([]);
     });
@@ -554,6 +548,31 @@ describe('WorkflowCanvas', () => {
       expect(dataTransfer.dropEffect).toBe('move');
     });
   });
+
+  it.each([
+    ['I', 'imageGen'],
+    ['V', 'videoGen'],
+    ['P', 'promptConstructor'],
+    ['L', 'llm'],
+  ])(
+    'Shift+%s adds the %s action in the middle of the canvas',
+    (key, actionId) => {
+      renderCanvas([]);
+
+      fireEvent.keyDown(window, { key, shiftKey: true });
+
+      expect(workflow().nodes).toEqual([
+        expect.objectContaining({
+          data: expect.objectContaining({ actionId, parameters: {} }),
+          position: {
+            x: window.innerWidth / 2 - 100,
+            y: window.innerHeight / 2 - 100,
+          },
+          type: 'genfeedAction',
+        }),
+      ]);
+    },
+  );
 
   it('shows alignment lines only while a node is dragged', () => {
     const { container } = renderCanvas([

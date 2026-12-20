@@ -29,7 +29,7 @@ const GROUPS: NodeGroup[] = [
 
 function renderShortcuts(selectedNodeIds: string[] = []) {
   const actions = {
-    addNode: vi.fn(() => 'new-node'),
+    addCatalogNode: vi.fn(() => 'new-node'),
     createGroup: vi.fn(() => 'new-group'),
     deleteGroup: vi.fn(),
     deleteSelectedElements: vi.fn(),
@@ -169,25 +169,6 @@ describe('useCanvasKeyboardShortcuts', () => {
 
       fireEvent.keyDown(window, { ...modifiers, key: reported('z') });
       expect(useWorkflowStore.getState().nodes).toHaveLength(1);
-    });
-  });
-
-  it.each([
-    ['I', 'imageGen'],
-    ['V', 'videoGen'],
-    ['L', 'llm'],
-  ])('Shift+%s adds a %s node in the middle of the window', (key, type) => {
-    const { calls } = renderShortcuts(['one']);
-
-    fireEvent.keyDown(window, { key, shiftKey: true });
-
-    expect(calls()).toEqual({
-      addNode: [
-        [
-          type,
-          { x: window.innerWidth / 2 - 150, y: window.innerHeight / 2 - 150 },
-        ],
-      ],
     });
   });
 
