@@ -1,3 +1,4 @@
+import { SkipRoles } from '@api/helpers/decorators/roles/roles.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bot.adapter';
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
@@ -254,6 +255,7 @@ export class BotGatewayController {
   @HttpCode(200)
   @Header('Content-Type', 'text/xml')
   @Post('whatsapp')
+  @SkipRoles()
   async handleWhatsappMessage(
     @Body() body: Record<string, string>, // body-validation-audit: ignore - Twilio's signature over every field is verified before the body is read
     @Headers('x-twilio-signature') signature: string,
