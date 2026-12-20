@@ -112,6 +112,7 @@ export class BotAccountLinksService {
 
   /** The brands a linked person may work in, oldest first. */
   async listBrands(owner: BotAccountOwner): Promise<LinkedAccountBrand[]> {
+    // sql-risk-audit: ignore unbounded-read -- One workspace's brands, only those this person may open; a cap would hide a brand they can pick.
     return this.prisma.brand.findMany({
       orderBy: { createdAt: 'asc' },
       select: { id: true, label: true },
@@ -235,6 +236,7 @@ export class BotAccountLinksService {
 
   /** The chat accounts that act for the person in this workspace. */
   async list(owner: BotAccountOwner): Promise<IBotAccountLinkOverview> {
+    // sql-risk-audit: ignore unbounded-read -- One person's live links in one workspace, each confirmed by hand; a cap would hide a link they need to disconnect.
     const links = await this.prisma.botAccountLink.findMany({
       orderBy: { verifiedAt: 'desc' },
       select: {
