@@ -37,6 +37,10 @@ const PRESS_FAILED: BotChatNotice = {
   isOnlyReply: true,
   text: 'Something went wrong. Please press the button again.',
 };
+/** Chat apps' business rules ask for a way to reach a person; it needs no account. */
+const HELP_REQUEST = /^\/?(help|support|human)[.!?]*$/i;
+const HELP =
+  'I am the Genfeed agent. Tell me what to make, like a post, an image or a video, and I will ask before I publish anything. To reach a person, write to support@genfeed.ai.';
 
 /**
  * A person talking to the Genfeed agent from a chat app. The turn runs like one
@@ -67,6 +71,10 @@ export class BotChatService {
   async handleMessage(message: BotChatMessage): Promise<void> {
     const transport = this.transports.get(message.platform);
     if (!transport) return;
+    if (HELP_REQUEST.test(message.text.trim())) {
+      await transport.sendText(message.remoteUserId, HELP);
+      return;
+    }
 
     const link = await this.accountLinks.resolve(
       message.platform,
