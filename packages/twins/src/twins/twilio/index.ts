@@ -32,8 +32,13 @@ interface TwilioContent {
   friendly_name: string;
   language: string;
   sid: string;
-  types: Record<string, unknown>;
+  types: Record<string, { body?: string }>;
   variables: Record<string, string>;
+}
+
+interface TypingRequest {
+  channel: string;
+  messageId: string;
 }
 
 interface TwilioState {
@@ -65,32 +70,23 @@ function errorBody(status: number, code: number, message: string) {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function parseRecord(raw: string): Record<string, unknown> {
+/** A body that is not JSON reads as empty, so its required fields are missing. */
+function parseBody<Body extends object>(raw: string): Partial<Body> {
   try {
-    const value: unknown = JSON.parse(raw);
-    return isRecord(value) ? value : {};
+    return JSON.parse(raw) as Partial<Body>;
   } catch {
     return {};
   }
 }
 
-function toStrings(value: unknown): Record<string, string> {
-  return isRecord(value)
-    ? Object.fromEntries(
-        Object.entries(value).map(([key, item]) => [key, String(item)]),
-      )
-    : {};
-}
-
 /** The text a person sees: the stored body with the sent values, else the samples. */
-function renderBody(content: TwilioContent, sent: Record<string, string>) {
-  const type = Object.values(content.types).find(isRecord);
+function renderBody(
+  content: TwilioContent,
+  sent: Partial<Record<string, string>>,
+) {
+  const [type] = Object.values(content.types);
   const values = { ...content.variables, ...sent };
-  return String(type?.body ?? '').replaceAll(
+  return (type?.body ?? '').replaceAll(
     TEMPLATE_VARIABLE,
     (placeholder, name: string) => values[name] ?? placeholder,
   );
@@ -157,7 +153,9 @@ export function createTwilioTwin(): Twin {
           body: content
             ? renderBody(
                 content,
-                toStrings(parseRecord(form.get('ContentVariables') ?? '')),
+                parseBody<Record<string, string>>(
+                  form.get('ContentVariables') ?? '',
+                ),
               )
             : (form.get('Body') ?? ''),
           date_created: now,
@@ -186,26 +184,28 @@ export function createTwilioTwin(): Twin {
         return c.json(message);
       });
       app.post('/v1/Content', async (c) => {
-        const body = parseRecord(await c.req.text());
-        if (typeof body.language !== 'string' || !isRecord(body.types)) {
+        const body = parseBody<TwilioContent>(await c.req.text());
+        if (!body.language || !body.types) {
           return c.json(
             errorBody(400, 20001, 'language and types are required.'),
             400,
           );
         }
         const content: TwilioContent = {
-          friendly_name: String(body.friendly_name ?? ''),
+          friendly_name: body.friendly_name ?? '',
           language: body.language,
           sid: nextSid('HX'),
           types: body.types,
-          variables: toStrings(body.variables),
+          variables: body.variables ?? {},
         };
         state.contents[content.sid] = content;
         return c.json(content, 201);
       });
       app.post('/v3/Indicators/Typing.json', async (c) => {
-        const { channel, messageId } = parseRecord(await c.req.text());
-        if (channel !== 'whatsapp' || typeof messageId !== 'string') {
+        const { channel, messageId } = parseBody<TypingRequest>(
+          await c.req.text(),
+        );
+        if (channel !== 'whatsapp' || !messageId) {
           return c.json(
             errorBody(400, 20001, 'channel and messageId are required.'),
             400,
