@@ -1,6 +1,7 @@
 import type { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
+import { CreditTransactionCategory } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,5 +68,45 @@ describe('CreditTransactionsService.getLatestPaidGrantCredits', () => {
     await expect(
       buildService().getLatestPaidGrantCredits('org_a'),
     ).resolves.toBeNull();
+  });
+});
+
+describe('CreditTransactionsService.getLastPurchaseBaseline', () => {
+  it('measures use against a subscription payment, which is a reset row', async () => {
+    const payment = {
+      amount: 1_000,
+      category: CreditTransactionCategory.RESET,
+      createdAt: new Date('2026-12-01T00:00:00.000Z'),
+    };
+    const service = new CreditTransactionsService(
+      asPrismaService({
+        creditTransaction: {
+          findFirst: async ({
+            where,
+          }: {
+            where: { category: string | { in: string[] } };
+          }) => {
+            const categories =
+              typeof where.category === 'string'
+                ? [where.category]
+                : where.category.in;
+            return categories.includes(payment.category) ? payment : null;
+          },
+        },
+      }),
+      createMockLogger(),
+      {
+        getOrCreateBalance: async () => ({ balance: 250 }),
+      } as unknown as CreditBalanceService,
+      { invalidate: vi.fn() } as unknown as CacheInvalidationService,
+    );
+
+    await expect(service.getLastPurchaseBaseline('org_a')).resolves.toEqual({
+      currentBalance: 250,
+      lastPurchaseAt: payment.createdAt,
+      lastPurchaseCredits: 1_000,
+      usedPercent: 75,
+      usedSinceLastPurchase: 750,
+    });
   });
 });

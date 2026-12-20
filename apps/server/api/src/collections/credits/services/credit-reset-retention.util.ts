@@ -171,11 +171,13 @@ export const readResetRetention = traced(
     total: number;
   }> => {
     const ledger = await walletLedgerWhere(client, organizationId);
+    // tenant-scope-ignore: walletLedgerWhere carries isDeleted and the organization or its proven billing account on every branch
     const lastReset = await client.creditTransaction.findFirst({
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true, metadata: true },
       where: { ...ledger, category: CreditTransactionCategory.RESET },
     });
+    // tenant-scope-ignore: walletLedgerWhere carries isDeleted and the organization or its proven billing account on every branch
     const grants = await client.creditTransaction.findMany({
       select: { amount: true, metadata: true, source: true },
       where: {
