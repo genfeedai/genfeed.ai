@@ -206,6 +206,7 @@ export class CreditPaymentReversalService {
     checkoutSessionId: string,
     tx: PrismaTransactionClient,
   ): Promise<PaymentGrant[]> {
+    // sql-risk-audit: ignore unbounded-read -- One payment's grants: the pack it bought and at most one bonus.
     return tx.creditTransaction.findMany({
       orderBy: { createdAt: 'asc' },
       select: {
@@ -401,6 +402,7 @@ export class CreditPaymentReversalService {
     if (!organizationId) {
       return { hasWithdrawal: false, isReturned: false, takenByGrant };
     }
+    // sql-risk-audit: ignore unbounded-read -- One refund's or dispute's own rows: a withdrawal and a return per grant, plus one for each later top-up of the share.
     const moves = await tx.creditTransaction.findMany({
       select: { amount: true, metadata: true, referenceType: true },
       where: scopedWhere(organizationId, {
