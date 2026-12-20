@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  AGENT_SIGNUP_SCOPES,
   AGENT_SIGNUP_TTL_MS,
   HOUR_MS,
 } from '@api/agent-auth/agent-signup.constants';
@@ -12,7 +13,7 @@ import { PlatformSettingsService } from '@api/collections/platform-settings/serv
 import { UserSetupService } from '@api/collections/users/services/user-setup.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { generateLabel } from '@api/shared/utils/label/label.util';
-import { ApiKeyCategory, ApiKeyScope } from '@genfeedai/contracts';
+import { ApiKeyCategory } from '@genfeedai/contracts';
 import { AGENT_SIGNUP_API_KEY_KIND } from '@genfeedai/contracts/constants';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
@@ -28,13 +29,6 @@ const MAX_OPEN_AGENT_SIGNUPS = 100;
 const MAX_AGENT_SIGNUPS_PER_NETWORK_PER_HOUR = 5;
 const AGENT_SIGNUP_KEY_RATE_LIMIT = 120;
 
-const AGENT_SIGNUP_SCOPES: readonly ApiKeyScope[] = [
-  ApiKeyScope.BRANDS_READ,
-  ApiKeyScope.POSTS_READ,
-  ApiKeyScope.POSTS_DRAFT,
-  ApiKeyScope.CREDITS_READ,
-];
-
 function signupLimitError(description: string): HttpException {
   return new HttpException(
     { error: 'temporarily_unavailable', error_description: description },
@@ -44,8 +38,8 @@ function signupLimitError(description: string): HttpException {
 
 /**
  * Opens a workspace for an AI agent before any person has signed in (#6760).
- * The agent gets a key that can only prepare drafts, and a secret claim token
- * the person uses later to take the workspace over.
+ * The agent gets a key that can only prepare drafts until the first payment,
+ * and a secret claim token the person uses later to take the workspace over.
  */
 @Traced()
 @Injectable()
