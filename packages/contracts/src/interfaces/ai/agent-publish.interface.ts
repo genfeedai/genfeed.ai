@@ -39,6 +39,7 @@ export interface AgentPublishTargetPayload {
 
 export interface PublishConfirmedContentInput {
   caption?: string;
+  channelCaptions?: AgentChannelCaption[];
   contentId: string;
   credentials: AgentPublishCredential[];
   ctx: AgentPublishContext;
@@ -50,6 +51,36 @@ export interface PublishConfirmedContentInput {
   targets?: AgentPublishTargetPayload[];
   timezone?: string;
   visibility: PostVisibility;
+}
+
+/** Copy written for one channel of a publish card. */
+export interface AgentChannelCaption {
+  caption: string;
+  platform: string;
+}
+
+/** What the agent asked a publish card for. */
+export interface AgentPublishCardInput {
+  caption?: string;
+  channelCaptions?: AgentChannelCaption[];
+  contentId: string;
+  /** Genfeed picks the time when none is given. */
+  isTimeSuggested?: boolean;
+  platforms?: string[];
+  scheduledAt?: string;
+  targets?: AgentPublishTargetPayload[];
+  timezone?: string;
+  visibility: PostVisibility;
+}
+
+/** The parts of a publish request that identify its card. */
+export interface AgentPublishCardRequest {
+  contentId: string;
+  organizationId: string;
+  platforms: string[];
+  scheduledAt?: string;
+  threadId?: string;
+  userId: string;
 }
 
 export interface ScheduleCanonicalPostInput {

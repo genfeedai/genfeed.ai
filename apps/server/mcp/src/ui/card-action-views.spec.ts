@@ -546,7 +546,6 @@ describe('cards the app already builds, shown over MCP', () => {
         'Use this',
         'Make variations',
         'Save draft',
-        'Schedule',
       ]);
       expect(processing.facts).toContainEqual({
         label: 'Status',

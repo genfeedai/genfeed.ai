@@ -636,7 +636,7 @@ describe('ContentPreviewCard', () => {
           scroll: false,
         });
         // The follow-ups continue a picture or a video.
-        expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Use this' })).toBeNull();
       },
     );
 
@@ -690,7 +690,7 @@ describe('ContentPreviewCard', () => {
           onUiAction={vi.fn()}
         />,
       );
-      expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Use this' })).toBeNull();
     });
 
     it('drops the previous preview when a variation switches to a new asset', async () => {
@@ -738,7 +738,7 @@ describe('ContentPreviewCard', () => {
       expect(screen.getByRole('button', { name: 'Use this' })).toBeEnabled();
     });
 
-    it('offers the five follow-ups under a finished image and sends one in the conversation', async () => {
+    it('offers the follow-ups under a finished image and sends one in the conversation', async () => {
       const user = userEvent.setup();
       const onUiAction = vi.fn();
       render(
@@ -750,12 +750,11 @@ describe('ContentPreviewCard', () => {
         'Make variations',
         'Animate',
         'Save draft',
-        'Schedule',
       ]) {
         expect(screen.getByRole('button', { name: label })).toBeEnabled();
       }
 
-      await user.click(screen.getByRole('button', { name: 'Schedule' }));
+      await user.click(screen.getByRole('button', { name: 'Use this' }));
 
       expect(onUiAction).toHaveBeenCalledWith('send_prompt', {
         prompt: expect.stringContaining('approval card'),
@@ -797,7 +796,7 @@ describe('ContentPreviewCard', () => {
         />,
       );
 
-      expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Use this' })).toBeNull();
     });
 
     it('offers nothing under a written draft', () => {
@@ -813,7 +812,7 @@ describe('ContentPreviewCard', () => {
         />,
       );
 
-      expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Use this' })).toBeNull();
     });
   });
 });

@@ -107,7 +107,33 @@ describe('CredentialPostingTimesService', () => {
     await expect(
       service.findNextSlot(ORG_ID, CREDENTIAL_ID, '2026-08-24T08:00:00.000Z'),
     ).resolves.toEqual({ found: false });
-    expect(postFindMany).not.toHaveBeenCalled();
+  });
+
+  it('reports planned posts and no timezone for a brand that set none', async () => {
+    credentialFindFirst.mockResolvedValueOnce({
+      brandId: BRAND_ID,
+      id: CREDENTIAL_ID,
+      postingTimes: [],
+    });
+    postFindMany.mockResolvedValueOnce([
+      {
+        publishedAt: null,
+        scheduledDate: new Date('2026-08-24T09:00:00.000Z'),
+      },
+    ]);
+    brandFindFirst.mockResolvedValueOnce({ agentConfig: {} });
+
+    await expect(
+      service.getSchedulingContext(
+        ORG_ID,
+        CREDENTIAL_ID,
+        new Date('2026-08-24T08:00:00.000Z'),
+      ),
+    ).resolves.toEqual({
+      occupiedInstants: [new Date('2026-08-24T09:00:00.000Z')],
+      preferredTimes: [],
+      timezone: null,
+    });
   });
 
   it('returns the later preferred time after the earlier one is occupied', async () => {

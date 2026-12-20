@@ -231,6 +231,8 @@ describe('AgentToolExecutorService', () => {
               })),
             }),
         ),
+      countByIdempotencyKeyPrefix: vi.fn().mockResolvedValue(0),
+      listByIdempotencyKeyPrefix: vi.fn().mockResolvedValue([]),
       publishNow: vi.fn().mockResolvedValue({
         id: 'release-1',
         organizationId: testId('org'),
@@ -2886,7 +2888,7 @@ describe('AgentToolExecutorService', () => {
           }),
         ],
       }),
-      expect.stringMatching(/^agent-publish:[a-f0-9]{64}$/),
+      expect.stringMatching(/^agent-publish:publish-card-1:[a-f0-9]{64}$/),
       expect.objectContaining({
         workflowExecutionId: testId('run'),
         agentStrategyId: testId('strategy'),
@@ -3113,7 +3115,9 @@ describe('AgentToolExecutorService', () => {
           }),
         ],
       }),
-      expect.stringMatching(/^agent-publish:[a-f0-9]{64}$/),
+      expect.stringMatching(
+        /^agent-publish:publish-card-scheduled:[a-f0-9]{64}$/,
+      ),
       expect.any(Object),
     );
     expect(postGroupsService.publishNow).not.toHaveBeenCalled();
@@ -3189,7 +3193,7 @@ describe('AgentToolExecutorService', () => {
     const firstKey = postGroupsService.create.mock.calls[0]?.[3];
     const secondKey = postGroupsService.create.mock.calls[1]?.[3];
     const distinctKey = postGroupsService.create.mock.calls[2]?.[3];
-    expect(firstKey).toMatch(/^agent-publish:[a-f0-9]{64}$/);
+    expect(firstKey).toMatch(/^agent-publish:publish-card-retry:[a-f0-9]{64}$/);
     expect(secondKey).toBe(firstKey);
     expect(distinctKey).not.toBe(firstKey);
   });
