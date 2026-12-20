@@ -159,11 +159,16 @@ export class AgentGenerationCostToolHandler {
     // `generate` forwards a caller's resolution to every image model, so the
     // estimate does too; Studio only carries it for FLUX.3 and quality models,
     // which would otherwise quote the model's default tier for a 2K request.
+    // A video model with a resolution table gets the caller's value too: Studio
+    // swaps one the model lacks for its default, which would price a render
+    // dispatch refuses.
+    const isCallerResolutionQuoted =
+      (type === 'image' &&
+        studioRequest.resolution === undefined &&
+        studioRequest.quality === undefined) ||
+      (type === 'video' && studioRequest.resolution !== undefined);
     const request =
-      type === 'image' &&
-      resolution.value !== undefined &&
-      studioRequest.resolution === undefined &&
-      studioRequest.quality === undefined
+      isCallerResolutionQuoted && resolution.value !== undefined
         ? { ...studioRequest, resolution: resolution.value }
         : studioRequest;
 
@@ -232,6 +237,7 @@ export class AgentGenerationCostToolHandler {
     const prompt = promptInput.value;
     const aspectRatio = readOptionalString(params.aspectRatio);
     const duration = readOptionalNumber(params.duration);
+    const resolution = readOptionalString(params.resolution);
     const outputs = readOptionalNumber(params.outputs);
     try {
       const pick = await this.estimateService.estimate({
@@ -244,6 +250,9 @@ export class AgentGenerationCostToolHandler {
         category: type,
         ...(type === 'video' && duration.ok && duration.value !== undefined
           ? { duration: duration.value }
+          : {}),
+        ...(type === 'video' && resolution.ok && resolution.value
+          ? { resolution: resolution.value }
           : {}),
         ...(outputs.ok && outputs.value !== undefined && type !== 'video'
           ? { outputs: outputs.value }
