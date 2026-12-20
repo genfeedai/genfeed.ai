@@ -16,6 +16,7 @@ import {
   type RankedModel,
   rankModels,
   readNumericCost,
+  restrictToDuration,
 } from '@api/services/router/model-score.util';
 import { resolveModelStrengths } from '@api/services/router/model-strengths.util';
 import { analyzePrompt } from '@api/services/router/prompt-analysis.util';
@@ -578,8 +579,10 @@ export class RouterService {
       const nativeExtendModels = isExtendTask
         ? quotableModels.filter((model) => hasNativeExtend(model.key))
         : [];
-      const models =
-        nativeExtendModels.length > 0 ? nativeExtendModels : quotableModels;
+      const models = restrictToDuration(
+        nativeExtendModels.length > 0 ? nativeExtendModels : quotableModels,
+        options,
+      );
       const eligibleModels = baseEligibleModels;
 
       if (eligibleModels.length > 0 && models.length === 0) {

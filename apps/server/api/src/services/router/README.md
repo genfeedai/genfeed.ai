@@ -139,26 +139,12 @@ Balanced (default):
 
 ### Video Generation
 
-```typescript
-With Speech:
-  → google/veo-3 (only model supporting speech)
-
-Priority: Speed
-  → google/veo-3-fast
-
-Priority: Cost
-  → google/veo-3-fast (<15s)
-  → sora-2 (standard)
-
-Priority: Quality
-  → google/veo-3
-
-Balanced (default):
-  • Long duration (>30s) → google/veo-3
-  • Cinematic keywords → google/veo-3
-  • Short clips (<15s) → google/veo-3-fast
-  • Default → sora-2
-```
+- **Length:** only models that can run the requested duration compete. When none
+  reaches it, the models with the longest duration do.
+- **Speech:** a model without speech support never wins a request with narration.
+- **Balanced (default):** the category's default model, unless the prompt or the
+  brand's results point to another one. A short prompt does not.
+- **Cost, speed and quality:** the tiers on the model row decide.
 
 ### Text/Article Generation
 
@@ -208,7 +194,7 @@ interface ModelCapabilities {
   recommendedFor: string[];             // ['portrait', 'landscape']
   minDimensions?: { width, height };
   maxDimensions?: { width, height };
-  supportsFeatures?: string[];          // ['speech', 'long-duration']
+  supportsFeatures?: string[];          // strengths, e.g. ['typography']
   speedTier: 'fast' | 'medium' | 'slow';
   qualityTier: 'basic' | 'standard' | 'high' | 'ultra';
 }

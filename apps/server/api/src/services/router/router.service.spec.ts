@@ -123,6 +123,88 @@ describe('RouterService', () => {
   });
 
   describe('selectModel', () => {
+    describe('video requests', () => {
+      const shortOnly = {
+        category: ModelCategory.VIDEO,
+        costTier: 'low',
+        durations: [5, 10],
+        key: 'short-only',
+        qualityTier: 'basic',
+        speedTier: 'fast',
+      };
+      const videoDefault = {
+        category: ModelCategory.VIDEO,
+        durations: [5, 10, 15],
+        isDefault: true,
+        key: 'video-default',
+        qualityTier: 'high',
+      };
+      const longest = {
+        category: ModelCategory.VIDEO,
+        costTier: 'high',
+        durations: [5, 10, 15, 30, 45],
+        key: 'longest',
+        qualityTier: 'high',
+      };
+      const selectVideo = async (
+        models: Record<string, unknown>[],
+        options: Partial<ModelSelectionOptions> = {},
+      ) => {
+        modelsService.findAllActive.mockResolvedValue(
+          models.map(createMockModel),
+        );
+        orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+          defaultModelId,
+        ]);
+        const { selectedModel } = await service.selectModel({
+          category: ModelCategory.VIDEO,
+          prompt: 'a cat jumps off a sofa',
+          ...options,
+        });
+        return selectedModel;
+      };
+
+      it('keeps the default model for a short prompt', async () => {
+        await expect(selectVideo([shortOnly, videoDefault])).resolves.toBe(
+          'video-default',
+        );
+      });
+
+      it.each([
+        ['cost', 10, 'short-only'],
+        ['cost', 15, 'video-default'],
+        ['balanced', 30, 'longest'],
+      ] as const)(
+        'picks a %s model that can run %i seconds',
+        async (prioritize, duration, expected) => {
+          await expect(
+            selectVideo([shortOnly, videoDefault, longest], {
+              duration,
+              prioritize,
+            }),
+          ).resolves.toBe(expected);
+        },
+      );
+
+      it('falls back to the longest model when none reaches the length', async () => {
+        await expect(
+          selectVideo([shortOnly, videoDefault, longest], { duration: 60 }),
+        ).resolves.toBe('longest');
+      });
+
+      it('picks a model with sound when the request has speech', async () => {
+        await expect(
+          selectVideo(
+            [
+              { ...videoDefault, hasSpeech: false },
+              { ...longest, hasSpeech: true },
+            ],
+            { speech: 'Hello there' },
+          ),
+        ).resolves.toBe('longest');
+      });
+    });
+
     it('ranks and offers alternatives only inside the admitted set, with no fallback for an empty set', async () => {
       modelsService.findAllActive.mockResolvedValue([
         createMockModel({
@@ -1133,13 +1215,13 @@ describe('RouterService', () => {
         const speechModel = createMockModel({
           category: ModelCategory.VIDEO,
           key: 'google/veo-3',
-          supportsFeatures: ['speech'],
+          hasSpeech: true,
         });
 
         const noSpeechModel = createMockModel({
           category: ModelCategory.VIDEO,
           key: 'other-model',
-          supportsFeatures: [],
+          hasSpeech: false,
         });
 
         modelsService.findAllActive.mockResolvedValue([
@@ -1163,14 +1245,14 @@ describe('RouterService', () => {
         const speechModel = createMockModel({
           category: ModelCategory.VIDEO,
           key: 'speech-model',
-          supportsFeatures: ['speech'],
+          hasSpeech: true,
         });
 
         const noSpeechModel = createMockModel({
           category: ModelCategory.VIDEO,
           key: 'no-speech-model',
           qualityTier: 'ultra',
-          supportsFeatures: [],
+          hasSpeech: false,
         });
 
         modelsService.findAllActive.mockResolvedValue([
@@ -1187,64 +1269,6 @@ describe('RouterService', () => {
         const result = await service.selectModel(options);
 
         expect(result.selectedModel).toBe('speech-model');
-      });
-
-      it('should select model with long-duration support for long videos', async () => {
-        const longDurationModel = createMockModel({
-          category: ModelCategory.VIDEO,
-          key: 'google/veo-3',
-          supportsFeatures: ['long-duration'],
-        });
-
-        const shortDurationModel = createMockModel({
-          category: ModelCategory.VIDEO,
-          key: 'short-model',
-          supportsFeatures: ['short-duration'],
-        });
-
-        modelsService.findAllActive.mockResolvedValue([
-          shortDurationModel,
-          longDurationModel,
-        ]);
-
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.VIDEO,
-          duration: 45,
-          prompt: 'A cinematic video',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.selectedModel).toBe('google/veo-3');
-      });
-
-      it('should select model with short-duration support for short clips', async () => {
-        const shortDurationModel = createMockModel({
-          category: ModelCategory.VIDEO,
-          key: 'short-model',
-          supportsFeatures: ['short-duration'],
-        });
-
-        const longDurationModel = createMockModel({
-          category: ModelCategory.VIDEO,
-          key: 'long-model',
-          supportsFeatures: ['long-duration'],
-        });
-
-        modelsService.findAllActive.mockResolvedValue([
-          longDurationModel,
-          shortDurationModel,
-        ]);
-
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.VIDEO,
-          duration: 8,
-          prompt: 'A short video clip',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.selectedModel).toBe('short-model');
       });
     });
 
@@ -1409,20 +1433,24 @@ describe('RouterService', () => {
         expect(result.analysis.complexity).toBe('complex');
       });
 
-      it('should prefer fast model for simple prompts', async () => {
+      it('should not trade the default for a fast model on a short prompt', async () => {
         const fastModel = createMockModel({
           category: ModelCategory.IMAGE,
           key: 'fast-model',
           speedTier: 'fast',
         });
 
-        const slowModel = createMockModel({
+        const defaultModel = createMockModel({
           category: ModelCategory.IMAGE,
-          key: 'slow-model',
+          isDefault: true,
+          key: 'default-model',
           speedTier: 'slow',
         });
 
-        modelsService.findAllActive.mockResolvedValue([slowModel, fastModel]);
+        modelsService.findAllActive.mockResolvedValue([
+          fastModel,
+          defaultModel,
+        ]);
 
         const options: ModelSelectionOptions = {
           category: ModelCategory.IMAGE,
@@ -1432,7 +1460,7 @@ describe('RouterService', () => {
         const result = await service.selectModel(options);
 
         expect(result.analysis.complexity).toBe('simple');
-        expect(result.selectedModel).toBe('fast-model');
+        expect(result.selectedModel).toBe('default-model');
       });
     });
 
