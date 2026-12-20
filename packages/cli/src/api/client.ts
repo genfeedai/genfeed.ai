@@ -45,9 +45,9 @@ async function createClient() {
         const retryAfter = response.headers?.get('retry-after');
         const wait = retryAfter ? ` Retry in ${retryAfter}s.` : '';
         throw new ApiError(
-          `Rate limited: too many requests, or your plan has no API access.${wait}`,
+          `Rate limited: too many requests.${wait}`,
           response.status,
-          'Check your plan and API rate limit in Genfeed settings'
+          'Your plan sets the API rate limit. See it in Genfeed settings'
         );
       }
 

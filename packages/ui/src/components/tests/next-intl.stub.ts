@@ -439,7 +439,6 @@ const UI_TEST_MESSAGES = {
       aspectRatio: 'Aspect ratio',
       auto: 'Auto',
       modeDraft: 'Draft',
-      modeDraftCredits: '{credits, plural, one {# credit} other {# credits}}',
       modeEdit: 'Edit',
       resetToAgent: 'Reset {field}',
       moreSetup: 'More setup',
@@ -557,6 +556,10 @@ const UI_TEST_MESSAGES = {
       used: '{percent}% used',
     },
     assetLabel: { untitled: 'Untitled asset' },
+    usageCostNote: {
+      large: 'Uses about {percent}% of your remaining usage',
+      notEnough: 'Not enough usage left',
+    },
     modelChoice: {
       auto: 'Auto',
       autoDescription: 'Genfeed matches each request to the right choice.',

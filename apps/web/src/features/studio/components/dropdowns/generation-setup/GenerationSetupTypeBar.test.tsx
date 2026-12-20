@@ -133,30 +133,23 @@ describe('GenerationSetupTypeBar', () => {
     ).toBeDisabled();
   });
 
-  it('offers Draft as a mode of Video, shown in the trigger and priced in the menu', () => {
+  it('offers Draft as a mode of Video, shown in the trigger', () => {
     const onChange = vi.fn();
     const { rerender } = render(
       <GenerationSetupTypeBar
-        {...buildProps(
-          { videoDraft: { credits: 84, isEnabled: false, onChange } },
-          'video',
-        )}
+        {...buildProps({ videoDraft: { isEnabled: false, onChange } }, 'video')}
       />,
     );
 
     openTypeMenu();
     const draft = screen.getByRole('menuitemcheckbox', { name: /Draft/ });
     expect(draft).not.toBeChecked();
-    expect(draft).toHaveTextContent('84');
     fireEvent.click(draft);
     expect(onChange).toHaveBeenCalledWith(true);
 
     rerender(
       <GenerationSetupTypeBar
-        {...buildProps(
-          { videoDraft: { credits: 84, isEnabled: true, onChange } },
-          'video',
-        )}
+        {...buildProps({ videoDraft: { isEnabled: true, onChange } }, 'video')}
       />,
     );
     expect(
@@ -168,7 +161,7 @@ describe('GenerationSetupTypeBar', () => {
     render(
       <GenerationSetupTypeBar
         {...buildProps(
-          { videoDraft: { credits: 84, isEnabled: false, onChange: vi.fn() } },
+          { videoDraft: { isEnabled: false, onChange: vi.fn() } },
           'image',
         )}
       />,

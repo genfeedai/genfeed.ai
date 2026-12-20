@@ -535,6 +535,10 @@
     "elapsed": "{time} écoulées",
     "outputs": "{count} sur {total} prêts"
   },
+  "usageCostNote": {
+    "large": "Utilise environ {percent} % de votre quota restant",
+    "notEnough": "Quota restant insuffisant"
+  },
   "postBatch": {
     "asset": {
       "thumbnail": "Miniature de {name}",

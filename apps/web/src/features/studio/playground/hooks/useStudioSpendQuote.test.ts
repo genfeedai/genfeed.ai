@@ -31,6 +31,10 @@ vi.mock('@services/core/notifications.service', () => ({
   },
 }));
 
+vi.mock('@/hooks/data/billing/use-topbar-balances/use-topbar-balances', () => ({
+  useTopbarBalances: () => ({ genfeedBalance: 100 }),
+}));
+
 import { useStudioSpendQuote } from './useStudioSpendQuote';
 
 const NOTE = 'sizes the video from your source image';
@@ -76,7 +80,7 @@ describe('useStudioSpendQuote', () => {
     expect(mocks.info).toHaveBeenCalledWith(expect.stringContaining(NOTE));
   });
 
-  it('pins the model Auto chose, submits, and names it in a toast', async () => {
+  it('pins the model Auto chose and submits without naming it or its price', async () => {
     mocks.estimateGenerationCredits.mockResolvedValue({
       credits: 8,
       isAvailable: true,
@@ -102,8 +106,35 @@ describe('useStudioSpendQuote', () => {
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(onSubmit).toHaveBeenCalledWith({ pinnedModelKey: FLUX.key });
     await vi.waitFor(() => expect(result.current.isQuoting).toBe(false));
+    expect(mocks.info).not.toHaveBeenCalled();
+  });
+
+  it('says when the job Auto priced takes a large share of what is left', async () => {
+    mocks.estimateGenerationCredits.mockResolvedValue({
+      credits: 45,
+      isAvailable: true,
+      modelKey: FLUX.key,
+    });
+    const onSubmit = vi.fn();
+    const { result } = renderHook(() => useStudioSpendQuote());
+
+    await act(async () => {
+      result.current.quoteSpend(
+        {
+          models,
+          source: {
+            autoRequest: REQUEST,
+            buildRequest: () => REQUEST,
+            kind: 'server',
+          },
+        },
+        onSubmit,
+      );
+    });
+
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(mocks.info).toHaveBeenCalledWith(
-      'Auto chose FLUX.3. This generation costs 8 credits.',
+      'Uses about 45% of your remaining usage',
     );
   });
 

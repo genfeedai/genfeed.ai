@@ -812,7 +812,7 @@ export class ApiKeysService extends BaseService<
    * In managed cloud, the org's subscription tier governs ("Model B"): the tier
    * limit overrides the per-key value, so a downgraded org is throttled to its
    * current entitlement. `null` = no platform-enforced ceiling (Enterprise
-   * custom); `0` = the tier has no API access at all.
+   * custom).
    *
    * In self-hosted / community / desktop deployments there are no tiers, so the
    * historical per-key limit is honored unchanged (a falsy per-key limit stays
@@ -832,7 +832,7 @@ export class ApiKeysService extends BaseService<
   /**
    * Read the org's subscription tier from OrganizationSetting, scoped by the
    * (unique) organizationId — the tenant boundary for this lookup. Returns null
-   * when no org/setting is found (default-deny in cloud).
+   * when no org/setting is found, which gets the free tier's limit.
    */
   private async resolveOrganizationTier(
     organizationId: string | null | undefined,
@@ -854,38 +854,22 @@ export class ApiKeysService extends BaseService<
    * round trip instead of four sequential ZREMRANGEBYSCORE/ZCARD/ZADD/EXPIRE
    * calls). The effective limit is the org's per-tier ceiling in managed
    * cloud, or the per-key limit off cloud. `allowed` is false when the limit
-   * is exceeded or the org's tier has no API access.
+   * is exceeded.
    */
   async checkRateLimit(
     apiKey: ApiKeyDocument,
     budget: 'api' | 'mcp-identity' = 'api',
   ): Promise<ApiKeyRateLimitResult> {
-    const tierLimit = await this.resolveEffectiveRateLimit(apiKey);
-    // Signed whoami requests still require plan access. Reserve one identity
-    // check per startup message (6) and ordinary request (1) at 60/minute.
+    // Signed whoami requests reserve one identity check per startup message (6)
+    // and ordinary request (1) at 60/minute.
     const effectiveLimit =
-      budget === 'mcp-identity' && (tierLimit === null || tierLimit > 0)
+      budget === 'mcp-identity'
         ? 420
-        : tierLimit;
+        : await this.resolveEffectiveRateLimit(apiKey);
 
     // No platform-enforced ceiling (Enterprise custom, or non-cloud unlimited).
     if (effectiveLimit === null) {
       return { allowed: true, limit: null, retryAfterSeconds: 0 };
-    }
-
-    // A zero/negative ceiling means the tier has no API access → deny.
-    if (effectiveLimit <= 0) {
-      this.logger?.warn('API key request denied — tier lacks API access', {
-        apiKeyId: apiKey.id,
-        organizationId: apiKey.organizationId,
-      });
-      return {
-        allowed: false,
-        limit: effectiveLimit,
-        retryAfterSeconds: Math.ceil(
-          ApiKeysService.RATE_LIMIT_WINDOW_MS / 1000,
-        ),
-      };
     }
 
     const client = this.redisService.getPublisher();

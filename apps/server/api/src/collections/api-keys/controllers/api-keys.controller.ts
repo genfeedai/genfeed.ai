@@ -24,7 +24,6 @@ import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-ac
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
-import { ApiAccessGuard } from '@api/helpers/guards/api-access/api-access.guard';
 import {
   serializeCollection,
   serializeSingle,
@@ -55,7 +54,6 @@ import {
   Post,
   Query,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -129,7 +127,6 @@ export class ApiKeysController {
 
   @Post()
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @UseGuards(ApiAccessGuard)
   @RateLimit({ limit: 5, windowMs: 60000 }) // Limit key creation to 5 per minute
   @ApiOperation({ summary: 'Create a new API key' })
   @ApiResponse({
@@ -315,7 +312,6 @@ export class ApiKeysController {
 
   @Post(':apiKeyId/rotate')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @UseGuards(ApiAccessGuard)
   @RateLimit({ limit: 5, windowMs: 60000 })
   @ApiOperation({ summary: 'Rotate an API key' })
   @ApiResponse({
@@ -403,7 +399,6 @@ export class ApiKeysController {
 
   @Post(':apiKeyId/verify-mcp')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @UseGuards(ApiAccessGuard)
   @RateLimit({ limit: 10, windowMs: 60000 })
   @ApiOperation({
     summary: 'Verify a selected API key against the configured MCP service',

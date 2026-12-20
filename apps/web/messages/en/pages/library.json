@@ -62,8 +62,6 @@
     "assetName": "Asset name",
     "copyPrompt": "Copy prompt",
     "created": "Created",
-    "credits": "Credits",
-    "creditsReserved": "{count} (running)",
     "deletedReference": "Deleted reference",
     "description": "Description",
     "descriptionFailed": "Could not save the description. Try again.",
