@@ -172,10 +172,21 @@ vi.mock('../utils/extract-thread-assets', () => ({
   extractThreadAssets: () => [],
 }));
 
+const personalSettings = vi.hoisted(() => ({ isAdvancedMode: false }));
+
+vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => ({ currentUser: { settings: personalSettings } }),
+}));
+
+vi.mock('@genfeedai/agent/components/AgentModelChoices', () => ({
+  AgentModelChoices: () => <div>Results for this conversation</div>,
+}));
+
 vi.mock('@genfeedai/agent/components/AgentChatInput', () => ({
   AgentChatInput: function MockAgentChatInput(props: {
     density?: string;
     disabled?: boolean;
+    modelChoices?: ReactNode;
     placeholder?: string;
     onSend?: (content: string) => boolean;
     onStop?: () => void | Promise<void>;
@@ -184,6 +195,7 @@ vi.mock('@genfeedai/agent/components/AgentChatInput', () => ({
     return (
       <div data-density={props.density} data-testid="chat-input">
         chat-input
+        {props.modelChoices}
         <input
           aria-label="Composer paste"
           disabled={props.disabled}
@@ -1525,6 +1537,24 @@ describe('AgentChatContainer', () => {
     );
 
     expect(promptBarContainers.length).toBe(1);
+  });
+
+  it('offers model choices only to a person who chose to pick models', () => {
+    storeState.pendingInputRequest = null;
+    personalSettings.isAdvancedMode = false;
+    const { unmount } = render(
+      <AgentChatContainer apiService={createApiService() as never} />,
+    );
+    expect(screen.getByTestId('chat-input')).toBeInTheDocument();
+    expect(screen.queryByText('Results for this conversation')).toBeNull();
+    unmount();
+
+    personalSettings.isAdvancedMode = true;
+    render(<AgentChatContainer apiService={createApiService() as never} />);
+    expect(
+      screen.getByText('Results for this conversation'),
+    ).toBeInTheDocument();
+    personalSettings.isAdvancedMode = false;
   });
 
   it('keeps legacy generation actions out of the docked composer', () => {

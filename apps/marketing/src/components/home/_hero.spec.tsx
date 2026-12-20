@@ -1,11 +1,27 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import {
   HOME_HERO_VIDEO,
   HOME_OUTPUT_CAROUSEL_ASSETS,
 } from '@web-components/home/_assets';
+import {
+  deriveWebsiteEventsFromCta,
+  WEBSITE_ANALYTICS_EVENTS,
+} from '@website-src/analytics/analytics-events';
 import type { ImgHTMLAttributes } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import HomeHero from './_hero';
+
+const copyToClipboard = vi.hoisted(() => vi.fn());
+
+vi.mock('@genfeedai/services/core/clipboard.service', () => ({
+  ClipboardService: { getInstance: () => ({ copyToClipboard }) },
+}));
 
 vi.mock('next/image', () => ({
   default: ({
@@ -72,7 +88,7 @@ function announcedCards(): HTMLElement[] {
 }
 
 describe('HomeHero', () => {
-  it('leads with generated output and one sign-up action', () => {
+  it('leads with generated output, sign-up first and the agent prompt second', () => {
     render(<HomeHero />);
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
@@ -92,7 +108,7 @@ describe('HomeHero', () => {
       [...actions.querySelectorAll('button, a')].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual(['Start for $5', 'See pricing']);
+    ).toEqual(['Start for $5', 'Copy Prompt', 'See pricing']);
 
     const carousel = screen.getByTestId('home-hero-output-carousel');
 
@@ -183,7 +199,7 @@ describe('HomeHero', () => {
     expect(screen.queryByText(/31% hook rate/i)).not.toBeInTheDocument();
   });
 
-  it('offers one action: sign up, with the first payment in the label', () => {
+  it('keeps sign-up the one link out, with the first payment in the label', () => {
     render(<HomeHero />);
     expect(
       screen.queryByRole('button', { name: /connect agent/i }),
@@ -244,6 +260,51 @@ describe('HomeHero', () => {
       }),
     );
     window.removeEventListener('genfeed:marketing:button-click', listener);
+  });
+
+  describe('Copy Prompt', () => {
+    const listener = vi.fn();
+
+    afterEach(() => {
+      window.removeEventListener('genfeed:marketing:button-click', listener);
+      listener.mockReset();
+      copyToClipboard.mockReset();
+    });
+
+    it('copies a prompt that connects Genfeed and counts the copy', async () => {
+      copyToClipboard.mockResolvedValue(true);
+      window.addEventListener('genfeed:marketing:button-click', listener);
+      render(<HomeHero />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy Prompt' }));
+
+      expect(
+        await screen.findByRole('button', { name: 'Copied' }),
+      ).toBeInTheDocument();
+      expect(copyToClipboard.mock.calls[0]?.[0]).toContain(
+        'Genfeed MCP server URL: https://mcp.genfeed.ai/mcp\n',
+      );
+      expect(listener).toHaveBeenCalledOnce();
+      const [{ detail }] = listener.mock.calls[0] as [CustomEvent];
+      expect(detail.trackingName).toBe('home_hero_copy_prompt');
+      expect(deriveWebsiteEventsFromCta(detail.trackingData)).toContain(
+        WEBSITE_ANALYTICS_EVENTS.CONNECT_AGENT,
+      );
+    });
+
+    it('does not count a copy the browser refused', async () => {
+      copyToClipboard.mockResolvedValue(false);
+      window.addEventListener('genfeed:marketing:button-click', listener);
+      render(<HomeHero />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy Prompt' }));
+
+      await waitFor(() => expect(copyToClipboard).toHaveBeenCalledOnce());
+      expect(
+        screen.getByRole('button', { name: 'Copy Prompt' }),
+      ).toBeInTheDocument();
+      expect(listener).not.toHaveBeenCalled();
+    });
   });
 
   it('renders a CDN-backed generated output rail', () => {

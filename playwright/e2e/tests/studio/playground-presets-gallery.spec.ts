@@ -11,6 +11,7 @@ import {
 import type { Page } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { turnOnModelPicker } from '../../utils/generation-setup';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
 const BANNER = STUDIO_SYSTEM_PRESETS.find(
@@ -50,9 +51,10 @@ async function mockPresets(page: Page): Promise<void> {
   );
 }
 
-async function openPlaygroundAdvanced(page: Page) {
+async function openPlaygroundSetup(page: Page) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+  await turnOnModelPicker(page);
   await mockPresets(page);
   await page.goto(brandPath(APP_ROUTES.STUDIO.PLAYGROUND), {
     waitUntil: 'domcontentloaded',
@@ -61,13 +63,6 @@ async function openPlaygroundAdvanced(page: Page) {
     .getByTestId('studio-playground-prompt')
     .getByRole('textbox');
   await expect(editor).toBeVisible();
-  // Keyboard activation avoids a resting pointer opening a hover menu.
-  const auto = page.getByRole('button', {
-    exact: true,
-    name: 'Setup mode: Auto',
-  });
-  await auto.focus();
-  await auto.press('Enter');
   const presetsChip = page.getByRole('button', {
     exact: true,
     name: 'Configure Presets',
@@ -81,7 +76,7 @@ test.describe('Playground Presets menu and prompt gallery', () => {
     authenticatedPage: page,
   }) => {
     test.setTimeout(90_000);
-    const { editor, presetsChip } = await openPlaygroundAdvanced(page);
+    const { editor, presetsChip } = await openPlaygroundSetup(page);
     expect(BANNER).toBeDefined();
 
     await presetsChip.press('Enter');
@@ -119,7 +114,7 @@ test.describe('Playground Presets menu and prompt gallery', () => {
     authenticatedPage: page,
   }) => {
     test.setTimeout(90_000);
-    const { editor, presetsChip } = await openPlaygroundAdvanced(page);
+    const { editor, presetsChip } = await openPlaygroundSetup(page);
 
     await presetsChip.press('Enter');
     await page.getByRole('menuitem', { name: 'Apply preset Banner' }).click();
@@ -150,6 +145,7 @@ test('admin-enabled Christmas collection stays separate from everyday presets an
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+  await turnOnModelPicker(page);
   await mockPresets(page);
   let isEnabled = true;
   await page.route('**/v1/public/platform-flags**', (route) =>
@@ -170,18 +166,12 @@ test('admin-enabled Christmas collection stays separate from everyday presets an
     .getByTestId('studio-playground-prompt')
     .getByRole('textbox');
   await expect(editor).toContainText('Seasonal');
-  const auto = page.getByRole('button', {
-    exact: true,
-    name: 'Setup mode: Auto',
-  });
-  await auto.focus();
-  await auto.press('Enter');
   const presetsChip = page.getByRole('button', {
     exact: true,
     name: 'Configure Presets',
   });
   // A preset only fills an empty prompt, so clear the URL's prompt once the
-  // setup mode has settled, not before it.
+  // bar has settled, not before it.
   await editor.click();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.press('Backspace');

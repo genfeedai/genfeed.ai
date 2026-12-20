@@ -105,8 +105,17 @@ describe('buildConnectOnboardingPrompt', () => {
     expect(prompt).toContain(
       'Genfeed MCP server URL: https://mcp.genfeed.ai/mcp\n',
     );
-    expect(prompt).toContain('approve access in my browser');
-    expect(prompt).toContain('send me the payment link');
+    expect(prompt).toContain('add it yourself if you can');
+    expect(prompt).toContain(
+      'sign up or sign in and approve access in my browser',
+    );
+    expect(prompt).toContain(
+      'If my account still needs its first payment, send me the payment link',
+    );
+    expect(prompt).toContain(
+      'Show me every post and wait for my approval before you publish anything.',
+    );
+    expect(prompt).not.toMatch(/trial/i);
     expect(prompt).not.toMatch(/GENFEED_API_KEY|Bearer/);
   });
 

@@ -110,6 +110,15 @@ const PERSONAL_SECTION_ITEMS: SettingsSearchItem[] = [
     scope: SettingsSurface.PERSONAL,
   },
   {
+    description: 'Show the model picker when you ask for something',
+    group: 'Account',
+    href: `${APP_ROUTES.SETTINGS.PERSONAL}#${PERSONAL_SETTINGS_ANCHOR.MODEL_PICKER}`,
+    id: `personal-section:${PERSONAL_SETTINGS_ANCHOR.MODEL_PICKER}`,
+    keywords: ['model', 'models', 'picker', 'advanced', 'auto'],
+    label: 'Choose models myself',
+    scope: SettingsSurface.PERSONAL,
+  },
+  {
     description: 'Workflow and video generation emails',
     group: 'Account',
     href: APP_ROUTES.SETTINGS.NOTIFICATIONS,

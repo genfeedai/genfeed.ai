@@ -20,6 +20,7 @@ import { AGENT_CONVERSATION_TRACK_CLASS } from '@genfeedai/agent/constants/conve
 import { useAgentChatContainer } from '@genfeedai/agent/hooks/use-agent-chat-container';
 import { useAgentModelChoices } from '@genfeedai/agent/hooks/use-agent-model-choices';
 import { useAgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
+import { useIsChoosingModels } from '@genfeedai/agent/hooks/use-is-choosing-models';
 import { useOverlayElementHeight } from '@genfeedai/agent/hooks/use-overlay-element-height';
 import { useStableSocketConnectionState } from '@genfeedai/agent/hooks/use-stable-socket-connection-state';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
@@ -89,14 +90,16 @@ export function AgentChatContainer({
   });
   const { modelChoices, onModelChoiceChange, updateFailure } =
     useAgentModelChoices({ apiService });
-  const modelChoicesControl = isReadOnly ? null : (
-    <AgentModelChoices
-      apiService={apiService}
-      creditsAvailable={creditsRemaining}
-      modelChoices={modelChoices}
-      onModelChoiceChange={onModelChoiceChange}
-    />
-  );
+  const isChoosingModels = useIsChoosingModels();
+  const modelChoicesControl =
+    isReadOnly || !isChoosingModels ? null : (
+      <AgentModelChoices
+        apiService={apiService}
+        creditsAvailable={creditsRemaining}
+        modelChoices={modelChoices}
+        onModelChoiceChange={onModelChoiceChange}
+      />
+    );
   const activeThreadId = useAgentChatStore((state) => state.activeThreadId);
   // In the plain web app a thread bound to a local CLI cannot send: the
   // notice offers the two ways forward instead of the Desktop runtime bar.

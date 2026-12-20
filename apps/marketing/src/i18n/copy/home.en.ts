@@ -64,6 +64,12 @@ export const HOME_COPY_EN: HomeCopy = {
     agentsLabel: 'Works with your agent',
     body: 'Agents research trends, create video, images, posts and articles on your brand, publish to your channels and track what works.',
     connectAgent: 'Connect Agent',
+    copyPrompt: {
+      copied: 'Copied',
+      errorMessage: 'Copy failed. Try again.',
+      label: 'Copy Prompt',
+      successMessage: 'Prompt copied. Paste it into your agent.',
+    },
     start: (price) => `Start for ${price}`,
     signUp: 'Start creating',
     title: 'Your content studio, run by agents',
