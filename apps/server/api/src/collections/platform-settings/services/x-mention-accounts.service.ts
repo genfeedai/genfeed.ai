@@ -10,6 +10,13 @@ const LEADING_AT_PATTERN = /^@/;
 /** Far above the X accounts one organization connects; bounds the read. */
 const MAX_LISTED_ACCOUNTS = 200;
 
+const CONNECTED_X_ACCOUNT = {
+  externalId: { not: null },
+  isConnected: true,
+  isDeleted: false,
+  platform: toPrismaCredentialPlatform('twitter'),
+};
+
 /**
  * The X accounts an operator can make the one that receives mentions: the
  * connected ones of the organization they are signed in to, never another's.
@@ -24,7 +31,7 @@ export class XMentionAccountsService {
       orderBy: { externalHandle: 'asc' },
       select: { externalHandle: true, externalName: true, id: true },
       take: MAX_LISTED_ACCOUNTS,
-      where: this.selectableWhere(organizationId),
+      where: scopedWhere(organizationId, CONNECTED_X_ACCOUNT),
     });
     return {
       accounts: credentials.map(({ externalHandle, externalName, id }) => ({
@@ -43,17 +50,11 @@ export class XMentionAccountsService {
   ): Promise<boolean> {
     const credential = await this.prisma.credential.findFirst({
       select: { id: true },
-      where: { ...this.selectableWhere(organizationId), id: credentialId },
+      where: scopedWhere(organizationId, {
+        ...CONNECTED_X_ACCOUNT,
+        id: credentialId,
+      }),
     });
     return credential !== null;
-  }
-
-  private selectableWhere(organizationId: string) {
-    return scopedWhere(organizationId, {
-      externalId: { not: null },
-      isConnected: true,
-      isDeleted: false,
-      platform: toPrismaCredentialPlatform('twitter'),
-    });
   }
 }
