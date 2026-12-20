@@ -4,11 +4,6 @@ import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CreditsLiveSync from '@/components/topbars/credits-bar/CreditsLiveSync';
 
-vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
-});
-
 const runtimeMocks = vi.hoisted(() => ({
   snapshot: { status: 'web', context: null } as DesktopRuntimeSnapshot,
   subscription: vi.fn(),
