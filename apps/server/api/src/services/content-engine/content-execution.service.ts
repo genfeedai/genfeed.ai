@@ -153,7 +153,11 @@ export class ContentExecutionService {
       item,
     );
 
-    if (result.status === ContentPlanItemStatus.COMPLETED) {
+    // An item that was already completed has been counted.
+    if (
+      result.status === ContentPlanItemStatus.COMPLETED &&
+      item.status !== ContentPlanItemStatus.COMPLETED
+    ) {
       await this.contentPlansService.incrementExecutedCount(
         organizationId,
         String(item.plan),
@@ -199,6 +203,15 @@ export class ContentExecutionService {
     );
 
     try {
+      const savedPost = await this.completeFromSavedPost(
+        organizationId,
+        brandId,
+        itemId,
+      );
+      if (savedPost) {
+        return savedPost;
+      }
+
       if (item.type === ContentPlanItemType.SKILL) {
         return await this.executeSkillItem(
           organizationId,
@@ -258,6 +271,43 @@ export class ContentExecutionService {
     }
   }
 
+  /**
+   * An item whose post was saved has already been generated and charged, so
+   * running it again completes it with that post.
+   */
+  private async completeFromSavedPost(
+    organizationId: string,
+    brandId: string,
+    itemId: string,
+  ): Promise<ExecutionResult | null> {
+    const post = await this.reviewablePostsService.findByIdempotencyKey(
+      organizationId,
+      brandId,
+      this.postIdempotencyKey(itemId),
+    );
+    if (!post) {
+      return null;
+    }
+    if (post.isDeleted) {
+      throw new Error(
+        'The post created from this item was deleted. Add a new item to create another one.',
+      );
+    }
+
+    const postId = String(post.id);
+    await this.contentPlanItemsService.updateStatus(
+      organizationId,
+      itemId,
+      ContentPlanItemStatus.COMPLETED,
+      { postId },
+    );
+    return { itemId, postId, status: ContentPlanItemStatus.COMPLETED };
+  }
+
+  private postIdempotencyKey(itemId: string): string {
+    return `content-plan-item:${itemId}`;
+  }
+
   private async executeSkillItem(
     organizationId: string,
     brandId: string,
@@ -291,7 +341,7 @@ export class ContentExecutionService {
       confidence: result.draft.confidence,
       content: result.draft.content,
       generatedBy: `content-engine:${skillSlug}`,
-      idempotencyKey: `content-plan-item:${itemId}`,
+      idempotencyKey: this.postIdempotencyKey(itemId),
       mediaUrls: result.draft.mediaUrls ?? [],
       metadata: {
         ...result.draft.metadata,
@@ -464,7 +514,7 @@ export class ContentExecutionService {
               brandId,
               content: reviewContent,
               generatedBy: 'content-engine:media-pipeline',
-              idempotencyKey: `content-plan-item:${itemId}`,
+              idempotencyKey: this.postIdempotencyKey(itemId),
               mediaUrls: pipelineResult.steps
                 .filter((step) => step.result?.url)
                 .map((step) => step.result?.url)
