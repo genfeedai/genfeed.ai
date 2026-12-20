@@ -127,7 +127,7 @@ test.describe('Agent prompt bar', () => {
     }
   });
 
-  test('has no Agent mode picker or setting popover in the bar', async ({
+  test('offers the conversation results and Add context, and no Agent mode picker', async ({
     authenticatedPage,
   }) => {
     const agentPage = new AgentPage(authenticatedPage);
@@ -137,8 +137,11 @@ test.describe('Agent prompt bar', () => {
     await expect(
       authenticatedPage.getByRole('button', { name: /^Agent mode/ }),
     ).toHaveCount(0);
-    // The only left-group control is the `+` that adds context.
+    // What this conversation makes things with, then the `+` that adds context.
     const { left } = toolbarGroups(authenticatedPage);
-    expect(await buttonNames(left)).toEqual(['Add context']);
+    expect(await buttonNames(left)).toEqual([
+      'Results for this conversation: Auto',
+      'Add context',
+    ]);
   });
 });
