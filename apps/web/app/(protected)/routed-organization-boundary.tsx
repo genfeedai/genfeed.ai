@@ -2,6 +2,7 @@ import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-con
 import { ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES, getOrgSwitchHref } from '@genfeedai/contracts/constants';
 import type { LayoutProps } from '@genfeedai/props/layout/layout.props';
+import type { RoutedOrganizationBoundaryProps } from '@genfeedai/props/layout/routed-organization-boundary.props';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
 import { Button } from '@ui/primitives/button';
@@ -9,16 +10,8 @@ import { Building2, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
 import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/WorkspaceFrameSkeleton';
 import WorkspacePagePending from '@/components/shell/workspace-frame-skeleton/WorkspacePagePending';
-
-type RoutedOrganizationBoundaryProps = LayoutProps & {
-  /** This page for another organization; by default the same path in it. */
-  createHref?: (organizationSlug: string) => string;
-  /** Shown while the organization is confirmed; by default the app frame. */
-  pendingView?: ReactNode;
-};
 
 function OrganizationRoutePending({ status }: { status: string }) {
   const translate = useTranslations('pages.organizationRouting.pending');

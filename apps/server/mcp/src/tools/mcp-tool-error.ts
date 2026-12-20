@@ -978,9 +978,8 @@ export function isInsufficientCreditsFailure(error: unknown): boolean {
 }
 
 /**
- * The refusal a generating tool gives an organization that never paid: nothing
- * runs without credits, and the first payment ($5 buys $10) is what starts the
- * first posts, so the agent hands the user the payment link.
+ * The refusal a generating tool gives an organization that never paid: the
+ * first payment starts the first posts, so the agent hands over its link.
  */
 export function firstPaymentRequiredToolResult(
   organizationSlug: string,

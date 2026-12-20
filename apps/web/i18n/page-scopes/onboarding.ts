@@ -5,6 +5,7 @@ import brandVideoKit from '../../messages/en/pages/brandVideoKit.json';
 import generationReceipts from '../../messages/en/pages/generationReceipts.json';
 import library from '../../messages/en/pages/library.json';
 import onboarding from '../../messages/en/pages/onboarding.json';
+import organizationRouting from '../../messages/en/pages/organizationRouting.json';
 import platformFlags from '../../messages/en/pages/platformFlags.json';
 
 const messages = {
@@ -30,6 +31,8 @@ const messages = {
   generationReceipts: { identitySnapshot: generationReceipts.identitySnapshot },
   library: { knowledge: library.knowledge },
   onboarding,
+  // A payment link names its organization; the plans page confirms it first.
+  organizationRouting,
   platformFlags,
 };
 

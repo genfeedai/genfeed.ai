@@ -28,7 +28,7 @@ type ProvisionalOrganizationProps =
     };
 
 /** Where a page outside `/:orgSlug` names its organization. */
-export type OrganizationRoute = {
+type OrganizationRoute = {
   /** The same page for another organization. */
   createHref: (organizationSlug: string) => string;
   slug: string;
