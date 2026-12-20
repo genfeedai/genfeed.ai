@@ -213,11 +213,10 @@ describe('ManagedInferenceService', () => {
 
   it('charges the model price, whatever amount the caller sends', async () => {
     const { ledger, service } = setup();
-    const dto: ManagedInferenceRequestDto =
-      await new ValidationPipe().transform(
-        { ...falImage, credits: 1 },
-        { metatype: ManagedInferenceRequestDto, type: 'body' },
-      );
+    const dto = (await new ValidationPipe().transform(
+      { ...falImage, credits: 1 },
+      { metatype: ManagedInferenceRequestDto, type: 'body' },
+    )) as ManagedInferenceRequestDto;
     expect(dto).not.toHaveProperty('credits');
 
     const { creditsDebited } = await service.execute(dto, request);
