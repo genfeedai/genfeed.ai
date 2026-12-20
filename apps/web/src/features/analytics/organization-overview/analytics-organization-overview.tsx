@@ -1,6 +1,10 @@
 'use client';
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
-import { AnalyticsMetric, PageScope } from '@genfeedai/contracts';
+import {
+  AnalyticsMetric,
+  ButtonVariant,
+  PageScope,
+} from '@genfeedai/contracts';
 import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import {
   formatCompactNumberIntl,
@@ -135,6 +139,7 @@ function OrganizationMetricStrip({
         action={{
           label: translate('createYourFirstBrand'),
           onClick: () => router.push(APP_ROUTES.ONBOARDING.BRAND),
+          variant: ButtonVariant.DEFAULT,
         }}
       />
     );

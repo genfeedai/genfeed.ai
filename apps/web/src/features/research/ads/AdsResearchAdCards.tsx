@@ -14,7 +14,7 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { MetaLine } from '@ui/typography/meta-line';
-import { Bookmark, BookmarkCheck } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Megaphone } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import AdsMediaTile from './AdsMediaTile';
@@ -149,6 +149,7 @@ export function AdsResearchAdGrid({
   if (ads.length === 0 && discoveryTiles.length === 0 && !isLoading) {
     return (
       <EmptyState
+        icon={Megaphone}
         title={
           search.trim()
             ? translate('emptySearch')

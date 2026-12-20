@@ -563,6 +563,7 @@ export default function AdsResearchPageClient() {
 
       {isEmpty ? (
         <EmptyState
+          icon={Megaphone}
           title={emptyTitle}
           actions={
             findCompetitorsHref ? (

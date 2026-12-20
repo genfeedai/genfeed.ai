@@ -507,6 +507,8 @@
         "title": "Nuevo personaje"
       },
       "empty": "Crea un personaje aquí y reutilízalo con @identificador en Studio o con el agente.",
+      "emptyTitle": "Aún no hay personajes",
+      "noMatches": "Ningún personaje coincide",
       "errors": {
         "approveFailed": "No se pudo crear el personaje a partir de esta hoja.",
         "brandUnavailable": "La marca seleccionada no está disponible para esta ruta de ajustes.",
@@ -1763,7 +1765,6 @@
   },
   "adminDashboard": {
     "activityChart": {
-      "description": "Visualizaciones y me gusta en las plataformas conectadas",
       "empty": "Sin actividad en este periodo",
       "likes": "Me gusta",
       "loading": "Cargando gráfico…",

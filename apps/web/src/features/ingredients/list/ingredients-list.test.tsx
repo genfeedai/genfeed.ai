@@ -127,21 +127,21 @@ vi.mock(
       filteredIngredients,
       hasFilteredEmptyState,
       excludesValidatedAssets,
-      isOriginBadgeHidden,
+      isImportedOnly,
       isTrash,
       viewMode,
     }: {
       filteredIngredients: unknown[];
       hasFilteredEmptyState: boolean;
       excludesValidatedAssets?: boolean;
-      isOriginBadgeHidden?: boolean;
+      isImportedOnly?: boolean;
       isTrash?: boolean;
       viewMode?: string;
     }) => (
       <div
         data-filtered-empty={hasFilteredEmptyState}
         data-excludes-validated={excludesValidatedAssets}
-        data-origin-badge-hidden={String(Boolean(isOriginBadgeHidden))}
+        data-imported-only={String(Boolean(isImportedOnly))}
         data-testid="ingredients-content"
         data-trash={String(Boolean(isTrash))}
         data-view-mode={viewMode}
@@ -406,7 +406,7 @@ describe('IngredientsList', () => {
       render(<IngredientsList type="images" />);
 
       expect(screen.getByTestId('ingredients-content')).toHaveAttribute(
-        'data-origin-badge-hidden',
+        'data-imported-only',
         String(isHidden),
       );
     },

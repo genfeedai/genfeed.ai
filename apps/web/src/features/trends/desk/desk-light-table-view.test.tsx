@@ -232,6 +232,22 @@ describe('DeskLightTableView', () => {
     expect(card.queryByText('0/h')).toBeNull();
   });
 
+  it('names the platform properly when a post has no author', () => {
+    renderView({
+      items: [
+        buildItem({
+          authorHandle: undefined,
+          key: 'trend:no-author',
+          platform: 'tiktok',
+        }),
+      ],
+    });
+
+    const card = within(screen.getByTestId('desk-light-card-trend:no-author'));
+    expect(card.getAllByText('TikTok')[0]).toBeVisible();
+    expect(card.queryByText('tiktok')).toBeNull();
+  });
+
   it('shows an image post as media with its caption', () => {
     renderView({
       items: [

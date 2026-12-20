@@ -31,6 +31,7 @@ export default function CharactersTable({
   canManageCharacter = isNotGranted,
   canManageSharing,
   characters,
+  isFiltered,
   isLoading,
   onCreate,
   onManageAvailability,
@@ -307,7 +308,8 @@ export default function CharactersTable({
       emptyState={
         <EmptyState
           icon={UserRound}
-          title={translate('list.title')}
+          title={translate(isFiltered ? 'noMatches' : 'emptyTitle')}
+          description={onCreate ? translate('empty') : undefined}
           actions={
             onCreate ? (
               <Button

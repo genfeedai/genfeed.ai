@@ -361,7 +361,9 @@
     }
   },
   "imported": {
-    "label": "Importé"
+    "label": "Importé",
+    "emptyTitle": "Aucun import pour le moment",
+    "emptyDescription": "Les fichiers que vous importez et les publications importées apparaissent ici."
   },
   "assetDeepLink": {
     "opening": "Ouverture de votre élément…",
@@ -399,6 +401,8 @@
         "title": "Modifier l’élément"
       },
       "empty": "Conservez ici les lieux, styles et accessoires que cette marque réutilise, chacun avec sa description et ses fichiers de référence.",
+      "emptyTitle": "Aucun élément pour le moment",
+      "noMatches": "Aucun élément correspondant",
       "errors": {
         "createFailed": "Impossible de créer l’élément. Vérifiez que l’identifiant est unique dans cette marque et réessayez.",
         "invalidHandle": "L’identifiant doit comporter de 2 à 32 caractères : lettres minuscules, chiffres, tirets ou tirets bas.",

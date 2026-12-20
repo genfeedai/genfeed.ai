@@ -89,6 +89,8 @@ export interface CharactersPageState {
 }
 
 export interface CharactersTableProps {
+  /** A search or kind filter is on, so empty means "no match", not "none yet". */
+  isFiltered?: boolean;
   /** Whether the selected brand may manage the character; defaults to every non-granted one. */
   canManageCharacter?: (character: BrandCharacterListItem) => boolean;
   canManageSharing: boolean;
