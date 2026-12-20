@@ -81,6 +81,7 @@ export class AgentSignupService {
         description: dto.brand_description,
       }),
     );
+    // tenant-scope-ignore: links this registration's own row to the organization it just created; the row had none before
     await this.prisma.agentSignup.update({
       data: { organizationId: organization.id },
       where: { id: signup.id },
@@ -144,6 +145,7 @@ export class AgentSignupService {
       // sql-risk-audit: ignore raw-sql-review -- advisory lock only: no table or tenant data is read, constant key, released at commit
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('agent-signup'))`;
 
+      // tenant-scope-ignore: the limit is per network, counted before any organization exists
       const recentCount = await tx.agentSignup.count({
         where: { createdAt: { gt: new Date(Date.now() - HOUR_MS) }, ipHash },
       });
@@ -152,7 +154,9 @@ export class AgentSignupService {
           'Too many workspaces were registered from this network. Try again in an hour.',
         );
       }
-      if ((await tx.agentSignup.count()) >= MAX_OPEN_AGENT_SIGNUPS) {
+      // tenant-scope-ignore: the limit covers the whole platform, counted before any organization exists
+      const openCount = await tx.agentSignup.count();
+      if (openCount >= MAX_OPEN_AGENT_SIGNUPS) {
         throw signupLimitError(
           'Agent registration is full right now. Try again later, or register with an email.',
         );

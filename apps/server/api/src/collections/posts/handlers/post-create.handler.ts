@@ -91,7 +91,7 @@ async function assertUnclaimedAgentDraftLimit(
   prisma: PostsService['prisma'],
   organizationId: string,
 ): Promise<void> {
-  // Deleted drafts count too, so removing one never frees a place.
+  // tenant-scope-ignore: scoped to the organization; deleted drafts count too, so removing one never frees a place
   const draftCount = await prisma.post.count({ where: { organizationId } });
   if (draftCount >= MAX_UNCLAIMED_AGENT_DRAFTS) {
     throw new HttpException(
