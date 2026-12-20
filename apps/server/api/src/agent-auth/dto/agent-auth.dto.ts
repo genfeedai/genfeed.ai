@@ -118,6 +118,15 @@ export class ExchangeAgentAuthClaimDto {
   readonly claim_token!: string;
 }
 
+/** The Stripe Checkout session id the payment left in the claim page's link. */
+export class AgentSignupClaimDto {
+  @IsString()
+  @MinLength(16)
+  @MaxLength(255)
+  @Matches(SAFE_IDENTIFIER_PATTERN)
+  readonly checkout_session!: string;
+}
+
 export class RevokeAgentAuthCredentialDto {
   @IsString()
   @MinLength(32)

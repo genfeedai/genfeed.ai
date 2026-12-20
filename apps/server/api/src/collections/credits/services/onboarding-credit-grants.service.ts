@@ -1,3 +1,7 @@
+import {
+  RETURN_REFERENCE_TYPE,
+  WITHDRAWAL_REFERENCE_TYPE,
+} from '@api/collections/credits/services/credit-payment-reversal.service';
 import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import {
@@ -21,12 +25,15 @@ import {
   ONBOARDING_ANSWER_REWARD_CREDITS,
   type OnboardingJourneyMissionId,
 } from '@genfeedai/contracts/types';
+import { ONBOARDING_STARTER_PACK } from '@genfeedai/pricing';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 
 const REWARD_EXPIRY_MS = 365 * 24 * 60 * 60 * 1000;
 const ANSWER_CAMPAIGN = 'onboarding-answer';
+const CLAIM_CAMPAIGN = 'agent-signup-claim';
+const CLAIM_BONUS_CREDITS = ONBOARDING_STARTER_PACK.bonus ?? 0;
 const JOURNEY_CAMPAIGN = 'onboarding-journey';
 
 const ALREADY_ELIGIBLE: SignupGrantEligibility = {
@@ -261,6 +268,102 @@ export class OnboardingCreditGrantsService {
         addition.result,
       );
     return additions.map((addition) => addition.fieldId);
+  }
+
+  /**
+   * The starter pack's bonus for a person who proved their email by claiming
+   * the workspace their agent opened (#6760), once per person. Withheld while
+   * the payment is refunded or disputed. Returns whether the workspace has it,
+   * so a repeated claim answers the same.
+   */
+  async grantAgentSignupClaimBonus(
+    organizationId: string,
+    userId: string,
+  ): Promise<boolean> {
+    if (!usesMeteredCredits() || isSelfHostedDeployment()) return false;
+    const idempotencyKey = `${CLAIM_CAMPAIGN}:${userId}`;
+    const outcome = await this.runSerializable(
+      'onboarding.claim',
+      async (tx) => {
+        const granted = await tx.creditTransaction.findFirst({
+          select: { id: true },
+          where: { idempotencyKey, isDeleted: false, organizationId },
+        });
+        if (granted) return { isGranted: true };
+        if (await this.hasOpenPaymentReversal(tx, organizationId)) {
+          return { isGranted: false };
+        }
+        const eligibility = this.signupGrantEligibility
+          ? await this.signupGrantEligibility.evaluate(tx, {
+              source: CLAIM_CAMPAIGN,
+              userId,
+            })
+          : ALREADY_ELIGIBLE;
+        if (!eligibility.isEligible) return { isGranted: false };
+        const result =
+          await this.creditsUtilsService.addPromotionalCreditsInTransaction(
+            {
+              creditsToAdd: CLAIM_BONUS_CREDITS,
+              description: 'Bonus for connecting your email',
+              expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
+              organizationId,
+              source: CLAIM_CAMPAIGN,
+              options: {
+                actorUserId: userId,
+                idempotencyKey,
+                referenceId: organizationId,
+                referenceType: CLAIM_CAMPAIGN,
+                metadata: {
+                  kind: 'promotional',
+                  campaign: CLAIM_CAMPAIGN,
+                  ...(eligibility.emailKey
+                    ? { emailKey: eligibility.emailKey }
+                    : {}),
+                  ...(eligibility.ipKey ? { ipKey: eligibility.ipKey } : {}),
+                },
+              },
+            },
+            tx,
+          );
+        return { isGranted: result.wasApplied, result };
+      },
+    );
+    if (outcome.isGranted && outcome.result) {
+      await this.creditsUtilsService.publishCreditAddition(
+        organizationId,
+        CLAIM_BONUS_CREDITS,
+        outcome.result,
+      );
+    }
+    return outcome.isGranted;
+  }
+
+  /** Whether a refund or dispute took credits back and has not returned them. */
+  private async hasOpenPaymentReversal(
+    tx: PrismaTransactionClient,
+    organizationId: string,
+  ): Promise<boolean> {
+    const moves = await tx.creditTransaction.findMany({
+      select: { referenceId: true, referenceType: true },
+      take: 50,
+      where: {
+        isDeleted: false,
+        organizationId,
+        referenceType: {
+          in: [WITHDRAWAL_REFERENCE_TYPE, RETURN_REFERENCE_TYPE],
+        },
+      },
+    });
+    const returned = new Set(
+      moves
+        .filter((move) => move.referenceType === RETURN_REFERENCE_TYPE)
+        .map((move) => move.referenceId),
+    );
+    return moves.some(
+      (move) =>
+        move.referenceType === WITHDRAWAL_REFERENCE_TYPE &&
+        !returned.has(move.referenceId),
+    );
   }
 
   /**

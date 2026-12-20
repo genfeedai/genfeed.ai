@@ -2550,9 +2550,19 @@ model AgentSignup {
   claimTokenHash    String    @unique
   ipHash            String
   expiresAt         DateTime
-  /// The one Stripe Checkout session the workspace may be paid through.
-  checkoutSessionId String?
+  /// The one Stripe Checkout session the workspace may be paid through. Its id
+  /// is also what opens the claim page.
+  checkoutSessionId String?   @unique
   paidAt            DateTime?
+  /// The email typed at checkout, unverified. Only a person who proves they
+  /// control that inbox may claim the workspace.
+  payerEmail        String?
+  /// When the last sign-in link was sent to the payer.
+  claimRequestedAt  DateTime?
+  claimedAt         DateTime?
+  claimedByUserId   String?
+  /// When the agent collected its key for the claimed workspace.
+  exchangedAt       DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
