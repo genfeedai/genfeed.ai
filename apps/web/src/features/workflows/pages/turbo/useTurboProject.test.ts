@@ -1,8 +1,21 @@
+import { translateFromPseudoCatalog } from '@app-tests/next-intl.stub';
 import type { ITurboProject } from '@genfeedai/contracts/interfaces';
 import { SERVICE_OPERATION_ERROR_NAME } from '@services/core/operation-error';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useTurboProject } from './useTurboProject';
 
+const intl = vi.hoisted(() => ({ isPseudo: false }));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog, translateFromPseudoCatalog } = await import(
+    '@app-tests/next-intl.stub'
+  );
+  return {
+    useTranslations: (namespace: string) =>
+      intl.isPseudo
+        ? translateFromPseudoCatalog(namespace)
+        : translateFromCatalog(namespace),
+  };
+});
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   update: vi.fn(),
@@ -39,6 +52,28 @@ describe('persisted Turbo project writes', () => {
     });
     expect(mocks.update).toHaveBeenCalledWith('a', { name: 'Renamed' });
     expect(result.current.project?.name).toBe('Renamed');
+  });
+  it.each([
+    {
+      key: 'otherBrand',
+      load: async () => ({ ...project('a'), brandId: 'brand-2' }),
+    },
+    {
+      key: 'projectLoadFailed',
+      load: async () => {
+        throw { status: 500 };
+      },
+    },
+  ])('explains $key in the language of the app', async ({ key, load }) => {
+    intl.isPseudo = true;
+    mocks.get.mockImplementation(load);
+    const { result } = renderHook(() => useTurboProject('a', 'brand-1'));
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    intl.isPseudo = false;
+    expect(result.current.error).toBe(
+      translateFromPseudoCatalog('pages.turboProjects')(key),
+    );
+    expect(result.current.project).toBeNull();
   });
   it('retains a failed operation and later edits until explicit replay succeeds', async () => {
     const { result } = renderHook(() => useTurboProject('a', 'brand-1'));

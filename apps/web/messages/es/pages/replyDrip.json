@@ -25,5 +25,19 @@
   "scopeOrganization": "en toda la organización",
   "scopeBrand": "en esta marca",
   "publicReply": "Respuesta pública",
-  "directMessage": "Mensaje directo"
+  "directMessage": "Mensaje directo",
+  "status": {
+    "cancelled": "Cancelada",
+    "completed": "Completada",
+    "draft": "Borrador",
+    "failed": "Fallida",
+    "paused": "En pausa",
+    "running": "En curso"
+  },
+  "transition": {
+    "cancel": "Cancelar",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "start": "Iniciar"
+  }
 }

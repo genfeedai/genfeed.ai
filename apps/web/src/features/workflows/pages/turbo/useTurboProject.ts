@@ -8,6 +8,7 @@ import {
   isServiceOperationError,
   normalizeOperationError,
 } from '@services/core/operation-error';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { onForeground } from '@/hooks/utils/on-foreground/on-foreground';
 import {
@@ -17,6 +18,10 @@ import {
 
 const PERMANENT_WRITE_STATUSES = new Set([400, 403, 404, 409, 410, 413, 422]);
 
+/** A message key for the app's own errors, or the text a service returned. */
+type ProjectError =
+  | { key: 'otherBrand' | 'projectLoadFailed' }
+  | { message: string };
 type ProjectWrite = (service: TurboProjectsApi) => Promise<ITurboProject>;
 type PendingWrite = {
   operation: ProjectWrite;
@@ -27,9 +32,10 @@ type PendingWrite = {
 
 /** Each routed project owns its queue. Failed saves retain all subsequent edits. */
 export function useTurboProject(id: string, brandId: string) {
+  const translate = useTranslations('pages.turboProjects');
   const getService = useAuthedService(createTurboProjectsApi);
   const [project, setProject] = useState<ITurboProject | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ProjectError | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const scope = useMemo(
     () => ({
@@ -58,13 +64,10 @@ export function useTurboProject(id: string, brandId: string) {
       const revision = scope.version;
       try {
         const loaded = await (await getService()).get(id, controller.signal);
-        if (loaded.brandId !== brandId)
-          throw new Error('This project belongs to another brand.');
-        if (
-          scope.alive &&
-          !controller.signal.aborted &&
-          revision === scope.version
-        ) {
+        if (!scope.alive || controller.signal.aborted) return;
+        if (loaded.brandId !== brandId) {
+          setError({ key: 'otherBrand' });
+        } else if (revision === scope.version) {
           setProject(loaded);
           setError(null);
         }
@@ -72,8 +75,8 @@ export function useTurboProject(id: string, brandId: string) {
         if (scope.alive && !controller.signal.aborted)
           setError(
             reason instanceof Error
-              ? reason.message
-              : 'Could not load project.',
+              ? { message: reason.message }
+              : { key: 'projectLoadFailed' },
           );
       } finally {
         polling = false;
@@ -121,7 +124,7 @@ export function useTurboProject(id: string, brandId: string) {
           scope.failed = next.retryOnFailure && !permanent;
           if (!scope.failed) scope.pending.shift();
           next.complete(false);
-          if (scope.alive) setError(failure.message);
+          if (scope.alive) setError({ message: failure.message });
           if (scope.failed) break;
         }
       }
@@ -185,7 +188,7 @@ export function useTurboProject(id: string, brandId: string) {
   }, [scope, drain]);
   return {
     project,
-    error,
+    error: error && ('key' in error ? translate(error.key) : error.message),
     isSaving,
     write,
     update,

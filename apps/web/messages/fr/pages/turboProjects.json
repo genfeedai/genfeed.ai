@@ -109,5 +109,7 @@
     "needsBrandApproval": "Approuvez le kit de marque pour que votre agent puisse rédiger des points de départ pour cette marque."
   },
   "search": "Rechercher des projets Turbo",
-  "emptySearch": "Aucun projet Turbo ne correspond à votre recherche."
+  "emptySearch": "Aucun projet Turbo ne correspond à votre recherche.",
+  "otherBrand": "Ce projet appartient à une autre marque.",
+  "projectLoadFailed": "Impossible de charger le projet."
 }

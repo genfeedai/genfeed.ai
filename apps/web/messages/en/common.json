@@ -3015,6 +3015,25 @@
       "unlockPriceInvalid": "Enter a whole number of credits in range, or leave it empty.",
       "save": "Save",
       "saving": "Saving…"
+    },
+    "toast": {
+      "saved": "Article saved",
+      "created": "Article created",
+      "saveFailed": "Failed to save article",
+      "published": "Article published",
+      "publishFailed": "Failed to publish article",
+      "liveLinkSaved": "Live link saved",
+      "liveLinkRemoved": "Live link removed",
+      "liveLinkFailed": "Failed to save the live link",
+      "accessPaid": "Readers now pay for the full article",
+      "accessPublic": "Everyone can read the full article",
+      "accessFailed": "Failed to save who can read the article",
+      "archived": "Article archived",
+      "archiveFailed": "Failed to archive article",
+      "deleted": "Article deleted",
+      "deleteFailed": "Failed to delete article",
+      "seoScored": "SEO score updated",
+      "seoFailed": "Failed to score SEO"
     }
   },
   "newsletterEditor": {
