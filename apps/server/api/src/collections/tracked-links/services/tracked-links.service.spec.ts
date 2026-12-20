@@ -75,6 +75,35 @@ describe('TrackedLinksService', () => {
     });
   });
 
+  it('still records a click whose transaction lost a write conflict', async () => {
+    const { prisma, service, transaction } = makeService();
+    prisma.trackedLink.findFirst.mockResolvedValue({
+      id: 'link-1',
+      organizationId: 'org-1',
+    });
+    prisma.$transaction.mockRejectedValueOnce(
+      Object.assign(new Error('write conflict'), { code: 'P2034' }),
+    );
+    const savedClicks: string[] = [];
+    transaction.linkClick.findFirst.mockResolvedValue(null);
+    transaction.linkClick.create.mockImplementation(({ data }) => {
+      savedClicks.push(data.sessionId);
+      return Promise.resolve(data);
+    });
+    transaction.$queryRaw.mockResolvedValue([
+      { totalClicks: 2n, uniqueClicks: 2n },
+    ]);
+
+    await service.trackClick({ linkId: 'link-1', sessionId: 'session-1' });
+
+    expect(savedClicks).toEqual(['session-1']);
+    expect(transaction.trackedLink.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { stats: expect.objectContaining({ totalClicks: 2 }) },
+      }),
+    );
+  });
+
   it('recognizes a returning visitor without a session id, per browser', async () => {
     const { prisma, service, transaction } = makeService();
     prisma.trackedLink.findFirst.mockResolvedValue({ organizationId: 'org-1' });

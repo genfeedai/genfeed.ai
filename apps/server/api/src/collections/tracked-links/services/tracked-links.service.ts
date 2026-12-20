@@ -4,6 +4,7 @@ import { CreateTrackedLinkDto } from '@api/collections/tracked-links/dto/create-
 import { TrackClickDto } from '@api/collections/tracked-links/dto/track-click.dto';
 import { isBlockedRedirectHost } from '@api/collections/tracked-links/utils/redirect-host.util';
 import { getShortLinkBaseUrl } from '@api/collections/tracked-links/utils/short-link-base-url.util';
+import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { buildPaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
 import { scopedWhere } from '@api/index';
@@ -464,33 +465,31 @@ export class TrackedLinksService {
       dto.sessionId || this.getVisitorKey(dto.linkId, req?.ip, userAgent);
     const sessionId = visitorId || `anon:${nanoid()}`;
 
-    await this.prisma.$transaction(
-      async (tx) => {
-        isUnique = visitorId
-          ? !(await tx.linkClick.findFirst({
-              where: { linkId: dto.linkId, sessionId },
-              select: { id: true },
-            }))
-          : false;
+    // Two clicks on one link in the same instant abort one of the transactions.
+    await runSerializableWithRetry(this.prisma, async (tx) => {
+      isUnique = visitorId
+        ? !(await tx.linkClick.findFirst({
+            where: { linkId: dto.linkId, sessionId },
+            select: { id: true },
+          }))
+        : false;
 
-        await tx.linkClick.create({
-          data: {
-            country,
-            device,
-            gaClientId: dto.gaClientId,
-            isUnique,
-            linkId: dto.linkId,
-            referrer: dto.referrer || this.getHeader(req?.headers, 'referer'),
-            sessionId,
-            timestamp: new Date(),
-            userAgent,
-          },
-        });
+      await tx.linkClick.create({
+        data: {
+          country,
+          device,
+          gaClientId: dto.gaClientId,
+          isUnique,
+          linkId: dto.linkId,
+          referrer: dto.referrer || this.getHeader(req?.headers, 'referer'),
+          sessionId,
+          timestamp: new Date(),
+          userAgent,
+        },
+      });
 
-        await this.refreshLinkStats(tx, dto.linkId, link.organizationId);
-      },
-      { isolationLevel: 'Serializable' },
-    );
+      await this.refreshLinkStats(tx, dto.linkId, link.organizationId);
+    });
 
     this.logger.log(`Click tracked for link ${dto.linkId}`, {
       country,
