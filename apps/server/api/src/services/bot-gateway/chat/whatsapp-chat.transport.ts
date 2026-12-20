@@ -7,6 +7,7 @@ import type {
   BotChatTextOptions,
   BotChatTransport,
 } from '@api/services/bot-gateway/chat/bot-chat.types';
+import { writeButtonTitles } from '@api/services/bot-gateway/chat/bot-chat-button-titles.util';
 import { splitChatText } from '@api/services/bot-gateway/chat/bot-chat-text.util';
 import {
   readWhatsappSender,
@@ -23,7 +24,6 @@ import { isAxiosError } from 'axios';
 
 const MAX_TEXT_LENGTH = 1600;
 const MAX_CAPTION_LENGTH = 1024;
-const MAX_BUTTON_TITLE_LENGTH = 20;
 const MAX_BUTTONS_PER_MESSAGE = 3;
 const RETRY_WAIT_MS = 1000;
 const RETRYABLE_STATUSES: ReadonlySet<number | undefined> = new Set([429, 503]);
@@ -45,8 +45,6 @@ const MEDIA_RULES = {
     types: new Set(['video/3gpp', 'video/mp4']),
   },
 };
-
-const WHITESPACE_RUN_PATTERN = /\s+/g;
 
 /** A WhatsApp chat with Genfeed's number, which Twilio connects. */
 @Traced()
@@ -98,7 +96,7 @@ export class WhatsappChatTransport implements BotChatTransport {
     options: BotChatTextOptions = {},
   ): Promise<void> {
     this.assertConfigured();
-    const { buttons, choices } = this.writeButtons(options.buttons ?? []);
+    const { buttons, choices } = writeButtonTitles(options.buttons ?? []);
     const { link } = options;
     const message = [text, choices, link && `${link.label}: ${link.url}`]
       .filter(Boolean)
@@ -148,36 +146,6 @@ export class WhatsappChatTransport implements BotChatTransport {
 
   /** A sent message cannot change: a used button answers that it is used. */
   async removeButtons(): Promise<void> {}
-
-  /**
-   * A title holds 20 characters. When one is longer, all are numbered and the
-   * text lists them in full.
-   */
-  private writeButtons(buttons: BotChatButton[]): {
-    buttons: BotChatButton[];
-    choices: string;
-  } {
-    const full = buttons.map(({ data, label }, index) => ({
-      data,
-      label:
-        label.replace(WHITESPACE_RUN_PATTERN, ' ').trim() ||
-        `Option ${index + 1}`,
-    }));
-    if (full.every(({ label }) => label.length <= MAX_BUTTON_TITLE_LENGTH)) {
-      return { buttons: full, choices: '' };
-    }
-    const numbered = full.map(({ data, label }, index) => ({
-      data,
-      label: `${index + 1}. ${label}`,
-    }));
-    return {
-      buttons: numbered.map(({ data, label }) => ({
-        data,
-        label: truncateByCodePoint(label, MAX_BUTTON_TITLE_LENGTH),
-      })),
-      choices: numbered.map(({ label }) => label).join('\n'),
-    };
-  }
 
   private async sendButtons(
     remoteUserId: string,

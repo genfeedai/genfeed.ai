@@ -1,5 +1,5 @@
 ---
-description: 'Configure Discord, Slack, Telegram, WhatsApp, and Unipile messaging integrations with their authentication, scope, and verification boundaries.'
+description: 'Configure Discord, Slack, Telegram, WhatsApp, Messenger, and Unipile messaging integrations with their authentication, scope, and verification boundaries.'
 ---
 
 # Messaging and Automation
@@ -72,6 +72,34 @@ try again when the API does not answer.
 To talk to the Genfeed agent, connect WhatsApp under Chat apps in your settings
 and send the message it prepares. The conversation also appears in your Genfeed
 threads. WhatsApp accepts answers for 24 hours after your last message.
+
+## Messenger
+
+People talk to the Genfeed agent on Messenger through one Facebook Page that
+belongs to the deployment. It is separate from the Pages brands connect:
+
+```dotenv
+MESSENGER_PAGE_ID=your_page_id
+MESSENGER_PAGE_ACCESS_TOKEN=your_page_access_token
+FACEBOOK_APP_SECRET=your_app_secret
+```
+
+Meta delivers messages to `POST /v1/webhooks/facebook` on the API, the address
+the social inbox already uses. Genfeed checks Meta's signature with the app
+secret and rejects every request that does not match.
+
+Subscribe the Page to the `messages`, `messaging_postbacks`, and
+`messaging_referrals` webhook fields, and set its Get Started button to the
+payload `/start`. Without the button, the connect link cannot identify a person
+who writes to the Page for the first time.
+
+Until Meta grants the app Advanced Access to `pages_messaging`, only people with
+a role on the app can use it.
+
+To talk to the Genfeed agent, connect Messenger under Chat apps in your settings
+and press Get Started in the chat that opens. The conversation also appears in
+your Genfeed threads. Messenger accepts answers for 24 hours after your last
+message. Messages to this Page do not appear in the social inbox.
 
 ## Unipile
 

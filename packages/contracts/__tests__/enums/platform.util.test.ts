@@ -1,4 +1,5 @@
 import {
+  formatChatAppLabel,
   formatCompactPlatformLabel,
   formatPlatformLabel,
   isOrganicPostingPlatform,
@@ -79,5 +80,13 @@ describe('platform.util', () => {
     ['GOOGLE_ADS', false],
   ])('treats %s as organic posting destination: %s', (platform, expected) => {
     expect(isOrganicPostingPlatform(platform)).toBe(expected);
+  });
+});
+
+describe('formatChatAppLabel', () => {
+  it('names the app a person writes in', () => {
+    expect(formatChatAppLabel(Platform.FACEBOOK)).toBe('Messenger');
+    expect(formatChatAppLabel(Platform.WHATSAPP)).toBe('WhatsApp');
+    expect(formatChatAppLabel(undefined)).toBeNull();
   });
 });

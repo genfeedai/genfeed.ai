@@ -156,6 +156,16 @@ export function formatPlatformLabel(value: unknown): string | null {
 }
 
 /**
+ * Label of the app a person writes to Genfeed in. Facebook's chat app has a
+ * name of its own.
+ */
+export function formatChatAppLabel(value: unknown): string | null {
+  return parsePlatform(value) === Platform.FACEBOOK
+    ? 'Messenger'
+    : formatPlatformLabel(value);
+}
+
+/**
  * Space-constrained counterpart to {@link formatPlatformLabel}. Known aliases
  * still normalize through {@link parsePlatform}; unknown text gets a stable
  * two-character fallback rather than disappearing from the UI.

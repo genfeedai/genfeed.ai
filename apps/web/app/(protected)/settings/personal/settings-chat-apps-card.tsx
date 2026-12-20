@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant, formatPlatformLabel } from '@genfeedai/contracts';
+import { ButtonVariant, formatChatAppLabel } from '@genfeedai/contracts';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { BotAccountLinksService } from '@services/organization/bot-account-links.service';
@@ -74,7 +74,7 @@ export default function SettingsChatAppsCard() {
       title={translate('title')}
     >
       {links.map((link) => {
-        const platform = formatPlatformLabel(link.platform) ?? link.platform;
+        const platform = formatChatAppLabel(link.platform) ?? link.platform;
         const isTarget = unlink.variables === link.id;
         return (
           <SettingsRow
@@ -113,7 +113,7 @@ export default function SettingsChatAppsCard() {
       {connectableAccounts.map((account) => {
         const label =
           account.remoteLabel ??
-          formatPlatformLabel(account.platform) ??
+          formatChatAppLabel(account.platform) ??
           account.platform;
         const isTarget = connectX.variables === account.id;
         const connectError =

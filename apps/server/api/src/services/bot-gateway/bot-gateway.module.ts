@@ -16,6 +16,7 @@ import { BotChatTransportsService } from '@api/services/bot-gateway/chat/bot-cha
 import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
 import { BotGenerationService } from '@api/services/bot-gateway/services/bot-generation.service';
 import { BOT_MEDIA_GENERATION_DISPATCHER } from '@api/services/bot-gateway/services/bot-media-generation-dispatcher.interface';
+import { MessengerEventsService } from '@api/services/bot-gateway/services/messenger-events.service';
 import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import { CacheModule } from '@api/services/cache/cache.module';
 import { TelegramBotApiModule } from '@api/services/integrations/telegram/telegram-bot-api.module';
@@ -27,7 +28,7 @@ import { Module } from '@nestjs/common';
 
 @Module({
   controllers: [BotGatewayController],
-  exports: [BotGatewayService, BotGenerationService],
+  exports: [BotGatewayService, BotGenerationService, MessengerEventsService],
   imports: [
     ConfigModule,
     AgentGenerationGatewayModule,
@@ -52,6 +53,7 @@ import { Module } from '@nestjs/common';
     BotGatewayService,
     BotGenerationService,
     BotMediaGenerationDispatcherService,
+    MessengerEventsService,
     TelegramChatTransport,
     TelegramGroupConnectService,
     {

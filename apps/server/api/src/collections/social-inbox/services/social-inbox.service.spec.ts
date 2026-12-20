@@ -37,6 +37,7 @@ import {
   SocialConversationType,
 } from '@genfeedai/contracts';
 import { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
+import { asConfigService } from '@libs/config/config.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   BadGatewayException,
@@ -195,6 +196,7 @@ type TestContext = {
     queueTriggerEvent: ReturnType<typeof vi.fn>;
   };
   service: SocialInboxService;
+  settings: Record<string, string>;
   socialReplyNotifications: {
     markConversationRepliesRead: ReturnType<typeof vi.fn>;
   };
@@ -326,6 +328,7 @@ class MemberSocialInboxService extends SocialInboxService {
 }
 
 function createContext(): TestContext {
+  const settings: Record<string, string> = {};
   const conversations: StoreConversation[] = [];
   const messages: StoreMessage[] = [];
   const messageRelations: RelationResolvers = {
@@ -683,6 +686,7 @@ function createContext(): TestContext {
       new SocialInboxFacebookIngestionService(
         ingestionService,
         facebookInboxService as never,
+        asConfigService({ get: (key: string) => settings[key] }),
         logger as never,
       ),
       new SocialInboxThreadsIngestionService(
@@ -690,6 +694,7 @@ function createContext(): TestContext {
         threadsReplyService as never,
       ),
     ),
+    settings,
     socialReplyNotifications,
     threadsReplyService,
     twitterService,
@@ -3133,6 +3138,16 @@ describe('SocialInboxService', () => {
         },
       ]);
     }
+
+    it("leaves the messages of Genfeed's own Page to the agent", async () => {
+      const context = createContext();
+      seedMessenger(context, HOUR_MS);
+      context.settings.MESSENGER_PAGE_ID = 'page-1';
+
+      await context.service.ingestFacebookInbox(scope, { limit: 25 });
+
+      expect(context.messages).toEqual([]);
+    });
 
     it("stores a person's Messenger messages as one DM thread keyed by the Graph conversation id", async () => {
       const context = createContext();

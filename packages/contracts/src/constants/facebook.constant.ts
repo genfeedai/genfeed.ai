@@ -10,6 +10,15 @@ export const FACEBOOK_PAGE_WEBHOOK_SCOPE = 'pages_manage_metadata';
 /** The Page webhook field that delivers messages people send to a Page. */
 export const FACEBOOK_MESSENGER_WEBHOOK_FIELD = 'messages';
 
+/**
+ * What Genfeed's own Page needs beside `messages` for people to talk to the
+ * agent: button presses, and connect links opened in a chat that exists.
+ */
+export const MESSENGER_BOT_WEBHOOK_FIELDS = [
+  'messaging_postbacks',
+  'messaging_referrals',
+] as const;
+
 /** The permission Meta requires to read and send Messenger messages as a Page. */
 export const FACEBOOK_MESSENGER_SCOPE = 'pages_messaging';
 

@@ -221,6 +221,9 @@ export interface IEnvConfig {
   MEDIUM_CLIENT_SECRET?: string;
   MEDIUM_REDIRECT_URI?: string;
 
+  MESSENGER_PAGE_ACCESS_TOKEN?: string;
+  MESSENGER_PAGE_ID?: string;
+
   FANVUE_CLIENT_ID?: string;
   FANVUE_CLIENT_SECRET?: string;
   FANVUE_REDIRECT_URI?: string;

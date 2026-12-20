@@ -57,6 +57,14 @@ const START_SETTINGS = new Map([
       'WHATSAPP_TWILIO_PHONE_NUMBER',
     ] as const,
   ],
+  [
+    CredentialPlatform.FACEBOOK,
+    [
+      'FACEBOOK_APP_SECRET',
+      'MESSENGER_PAGE_ACCESS_TOKEN',
+      'MESSENGER_PAGE_ID',
+    ] as const,
+  ],
 ]);
 const LEADING_AT_SIGN_PATTERN = /^@/;
 const NON_DIGITS_PATTERN = /\D/g;
@@ -209,6 +217,9 @@ export class BotAccountLinksService {
         this.configService.get('WHATSAPP_TWILIO_PHONE_NUMBER'),
       ).replace(NON_DIGITS_PATTERN, '');
       return `https://wa.me/${number}?text=${encodeURIComponent(`/link ${code}`)}`;
+    }
+    if (platform === CredentialPlatform.FACEBOOK) {
+      return `https://m.me/${this.configService.get('MESSENGER_PAGE_ID')}?ref=${code}`;
     }
     const username = String(
       this.configService.get('TELEGRAM_BOT_USERNAME'),

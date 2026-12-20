@@ -1,5 +1,4 @@
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
-import { FacebookWebhookController } from '@api/collections/social-inbox/controllers/facebook-webhook.controller';
 import { InstagramWebhookController } from '@api/collections/social-inbox/controllers/instagram-webhook.controller';
 import { SocialInboxController } from '@api/collections/social-inbox/controllers/social-inbox.controller';
 import { SocialInboxSyncController } from '@api/collections/social-inbox/controllers/social-inbox-sync.controller';
@@ -36,13 +35,16 @@ import { Module } from '@nestjs/common';
 
 @Module({
   controllers: [
-    FacebookWebhookController,
     InstagramWebhookController,
     SocialInboxController,
     SocialInboxSyncController,
     SocialReplyCampaignController,
   ],
-  exports: [SocialInboxService, SocialReplyCampaignDispatchService],
+  exports: [
+    FacebookWebhookService,
+    SocialInboxService,
+    SocialReplyCampaignDispatchService,
+  ],
   imports: [
     PlatformSettingsModule,
     ReplyBotModule,

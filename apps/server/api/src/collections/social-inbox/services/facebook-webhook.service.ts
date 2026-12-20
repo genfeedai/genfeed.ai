@@ -76,10 +76,8 @@ export class FacebookWebhookService {
     return challenge;
   }
 
-  async receiveEvent(
-    rawBody: unknown,
-    signature: string | undefined,
-  ): Promise<FacebookWebhookResult> {
+  /** The delivery's content, once its signature is checked. */
+  readPayload(rawBody: unknown, signature: string | undefined): unknown {
     if (!Buffer.isBuffer(rawBody)) {
       throw new BadRequestException('Raw request body is required');
     }
@@ -95,14 +93,18 @@ export class FacebookWebhookService {
       throw new UnauthorizedException('Invalid webhook signature');
     }
 
-    let payload: unknown;
     try {
-      payload = JSON.parse(rawBody.toString('utf8'));
+      return JSON.parse(rawBody.toString('utf8'));
     } catch {
       throw new BadRequestException('Webhook body is not valid JSON');
     }
+  }
 
-    const pageIds = extractFacebookInboxPageIds(payload);
+  async syncInboxes(payload: unknown): Promise<FacebookWebhookResult> {
+    const pageIds = extractFacebookInboxPageIds(
+      payload,
+      this.readConfigString('MESSENGER_PAGE_ID'),
+    );
     let enqueued = 0;
 
     for (const pageId of pageIds) {

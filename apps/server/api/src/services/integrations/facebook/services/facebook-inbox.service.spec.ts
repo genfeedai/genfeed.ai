@@ -11,6 +11,7 @@ interface GraphRequest {
 }
 
 function createService(options: {
+  config?: Record<string, string>;
   credential?: Record<string, unknown> | null;
   graphData?: unknown;
   pages?: Array<{ accessToken?: string; id: string }>;
@@ -26,7 +27,7 @@ function createService(options: {
         }
       : options.credential;
   const service = new FacebookInboxService(
-    { get: () => undefined } as never,
+    { get: (key: string) => options.config?.[key] } as never,
     { resolveBrandAccount: async () => credential } as never,
     {
       getUserPages: async () =>
@@ -173,6 +174,27 @@ describe('FacebookInboxService subscription fields', () => {
 
     expect(requests[0]?.params.subscribed_fields).toBe('feed,messages');
   });
+
+  it.each([
+    ['page-1', 'feed,messages,messaging_postbacks,messaging_referrals'],
+    ['page-2', 'feed,messages'],
+  ])(
+    "keeps the fields the agent's chat runs on when Genfeed's Page is %s",
+    async (botPageId, fields) => {
+      const { requests, service } = createService({
+        config: { MESSENGER_PAGE_ID: botPageId },
+        credential: {
+          externalId: 'page-1',
+          grantedScopes: ['pages_manage_metadata', 'pages_messaging'],
+          id: 'cred-1',
+        },
+      });
+
+      await service.ensureWebhookSubscription('org-1', 'brand-1', 'cred-1');
+
+      expect(requests[0]?.params.subscribed_fields).toBe(fields);
+    },
+  );
 });
 
 describe('FacebookInboxService.listMessengerThreads', () => {
