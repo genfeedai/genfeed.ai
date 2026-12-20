@@ -62,8 +62,6 @@
     "assetName": "Nom de l’élément",
     "copyPrompt": "Copier le prompt",
     "created": "Créé",
-    "credits": "Crédits",
-    "creditsReserved": "{count} (en cours)",
     "deletedReference": "Référence supprimée",
     "description": "Description",
     "descriptionFailed": "Impossible d’enregistrer la description. Réessayez.",

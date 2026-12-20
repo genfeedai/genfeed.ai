@@ -59,9 +59,10 @@ vi.mock('next-intl', () => ({
           declined: 'Declined — no credits were charged.',
           durationSeconds: '{seconds}s',
           estimateUnavailable: 'Estimate unavailable',
-          estimatedCredits: '~{credits} credits',
-          makeHd: 'Make it in HD · ~{credits} credits',
-          makeHdVideo: 'Make it in HD, {seconds}s · ~{credits} credits',
+          large: 'Uses about {percent}% of your remaining usage',
+          makeHd: 'Make it in HD',
+          makeHdVideo: 'Make it in HD, {seconds}s',
+          notEnough: 'Not enough usage left',
           generate: 'Generate',
           generateAria: 'Generate image',
           generateTooltip: 'Generate',
@@ -282,6 +283,7 @@ const { brandState, orgUrlParams, storeState } = vi.hoisted(() => ({
   orgUrlParams: { brandSlug: 'test-brand', orgSlug: 'test-org' },
   storeState: {
     activeThreadId: 'thread-1',
+    creditsRemaining: 100,
     error: null as string | null,
     setError: vi.fn(),
     setThreadUiBusy: vi.fn(),
@@ -727,6 +729,7 @@ describe('GenerationActionCard', () => {
     conversationChoices.reset();
     useAgentWorkObjectGateStore.setState({ threads: {} });
     useAgentWorkObjectGateStore.getState().setObjects('thread-1', []);
+    storeState.creditsRemaining = 100;
     storeState.error = null;
     storeState.uiActionStatesByThread = {};
     storeState.setError.mockReset();
@@ -1957,7 +1960,6 @@ describe('GenerationActionCard', () => {
           sharpImage.key,
         ),
       );
-      expect(await screen.findByText('~12 credits')).toBeInTheDocument();
       await clickGenerate('image');
 
       await waitFor(() =>
@@ -2145,12 +2147,12 @@ describe('GenerationActionCard', () => {
         return { estimateGenerationCredits, onUiAction, settle };
       }
 
-      it('makes the same request in HD at the price on the button', async () => {
+      it('makes the same request in HD', async () => {
         const { onUiAction } = await finishRun();
 
         fireEvent.click(
           await screen.findByRole('button', {
-            name: 'Make it in HD · ~12 credits',
+            name: 'Make it in HD',
           }),
         );
         await waitFor(() => expect(onUiAction).toHaveBeenCalledTimes(2));
@@ -2231,7 +2233,7 @@ describe('GenerationActionCard', () => {
 
         fireEvent.click(
           await screen.findByRole('button', {
-            name: 'Make it in HD, 8s · ~80 credits',
+            name: 'Make it in HD, 8s',
           }),
         );
         await waitFor(() => expect(onUiAction).toHaveBeenCalledTimes(2));
@@ -2719,7 +2721,7 @@ describe('GenerationActionCard', () => {
     });
   });
 
-  it('shows the resolved model and credit estimate for an image review', async () => {
+  it('shows the resolved model and no cost for an ordinary image review', async () => {
     const estimateGenerationCredits = vi.fn().mockResolvedValue({
       credits: 3,
       isAvailable: true,
@@ -2758,10 +2760,47 @@ describe('GenerationActionCard', () => {
         timeout: 2000,
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText('~3 credits')).toBeInTheDocument();
+    // 3 of 100 left is an ordinary job, so its cost stays out of the way.
+    expect(screen.queryByText(/usage/)).not.toBeInTheDocument();
   });
 
-  it('shows the resolved model and credit estimate for a video review', async () => {
+  it('lists the settings as text, without controls or a model, for someone the agent chooses for', async () => {
+    brandState.personalSettings = { isAdvancedMode: false };
+    const estimateGenerationCredits = vi.fn().mockResolvedValue({
+      credits: 3,
+      isAvailable: true,
+      modelKey: 'provider/nano-banana',
+    });
+
+    renderGenerationActionCard(
+      <GenerationActionCard
+        action={{
+          generationParams: {
+            aspectRatio: '9:16',
+            outputs: 2,
+            prompt: 'A portrait at golden hour.',
+          },
+          generationType: 'image',
+          id: 'action-quiet-image',
+          title: 'Generate Image',
+          type: 'generation_action_card',
+        }}
+        apiService={createApiServiceMock({ estimateGenerationCredits })}
+      />,
+    );
+
+    await waitFor(() => expect(estimateGenerationCredits).toHaveBeenCalled(), {
+      timeout: 2000,
+    });
+    expect(
+      await screen.findByTestId('generation-settings-summary'),
+    ).toHaveTextContent('9:16');
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/nano-banana/)).not.toBeInTheDocument();
+  });
+
+  it('shows the resolved model and warns before an unusually large video', async () => {
+    storeState.creditsRemaining = 20;
     const estimateGenerationCredits = vi.fn().mockResolvedValue({
       credits: 12,
       isAvailable: true,
@@ -2800,7 +2839,9 @@ describe('GenerationActionCard', () => {
         timeout: 2000,
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText('~12 credits')).toBeInTheDocument();
+    expect(
+      screen.getByText('Uses about 60% of your remaining usage'),
+    ).toBeInTheDocument();
   });
 
   it('shows "estimate unavailable" and blocks Generate', async () => {

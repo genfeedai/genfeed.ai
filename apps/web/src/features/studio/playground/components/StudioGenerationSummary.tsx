@@ -1,15 +1,14 @@
 'use client';
 
 import { shouldShowCreditsNav } from '@genfeedai/config/license';
-import { formatCreditBalanceExact } from '@genfeedai/contracts/constants';
 import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
 import {
   canSubmitStudioGeneration,
   getDesktopCreditsVisibility,
 } from '@genfeedai/services/core/desktop-runtime.service';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import {
-  SimpleTooltip,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -34,7 +33,7 @@ export default function StudioGenerationSummary({
   type,
 }: StudioGenerationSummaryProps) {
   const translate = useTranslations('pages.studioPlayground');
-  const { genfeedBalance, isLoaded, isLoading } = useTopbarBalances();
+  const { genfeedBalance, isLoaded } = useTopbarBalances();
   const runtime = useDesktopRuntimeContext();
   const showCredits = shouldShowCreditsNav(
     getDesktopCreditsVisibility(runtime),
@@ -45,99 +44,73 @@ export default function StudioGenerationSummary({
     Number.isFinite(genfeedBalance)
       ? genfeedBalance
       : null;
-  const balanceLabel =
-    balance !== null
-      ? translate('summary.availableCredits', {
-          credits: formatCreditBalanceExact(balance),
-        })
-      : isLoading
-        ? translate('summary.balanceLoading')
-        : translate('summary.balanceUnavailable');
-  const estimateLabel =
+  const isByok =
     model?.provider === 'crun'
+      ? crunQuote?.quote?.billingMode === 'byok'
+      : estimate.billingMode === 'byok';
+  const quotedCredits = isByok
+    ? null
+    : model?.provider === 'crun'
       ? crunQuote?.quote?.isAvailable
-        ? crunQuote.quote.billingMode === 'byok'
-          ? translate('crun.byok')
-          : translate('crun.credits', { credits: crunQuote.quote.credits })
-        : crunQuote?.status === 'pending'
-          ? translate('crun.quoteLoading')
-          : crunQuote?.reasonCode
-            ? translate(
-                `crun.${type === 'video' ? 'videoReasons' : 'reasons'}.${crunQuote.reasonCode}`,
-              )
-            : translate(
-                type === 'video'
-                  ? 'crun.videoQuoteUnavailable'
-                  : 'crun.quoteUnavailable',
-              )
-      : !canSubmitStudioGeneration(runtime)
-        ? translate(
-            runtime.status === 'loading' || runtime.status === 'switching'
-              ? 'summary.costContextLoading'
-              : 'summary.costContextUnavailable',
-          )
-        : estimate.status === 'estimated' && estimate.billingMode === 'byok'
-          ? translate('summary.byokEstimate')
-          : estimate.status === 'estimated' &&
-              estimate.credits !== null &&
-              canSubmitStudioGeneration(runtime)
-            ? estimate.estimatedSeconds !== undefined
-              ? translate('estimatedCreditsForSeconds', {
-                  credits: formatCreditBalanceExact(estimate.credits),
-                  seconds: estimate.estimatedSeconds,
-                })
-              : translate('estimatedCredits', {
-                  credits: formatCreditBalanceExact(estimate.credits),
-                })
-            : estimate.status === 'auto'
-              ? translate('summary.estimateAfterSelection')
-              : estimate.status === 'loading'
-                ? translate('summary.estimateLoading')
-                : type === 'avatar' &&
-                    estimate.unavailableReason ===
-                      AgentGenerationQuoteUnavailableReason.INSUFFICIENT_INPUT
-                  ? translate('summary.avatarEstimateNeedsInput')
-                  : estimate.unavailableReason
-                    ? translate(
-                        `summary.estimateReasons.${estimate.unavailableReason}`,
-                      )
-                    : translate('summary.estimateUnavailable');
-
-  const quotedCredits =
-    model?.provider === 'crun' && crunQuote?.quote?.isAvailable
-      ? crunQuote.quote.billingMode === 'byok'
-        ? null
-        : crunQuote.quote.credits
+        ? crunQuote.quote.credits
+        : null
       : estimate.status === 'estimated'
         ? estimate.credits
         : null;
-  const compactEstimate =
-    model?.provider === 'crun' &&
-    crunQuote?.quote?.isAvailable &&
-    crunQuote.quote.billingMode === 'byok'
-      ? translate('crun.byok')
-      : estimate.status === 'estimated' && estimate.billingMode === 'byok'
-        ? translate('summary.byokEstimate')
-        : canSubmitStudioGeneration(runtime) &&
-            quotedCredits !== null &&
-            quotedCredits !== undefined
-          ? estimate.estimatedSeconds !== undefined
-            ? `~${formatCreditBalanceExact(quotedCredits)} · ${translate(
-                'summary.estimatedSeconds',
-                { seconds: estimate.estimatedSeconds },
-              )}`
-            : `~${formatCreditBalanceExact(quotedCredits)}`
-          : estimate.status === 'loading' || crunQuote?.status === 'pending'
-            ? '…'
-            : estimate.status === 'auto'
-              ? translate('inspector.autoModel')
-              : '—';
-  const compactBalance =
-    balance !== null
-      ? formatCreditBalanceExact(balance)
-      : isLoading
-        ? '…'
-        : '—';
+
+  // What a person needs before they press Generate: how long it takes, whose
+  // key pays, or why it cannot run. An ordinary quote has nothing to add.
+  const getStatusText = (): string | null => {
+    if (model?.provider === 'crun') {
+      if (crunQuote?.quote?.isAvailable) {
+        return isByok ? translate('crun.byok') : null;
+      }
+      if (crunQuote?.status === 'pending') {
+        return translate('crun.quoteLoading');
+      }
+      if (crunQuote?.reasonCode) {
+        return translate(
+          `crun.${type === 'video' ? 'videoReasons' : 'reasons'}.${crunQuote.reasonCode}`,
+        );
+      }
+      return translate(
+        type === 'video'
+          ? 'crun.videoQuoteUnavailable'
+          : 'crun.quoteUnavailable',
+      );
+    }
+    if (!canSubmitStudioGeneration(runtime)) {
+      return translate(
+        runtime.status === 'loading' || runtime.status === 'switching'
+          ? 'summary.costContextLoading'
+          : 'summary.costContextUnavailable',
+      );
+    }
+    if (estimate.status === 'auto' || estimate.status === 'loading') {
+      return null;
+    }
+    if (estimate.status === 'estimated' && isByok) {
+      return translate('summary.byokEstimate');
+    }
+    if (estimate.status === 'estimated' && estimate.credits !== null) {
+      return estimate.estimatedSeconds === undefined
+        ? null
+        : translate('summary.estimatedSeconds', {
+            seconds: estimate.estimatedSeconds,
+          });
+    }
+    if (
+      type === 'avatar' &&
+      estimate.unavailableReason ===
+        AgentGenerationQuoteUnavailableReason.INSUFFICIENT_INPUT
+    ) {
+      return translate('summary.avatarEstimateNeedsInput');
+    }
+    return estimate.unavailableReason
+      ? translate(`summary.estimateReasons.${estimate.unavailableReason}`)
+      : translate('summary.estimateUnavailable');
+  };
+  const statusText = showCredits && !isEstimateHidden ? getStatusText() : null;
 
   return (
     <TooltipProvider>
@@ -179,40 +152,18 @@ export default function StudioGenerationSummary({
             </InlineMessage>
           ) : null}
           <div
-            className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs text-muted-foreground"
+            className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs text-muted-foreground empty:hidden"
             data-testid="studio-generation-summary"
           >
-            {showCredits ? (
-              <div className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
-                {isEstimateHidden ? null : (
-                  <>
-                    <SimpleTooltip label={estimateLabel}>
-                      <InlineMessage
-                        as="span"
-                        aria-label={estimateLabel}
-                        size="xs"
-                        tone="muted"
-                      >
-                        {compactEstimate === '…' || compactEstimate === '—'
-                          ? estimateLabel
-                          : compactEstimate}
-                      </InlineMessage>
-                    </SimpleTooltip>
-                    <span aria-hidden="true">/</span>
-                  </>
-                )}
-                <SimpleTooltip label={balanceLabel}>
-                  <InlineMessage
-                    as="span"
-                    aria-label={balanceLabel}
-                    size="xs"
-                    tone="muted"
-                  >
-                    {compactBalance}
-                  </InlineMessage>
-                </SimpleTooltip>
-              </div>
-            ) : runtime.status !== 'web' ? (
+            {statusText ? (
+              <InlineMessage as="span" size="xs" tone="muted">
+                {statusText}
+              </InlineMessage>
+            ) : null}
+            {showCredits && !isEstimateHidden ? (
+              <UsageCostNote credits={quotedCredits} remaining={balance} />
+            ) : null}
+            {!showCredits && runtime.status !== 'web' ? (
               <InlineMessage as="span" size="xs" tone="muted">
                 {runtime.status === 'loading' || runtime.status === 'switching'
                   ? translate('summary.costContextLoading')
@@ -226,9 +177,7 @@ export default function StudioGenerationSummary({
                 size="xs"
                 tone="muted"
               >
-                {translate('summary.retryCreditBack', {
-                  credits: formatCreditBalanceExact(retryCreditBackCredits),
-                })}
+                {translate('summary.retryCreditBack')}
               </InlineMessage>
             ) : null}
           </div>
