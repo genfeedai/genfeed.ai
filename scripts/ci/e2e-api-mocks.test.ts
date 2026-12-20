@@ -1,5 +1,6 @@
 import type { ICostReportSummary } from '@genfeedai/contracts/interfaces/billing';
 import { describe, expect, it, vi } from 'vitest';
+import playwrightConfig from '../../playwright/configs/playwright.config';
 import { buildExecutionJsonApiResource } from '../../playwright/e2e/fixtures/api-mocks.fixture';
 import {
   buildEmptyElementsAggregatePayload,
@@ -19,6 +20,16 @@ const ELEMENT_COLLECTION_KEYS = [
 ] as const;
 
 describe('Playwright API mocks', () => {
+  it('keeps the live API unreachable for the mocked browser', () => {
+    const mockedProject = playwrightConfig.projects?.find(
+      (project) => project.name === 'app-core',
+    );
+
+    expect(mockedProject?.use?.launchOptions?.args).toContain(
+      '--host-resolver-rules=MAP api.genfeed.ai ~NOTFOUND',
+    );
+  });
+
   it.each(['/v1', ''])(
     'returns an empty link report through %s without changing link collections',
     (prefix) => {
