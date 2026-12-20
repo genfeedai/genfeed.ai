@@ -35,9 +35,10 @@ export interface UsageWeekResetTotals {
 
 /**
  * Starts each new usage week of a subscription whose payment was granted one
- * week at a time. The wallet's last reset says whether that is the case and
- * until when, so a period granted whole is never touched and a period already
- * split keeps receiving its weeks even if the feature flag is turned off.
+ * week at a time. The organization's last reset says whether that is the case
+ * and until when, so a period granted whole is never touched and a period
+ * already split keeps receiving its weeks even if the feature flag is turned
+ * off.
  */
 @Traced()
 @Injectable()

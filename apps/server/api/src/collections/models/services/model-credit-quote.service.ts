@@ -2,13 +2,14 @@ import { ModelsService } from '@api/collections/models/services/models.service';
 import type { SeedanceNativeOutputQuoteEvidence } from '@api/collections/videos/services/seedance-native-output-quote.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import { normalizeModelProviderQuoteRequest } from '@api/helpers/utils/credits/model-provider-quote-request.util';
+import { createPricingUnavailableException } from '@api/helpers/utils/credits/pricing-unavailable.util';
 import type { ModelBillableQuoteSnapshot } from '@genfeedai/contracts/interfaces';
 import {
   getRuntimeMarginMultiplier,
   quoteModelBillablePricing,
 } from '@genfeedai/pricing';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
 /** Authoritative admission quote from the exact raw model/provider tariff. */
 @Traced()
@@ -34,14 +35,17 @@ export class ModelCreditQuoteService {
       input,
     );
     if (!resolved)
-      throw this.unavailable(modelKey, 'Exact model tariff is unavailable');
+      throw createPricingUnavailableException(
+        modelKey,
+        'Exact model tariff is unavailable',
+      );
     const {
       routedDispatch: routed,
       preparedProviderInput,
       ...profile
     } = resolved;
     if (profile.provider === 'crun')
-      throw this.unavailable(
+      throw createPricingUnavailableException(
         modelKey,
         'Crun requires an effective-input account quote',
       );
@@ -57,7 +61,7 @@ export class ModelCreditQuoteService {
           profile.reviewedPricing?.sourceUrl.includes('meta/muse-video-2/'))) &&
       !hasInputPlusOutputTariff
     )
-      throw this.unavailable(
+      throw createPricingUnavailableException(
         modelKey,
         'Source-video edits require the reviewed input-plus-output tariff. Refresh and approve the provider contract before editing.',
       );
@@ -83,22 +87,7 @@ export class ModelCreditQuoteService {
         : undefined,
     );
     if (quote.status === 'unresolved')
-      throw this.unavailable(modelKey, quote.reason);
+      throw createPricingUnavailableException(modelKey, quote.reason);
     return { ...quote.snapshot, ...(routed ? { routedDispatch: routed } : {}) };
-  }
-
-  private unavailable(
-    modelKey: string,
-    reason: string,
-  ): ServiceUnavailableException {
-    // `message` becomes the exception message; without it Nest falls back to
-    // "Service Unavailable Exception" and every agent/MCP caller loses why.
-    return new ServiceUnavailableException({
-      code: 'PRICING_UNAVAILABLE',
-      detail: reason,
-      message: `Pricing is unavailable for ${modelKey}: ${reason}`,
-      modelKey,
-      title: 'Pricing is unavailable for this generation',
-    });
   }
 }

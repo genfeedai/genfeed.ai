@@ -125,7 +125,13 @@ export const readCreditUsage = traced(
               ? { period: 'week' as const, resetsAt: usageWeek.weekEndsAt }
               : {}),
             expiredCredits: retention.expiredTotal,
-            planCredits: retention.lastReset?.amount ?? planPeriod.planCredits,
+            // The balance is shared, so its share used is too.
+            planCredits: retention.otherShares.reduce(
+              (sum, share) => sum + share.granted,
+              retention.lastReset
+                ? retention.ownGranted
+                : planPeriod.planCredits,
+            ),
             retainedCredits: retention.total,
           },
           wallet,

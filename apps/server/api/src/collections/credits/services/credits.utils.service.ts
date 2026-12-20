@@ -13,7 +13,10 @@ import {
   type CreditReservationAdmission,
   CreditReservationService,
 } from '@api/collections/credits/services/credit-reservation.service';
-import { readResetRetention } from '@api/collections/credits/services/credit-reset-retention.util';
+import {
+  readResetRetention,
+  totalRetained,
+} from '@api/collections/credits/services/credit-reset-retention.util';
 import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import {
   BALANCE_TX_OPTIONS,
@@ -888,9 +891,10 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
       // Core reset logic always runs inside the required serializable transaction.
       // One rule for the first payment, every renewal and a plan change: the plan
-      // allocation is replaced, so its unspent credits drop. Earned credits and
-      // the unspent, unexpired credits that did not come from the plan (top-ups,
-      // promotions, referral rewards) stay on top of the new allocation.
+      // allocation is replaced, so its unspent credits drop. Earned credits, the
+      // unspent, unexpired credits that did not come from the plan (top-ups,
+      // promotions, referral rewards) and the plan usage of other organizations
+      // on the same wallet stay on top of the new allocation.
       const resetCore = async (tx?: PrismaTransactionClient) => {
         const wallet = await this.getBillingWalletSnapshot(organizationId, tx);
         this.assertGrantBillingAccount(wallet.billingAccountId, options);
@@ -907,7 +911,10 @@ export class CreditsUtilsService implements ICreditsUtilsService {
           throw new CreditResetSupersededException(options.replacesResetId);
         }
         const balanceAfterReset =
-          newCreditAmount + wallet.earned + retention.total;
+          newCreditAmount +
+          wallet.earned +
+          retention.total +
+          totalRetained(retention.otherShares);
 
         // Credits held by running generations are already counted in the
         // balance. A reset that lands during one must not fail because the new

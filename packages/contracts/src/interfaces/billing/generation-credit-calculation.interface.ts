@@ -26,8 +26,7 @@ export interface GenerationCreditCalculationBaseInput {
   modelKey: string;
   /** Requested output count; missing or zero bills as a single output. */
   outputs?: number;
-  /** `null` when the catalog has no row — charging falls back to a flat rate. */
-  pricing: GenerationCreditPricingSnapshot | null;
+  pricing: GenerationCreditPricingSnapshot;
   width?: number;
 }
 
