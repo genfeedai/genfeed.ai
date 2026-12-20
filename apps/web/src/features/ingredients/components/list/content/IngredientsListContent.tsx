@@ -294,6 +294,7 @@ function IngredientLedgerAssetCell({
 export default function IngredientsListContent({
   recovery,
   excludesValidatedAssets,
+  isTrash = false,
   isOriginBadgeHidden,
   type,
   activeTypeLabel,
@@ -645,6 +646,10 @@ export default function IngredientsListContent({
   );
 
   const content = useMemo(() => {
+    if (isTrash && !isLoading && filteredIngredients.length === 0) {
+      return <EmptyState title={translate('emptyTrash')} className="w-full" />;
+    }
+
     if (viewMode === 'canvas') {
       // The canvas is a free-placement surface, so it needs a bounded box of
       // its own — the Library page scrolls, and `h-full` inside a scrolling
@@ -858,6 +863,7 @@ export default function IngredientsListContent({
     isPlaygroundAvailable,
     isPortraiting,
     isReversing,
+    isTrash,
     isWorkspaceScope,
     onArchiveIngredient,
     onConvertToPortrait,

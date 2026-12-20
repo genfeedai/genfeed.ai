@@ -191,7 +191,7 @@ describe('BrandSettingsAgentContextPage', () => {
 
     expect(screen.getByText('Model A')).toBeInTheDocument();
     expect(screen.getByText('3 credits per round')).toBeInTheDocument();
-    expect(screen.getByText('6000 of 6000 characters')).toBeInTheDocument();
+    expect(screen.getByText('6,000 of 6,000 characters')).toBeInTheDocument();
     expect(
       screen.getByText(
         'Recent Posts (avoid repetition): kept 40 of 900 characters',

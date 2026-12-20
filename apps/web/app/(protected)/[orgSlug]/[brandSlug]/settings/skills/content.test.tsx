@@ -373,6 +373,28 @@ describe('BrandSettingsSkillsPage', () => {
     expect(window.location.search).toBe('?selected=skill-1');
   });
 
+  it('blames the filters for an empty list only when one is set', async () => {
+    const user = userEvent.setup();
+    listSkillsPageMock.mockResolvedValue(
+      paginatedResponse([], { totalDocs: 0, totalPages: 0 }),
+    );
+    render(<BrandSettingsSkillsPage />);
+
+    expect(await screen.findByText(/^No skills yet/)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
+    screen.getByRole('menuitem', { name: /^Runs on/ }).focus();
+    await user.keyboard('{ArrowRight}');
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Web' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText(/^No skills yet/)).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByText('No skills match the current filters.'),
+    ).toBeVisible();
+  });
+
   it('offers the source filter in the subbar Filters menu', async () => {
     render(<BrandSettingsSkillsPage />);
 

@@ -36,6 +36,7 @@
     "title": "Neuer Beitrag"
   },
   "desk": {
+    "backToIssues": "Zurück zu den Ausgaben",
     "loadErrorDescription": "Beim Laden ist etwas schiefgegangen. Es wurde nichts geändert.",
     "loadErrorTitle": "Dieser Inhalt konnte nicht geladen werden",
     "missingDescription": "Er wurde möglicherweise gelöscht oder gehört zu einer anderen Organisation oder Marke.",

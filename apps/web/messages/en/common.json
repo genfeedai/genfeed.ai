@@ -1442,7 +1442,8 @@
       },
       "catalog": {
         "description": "Browse built-in, imported, and organization-owned content skills.",
-        "empty": "No skills match the current filters.",
+        "empty": "No skills yet. Create one or import one to get started.",
+        "emptyFiltered": "No skills match the current filters.",
         "enableSkill": "Enable {name}",
         "loading": "Loading skill catalog…",
         "title": "Catalog",
@@ -2228,7 +2229,7 @@
       "activityRunPosts": "{count, plural, one {# post} other {# posts}}: {titles}{more, plural, =0 {} other { and # more}}",
       "activityWeeklyReport": "Weekly report",
       "attributed": "Attributed to content from this agent.",
-      "backToHub": "Back to Agent Hub",
+      "backToAgents": "Back to agents",
       "deactivate": "Deactivate",
       "factAutonomy": "Autonomy",
       "factBrand": "Brand",

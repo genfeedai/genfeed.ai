@@ -813,6 +813,18 @@ describe('IngredientsListContent', () => {
     ).toBeInTheDocument();
   });
 
+  it('says Trash is empty instead of offering to generate there', () => {
+    renderContent({
+      filteredIngredients: [],
+      isTrash: true,
+      singularType: IngredientCategory.INGREDIENT,
+      type: 'ingredients',
+    });
+
+    expect(screen.getByText('Trash is empty')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open Playground' })).toBeNull();
+  });
+
   it('does not send an organization without the Playground there', () => {
     library.settings = {
       hasOrganizationBilling: true,

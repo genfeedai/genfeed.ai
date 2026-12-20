@@ -31,7 +31,7 @@
     "compareEngagements": "Interaktionen",
     "compareObjective": "Ziel",
     "compareViews": "Aufrufe",
-    "compareNeedTwo": "Fügen Sie im ids-Parameter mindestens zwei Kampagnen-IDs zum Vergleichen hinzu.",
+    "compareNeedTwo": "Wählen Sie mindestens zwei Kampagnen zum Vergleichen aus",
     "complete": "Abschließen",
     "completeFailed": "Diese Kampagne konnte nicht abgeschlossen werden.",
     "completeMessage": "Künftige Auslieferungen der Kampagne werden gestoppt. Bereits veröffentlichte Beiträge bleiben online. Analysen werden weiter aktualisiert.",

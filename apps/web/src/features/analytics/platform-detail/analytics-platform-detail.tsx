@@ -1,6 +1,6 @@
 'use client';
 
-import { PageScope } from '@genfeedai/contracts';
+import { formatPlatformLabel, PageScope } from '@genfeedai/contracts';
 import { sumEngagement } from '@genfeedai/contracts/analytics';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
@@ -117,8 +117,7 @@ export default function AnalyticsPlatformDetail({
     posts[0],
   );
 
-  const platformLabel =
-    platform.charAt(0).toUpperCase() + platform.slice(1).toLowerCase();
+  const platformLabel = formatPlatformLabel(platform) ?? platform;
 
   return (
     <Container label={`${platformLabel} Performance`} icon={ChartColumn}>

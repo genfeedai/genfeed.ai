@@ -1,11 +1,11 @@
 {
   "budget": {
-    "droppedSection": "{header} : supprimé ({original} caractères)",
+    "droppedSection": "{header} : supprimé ({original, plural, one {# caractère} other {# caractères}})",
     "fits": "Tout tient dans le budget.",
     "title": "Budget de contexte",
-    "trimmedSection": "{header} : {kept} caractères conservés sur {original}",
+    "trimmedSection": "{header} : {kept, number} caractères conservés sur {original, number}",
     "trimmedTitle": "Raccourci pour tenir",
-    "usage": "{used} caractères sur {cap}"
+    "usage": "{used, number} caractères sur {cap, number}"
   },
   "description": "Tout ce que l’agent reçoit sur cette marque dans le chat : le même contexte, les mêmes mémoires, compétences, modèle et prompt qu’un tour de chat.",
   "edit": {
@@ -99,7 +99,7 @@
     }
   },
   "model": {
-    "credits": "{credits} crédits par tour",
+    "credits": "{credits, plural, one {# crédit} other {# crédits}} par tour",
     "title": "Modèle"
   },
   "origin": {
