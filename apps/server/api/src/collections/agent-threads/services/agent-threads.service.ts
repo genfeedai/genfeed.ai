@@ -12,8 +12,7 @@ import {
   readAgentThreadModelChoices,
 } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
 import {
-  asRecord,
-  readString,
+  readStringField,
   resolveRunState,
   type WorkflowExecutionRecord,
 } from '@api/collections/agent-threads/utils/agent-thread-run-state.util';
@@ -51,7 +50,10 @@ import type {
   IAgentThreadExternalRuntime,
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
-import { readRecordOrNull } from '@genfeedai/utils/data/extract.util';
+import {
+  readRecordOrNull,
+  readRecordOrUndefined,
+} from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -718,10 +720,13 @@ export class AgentThreadsService extends BaseService<
     const lastGeneratedAsset = resolveLastGeneratedAsset({
       ingredient: latestAsset,
       metadata: snapshot
-        ? asRecord(snapshot.lastAssistantMessage)?.metadata
+        ? readRecordOrUndefined(snapshot.lastAssistantMessage)?.metadata
         : undefined,
       metadataCreatedAt: snapshot
-        ? readString(asRecord(snapshot.lastAssistantMessage), 'createdAt')
+        ? readStringField(
+            readRecordOrUndefined(snapshot.lastAssistantMessage),
+            'createdAt',
+          )
         : undefined,
     });
 
@@ -750,8 +755,8 @@ export class AgentThreadsService extends BaseService<
       };
     }
 
-    const inputRequestId = readString(
-      asRecord(pendingInputRequests.at(-1)),
+    const inputRequestId = readStringField(
+      readRecordOrUndefined(pendingInputRequests.at(-1)),
       'requestId',
     );
     const decisionHref = this.buildDecisionHref(threadId, {
@@ -759,27 +764,29 @@ export class AgentThreadsService extends BaseService<
       inputRequestId,
       runtimeState,
     });
-    const lastAssistantMessage = asRecord(snapshot.lastAssistantMessage);
+    const lastAssistantMessage = readRecordOrUndefined(
+      snapshot.lastAssistantMessage,
+    );
     const lastMeaningfulTimelineAssistant = [...(snapshot.timeline ?? [])]
       .reverse()
-      .map((entry) => asRecord(entry))
+      .map((entry) => readRecordOrUndefined(entry))
       .find(
         (entry) =>
-          readString(entry, 'kind') === 'assistant' &&
-          Boolean(readString(entry, 'detail')?.trim()),
+          readStringField(entry, 'kind') === 'assistant' &&
+          Boolean(readStringField(entry, 'detail')?.trim()),
       );
     const lastAssistantPreview =
-      readString(lastAssistantMessage, 'content')?.trim() ||
-      readString(lastMeaningfulTimelineAssistant, 'detail')?.trim();
+      readStringField(lastAssistantMessage, 'content')?.trim() ||
+      readStringField(lastMeaningfulTimelineAssistant, 'detail')?.trim();
     const lastActivityAt =
       (lastAssistantPreview
-        ? readString(lastAssistantMessage, 'content')?.trim()
-          ? readString(lastAssistantMessage, 'createdAt')
-          : readString(lastMeaningfulTimelineAssistant, 'createdAt')
+        ? readStringField(lastAssistantMessage, 'content')?.trim()
+          ? readStringField(lastAssistantMessage, 'createdAt')
+          : readStringField(lastMeaningfulTimelineAssistant, 'createdAt')
         : undefined) ??
-      readString(activeRun, 'completedAt') ??
-      readString(activeRun, 'startedAt') ??
-      readString(asRecord(snapshot), 'updatedAt');
+      readStringField(activeRun, 'completedAt') ??
+      readStringField(activeRun, 'startedAt') ??
+      readStringField(readRecordOrUndefined(snapshot), 'updatedAt');
 
     return {
       attentionState:
@@ -796,7 +803,7 @@ export class AgentThreadsService extends BaseService<
       lastAssistantPreview: lastAssistantPreview?.slice(0, 280),
       lastGeneratedAssetUrl: lastGeneratedAsset?.url,
       pendingInputCount,
-      runId: latestExecution?.id ?? readString(activeRun, 'runId'),
+      runId: latestExecution?.id ?? readStringField(activeRun, 'runId'),
       runStatus,
       runtimeState,
       statusSequence: snapshot.lastSequence ?? 0,
@@ -972,7 +979,7 @@ export class AgentThreadsService extends BaseService<
   private normalizeSnapshot(
     record: Record<string, unknown>,
   ): AgentThreadSnapshotDocument {
-    const data = asRecord(record.data) ?? {};
+    const data = readRecordOrUndefined(record.data) ?? {};
 
     return {
       ...(record as unknown as AgentThreadSnapshotDocument),

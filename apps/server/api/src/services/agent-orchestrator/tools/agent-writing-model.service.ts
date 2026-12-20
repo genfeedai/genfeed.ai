@@ -2,6 +2,7 @@ import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { ConversationModelChoiceService } from '@api/services/router/conversation-model-choice.service';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 type ArticleModelRequest = {
@@ -11,6 +12,7 @@ type ArticleModelRequest = {
 };
 
 /** Which model the agent's writing tools run in this conversation. */
+@Traced()
 @Injectable()
 export class AgentWritingModelService {
   constructor(

@@ -4,6 +4,10 @@ import {
   resolveAgentRuntimeState,
 } from '@genfeedai/contracts';
 import type { AgentThreadRunState } from '@genfeedai/contracts/interfaces';
+import {
+  readNonBlankString,
+  readRecordOrUndefined,
+} from '@genfeedai/utils/data/extract.util';
 
 export type WorkflowExecutionRecord = {
   createdAt?: Date;
@@ -11,22 +15,11 @@ export type WorkflowExecutionRecord = {
   status: string;
 };
 
-export function asRecord(value: unknown): Record<string, unknown> | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return undefined;
-  }
-
-  return value as Record<string, unknown>;
-}
-
-export function readString(
+export function readStringField(
   value: Record<string, unknown> | undefined,
   key: string,
 ): string | undefined {
-  const candidate = value?.[key];
-  return typeof candidate === 'string' && candidate.length > 0
-    ? candidate
-    : undefined;
+  return readNonBlankString(value?.[key]);
 }
 
 /**
@@ -59,14 +52,15 @@ export function resolveRunState(
     };
   }
 
-  const activeRun = asRecord(snapshot.activeRun);
+  const activeRun = readRecordOrUndefined(snapshot.activeRun);
   const isLatestRun =
-    !latestExecution || readString(activeRun, 'runId') === latestExecution.id;
+    !latestExecution ||
+    readStringField(activeRun, 'runId') === latestExecution.id;
   const decisionsAllowed =
     isLatestRun &&
     !['FAILED', 'CANCELLED'].includes(latestExecution?.status ?? '') &&
     !['failed', 'cancelled', 'interrupted'].includes(
-      readString(activeRun, 'status') ?? '',
+      readStringField(activeRun, 'status') ?? '',
     );
   const pendingInputRequests =
     decisionsAllowed && Array.isArray(snapshot.pendingInputRequests)
@@ -80,9 +74,11 @@ export function resolveRunState(
   const hasPendingConfirmation =
     decisionsAllowed &&
     (pendingApprovals > 0 ||
-      Boolean(asRecord(snapshot.latestProposedPlan)?.awaitingApproval));
+      Boolean(
+        readRecordOrUndefined(snapshot.latestProposedPlan)?.awaitingApproval,
+      ));
   const rawRunStatus = isLatestRun
-    ? readString(activeRun, 'status')
+    ? readStringField(activeRun, 'status')
     : undefined;
   const runtimeState = resolveAgentRuntimeState({
     hasPendingConfirmation,
