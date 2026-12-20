@@ -295,7 +295,7 @@ export default function IngredientsListContent({
   recovery,
   excludesValidatedAssets,
   isTrash = false,
-  isOriginBadgeHidden,
+  isImportedOnly,
   type,
   activeTypeLabel,
   scope,
@@ -753,14 +753,24 @@ export default function IngredientsListContent({
       const mediaNoun = (
         activeTypeLabel ?? (type === 'ingredients' ? 'assets' : type)
       ).toLowerCase();
+      const isImportsEmpty = isImportedOnly && !activeTypeLabel;
 
       return (
         <div className="flex flex-col gap-6">
           {mediaItems.length > 0 || nonVisualIngredients.length === 0 ? (
             <IngredientsMediaGrid
-              emptyLabel={`No ${mediaNoun} yet`}
+              emptyLabel={
+                isImportsEmpty
+                  ? translate('imported.emptyTitle')
+                  : `No ${mediaNoun} yet`
+              }
+              emptyDescription={
+                isImportsEmpty
+                  ? translate('imported.emptyDescription')
+                  : undefined
+              }
               emptyActions={
-                isPlaygroundAvailable ? (
+                isPlaygroundAvailable && !isImportsEmpty ? (
                   <Button asChild variant={ButtonVariant.DEFAULT}>
                     <Link href={href(APP_ROUTES.STUDIO.PLAYGROUND)}>
                       {translate('emptyOpenPlayground')}
@@ -769,7 +779,7 @@ export default function IngredientsListContent({
                 ) : undefined
               }
               items={mediaItems}
-              isOriginBadgeHidden={isOriginBadgeHidden}
+              isOriginBadgeHidden={isImportedOnly}
               onDeleteIngredient={onDeleteIngredient}
               onMarkArchived={onArchiveIngredient}
               onConvertToPortrait={onConvertToPortrait}
@@ -854,7 +864,7 @@ export default function IngredientsListContent({
     handleReviewUpdated,
     isActionsEnabled,
     isDragEnabled,
-    isOriginBadgeHidden,
+    isImportedOnly,
     isAudioCategory,
     isGeneratingCaptions,
     isLoading,

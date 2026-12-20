@@ -238,7 +238,9 @@ describe('ModalUpload', () => {
       <ModalUpload category={IngredientCategory.IMAGE} onComplete={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel).toHaveClass('capitalize');
+    fireEvent.click(cancel);
 
     expect(mocks.closeModalUpload).toHaveBeenCalledTimes(1);
   });

@@ -25,6 +25,18 @@ describe('LeaderboardCard', () => {
     expect(screen.getByText('Listing body')).toBeInTheDocument();
   });
 
+  it('keeps the header as tall as one without a View all link', () => {
+    render(
+      <LeaderboardCard title="Top brands" viewAllHref="/brands">
+        <p>Listing body</p>
+      </LeaderboardCard>,
+    );
+
+    expect(screen.getByRole('link', { name: 'View all' })).toHaveClass(
+      '-my-1.5',
+    );
+  });
+
   it('has no View all link without a destination', () => {
     render(
       <LeaderboardCard title="Top brands">

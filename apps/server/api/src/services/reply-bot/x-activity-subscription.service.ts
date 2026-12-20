@@ -166,23 +166,40 @@ export class XActivitySubscriptionService {
     webhookUrl: string,
     bearerToken: string,
   ): Promise<string | undefined> {
-    // List existing
-    const listRes = await fetch('https://api.x.com/2/webhooks', {
+    return (
+      (await this.findWebhookId(webhookUrl, bearerToken)) ??
+      (await this.registerWebhook(webhookUrl, bearerToken))
+    );
+  }
+
+  /**
+   * The id X gave this deployment's webhook, or undefined when it is not
+   * registered. Throws when X does not answer, so "unknown" never reads as
+   * "not registered".
+   */
+  async findWebhookId(
+    webhookUrl: string,
+    bearerToken: string,
+    timeoutMs = DEFAULT_HTTP_TIMEOUT_MS,
+  ): Promise<string | undefined> {
+    const response = await fetch('https://api.x.com/2/webhooks', {
       headers: { Authorization: `Bearer ${bearerToken}` },
       method: 'GET',
-      signal: AbortSignal.timeout(DEFAULT_HTTP_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
-    if (listRes.ok) {
-      const body = (await listRes.json()) as {
-        data?: Array<{ id?: string; url?: string }>;
-      };
-      const existing = body.data?.find((row) => row.url === webhookUrl);
-      if (existing?.id) {
-        return existing.id;
-      }
+    if (!response.ok) {
+      throw new Error(`X webhook list failed with status ${response.status}`);
     }
+    const body = (await response.json()) as {
+      data?: Array<{ id?: string; url?: string }>;
+    };
+    return body.data?.find((row) => row.url === webhookUrl)?.id;
+  }
 
-    // Create
+  async registerWebhook(
+    webhookUrl: string,
+    bearerToken: string,
+  ): Promise<string | undefined> {
     const createRes = await fetch('https://api.x.com/2/webhooks', {
       body: JSON.stringify({ url: webhookUrl }),
       headers: {

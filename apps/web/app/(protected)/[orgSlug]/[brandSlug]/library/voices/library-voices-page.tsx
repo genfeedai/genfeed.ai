@@ -336,19 +336,12 @@ function LibraryVoicesContent() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        {!isLoadingVoices && !voicesError ? (
-          <p className="text-sm text-muted-foreground">
-            {voices.length} voice{voices.length === 1 ? '' : 's'} on this page
-          </p>
-        ) : null}
-        <div className="ml-auto">
-          <Button
-            label={translateAccountVoices('open')}
-            onClick={() => setIsAccountImportOpen(true)}
-            variant={ButtonVariant.SECONDARY}
-          />
-        </div>
+      <div className="flex justify-end">
+        <Button
+          label={translateAccountVoices('open')}
+          onClick={() => setIsAccountImportOpen(true)}
+          variant={ButtonVariant.SECONDARY}
+        />
       </div>
 
       <VoiceCreateCallout

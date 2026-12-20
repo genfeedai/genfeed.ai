@@ -313,6 +313,9 @@ describe('AnalyticsOrganizationOverview', () => {
       screen.getByText('No organization activity yet'),
     ).toBeInTheDocument();
     expect(
+      screen.getByRole('button', { name: 'Create your first brand' }),
+    ).toHaveClass('bg-primary');
+    expect(
       screen.queryByRole('region', { name: 'Organization metrics' }),
     ).not.toBeInTheDocument();
   });

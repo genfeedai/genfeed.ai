@@ -84,6 +84,7 @@ describe('PlatformSchedulesProcessor', () => {
     purgeExpiredExecutions: handler(),
     queueExpiredArtifactCleanup: handler(),
   };
+  const xMentions = { reconcile: handler() };
   const xReplyWatch = { watchRecentPostReplies: handler() };
   const externalVoiceCatalog = { syncFromProviders: handler() };
   const avatarTwins = { trackWaitingTwins: handler() };
@@ -312,6 +313,7 @@ describe('PlatformSchedulesProcessor', () => {
         PLATFORM_SCHEDULED_TASKS.AGENT_TRANSFER_RECOVERY,
         workflowSchedules.recoverAgentTransfers,
       ],
+      [PLATFORM_SCHEDULED_TASKS.X_MENTION_SUBSCRIPTION, xMentions.reconcile],
       [
         PLATFORM_SCHEDULED_TASKS.X_REPLY_WATCH,
         xReplyWatch.watchRecentPostReplies,
@@ -419,6 +421,7 @@ describe('PlatformSchedulesProcessor', () => {
         search as never,
         history as never,
         listeningTopics as never,
+        xMentions as never,
       ),
     );
   });

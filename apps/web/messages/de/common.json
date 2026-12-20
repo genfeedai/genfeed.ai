@@ -509,6 +509,8 @@
         "title": "Neue Figur"
       },
       "empty": "Erstellen Sie hier eine Figur und verwenden Sie sie dann mit @Handle im Studio oder im Agenten wieder.",
+      "emptyTitle": "Noch keine Figuren",
+      "noMatches": "Keine passenden Figuren",
       "errors": {
         "approveFailed": "Aus diesem Sheet konnte keine Figur erstellt werden.",
         "brandUnavailable": "Die ausgewählte Marke ist für diese Einstellungsseite nicht verfügbar.",
@@ -1765,7 +1767,6 @@
   },
   "adminDashboard": {
     "activityChart": {
-      "description": "Aufrufe und Likes auf verbundenen Plattformen",
       "empty": "Keine Aktivität in diesem Zeitraum",
       "likes": "Likes",
       "loading": "Diagramm wird geladen…",

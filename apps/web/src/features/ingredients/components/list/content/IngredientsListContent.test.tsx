@@ -105,7 +105,7 @@ vi.mock('next/image', () => ({
 }));
 
 vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   // Not English, so hard-coded English text cannot pass for a translation.
   const translateAssetLabel = (key: string) => `ui.assetLabel.${key}`;
 
@@ -169,6 +169,7 @@ vi.mock(
   () => ({
     default: ({
       emptyActions,
+      emptyLabel,
       isOriginBadgeHidden,
       items,
       onClickIngredient,
@@ -177,6 +178,7 @@ vi.mock(
       onReviewUpdated,
     }: {
       emptyActions?: ReactNode;
+      emptyLabel?: string;
       isOriginBadgeHidden?: boolean;
       items: IIngredient[];
       onClickIngredient: (ingredient: IIngredient) => void;
@@ -186,7 +188,10 @@ vi.mock(
     }) => (
       <>
         {items.length === 0 ? (
-          <div data-testid="media-grid-empty">{emptyActions}</div>
+          <div data-testid="media-grid-empty">
+            {emptyLabel}
+            {emptyActions}
+          </div>
         ) : null}
         <button
           data-item-ids={items.map((item) => item.id).join(',')}
@@ -490,7 +495,7 @@ describe('IngredientsListContent', () => {
     };
     const { unmount } = renderContent({
       ...gridProps,
-      isOriginBadgeHidden: true,
+      isImportedOnly: true,
     });
 
     expect(screen.getByTestId('media-grid-item')).toHaveAttribute(
@@ -811,6 +816,21 @@ describe('IngredientsListContent', () => {
     expect(
       screen.getByRole('link', { name: 'Open Playground' }),
     ).toBeInTheDocument();
+  });
+
+  it('talks about imports, not generation, when nothing was imported', () => {
+    renderContent({
+      filteredIngredients: [],
+      isImportedOnly: true,
+      singularType: IngredientCategory.INGREDIENT,
+      type: 'ingredients',
+      viewMode: 'grid',
+    });
+
+    expect(screen.getByTestId('media-grid-empty')).toHaveTextContent(
+      'No imports yet',
+    );
+    expect(screen.queryByRole('link', { name: 'Open Playground' })).toBeNull();
   });
 
   it('says Trash is empty instead of offering to generate there', () => {

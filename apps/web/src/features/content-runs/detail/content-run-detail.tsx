@@ -4,6 +4,8 @@ import {
   CardGap,
   CardPadding,
   ComponentSize,
+  ContentRunStatus,
+  formatEnumLabel,
 } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
@@ -290,14 +292,14 @@ function VariantsSection({ variants }: { variants?: ContentRunVariant[] }) {
       {variants.map((variant) => (
         <Panel as="article" key={variant.id} className="p-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">{variant.format ?? variant.type}</Badge>
+            <Badge variant="secondary">
+              {formatEnumLabel(variant.format ?? variant.type)}
+            </Badge>
             <PlatformBadge
               platform={variant.platform}
               size={ComponentSize.SM}
             />
-            {variant.status ? (
-              <Badge variant="secondary">{variant.status}</Badge>
-            ) : null}
+            {variant.status ? <Badge status={variant.status} /> : null}
           </div>
           <h3 className="text-sm font-medium">{variant.angle ?? variant.id}</h3>
           {variant.hypothesis ? (
@@ -424,7 +426,9 @@ function RecommendationsSection({
       ).map(({ item: recommendation, key }) => (
         <Panel as="article" key={key} className="p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">{recommendation.type}</Badge>
+            <Badge variant="secondary">
+              {formatEnumLabel(recommendation.type)}
+            </Badge>
             {typeof recommendation.confidence === 'number' ? (
               <Badge variant="secondary">
                 {formatPercent(recommendation.confidence * 100)}
@@ -627,12 +631,14 @@ export default function ContentRunDetailPage({
         <header>
           <Card padding={CardPadding.LG} gap={CardGap.NONE}>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">{run.status ?? 'unknown'}</Badge>
-              <Badge variant="secondary">
-                {run.skillSlug ?? 'content-run'}
-              </Badge>
+              <Badge status={run.status ?? ContentRunStatus.PENDING} />
+              {run.skillSlug ? (
+                <Badge variant="secondary">
+                  {formatEnumLabel(run.skillSlug)}
+                </Badge>
+              ) : null}
               {run.source ? (
-                <Badge variant="secondary">{run.source}</Badge>
+                <Badge variant="secondary">{formatEnumLabel(run.source)}</Badge>
               ) : null}
             </div>
             <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">

@@ -175,7 +175,6 @@ function MotionControlNodeComponent(props: NodeProps) {
             icon={<Square className="size-4 fill-current" />}
             onClick={handleStop}
             size={ButtonSize.SM}
-            textTransform="none"
             variant={ButtonVariant.DESTRUCTIVE}
             withWrapper={false}
           >
@@ -187,7 +186,6 @@ function MotionControlNodeComponent(props: NodeProps) {
             icon={<Play className="size-4 fill-current" />}
             onClick={handleGenerateChecked}
             size={ButtonSize.SM}
-            textTransform="none"
             variant={
               canGenerate ? ButtonVariant.DEFAULT : ButtonVariant.SECONDARY
             }

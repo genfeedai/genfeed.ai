@@ -8,6 +8,7 @@ import {
   PLATFORM_FLAG_KEYS,
   PLATFORM_FLAG_PARENTS,
   PLATFORM_MODULE_FLAG_KEYS,
+  PLATFORM_PAID_INTAKE_FLAG_KEYS,
   PLATFORM_SEASONAL_FLAG_KEYS,
   parsePlatformFlags,
   resolvePlatformFlags,
@@ -18,7 +19,7 @@ import {
 } from './release-items.constant';
 
 describe('platform flags (#5468)', () => {
-  it('defaults everyday features on and releases and seasonal collections off', () => {
+  it('defaults everyday features on and releases, seasonal collections and paid intakes off', () => {
     expect(Object.keys(DEFAULT_PLATFORM_FLAGS).sort()).toEqual(
       [...PLATFORM_FLAG_KEYS].sort(),
     );
@@ -27,9 +28,23 @@ describe('platform flags (#5468)', () => {
         !PLATFORM_RELEASE_FLAG_KEYS.includes(key as PlatformReleaseFlagKey) &&
           !PLATFORM_SEASONAL_FLAG_KEYS.some(
             (seasonalKey) => seasonalKey === key,
-          ),
+          ) &&
+          !PLATFORM_PAID_INTAKE_FLAG_KEYS.some((paidKey) => paidKey === key),
       );
     }
+  });
+
+  it('keeps X mentions off until an operator turns them on', () => {
+    expect(isPlatformFlagOn({}, 'x_mentions')).toBe(false);
+    expect(resolvePlatformFlags(parsePlatformFlags({})).x_mentions).toBe(false);
+    expect(
+      resolvePlatformFlags(parsePlatformFlags({ x_mentions: true })).x_mentions,
+    ).toBe(true);
+    expect(
+      resolvePlatformFlags(
+        parsePlatformFlags({ agent: false, x_mentions: true }),
+      ).x_mentions,
+    ).toBe(false);
   });
 
   it('turns a flag off only on an explicit false', () => {
@@ -64,7 +79,7 @@ describe('platform flags (#5468)', () => {
     }
     expect(getPlatformFlagChildren('studio')).toEqual(['seasonal_christmas']);
     expect(getPlatformFlagChildren('turbo')).toEqual(['turbo_ideas']);
-    expect(getPlatformFlagChildren('agent')).toEqual([]);
+    expect(getPlatformFlagChildren('agent')).toEqual(['x_mentions']);
   });
 
   it('only nests registered flags under registered parents', () => {

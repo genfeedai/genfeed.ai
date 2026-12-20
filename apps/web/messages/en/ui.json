@@ -831,7 +831,7 @@
     "selectAll": "Select all",
     "clearAll": "Clear all",
     "cancel": "Cancel",
-    "exportAs": "Export as {format}",
+    "exportAs": "Export {format}",
     "fields": {
       "id": "ID",
       "title": "Title",

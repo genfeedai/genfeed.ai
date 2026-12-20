@@ -74,7 +74,6 @@ export default function PostCardFooter({
               }
               variant={ButtonVariant.GHOST}
               size={ButtonSize.SM}
-              textTransform="none"
               onClick={onSelectMedia}
               isDisabled={isSavingMedia}
               icon={<ImageIcon className="size-4" />}
@@ -87,7 +86,6 @@ export default function PostCardFooter({
               icon={<Sparkles className="size-4" />}
               variant={ButtonVariant.GHOST}
               size={ButtonSize.SM}
-              textTransform="none"
               onClick={onGenerateIllustration}
             />
           )}
@@ -127,7 +125,6 @@ export default function PostCardFooter({
                 label={translate('save')}
                 variant={ButtonVariant.SECONDARY}
                 size={ButtonSize.SM}
-                textTransform="none"
                 isLoading={isSaving}
                 onClick={onSave}
               />

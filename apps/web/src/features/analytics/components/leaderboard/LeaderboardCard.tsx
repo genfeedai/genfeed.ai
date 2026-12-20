@@ -33,8 +33,11 @@ export default function LeaderboardCard({
       className={className ?? 'h-full'}
       headerAction={
         viewAllHref ? (
+          // The button is taller than the title line: without the negative
+          // margin this card starts lower than a neighbour with no button.
           <Button
             asChild
+            className="-my-1.5"
             size={ButtonSize.XS}
             variant={ButtonVariant.SECONDARY}
           >

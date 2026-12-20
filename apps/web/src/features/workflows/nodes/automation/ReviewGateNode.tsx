@@ -374,7 +374,6 @@ function ReviewGateNodeComponent(props: NodeProps): React.JSX.Element {
           <Button
             className="w-full"
             size={ButtonSize.SM}
-            textTransform="none"
             variant={ButtonVariant.SECONDARY}
             withWrapper={false}
             onClick={handleApprove}
@@ -385,7 +384,6 @@ function ReviewGateNodeComponent(props: NodeProps): React.JSX.Element {
           <Button
             className="w-full"
             size={ButtonSize.SM}
-            textTransform="none"
             variant={ButtonVariant.DESTRUCTIVE}
             withWrapper={false}
             onClick={handleReject}

@@ -291,7 +291,6 @@
   },
   "adminDashboard": {
     "activityChart": {
-      "description": "Views and likes across connected platforms",
       "empty": "No activity in this period",
       "likes": "Likes",
       "loading": "Loading chart…",
@@ -1088,6 +1087,8 @@
         "title": "New character"
       },
       "empty": "Create a character here, then reuse it with @handle in Studio or the agent.",
+      "emptyTitle": "No characters yet",
+      "noMatches": "No characters match",
       "errors": {
         "approveFailed": "Could not create the character from this sheet.",
         "brandUnavailable": "The selected brand is unavailable for this settings route.",

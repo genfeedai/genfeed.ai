@@ -139,6 +139,27 @@ describe('ContentRunListPage', () => {
     ).toBeVisible();
   });
 
+  it('names the skill in words and leaves it out when a run has none', async () => {
+    list.mockResolvedValue(
+      paginatedResponse([
+        {
+          brief: { angle: 'Skilled run' },
+          id: 'run-1',
+          skillSlug: 'trend-remix',
+        },
+        { brief: { angle: 'Bare run' }, id: 'run-2' },
+      ]),
+    );
+
+    renderContentRunList();
+
+    expect(
+      await screen.findByRole('link', { name: /Skilled run.*Trend Remix/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('trend-remix')).not.toBeInTheDocument();
+    expect(screen.queryByText('content-run')).not.toBeInTheDocument();
+  });
+
   it('requests the server page named in the URL', async () => {
     navigation.searchParams = new URLSearchParams('page=3');
     list.mockResolvedValue(paginatedResponse([]));

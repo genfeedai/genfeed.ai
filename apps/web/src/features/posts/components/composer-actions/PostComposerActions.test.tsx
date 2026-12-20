@@ -238,7 +238,9 @@ describe('PostComposerActions', () => {
     const onAskAgent = vi.fn();
     renderActions({ onAskAgent });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ask agent' }));
+    const ask = screen.getByRole('button', { name: 'Ask agent' });
+    expect(ask).toHaveClass('capitalize');
+    fireEvent.click(ask);
 
     expect(onAskAgent).toHaveBeenCalledOnce();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();

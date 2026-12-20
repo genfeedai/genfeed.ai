@@ -166,7 +166,9 @@ describe('ReviewThread (#9948)', () => {
     ).toBeInTheDocument();
     expect(box).toHaveValue('@Marco ');
 
-    await user.click(screen.getByRole('button', { name: 'Share and send' }));
+    const share = screen.getByRole('button', { name: 'Share & send' });
+    expect(share).toHaveClass('capitalize');
+    await user.click(share);
 
     await waitFor(() =>
       expect(mocks.sendMessage).toHaveBeenLastCalledWith('thread-1', {
@@ -204,7 +206,7 @@ describe('ReviewThread (#9948)', () => {
       await screen.findByText(/Ask the thread owner to share it/),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Share and send' }),
+      screen.queryByRole('button', { name: 'Share & send' }),
     ).not.toBeInTheDocument();
   });
 });

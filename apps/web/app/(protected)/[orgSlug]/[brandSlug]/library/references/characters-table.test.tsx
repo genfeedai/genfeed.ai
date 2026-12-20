@@ -101,6 +101,23 @@ describe('CharactersTable', () => {
 
     fireEvent.click(screen.getByText('New character'));
     expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('No characters yet')).toBeInTheDocument();
+  });
+
+  it('says nothing matches when a search leaves the list empty', () => {
+    render(
+      <CharactersTable
+        canManageSharing={false}
+        characters={[]}
+        isFiltered
+        isLoading={false}
+        onManageAvailability={vi.fn()}
+        onManageReferences={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('No characters match')).toBeInTheDocument();
+    expect(screen.queryByText('No characters yet')).not.toBeInTheDocument();
   });
 
   it('renders a row per character with avatar and handle', () => {

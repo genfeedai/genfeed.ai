@@ -3,6 +3,7 @@ import {
   ButtonVariant,
   CardPadding,
   ContentRunStatus,
+  formatEnumLabel,
 } from '@genfeedai/contracts';
 import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type {
@@ -275,7 +276,7 @@ function ContentRunRow({
           {getRunTitle(run.brief)}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground/60">
-          <span>{run.skillSlug ?? 'content-run'}</span>
+          {run.skillSlug ? <span>{formatEnumLabel(run.skillSlug)}</span> : null}
           <span>
             {variantCount} {variantCount === 1 ? 'variant' : 'variants'}
           </span>

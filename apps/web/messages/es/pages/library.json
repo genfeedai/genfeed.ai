@@ -361,7 +361,9 @@
     }
   },
   "imported": {
-    "label": "Importado"
+    "label": "Importado",
+    "emptyTitle": "Aún no hay importaciones",
+    "emptyDescription": "Los archivos que subas y las publicaciones que importes aparecerán aquí."
   },
   "assetDeepLink": {
     "opening": "Abriendo tu recurso…",
@@ -399,6 +401,8 @@
         "title": "Editar elemento"
       },
       "empty": "Guarda aquí las ubicaciones, los estilos y los accesorios que esta marca reutiliza, cada uno con su descripción y sus archivos de referencia.",
+      "emptyTitle": "Aún no hay elementos",
+      "noMatches": "Ningún elemento coincide",
       "errors": {
         "createFailed": "No se pudo crear el elemento. Comprueba que el identificador sea único en esta marca e inténtalo de nuevo.",
         "invalidHandle": "El identificador debe tener de 2 a 32 caracteres: letras minúsculas, números, guiones o guiones bajos.",

@@ -21,6 +21,8 @@ export interface ElementDialogSession {
 }
 
 export interface ElementsTableProps {
+  /** A search or kind filter is on, so empty means "no match", not "none yet". */
+  isFiltered?: boolean;
   elements: LibraryElement[];
   isLoadFailed: boolean;
   isLoading: boolean;
