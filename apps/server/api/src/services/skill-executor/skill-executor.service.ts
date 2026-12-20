@@ -1,4 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { ChargeScopeOptions } from '@api/collections/credits/interfaces/charge-scope.interface';
+import {
+  chargedWorkloadId,
+  chargeScopeRuntime,
+} from '@api/collections/credits/utils/charge-scope.util';
 import { isExecutableBuiltInSkillIdentity } from '@api/collections/skills/constants/skill-validation.constant';
 import { SkillLibraryService } from '@api/collections/skills/services/skill-library.service';
 import { SkillsService } from '@api/collections/skills/services/skills.service';
@@ -81,6 +86,7 @@ export class SkillWorkflowService implements OnModuleInit {
     context: SkillExecutionContext,
     params: Record<string, unknown> = {},
     userId?: string,
+    options: ChargeScopeOptions = {},
   ): Promise<SkillExecutionResult> {
     if (!isExecutableSkillSlug(skillSlug)) {
       throw new NotFoundException(`Skill not found: ${skillSlug}`);
@@ -100,6 +106,7 @@ export class SkillWorkflowService implements OnModuleInit {
           canonicalId: SKILL_WORKFLOW_IDS[skillSlug],
           inputValues: { context: pinnedContext, params },
           organizationId: context.organizationId,
+          runtimeContext: chargeScopeRuntime(options.chargeScope),
           source: 'SkillWorkflowService.execute',
           userId,
         }),
@@ -130,11 +137,10 @@ export class SkillWorkflowService implements OnModuleInit {
       request.context.userId,
       this.readRecord(request.input.context, 'context'),
     );
-    const { executionId, nodeId } = request.provenance;
     const scoped: SkillRunContext = {
       ...context,
       userId: request.context.userId,
-      workloadId: `${executionId}:${nodeId ?? skillSlug}`,
+      workloadId: chargedWorkloadId(request, skillSlug),
     };
     const draft = await this.handlers[skillSlug]
       .execute(scoped, this.readRecord(request.input.params, 'params'))

@@ -19,6 +19,7 @@ export type TransactionOperation =
   | 'onboarding.claim'
   | 'onboarding.missions'
   | 'reservation.bind'
+  | 'reservation.owe'
   | 'reservation.recover'
   | 'reservation.release'
   | 'reservation.reserve'

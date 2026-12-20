@@ -1,9 +1,14 @@
 import { isLiveStoryboardHold } from '@api/collections/content-runs/services/storyboard-live-hold.util';
+import type { RecordOwedSettlementInput } from '@api/collections/credits/interfaces/owed-settlement.interface';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { withEarnedAmount } from '@api/collections/credits/services/credit-earned-amount.util';
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { assertGenerationFailureCapNotReached } from '@api/collections/credits/services/generation-failure-cap.util';
+import {
+  OWED_SETTLEMENT_METADATA_KEY,
+  readOwedSettlement,
+} from '@api/collections/credits/services/owed-settlement.util';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
 import {
   admitStrategyBudgetReservation,
@@ -620,6 +625,42 @@ export class CreditReservationService {
     return snapshot;
   }
 
+  /**
+   * Keeps the charge of finished work whose settle failed on its open hold and
+   * makes the hold due now, so the expiry sweep charges it instead of giving
+   * the credits back. False when the hold is no longer open.
+   */
+  async recordOwedSettlement(
+    input: RecordOwedSettlementInput,
+    now = new Date(),
+  ): Promise<boolean> {
+    return this.runSerializable('reservation.owe', async (tx) => {
+      const reservation = await this.findReservation(input, tx);
+      if (
+        reservation.status !== CreditReservationStatus.RESERVED ||
+        !readOwedSettlement(
+          { [OWED_SETTLEMENT_METADATA_KEY]: input.owed },
+          reservation.amount,
+        )
+      )
+        return false;
+      const claimed = await tx.creditReservation.updateMany({
+        data: {
+          expiresAt: now,
+          metadata: toPrismaJson({
+            ...(this.readMetadata(reservation.metadata) ?? {}),
+            [OWED_SETTLEMENT_METADATA_KEY]: input.owed,
+          }),
+        },
+        where: scopedWhere(reservation.organizationId, {
+          id: reservation.id,
+          status: CreditReservationStatus.RESERVED,
+        }),
+      });
+      return claimed.count === 1;
+    });
+  }
+
   async expireDue(now = new Date()): Promise<number> {
     // Enumerate organization identities at the system boundary, including archived
     // organizations that may still have held funds. Every wallet query below is scoped.
@@ -690,6 +731,7 @@ export class CreditReservationService {
       actorUserId: string | null;
       amount: number;
       id: string;
+      metadata: unknown;
       organizationId: string;
       workloadId: string | null;
       workloadType: string | null;
@@ -715,6 +757,10 @@ export class CreditReservationService {
           if (!(await this.reconcileInterpolation(reservation, now))) continue;
         } else if (reservation.workloadType === LIVE_SESSION_WORKLOAD_TYPE) {
           await this.settleLiveSessionCeiling(reservation, now);
+        } else if (
+          readOwedSettlement(reservation.metadata, reservation.amount)
+        ) {
+          await this.settleOwed(reservation);
         } else {
           await this.release({
             organizationId: reservation.organizationId,
@@ -732,6 +778,41 @@ export class CreditReservationService {
     }
 
     return expired;
+  }
+
+  /**
+   * Charges finished work whose own settle failed. Its settlement key is the
+   * one the work would have used, so work that was charged since (a retry of
+   * the same work) is not charged again: the hold is given back instead.
+   */
+  private async settleOwed(reservation: {
+    amount: number;
+    id: string;
+    metadata: unknown;
+    organizationId: string;
+  }): Promise<void> {
+    const owed = readOwedSettlement(reservation.metadata, reservation.amount);
+    if (!owed) return;
+    try {
+      await this.settle({
+        actorUserId: owed.actorUserId,
+        actualAmount: owed.actualCredits,
+        brandId: owed.brandId,
+        description: owed.description,
+        organizationId: reservation.organizationId,
+        reservationId: reservation.id,
+        settlementIdempotencyKey: owed.settlementIdempotencyKey,
+        source: owed.source,
+      });
+    } catch (error: unknown) {
+      if (this.errorCode(error) !== PRISMA_UNIQUE_CONSTRAINT_VIOLATION)
+        throw error;
+      await this.release({
+        organizationId: reservation.organizationId,
+        reason: 'expiry',
+        reservationId: reservation.id,
+      });
+    }
   }
 
   private async reconcileInterpolation(

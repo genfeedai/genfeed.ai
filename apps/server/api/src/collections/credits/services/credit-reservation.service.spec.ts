@@ -8,7 +8,11 @@ import { BusinessLogicException } from '@api/exceptions/business-logic.exception
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
-import { CreditReservationStatus, Platform } from '@genfeedai/contracts';
+import {
+  ActivitySource,
+  CreditReservationStatus,
+  Platform,
+} from '@genfeedai/contracts';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -1093,6 +1097,146 @@ describe('CreditReservationService', () => {
       );
     },
   );
+
+  describe('owed settlements', () => {
+    const owed = {
+      actualCredits: 12,
+      actorUserId: 'user_1',
+      description: 'Managed inference image',
+      settlementIdempotencyKey: 'managed-inference:work_1:settled',
+      source: ActivitySource.IMAGE_GENERATION,
+    };
+    const owedHold = {
+      actorUserId: 'user_1',
+      amount: 20,
+      id: 'res_1',
+      metadata: { owedSettlement: owed, purpose: 'text' },
+      organizationId: 'org_1',
+      workloadId: 'work_1',
+      workloadType: 'managed-inference',
+    };
+
+    it('keeps the owed charge on the open hold and makes it due now', async () => {
+      const now = new Date('2026-12-20T20:00:00.000Z');
+      prisma.creditReservation.findFirst.mockResolvedValue({
+        ...owedHold,
+        metadata: { purpose: 'text' },
+        status: CreditReservationStatus.RESERVED,
+      });
+
+      await expect(
+        service.recordOwedSettlement(
+          { organizationId: 'org_1', owed, reservationId: 'res_1' },
+          now,
+        ),
+      ).resolves.toBe(true);
+
+      expect(prisma.creditReservation.updateMany).toHaveBeenCalledWith({
+        data: {
+          expiresAt: now,
+          metadata: { owedSettlement: owed, purpose: 'text' },
+        },
+        where: expect.objectContaining({
+          id: 'res_1',
+          isDeleted: false,
+          organizationId: 'org_1',
+          status: CreditReservationStatus.RESERVED,
+        }),
+      });
+    });
+
+    it.each([
+      [
+        'a hold that is no longer open',
+        { status: CreditReservationStatus.SETTLED },
+      ],
+      [
+        'a charge above what the hold took',
+        { amount: 10, status: CreditReservationStatus.RESERVED },
+      ],
+    ])('keeps nothing on %s', async (_case, row) => {
+      prisma.creditReservation.findFirst.mockResolvedValue({
+        ...owedHold,
+        metadata: null,
+        ...row,
+      });
+
+      await expect(
+        service.recordOwedSettlement({
+          organizationId: 'org_1',
+          owed,
+          reservationId: 'res_1',
+        }),
+      ).resolves.toBe(false);
+      expect(prisma.creditReservation.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('charges an owed hold at expiry under the key its work would have used', async () => {
+      mockDueReservations([owedHold]);
+      const settle = vi.spyOn(service, 'settle').mockResolvedValue({} as never);
+      const release = vi.spyOn(service, 'release');
+
+      await expect(service.expireDue()).resolves.toBe(1);
+
+      expect(settle).toHaveBeenCalledWith({
+        actorUserId: 'user_1',
+        actualAmount: 12,
+        description: 'Managed inference image',
+        organizationId: 'org_1',
+        reservationId: 'res_1',
+        settlementIdempotencyKey: 'managed-inference:work_1:settled',
+        source: ActivitySource.IMAGE_GENERATION,
+      });
+      expect(release).not.toHaveBeenCalled();
+    });
+
+    it('gives an owed hold back when a retry of the same work was already charged', async () => {
+      mockDueReservations([owedHold]);
+      vi.spyOn(service, 'settle').mockRejectedValue(
+        Object.assign(new Error('Unique constraint'), { code: 'P2002' }),
+      );
+      const release = vi
+        .spyOn(service, 'release')
+        .mockResolvedValue({} as never);
+
+      await expect(service.expireDue()).resolves.toBe(1);
+
+      expect(release).toHaveBeenCalledWith({
+        organizationId: 'org_1',
+        reason: 'expiry',
+        reservationId: 'res_1',
+      });
+    });
+
+    it('keeps an owed hold for the next sweep when its charge fails', async () => {
+      mockDueReservations([owedHold]);
+      vi.spyOn(service, 'settle').mockRejectedValue(
+        new Error('wallet unavailable'),
+      );
+      const release = vi.spyOn(service, 'release');
+
+      await expect(service.expireDue()).resolves.toBe(0);
+
+      expect(release).not.toHaveBeenCalled();
+    });
+
+    it('still gives back an expired hold that owes nothing', async () => {
+      mockDueReservations([{ ...owedHold, metadata: { purpose: 'text' } }]);
+      const settle = vi.spyOn(service, 'settle');
+      const release = vi
+        .spyOn(service, 'release')
+        .mockResolvedValue({} as never);
+
+      await expect(service.expireDue()).resolves.toBe(1);
+
+      expect(settle).not.toHaveBeenCalled();
+      expect(release).toHaveBeenCalledWith({
+        organizationId: 'org_1',
+        reason: 'expiry',
+        reservationId: 'res_1',
+      });
+    });
+  });
 
   describe('bindOutput', () => {
     const pool = (overrides: Record<string, unknown> = {}) => ({

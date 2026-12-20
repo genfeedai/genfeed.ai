@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { type ContentPlanItemDocument } from '@api/collections/content-plan-items/schemas/content-plan-item.schema';
 import { ContentPlanItemsService } from '@api/collections/content-plan-items/services/content-plan-items.service';
 import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
@@ -308,6 +309,27 @@ export class ContentExecutionService {
     return `content-plan-item:${itemId}`;
   }
 
+  /**
+   * Running the same item again with the same inputs charges nothing more:
+   * an item generated and charged whose post was not saved is not charged on
+   * retry. An item edited since is new work and is charged.
+   */
+  private chargeScope(item: ContentPlanItemDocument): string {
+    const inputs = createHash('sha256')
+      .update(
+        JSON.stringify({
+          pipelineSteps: item.pipelineSteps ?? null,
+          platforms: item.platforms ?? [],
+          prompt: item.prompt ?? null,
+          skillSlug: item.skillSlug ?? null,
+          topic: item.topic ?? null,
+          type: item.type,
+        }),
+      )
+      .digest('hex');
+    return `${this.postIdempotencyKey(String(item.id))}:${inputs}`;
+  }
+
   private async executeSkillItem(
     organizationId: string,
     brandId: string,
@@ -334,6 +356,7 @@ export class ContentExecutionService {
         topic: itemTopic,
       },
       userId,
+      { chargeScope: this.chargeScope(item) },
     );
 
     const post = await this.reviewablePostsService.create({
@@ -478,15 +501,18 @@ export class ContentExecutionService {
     // Content-plan items store no persona, so the run acts as the brand
     // alone and publishes nothing (`publishMode: 'none'`).
     const pipelineResult =
-      await this.contentOrchestrationService.generateAndPublish({
-        brandId,
-        organizationId,
-        platforms: itemPlatforms,
-        prompt: itemPrompt,
-        publishMode: 'none',
-        steps,
-        userId,
-      });
+      await this.contentOrchestrationService.generateAndPublish(
+        {
+          brandId,
+          organizationId,
+          platforms: itemPlatforms,
+          prompt: itemPrompt,
+          publishMode: 'none',
+          steps,
+          userId,
+        },
+        { chargeScope: this.chargeScope(item) },
+      );
 
     if (pipelineResult.status === 'failed') {
       const errorMsg =

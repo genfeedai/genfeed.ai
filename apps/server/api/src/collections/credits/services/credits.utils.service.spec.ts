@@ -31,6 +31,7 @@ describe('CreditsUtilsService', () => {
     resolveForOrganization: vi.fn(),
   };
   const creditReservationService = {
+    recordOwedSettlement: vi.fn(),
     release: vi.fn(),
     reserve: vi.fn(),
     settle: vi.fn(),
@@ -1143,6 +1144,18 @@ describe('CreditsUtilsService', () => {
       expect(websocketService.emit).toHaveBeenCalledWith('/credits/org_1', {
         balance: 100,
       });
+    });
+
+    it('keeps the balance where it is when a hold records what it still owes', async () => {
+      const service = buildService();
+      creditReservationService.recordOwedSettlement.mockResolvedValueOnce(true);
+
+      await expect(
+        service.recordOwedSettlement(
+          {} as Parameters<CreditsUtilsService['recordOwedSettlement']>[0],
+        ),
+      ).resolves.toBe(true);
+      expect(websocketService.emit).not.toHaveBeenCalled();
     });
 
     it('never fails billing when the balance event cannot be published', async () => {

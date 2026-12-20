@@ -1,3 +1,7 @@
+import type {
+  OwedSettlement,
+  RecordOwedSettlementInput,
+} from '@api/collections/credits/interfaces/owed-settlement.interface';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
 import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
@@ -27,6 +31,7 @@ export function createStepChargeLedger(
     workloadType: string;
   }[] = [];
   const settlementKeys = new Set<string>();
+  const owed = new Map<string, OwedSettlement>();
 
   const available = () => {
     const held = [...holds.values(), ...outputs.values()];
@@ -68,6 +73,11 @@ export function createStepChargeLedger(
       };
     },
     getOrganizationCreditsBalance: async () => available(),
+    recordOwedSettlement: async (params: RecordOwedSettlementInput) => {
+      if (!holds.has(params.reservationId)) return false;
+      owed.set(params.reservationId, params.owed);
+      return true;
+    },
     releaseReservation: async (params: { reservationId: string }) => {
       holds.delete(params.reservationId);
     },
@@ -144,6 +154,8 @@ export function createStepChargeLedger(
     errors,
     heldCredits: () =>
       [...holds.values()].reduce((sum, amount) => sum + amount, 0),
+    /** What finished work still owes, by the hold that keeps it. */
+    owedSettlements: () => Object.fromEntries(owed),
     /** The provider a bound output waits for, so recovery asks it first. */
     outputIntent: (ingredientId: string) => intents.get(ingredientId),
     /** Credits held for outputs whose provider has not called back yet. */

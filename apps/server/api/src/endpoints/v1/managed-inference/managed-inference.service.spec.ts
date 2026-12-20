@@ -61,8 +61,9 @@ function setup({
     status: 'succeeded',
   } as Record<string, unknown>,
   providerError = null as Error | null,
+  settleError = undefined as Error | undefined,
 } = {}) {
-  const ledger = createStepChargeLedger({ balance });
+  const ledger = createStepChargeLedger({ balance, settleError });
   const providerRuns: { input: unknown; model: string; provider: string }[] =
     [];
   const runtimeJobs = new Map<string, unknown>();
@@ -223,6 +224,23 @@ describe('ManagedInferenceService', () => {
 
     expect(creditsDebited).toBe(4);
     expect(ledger.charges).toEqual([4]);
+  });
+
+  it('reports no debit when the charge for a finished image cannot be settled', async () => {
+    const { ledger, service } = setup({
+      settleError: new Error('wallet unavailable'),
+    });
+
+    const result = await service.execute(falImage, request);
+
+    expect(result).toMatchObject({
+      creditsDebited: 0,
+      output: { url: expect.any(String) },
+    });
+    expect(ledger.charges).toEqual([]);
+    expect(ledger.owedSettlements()).toEqual({
+      'hold-1': expect.objectContaining({ actualCredits: 4 }),
+    });
   });
 
   it('returns the media fal made', async () => {

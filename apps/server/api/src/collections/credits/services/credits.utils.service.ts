@@ -1,4 +1,5 @@
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import type { RecordOwedSettlementInput } from '@api/collections/credits/interfaces/owed-settlement.interface';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { publishAvailableBalance } from '@api/collections/credits/services/credit-balance-event.util';
 import { computeCycleCredits } from '@api/collections/credits/services/credit-cycle-metrics.util';
@@ -996,5 +997,10 @@ export class CreditsUtilsService implements ICreditsUtilsService {
   /** Whether the organization never paid (see `readIsNeverPaid`). */
   isNeverPaid(organizationId: string): Promise<boolean> {
     return readIsNeverPaid(this.prisma, organizationId);
+  }
+
+  /** The hold stays held until the expiry sweep charges it, so the balance does not move. */
+  recordOwedSettlement(input: RecordOwedSettlementInput): Promise<boolean> {
+    return this.creditReservationService.recordOwedSettlement(input);
   }
 }
