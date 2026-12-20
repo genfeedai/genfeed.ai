@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { playwrightApiEndpoint } from '../e2e/config/environment';
+import {
+  liveApiHostname,
+  playwrightApiEndpoint,
+} from '../e2e/config/environment';
 
 /**
  * Local-only: hydrate the Playwright RUNNER process from `apps/web/.env.local`
@@ -225,7 +228,13 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         baseURL: appBaseURL,
         launchOptions: {
-          args: ['--disable-web-security'], // For API mocking
+          args: [
+            '--disable-web-security', // For API mocking
+            // CI builds bake in the live API address. Requests sent while a page
+            // closes (keepalive saves) skip page.route, so make that host
+            // unreachable. Mocked routes are answered before any DNS lookup.
+            `--host-resolver-rules=MAP ${liveApiHostname} ~NOTFOUND`,
+          ],
         },
         // Mocked API routes must own every request. An active production PWA
         // worker bypasses Playwright routing and leaks fake auth to the live API.
