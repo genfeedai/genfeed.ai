@@ -41,6 +41,10 @@ request that does not carry the secret.
 To connect a group, open the link Genfeed gives you and choose the group. You
 must be an admin of that group.
 
+To talk to the Genfeed agent, connect Telegram under Chat apps in your settings
+and write to the bot in a private chat. The conversation also appears in your
+Genfeed threads.
+
 Rotate the token through BotFather if it is exposed, then replace it in the
 server secret store before resuming automation.
 
@@ -57,6 +61,17 @@ WHATSAPP_TWILIO_PHONE_NUMBER=+15551234567
 The adapter sends text, media, and approved content-template messages and can
 read Twilio delivery status. Recipient numbers are normalized as WhatsApp
 addresses by the server.
+
+Twilio delivers messages to `POST /v1/webhooks/bot/whatsapp` on the API. In the
+Twilio console, open the WhatsApp sender and enter that address, starting with
+the value of `GENFEEDAI_WEBHOOKS_URL`, as the webhook for incoming messages.
+Genfeed checks Twilio's signature against that exact address and rejects every
+request that does not match. Add `#rc=2&rp=5xx,rt` to the address to have Twilio
+try again when the API does not answer.
+
+To talk to the Genfeed agent, connect WhatsApp under Chat apps in your settings
+and send the message it prepares. The conversation also appears in your Genfeed
+threads. WhatsApp accepts answers for 24 hours after your last message.
 
 ## Unipile
 

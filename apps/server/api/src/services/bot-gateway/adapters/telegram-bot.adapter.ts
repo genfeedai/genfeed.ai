@@ -1,13 +1,17 @@
 import { isMatchingSecret } from '@api/helpers/utils/secret-compare/secret-compare.util';
+import {
+  type BotTextCommand,
+  isBotTextCommand,
+  readBotCommandInput,
+  readBotTextCommand,
+} from '@api/services/bot-gateway/bot-text-command.util';
 import { telegramSenderLabel } from '@api/services/bot-gateway/telegram-sender-label.util';
 import type {
-  TelegramCommand,
   TelegramGroupStart,
   TelegramUpdate,
   TelegramUpdateMessage,
 } from '@api/services/bot-gateway/telegram-update.types';
 import {
-  BotCommandType,
   BotInteractionType,
   BotResponseType,
   CredentialPlatform,
@@ -25,24 +29,7 @@ import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
-const WHITESPACE_RUN_PATTERN = /\s+/;
-const LEADING_SLASH_PATTERN = /^\//;
 const LEADING_AT_SIGN_PATTERN = /^@/;
-
-const COMMANDS: ReadonlyMap<string, BotCommandType> = new Map([
-  ['link', BotCommandType.LINK],
-  ['new', BotCommandType.NEW_CONVERSATION],
-  ['prompt_image', BotCommandType.PROMPT_IMAGE],
-  ['prompt_video', BotCommandType.PROMPT_VIDEO],
-  ['prompt-image', BotCommandType.PROMPT_IMAGE],
-  ['prompt-video', BotCommandType.PROMPT_VIDEO],
-  ['set_brand', BotCommandType.SET_BRAND],
-  ['set-brand', BotCommandType.SET_BRAND],
-  // The button Telegram shows first, and what a t.me link with a code sends.
-  ['start', BotCommandType.LINK],
-  ['status', BotCommandType.STATUS],
-  ['unlink', BotCommandType.UNLINK],
-]);
 
 @Traced()
 @Injectable()
@@ -90,7 +77,7 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
 
   getInteractionType(body: unknown): BotInteractionType | null {
     const message = this.getCommandMessage(body);
-    if (!message?.text?.trim().startsWith('/')) {
+    if (!isBotTextCommand(message?.text)) {
       return null;
     }
 
@@ -98,7 +85,7 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
     // other bots, so it answers only what is clearly its own.
     if (
       message.chat?.type !== 'private' &&
-      !this.isOwnGroupCommand(this.readCommand(message.text))
+      !this.isOwnGroupCommand(readBotTextCommand(message.text))
     ) {
       return null;
     }
@@ -120,10 +107,10 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
       return null;
     }
 
-    if (!message.text.trim().startsWith('/')) {
+    if (!isBotTextCommand(message.text)) {
       return null;
     }
-    const command = this.readCommand(message.text);
+    const command = readBotTextCommand(message.text);
     if (
       command.name !== 'start' ||
       !command.args ||
@@ -149,37 +136,26 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
       return null;
     }
 
-    const parsed = this.readCommand(message.text);
-    const command = COMMANDS.get(parsed.name);
-    if (!command) {
+    const command = readBotTextCommand(message.text);
+    if (!command.type) {
       this.loggerService.warn(`${url} unknown command`, {
-        commandToken: parsed.name,
+        commandToken: command.name,
       });
       return null;
     }
 
-    const argsText = parsed.args;
     const chatId = String(message.chat.id);
 
     return {
+      ...readBotCommandInput(command.type, command.args),
       applicationId: 'telegram',
-      brandName:
-        command === BotCommandType.SET_BRAND && argsText ? argsText : undefined,
       chatId,
-      command,
+      command: command.type,
       interactionToken: chatId,
       isSharedChat: message.chat.type !== 'private',
-      linkCode:
-        command === BotCommandType.LINK && argsText ? argsText : undefined,
       platform: this.platform,
       platformUserId: String(message.from.id),
       platformUserLabel: telegramSenderLabel(message.from),
-      prompt:
-        (command === BotCommandType.PROMPT_IMAGE ||
-          command === BotCommandType.PROMPT_VIDEO) &&
-        argsText
-          ? argsText
-          : undefined,
       rawPayload: body,
     };
   }
@@ -268,16 +244,7 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
     return String(message.chat.id);
   }
 
-  private readCommand(text: string): TelegramCommand {
-    const [token = '', ...args] = text.trim().split(WHITESPACE_RUN_PATTERN);
-    const [name = '', botUsername] = token
-      .replace(LEADING_SLASH_PATTERN, '')
-      .toLowerCase()
-      .split('@');
-    return { args: args.join(' '), botUsername, name };
-  }
-
-  private isAddressedToBot(command: TelegramCommand): boolean {
+  private isAddressedToBot(command: BotTextCommand): boolean {
     return (
       !command.botUsername ||
       !this.botUsername ||
@@ -285,11 +252,11 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
     );
   }
 
-  private isOwnGroupCommand(command: TelegramCommand): boolean {
+  private isOwnGroupCommand(command: BotTextCommand): boolean {
     // `/start` in a group only ever connects the group; see `parseGroupStart`.
     return (
       command.name !== 'start' &&
-      COMMANDS.has(command.name) &&
+      Boolean(command.type) &&
       this.isAddressedToBot(command)
     );
   }
