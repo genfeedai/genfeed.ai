@@ -7,6 +7,15 @@ import {
   AGENT_THREAD_EXTERNAL_RUNTIME_CONFIG_KEY,
   toExternalToolCallMetadata,
 } from '@api/collections/agent-threads/utils/agent-thread-external-runtime.util';
+import {
+  AGENT_THREAD_MODEL_CHOICES_CONFIG_KEY,
+  readAgentThreadModelChoices,
+} from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
+import {
+  readStringField,
+  resolveRunState,
+  type WorkflowExecutionRecord,
+} from '@api/collections/agent-threads/utils/agent-thread-run-state.util';
 import { assertThreadMemoriesOwned } from '@api/collections/agent-threads/utils/assert-thread-memories-owned.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PageWindow } from '@api/helpers/dto/pagination-query.dto';
@@ -20,18 +29,17 @@ import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-resu
 import { resolveLastGeneratedAsset } from '@genfeedai/agent/server';
 import {
   AGENT_RUNTIME_ACTIVE_STATES,
-  AGENT_RUNTIME_STATE_THREAD_RUN_STATUS,
   AgentMessageRole,
   AgentRuntimeState,
   AgentThreadKind,
   AgentThreadMode,
   AgentThreadStatus,
   IngredientCategory,
-  resolveAgentRuntimeState,
 } from '@genfeedai/contracts';
 import {
   AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
   APP_ROUTES,
+  type ModelChoices,
 } from '@genfeedai/contracts/constants';
 import type {
   AgentThreadRunState,
@@ -42,6 +50,10 @@ import type {
   IAgentThreadExternalRuntime,
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import {
+  readRecordOrNull,
+  readRecordOrUndefined,
+} from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -69,12 +81,6 @@ type AgentThreadSummary = Partial<{
 type ThreadGeneratedAsset = {
   createdAt: string;
   url: string;
-};
-
-export type WorkflowExecutionRecord = {
-  createdAt?: Date;
-  id: string;
-  status: string;
 };
 
 /**
@@ -254,6 +260,7 @@ export class AgentThreadsService extends BaseService<
       title: string;
       systemPrompt: string;
       memoryEntryIds: string[];
+      modelChoices: ModelChoices;
     }>,
   ): Promise<AgentRoomDocument> {
     await assertThreadMemoriesOwned(
@@ -261,7 +268,37 @@ export class AgentThreadsService extends BaseService<
       organizationId,
       payload.memoryEntryIds,
     );
-    return this.updateThreadFields(threadId, organizationId, payload);
+    const { modelChoices, ...fields } = payload;
+    return this.updateThreadFields(threadId, organizationId, {
+      ...fields,
+      ...(modelChoices
+        ? {
+            config: await this.mergeModelChoices(
+              threadId,
+              organizationId,
+              modelChoices,
+            ),
+          }
+        : {}),
+    });
+  }
+
+  /** The picks live beside other settings in `config`, which must survive. */
+  private async mergeModelChoices(
+    threadId: string,
+    organizationId: string,
+    modelChoices: ModelChoices,
+  ): Promise<Record<string, unknown>> {
+    const thread = await this.findOne(
+      scopedWhere(organizationId, { id: threadId }),
+    );
+    if (!thread) {
+      throw new NotFoundException('Thread', threadId);
+    }
+    return {
+      ...readRecordOrNull(thread.config),
+      [AGENT_THREAD_MODEL_CHOICES_CONFIG_KEY]: modelChoices,
+    };
   }
 
   /**
@@ -390,6 +427,11 @@ export class AgentThreadsService extends BaseService<
     const cloned = await this.create({
       ...(parent.runtimeKey ? { runtimeKey: parent.runtimeKey } : {}),
       brandId: parent.brandId,
+      config: {
+        [AGENT_THREAD_MODEL_CHOICES_CONFIG_KEY]: readAgentThreadModelChoices(
+          parent.config,
+        ),
+      },
       contextVersion: 1,
       isLegacyBrandFallbackEligible: false,
       organizationId: parent.organizationId,
@@ -569,6 +611,7 @@ export class AgentThreadsService extends BaseService<
         : undefined;
       return {
         ...thread,
+        modelChoices: readAgentThreadModelChoices(thread.config),
         ...(brandLabel ? { brandLabel } : {}),
         ...this.buildThreadSummary(
           String(thread.id),
@@ -677,11 +720,11 @@ export class AgentThreadsService extends BaseService<
     const lastGeneratedAsset = resolveLastGeneratedAsset({
       ingredient: latestAsset,
       metadata: snapshot
-        ? this.asRecord(snapshot.lastAssistantMessage)?.metadata
+        ? readRecordOrUndefined(snapshot.lastAssistantMessage)?.metadata
         : undefined,
       metadataCreatedAt: snapshot
-        ? this.readString(
-            this.asRecord(snapshot.lastAssistantMessage),
+        ? readStringField(
+            readRecordOrUndefined(snapshot.lastAssistantMessage),
             'createdAt',
           )
         : undefined,
@@ -695,7 +738,7 @@ export class AgentThreadsService extends BaseService<
       pendingInputCount,
       runStatus,
       runtimeState,
-    } = this.resolveRunState(snapshot, latestExecution);
+    } = resolveRunState(snapshot, latestExecution);
 
     if (!snapshot) {
       return {
@@ -712,8 +755,8 @@ export class AgentThreadsService extends BaseService<
       };
     }
 
-    const inputRequestId = this.readString(
-      this.asRecord(pendingInputRequests.at(-1)),
+    const inputRequestId = readStringField(
+      readRecordOrUndefined(pendingInputRequests.at(-1)),
       'requestId',
     );
     const decisionHref = this.buildDecisionHref(threadId, {
@@ -721,27 +764,29 @@ export class AgentThreadsService extends BaseService<
       inputRequestId,
       runtimeState,
     });
-    const lastAssistantMessage = this.asRecord(snapshot.lastAssistantMessage);
+    const lastAssistantMessage = readRecordOrUndefined(
+      snapshot.lastAssistantMessage,
+    );
     const lastMeaningfulTimelineAssistant = [...(snapshot.timeline ?? [])]
       .reverse()
-      .map((entry) => this.asRecord(entry))
+      .map((entry) => readRecordOrUndefined(entry))
       .find(
         (entry) =>
-          this.readString(entry, 'kind') === 'assistant' &&
-          Boolean(this.readString(entry, 'detail')?.trim()),
+          readStringField(entry, 'kind') === 'assistant' &&
+          Boolean(readStringField(entry, 'detail')?.trim()),
       );
     const lastAssistantPreview =
-      this.readString(lastAssistantMessage, 'content')?.trim() ||
-      this.readString(lastMeaningfulTimelineAssistant, 'detail')?.trim();
+      readStringField(lastAssistantMessage, 'content')?.trim() ||
+      readStringField(lastMeaningfulTimelineAssistant, 'detail')?.trim();
     const lastActivityAt =
       (lastAssistantPreview
-        ? this.readString(lastAssistantMessage, 'content')?.trim()
-          ? this.readString(lastAssistantMessage, 'createdAt')
-          : this.readString(lastMeaningfulTimelineAssistant, 'createdAt')
+        ? readStringField(lastAssistantMessage, 'content')?.trim()
+          ? readStringField(lastAssistantMessage, 'createdAt')
+          : readStringField(lastMeaningfulTimelineAssistant, 'createdAt')
         : undefined) ??
-      this.readString(activeRun, 'completedAt') ??
-      this.readString(activeRun, 'startedAt') ??
-      this.readString(this.asRecord(snapshot), 'updatedAt');
+      readStringField(activeRun, 'completedAt') ??
+      readStringField(activeRun, 'startedAt') ??
+      readStringField(readRecordOrUndefined(snapshot), 'updatedAt');
 
     return {
       attentionState:
@@ -758,84 +803,10 @@ export class AgentThreadsService extends BaseService<
       lastAssistantPreview: lastAssistantPreview?.slice(0, 280),
       lastGeneratedAssetUrl: lastGeneratedAsset?.url,
       pendingInputCount,
-      runId: latestExecution?.id ?? this.readString(activeRun, 'runId'),
+      runId: latestExecution?.id ?? readStringField(activeRun, 'runId'),
       runStatus,
       runtimeState,
       statusSequence: snapshot.lastSequence ?? 0,
-    };
-  }
-
-  /**
-   * The one place a thread's run state is derived from its projected snapshot
-   * and latest execution. The thread list (`buildThreadSummary`) and the
-   * status push (`AgentThreadStatusPublisherService`) both call it, so a
-   * pushed status can never disagree with the list.
-   */
-  private resolveRunState(
-    snapshot: AgentThreadSnapshotDocument | null | undefined,
-    latestExecution?: WorkflowExecutionRecord | null,
-  ): AgentThreadRunState & {
-    activeRun: Record<string, unknown> | undefined;
-    hasPendingConfirmation: boolean;
-    isLatestRun: boolean;
-    pendingInputRequests: unknown[];
-  } {
-    if (!snapshot) {
-      const runtimeState = resolveAgentRuntimeState({
-        workflowStatus: latestExecution?.status,
-      });
-      return {
-        activeRun: undefined,
-        hasPendingConfirmation: false,
-        isLatestRun: true,
-        pendingInputCount: 0,
-        pendingInputRequests: [],
-        runStatus: AGENT_RUNTIME_STATE_THREAD_RUN_STATUS[runtimeState],
-        runtimeState,
-      };
-    }
-
-    const activeRun = this.asRecord(snapshot.activeRun);
-    const isLatestRun =
-      !latestExecution ||
-      this.readString(activeRun, 'runId') === latestExecution.id;
-    const decisionsAllowed =
-      isLatestRun &&
-      !['FAILED', 'CANCELLED'].includes(latestExecution?.status ?? '') &&
-      !['failed', 'cancelled', 'interrupted'].includes(
-        this.readString(activeRun, 'status') ?? '',
-      );
-    const pendingInputRequests =
-      decisionsAllowed && Array.isArray(snapshot.pendingInputRequests)
-        ? snapshot.pendingInputRequests
-        : [];
-    const pendingInputCount = pendingInputRequests.length;
-    const pendingApprovals =
-      decisionsAllowed && Array.isArray(snapshot.pendingApprovals)
-        ? snapshot.pendingApprovals.length
-        : 0;
-    const hasPendingConfirmation =
-      decisionsAllowed &&
-      (pendingApprovals > 0 ||
-        Boolean(this.asRecord(snapshot.latestProposedPlan)?.awaitingApproval));
-    const rawRunStatus = isLatestRun
-      ? this.readString(activeRun, 'status')
-      : undefined;
-    const runtimeState = resolveAgentRuntimeState({
-      hasPendingConfirmation,
-      pendingInputCount,
-      snapshotStatus: rawRunStatus,
-      workflowStatus: latestExecution?.status,
-    });
-
-    return {
-      activeRun,
-      hasPendingConfirmation,
-      isLatestRun,
-      pendingInputCount,
-      pendingInputRequests,
-      runStatus: AGENT_RUNTIME_STATE_THREAD_RUN_STATUS[runtimeState],
-      runtimeState,
     };
   }
 
@@ -844,7 +815,7 @@ export class AgentThreadsService extends BaseService<
     snapshot: AgentThreadSnapshotDocument | null | undefined,
     latestExecution?: WorkflowExecutionRecord | null,
   ): AgentThreadRunState {
-    const { pendingInputCount, runStatus, runtimeState } = this.resolveRunState(
+    const { pendingInputCount, runStatus, runtimeState } = resolveRunState(
       snapshot,
       latestExecution,
     );
@@ -1008,7 +979,7 @@ export class AgentThreadsService extends BaseService<
   private normalizeSnapshot(
     record: Record<string, unknown>,
   ): AgentThreadSnapshotDocument {
-    const data = this.asRecord(record.data) ?? {};
+    const data = readRecordOrUndefined(record.data) ?? {};
 
     return {
       ...(record as unknown as AgentThreadSnapshotDocument),
@@ -1018,23 +989,5 @@ export class AgentThreadsService extends BaseService<
           : undefined,
       ...(data as Partial<AgentThreadSnapshotDocument>),
     };
-  }
-
-  private asRecord(value: unknown): Record<string, unknown> | undefined {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      return undefined;
-    }
-
-    return value as Record<string, unknown>;
-  }
-
-  private readString(
-    value: Record<string, unknown> | undefined,
-    key: string,
-  ): string | undefined {
-    const candidate = value?.[key];
-    return typeof candidate === 'string' && candidate.length > 0
-      ? candidate
-      : undefined;
   }
 }

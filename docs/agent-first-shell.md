@@ -37,6 +37,13 @@ and in the phone drawer. There is no app rail and no app switcher.
   phone drawer is open or closed.
 - Connectors, Settings and the account menu sit at the foot.
 
+## Page height
+
+The shell fills the space the top bar, banner and page header leave, at every
+width. A page scrolls inside it and the document does not, so on a phone the
+page header stays in view. Routes outside the shell, such as admin, still scroll
+with the document on phones.
+
 ## Runtime contract
 
 - There is no `conversation_shell` configuration key.

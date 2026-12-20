@@ -16,6 +16,7 @@ import {
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
   ByokProvider,
@@ -260,6 +261,7 @@ describe('AvatarVideoGenerationService', () => {
         new AvatarVideoModelService(
           routerService as never,
           modelRegistration as never,
+          testConversationModelChoice(),
         ),
         byokService as never,
         heygenService as never,

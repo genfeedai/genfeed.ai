@@ -8,6 +8,7 @@ import {
   SpeedTier,
 } from '..';
 import {
+  AGENT_CHAT_CAPABILITY,
   AGENT_CHAT_MODEL_KEYS,
   AGENT_CHAT_MODELS,
   DEFAULT_AGENT_CHAT_MODEL_KEY,
@@ -27,7 +28,6 @@ import {
 } from './lowest-cost-models.constant';
 import { MODEL_OUTPUT_CAPABILITIES } from './model-capabilities.constant';
 import {
-  AGENT_CHAT_CAPABILITY,
   getModelCatalogForDeployment,
   POST_ENHANCEMENT_CREDITS,
   UNIFIED_MODEL_CATALOG,

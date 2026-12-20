@@ -85,7 +85,6 @@ function renderRow(
         isSelected={props.isSelected ?? false}
         onToggle={props.onToggle ?? vi.fn()}
         onFavoriteToggle={props.onFavoriteToggle ?? vi.fn()}
-        selectionMode="single"
         isLocked={props.isLocked}
         lockReason={props.lockReason}
       />
@@ -109,7 +108,9 @@ describe('ModelSelectorModelItem', () => {
     expect(
       within(row).getByRole('img', { name: 'Google' }),
     ).toBeInTheDocument();
-    expect(within(row).getByRole('img', { name: 'Video' })).toBeInTheDocument();
+    expect(
+      within(row).queryByRole('img', { name: 'Video' }),
+    ).not.toBeInTheDocument();
     expect(within(row).getByRole('img', { name: 'Audio' })).toBeInTheDocument();
     expect(within(row).getByRole('img', { name: 'Fast' })).toBeInTheDocument();
     expect(row.textContent).not.toContain('Audio');
@@ -205,24 +206,6 @@ describe('ModelSelectorModelItem', () => {
     });
 
     expect(onToggle).not.toHaveBeenCalled();
-  });
-
-  it('does not nest an interactive checkbox inside multi-select options', () => {
-    render(
-      <TooltipProvider delayDuration={0}>
-        <ModelSelectorModelItem
-          isSelected
-          onFavoriteToggle={vi.fn()}
-          onToggle={vi.fn()}
-          option={createOption({ key: 'google/veo-3', label: 'Veo 3' })}
-          selectionMode="multi"
-        />
-      </TooltipProvider>,
-    );
-
-    const row = screen.getByRole('option');
-    expect(row).toHaveAttribute('aria-selected', 'true');
-    expect(within(row).queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
   it('does not select the model when pointer down starts on favorite', () => {

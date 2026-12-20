@@ -56,9 +56,12 @@ const flushAnimationFrame = () =>
   });
 
 describe('runDesktopCliAgentTurn', () => {
+  const updateThread = vi.fn();
+  const apiService = { updateThread };
   let activeTurnRef: DesktopCliAgentTurnHandleRef;
 
   beforeEach(() => {
+    updateThread.mockReset().mockResolvedValue({});
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
     activeTurnRef = { current: null };
   });
@@ -82,6 +85,7 @@ describe('runDesktopCliAgentTurn', () => {
     const first = createBridge();
     void runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge: first.bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -92,6 +96,7 @@ describe('runDesktopCliAgentTurn', () => {
     const second = createBridge();
     void runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge: second.bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -100,6 +105,71 @@ describe('runDesktopCliAgentTurn', () => {
 
     expect(first.requests[0]?.model).toBe('opus');
     expect(second.requests[0]).not.toHaveProperty('model');
+  });
+
+  it('creates the conversation with the picks made before it existed', async () => {
+    const image = { choiceId: 'hd', modelKey: '' } as const;
+    useAgentChatStore.setState({ draftModelChoices: { image } });
+    const first = createBridge();
+    void runDesktopCliAgentTurn({
+      activeTurnRef,
+      apiService,
+      bridge: first.bridge,
+      content: 'Hi',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+
+    expect(first.requests[0]?.modelChoices).toEqual({ image });
+    const { draftModelChoices, threads } = useAgentChatStore.getState();
+    expect(threads[0]).toMatchObject({
+      id: 'thread-new',
+      modelChoices: { image },
+    });
+    expect(draftModelChoices).toEqual({});
+  });
+
+  it('saves a pick changed while the conversation was being created', async () => {
+    const image = { choiceId: 'hd', modelKey: '' } as const;
+    const video = { choiceId: 'draft', modelKey: '' } as const;
+    useAgentChatStore.setState({ draftModelChoices: { image } });
+    const first = createBridge();
+    void runDesktopCliAgentTurn({
+      activeTurnRef,
+      apiService,
+      bridge: first.bridge,
+      content: 'Hi',
+      runtimeKey: 'local/claude-cli',
+    });
+    useAgentChatStore.getState().setDraftModelChoices({ image, video });
+    await flush();
+
+    expect(first.requests[0]?.modelChoices).toEqual({ image });
+    expect(updateThread).toHaveBeenCalledWith('thread-new', {
+      modelChoices: { image, video },
+    });
+    expect(useAgentChatStore.getState().threads[0]?.modelChoices).toEqual({
+      image,
+      video,
+    });
+  });
+
+  it('keeps draft picks out of a conversation that already exists', async () => {
+    useAgentChatStore.setState({
+      activeThreadId: 'thread-1',
+      draftModelChoices: { image: { choiceId: 'hd', modelKey: '' } },
+    });
+    const first = createBridge();
+    void runDesktopCliAgentTurn({
+      activeTurnRef,
+      apiService,
+      bridge: first.bridge,
+      content: 'Hi',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+
+    expect(first.requests[0]).not.toHaveProperty('modelChoices');
   });
 
   it('sends the visible page, without the page controls', async () => {
@@ -125,6 +195,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     void runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Make it cinematic',
       runtimeKey: 'local/claude-cli',
@@ -145,6 +216,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     void runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -161,6 +233,7 @@ describe('runDesktopCliAgentTurn', () => {
       const allowed = createBridge();
       void runDesktopCliAgentTurn({
         activeTurnRef,
+        apiService,
         bridge: allowed.bridge,
         supportsWorkspaceFolder: true,
         content: 'Cut the intro',
@@ -170,6 +243,7 @@ describe('runDesktopCliAgentTurn', () => {
 
       const denied = createBridge();
       void runDesktopCliAgentTurn({
+        apiService,
         activeTurnRef: { current: null },
         bridge: denied.bridge,
         supportsWorkspaceFolder: false,
@@ -193,6 +267,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     void runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -221,6 +296,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     const done = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Write a post',
       runtimeKey: 'local/claude-cli',
@@ -326,6 +402,7 @@ describe('runDesktopCliAgentTurn', () => {
     const { bridge, emit } = createBridge();
     const done = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Make an image',
       runtimeKey: 'local/claude-cli',
@@ -366,6 +443,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     const done = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Make an image',
       runtimeKey: 'local/claude-cli',
@@ -402,6 +480,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     const done = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -428,6 +507,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     const done = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Plan my week',
       runtimeKey: 'local/codex-cli',
@@ -464,6 +544,7 @@ describe('runDesktopCliAgentTurn', () => {
     const first = createBridge();
     const failing = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge: first.bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -486,6 +567,7 @@ describe('runDesktopCliAgentTurn', () => {
     const controller = new AbortController();
     const cancelled = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge: second.bridge,
       content: 'Long task',
       options: { signal: controller.signal },
@@ -513,6 +595,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     await runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Hi',
       runtimeKey: 'local/claude-cli',
@@ -528,6 +611,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     await runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Look at this',
       options: {
@@ -564,6 +648,7 @@ describe('runDesktopCliAgentTurn', () => {
 
       const done = runDesktopCliAgentTurn({
         activeTurnRef,
+        apiService,
         bridge,
         content: 'Stream test',
         runtimeKey: 'local/claude-cli',
@@ -619,6 +704,7 @@ describe('runDesktopCliAgentTurn', () => {
 
     const done = runDesktopCliAgentTurn({
       activeTurnRef,
+      apiService,
       bridge,
       content: 'Design 3 thumbnail hooks',
       runtimeKey: 'local/claude-cli',

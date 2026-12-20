@@ -59,6 +59,7 @@ import {
   mapSnapshotWorkEvents,
   readSnapshotRunError,
 } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
+import { takeDraftModelChoices } from '@genfeedai/agent/utils/draft-model-choices.util';
 import { serializeAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { isMutationApprovalReplacement } from '@genfeedai/agent/utils/is-mutation-approval-replacement.util';
 import { syncAgentThreadFromTurn } from '@genfeedai/agent/utils/sync-agent-thread-from-turn';
@@ -510,6 +511,8 @@ export function createAgentStreamController(
     }
 
     const currentActiveThreadId = entry.activeStreamThreadRef.current;
+    // Read once so the retry below creates the conversation with the same picks.
+    const draft = takeDraftModelChoices(apiService, currentActiveThreadId);
 
     const preAssistantIds = collectAssistantMessageIds(
       presentationStore.getState().messages,
@@ -594,6 +597,7 @@ export function createAgentStreamController(
             generationSettings: sendOptions?.generationSettings,
             knowledgeSelection: sendOptions?.knowledgeSelection,
             model: resolvedModel,
+            modelChoices: draft.choices,
             requestedSkillSlugs: sendOptions?.requestedSkillSlugs,
             pageContext: requestPageContext,
             agentMode: sendOptions?.agentMode,
@@ -625,6 +629,7 @@ export function createAgentStreamController(
         !isCurrentAgentStreamEntry(entry) ||
         streamRuntime.ownerGeneration !== sendGeneration
       ) {
+        draft.drop();
         return;
       }
 
@@ -669,6 +674,7 @@ export function createAgentStreamController(
         response.contextVersion,
         response.brandId,
       );
+      draft.settle(response.threadId);
       setActiveRun(response.executionId, {
         startedAt: acceptedAt,
         status: 'running',

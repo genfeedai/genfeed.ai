@@ -106,6 +106,39 @@ function getOrCreateSetup(
   );
 }
 
+/**
+ * A result choice (Draft, HD) and an exact model answer the same question, so
+ * a setup holds only one of them: writing one releases the other.
+ */
+function withOneModelPick(
+  setup: GenerationSetup,
+  patch: Partial<GenerationSetupValues>,
+): GenerationSetup {
+  const {
+    modelChoice: choiceSource,
+    modelKey: keySource,
+    ...sources
+  } = setup.sources;
+  if (patch.modelChoice) {
+    return {
+      ...setup,
+      sources: choiceSource
+        ? { ...sources, modelChoice: choiceSource }
+        : sources,
+      values: { ...setup.values, modelKey: '' },
+    };
+  }
+  if (patch.modelKey === undefined) {
+    return setup;
+  }
+  const { modelChoice: _modelChoice, ...values } = setup.values;
+  return {
+    ...setup,
+    sources: keySource ? { ...sources, modelKey: keySource } : sources,
+    values,
+  };
+}
+
 export interface GenerationSetupState {
   /** Persisted. */
   setupByScope: Record<string, GenerationSetup>;
@@ -278,11 +311,14 @@ export const useGenerationSetupStore = create<GenerationSetupState>()(
           set({
             setupByScope: {
               ...get().setupByScope,
-              [scope]: {
-                presetId: hasDefinedEdit ? undefined : current.presetId,
-                sources,
-                values: { ...current.values, ...patch },
-              },
+              [scope]: withOneModelPick(
+                {
+                  presetId: hasDefinedEdit ? undefined : current.presetId,
+                  sources,
+                  values: { ...current.values, ...patch },
+                },
+                patch,
+              ),
             },
           });
         },
@@ -292,11 +328,14 @@ export const useGenerationSetupStore = create<GenerationSetupState>()(
           // A field the operator hand-picks is sticky and, if a preset is
           // pinned, diverges the setup from that preset — the pin is released
           // so subsequent edits are plain user edits, not a half-applied preset.
-          const next: GenerationSetup = {
-            presetId: hadPreset ? undefined : current.presetId,
-            sources: { ...current.sources, [key]: 'user' },
-            values: { ...current.values, [key]: value },
-          };
+          const next = withOneModelPick(
+            {
+              presetId: hadPreset ? undefined : current.presetId,
+              sources: { ...current.sources, [key]: 'user' },
+              values: { ...current.values, [key]: value },
+            },
+            { [key]: value },
+          );
 
           set({
             setupByScope: { ...get().setupByScope, [scope]: next },
@@ -323,6 +362,9 @@ export const useGenerationSetupStore = create<GenerationSetupState>()(
           ) as GenerationSetupFieldKey[]) {
             const source = current.sources[key];
             if (source === 'user' || source === 'preset') {
+              continue;
+            }
+            if (key === 'modelKey' && current.values.modelChoice) {
               continue;
             }
 
@@ -366,23 +408,34 @@ export const useGenerationSetupStore = create<GenerationSetupState>()(
           set({
             setupByScope: {
               ...get().setupByScope,
-              [scope]: {
-                presetId,
-                sources: nextSources,
-                values: nextValues,
-              },
+              [scope]: withOneModelPick(
+                { presetId, sources: nextSources, values: nextValues },
+                values,
+              ),
             },
           });
         },
 
         resetField: (scope, key, defaults) => {
           const current = getOrCreateSetup(get().setupByScope, scope, defaults);
-          if (!(key in current.sources) && !current.presetId) {
+          // Back to the default model also drops the result choice.
+          const hasChoiceToDrop =
+            key === 'modelKey' && Boolean(current.values.modelChoice);
+          if (
+            !(key in current.sources) &&
+            !current.presetId &&
+            !hasChoiceToDrop
+          ) {
             return;
           }
 
           const nextSources = { ...current.sources };
+          const nextValues = { ...current.values };
           delete nextSources[key];
+          if (hasChoiceToDrop) {
+            delete nextSources.modelChoice;
+            delete nextValues.modelChoice;
+          }
 
           set({
             setupByScope: {
@@ -392,7 +445,7 @@ export const useGenerationSetupStore = create<GenerationSetupState>()(
               [scope]: {
                 presetId: undefined,
                 sources: nextSources,
-                values: current.values,
+                values: nextValues,
               },
             },
           });
@@ -400,6 +453,7 @@ export const useGenerationSetupStore = create<GenerationSetupState>()(
 
         resetAll: (scope, defaults) => {
           const current = getOrCreateSetup(get().setupByScope, scope, defaults);
+          const { modelChoice: _modelChoice, ...values } = current.values;
 
           set({
             reasonsByScope: { ...get().reasonsByScope, [scope]: {} },
@@ -408,7 +462,7 @@ export const useGenerationSetupStore = create<GenerationSetupState>()(
               [scope]: {
                 presetId: undefined,
                 sources: {},
-                values: current.values,
+                values,
               },
             },
           });

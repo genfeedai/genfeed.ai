@@ -1196,26 +1196,23 @@ describe('UniversalWorkspaceShell', () => {
   });
 
   it.each([
-    ['/acme/moonrise/playground', true],
-    ['/acme/~/agent/thread-1', true],
-    ['/acme/moonrise/workspace', false],
-  ])(
-    'sizes %s to the space its header and banner leave: %s',
-    (pathname, isFilled) => {
-      navigation.pathname = pathname;
+    '/acme/moonrise/playground',
+    '/acme/~/agent/thread-1',
+    '/acme/moonrise/workspace',
+    '/acme/moonrise/publishing/calendar',
+  ])('sizes %s to the space its header and banner leave', (pathname) => {
+    navigation.pathname = pathname;
 
-      render(
-        <UniversalWorkspaceShell agentApiService={agentApiService}>
-          <div>Page</div>
-        </UniversalWorkspaceShell>,
-      );
+    render(
+      <UniversalWorkspaceShell agentApiService={agentApiService}>
+        <div>Page</div>
+      </UniversalWorkspaceShell>,
+    );
 
-      const regions = screen.getByTestId('workspace-shell-regions');
-      const hasScreenHeight = regions.className.includes('100dvh');
-      expect(hasScreenHeight).toBe(!isFilled);
-      expect(regions.classList.contains('flex-1')).toBe(isFilled);
-    },
-  );
+    const regions = screen.getByTestId('workspace-shell-regions');
+    expect(regions.className).not.toContain('100dvh');
+    expect(regions).toHaveClass('min-h-0', 'flex-1');
+  });
 
   it('restores a registered overlay above the canvas from a direct URL load', () => {
     navigation.pathname = '/acme/moonrise/storyboard';

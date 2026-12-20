@@ -89,6 +89,8 @@ export interface StudioPlaygroundComposerProps {
   savedModelSource?: SavedGenerationModel['source'];
   /** Blocks before quote/spend confirmation when inline prompt validation fails. */
   isPromptInvalid?: boolean;
+  /** An image goes in with the prompt, so choices resolve to models that take one. */
+  hasImageInput?: boolean;
   isCrunRestoreBlocked?: boolean;
   crunQuote?: UseCrunGenerationQuoteReturn;
   crunReferenceCount?: number;

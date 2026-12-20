@@ -41,6 +41,11 @@ export interface GenerationSetupValues {
   lighting?: string;
   /** Explicit lyrics/composition text — only meaningful for music models that support lyrics. */
   lyrics?: string;
+  /**
+   * The result asked for ('hd', 'product'…), which follows whichever model is
+   * recommended for it. Empty when an exact model or Auto is chosen.
+   */
+  modelChoice?: string;
   /** Empty string = Auto; the server RouterService resolves the model. */
   modelKey: string;
   mood?: string;

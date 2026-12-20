@@ -8,6 +8,7 @@ import type {
   AgentThreadStatus,
   RouterPriority,
 } from '@genfeedai/contracts';
+import type { ModelChoices } from '@genfeedai/contracts/constants/generation-choices.constant';
 import type {
   AgentArtifactReference,
   AgentDashboardOperation,
@@ -235,6 +236,8 @@ export interface AgentThread {
   kind?: AgentThreadKind;
   /** The thread that spawned this one, when it was spawned. */
   parentThreadId?: string | null;
+  /** What this conversation makes each type with. A type left out is on Auto. */
+  modelChoices?: ModelChoices;
   requestedModel?: string;
   runtimeKey?: string;
   title?: string;
@@ -407,6 +410,7 @@ export interface SendMessagePayload {
 export interface CreateThreadPayload {
   platform?: string | null;
   brandId?: string | null;
+  modelChoices?: ModelChoices;
   title?: string;
 }
 
@@ -437,6 +441,8 @@ export interface AgentChatPayload {
     resolution?: string;
   };
   knowledgeSelection?: KnowledgeSelection;
+  /** Picks made before the conversation existed; sent with its first message. */
+  modelChoices?: ModelChoices;
   content: string;
   model?: string;
   source?: 'agent' | 'proactive';

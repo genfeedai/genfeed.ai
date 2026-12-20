@@ -1,5 +1,5 @@
 import {
-  CostTier,
+  type CostTier,
   ModelLifecycle,
   QualityTier,
   SpeedTier,
@@ -9,11 +9,22 @@ import {
   extractBrandFromKey,
   formatCreditBalanceExact,
   formatCreditCost,
+  GENERATION_CHOICE_IDS,
   getBrandConfig,
+  isModelChoiceType,
+  isWritingChoiceType,
+  type ModelChoiceSelection,
+  resolveGenerationChoice,
+  resolveGenerationChoices,
+  resolveWritingChoiceModelKey,
 } from '@genfeedai/contracts/constants';
+import { SYSTEM_MODEL_PINS } from '@genfeedai/contracts/constants/system-model-pins.constant';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { getModelBrandIcon } from '@genfeedai/helpers/ui/icons/model-brand-icon';
 import type {
+  ModelChoiceOptionsProps,
+  ModelChoiceRow,
+  ModelChoiceSelectionInput,
   ModelSelectorCapability,
   ModelSelectorOption,
 } from '@genfeedai/props/ui/model-selector/model-selector.props';
@@ -23,8 +34,6 @@ const SEPARATOR_RUN_PATTERN = /[-_\s]+/;
 const DECIMAL_NUMBER_PATTERN = /^\d+(?:\.\d+)?$/;
 const TRAILING_PARENTHETICAL_PATTERN = /\s*\(([^)]+)\)\s*$/;
 const MODEL_FAMILY_VERSION_PATTERN = /^(.+?)-(\d+(?:\.\d+)?)(?:-(.+))?$/i;
-const WHITESPACE_RUN_PATTERN = /\s+/;
-const VERSION_LABEL_PATTERN = /^v?\d+(?:\.\d+)*$/i;
 
 const KNOWN_VARIANT_SUFFIXES = new Set([
   'avatar',
@@ -100,8 +109,7 @@ function getFallbackFamilyLabel(label: string): string {
 }
 
 /**
- * Family and variant no longer draw an accordion — the list is flat. They are
- * still parsed so siblings sort next to each other and so a search for the
+ * The list is flat. Family and variant are parsed so siblings sort next to each other and so a search for the
  * family name ("veo") surfaces every variant.
  */
 export function parseModelFamilyAndVariant(
@@ -172,7 +180,6 @@ function stripKnownVariantSuffixes(modelSlug: string): {
 export function transformModelsToOptions(
   models: readonly IModel[],
   favoriteModelKeys: string[],
-  sourceGroupResolver?: (model: IModel) => string | undefined,
 ): ModelSelectorOption[] {
   const favoritesSet = new Set(favoriteModelKeys);
 
@@ -205,7 +212,6 @@ export function transformModelsToOptions(
           : model.isDefault || model.isHighlighted
             ? ModelLifecycle.RECOMMENDED
             : ModelLifecycle.AVAILABLE),
-      sourceGroup: sourceGroupResolver?.(model),
       variantLabel: family.variantLabel,
     };
   });
@@ -346,53 +352,6 @@ export function getModelSpecCapabilities(
   return capabilities;
 }
 
-export const MODEL_FILTER_ALL = 'all';
-export const MODEL_FILTER_LEGACY = 'legacy';
-export const MODEL_FILTER_AUDIO = 'audio';
-export const MODEL_FILTER_FAST = 'fast';
-export const MODEL_FILTER_CHEAP = 'cheap';
-export const MODEL_FILTER_SOURCE_PREFIX = 'source:';
-
-export function isSourceFilter(filterId: string): boolean {
-  return filterId.startsWith(MODEL_FILTER_SOURCE_PREFIX);
-}
-
-export function getSourceFilterGroup(filterId: string): string {
-  return filterId.slice(MODEL_FILTER_SOURCE_PREFIX.length);
-}
-
-/**
- * One active filter at a time. Legacy is the only filter that opts *into*
- * deprecated rows; every other view hides them unless a search matches.
- */
-export function matchesModelFilter(
-  option: ModelSelectorOption,
-  filterId: string,
-): boolean {
-  if (filterId === MODEL_FILTER_LEGACY) {
-    return option.isDeprecated;
-  }
-
-  if (option.isDeprecated) {
-    return false;
-  }
-
-  switch (filterId) {
-    case MODEL_FILTER_ALL:
-      return true;
-    case MODEL_FILTER_AUDIO:
-      return hasModelAudio(option.model);
-    case MODEL_FILTER_FAST:
-      return option.model.speedTier === SpeedTier.FAST;
-    case MODEL_FILTER_CHEAP:
-      return option.costTier === CostTier.LOW;
-    default:
-      return isSourceFilter(filterId)
-        ? option.sourceGroup === getSourceFilterGroup(filterId)
-        : true;
-  }
-}
-
 export function buildModelSearchText(option: ModelSelectorOption): string {
   return [
     option.model.label,
@@ -436,101 +395,77 @@ export function sortModelOptions(
   });
 }
 
-/** One picker row: a lone model, or a family of two or more siblings. */
-export type ModelSelectorRowEntry =
-  | { kind: 'model'; option: ModelSelectorOption }
-  | {
-      kind: 'family';
-      familyKey: string;
-      familyLabel: string;
-      options: ModelSelectorOption[];
-    };
-
-/**
- * The words every sibling's label starts with ("GPT Image" for "GPT Image 2"
- * and "GPT Image 2.5 Flare"), so a group reads as the brand writes it rather
- * than as a title-cased slug. Falls back when the labels share no first word.
- */
-function getSharedLabelPrefix(
-  labels: readonly string[],
-  fallback: string,
-): string {
-  const [first, ...rest] = labels.map((label) =>
-    label.split(WHITESPACE_RUN_PATTERN),
-  );
-  const shared: string[] = [];
-
-  for (const [index, word] of (first ?? []).entries()) {
-    if (rest.some((words) => words[index] !== word)) break;
-    shared.push(word);
-  }
-
-  // A trailing version number belongs to a variant, not to the family name.
-  while (shared.length > 0 && VERSION_LABEL_PATTERN.test(shared.at(-1) ?? '')) {
-    shared.pop();
-  }
-
-  return shared.length > 0 ? shared.join(' ') : fallback;
+/** Saved selections can still hold a key the registry has since renamed. */
+export function findModelByKey(
+  models: readonly IModel[],
+  modelKey: string,
+): IModel | undefined {
+  return modelKey
+    ? models.find(
+        (model) => model.key === modelKey || model.aliases?.includes(modelKey),
+      )
+    : undefined;
 }
 
 /**
- * Folds siblings of one family ("GPT Image 2", "2.5 Flare", "2.5 Sunburst")
- * into a single entry at the position of the first one. A model with no
- * sibling stays a plain row, so a group is never a one-item accordion.
+ * What the picker shows as selected. A choice no available model can serve is
+ * not shown: the run falls back to the model key (or Auto), so the control
+ * says that too. Until the catalog loads the choice is taken at its word.
  */
-export function groupModelOptionsByFamily(
-  options: readonly ModelSelectorOption[],
-): ModelSelectorRowEntry[] {
-  const familyOptions = new Map<string, ModelSelectorOption[]>();
-
-  for (const option of options) {
-    const siblings = familyOptions.get(option.familyKey);
-    if (siblings) {
-      siblings.push(option);
-    } else {
-      familyOptions.set(option.familyKey, [option]);
-    }
-  }
-
-  const emittedFamilies = new Set<string>();
-  const entries: ModelSelectorRowEntry[] = [];
-
-  for (const option of options) {
-    const siblings = familyOptions.get(option.familyKey) ?? [option];
-
-    if (siblings.length < 2) {
-      entries.push({ kind: 'model', option });
-    } else if (!emittedFamilies.has(option.familyKey)) {
-      emittedFamilies.add(option.familyKey);
-      entries.push({
-        familyKey: option.familyKey,
-        familyLabel: getSharedLabelPrefix(
-          siblings.map((sibling) => sibling.model.label),
-          option.familyLabel,
-        ),
-        kind: 'family',
-        options: siblings,
-      });
-    }
-  }
-
-  return entries;
+export function toModelChoiceSelection({
+  choiceId,
+  hasImageInput = false,
+  modelKey,
+  models,
+  type,
+}: ModelChoiceSelectionInput): ModelChoiceSelection {
+  const isChoiceServed =
+    isModelChoiceType(type) &&
+    (models.length === 0 ||
+      resolveGenerationChoice(type, choiceId, models, { hasImageInput }) !==
+        undefined);
+  return choiceId && isChoiceServed
+    ? { choiceId, modelKey: '' }
+    : { choiceId: '', modelKey };
 }
 
-/** Recents keep their own recency order, so they are ordered by key, not name. */
-export function orderOptionsByKeys(
-  options: ModelSelectorOption[],
-  orderedKeys: readonly string[],
-): ModelSelectorOption[] {
-  const optionsByKey = new Map(
-    options.map((option) => [option.model.key, option]),
-  );
+/**
+ * Text is billed by length, so it has no price per result to show and no
+ * balance to check a single result against.
+ */
+export function isTextChoiceType(type: string): boolean {
+  return type === 'conversation' || isWritingChoiceType(type);
+}
 
-  return orderedKeys.reduce<ModelSelectorOption[]>((acc, key) => {
-    const option = optionsByKey.get(key);
-    if (option) {
-      acc.push(option);
-    }
-    return acc;
-  }, []);
+/** The results on offer for a type, each with the model it runs today. */
+export function getModelChoiceRows({
+  creditsAvailable,
+  hasImageInput = false,
+  models,
+  type,
+}: Pick<
+  ModelChoiceOptionsProps,
+  'creditsAvailable' | 'hasImageInput' | 'models' | 'type'
+>): ModelChoiceRow[] {
+  if (isWritingChoiceType(type)) {
+    return GENERATION_CHOICE_IDS[type].flatMap((id) => {
+      const modelKey = resolveWritingChoiceModelKey(id);
+      const pin = SYSTEM_MODEL_PINS.find((item) => item.modelKey === modelKey);
+      return pin ? [{ id, modelLabel: pin.modelLabel }] : [];
+    });
+  }
+  if (!isModelChoiceType(type)) {
+    return [];
+  }
+  return resolveGenerationChoices(type, models, { hasImageInput }).map(
+    ({ id, model }) =>
+      isTextChoiceType(type)
+        ? { id, modelLabel: model.label }
+        : {
+            costLabel: formatModelCostLabel(model),
+            id,
+            lockReason: getModelCreditLockReason(model.cost, creditsAvailable),
+            modelLabel: model.label,
+          },
+  );
 }

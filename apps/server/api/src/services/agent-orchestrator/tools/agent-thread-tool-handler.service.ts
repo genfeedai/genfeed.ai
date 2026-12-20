@@ -25,6 +25,7 @@ import {
 } from '@api/services/agent-orchestrator/tools/agent-thread-tool.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { resolveToolSchedulePrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
+import { ConversationModelChoiceService } from '@api/services/router/conversation-model-choice.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ActivitySource,
@@ -82,6 +83,7 @@ export class AgentThreadToolHandler {
     private readonly postsService: PostsService,
     private readonly brandedContentActions: BrandedContentActionsService,
     private readonly creditsUtilsService: CreditsUtilsService,
+    private readonly conversationModelChoice: ConversationModelChoiceService,
     @Optional()
     private readonly agentScopeContextService?: AgentScopeContextService,
   ) {}
@@ -154,6 +156,7 @@ export class AgentThreadToolHandler {
         brandId,
         count: input.count,
         defaultsUserId: interactiveUserId(ctx),
+        pickedModel: await this.conversationModelChoice.find('post', ctx),
         originalContent: stripMarkup(post.description),
         requestKey: randomUUID(),
         tone: input.tone ?? 'professional',

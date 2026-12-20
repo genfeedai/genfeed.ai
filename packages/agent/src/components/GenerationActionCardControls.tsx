@@ -4,17 +4,13 @@ import {
   GENERATION_PROMPT_COMPACT_ROWS,
   shouldOfferGenerationPromptPreview,
 } from '@genfeedai/agent/utils/generation-prompt-preview.util';
-import {
-  ButtonSize,
-  ButtonVariant,
-  type RouterPriority,
-} from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import type { ModelChoiceSelection } from '@genfeedai/contracts/constants';
 import type { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { SHELL_CONTROL_HEIGHT_CLASS } from '@ui/constants/shell-chrome.constant';
 import AspectRatioDropdown from '@ui/dropdowns/aspect-ratio/AspectRatioDropdown';
-import ModelSelectorPopover from '@ui/dropdowns/model-selector/ModelSelectorPopover';
-import { AUTO_MODEL_OPTION_VALUE } from '@ui/dropdowns/model-selector/model-selector.constants';
+import ModelChoicePicker from '@ui/dropdowns/model-selector/ModelChoicePicker';
 import { useModelFavorites } from '@ui/dropdowns/model-selector/useModelFavorites';
 import { Button } from '@ui/primitives/button';
 import {
@@ -51,12 +47,9 @@ type GenerationActionCardControlsProps = {
   isAllowlistEmpty?: boolean;
   onRetryLoadModels: () => void;
   filteredModels: GenerationModel[];
-  isAutoMode: boolean;
-  modelKey: string;
-  autoModelLabel: string;
-  prioritize: RouterPriority;
-  onPrioritizeChange: (value: RouterPriority) => void;
-  onModelChange: (name: string, values: string[]) => void;
+  hasImageInput: boolean;
+  modelSelection: ModelChoiceSelection;
+  onModelChange: (selection: ModelChoiceSelection) => void;
   outputs: number;
   maxOutputs: number;
   onOutputsChange: (value: number) => void;
@@ -106,11 +99,8 @@ export function GenerationActionCardControls({
   isAllowlistEmpty = false,
   onRetryLoadModels,
   filteredModels,
-  isAutoMode,
-  modelKey,
-  autoModelLabel,
-  prioritize,
-  onPrioritizeChange,
+  hasImageInput,
+  modelSelection,
   onModelChange,
   outputs,
   maxOutputs,
@@ -307,29 +297,18 @@ export function GenerationActionCardControls({
                 </span>
               </Button>
             ) : (
-              <div
-                className={isDisabled ? 'pointer-events-none opacity-50' : ''}
-              >
-                <ModelSelectorPopover
-                  name="models"
-                  className="w-44 min-w-0 max-w-full border-0 bg-transparent shadow-none hover:bg-hover"
-                  models={filteredModels}
-                  values={
-                    isAutoMode
-                      ? [AUTO_MODEL_OPTION_VALUE]
-                      : modelKey
-                        ? [modelKey]
-                        : []
-                  }
-                  autoLabel={autoModelLabel}
-                  prioritize={prioritize}
-                  onPrioritizeChange={onPrioritizeChange}
-                  favoriteModelKeys={favoriteModelKeys}
-                  onFavoriteToggle={onFavoriteToggle}
-                  onChange={onModelChange}
-                  selectionMode="single"
-                />
-              </div>
+              <ModelChoicePicker
+                className="w-44 min-w-0 max-w-full border-0 bg-transparent shadow-none hover:bg-hover"
+                favoriteModelKeys={favoriteModelKeys}
+                hasImageInput={hasImageInput}
+                isConversationScoped
+                isDisabled={isDisabled}
+                models={filteredModels}
+                onChange={onModelChange}
+                onFavoriteToggle={onFavoriteToggle}
+                selection={modelSelection}
+                type={isImage ? 'image' : 'video'}
+              />
             )}
           </div>
           <div className="shrink-0">

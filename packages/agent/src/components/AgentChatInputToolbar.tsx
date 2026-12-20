@@ -13,7 +13,7 @@ import PromptBarSubmitSlot from '@ui/prompt-bars/components/toolbar/PromptBarSub
 import PromptBarToolbar from '@ui/prompt-bars/components/toolbar/PromptBarToolbar';
 import { ChevronLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { memo, type ReactElement, useEffect } from 'react';
+import { memo, type ReactElement, type ReactNode, useEffect } from 'react';
 
 export interface AgentChatInputToolbarProps {
   canSendMessage: boolean;
@@ -28,6 +28,8 @@ export interface AgentChatInputToolbarProps {
   isListening: boolean;
   isTranscribing: boolean;
   isUploading: boolean;
+  /** The control for what this conversation makes things with. */
+  modelChoices?: ReactNode;
   generationMode: ConversationComposerGenerationMode;
   /** Live prompt text — drives Auto's keyword-based media inference. */
   promptText: string;
@@ -54,6 +56,7 @@ function AgentChatInputToolbarInner({
   isListening,
   isTranscribing,
   isUploading,
+  modelChoices,
   generationMode,
   promptText,
   onAddFiles,
@@ -145,6 +148,7 @@ function AgentChatInputToolbarInner({
 
   return (
     <PromptBarToolbar
+      leading={isAgentControlsHidden ? null : modelChoices}
       reference={
         isAgentControlsHidden ? null : (
           <PromptBarReferenceControls

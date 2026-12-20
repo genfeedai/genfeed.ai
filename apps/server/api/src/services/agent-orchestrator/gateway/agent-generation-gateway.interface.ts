@@ -54,6 +54,11 @@ export interface AgentGenerationInput {
    */
   onPlaceholderCreated?: GenerationPlaceholderCreatedCallback;
   principal: AgentGenerationPrincipal;
+  /**
+   * The conversation an avatar video belongs to. What was picked there applies
+   * when the body names no model.
+   */
+  threadId?: string;
 }
 
 export interface AgentGenerationResourceInput extends AgentGenerationInput {

@@ -1,13 +1,16 @@
 import type {
   CostTier,
-  ModelCategory,
   ModelLifecycle,
   QualityTier,
-  RouterPriority,
 } from '@genfeedai/contracts';
+import type {
+  GenerationChoiceId,
+  ModelChoiceSelection,
+} from '@genfeedai/contracts/constants/generation-choices.constant';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import type { IconType } from '@genfeedai/contracts/interfaces/ui/icon.interface';
 import type { RefObject } from 'react';
+
 export interface ModelSelectorOption {
   model: IModel;
   brandSlug: string;
@@ -21,7 +24,6 @@ export interface ModelSelectorOption {
   isFavorite: boolean;
   isDeprecated: boolean;
   lifecycle: ModelLifecycle;
-  sourceGroup?: string;
 }
 
 /**
@@ -34,82 +36,14 @@ export interface ModelSelectorCapability {
   icon: IconType;
 }
 
-/** A category or capability chip in the model picker's filter bar. */
-export interface ModelSelectorFilter {
-  id: string;
-  label: string;
-  icon?: IconType;
-}
-
-export interface ModelSelectorPopoverProps {
-  models: readonly IModel[];
-  values: string[];
-  onChange: (name: string, values: string[]) => void;
-  /**
-   * `multi` (default) — studio/generation multi-pick with checkboxes.
-   * `single` — chat/composer single pick; selecting a row replaces the value
-   * and closes the popover. Hides Auto priority cards unless `autoLabel` is set.
-   */
-  selectionMode?: 'multi' | 'single';
-  autoLabel?: string;
-  prioritize?: RouterPriority;
-  onPrioritizeChange?: (prioritize: RouterPriority) => void;
-  currentModelCategory?: ModelCategory | null;
-  favoriteModelKeys: string[];
-  onFavoriteToggle: (modelKey: string) => void;
-  className?: string;
-  shouldFlash?: boolean;
-  buttonRef?: RefObject<HTMLButtonElement | null>;
-  name?: string;
-  sourceGroupResolver?: (model: IModel) => string | undefined;
-  sourceGroupLabels?: Record<string, string>;
-  autoSourceGroups?: string[];
-  /** When true, trigger/open are blocked (busy composer, etc.). */
-  isDisabled?: boolean;
-  /**
-   * When set, models whose `cost` exceeds this balance are not selectable
-   * (credit lock). Null/undefined disables the lock.
-   */
-  creditsAvailable?: number | null;
-}
-
-export interface ModelSelectorAutoGroupProps {
-  priorities: readonly RouterPriority[];
-  isAutoSelected: boolean;
-  activePriority: RouterPriority;
-  onSelect: (priority: RouterPriority) => void;
-  isDisabled?: boolean;
-}
-
-export interface ModelSelectorFiltersProps {
-  categoryFilters: ModelSelectorFilter[];
-  activeCategoryId: string;
-  onCategorySelect: (filterId: string) => void;
-  capabilityFilters: ModelSelectorFilter[];
-  activeCapabilityFilterId: string | null;
-  onCapabilityFilterSelect: (filterId: string) => void;
-}
-
 export interface ModelSelectorModelItemProps {
   option: ModelSelectorOption;
   isSelected: boolean;
   onToggle: (modelKey: string) => void;
   onFavoriteToggle: (modelKey: string) => void;
-  /** `single` uses a check mark instead of multi-select checkboxes. */
-  selectionMode?: 'multi' | 'single';
   /** Credit lock — row is visible but not selectable. */
   isLocked?: boolean;
   lockReason?: string;
-  /**
-   * Draw the media-type badge (image, video...) on the row's avatar. A picker
-   * that already names its type once in its header turns this off.
-   */
-  isCategoryVisible?: boolean;
-  /**
-   * Draw the Legacy badge on a deprecated model's row. The Legacy flyout turns
-   * it off: being inside it already says so.
-   */
-  isLegacyBadgeVisible?: boolean;
 }
 
 export interface ModelSelectorModelSpecProps {
@@ -119,13 +53,15 @@ export interface ModelSelectorModelSpecProps {
 }
 
 export interface ModelSelectorTriggerProps {
-  selectedModels: IModel[];
-  /** Auto is a pseudo-option with no IModel row — the trigger labels it itself. */
+  className?: string;
+  /** Auto is a pseudo-option with no IModel row, so it carries its own icon. */
   isAutoSelected?: boolean;
   isOpen: boolean;
+  /** What is selected, as a person reads it: a choice, a model or Auto. */
+  label: string;
+  /** The model that runs today. Its price shows on the control. */
+  model?: IModel;
   shouldFlash?: boolean;
-  className?: string;
-  autoLabel?: string;
 }
 
 export interface ModelSelectorCostBadgeProps {
@@ -136,4 +72,64 @@ export interface ModelSelectorCostBadgeProps {
 
 export interface ModelSelectorQualityBarProps {
   qualityTier?: QualityTier;
+}
+
+export interface ModelChoiceSelectionInput {
+  choiceId?: string;
+  /** An image goes in with the prompt, so the model must accept one. */
+  hasImageInput?: boolean;
+  /** The exact model in effect; empty on Auto. */
+  modelKey: string;
+  models: readonly IModel[];
+  type: string;
+}
+
+export interface ModelChoiceOptionsProps {
+  creditsAvailable?: number | null;
+  favoriteModelKeys: string[];
+  /** A start frame or reference picture is attached, so every model must take it. */
+  hasImageInput?: boolean;
+  isAutoAvailable: boolean;
+  /** The models the workspace may use for this type. */
+  models: readonly IModel[];
+  onChange: (selection: ModelChoiceSelection) => void;
+  onFavoriteToggle: (modelKey: string) => void;
+  selection: ModelChoiceSelection;
+  /** A type without choices still offers Auto and the exact models. */
+  type: string;
+}
+
+export interface ModelChoiceDialogProps
+  extends Omit<ModelChoiceOptionsProps, 'isAutoAvailable'> {
+  /** The pick is kept on one conversation, so the modal says so. */
+  isConversationScoped?: boolean;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  /** Goes back to the saved default. Pass it only when there is one to go back to. */
+  onReset?: () => void;
+}
+
+/** One result on offer, with what it runs today and what that costs. */
+export interface ModelChoiceRow {
+  costLabel?: string;
+  id: GenerationChoiceId;
+  lockReason?: string;
+  modelLabel: string;
+}
+
+export interface ModelChoiceModelListProps {
+  creditsAvailable?: number | null;
+  favoriteModelKeys: string[];
+  models: readonly IModel[];
+  onFavoriteToggle: (modelKey: string) => void;
+  onSelect: (modelKey: string) => void;
+  selectedModelKey: string;
+}
+
+export interface ModelChoicePickerProps
+  extends Omit<ModelChoiceDialogProps, 'isOpen' | 'onOpenChange'> {
+  className?: string;
+  isDisabled?: boolean;
+  shouldFlash?: boolean;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
 }

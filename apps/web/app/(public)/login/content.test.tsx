@@ -2,10 +2,11 @@ import '@testing-library/jest-dom/vitest';
 import MagicLinkLoginPage from '@app/(public)/login/magic-link/page';
 import AppLoginPage from '@app/(public)/login/page';
 import PasswordLoginPage from '@app/(public)/login/password/page';
+import { readConversationComposerDraft } from '@genfeedai/agent/stores/conversation-composer-draft.store';
 import {
   getSignedOutMessageContinuation,
   keepSignedOutMessage,
-  readSignedOutMessage,
+  moveSignedOutMessageToDraft,
 } from '@genfeedai/agent/stores/signed-out-message.store';
 import {
   act,
@@ -612,18 +613,23 @@ describe('LoginPage', () => {
     'keeps a signed-out message only for the visitor who typed it on %s',
     (_surface, desktopShell) => {
       vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', desktopShell);
+      window.sessionStorage.clear();
       const id = keepSignedOutMessage('Make a reel') ?? '';
       const query = new URLSearchParams({
         callbackUrl: getSignedOutMessageContinuation(id),
       });
-      window.history.replaceState({}, '', `/login?${query}`);
-      const view = render(<LoginPage />);
-      expect(readSignedOutMessage()).toBe('Make a reel');
-      view.unmount();
-
       window.history.replaceState({}, '', '/login');
+      const otherTab = render(<LoginPage />);
+      moveSignedOutMessageToDraft('acme:new:0');
+      expect(readConversationComposerDraft('acme:new:0').plainText).toBe('');
+      otherTab.unmount();
+
+      window.history.replaceState({}, '', `/login?${query}`);
       render(<LoginPage />);
-      expect(readSignedOutMessage()).toBeNull();
+      moveSignedOutMessageToDraft('acme:new:0');
+      expect(readConversationComposerDraft('acme:new:0').plainText).toBe(
+        'Make a reel',
+      );
     },
   );
 

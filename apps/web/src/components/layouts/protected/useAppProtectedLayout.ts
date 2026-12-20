@@ -67,7 +67,6 @@ import {
 import {
   isProtectedConversationRoute,
   isProtectedEditorCanvasRoute,
-  isProtectedFullHeightRoute,
   isProtectedWorkspaceRoute,
 } from './protected-route-kind';
 import { useOpenTaskComposer } from './useOpenTaskComposer';
@@ -94,7 +93,6 @@ export function useAppProtectedLayout(
 
   const isAgentRoute = isProtectedConversationRoute(pathname);
   const isConversationRoute = isAgentRoute;
-  const isFullHeightRoute = isProtectedFullHeightRoute(pathname);
   const isAdminRoute =
     pathname === APP_ROUTES.ADMIN.ROOT ||
     pathname.startsWith(`${APP_ROUTE_PREFIXES.ADMIN}/`);
@@ -394,7 +392,6 @@ export function useAppProtectedLayout(
     isAdminRoute,
     isAnalyticsRoute,
     isConversationRoute,
-    isFullHeightRoute,
     isEditorCanvasRoute,
     isLibraryRoute,
     isMessagesRoute,

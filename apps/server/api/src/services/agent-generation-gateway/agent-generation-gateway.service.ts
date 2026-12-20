@@ -285,6 +285,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
                 brandId: user.brandId,
                 organizationId: user.organizationId,
                 request,
+                threadId: input.threadId,
                 userId: user.userId ?? user.id,
               },
             );

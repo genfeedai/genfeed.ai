@@ -8,13 +8,6 @@ import { describe, expect, it } from 'vitest';
 const models = ['brand-model', 'org-model', 'animate-model'].map(
   (key) => ({ key }) as GenerationModel,
 );
-const noPreference = {
-  hasModelPreference: false,
-  model: '',
-  outputs: null,
-  priority: null,
-};
-
 describe('findSavedGenerationModel', () => {
   it('reads the brand, then the organization, and skips models not offered', () => {
     const find = (brandModel: string | null) =>
@@ -105,19 +98,59 @@ describe('findSavedGenerationModel', () => {
 
 describe('resolveGenerationModelStart', () => {
   it('leaves room for the saved default only when nobody chose', () => {
-    expect(resolveGenerationModelStart(noPreference, undefined)).toEqual({
+    expect(
+      resolveGenerationModelStart({
+        conversationChoice: undefined,
+        requestedModel: undefined,
+      }),
+    ).toEqual({ isAutoMode: true, isUnchosen: true, modelKey: '' });
+    expect(
+      resolveGenerationModelStart({
+        conversationChoice: undefined,
+        requestedModel: 'asked-model',
+      }),
+    ).toEqual({
+      isAutoMode: false,
+      isUnchosen: false,
+      modelKey: 'asked-model',
+    });
+  });
+
+  it('keeps an Auto picked on the card ahead of the asked model', () => {
+    expect(
+      resolveGenerationModelStart({
+        conversationChoice: undefined,
+        hasPickedAuto: true,
+        requestedModel: 'asked-model',
+      }),
+    ).toEqual({ isAutoMode: true, isUnchosen: false, modelKey: '' });
+  });
+
+  it("starts on the conversation's result, ahead of the asked model", () => {
+    expect(
+      resolveGenerationModelStart({
+        conversationChoice: { choiceId: 'hd', modelKey: '' },
+        requestedModel: 'asked-model',
+      }),
+    ).toEqual({
+      choiceId: 'hd',
       isAutoMode: true,
       isUnchosen: true,
       modelKey: '',
     });
+  });
+
+  it("starts on the conversation's exact model, ahead of the asked one", () => {
     expect(
-      resolveGenerationModelStart(noPreference, 'asked-model'),
-    ).toMatchObject({ isAutoMode: false, isUnchosen: false });
-    expect(
-      resolveGenerationModelStart(
-        { ...noPreference, hasModelPreference: true },
-        'asked-model',
-      ),
-    ).toEqual({ isAutoMode: true, isUnchosen: false, modelKey: '' });
+      resolveGenerationModelStart({
+        conversationChoice: { choiceId: '', modelKey: 'exact-model' },
+        hasPickedAuto: true,
+        requestedModel: 'asked-model',
+      }),
+    ).toEqual({
+      isAutoMode: false,
+      isUnchosen: false,
+      modelKey: 'exact-model',
+    });
   });
 });

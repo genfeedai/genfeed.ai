@@ -41,8 +41,9 @@ export function interactiveUserId(
 }
 
 /**
- * The model to send for a media task: the requested one, or the saved default
- * when the call names none. Undefined means Auto, so the router picks.
+ * The model to send for a media task: the requested one, or else the one picked
+ * in the conversation or saved as a default. Undefined means Auto, so the
+ * router picks.
  */
 export const resolveAgentMediaModel = traced(
   'resolveAgentMediaModel',
@@ -51,11 +52,14 @@ export const resolveAgentMediaModel = traced(
     task: MediaTask,
     ctx: ToolExecutionContext,
     requested: string | undefined,
+    hasImageInput = false,
   ): Promise<string | undefined> => {
     if (!requested)
       return mediaTaskModel.savedDefault(task, {
         brandId: ctx.brandId,
+        hasImageInput,
         organizationId: ctx.organizationId,
+        threadId: ctx.threadId,
         userId: interactiveUserId(ctx),
       });
     return isAutoStudioModelKey(requested.toLowerCase())

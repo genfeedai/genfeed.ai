@@ -175,6 +175,7 @@ import { AgentWorkflowToolHandler } from '@api/services/agent-orchestrator/tools
 import { AgentWorkflowToolInstallService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-install.service';
 import { AgentWorkflowToolOfficialResolverService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-official-resolver.service';
 import { AgentWorkspaceToolHandler } from '@api/services/agent-orchestrator/tools/agent-workspace-tool-handler.service';
+import { AgentWritingModelService } from '@api/services/agent-orchestrator/tools/agent-writing-model.service';
 import { AgentXActionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-x-actions-tool-handler.service';
 import { BriefStyleOptionsService } from '@api/services/agent-orchestrator/tools/brief-style-options.service';
 import { ReferenceSceneReadService } from '@api/services/agent-orchestrator/tools/reference-scene-read.service';
@@ -353,6 +354,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentMediaGenerationToolHandler,
     AgentVideoPieceGateService,
     AgentMediaTextGenerationService,
+    AgentWritingModelService,
     ScriptGenerationService,
     AgentMediaTransformService,
     AgentFalTransformService,

@@ -4,6 +4,7 @@ import { AgentContextAssemblyService } from '@api/services/agent-context-assembl
 import type { AssembledBrandContext } from '@api/services/agent-context-assembly/interfaces/context-assembly.interface';
 import { AgentBrandContextSnapshotService } from '@api/services/agent-orchestrator/agent-brand-context-snapshot.service';
 import { AgentOrchestratorContextService } from '@api/services/agent-orchestrator/agent-orchestrator-context.service';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { KnowledgeMemoryScope } from '@genfeedai/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -149,6 +150,7 @@ function createHarness(options?: {
     } as never,
     { findOneById: vi.fn() } as never,
     modelAccess as never,
+    testConversationModelChoice(),
   );
   const brandsService = {
     findOne: vi.fn().mockResolvedValue(

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import { readConversationComposerDraft } from '@genfeedai/agent/stores/conversation-composer-draft.store';
 import {
   getSignedOutMessageContinuation,
   keepSignedOutMessage,
-  readSignedOutMessage,
+  moveSignedOutMessageToDraft,
 } from '@genfeedai/agent/stores/signed-out-message.store';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -351,14 +352,18 @@ describe('SignUpForm', () => {
     const query = new URLSearchParams({
       callbackUrl: getSignedOutMessageContinuation(id),
     });
-    window.history.replaceState({}, '', `/sign-up?${query}`);
-    const view = render(<SignUpForm />);
-    expect(readSignedOutMessage()).toBe('Make a reel');
-    view.unmount();
-
     window.history.replaceState({}, '', '/sign-up');
+    const otherTab = render(<SignUpForm />);
+    moveSignedOutMessageToDraft('acme:new:0');
+    expect(readConversationComposerDraft('acme:new:0').plainText).toBe('');
+    otherTab.unmount();
+
+    window.history.replaceState({}, '', `/sign-up?${query}`);
     render(<SignUpForm />);
-    expect(readSignedOutMessage()).toBeNull();
+    moveSignedOutMessageToDraft('acme:new:0');
+    expect(readConversationComposerDraft('acme:new:0').plainText).toBe(
+      'Make a reel',
+    );
   });
 
   it('persists cloud handoff query params into onboarding localStorage keys', async () => {

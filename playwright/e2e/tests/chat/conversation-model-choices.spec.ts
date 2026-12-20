@@ -1,0 +1,238 @@
+import { orgPath } from '@e2e/utils/app-chrome';
+import { ModelLifecycle } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { Page, Route } from '@playwright/test';
+import { expect, test } from '../../fixtures/auth.fixture';
+import { AgentPage } from '../../pages/agent.page';
+import { mockAgentSocketHandshake } from '../../utils/agent-socket';
+import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
+
+/**
+ * A conversation keeps one result per content type (#13925): people pick Draft
+ * or HD and Genfeed picks the model. Rows are from the real catalog.
+ */
+
+const THREAD_ID = 'thread-model-choices';
+const CREATED_AT = '2026-12-19T10:00:00.000Z';
+
+const MODELS = [
+  {
+    category: 'image',
+    cost: 12,
+    key: 'google/nano-banana-2.1',
+    label: 'Nano Banana 2.1',
+    qualityTier: 'high',
+  },
+  {
+    category: 'image',
+    cost: 8,
+    key: 'black-forest-labs/flux-3-image',
+    label: 'FLUX.3',
+    qualityTier: 'high',
+  },
+  {
+    category: 'video',
+    cost: 35,
+    key: 'minimax/h3-highspeed',
+    label: 'MiniMax H3 Highspeed',
+    qualityTier: 'high',
+  },
+  {
+    category: 'video',
+    cost: 217,
+    key: 'minimax/h3',
+    label: 'MiniMax H3',
+    qualityTier: 'high',
+  },
+].map((model) => ({
+  ...model,
+  isActive: true,
+  isDefault: ['google/nano-banana-2.1', 'minimax/h3'].includes(model.key),
+  lifecycle: ModelLifecycle.RECOMMENDED,
+  provider: 'replicate',
+}));
+
+function resource(type: string, id: string, attributes: object) {
+  return { attributes, id, type };
+}
+
+function thread(modelChoices: object) {
+  return {
+    data: resource('threads', THREAD_ID, {
+      brandId: null,
+      contextVersion: 1,
+      createdAt: CREATED_AT,
+      id: THREAD_ID,
+      modelChoices,
+      status: 'active',
+      title: 'Launch week',
+      updatedAt: CREATED_AT,
+    }),
+  };
+}
+
+async function mockAgent(page: Page): Promise<void> {
+  await mockAgentSocketHandshake(page);
+  await page.route('**/v1/auth/bootstrap**', (route) => {
+    const bootstrap = buildProtectedAppBootstrapPayload();
+    return route.fulfill({
+      json: {
+        ...bootstrap,
+        settings: {
+          ...bootstrap.settings,
+          enabledModelIds: MODELS.map((model) => model.key),
+        },
+      },
+    });
+  });
+  await page.route('**/agent/credits', (route) =>
+    route.fulfill({ json: { balance: 5000, modelCosts: {} } }),
+  );
+  await page.route('**/runs/active', (route) =>
+    route.fulfill({ json: { data: [] } }),
+  );
+  await page.route('**/models?**', (route) => {
+    const category = new URL(route.request().url()).searchParams.get(
+      'category',
+    );
+    const rows = MODELS.filter(
+      (model) => !category || model.category === category,
+    );
+    return route.fulfill({
+      json: {
+        data: rows.map((model) => resource('model', model.key, model)),
+        meta: { page: 1, pageSize: rows.length, totalCount: rows.length },
+      },
+    });
+  });
+}
+
+const choicesButton = (page: Page) =>
+  page.getByRole('button', { name: /^Results for this conversation: / });
+
+async function openChoices(page: Page, type: string): Promise<void> {
+  await choicesButton(page).click();
+  await page.getByRole('menuitem', { name: new RegExp(`^${type}`) }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'What do you want to make?' }),
+  ).toBeVisible();
+}
+
+test.describe('Results picked for a conversation', () => {
+  test('each content type keeps its own result, and the first message carries them', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockAgent(page);
+    let sent: { modelChoices?: unknown } | undefined;
+    await page.route(/\/threads\/turns(?:\/stream)?$/, async (route: Route) => {
+      sent = route.request().postDataJSON() as typeof sent;
+      await route.fulfill({
+        json: { message: 'Not needed here' },
+        status: 503,
+      });
+    });
+
+    const agentPage = new AgentPage(page);
+    await agentPage.goto();
+    await openChoices(page, 'Image');
+
+    const dialog = page.getByRole('dialog', {
+      name: 'What do you want to make?',
+    });
+    await dialog.getByRole('radio', { name: /^HD/ }).click();
+    await dialog
+      .getByRole('navigation', { name: 'What to make' })
+      .getByRole('button', { name: /^Video/ })
+      .click();
+    await dialog.getByRole('radio', { name: /^Draft/ }).click();
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+
+    await choicesButton(page).click();
+    await expect(page.getByRole('menuitem', { name: /^Image/ })).toContainText(
+      'HD',
+    );
+    await expect(page.getByRole('menuitem', { name: /^Video/ })).toContainText(
+      'Draft',
+    );
+    await expect(page.getByRole('menuitem', { name: /^Voice/ })).toContainText(
+      'Auto',
+    );
+    await page.keyboard.press('Escape');
+
+    await agentPage.chatInput.click();
+    await agentPage.chatInput.pressSequentially('One launch image');
+    await agentPage.chatInput.press('Enter');
+
+    await expect
+      .poll(() => sent?.modelChoices)
+      .toEqual({
+        image: { choiceId: 'hd', modelKey: '' },
+        video: { choiceId: 'draft', modelKey: '' },
+      });
+  });
+
+  test('a pick in an open conversation is saved on it next to the others', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockAgent(page);
+    const saved = { video: { choiceId: 'draft', modelKey: '' } };
+    let patched: { modelChoices?: object } | undefined;
+    await page.route(`**/threads/${THREAD_ID}`, async (route: Route) => {
+      if (route.request().method() === 'PATCH') {
+        patched = route.request().postDataJSON() as typeof patched;
+      }
+      await route.fulfill({ json: thread(patched?.modelChoices ?? saved) });
+    });
+    await page.route(`**/threads/${THREAD_ID}/messages**`, (route) =>
+      route.fulfill({
+        json: { data: [], meta: { page: 1, pageSize: 0, totalCount: 0 } },
+      }),
+    );
+    await page.route(`**/threads/${THREAD_ID}/snapshot`, (route) =>
+      route.fulfill({
+        json: {
+          activeRun: null,
+          lastAssistantMessage: null,
+          lastSequence: 0,
+          latestProposedPlan: null,
+          latestUiBlocks: null,
+          memorySummaryRefs: [],
+          pendingApprovals: [],
+          pendingInputRequests: [],
+          profileSnapshot: null,
+          sessionBinding: null,
+          source: 'agent',
+          threadId: THREAD_ID,
+          threadStatus: 'active',
+          timeline: [],
+          title: 'Launch week',
+        },
+      }),
+    );
+
+    await page.goto(orgPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(choicesButton(page)).toContainText('1 set', {
+      timeout: 20_000,
+    });
+    await openChoices(page, 'Image');
+    const dialog = page.getByRole('dialog', {
+      name: 'What do you want to make?',
+    });
+    await dialog.getByRole('button', { name: 'Use a specific model' }).click();
+    await dialog
+      .getByRole('option')
+      .filter({ has: page.getByText('FLUX.3', { exact: true }) })
+      .click();
+
+    await expect
+      .poll(() => patched?.modelChoices)
+      .toEqual({
+        image: { choiceId: '', modelKey: 'black-forest-labs/flux-3-image' },
+        ...saved,
+      });
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(choicesButton(page)).toContainText('2 set');
+  });
+});

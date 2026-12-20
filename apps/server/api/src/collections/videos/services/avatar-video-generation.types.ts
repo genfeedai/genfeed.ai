@@ -28,6 +28,11 @@ export interface AvatarVideoGenerationContext {
   userId: string;
   brandId?: string;
   /**
+   * The conversation the render belongs to. What was picked there applies when
+   * the request names no engine.
+   */
+  threadId?: string;
+  /**
    * The caller's own run-level billing (remix run, batch project) already pays
    * for this generation, so the service must not hold credits for it.
    */

@@ -173,6 +173,7 @@ export class AgentGenerationCostToolHandler {
         ...(isAutoPick && modelKey.value ? { autoSelectModel: true } : {}),
         brandId: ctx.brandId,
         organizationId: ctx.organizationId,
+        threadId: ctx.threadId,
         userId: interactiveUserId(ctx),
       });
       return this.result(
@@ -249,6 +250,7 @@ export class AgentGenerationCostToolHandler {
           : {}),
         organizationId: ctx.organizationId,
         ...(prompt ? { prompt } : {}),
+        threadId: ctx.threadId,
         userId: interactiveUserId(ctx),
       });
       if (pick.modelKey && pick.isAvailable)
@@ -322,6 +324,7 @@ export class AgentGenerationCostToolHandler {
           'voice',
           {
             organizationId: ctx.organizationId,
+            threadId: ctx.threadId,
             userId: interactiveUserId(ctx),
           },
           { text: text.value, voiceId: voiceId.value },

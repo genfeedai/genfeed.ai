@@ -1,6 +1,6 @@
 'use client';
 
-import { dropUnclaimedSignedOutMessage } from '@genfeedai/agent/stores/signed-out-message.store';
+import { resetSignedOutMessageClaim } from '@genfeedai/agent/stores/signed-out-message.store';
 import { getSession, signIn } from '@genfeedai/auth-client';
 import { resolveAuthContinuation } from '@genfeedai/auth-client/callback';
 import { ButtonVariant } from '@genfeedai/contracts';
@@ -243,7 +243,7 @@ export default function LoginBetterAuth({
 
   // use-effect-audit: ignore synchronize the native sign-in handoff and unsubscribe from desktop session changes
   useEffect(() => {
-    dropUnclaimedSignedOutMessage(callbackURL);
+    resetSignedOutMessageClaim(callbackURL);
     if (!isDesktop) {
       if (
         mobileGoogle &&

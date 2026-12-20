@@ -20,6 +20,11 @@ import {
 } from '@nestjs/common';
 
 const LEASE = 120_000;
+const MINUTE = 60_000;
+/** Waits before a phase that failed runs again; a paid film outlasts a provider outage. */
+const PAID_RETRY_DELAYS = [1, 5, 15, 30, 60].map((n) => n * MINUTE);
+/** A visitor is watching the page for the free poster, so it gives up sooner. */
+const PREVIEW_RETRY_DELAYS = [MINUTE, MINUTE];
 
 @Traced()
 @Injectable()
@@ -148,12 +153,14 @@ export class EventFilmFulfilmentService
         const failed = await this.prisma.eventFilmItem.findFirst({
           where: { orderId, failureKind: { not: null } },
         });
-        if (!failed && film.attempts < 2) {
+        const delays = order.paidAt ? PAID_RETRY_DELAYS : PREVIEW_RETRY_DELAYS;
+        const delay = delays[film.attempts];
+        if (!failed && delay !== undefined) {
           await this.prisma.eventFilm.update({
             where: { orderId, nextRunAt: lease },
             data: {
               attempts: { increment: 1 },
-              nextRunAt: new Date(Date.now() + 60_000),
+              nextRunAt: new Date(Date.now() + delay),
             },
           });
           throw error;

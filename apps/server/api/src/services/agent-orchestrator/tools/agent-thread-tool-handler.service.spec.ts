@@ -1,5 +1,6 @@
 import { AgentThreadToolHandler } from '@api/services/agent-orchestrator/tools/agent-thread-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { GENERATE_CONTENT_TEXT_CREDITS } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -75,6 +76,7 @@ function createHandler() {
     postsService as never,
     brandedContentActions as never,
     creditsUtilsService as never,
+    testConversationModelChoice({ post: 'picked/post' }),
     agentScopeContextService as never,
   );
   return {
@@ -105,6 +107,19 @@ describe('AgentThreadToolHandler', () => {
   });
 
   describe('draft_thread', () => {
+    it('writes the replies with the post model picked in the conversation', async () => {
+      const params = { count: 2, postId: 'post-1' };
+      await h.handler.execute('draft_thread', params, {
+        ...ctx,
+        threadId: 'thread-1',
+      });
+      await h.handler.execute('draft_thread', params, ctx);
+      const models = h.brandedContentActions.draftThreadReplies.mock.calls.map(
+        (call) => /"pickedModel":"([^"]+)"/.exec(JSON.stringify(call))?.[1],
+      );
+      expect(models).toEqual(['picked/post', undefined]);
+    });
+
     it('returns the proposed replies as a receipt-backed thread preview and adds nothing to the thread', async () => {
       const result = await h.handler.execute(
         'draft_thread',

@@ -36,7 +36,9 @@ export const STUDIO_BRIDGED_SETTINGS_KEYS = [
   'lens',
   'lighting',
   'lyrics',
+  // After `modelKey`: the setup keeps whichever of the two is written last.
   'modelKey',
+  'modelChoice',
   'mood',
   'outputs',
   'prioritize',
@@ -63,6 +65,7 @@ export const STUDIO_CLEARABLE_SETUP_KEYS = [
   'lens',
   'lighting',
   'lyrics',
+  'modelChoice',
   'mood',
   'promptTemplate',
   'resolution',

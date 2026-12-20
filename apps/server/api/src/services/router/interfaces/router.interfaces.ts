@@ -87,6 +87,14 @@ export interface ModelResolutionRequest {
   organizationId?: string;
 }
 
+export interface GenerationChoiceRequest {
+  /** Models that can run this request. Leaves the choice to the rest of them. */
+  eligibleModelKeys?: readonly string[];
+  /** The request starts from an image, which not every model takes. */
+  hasImageInput?: boolean;
+  organizationId: string;
+}
+
 export interface ModelResolution {
   key: string;
   source: ModelResolutionSource;

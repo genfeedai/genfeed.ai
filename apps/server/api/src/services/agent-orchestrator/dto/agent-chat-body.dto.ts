@@ -1,5 +1,9 @@
 import { KnowledgeSelectionDto } from '@api/collections/contexts/dto/knowledge-selection.dto';
 import { MAX_SKILL_SLUG_LENGTH } from '@api/collections/skills/constants/skill-validation.constant';
+import {
+  IsModelChoices,
+  MODEL_CHOICES_API_SCHEMA,
+} from '@api/helpers/validation/model-choices.validator';
 import type {
   AgentChatAttachment,
   AgentPageContext,
@@ -10,8 +14,9 @@ import {
   AgentType,
   RouterPriority,
 } from '@genfeedai/contracts';
+import type { ModelChoices } from '@genfeedai/contracts/constants';
 import type { AgentArtifactReference } from '@genfeedai/contracts/interfaces';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -177,6 +182,15 @@ export class AgentChatBodyDto {
     type: KnowledgeSelectionDto,
   })
   knowledgeSelection?: KnowledgeSelectionDto;
+
+  @IsModelChoices()
+  @IsOptional()
+  @ApiPropertyOptional({
+    ...MODEL_CHOICES_API_SCHEMA,
+    description:
+      'What a newly created conversation makes each type with; an existing conversation keeps its own picks',
+  })
+  modelChoices?: ModelChoices;
 
   @IsEnum(AgentThreadMode)
   @IsOptional()

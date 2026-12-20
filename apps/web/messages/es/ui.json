@@ -1547,19 +1547,96 @@
     "manual": "Reel de prueba, lo publico a todos yo mismo en Instagram",
     "off": "Reel normal, mostrado a los seguidores"
   },
-  "modelSelector": {
-    "clear": "Limpiar",
-    "clearFilters": "Limpiar filtros",
-    "clearSearch": "Limpiar búsqueda",
-    "clearSelectionAria": "Limpiar modelos seleccionados",
-    "noModelsAvailable": "No hay modelos disponibles",
-    "noModelsFound": "No se encontraron modelos",
+  "modelChoice": {
+    "auto": "Automático",
+    "autoDescription": "Genfeed asigna a cada petición la opción adecuada.",
+    "brandModels": "Modelos de marca",
+    "changeChoices": "Cambiar opciones…",
+    "choices": {
+      "article": {
+        "draft": "Rápido y barato, para probar enfoques.",
+        "finished": "La mejor redacción, lista para publicar."
+      },
+      "avatar": {
+        "draft": "Rápido y barato, para revisar el guion.",
+        "hd": "Voz y gestos naturales, listo para publicar."
+      },
+      "conversation": {
+        "deep": "Piensa más tiempo, para planes y preguntas difíciles.",
+        "quick": "Respuestas rápidas para el día a día."
+      },
+      "image": {
+        "draft": "Rápido y barato, para probar ideas.",
+        "hd": "Nítido y acabado, listo para publicar.",
+        "portrait": "Rostros y piel naturales.",
+        "product": "Respeta productos, etiquetas y texto."
+      },
+      "post": {
+        "draft": "Rápido y barato, para probar enfoques.",
+        "finished": "La mejor redacción, lista para publicar."
+      },
+      "video": {
+        "cinematic": "Luz y movimientos de cámara de cine.",
+        "draft": "Rápido y barato, para probar ideas.",
+        "hd": "Nítido y acabado, listo para publicar."
+      },
+      "voice": {
+        "draft": "Rápida y barata, para revisar un guion.",
+        "hd": "Expresiva y acabada, lista para publicar."
+      }
+    },
+    "choose": "Elige un resultado",
+    "conversationScope": "Tu elección se aplica a esta conversación.",
+    "description": "Elige el resultado. Genfeed mantiene el mejor modelo detrás de cada opción.",
+    "descriptionModels": "Los modelos que puedes usar aquí.",
+    "done": "Listo",
+    "favorites": "Favoritos",
+    "groupAria": "Resultado",
+    "loadFailed": "No se pudieron cargar los modelos.",
+    "moreModels": "Más modelos",
+    "names": {
+      "cinematic": "Cinematográfico",
+      "deep": "Profundo",
+      "draft": "Borrador",
+      "finished": "Acabado",
+      "hd": "HD",
+      "portrait": "Retrato",
+      "product": "Producto",
+      "quick": "Rápido"
+    },
+    "noModels": "No se encontraron modelos",
+    "now": "Ahora {model}",
+    "openChoices": "Resultados de esta conversación",
+    "recommended": "Recomendados",
+    "reset": "Restablecer valor predeterminado",
+    "retry": "Reintentar",
     "searchPlaceholder": "Buscar modelos…",
-    "selectedCount": "{count} seleccionados"
-  },
-  "modelSelectorFilters": {
-    "capabilities": "Capacidades del modelo",
-    "categories": "Categorías de modelos"
+    "specificModel": "Usar un modelo específico",
+    "specificModelHint": "Un modelo específico no cambia cuando Genfeed actualiza las opciones.",
+    "specificModelSelected": "Modelo específico: {model}",
+    "specificModelShort": "Modelo específico",
+    "summaryCount": "Automático, {count} elegidas",
+    "title": {
+      "all": "¿Qué quieres crear?",
+      "article": "¿Qué tipo de artículo?",
+      "avatar": "¿Qué tipo de vídeo hablado?",
+      "conversation": "¿Qué tipo de respuestas?",
+      "image": "¿Qué tipo de imagen?",
+      "other": "Elige un modelo",
+      "post": "¿Qué tipo de publicación?",
+      "video": "¿Qué tipo de vídeo?",
+      "voice": "¿Qué tipo de voz?"
+    },
+    "types": {
+      "article": "Artículos",
+      "avatar": "Vídeos hablados",
+      "conversation": "Conversación",
+      "image": "Imagen",
+      "post": "Publicaciones",
+      "video": "Vídeo",
+      "voice": "Voz"
+    },
+    "typesAria": "Qué crear"
   },
   "creditTopUp": {
     "amountLabel": "Importe",

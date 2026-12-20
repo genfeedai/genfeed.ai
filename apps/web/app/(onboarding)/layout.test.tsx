@@ -4,6 +4,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AppIntlProvider from '@app-i18n/AppIntlProvider';
+import { readConversationComposerDraft } from '@genfeedai/agent/stores/conversation-composer-draft.store';
+import {
+  getSignedOutMessageContinuation,
+  keepSignedOutMessage,
+  moveSignedOutMessageToDraft,
+} from '@genfeedai/agent/stores/signed-out-message.store';
 import {
   fireEvent,
   render as renderView,
@@ -182,6 +188,20 @@ describe('app/(onboarding)/layout.tsx', () => {
       screen.getByTestId('analytics-organization-sync'),
     ).toBeInTheDocument();
     expect(screen.getByTestId('child')).toHaveTextContent('hello');
+  });
+
+  it("keeps a new account's claim to the message they typed signed out", () => {
+    const link = getSignedOutMessageContinuation(
+      keepSignedOutMessage('Make a reel') ?? '',
+    );
+    window.history.replaceState({}, '', `/onboarding?${link.split('?')[1]}`);
+    render(<OnboardingSetupLayout>hello</OnboardingSetupLayout>);
+    window.history.replaceState({}, '', '/onboarding/brand');
+    moveSignedOutMessageToDraft('acme:new:0');
+
+    expect(readConversationComposerDraft('acme:new:0').plainText).toBe(
+      'Make a reel',
+    );
   });
 
   it('shows the impersonation banner with its Exit on onboarding routes', () => {

@@ -1,6 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { AgentMasterThreadService } from '@api/collections/agent-threads/services/agent-master-thread.service';
-import { withAgentThreadExternalRuntime } from '@api/collections/agent-threads/utils/agent-thread-external-runtime.util';
+import { withAgentThreadConfigFields } from '@api/collections/agent-threads/utils/agent-thread-config-fields.util';
 import {
   resolveAgentThreadDatabaseUserId,
   resolveAgentThreadOrganizationId,
@@ -48,7 +48,7 @@ export class AgentMasterThreadController {
       return serializeSingle(
         req,
         AgentThreadSerializer,
-        withAgentThreadExternalRuntime(thread),
+        withAgentThreadConfigFields(thread),
       );
     } catch (error: unknown) {
       return ErrorResponse.handle(error, this.loggerService, 'getMasterThread');

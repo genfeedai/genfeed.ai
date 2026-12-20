@@ -10,6 +10,7 @@ import {
   agentPostPreviewPopulate,
 } from '@api/services/agent-orchestrator/tools/agent-post-preview.util';
 import { agentToolCreditEstimate } from '@api/services/agent-orchestrator/tools/agent-tool-credit-estimate.util';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
@@ -76,6 +77,7 @@ import { AgentWorkflowToolHandler } from '@api/services/agent-orchestrator/tools
 import { AgentWorkflowToolInstallService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-install.service';
 import { AgentWorkflowToolOfficialResolverService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-official-resolver.service';
 import { AgentWorkspaceToolHandler } from '@api/services/agent-orchestrator/tools/agent-workspace-tool-handler.service';
+import { AgentWritingModelService } from '@api/services/agent-orchestrator/tools/agent-writing-model.service';
 import { AgentXActionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-x-actions-tool-handler.service';
 import {
   ActivitySource,
@@ -1173,7 +1175,10 @@ describe('AgentToolExecutorService', () => {
             status: 'none',
           }),
         } as never,
-        testTextTaskModel(),
+        new AgentWritingModelService(
+          testConversationModelChoice(),
+          testTextTaskModel(),
+        ),
       ),
       assetGenerationService,
       new AgentMediaTurboRunService(
@@ -6818,7 +6823,10 @@ describe('AgentToolExecutorService', () => {
               status: 'none',
             }),
           } as never,
-          testTextTaskModel(),
+          new AgentWritingModelService(
+            testConversationModelChoice(),
+            testTextTaskModel(),
+          ),
         ),
         new AgentMediaAssetGenerationService(
           loggerService,

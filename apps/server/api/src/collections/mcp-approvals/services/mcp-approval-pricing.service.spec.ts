@@ -272,6 +272,25 @@ describe('MCP approval selected-model pricing', () => {
     expect(auto).not.toHaveProperty('modelKey');
   });
 
+  it('quotes what the conversation picked, knowing whether an image goes in', async () => {
+    const { service, estimate, context } = build();
+    const inThread = { ...context, threadId: 'thread-1' };
+    await service.quote(
+      'generate',
+      { type: 'image', prompt: 'A car' },
+      inThread,
+    );
+    await service.quote(
+      'generate',
+      { type: 'image', prompt: 'A car' },
+      { ...inThread, attachmentUrls: ['https://example.com/a.png'] },
+    );
+    expect(estimate.mock.calls.map(([request]) => request)).toMatchObject([
+      { hasImageInput: false, threadId: 'thread-1' },
+      { hasImageInput: true, threadId: 'thread-1' },
+    ]);
+  });
+
   it.each([
     { type: 'voice', model: 'voice' },
     { type: 'video', model: 'model', imageUrl: 'https://example.com/a' },

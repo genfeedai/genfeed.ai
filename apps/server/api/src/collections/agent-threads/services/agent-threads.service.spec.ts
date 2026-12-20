@@ -15,6 +15,8 @@ import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type AgentThreadDelegate = {
   count: ReturnType<typeof vi.fn>;
+  create: ReturnType<typeof vi.fn>;
+  findFirst: ReturnType<typeof vi.fn>;
   findMany: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
   updateMany: ReturnType<typeof vi.fn>;
@@ -42,6 +44,8 @@ describe('AgentThreadsService Prisma row contract', () => {
     brandDelegate = { findMany: vi.fn().mockResolvedValue([]) };
     delegate = {
       count: vi.fn().mockResolvedValue(0),
+      create: vi.fn(({ data }) => Promise.resolve({ id: 'branch', ...data })),
+      findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
       updateMany: vi.fn().mockResolvedValue({ count: 2 }),
@@ -65,6 +69,61 @@ describe('AgentThreadsService Prisma row contract', () => {
         copyMessages: vi.fn(),
       } as unknown as AgentMessagesService,
     );
+  });
+
+  describe('what the conversation makes each type with', () => {
+    const image = { choiceId: 'hd', modelKey: '' };
+    const video = { choiceId: 'draft', modelKey: '' };
+    const externalRuntime = { runtimeKey: 'claude-cli' };
+
+    it('replaces the picks and keeps the rest of the settings', async () => {
+      delegate.findFirst.mockResolvedValue({
+        config: { externalRuntime, modelChoices: { image } },
+        id: 'thread-1',
+      });
+      delegate.update.mockResolvedValue({ id: 'thread-1' });
+
+      await service.updateThreadMetadata('thread-1', 'org-1', {
+        modelChoices: { video },
+      });
+
+      expect(delegate.update.mock.calls[0]?.[0].data).toEqual({
+        config: { externalRuntime, modelChoices: { video } },
+      });
+    });
+
+    it('carries the picks to a branch, without the parent CLI session', async () => {
+      delegate.findFirst.mockResolvedValue({
+        config: { externalRuntime, modelChoices: { image } },
+        id: 'thread-1',
+        organizationId: 'org-1',
+      });
+
+      const branch = await service.branchThread('thread-1', 'org-1', 'user-1');
+
+      expect(branch.config).toEqual({ modelChoices: { image } });
+    });
+
+    it('lists each thread with its own picks', async () => {
+      delegate.findMany.mockResolvedValue([
+        { config: { modelChoices: { image } }, id: 'thread-1' },
+        { config: {}, id: 'thread-2' },
+      ]);
+
+      const { docs } = await service.getUserThreads(
+        'user-1',
+        'org-1',
+        undefined,
+        undefined,
+        undefined,
+        FIRST_PAGE,
+      );
+
+      expect(docs).toMatchObject([
+        { modelChoices: { image } },
+        { modelChoices: {} },
+      ]);
+    });
   });
 
   it('keeps canonical relation ids required', () => {

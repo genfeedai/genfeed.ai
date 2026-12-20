@@ -23,6 +23,7 @@ import {
   SpeedTier,
 } from '..';
 import {
+  AGENT_CHAT_CAPABILITY,
   AGENT_CHAT_MODELS,
   AGENT_FALLBACK_ROUND_CREDITS,
   calculateAgentRoundCredits,
@@ -43,9 +44,6 @@ import { MODEL_KEYS } from './model-keys.constant';
 
 const KEY_SEPARATOR_RUNS_PATTERN = /[-_.]+/g;
 const WORD_INITIALS_PATTERN = /\b\w/g;
-
-/** Marker in `capabilities` so the agent picker can identify chat models. */
-export const AGENT_CHAT_CAPABILITY = 'agent-chat';
 
 export interface ModelCatalogSeedEntry {
   aspectRatios?: readonly string[];

@@ -1,5 +1,6 @@
 import type { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { AvatarVideoModelService } from '@api/collections/videos/services/avatar-video-model.service';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import type { RouterService } from '@api/services/router/router.service';
 import { ModelCategory, RouterPriority } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
@@ -58,6 +59,7 @@ describe('AvatarVideoModelService', () => {
   const service = new AvatarVideoModelService(
     router as unknown as RouterService,
     registration as unknown as ModelRegistrationService,
+    testConversationModelChoice(),
   );
 
   beforeEach(() => {
@@ -90,6 +92,68 @@ describe('AvatarVideoModelService', () => {
         prompt: 'Hello there',
       },
     ]);
+  });
+
+  describe('the engine picked in the conversation', () => {
+    const inThread = (model: string) =>
+      new AvatarVideoModelService(
+        router as unknown as RouterService,
+        registration as unknown as ModelRegistrationService,
+        testConversationModelChoice({ avatar: model }),
+      );
+
+    it('runs it when the request names no engine', async () => {
+      await expect(
+        inThread(MODEL_KEYS.HEYGEN_AVATAR_IV).resolve(
+          { text: 'Hi' },
+          look('digital_twin'),
+          'org',
+          'thread',
+        ),
+      ).resolves.toMatchObject({ modelKey: MODEL_KEYS.HEYGEN_AVATAR_IV });
+      expect(routed).toEqual([]);
+    });
+
+    it('keeps the engine or Auto named by the request', async () => {
+      const picked = inThread(MODEL_KEYS.HEYGEN_AVATAR_IV);
+      await expect(
+        picked.resolve(
+          { model: MODEL_KEYS.HEYGEN_AVATAR_V, text: 'Hi' },
+          look('digital_twin'),
+          'org',
+          'thread',
+        ),
+      ).resolves.toMatchObject({ modelKey: MODEL_KEYS.HEYGEN_AVATAR_V });
+      await picked.resolve(
+        { autoSelectModel: true, text: 'Hi' },
+        look('digital_twin'),
+        'org',
+        'thread',
+      );
+      expect(routed).toHaveLength(1);
+    });
+
+    it('routes a look that the picked engine cannot render', async () => {
+      await expect(
+        inThread(MODEL_KEYS.HEYGEN_AVATAR_V).resolve(
+          { text: 'Hi' },
+          look('photo_avatar'),
+          'org',
+          'thread',
+        ),
+      ).resolves.toMatchObject({ modelKey: MODEL_KEYS.HEYGEN_AVATAR_IV });
+    });
+
+    it('bills a photo on Avatar IV at its flat rate', async () => {
+      await expect(
+        inThread(MODEL_KEYS.HEYGEN_AVATAR_IV).resolve(
+          { text: 'Hi' },
+          undefined,
+          'org',
+          'thread',
+        ),
+      ).resolves.toEqual({ modelKey: MODEL_KEYS.HEYGEN_AVATAR });
+    });
   });
 
   it('passes a photo avatar only Avatar IV as eligible', async () => {

@@ -28,7 +28,8 @@ type PageHeaderProps = {
  * under it.
  *
  * From `md` up (`isPinned`) the header sticks to the top of the scrolling
- * panel. On phones it scrolls away with the page. While pinned it publishes its
+ * panel. On phones it stays above a page that scrolls inside the workspace
+ * shell, and scrolls away with any other page. While pinned it publishes its
  * height as `--pinned-topbar-height` on that panel. A table's pinned column
  * header (`AppTable`) stops right under it instead of sliding beneath it.
  */

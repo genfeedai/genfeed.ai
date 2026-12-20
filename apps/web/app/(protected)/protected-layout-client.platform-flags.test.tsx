@@ -1,4 +1,10 @@
 // @vitest-environment jsdom
+import { readConversationComposerDraft } from '@genfeedai/agent/stores/conversation-composer-draft.store';
+import {
+  getSignedOutMessageContinuation,
+  keepSignedOutMessage,
+  moveSignedOutMessageToDraft,
+} from '@genfeedai/agent/stores/signed-out-message.store';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -212,5 +218,23 @@ describe('protected shell platform flags recovery', () => {
     expect(
       screen.getByRole('region', { name: 'Feature flags' }),
     ).toHaveTextContent('{"studio":false}');
+  });
+
+  it('claims the message typed signed out while flags still load', () => {
+    const link = getSignedOutMessageContinuation(
+      keepSignedOutMessage('Make a reel') ?? '',
+    );
+    window.history.replaceState({}, '', link);
+    render(
+      <ProtectedLayoutClient>
+        <p>Workspace</p>
+      </ProtectedLayoutClient>,
+    );
+    window.history.replaceState({}, '', '/onboarding');
+    moveSignedOutMessageToDraft('acme:new:0');
+
+    expect(readConversationComposerDraft('acme:new:0').plainText).toBe(
+      'Make a reel',
+    );
   });
 });

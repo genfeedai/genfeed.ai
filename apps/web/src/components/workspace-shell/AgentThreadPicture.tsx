@@ -1,8 +1,14 @@
-import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Avatar } from '@ui/primitives/avatar';
 import { AudioLines, MessageSquare } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import type { AgentThreadPictureProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
 import { collectThreadAssets } from './agent-thread-assets.util';
+
+// Thread pictures are on every page, so the player loads with the first video.
+const LazyVideoPlayer = dynamic(
+  () => import('@ui/display/video-player/VideoPlayer'),
+  { ssr: false },
+);
 
 const STILL_VIDEO_CONFIG = {
   autoPlay: false,
@@ -35,7 +41,7 @@ export default function AgentThreadPicture({
           aria-hidden="true"
           className="absolute inset-0 block overflow-hidden"
         >
-          <VideoPlayer
+          <LazyVideoPlayer
             config={STILL_VIDEO_CONFIG}
             mediaClassName="object-cover"
             mediaProps={{ tabIndex: -1 }}

@@ -1547,19 +1547,96 @@
     "manual": "Trial Reel, I graduate it in Instagram",
     "off": "Normal Reel, shown to followers"
   },
-  "modelSelector": {
-    "clear": "Clear",
-    "clearFilters": "Clear filters",
-    "clearSearch": "Clear search",
-    "clearSelectionAria": "Clear selected models",
-    "noModelsAvailable": "No models available",
-    "noModelsFound": "No models found",
+  "modelChoice": {
+    "auto": "Auto",
+    "autoDescription": "Genfeed matches each request to the right choice.",
+    "brandModels": "Brand models",
+    "changeChoices": "Change choices…",
+    "choices": {
+      "article": {
+        "draft": "Fast and cheap, for trying angles.",
+        "finished": "Best writing, ready to publish."
+      },
+      "avatar": {
+        "draft": "Fast and cheap, for checking the script.",
+        "hd": "Natural speech and movement, ready to publish."
+      },
+      "conversation": {
+        "deep": "Thinks longer, for plans and hard questions.",
+        "quick": "Fast answers for everyday requests."
+      },
+      "image": {
+        "draft": "Fast and cheap, for trying ideas.",
+        "hd": "Sharp and finished, ready to publish.",
+        "portrait": "Natural faces and skin.",
+        "product": "Keeps products, labels and text accurate."
+      },
+      "post": {
+        "draft": "Fast and cheap, for trying angles.",
+        "finished": "Best writing, ready to publish."
+      },
+      "video": {
+        "cinematic": "Film-like light and camera moves.",
+        "draft": "Fast and cheap, for trying ideas.",
+        "hd": "Sharp and finished, ready to publish."
+      },
+      "voice": {
+        "draft": "Fast and cheap, for checking a script.",
+        "hd": "Expressive and finished, ready to publish."
+      }
+    },
+    "choose": "Choose a result",
+    "conversationScope": "Your pick applies to this conversation.",
+    "description": "Pick the result. Genfeed keeps the best model behind each choice.",
+    "descriptionModels": "The models you can use here.",
+    "done": "Done",
+    "favorites": "Favorites",
+    "groupAria": "Result",
+    "loadFailed": "Could not load the models.",
+    "moreModels": "More models",
+    "names": {
+      "cinematic": "Cinematic",
+      "deep": "Deep",
+      "draft": "Draft",
+      "finished": "Finished",
+      "hd": "HD",
+      "portrait": "Portrait",
+      "product": "Product",
+      "quick": "Quick"
+    },
+    "noModels": "No models found",
+    "now": "Now {model}",
+    "openChoices": "Results for this conversation",
+    "recommended": "Recommended",
+    "reset": "Reset to default",
+    "retry": "Try again",
     "searchPlaceholder": "Search models…",
-    "selectedCount": "{count} selected"
-  },
-  "modelSelectorFilters": {
-    "capabilities": "Model capabilities",
-    "categories": "Model categories"
+    "specificModel": "Use a specific model",
+    "specificModelHint": "A specific model stays the same when Genfeed updates the choices.",
+    "specificModelSelected": "Specific model: {model}",
+    "specificModelShort": "Specific model",
+    "summaryCount": "Auto, {count} set",
+    "title": {
+      "all": "What do you want to make?",
+      "article": "What kind of article?",
+      "avatar": "What kind of talking video?",
+      "conversation": "What kind of answers?",
+      "image": "What kind of image?",
+      "other": "Choose a model",
+      "post": "What kind of post?",
+      "video": "What kind of video?",
+      "voice": "What kind of voice?"
+    },
+    "types": {
+      "article": "Articles",
+      "avatar": "Talking videos",
+      "conversation": "Conversation",
+      "image": "Image",
+      "post": "Posts",
+      "video": "Video",
+      "voice": "Voice"
+    },
+    "typesAria": "What to make"
   },
   "creditTopUp": {
     "amountLabel": "Amount",

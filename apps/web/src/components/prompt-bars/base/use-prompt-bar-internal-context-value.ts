@@ -25,7 +25,6 @@ import type {
   IFontFamily,
   IModel,
   IPreset,
-  ITraining,
 } from '@genfeedai/contracts/interfaces';
 import type { IGenerationItem } from '@genfeedai/contracts/interfaces/components/generation.interface';
 import type { MediaReference } from '@genfeedai/contracts/interfaces/components/media-reference.interface';
@@ -70,9 +69,7 @@ type UsePromptBarInternalContextValueParams = {
   isAutoMode: boolean;
   setIsAutoMode: Dispatch<SetStateAction<boolean>>;
   models: IModel[];
-  trainings: ITraining[];
   selectedModels: IModel[];
-  trainingIds: Set<string>;
   normalizedWatchedModels: string[];
   watchedModels: string[];
   watchedModel: string;
@@ -184,9 +181,7 @@ export function usePromptBarInternalContextValue(
       isAutoMode: p.isAutoMode,
       setIsAutoMode: p.setIsAutoMode,
       models: p.models,
-      trainings: p.trainings,
       selectedModels: p.selectedModels,
-      trainingIds: p.trainingIds,
       normalizedWatchedModels: p.normalizedWatchedModels,
       watchedModels: p.watchedModels,
       watchedModel: p.watchedModel,
@@ -296,9 +291,7 @@ export function usePromptBarInternalContextValue(
       p.isAutoMode,
       p.setIsAutoMode,
       p.models,
-      p.trainings,
       p.selectedModels,
-      p.trainingIds,
       p.normalizedWatchedModels,
       p.watchedModels,
       p.watchedModel,

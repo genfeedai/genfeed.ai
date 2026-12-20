@@ -6,10 +6,12 @@ import { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentWorkObjectGateStore } from '@genfeedai/agent/stores/agent-work-object-gate.store';
 import {
   ModelCategory,
+  ModelLifecycle,
   ModelProvider,
-  RouterPriority,
+  QualityTier,
 } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
+import type { ModelChoicePickerProps } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -18,7 +20,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import { type ReactElement, type ReactNode, useSyncExternalStore } from 'react';
 import {
   afterEach,
   beforeEach,
@@ -132,36 +134,22 @@ vi.mock('@ui/dropdowns/model-selector/useModelFavorites', () => ({
   }),
 }));
 
-const capturedModelSelectorPopoverProps: {
-  autoLabel?: string;
-  models?: IModel[];
-  onChange?: (_name: string, values: string[]) => void;
-  onPrioritizeChange?: (prioritize: RouterPriority) => void;
-  prioritize?: RouterPriority;
-  selectionMode?: 'multi' | 'single';
-  values?: string[];
+const capturedPickerProps: {
+  hasImageInput?: boolean;
+  isConversationScoped?: boolean;
+  models?: readonly IModel[];
+  onChange?: (selection: ModelChoiceSelection) => void;
+  selection?: ModelChoiceSelection;
+  type?: string;
 } = {};
 
-vi.mock('@ui/dropdowns/model-selector/ModelSelectorPopover', () => ({
-  default: (props: {
-    autoLabel?: string;
-    models: IModel[];
-    onChange?: (_name: string, values: string[]) => void;
-    onPrioritizeChange?: (prioritize: RouterPriority) => void;
-    prioritize?: RouterPriority;
-    selectionMode?: 'multi' | 'single';
-    values: string[];
-  }) => {
-    capturedModelSelectorPopoverProps.autoLabel = props.autoLabel;
-    capturedModelSelectorPopoverProps.models = props.models;
-    capturedModelSelectorPopoverProps.onChange = props.onChange;
-    capturedModelSelectorPopoverProps.onPrioritizeChange =
-      props.onPrioritizeChange;
-    capturedModelSelectorPopoverProps.prioritize = props.prioritize;
-    capturedModelSelectorPopoverProps.selectionMode = props.selectionMode;
-    capturedModelSelectorPopoverProps.values = props.values;
+/** The picker opens on Auto: no result and no exact model is picked. */
+const AUTO_SELECTION: ModelChoiceSelection = { choiceId: '', modelKey: '' };
 
-    return <div data-testid="model-selector-popover">{props.autoLabel}</div>;
+vi.mock('@ui/dropdowns/model-selector/ModelChoicePicker', () => ({
+  default: (props: ModelChoicePickerProps) => {
+    Object.assign(capturedPickerProps, props);
+    return <div data-testid="model-choice-picker" />;
   },
 }));
 
@@ -329,14 +317,68 @@ vi.mock('@genfeedai/agent/stores/agent-chat.store', () => ({
   ),
 }));
 
+/** What each conversation makes things with, as the server would keep it. */
+const conversationChoices = vi.hoisted(() => {
+  let choices: Record<string, ModelChoices> = {};
+  const listeners = new Set<() => void>();
+  const none: ModelChoices = {};
+  return {
+    pick: (
+      threadId: string,
+      type: GenerationChoiceType,
+      selection: ModelChoiceSelection,
+    ) => {
+      const { [type]: _replaced, ...others } = choices[threadId] ?? none;
+      choices = {
+        ...choices,
+        [threadId]:
+          selection.choiceId || selection.modelKey
+            ? { ...others, [type]: selection }
+            : others,
+      };
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+    read: (threadId: string): ModelChoices => choices[threadId] ?? none,
+    reset: () => {
+      choices = {};
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+});
+
+vi.mock('@genfeedai/agent/hooks/use-agent-model-choices', () => ({
+  useAgentModelChoices: () => {
+    const threadId = storeState.activeThreadId ?? '';
+    return {
+      modelChoices: useSyncExternalStore(conversationChoices.subscribe, () =>
+        conversationChoices.read(threadId),
+      ),
+      onModelChoiceChange: (
+        type: GenerationChoiceType,
+        selection: ModelChoiceSelection,
+      ) => conversationChoices.pick(threadId, type, selection),
+      updateFailure: null,
+    };
+  },
+}));
+
 import { buildDefaultAgentGenerationSetupValues } from '@genfeedai/agent/utils/agent-generation-setup.util';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  type GenerationChoiceType,
+  MODEL_KEYS,
+  type ModelChoiceSelection,
+  type ModelChoices,
+} from '@genfeedai/contracts/constants';
 import {
   buildAgentGenerationSetupScope,
   setGenerationSetupField,
   useGenerationSetupStore,
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
-import { AUTO_MODEL_OPTION_VALUE } from '@ui/dropdowns/model-selector/model-selector.constants';
 import { AgentGenerationReviewDockContext } from './AgentGenerationReviewDockContext';
 import { GenerationActionCard } from './GenerationActionCard';
 
@@ -389,25 +431,6 @@ interface AgentGenerationScopeParams {
   threadId: string | null;
 }
 
-function writePreferredGenerationModel(
-  value: string,
-  scopeParams: AgentGenerationScopeParams,
-): void {
-  const scope = buildAgentGenerationSetupScope(
-    scopeParams.threadId,
-    scopeParams.generationType,
-  );
-  const defaults = buildDefaultAgentGenerationSetupValues(
-    scopeParams.generationType,
-  );
-  setGenerationSetupField(
-    scope,
-    'modelKey',
-    value === AUTO_MODEL_OPTION_VALUE ? '' : value,
-    defaults,
-  );
-}
-
 function writePreferredGenerationOutputs(
   value: number,
   scopeParams: AgentGenerationScopeParams,
@@ -420,20 +443,6 @@ function writePreferredGenerationOutputs(
     scopeParams.generationType,
   );
   setGenerationSetupField(scope, 'outputs', value, defaults);
-}
-
-function writePreferredGenerationPriority(
-  value: RouterPriority,
-  scopeParams: AgentGenerationScopeParams,
-): void {
-  const scope = buildAgentGenerationSetupScope(
-    scopeParams.threadId,
-    scopeParams.generationType,
-  );
-  const defaults = buildDefaultAgentGenerationSetupValues(
-    scopeParams.generationType,
-  );
-  setGenerationSetupField(scope, 'prioritize', value, defaults);
 }
 
 function createModel(
@@ -708,19 +717,16 @@ describe('GenerationActionCard', () => {
     orgUrlParams.brandSlug = 'test-brand';
     orgUrlParams.orgSlug = 'test-org';
     storeState.activeThreadId = 'thread-1';
+    conversationChoices.reset();
     useAgentWorkObjectGateStore.setState({ threads: {} });
     useAgentWorkObjectGateStore.getState().setObjects('thread-1', []);
     storeState.error = null;
     storeState.uiActionStatesByThread = {};
     storeState.setError.mockReset();
     storeState.setThreadUiBusy.mockReset();
-    capturedModelSelectorPopoverProps.autoLabel = undefined;
-    capturedModelSelectorPopoverProps.models = undefined;
-    capturedModelSelectorPopoverProps.onChange = undefined;
-    capturedModelSelectorPopoverProps.onPrioritizeChange = undefined;
-    capturedModelSelectorPopoverProps.prioritize = undefined;
-    capturedModelSelectorPopoverProps.selectionMode = undefined;
-    capturedModelSelectorPopoverProps.values = undefined;
+    for (const key of Object.keys(capturedPickerProps)) {
+      delete capturedPickerProps[key as keyof typeof capturedPickerProps];
+    }
     window.localStorage.clear();
     act(() => {
       useGenerationSetupStore.setState({
@@ -907,19 +913,14 @@ describe('GenerationActionCard', () => {
     );
 
     await waitFor(() => {
-      expect(capturedModelSelectorPopoverProps.models).toEqual([imageModel]);
+      expect(capturedPickerProps.models).toEqual([imageModel]);
     });
 
-    expect(screen.getByTestId('model-selector-popover')).toHaveTextContent(
-      'Auto · Best Quality',
-    );
-    expect(capturedModelSelectorPopoverProps.values).toEqual([
-      '__auto_model__',
-    ]);
-    expect(capturedModelSelectorPopoverProps.prioritize).toBe(
-      RouterPriority.QUALITY,
-    );
-    expect(capturedModelSelectorPopoverProps.selectionMode).toBe('single');
+    expect(capturedPickerProps).toMatchObject({
+      isConversationScoped: true,
+      selection: AUTO_SELECTION,
+      type: 'image',
+    });
   });
 
   it('uses the outputs dropdown for multiple images, not multi-model checkboxes', async () => {
@@ -948,10 +949,6 @@ describe('GenerationActionCard', () => {
         onUiAction={onUiAction}
       />,
     );
-
-    await waitFor(() => {
-      expect(capturedModelSelectorPopoverProps.selectionMode).toBe('single');
-    });
 
     const outputsTrigger = await screen.findByRole('button', {
       name: /number of outputs/i,
@@ -1029,140 +1026,6 @@ describe('GenerationActionCard', () => {
     await waitFor(() => expect(generate).toBeEnabled(), { timeout: 2000 });
   });
 
-  it('maps auto priority state into the shared selector label', async () => {
-    const imageModel = createModel({
-      key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
-      label: 'Nano Banana',
-    });
-
-    renderGenerationActionCard(
-      <GenerationActionCard
-        action={{
-          generationParams: {
-            prompt: 'SCENE: Professional boxing ring.',
-          },
-          generationType: 'image',
-          id: 'action-4',
-          title: 'Generate Image',
-          type: 'generation_action_card',
-        }}
-        apiService={createApiServiceMock({ models: [imageModel] })}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(capturedModelSelectorPopoverProps.onPrioritizeChange).toBeTypeOf(
-        'function',
-      );
-    });
-
-    capturedModelSelectorPopoverProps.onPrioritizeChange?.(
-      RouterPriority.SPEED,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByTestId('model-selector-popover')).toHaveTextContent(
-        'Auto · Fastest',
-      );
-    });
-  });
-
-  it('restores Auto · Lowest Cost after a remount from the preferred store', async () => {
-    const imageModel = createModel({
-      key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
-      label: 'Nano Banana',
-    });
-    const action = {
-      generationParams: {
-        model: MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4,
-        prompt: 'SCENE: Professional boxing ring.',
-      },
-      generationType: 'image' as const,
-      id: 'action-priority-persist',
-      title: 'Generate Image',
-      type: 'generation_action_card' as const,
-    };
-    const apiService = createApiServiceMock({ models: [imageModel] });
-
-    const first = renderGenerationActionCard(
-      <GenerationActionCard action={action} apiService={apiService} />,
-    );
-
-    await waitFor(() => {
-      expect(capturedModelSelectorPopoverProps.onPrioritizeChange).toBeTypeOf(
-        'function',
-      );
-    });
-
-    capturedModelSelectorPopoverProps.onPrioritizeChange?.(RouterPriority.COST);
-    await waitFor(() => {
-      expect(screen.getByTestId('model-selector-popover')).toHaveTextContent(
-        'Auto · Lowest Cost',
-      );
-    });
-
-    first.unmount();
-
-    renderGenerationActionCard(
-      <GenerationActionCard action={action} apiService={apiService} />,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByTestId('model-selector-popover')).toHaveTextContent(
-        'Auto · Lowest Cost',
-      );
-    });
-    expect(capturedModelSelectorPopoverProps.values).toEqual([
-      AUTO_MODEL_OPTION_VALUE,
-    ]);
-    expect(capturedModelSelectorPopoverProps.prioritize).toBe(
-      RouterPriority.COST,
-    );
-  });
-
-  it('hydrates Auto priority from the preferred store even when the action pinned a model', async () => {
-    writePreferredGenerationModel(AUTO_MODEL_OPTION_VALUE, {
-      generationType: 'image',
-      threadId: 'thread-1',
-    });
-    writePreferredGenerationPriority(RouterPriority.COST, {
-      generationType: 'image',
-      threadId: 'thread-1',
-    });
-
-    renderGenerationActionCard(
-      <GenerationActionCard
-        action={{
-          generationParams: {
-            model: MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4,
-            prompt: 'SCENE: Professional boxing ring.',
-          },
-          generationType: 'image',
-          id: 'action-priority-hydrate',
-          title: 'Generate Image',
-          type: 'generation_action_card',
-        }}
-        apiService={createApiServiceMock({
-          models: [
-            createModel({
-              key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
-              label: 'Nano Banana',
-            }),
-          ],
-        })}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByTestId('model-selector-popover')).toHaveTextContent(
-        'Auto · Lowest Cost',
-      );
-    });
-    expect(capturedModelSelectorPopoverProps.values).toEqual([
-      AUTO_MODEL_OPTION_VALUE,
-    ]);
-  });
-
   it('restores a concrete generation model and 3x outputs after remount', async () => {
     const imageModel = createModel({
       key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
@@ -1185,18 +1048,22 @@ describe('GenerationActionCard', () => {
     );
 
     await waitFor(() => {
-      expect(capturedModelSelectorPopoverProps.onChange).toBeTypeOf('function');
+      expect(capturedPickerProps.onChange).toBeTypeOf('function');
     });
 
-    capturedModelSelectorPopoverProps.onChange?.('models', [
-      MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
-    ]);
+    act(() => {
+      capturedPickerProps.onChange?.({
+        choiceId: '',
+        modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
+      });
+    });
     fireEvent.click(await screen.findByRole('button', { name: '3x' }));
 
     await waitFor(() => {
-      expect(capturedModelSelectorPopoverProps.values).toEqual([
-        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
-      ]);
+      expect(capturedPickerProps.selection).toEqual({
+        choiceId: '',
+        modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
+      });
     });
     expect(
       screen.getByRole('button', { name: /number of outputs/i }),
@@ -1209,23 +1076,21 @@ describe('GenerationActionCard', () => {
     );
 
     await waitFor(() => {
-      expect(capturedModelSelectorPopoverProps.values).toEqual([
-        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
-      ]);
+      expect(capturedPickerProps.selection).toEqual({
+        choiceId: '',
+        modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
+      });
     });
     expect(
       screen.getByRole('button', { name: /number of outputs/i }),
     ).toHaveTextContent('3x');
   });
 
-  it('hydrates a stored generation model over the action pin', async () => {
-    writePreferredGenerationModel(
-      MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
-      {
-        generationType: 'image',
-        threadId: 'thread-1',
-      },
-    );
+  it('starts on the model picked in the conversation, ahead of the one the request named', async () => {
+    conversationChoices.pick('thread-1', 'image', {
+      choiceId: '',
+      modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
+    });
     writePreferredGenerationOutputs(3, {
       generationType: 'image',
       threadId: 'thread-1',
@@ -1255,47 +1120,14 @@ describe('GenerationActionCard', () => {
     );
 
     await waitFor(() => {
-      expect(capturedModelSelectorPopoverProps.values).toEqual([
-        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
-      ]);
+      expect(capturedPickerProps.selection).toEqual({
+        choiceId: '',
+        modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
+      });
     });
     expect(
       screen.getByRole('button', { name: /number of outputs/i }),
     ).toHaveTextContent('3x');
-  });
-
-  it('allows leaving auto mode without forcing auto back on', async () => {
-    const imageModel = createModel({
-      key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
-      label: 'Nano Banana',
-    });
-
-    renderGenerationActionCard(
-      <GenerationActionCard
-        action={{
-          generationParams: {
-            prompt: 'SCENE: Professional boxing ring.',
-          },
-          generationType: 'image',
-          id: 'action-5',
-          title: 'Generate Image',
-          type: 'generation_action_card',
-        }}
-        apiService={createApiServiceMock({ models: [imageModel] })}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(capturedModelSelectorPopoverProps.values).toEqual([
-        '__auto_model__',
-      ]);
-    });
-
-    capturedModelSelectorPopoverProps.onChange?.('models', []);
-
-    await waitFor(() => {
-      expect(capturedModelSelectorPopoverProps.values).toEqual([]);
-    });
   });
 
   it('keeps the generate form open while a run is in flight', async () => {
@@ -1941,7 +1773,10 @@ describe('GenerationActionCard', () => {
     );
 
     await waitFor(() =>
-      expect(capturedModelSelectorPopoverProps.values).toEqual([saved.key]),
+      expect(capturedPickerProps.selection).toEqual({
+        choiceId: '',
+        modelKey: saved.key,
+      }),
     );
     await waitFor(() => expect(estimateGenerationCredits).toHaveBeenCalled());
     expect(
@@ -1949,9 +1784,7 @@ describe('GenerationActionCard', () => {
     ).toEqual([saved.key]);
 
     act(() => {
-      capturedModelSelectorPopoverProps.onChange?.('model', [
-        AUTO_MODEL_OPTION_VALUE,
-      ]);
+      capturedPickerProps.onChange?.(AUTO_SELECTION);
     });
     await waitFor(() =>
       expect(estimateGenerationCredits.mock.lastCall?.[0]).toMatchObject({
@@ -2002,7 +1835,203 @@ describe('GenerationActionCard', () => {
         mine.key,
       ),
     );
-    expect(capturedModelSelectorPopoverProps.values).toEqual([mine.key]);
+    expect(capturedPickerProps.selection).toEqual({
+      choiceId: '',
+      modelKey: mine.key,
+    });
+  });
+
+  describe('picking a result instead of a model', () => {
+    const cheapImage = createModel({
+      cost: 4,
+      key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL,
+      label: 'Cheap image',
+      lifecycle: ModelLifecycle.RECOMMENDED,
+      qualityTier: QualityTier.STANDARD,
+    });
+    const sharpImage = createModel({
+      cost: 12,
+      key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+      label: 'Sharp image',
+      lifecycle: ModelLifecycle.RECOMMENDED,
+      qualityTier: QualityTier.HIGH,
+    });
+    const imageAction = {
+      generationParams: { prompt: 'Portrait' },
+      generationType: 'image' as const,
+      id: 'result-image',
+      title: 'Generate Image',
+      type: 'generation_action_card' as const,
+    };
+    const hd: ModelChoiceSelection = { choiceId: 'hd', modelKey: '' };
+
+    async function pick(selection: ModelChoiceSelection): Promise<void> {
+      await waitFor(() => {
+        expect(capturedPickerProps.models?.length).toBeGreaterThan(0);
+      });
+      act(() => {
+        capturedPickerProps.onChange?.(selection);
+      });
+      await waitFor(() => {
+        expect(capturedPickerProps.selection).toEqual(selection);
+      });
+    }
+
+    it('quotes and generates with the model behind the result', async () => {
+      const estimateGenerationCredits = vi
+        .fn()
+        .mockImplementation(async (input: { modelKey?: string }) => ({
+          credits: input.modelKey === sharpImage.key ? 12 : 4,
+          isAvailable: true,
+          modelKey: input.modelKey ?? cheapImage.key,
+        }));
+      const onUiAction = vi.fn().mockResolvedValue(undefined);
+      renderGenerationActionCard(
+        <GenerationActionCard
+          action={imageAction}
+          apiService={createApiServiceMock({
+            estimateGenerationCredits,
+            models: [cheapImage, sharpImage],
+          })}
+          onUiAction={onUiAction}
+        />,
+      );
+
+      await pick(hd);
+      await waitFor(() =>
+        expect(estimateGenerationCredits.mock.lastCall?.[0].modelKey).toBe(
+          sharpImage.key,
+        ),
+      );
+      expect(await screen.findByText('~12 credits')).toBeInTheDocument();
+      await clickGenerate('image');
+
+      await waitFor(() =>
+        expect(onUiAction).toHaveBeenCalledWith(
+          'confirm_generate_media',
+          expect.objectContaining({ model: sharpImage.key }),
+        ),
+      );
+    });
+
+    it('keeps the result for this conversation only, and follows a newer model', async () => {
+      const first = renderGenerationActionCard(
+        <GenerationActionCard
+          action={imageAction}
+          apiService={createApiServiceMock({
+            models: [cheapImage, sharpImage],
+          })}
+        />,
+      );
+      await pick(hd);
+      first.unmount();
+
+      const newerSharpImage = createModel({
+        ...sharpImage,
+        createdAt: '2026-06-01',
+        key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
+        label: 'Newer sharp image',
+      });
+      const estimateGenerationCredits = vi.fn().mockResolvedValue({
+        credits: 14,
+        isAvailable: true,
+        modelKey: newerSharpImage.key,
+      });
+      const second = renderGenerationActionCard(
+        <GenerationActionCard
+          action={imageAction}
+          apiService={createApiServiceMock({
+            estimateGenerationCredits,
+            models: [cheapImage, sharpImage, newerSharpImage],
+          })}
+        />,
+      );
+      await waitFor(() =>
+        expect(estimateGenerationCredits.mock.lastCall?.[0].modelKey).toBe(
+          newerSharpImage.key,
+        ),
+      );
+      expect(capturedPickerProps.selection).toEqual(hd);
+      second.unmount();
+
+      storeState.activeThreadId = 'thread-2';
+      renderGenerationActionCard(
+        <GenerationActionCard
+          action={imageAction}
+          apiService={createApiServiceMock({
+            models: [cheapImage, sharpImage],
+          })}
+        />,
+      );
+      await waitFor(() =>
+        expect(capturedPickerProps.selection).toEqual(AUTO_SELECTION),
+      );
+    });
+
+    it('falls back to the saved default when no model serves the result', async () => {
+      brandState.organizationId = 'org_demo';
+      brandState.settings = {
+        defaultImageModel: cheapImage.key,
+        enabledModelIds: [cheapImage.key],
+      };
+      conversationChoices.pick('thread-1', 'image', hd);
+      const estimateGenerationCredits = vi.fn().mockResolvedValue({
+        credits: 4,
+        isAvailable: true,
+        modelKey: cheapImage.key,
+      });
+      renderGenerationActionCard(
+        <GenerationActionCard
+          action={imageAction}
+          apiService={createApiServiceMock({
+            estimateGenerationCredits,
+            models: [cheapImage, sharpImage],
+          })}
+        />,
+      );
+      await waitFor(() => expect(estimateGenerationCredits).toHaveBeenCalled());
+      expect(
+        estimateGenerationCredits.mock.calls.map(([input]) => input.modelKey),
+      ).toEqual([cheapImage.key]);
+      expect(capturedPickerProps.selection).toEqual({
+        choiceId: '',
+        modelKey: cheapImage.key,
+      });
+    });
+
+    it('renders a Draft video in one go, with no pilot before it', async () => {
+      const onUiAction = vi.fn().mockResolvedValue(undefined);
+      const draftVideo = createModel({
+        category: ModelCategory.VIDEO,
+        cost: 35,
+        durations: [5, 10],
+        key: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_6,
+        label: 'Draft video',
+        lifecycle: ModelLifecycle.RECOMMENDED,
+        qualityTier: QualityTier.STANDARD,
+      });
+      renderGenerationActionCard(
+        <GenerationActionCard
+          action={{
+            generationParams: { duration: 10, prompt: 'Neon rain.' },
+            generationType: 'video',
+            id: 'result-video',
+            title: 'Generate Video',
+            type: 'generation_action_card',
+          }}
+          apiService={createApiServiceMock({ models: [draftVideo] })}
+          onUiAction={onUiAction}
+        />,
+      );
+
+      await pick({ choiceId: 'draft', modelKey: '' });
+      await clickGenerate('video');
+
+      await waitFor(() => expect(onUiAction).toHaveBeenCalled());
+      const [, payload] = onUiAction.mock.lastCall ?? [];
+      expect(payload).toMatchObject({ duration: 10, model: draftVideo.key });
+      expect(payload).not.toHaveProperty('isDraft');
+    });
   });
 
   it('shows only enabled catalog rows in the model picker', async () => {
@@ -2040,9 +2069,8 @@ describe('GenerationActionCard', () => {
     );
 
     await waitFor(() => {
-      expect(capturedModelSelectorPopoverProps.models).toEqual([nanoBanana]);
+      expect(capturedPickerProps.models).toEqual([nanoBanana]);
     });
-    expect(capturedModelSelectorPopoverProps.autoLabel).toMatch(/Auto/);
   });
 
   it('does not offer Auto, Flux, or Kling when the org allowlist is empty', async () => {
@@ -2081,11 +2109,8 @@ describe('GenerationActionCard', () => {
     expect(
       await screen.findByRole('button', { name: /no models enabled/i }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByTestId('model-selector-popover'),
-    ).not.toBeInTheDocument();
-    expect(capturedModelSelectorPopoverProps.models).toBeUndefined();
-    expect(capturedModelSelectorPopoverProps.autoLabel).toBeUndefined();
+    expect(screen.queryByTestId('model-choice-picker')).not.toBeInTheDocument();
+    expect(capturedPickerProps.models).toBeUndefined();
 
     const generate = screen.getByRole('button', { name: /generate image/i });
     expect(generate).toBeDisabled();
@@ -2165,6 +2190,72 @@ describe('GenerationActionCard', () => {
         expect.any(AbortSignal),
       );
     });
+  });
+
+  it('runs the full length on the pilot model when the conversation moves on meanwhile', async () => {
+    const generateIngredient = vi.fn().mockResolvedValue({
+      id: 'video-pilot-1',
+      url: 'https://cdn.test/pilot.mp4',
+    });
+    const otherVideoModel = createModel({
+      category: ModelCategory.VIDEO,
+      durations: [5, 10],
+      key: 'maker/other-video',
+      label: 'Other Video',
+    });
+
+    renderGenerationActionCard(
+      <GenerationActionCard
+        action={{
+          generationParams: {
+            duration: 10,
+            model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_6,
+            prompt: 'A presenter walking through neon rain.',
+          },
+          generationType: 'video',
+          id: 'action-video-pilot-model',
+          title: 'Generate Video',
+          type: 'generation_action_card',
+        }}
+        apiService={createApiServiceMock({
+          generateIngredient,
+          models: [
+            createModel({
+              category: ModelCategory.VIDEO,
+              durations: [5, 10],
+              key: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_6,
+              label: 'Kling 2.6',
+            }),
+            otherVideoModel,
+          ],
+        })}
+      />,
+    );
+
+    await clickGenerate('video');
+    await screen.findByText('Review this 5s pilot before the full-length run');
+    act(() => {
+      conversationChoices.pick('thread-1', 'video', {
+        choiceId: '',
+        modelKey: otherVideoModel.key,
+      });
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Accept the pilot and generate the full-length video',
+      }),
+    );
+    await clickGenerate('video');
+
+    await waitFor(() => expect(generateIngredient).toHaveBeenCalledTimes(2));
+    expect(generateIngredient).toHaveBeenLastCalledWith(
+      'video',
+      expect.objectContaining({
+        duration: 10,
+        model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_6,
+      }),
+      expect.any(AbortSignal),
+    );
   });
 
   it('halts after three rejected video pilots and does not call the provider again', async () => {

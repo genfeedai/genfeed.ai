@@ -10,6 +10,8 @@ import {
   writeDismissedSurfaceReferenceKeys,
 } from '@genfeedai/agent/stores/conversation-composer-draft.store';
 import {
+  claimSignedOutMessage,
+  getSignedOutMessageContinuation,
   keepSignedOutMessage,
   readSignedOutMessage,
 } from '@genfeedai/agent/stores/signed-out-message.store';
@@ -389,7 +391,11 @@ describe('useAgentChatInput generation mode', () => {
 
 describe('useAgentChatInput signed-out message', () => {
   it('shows the kept message in a new conversation without sending it', async () => {
-    keepSignedOutMessage('Make a reel');
+    claimSignedOutMessage(
+      getSignedOutMessageContinuation(
+        keepSignedOutMessage('Make a reel') ?? '',
+      ),
+    );
     const onSend = vi.fn();
     const { result } = renderHook(() => useAgentChatInput({ onSend }), {
       wrapper: ({ children }: { children: ReactNode }) => (

@@ -1547,19 +1547,96 @@
     "manual": "Reel d’essai, je le passe en diffusion normale dans Instagram",
     "off": "Reel normal, montré aux abonnés"
   },
-  "modelSelector": {
-    "clear": "Effacer",
-    "clearFilters": "Effacer les filtres",
-    "clearSearch": "Effacer la recherche",
-    "clearSelectionAria": "Effacer les modèles sélectionnés",
-    "noModelsAvailable": "Aucun modèle disponible",
-    "noModelsFound": "Aucun modèle trouvé",
+  "modelChoice": {
+    "auto": "Auto",
+    "autoDescription": "Genfeed associe chaque demande au bon choix.",
+    "brandModels": "Modèles de marque",
+    "changeChoices": "Modifier les choix…",
+    "choices": {
+      "article": {
+        "draft": "Rapide et économique, pour tester des angles.",
+        "finished": "La meilleure rédaction, prête à publier."
+      },
+      "avatar": {
+        "draft": "Rapide et économique, pour vérifier le script.",
+        "hd": "Voix et gestes naturels, prêt à publier."
+      },
+      "conversation": {
+        "deep": "Réfléchit plus longtemps, pour les plans et les questions difficiles.",
+        "quick": "Réponses rapides pour les demandes courantes."
+      },
+      "image": {
+        "draft": "Rapide et économique, pour tester des idées.",
+        "hd": "Net et abouti, prêt à publier.",
+        "portrait": "Visages et peau naturels.",
+        "product": "Respecte les produits, les étiquettes et le texte."
+      },
+      "post": {
+        "draft": "Rapide et économique, pour tester des angles.",
+        "finished": "La meilleure rédaction, prête à publier."
+      },
+      "video": {
+        "cinematic": "Lumière et mouvements de caméra de cinéma.",
+        "draft": "Rapide et économique, pour tester des idées.",
+        "hd": "Net et abouti, prêt à publier."
+      },
+      "voice": {
+        "draft": "Rapide et économique, pour vérifier un script.",
+        "hd": "Expressive et aboutie, prête à publier."
+      }
+    },
+    "choose": "Choisir un résultat",
+    "conversationScope": "Votre sélection s'applique à cette conversation.",
+    "description": "Choisissez le résultat. Genfeed garde le meilleur modèle derrière chaque choix.",
+    "descriptionModels": "Les modèles que vous pouvez utiliser ici.",
+    "done": "Terminé",
+    "favorites": "Favoris",
+    "groupAria": "Résultat",
+    "loadFailed": "Impossible de charger les modèles.",
+    "moreModels": "Plus de modèles",
+    "names": {
+      "cinematic": "Cinématique",
+      "deep": "Approfondi",
+      "draft": "Brouillon",
+      "finished": "Finalisé",
+      "hd": "HD",
+      "portrait": "Portrait",
+      "product": "Produit",
+      "quick": "Rapide"
+    },
+    "noModels": "Aucun modèle trouvé",
+    "now": "Actuellement {model}",
+    "openChoices": "Résultats pour cette conversation",
+    "recommended": "Recommandés",
+    "reset": "Rétablir la valeur par défaut",
+    "retry": "Réessayer",
     "searchPlaceholder": "Rechercher des modèles…",
-    "selectedCount": "{count} sélectionnés"
-  },
-  "modelSelectorFilters": {
-    "capabilities": "Capacités du modèle",
-    "categories": "Catégories de modèles"
+    "specificModel": "Utiliser un modèle précis",
+    "specificModelHint": "Un modèle précis ne change pas quand Genfeed met à jour les choix.",
+    "specificModelSelected": "Modèle précis : {model}",
+    "specificModelShort": "Modèle précis",
+    "summaryCount": "Auto, {count} définis",
+    "title": {
+      "all": "Que voulez-vous créer ?",
+      "article": "Quel type d'article ?",
+      "avatar": "Quel type de vidéo parlée ?",
+      "conversation": "Quel type de réponses ?",
+      "image": "Quel type d'image ?",
+      "other": "Choisir un modèle",
+      "post": "Quel type de publication ?",
+      "video": "Quel type de vidéo ?",
+      "voice": "Quel type de voix ?"
+    },
+    "types": {
+      "article": "Articles",
+      "avatar": "Vidéos parlées",
+      "conversation": "Conversation",
+      "image": "Image",
+      "post": "Publications",
+      "video": "Vidéo",
+      "voice": "Voix"
+    },
+    "typesAria": "Que créer"
   },
   "creditTopUp": {
     "amountLabel": "Montant",

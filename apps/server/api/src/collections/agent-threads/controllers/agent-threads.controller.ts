@@ -11,7 +11,7 @@ import {
   buildAgentThreadActor,
   resolveAgentThreadReadOrganizationId,
 } from '@api/collections/agent-threads/utils/agent-thread-actor.util';
-import { withAgentThreadExternalRuntime } from '@api/collections/agent-threads/utils/agent-thread-external-runtime.util';
+import { withAgentThreadConfigFields } from '@api/collections/agent-threads/utils/agent-thread-config-fields.util';
 import {
   resolveAgentThreadDatabaseUserId,
   resolveAgentThreadOrganizationId,
@@ -22,6 +22,7 @@ import {
 } from '@api/collections/agent-threads/utils/agent-thread-kind.util';
 import { pickAgentThreadMetadata } from '@api/collections/agent-threads/utils/agent-thread-metadata.util';
 import { resolveThreadModeForSource } from '@api/collections/agent-threads/utils/agent-thread-mode-for-source.util';
+import { buildModelChoicesConfig } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
 import { TeammateMentionsService } from '@api/collections/mentions/services/teammate-mentions.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -281,7 +282,7 @@ export class AgentThreadsController {
       });
       if (!thread) throw new NotFoundException('Thread', threadId);
       return serializeSingle(req, AgentThreadSerializer, {
-        ...withAgentThreadExternalRuntime(thread),
+        ...withAgentThreadConfigFields(thread),
         accessLevel: access.accessLevel,
         canManageShares: access.canManageShares,
       });
@@ -312,6 +313,7 @@ export class AgentThreadsController {
         ...preparedScope.initialScopeFields,
         organizationId,
         ...(body.runtimeKey ? { runtimeKey: body.runtimeKey } : {}),
+        ...buildModelChoicesConfig(body.modelChoices),
         source,
         title: body.title,
         userId: dbUserId,
@@ -323,7 +325,7 @@ export class AgentThreadsController {
       return serializeSingle(
         req,
         AgentThreadSerializer,
-        withAgentThreadExternalRuntime(thread),
+        withAgentThreadConfigFields(thread),
       );
     } catch (error: unknown) {
       return ErrorResponse.handle(error, this.loggerService, 'createThread');
@@ -353,7 +355,11 @@ export class AgentThreadsController {
         scopes: user.scopes,
       });
 
-      return serializeSingle(req, AgentThreadSerializer, updated);
+      return serializeSingle(
+        req,
+        AgentThreadSerializer,
+        withAgentThreadConfigFields(updated),
+      );
     } catch (error: unknown) {
       return ErrorResponse.handle(
         error,
@@ -438,7 +444,11 @@ export class AgentThreadsController {
                 organizationId,
                 pickAgentThreadMetadata(body),
               );
-      return serializeSingle(req, AgentThreadSerializer, updated);
+      return serializeSingle(
+        req,
+        AgentThreadSerializer,
+        withAgentThreadConfigFields(updated),
+      );
     } catch (error: unknown) {
       return ErrorResponse.handle(error, this.loggerService, 'updateThread');
     }
