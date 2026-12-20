@@ -78,7 +78,15 @@ export class TransactionUtil {
       const failure = describeTransactionFailure(error);
       const message = `Transaction aborted: ${options.operation} (${failure.reason})`;
       const context = { ...failure, operation: options.operation };
-      if (options.willRetry?.(error) ?? isTransientDatabaseFailure(error)) {
+      // A hold asks whether the wallet can pay, before any work starts, so "no"
+      // is an answer. Later operations may abort after the work was delivered.
+      const isRefusedHold =
+        options.operation === 'reservation.reserve' &&
+        failure.code === 'INSUFFICIENT_CREDITS';
+      if (
+        isRefusedHold ||
+        (options.willRetry?.(error) ?? isTransientDatabaseFailure(error))
+      ) {
         this.loggerService.warn(message, context);
       } else {
         this.loggerService.error(message, undefined, context);
