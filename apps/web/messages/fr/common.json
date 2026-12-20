@@ -2155,7 +2155,8 @@
       "loading": "Chargement…",
       "loadingProgram": "Chargement du Programme",
       "loadingAgents": "Chargement des agents du Programme",
-      "notFound": "Programme introuvable"
+      "notFound": "Programme introuvable",
+      "title": "Programme"
     },
     "draftNotice": "Les nouveaux Programmes démarrent en brouillon. Démarrez le Programme depuis sa page de détail après avoir vérifié l'équipe et le budget.",
     "endDate": "Date de fin (facultatif)",
@@ -2949,7 +2950,21 @@
         "removeFailed": "Impossible d'arrêter la surveillance de ce compte"
       },
       "search": "Rechercher des réponses",
-      "emptySearchTitle": "Aucune réponse ne correspond à votre recherche"
+      "emptySearchTitle": "Aucune réponse ne correspond à votre recherche",
+      "inbox": {
+        "unavailable": "Boîte de réception indisponible",
+        "clear": "Boîte de réception à jour",
+        "clearX": "Aucun commentaire sans réponse ces dernières 24 heures. Connectez X et publiez, ou revenez quand des personnes auront répondu.",
+        "clearYouTube": "Aucun commentaire YouTube sans réponse ces dernières 48 heures. Connectez YouTube à cette marque, ou revenez quand des personnes auront commenté.",
+        "connect": "Connecter {platform}",
+        "connecting": "Connexion…",
+        "loadFailed": "Impossible de charger la boîte de réception des réponses",
+        "retry": "Réessayer",
+        "enable": "Activer les réponses automatiques",
+        "enabling": "Activation…",
+        "onPost": "Sur : {preview}",
+        "onYourPost": "Sur votre publication"
+      }
     },
     "workflowBinding": {
       "description": "Le workflow Exécuter déterministe utilise ce graphe. Les préréglages de recrutement alimentent un modèle quand il est vide ; choisissez un workflow pour en épingler un de façon permanente.",

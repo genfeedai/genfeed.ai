@@ -339,7 +339,6 @@
     "detail": {
       "loadingTitle": "Chargement de la tendance…",
       "notFound": "Tendance introuvable",
-      "error": "Erreur",
       "goBack": "Retour",
       "trendingTopic": "Sujet tendance",
       "trendMetrics": "Métriques de la tendance",
@@ -376,7 +375,9 @@
       "related": {
         "title": "Tendances multiplateformes",
         "description": "Tendances similaires sur d’autres plateformes"
-      }
+      },
+      "loadError": "Impossible de charger cette tendance.",
+      "retry": "Réessayer"
     },
     "corpusHealth": {
       "title": "État des sources",
@@ -506,7 +507,8 @@
         "ledger_usage_unavailable": "Les dépenses actuelles ou les crédits réservés n’ont pas pu être vérifiés.",
         "policy_unreadable": "Le budget de l’agent ou la politique de publication n’a pas pu être vérifié."
       }
-    }
+    },
+    "retry": "Réessayer"
   },
   "winners": {
     "allPosts": "Toutes les publications",

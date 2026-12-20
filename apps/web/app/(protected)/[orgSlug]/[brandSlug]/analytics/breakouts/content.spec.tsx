@@ -439,6 +439,19 @@ describe('brand-scoped Breakouts read page', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('loads the responses again after a failed read', async () => {
+    const user = userEvent.setup();
+    mocks.list.mockRejectedValueOnce(new Error('Offline'));
+    render(<BreakoutsContent />);
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(
+      await screen.findByText(/^Original post: X · Text · /),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('holds unexpected foreign results without displaying their evidence', async () => {
     mocks.list.mockResolvedValue(page([response('foreign-brand')]));
     render(<BreakoutsContent />);

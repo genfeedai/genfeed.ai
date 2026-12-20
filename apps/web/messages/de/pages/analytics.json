@@ -339,7 +339,6 @@
     "detail": {
       "loadingTitle": "Trend wird geladen…",
       "notFound": "Trend nicht gefunden",
-      "error": "Fehler",
       "goBack": "Zurück",
       "trendingTopic": "Trendthema",
       "trendMetrics": "Trend-Kennzahlen",
@@ -376,7 +375,9 @@
       "related": {
         "title": "Plattformübergreifende Trends",
         "description": "Ähnliche Trends auf anderen Plattformen"
-      }
+      },
+      "loadError": "Dieser Trend konnte nicht geladen werden.",
+      "retry": "Erneut versuchen"
     },
     "corpusHealth": {
       "title": "Quellenstatus",
@@ -506,7 +507,8 @@
         "ledger_usage_unavailable": "Aktuelle Ausgaben oder reservierte Credits konnten nicht verifiziert werden.",
         "policy_unreadable": "Das Agent-Budget oder die Veröffentlichungsrichtlinie konnte nicht verifiziert werden."
       }
-    }
+    },
+    "retry": "Erneut versuchen"
   },
   "winners": {
     "allPosts": "Alle Beiträge",

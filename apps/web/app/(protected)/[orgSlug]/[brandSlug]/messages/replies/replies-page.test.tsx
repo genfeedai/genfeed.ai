@@ -165,7 +165,21 @@ describe('RepliesPage', () => {
 
     render(<RepliesPage />, { wrapper: queryClientWrapper() });
 
-    expect(await screen.findByText('Inbox unavailable')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Inbox unavailable' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('X is unavailable')).toHaveLength(1);
     expect(mocks.toastError).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the inbox again from the failed state', async () => {
+    mocks.getAuthorReplyInbox.mockRejectedValueOnce(
+      new Error('X is unavailable'),
+    );
+
+    render(<RepliesPage />, { wrapper: queryClientWrapper() });
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Love this launch')).toBeInTheDocument();
   });
 });

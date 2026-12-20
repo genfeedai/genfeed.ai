@@ -5,8 +5,8 @@ import type { CreativeAppAgentContext } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import Container from '@ui/layout/container/Container';
-import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -79,14 +79,14 @@ export function LegacyStoryboardRunPage({
     return (
       <Container label={translate('title')}>
         {status === 'error' ? (
-          <div className="flex flex-col items-start gap-3">
-            <Alert variant="destructive">
-              {error ?? translate('loadFailed')}
-            </Alert>
-            <Button
-              label={translate('retry')}
-              onClick={() => void refresh()}
-              variant={ButtonVariant.SECONDARY}
+          <div role="alert">
+            <EmptyState
+              surface="card"
+              title={error ?? translate('loadFailed')}
+              action={{
+                label: translate('retry'),
+                onClick: () => void refresh(),
+              }}
             />
           </div>
         ) : (

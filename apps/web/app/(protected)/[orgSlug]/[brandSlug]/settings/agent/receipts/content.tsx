@@ -15,6 +15,7 @@ import { BrandedGenerationReceiptsService } from '@services/ai/branded-generatio
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
@@ -341,17 +342,26 @@ export default function GenerationReceiptsContent() {
         {detail.isLoading || state.loading ? (
           <InlineMessage tone="muted">{t('loading')}</InlineMessage>
         ) : null}
-        {state.error ? (
+        {state.error && state.items.length > 0 ? (
           <InlineMessage tone="error">{t('loadFailed')}</InlineMessage>
+        ) : state.error ? (
+          <div role="alert">
+            <EmptyState
+              surface="card"
+              title={t('loadFailed')}
+              action={{ label: t('retry'), onClick: () => void load() }}
+            />
+          </div>
         ) : null}
         {!detail.isLoading && !matched ? (
           <InlineMessage tone="error">{t('unavailable')}</InlineMessage>
         ) : null}
         {!state.loading && brandId && !state.items.length && !state.error ? (
-          <div className="space-y-1 text-sm text-muted-foreground">
-            <p>{t('empty')}</p>
-            <p>{t('emptyCoverage')}</p>
-          </div>
+          <EmptyState
+            surface="card"
+            title={t('empty')}
+            description={t('emptyCoverage')}
+          />
         ) : null}
         <ul className="space-y-3 text-sm">
           {state.items.map((item) => {
@@ -397,9 +407,9 @@ export default function GenerationReceiptsContent() {
               isOpen
             />
           </>
-        ) : (
+        ) : state.items.length > 0 ? (
           <p className="text-sm text-muted-foreground">{t('select')}</p>
-        )}
+        ) : null}
       </div>
     </Container>
   );

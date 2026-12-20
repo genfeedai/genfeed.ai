@@ -183,6 +183,9 @@ describe('Brand Kit workspace', () => {
     mocks.brand = null;
     render(<BrandKitPage />);
     expect(screen.getByRole('main', { name: 'Brand Kit' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Brand not found.' }),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('scan')).not.toBeInTheDocument();
   });
 

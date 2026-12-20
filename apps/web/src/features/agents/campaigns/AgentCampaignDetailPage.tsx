@@ -21,6 +21,7 @@ import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { ArrowLeft, Check, LayoutDashboard, Pause, Play } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -223,15 +224,15 @@ export default function AgentCampaignDetailPage() {
 
   if (!campaign) {
     return (
-      <Container label={translate('detail.notFound')} icon={LayoutDashboard}>
-        <Button
-          label={
-            <>
-              <ArrowLeft /> {translate('detail.backToPrograms')}
-            </>
-          }
-          variant={ButtonVariant.SECONDARY}
-          onClick={() => router.push(href(APP_ROUTES.AUTOMATION.CAMPAIGNS))}
+      <Container label={translate('detail.title')} icon={LayoutDashboard}>
+        <EmptyState
+          surface="card"
+          title={translate('detail.notFound')}
+          action={{
+            icon: ArrowLeft,
+            label: translate('detail.backToPrograms'),
+            onClick: () => router.push(href(APP_ROUTES.AUTOMATION.CAMPAIGNS)),
+          }}
         />
       </Container>
     );

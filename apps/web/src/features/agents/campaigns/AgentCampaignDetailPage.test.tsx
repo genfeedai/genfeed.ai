@@ -430,8 +430,13 @@ describe('AgentCampaignDetailPage', () => {
     render(<AgentCampaignDetailPage />, { wrapper: queryClientWrapper() });
 
     await waitFor(() => {
-      expect(screen.getByText('Program Not Found')).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Program Not Found' }),
+      ).toBeInTheDocument();
     });
+    expect(
+      screen.getByRole('button', { name: 'Back to Programs' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Other Brand Program')).not.toBeInTheDocument();
     expect(getStatusMock).not.toHaveBeenCalled();
   });

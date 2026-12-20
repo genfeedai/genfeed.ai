@@ -17,6 +17,7 @@ import {
   useLocalDayClock,
 } from '@ui/lists/thread-list/ThreadList';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Clapperboard } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -94,6 +95,7 @@ export default function StoryboardRunsList(): ReactElement {
   }
 
   const isEmpty = !isLoading && runs.length === 0 && !error;
+  const isFirstLoadFailed = Boolean(error) && runs.length === 0;
 
   return (
     <Container
@@ -112,7 +114,17 @@ export default function StoryboardRunsList(): ReactElement {
       titleVisibility="sr-only"
     >
       <div className="flex flex-col gap-2">
-        {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+        {isFirstLoadFailed ? (
+          <div role="alert">
+            <EmptyState
+              surface="card"
+              title={error ?? undefined}
+              action={{ label: translate('retryLoad'), onClick: loadMore }}
+            />
+          </div>
+        ) : error ? (
+          <InlineMessage tone="error">{error}</InlineMessage>
+        ) : null}
         {isEmpty && isSearching ? (
           <CreativeProjectsEmptyState
             icon={Clapperboard}
@@ -142,7 +154,7 @@ export default function StoryboardRunsList(): ReactElement {
           items={otherRuns}
           renderRow={row}
         />
-        {hasMore || error ? (
+        {(hasMore || error) && !isFirstLoadFailed ? (
           <Button isDisabled={isLoading} onClick={loadMore}>
             {translate(error ? 'retryLoad' : 'more')}
           </Button>

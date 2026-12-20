@@ -95,7 +95,10 @@ it('keeps archive downloads available when the first live report fails', async (
   try {
     render(<OrganicSearchPanel />, { wrapper: queryClientWrapper() });
     fireEvent.click(screen.getByText('title'));
-    expect(await screen.findByText('failed')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'failed' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'retry' })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'archive' }));
     expect(await screen.findByText('noArchive')).toBeInTheDocument();
   } finally {

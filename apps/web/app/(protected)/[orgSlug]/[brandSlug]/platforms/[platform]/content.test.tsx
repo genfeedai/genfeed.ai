@@ -355,4 +355,13 @@ describe('PlatformHomePage', () => {
       screen.queryByRole('link', { name: 'Open Replies' }),
     ).not.toBeInTheDocument();
   });
+
+  it('says the brand is missing in the shared empty state', () => {
+    mocks.brand = null;
+    render(<PlatformHomePage platform={Platform.INSTAGRAM} />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Brand not found.' }),
+    ).toBeInTheDocument();
+  });
 });

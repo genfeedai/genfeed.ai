@@ -20,6 +20,7 @@ import Loading from '@ui/loading/default/Loading';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { ArrowLeft, Check, Pause, Play, Rocket } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -148,15 +149,15 @@ export default function OutreachCampaignDetail() {
 
   if (!isLoading && !campaign) {
     return (
-      <Container label={translate('notFoundTitle')} icon={Rocket}>
-        <Button
-          label={
-            <>
-              <ArrowLeft /> {translate('backToSequences')}
-            </>
-          }
-          variant={ButtonVariant.SECONDARY}
-          onClick={handleBack}
+      <Container label={translate('fallbackTitle')} icon={Rocket}>
+        <EmptyState
+          surface="card"
+          title={translate('notFoundTitle')}
+          action={{
+            icon: ArrowLeft,
+            label: translate('backToSequences'),
+            onClick: handleBack,
+          }}
         />
       </Container>
     );

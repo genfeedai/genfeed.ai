@@ -249,11 +249,33 @@ describe('TrendDetail', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('Failed to load trend details')).toBeVisible();
+      expect(
+        screen.getByRole('heading', { name: 'Could not load this trend.' }),
+      ).toBeVisible();
     });
     expect(notificationsServiceMock.error).toHaveBeenCalledWith(
-      'Failed to load trend details',
+      'Could not load this trend.',
     );
+  });
+
+  it('loads the trend again from the error state', async () => {
+    getTrendByIdMock.mockRejectedValueOnce(new Error('nope'));
+    const user = userEvent.setup();
+
+    render(<TrendDetail trendId="trend-1" />, {
+      wrapper: queryClientWrapper(),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Could not load this trend.'),
+      ).not.toBeInTheDocument();
+    });
+    expect(
+      await screen.findByRole('button', { name: /remix in agent/i }),
+    ).toBeVisible();
   });
 
   it('navigates back from the error state', async () => {

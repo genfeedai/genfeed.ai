@@ -684,7 +684,8 @@
       "loading": "Loading…",
       "loadingProgram": "Loading Program",
       "loadingAgents": "Loading Program agents",
-      "notFound": "Program Not Found"
+      "notFound": "Program Not Found",
+      "title": "Program"
     },
     "draftNotice": "New Programs start as drafts. Start the Program from its detail page after reviewing the team and budget.",
     "endDate": "End Date (optional)",
@@ -2448,7 +2449,21 @@
         "removeFailed": "Could not stop monitoring that account"
       },
       "search": "Search replies",
-      "emptySearchTitle": "No replies match your search"
+      "emptySearchTitle": "No replies match your search",
+      "inbox": {
+        "unavailable": "Inbox unavailable",
+        "clear": "Inbox clear",
+        "clearX": "No unreplied comments in the last 24 hours. Connect X and post, or check back after people reply.",
+        "clearYouTube": "No unreplied YouTube comments in the last 48 hours. Connect YouTube for this brand, or check back after people comment.",
+        "connect": "Connect {platform}",
+        "connecting": "Connecting…",
+        "loadFailed": "Could not load the replies inbox",
+        "retry": "Try again",
+        "enable": "Enable auto-replies",
+        "enabling": "Enabling…",
+        "onPost": "On: {preview}",
+        "onYourPost": "On your post"
+      }
     },
     "workflowBinding": {
       "description": "Deterministic Run workflow uses this graph. Hire presets seed a template when empty; pick a workflow to pin one permanently.",
