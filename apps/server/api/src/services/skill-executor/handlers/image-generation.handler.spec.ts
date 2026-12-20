@@ -476,16 +476,24 @@ describe('ImageGenerationHandler', () => {
       });
 
       it.each([
-        ['fails', { error: 'out of memory', status: 'failed' }],
-        ['returns nothing', { output: [], status: 'succeeded' }],
+        [
+          'fails',
+          { error: 'out of memory', status: 'failed' },
+          'out of memory',
+        ],
+        [
+          'returns nothing',
+          { output: [], status: 'succeeded' },
+          'prediction-1',
+        ],
       ])(
         'leaves no charge and no hold when the job %s',
-        async (_case, prediction) => {
+        async (_case, prediction, message) => {
           finishPrediction(prediction);
 
           await expect(
             handler.execute(baseContext, replicateRequest),
-          ).rejects.toThrow(/prediction/i);
+          ).rejects.toThrow(message);
           expect(mockReplicateService.getPrediction).toHaveBeenCalled();
           expect(ledger.charges).toEqual([]);
           expect(ledger.heldCredits()).toBe(0);
