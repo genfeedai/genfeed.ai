@@ -50,6 +50,7 @@ import { PostGroupsModule } from '@api/collections/post-groups/post-groups.modul
 import { PostGenerationModule } from '@api/collections/posts/post-generation.module';
 import { PostsModule } from '@api/collections/posts/posts.module';
 import { ReviewInboxCoreModule } from '@api/collections/review-inbox/review-inbox-core.module';
+import { SchedulesModule } from '@api/collections/schedules/schedules.module';
 import { SettingsModule } from '@api/collections/settings/settings.module';
 import { SocialInboxModule } from '@api/collections/social-inbox/social-inbox.module';
 import { SourcePostsModule } from '@api/collections/source-posts/source-posts.module';
@@ -146,6 +147,7 @@ import { AgentNewsToolHandler } from '@api/services/agent-orchestrator/tools/age
 import { AgentNewsletterToolHandler } from '@api/services/agent-orchestrator/tools/agent-newsletter-tool-handler.service';
 import { AgentOnboardingBrandSetupToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-brand-setup-tool-handler.service';
 import { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
+import { AgentPostTimeSuggestionService } from '@api/services/agent-orchestrator/tools/agent-post-time-suggestion.service';
 import { AgentPrepBriefToolHandler } from '@api/services/agent-orchestrator/tools/agent-prep-brief-tool-handler.service';
 import { AgentPrepareToolHandler } from '@api/services/agent-orchestrator/tools/agent-prepare-tool-handler.service';
 import { AgentProactiveToolHandler } from '@api/services/agent-orchestrator/tools/agent-proactive-tool-handler.service';
@@ -229,6 +231,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentWorkObjectService,
   ],
   imports: [
+    SchedulesModule,
     TextTaskModelModule,
     BrandCopyCheckModule,
     BrandAccessModule,
@@ -393,6 +396,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentMemoryGoalsToolHandler,
     AgentLibraryToolHandler,
     AgentNewsletterToolHandler,
+    AgentPostTimeSuggestionService,
     AgentProactiveToolHandler,
     AgentPublishToolHandler,
     AgentRepurposeToolHandler,

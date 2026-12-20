@@ -2495,7 +2495,6 @@ model ApiKey {
   @@index([keyFingerprint, isRevoked])
   @@index([defaultBrandId])
   @@map("api_keys")
-  botAccountLinks BotAccountLink[]
 }
 
 model DesktopAuthCode {
@@ -2665,7 +2664,6 @@ model OrgIntegration {
 
   @@index([organizationId, isDeleted])
   @@map("org_integrations")
-  botAccountLinks BotAccountLink[]
   @@unique([id, organizationId], map: "org_integrations_id_organizationId_key")
 }
 
@@ -11188,23 +11186,22 @@ model BotAccountLink {
   id String @id @default(cuid())
   organizationId String
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "bot_account_links_org_fkey")
-  integrationId String
-  integration OrgIntegration @relation(fields: [integrationId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "bot_account_links_installation_fkey")
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "bot_account_links_user_fkey")
-  platform IntegrationPlatform
+  platform CredentialPlatform
+  /// The chat app's own stable id for the person. Slack ids are `team:user`.
   remoteUserId String
+  /// The name the chat app showed when the person confirmed. Display only.
+  remoteLabel String?
   revision Int @default(1)
-  capturedIsApiKey Boolean @default(false)
-  capturedApiKeyId String?
-  capturedApiKey ApiKey? @relation(fields: [capturedApiKeyId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "bot_account_links_key_fkey")
-  capturedScopes String[] @default([])
   verifiedAt DateTime @default(now())
   revokedAt DateTime?
   isDeleted Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  @@unique([organizationId, integrationId, platform, remoteUserId], map: "bot_account_links_installation_identity_key")
+  /// One live link per chat identity, across every organization, is a partial
+  /// unique index Prisma cannot express: `bot_account_links_live_identity_key`
+  /// on (platform, remoteUserId) WHERE NOT isDeleted AND revokedAt IS NULL.
   @@index([organizationId, userId, isDeleted], map: "bot_account_links_user_idx")
   @@map("bot_account_links")
 }

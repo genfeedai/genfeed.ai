@@ -258,6 +258,18 @@ describe('DiscordBotAdapter', () => {
       );
 
       expect(result?.platformUserId).toBe('dm-user-id');
+      expect(result?.platformUserLabel).toBe('DM User');
+    });
+
+    it('should parse the link and unlink commands', () => {
+      expect(
+        adapter.parseMessage(makeInteraction({ data: { name: 'link' } }))
+          ?.command,
+      ).toBe(BotCommandType.LINK);
+      expect(
+        adapter.parseMessage(makeInteraction({ data: { name: 'unlink' } }))
+          ?.command,
+      ).toBe(BotCommandType.UNLINK);
     });
   });
 
@@ -284,6 +296,26 @@ describe('DiscordBotAdapter', () => {
       expect(result).toMatchObject({
         data: { content: 'Hello!' },
         type: BotResponseType.CHANNEL_MESSAGE,
+      });
+    });
+
+    it('should show a connect link only to the person who asked', () => {
+      const url = 'https://app.example.com/oauth/chat?code=abc';
+      const result = adapter.buildImmediateResponse(
+        BotResponseType.CHANNEL_MESSAGE,
+        'Connect',
+        { isPrivate: true, link: { label: 'Open', url } },
+      );
+      expect(result).toMatchObject({
+        data: {
+          components: [
+            {
+              components: [{ label: 'Open', style: 5, type: 2, url }],
+              type: 1,
+            },
+          ],
+          flags: 64,
+        },
       });
     });
 

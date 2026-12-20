@@ -86,3 +86,20 @@ export function classifyReleaseEdit(
       : 'draft';
   return { capability, isPublishedCaptionEdit: false };
 }
+
+/** The publishing scope that making a release in this status needs. */
+export function publishingCapabilityForReleaseStatus(
+  status: ReleaseStatus,
+): PublishingCapability {
+  if (status === ReleaseStatus.DRAFT) {
+    return 'draft';
+  }
+  if (
+    status === ReleaseStatus.PUBLISHED ||
+    status === ReleaseStatus.PUBLISHING ||
+    status === ReleaseStatus.PARTIALLY_PUBLISHED
+  ) {
+    return 'publish';
+  }
+  return 'schedule';
+}

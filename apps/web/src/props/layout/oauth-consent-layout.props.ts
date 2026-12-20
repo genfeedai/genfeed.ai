@@ -20,3 +20,9 @@ export interface OAuthClientCardProps {
   logoSrc?: string | null;
   name: string;
 }
+
+export interface OAuthConsentStepProps {
+  description: string;
+  icon?: ReactNode;
+  title: string;
+}

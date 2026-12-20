@@ -263,9 +263,14 @@ export class AgentOrchestratorUiActionConfirmedToolService {
     const platformSummary = createdPlatforms.length
       ? ` on ${createdPlatforms.join(', ')}`
       : '';
-    const content = scheduledAt
-      ? `Scheduled ${totalCreated} post${totalCreated === 1 ? '' : 's'}${platformSummary}.`
-      : `Queued ${totalCreated} post${totalCreated === 1 ? '' : 's'}${platformSummary} for publishing.`;
+    const existingReleaseSummary =
+      execution.result.data?.existingReleaseSummary;
+    const content =
+      typeof existingReleaseSummary === 'string'
+        ? existingReleaseSummary
+        : scheduledAt
+          ? `Scheduled ${totalCreated} post${totalCreated === 1 ? '' : 's'}${platformSummary}.`
+          : `Queued ${totalCreated} post${totalCreated === 1 ? '' : 's'}${platformSummary} for publishing.`;
 
     return this.finalizer.finalizeStructuredAssistantTurn({
       content,

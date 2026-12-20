@@ -158,12 +158,22 @@ export function buildDayViewRows(input: {
   );
 }
 
+/** Day of the week of a calendar date, 0 = Monday. */
+function weekdayOf(day: LocalDateTime): number {
+  const sundayFirst = new Date(
+    Date.UTC(day.year, day.month - 1, day.day),
+  ).getUTCDay();
+  return (sundayFirst + 6) % 7;
+}
+
 export function findNextFreeSlot(input: {
   after: Date;
   occupiedInstants: Array<Date | string>;
   preferredTimes: ClockTime[];
   timezone: string;
   maxDays?: number;
+  /** Only look at this day of the week, 0 = Monday. */
+  weekday?: number;
 }): NextPostingSlot {
   const preferred = normalizePostingTimes(input.preferredTimes);
   if (preferred.length === 0) {
@@ -195,6 +205,9 @@ export function findNextFreeSlot(input: {
 
   for (let dayOffset = 0; dayOffset <= maxDays; dayOffset += 1) {
     const day = addCalendarDays(startLocal, dayOffset);
+    if (input.weekday !== undefined && weekdayOf(day) !== input.weekday) {
+      continue;
+    }
     for (const time of preferred) {
       const candidateLocal: LocalDateTime = {
         ...day,

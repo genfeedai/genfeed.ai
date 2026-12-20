@@ -1674,7 +1674,7 @@ describe('follow-up buttons on result cards', () => {
     const [item] = buildCardView('generate', finished)?.cards ?? [];
 
     expect(item.actions?.map((action) => action.kind)).toEqual(
-      Array(5).fill('follow_up'),
+      Array(4).fill('follow_up'),
     );
   });
 
