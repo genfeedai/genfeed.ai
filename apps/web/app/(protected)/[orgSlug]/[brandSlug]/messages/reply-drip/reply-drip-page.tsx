@@ -14,6 +14,7 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
+import { Label } from '@ui/primitives/label';
 import { Progress } from '@ui/primitives/progress';
 import {
   Select,
@@ -271,10 +272,14 @@ function ReplyCampaignsContent({
         />
 
         <div className="space-y-1.5">
-          <p className="text-2xs font-medium text-foreground/60">
+          <Label
+            htmlFor="reply-drip-body"
+            className="text-sm font-medium text-foreground"
+          >
             {translate('replyBody')}
-          </p>
+          </Label>
           <Textarea
+            id="reply-drip-body"
             onChange={(event) => {
               setDraft((current) => ({
                 ...current,
@@ -289,9 +294,12 @@ function ReplyCampaignsContent({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <p className="text-2xs font-medium text-foreground/60">
+            <Label
+              htmlFor="reply-drip-platform"
+              className="text-sm font-medium text-foreground"
+            >
               {translate('platform')}
-            </p>
+            </Label>
             <Select
               onValueChange={(value) => {
                 setDraft((current) => ({
@@ -301,7 +309,7 @@ function ReplyCampaignsContent({
               }}
               value={selectedPlatform}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger id="reply-drip-platform" className="w-full">
                 <SelectValue placeholder={translate('platform')} />
               </SelectTrigger>
               <SelectContent>
@@ -315,9 +323,12 @@ function ReplyCampaignsContent({
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-2xs font-medium text-foreground/60">
+            <Label
+              htmlFor="reply-drip-message-type"
+              className="text-sm font-medium text-foreground"
+            >
               {translate('messageType')}
-            </p>
+            </Label>
             <Select
               onValueChange={(value) => {
                 setDraft((current) => ({
@@ -327,7 +338,7 @@ function ReplyCampaignsContent({
               }}
               value={draft.messageType}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger id="reply-drip-message-type" className="w-full">
                 <SelectValue placeholder={translate('messageType')} />
               </SelectTrigger>
               <SelectContent>

@@ -52,8 +52,9 @@ export default function CampaignDetailOverview({
           <div>
             <dt className="text-foreground/50">{translate('columns.dates')}</dt>
             <dd className="mt-1 text-foreground">
-              {formatCampaignDate(campaign.startDate)} –{' '}
-              {formatCampaignDate(campaign.endDate)}
+              {campaign.startDate || campaign.endDate
+                ? `${formatCampaignDate(campaign.startDate)} – ${formatCampaignDate(campaign.endDate)}`
+                : '—'}
             </dd>
           </div>
           <div>
