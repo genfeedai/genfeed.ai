@@ -67,10 +67,8 @@ export class StripeWebhookService {
 
       case 'checkout.session.async_payment_succeeded': {
         const session = event.data.object as StripeCheckoutSession;
-        if (
-          session.metadata?.type === 'event-pack' &&
-          session.metadata.product === 'film'
-        )
+        // Any event order, photos or film, waits here for a delayed payment.
+        if (session.metadata?.type === 'event-pack')
           await this.eventFulfilment.handleCheckoutCompleted(session);
         break;
       }

@@ -119,21 +119,24 @@ describe('StripeWebhookService', () => {
     ]);
   });
 
-  it('fulfils a film order when its delayed payment settles', async () => {
-    const session = {
-      id: 'cs_film',
-      metadata: { orderId: 'order_1', product: 'film', type: 'event-pack' },
-    };
+  it.each([
+    ['film', { orderId: 'order_1', product: 'film', type: 'event-pack' }],
+    ['photo', { orderId: 'order_1', type: 'event-pack' }],
+  ])(
+    'fulfils a %s order when its delayed payment settles',
+    async (_, metadata) => {
+      const session = { id: 'cs_event', metadata };
 
-    await service.handleWebhookEvent(
-      eventOf('checkout.session.async_payment_succeeded', session),
-      'test',
-    );
+      await service.handleWebhookEvent(
+        eventOf('checkout.session.async_payment_succeeded', session),
+        'test',
+      );
 
-    expect(routed).toEqual([
-      { args: [session], route: 'events.handleCheckoutCompleted' },
-    ]);
-  });
+      expect(routed).toEqual([
+        { args: [session], route: 'events.handleCheckoutCompleted' },
+      ]);
+    },
+  );
 
   describe('completed and delayed-payment events for one credit checkout', () => {
     const COMPLETED = 'checkout.session.completed';
