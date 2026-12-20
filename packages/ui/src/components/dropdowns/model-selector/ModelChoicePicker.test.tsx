@@ -151,6 +151,25 @@ describe('ModelChoicePicker', () => {
     expect(onChange).toHaveBeenCalledWith({ choiceId: 'draft', modelKey: '' });
   });
 
+  it('offers writing results without a price or a credit lock', async () => {
+    const { onChange, user } = renderPicker({
+      creditsAvailable: 0,
+      models: [],
+      type: 'article',
+    });
+    const dialog = await openDialog(user);
+
+    expect(dialog.getByText('What kind of article?')).toBeInTheDocument();
+    const finished = dialog.getByRole('radio', { name: /^Finished/ });
+    expect(finished).not.toHaveTextContent(/credit/i);
+    await user.click(finished);
+
+    expect(onChange).toHaveBeenCalledWith({
+      choiceId: 'finished',
+      modelKey: '',
+    });
+  });
+
   it('lists the models straight away for a type without results', async () => {
     const { user } = renderPicker({
       models: [

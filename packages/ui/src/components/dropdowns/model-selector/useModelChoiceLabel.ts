@@ -1,11 +1,15 @@
 import {
   isGenerationChoiceId,
+  isGenerationChoiceType,
   isModelChoiceType,
   resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import type { ModelChoiceDialogProps } from '@genfeedai/props/ui/model-selector/model-selector.props';
-import { findModelByKey } from '@ui/dropdowns/model-selector/model-selector.utils';
+import {
+  findModelByKey,
+  isTextChoiceType,
+} from '@ui/dropdowns/model-selector/model-selector.utils';
 import { useTranslations } from 'next-intl';
 
 /** How the current selection reads on a control, and the model it runs today. */
@@ -21,11 +25,12 @@ export function useModelChoiceLabel({
   const translate = useTranslations('ui.modelChoice');
   const { choiceId, modelKey } = selection;
 
-  if (isModelChoiceType(type) && isGenerationChoiceId(type, choiceId)) {
+  if (isGenerationChoiceType(type) && isGenerationChoiceId(type, choiceId)) {
     return {
-      costModel: resolveGenerationChoice(type, choiceId, models, {
-        hasImageInput,
-      }),
+      costModel:
+        isModelChoiceType(type) && !isTextChoiceType(type)
+          ? resolveGenerationChoice(type, choiceId, models, { hasImageInput })
+          : undefined,
       isAuto: false,
       label: translate(`names.${choiceId}`),
     };

@@ -42,6 +42,8 @@ type AgentChatPromptBarProps = {
   knowledgeSelection?: KnowledgeSelection;
   /** Host-provided Knowledge picker rendered inside the composer. */
   knowledgeSection?: ReactNode;
+  /** The control for what this conversation makes things with. */
+  modelChoices?: ReactNode;
   composerBanner?: ReactNode;
   layoutMode: 'fixed' | 'surface-fixed';
   followUps?: readonly ComposerFollowUp[];
@@ -98,6 +100,7 @@ type AgentChatPromptBarProps = {
 export function AgentChatPromptBar({
   knowledgeSelection,
   knowledgeSection,
+  modelChoices,
   composerBanner,
   apiService,
   layoutMode,
@@ -305,6 +308,7 @@ export function AgentChatPromptBar({
         apiService={apiService}
         knowledgeSelection={knowledgeSelection}
         knowledgeSection={knowledgeSection}
+        modelChoices={modelChoices}
         // Error ends the turn from the operator's POV — show Send again, not Stop.
         showStop={isRunActive && !error}
         willQueueFollowUp={isBusy}

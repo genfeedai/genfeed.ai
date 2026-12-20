@@ -97,6 +97,8 @@ interface AgentChatInputProps {
   knowledgeSelection?: KnowledgeSelection;
   /** Host-provided picker rendered above the attachment tray. */
   knowledgeSection?: ReactNode;
+  /** The control for what this conversation makes things with. */
+  modelChoices?: ReactNode;
 }
 
 function mapAttachmentToTrayAsset(
@@ -138,6 +140,7 @@ export function AgentChatInput({
   willQueueFollowUp = false,
   knowledgeSelection,
   knowledgeSection,
+  modelChoices,
 }: AgentChatInputProps): ReactElement {
   const isCompact = density === 'compact';
   const _isDock = density === 'dock';
@@ -283,6 +286,7 @@ export function AgentChatInput({
           isListening={isListening}
           isTranscribing={isTranscribing}
           isUploading={isUploading}
+          modelChoices={modelChoices}
           generationMode={generationMode}
           promptText={promptText}
           onAddFiles={addFiles}

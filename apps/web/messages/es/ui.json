@@ -1592,6 +1592,7 @@
     "done": "Listo",
     "favorites": "Favoritos",
     "groupAria": "Resultado",
+    "loadFailed": "No se pudieron cargar los modelos.",
     "moreModels": "Más modelos",
     "names": {
       "cinematic": "Cinematográfico",
@@ -1608,11 +1609,12 @@
     "openChoices": "Resultados de esta conversación",
     "recommended": "Recomendados",
     "reset": "Restablecer valor predeterminado",
-    "saveFailed": "No se pudo guardar tu elección. Inténtalo de nuevo.",
+    "retry": "Reintentar",
     "searchPlaceholder": "Buscar modelos…",
     "specificModel": "Usar un modelo específico",
     "specificModelHint": "Un modelo específico no cambia cuando Genfeed actualiza las opciones.",
     "specificModelSelected": "Modelo específico: {model}",
+    "specificModelShort": "Modelo específico",
     "summaryCount": "Automático, {count} elegidas",
     "title": {
       "all": "¿Qué quieres crear?",

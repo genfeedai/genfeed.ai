@@ -1592,6 +1592,7 @@
     "done": "Done",
     "favorites": "Favorites",
     "groupAria": "Result",
+    "loadFailed": "Could not load the models.",
     "moreModels": "More models",
     "names": {
       "cinematic": "Cinematic",
@@ -1608,11 +1609,12 @@
     "openChoices": "Results for this conversation",
     "recommended": "Recommended",
     "reset": "Reset to default",
-    "saveFailed": "Could not save your pick. Try again.",
+    "retry": "Try again",
     "searchPlaceholder": "Search models…",
     "specificModel": "Use a specific model",
     "specificModelHint": "A specific model stays the same when Genfeed updates the choices.",
     "specificModelSelected": "Specific model: {model}",
+    "specificModelShort": "Specific model",
     "summaryCount": "Auto, {count} set",
     "title": {
       "all": "What do you want to make?",

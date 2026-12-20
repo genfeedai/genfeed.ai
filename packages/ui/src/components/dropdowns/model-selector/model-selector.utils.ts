@@ -9,14 +9,21 @@ import {
   extractBrandFromKey,
   formatCreditBalanceExact,
   formatCreditCost,
+  GENERATION_CHOICE_IDS,
   getBrandConfig,
   isModelChoiceType,
+  isWritingChoiceType,
   type ModelChoiceSelection,
   resolveGenerationChoice,
+  resolveGenerationChoices,
+  resolveWritingChoiceModelKey,
 } from '@genfeedai/contracts/constants';
+import { SYSTEM_MODEL_PINS } from '@genfeedai/contracts/constants/system-model-pins.constant';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { getModelBrandIcon } from '@genfeedai/helpers/ui/icons/model-brand-icon';
 import type {
+  ModelChoiceOptionsProps,
+  ModelChoiceRow,
   ModelChoiceSelectionInput,
   ModelSelectorCapability,
   ModelSelectorOption,
@@ -420,4 +427,45 @@ export function toModelChoiceSelection({
   return choiceId && isChoiceServed
     ? { choiceId, modelKey: '' }
     : { choiceId: '', modelKey };
+}
+
+/**
+ * Text is billed by length, so it has no price per result to show and no
+ * balance to check a single result against.
+ */
+export function isTextChoiceType(type: string): boolean {
+  return type === 'conversation' || isWritingChoiceType(type);
+}
+
+/** The results on offer for a type, each with the model it runs today. */
+export function getModelChoiceRows({
+  creditsAvailable,
+  hasImageInput = false,
+  models,
+  type,
+}: Pick<
+  ModelChoiceOptionsProps,
+  'creditsAvailable' | 'hasImageInput' | 'models' | 'type'
+>): ModelChoiceRow[] {
+  if (isWritingChoiceType(type)) {
+    return GENERATION_CHOICE_IDS[type].flatMap((id) => {
+      const modelKey = resolveWritingChoiceModelKey(id);
+      const pin = SYSTEM_MODEL_PINS.find((item) => item.modelKey === modelKey);
+      return pin ? [{ id, modelLabel: pin.modelLabel }] : [];
+    });
+  }
+  if (!isModelChoiceType(type)) {
+    return [];
+  }
+  return resolveGenerationChoices(type, models, { hasImageInput }).map(
+    ({ id, model }) =>
+      isTextChoiceType(type)
+        ? { id, modelLabel: model.label }
+        : {
+            costLabel: formatModelCostLabel(model),
+            id,
+            lockReason: getModelCreditLockReason(model.cost, creditsAvailable),
+            modelLabel: model.label,
+          },
+  );
 }
