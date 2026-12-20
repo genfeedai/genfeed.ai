@@ -59,6 +59,9 @@ type ConfirmConfig = {
   onConfirm: () => void | Promise<void>;
 };
 
+vi.mock('@/hooks/data/billing/use-topbar-balances/use-topbar-balances', () => ({
+  useTopbarBalances: () => ({ genfeedBalance: 1000 }),
+}));
 vi.mock('./usePublishApprovalHistory', () => {
   const history = { error: null, items: [], refresh: async () => undefined };
   return { usePublishApprovalHistory: () => history };

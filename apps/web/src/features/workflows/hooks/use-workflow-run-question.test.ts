@@ -14,8 +14,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next-intl', () => ({
   useTranslations:
-    () => (key: string, values?: { credits?: string; name?: string }) =>
-      [key, values?.name, values?.credits].filter(Boolean).join(' '),
+    () => (key: string, values?: { name?: string; percent?: number }) =>
+      [key, values?.name, values?.percent].filter(Boolean).join(' '),
 }));
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
@@ -59,12 +59,12 @@ beforeEach(() => {
   mocks.questions.length = 0;
 });
 
-it('states the total of every run for the inputs about to be sent', async () => {
+it('states the share that every run together takes for the inputs about to be sent', async () => {
   const { result } = renderHook(() => useWorkflowRunQuestion());
 
   const answer = result.current(request);
   await waitFor(() => expect(mocks.questions).toHaveLength(1));
-  expect(mocks.questions[0].message).toContain('priced Teaser 72');
+  expect(mocks.questions[0].message).toBe('large Teaser 72');
 
   mocks.questions[0].onConfirm();
   await expect(answer).resolves.toBe(true);
@@ -86,5 +86,5 @@ it('answers no when the balance covers one run but not the batch', async () => {
 
   await expect(result.current(request)).resolves.toBe(false);
   expect(mocks.questions).toEqual([]);
-  expect(mocks.errors[0]).toContain('insufficient Teaser 72');
+  expect(mocks.errors[0]).toBe('insufficient Teaser');
 });
