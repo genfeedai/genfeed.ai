@@ -19,6 +19,7 @@ import {
   type ReactNode,
 } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useConsentSlotStore } from '@/components/consent/consent-slot.store';
 import { useUserRole } from '@/hooks/auth/use-user-role';
 import AppProtectedLayoutSidebar from './AppProtectedLayoutSidebar';
 import AppProtectedLayout from './app-protected-layout';
@@ -772,6 +773,16 @@ describe('AppProtectedLayout', () => {
       expect(settingsRegistrationSpy).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('keeps a place for the privacy choice in the banner area', () => {
+    render(<AppProtectedLayout>Body</AppProtectedLayout>);
+
+    const { slot } = useConsentSlotStore.getState();
+    expect(slot).toBeInTheDocument();
+    expect(slot?.parentElement).toContainElement(
+      screen.getByTestId('impersonation-banner'),
+    );
+  });
 
   it('keeps the impersonation banner on every route', () => {
     mockPathname.value = '/storyboard';

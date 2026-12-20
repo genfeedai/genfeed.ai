@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { readSignedOutMessage } from '@genfeedai/agent/stores/signed-out-message.store';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useConsentSlotStore } from '@/components/consent/consent-slot.store';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import SignedOutStart from './SignedOutStart';
 
@@ -64,6 +65,14 @@ describe('SignedOutStart', () => {
   afterEach(() => {
     expect(fetchSpy).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+
+  it('keeps a place for the privacy choice above the message box', () => {
+    render(<SignedOutStart />);
+
+    const { slot } = useConsentSlotStore.getState();
+    expect(screen.getByRole('main')).toContainElement(slot);
+    expect(slot?.nextElementSibling).toContainElement(getComposer());
   });
 
   it('offers sign-in, an account and the Mac app before anything is typed', () => {

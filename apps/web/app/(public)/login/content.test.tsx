@@ -210,7 +210,7 @@ describe('LoginPage', () => {
         available,
       );
       expect(
-        screen.getByRole('link', { name: 'Email / Password' }),
+        screen.getByRole('link', { name: 'Email & password' }),
       ).toBeVisible();
       expect(screen.getByRole('link', { name: 'Magic Link' })).toBeVisible();
       expect(authClientMocks.social).not.toHaveBeenCalled();
@@ -229,7 +229,7 @@ describe('LoginPage', () => {
     expect(screen.getByRole('button', { name: 'Google' })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Magic Link' })).toBeNull();
     expect(
-      screen.getByRole('link', { name: 'Email / Password' }),
+      screen.getByRole('link', { name: 'Email & password' }),
     ).toBeVisible();
   });
 
@@ -242,7 +242,7 @@ describe('LoginPage', () => {
 
     expect(screen.queryByRole('button', { name: 'Google' })).toBeNull();
     expect(
-      screen.getByRole('link', { name: 'Email / Password' }),
+      screen.getByRole('link', { name: 'Email & password' }),
     ).toHaveAttribute('href', '/login/password');
   });
 
@@ -268,7 +268,7 @@ describe('LoginPage', () => {
     );
     expect(
       screen.getByRole('link', {
-        name: 'Email / Password',
+        name: 'Email & password',
       }),
     ).toHaveAttribute('href', '/login/password');
     expect(desktopRuntimeMocks.getDesktopBridge).not.toHaveBeenCalled();
@@ -278,7 +278,7 @@ describe('LoginPage', () => {
     render(<LoginBetterAuth isActionsDisabled mode="chooser" />);
 
     expect(screen.getByRole('button', { name: 'Google' })).toBeDisabled();
-    for (const name of ['Magic Link', 'Email / Password', 'Sign up']) {
+    for (const name of ['Magic Link', 'Email & password', 'Sign up']) {
       const link = screen.getByRole('link', { name });
       expect(link).toHaveAttribute('aria-disabled', 'true');
       expect(link).toHaveAttribute('tabindex', '-1');
@@ -648,7 +648,7 @@ describe('LoginPage', () => {
     );
     expect(
       screen.getByRole('link', {
-        name: 'Email / Password',
+        name: 'Email & password',
       }),
     ).toHaveAttribute(
       'href',

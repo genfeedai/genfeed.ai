@@ -30,6 +30,7 @@ import AnalyticsOrganizationSync from '@/components/analytics/AnalyticsOrganizat
 import ProductionDataBanner from '@/components/banners/production-data/ProductionDataBanner';
 import { CommandPaletteInitializer } from '@/components/command-palette/command-palette-initializer/CommandPaletteInitializer';
 import { PageCommandsBridge } from '@/components/command-palette/page-commands-bridge/PageCommandsBridge';
+import ConsentSlot from '@/components/consent/ConsentSlot';
 import OnboardingGuard from '@/components/guards/onboarding/OnboardingGuard';
 import AppLayout from '@/components/layouts/app/AppLayout';
 import AppProtectedTopbar from '@/components/shell/AppProtectedTopbar';
@@ -388,6 +389,7 @@ function AppLayoutWithDynamicMenu({
           route the impersonated session can reach, not a subset. */}
       <ImpersonationBanner />
       {isDesktopShell ? null : <ProductionDataBanner />}
+      <ConsentSlot />
     </>
   );
   // Brand settings: Settings / <brand label> / <page>.

@@ -2,6 +2,7 @@
 
 import { isSaaS } from '@genfeedai/config/deployment';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import ConsentBanner, { type ConsentBannerCopy } from './ConsentBanner';
 import {
   CONSENT_CHANGE_EVENT,
@@ -14,6 +15,14 @@ import {
 
 export const CONSENT_REGION_PATH = '/api/consent-region';
 
+export interface ConsentManagerProps extends ConsentBannerCopy {
+  /**
+   * Where a shell keeps room for the question in its page. Without one, it
+   * floats over the page.
+   */
+  slot?: HTMLElement | null;
+}
+
 const subscribe = () => () => {};
 const getServerSnapshot = () => false;
 
@@ -22,7 +31,7 @@ const getServerSnapshot = () => false;
  * store ad cookies, once, on Genfeed Cloud only. Everyone else is never shown
  * it. The footer link dispatches `CONSENT_REOPEN_EVENT` to change the answer.
  */
-export default function ConsentManager(copy: ConsentBannerCopy) {
+export default function ConsentManager({ slot, ...copy }: ConsentManagerProps) {
   const isCloud = useSyncExternalStore(subscribe, isSaaS, getServerSnapshot);
   const [isVisible, setIsVisible] = useState(false);
 
@@ -67,11 +76,14 @@ export default function ConsentManager(copy: ConsentBannerCopy) {
     setIsVisible(false);
   };
 
-  return (
+  const banner = (
     <ConsentBanner
       {...copy}
+      isInline={Boolean(slot)}
       onAccept={() => choose('granted')}
       onDecline={() => choose('denied')}
     />
   );
+
+  return slot ? createPortal(banner, slot) : banner;
 }

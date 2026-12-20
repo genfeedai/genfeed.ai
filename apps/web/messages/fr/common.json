@@ -1585,7 +1585,7 @@
     "continueWithCode": "Continuer avec le code",
     "desktopDescription": "Connectez-vous en toute sécurité dans le navigateur de votre système.",
     "email": "E-mail",
-    "emailPassword": "E-mail / Mot de passe",
+    "emailPassword": "E-mail et mot de passe",
     "emailPlaceholder": "vous@exemple.com",
     "finishInBrowser": "Terminez la connexion dans le navigateur. Cette fenêtre continuera toute seule.",
     "forgotPassword": "Mot de passe oublié ?",

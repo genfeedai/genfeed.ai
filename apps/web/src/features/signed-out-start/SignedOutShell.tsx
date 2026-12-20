@@ -9,6 +9,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
 import { useState } from 'react';
+import ConsentSlot from '@/components/consent/ConsentSlot';
 import { useDesktopWindowChrome } from '@/hooks/ui/use-desktop-window-chrome/use-desktop-window-chrome';
 import type { SignedOutShellProps } from './props/signed-out-start.props';
 import SignedOutSample from './SignedOutSample';
@@ -57,19 +58,22 @@ export default function SignedOutShell({ section }: SignedOutShellProps) {
         </div>
         <SignedOutSidebar {...navigationProps} />
       </aside>
-      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-        {section === 'new' ? (
-          <SignedOutThread
-            draft={draft}
-            isDesktop={isDesktop}
-            onDraftChange={setDraft}
-            messages={messages}
-            onSend={sendMessage}
-            signInHref={signInHref}
-          />
-        ) : (
-          <SignedOutSample section={section} />
-        )}
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <ConsentSlot />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {section === 'new' ? (
+            <SignedOutThread
+              draft={draft}
+              isDesktop={isDesktop}
+              onDraftChange={setDraft}
+              messages={messages}
+              onSend={sendMessage}
+              signInHref={signInHref}
+            />
+          ) : (
+            <SignedOutSample section={section} />
+          )}
+        </div>
       </main>
     </div>
   );

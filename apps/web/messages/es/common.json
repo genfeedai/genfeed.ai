@@ -1585,7 +1585,7 @@
     "continueWithCode": "Continuar con el código",
     "desktopDescription": "Inicia sesión de forma segura en el navegador de tu sistema.",
     "email": "Correo electrónico",
-    "emailPassword": "Correo electrónico / Contraseña",
+    "emailPassword": "Correo electrónico y contraseña",
     "emailPlaceholder": "tu@ejemplo.com",
     "finishInBrowser": "Termina de iniciar sesión allí. Esta ventana continuará sola.",
     "forgotPassword": "¿Has olvidado tu contraseña?",
