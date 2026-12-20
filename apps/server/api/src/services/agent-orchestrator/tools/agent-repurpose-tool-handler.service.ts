@@ -10,6 +10,7 @@ import { authorizeSourceDraft } from '@api/services/agent-orchestrator/tools/age
 import { readRepurposeErrorDetail } from '@api/services/agent-orchestrator/tools/agent-repurpose-error.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import { AgentTranslatePostToolHandler } from '@api/services/agent-orchestrator/tools/agent-translate-post-tool-handler.service';
 import {
   ActivitySource,
   PostRepurposeMode,
@@ -25,7 +26,8 @@ import { Injectable, Optional } from '@nestjs/common';
 /**
  * The `repurpose_post` agent tool: turns a Genfeed post, or a post the brand's
  * own account published outside Genfeed, into a draft for another channel.
- * Reached through `AgentPublishToolHandler.repurposePost`.
+ * Also passes `translate_post` on, the other tool that drafts from a post.
+ * Reached through `AgentPublishToolHandler`.
  */
 @Traced()
 @Injectable()
@@ -43,7 +45,24 @@ export class AgentRepurposeToolHandler {
     private readonly creditsUtilsService?: CreditsUtilsService,
     @Optional()
     private readonly sourcePostLibraryService?: SourcePostLibraryService,
+    @Optional()
+    private readonly translatePostHandler?: AgentTranslatePostToolHandler,
   ) {}
+
+  /** Translate an existing post or thread into one draft per language. */
+  translatePost(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    if (!this.translatePostHandler) {
+      return Promise.resolve({
+        creditsUsed: 0,
+        error: 'Post translation is not available on this deployment.',
+        success: false,
+      });
+    }
+    return this.translatePostHandler.translatePost(params, ctx);
+  }
 
   /**
    * Repurpose an existing post into a draft for another channel (#2588).

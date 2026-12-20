@@ -706,6 +706,23 @@ export interface AgentAnalyticsSnapshotCardAction
   metrics?: Record<string, unknown>;
 }
 
+/**
+ * A time Genfeed suggests for a post, and what it is based on. Each client
+ * writes its own sentence from this.
+ *
+ * - `account_times`: the next free posting time saved on the account.
+ * - `learned`: when this account's own posts did best.
+ * - `default`: a common time for the platform, with no results behind it.
+ */
+export interface AgentPublishTimeSuggestion {
+  basis: 'account_times' | 'learned' | 'default';
+  platform: string;
+  /** How many of the account's own posts a learned time is based on. */
+  postCount?: number;
+  scheduledAt: string;
+  timezone: string;
+}
+
 export interface AgentPublishPostCardAction
   extends AgentUiActionBase<'publish_post_card'> {
   contentId?: string;
@@ -714,6 +731,8 @@ export interface AgentPublishPostCardAction
   /** Per-channel scheduler destinations. */
   targets?: AgentPublishTargetProposal[];
   textContent?: string;
+  /** Set when Genfeed chose `scheduledAt`, not the person. */
+  timeSuggestion?: AgentPublishTimeSuggestion;
   visibility?: PostVisibility;
 }
 

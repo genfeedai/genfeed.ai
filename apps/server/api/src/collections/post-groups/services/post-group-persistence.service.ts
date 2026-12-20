@@ -395,10 +395,29 @@ export class PostGroupPersistenceService {
       where: scopedWhere(organizationId, { idempotencyKey }),
     })) as SchedulerPostGroup | null;
 
-    if (!group) {
-      return undefined;
-    }
+    return group ? this.hydrateReleaseGroup(organizationId, group) : undefined;
+  }
 
+  /** Every release whose key starts with `keyPrefix`, newest first. */
+  async listByIdempotencyKeyPrefix(
+    organizationId: string,
+    keyPrefix: string,
+  ): Promise<IReleaseGroup[]> {
+    const groups = (await this.prisma.postGroup.findMany({
+      orderBy: { createdAt: 'desc' },
+      where: scopedWhere(organizationId, {
+        idempotencyKey: { startsWith: keyPrefix },
+      }),
+    })) as SchedulerPostGroup[];
+    return Promise.all(
+      groups.map((group) => this.hydrateReleaseGroup(organizationId, group)),
+    );
+  }
+
+  private async hydrateReleaseGroup(
+    organizationId: string,
+    group: SchedulerPostGroup,
+  ): Promise<IReleaseGroup> {
     const targets = await this.getTargets(
       this.prisma,
       organizationId,
