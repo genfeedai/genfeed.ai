@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
+  ICreditsBreakdown,
   ISubscriptionPreview,
   OrganizationBillingResponse,
   SubscriptionChangePreview,
@@ -40,21 +41,7 @@ export class SubscriptionsService extends BaseService<Subscription> {
     return res.data.data as SubscriptionChangePreview;
   }
 
-  public async getCreditsBreakdown(): Promise<{
-    total: number;
-    planLimit: number;
-    cycleTotal?: number;
-    cycleUsed?: number;
-    remainingPercent?: number;
-    cycleStartAt?: string;
-    cycleEndAt?: string;
-    credits: Array<{
-      balance: number;
-      expiresAt?: string;
-      source?: string;
-      createdAt?: string;
-    }>;
-  }> {
+  public async getCreditsBreakdown(): Promise<ICreditsBreakdown> {
     const config: AxiosRequestConfig & IHttpRequestOptions = {
       handledErrorStatuses: [500, 502, 503, 504],
     };

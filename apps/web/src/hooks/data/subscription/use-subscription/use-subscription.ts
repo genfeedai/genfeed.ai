@@ -6,7 +6,6 @@ import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { SubscriptionStatus } from '@genfeedai/contracts';
 import type {
   IBillingPortalResponse,
-  ICreditsBreakdown,
   SubscriptionChangePreview,
 } from '@genfeedai/contracts/interfaces';
 import type { UseSubscriptionReturn } from '@genfeedai/contracts/interfaces/hooks/hooks.interface';
@@ -96,9 +95,7 @@ export function useSubscription(): UseSubscriptionReturn {
       }
 
       const service = await getSubscriptionsService();
-      const data = await service.getCreditsBreakdown();
-
-      return data as ICreditsBreakdown;
+      return await service.getCreditsBreakdown();
     },
     staleTime: CREDITS_CACHE_TTL_MS,
     enabled: wantsCredits,

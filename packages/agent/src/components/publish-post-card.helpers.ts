@@ -1,10 +1,15 @@
 import type {
+  PublishPostCardCaptionGroup,
+  PublishPostCardChannel,
+} from '@genfeedai/agent/components/publish-post-card.types';
+import type {
   AgentPublishSettingField,
   AgentPublishTargetProposal,
   AgentPublishValidationIssue,
 } from '@genfeedai/agent/models/agent-chat.model';
 import { PostVisibility } from '@genfeedai/contracts';
 import { validateChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
+import type { AgentWhatWorkedMedia } from '@genfeedai/contracts/interfaces';
 import type { ConnectedAccountData } from '@genfeedai/props/ui/display/connected-account.props';
 import { isRecord, readString } from '@genfeedai/utils/data/extract.util';
 
@@ -284,3 +289,35 @@ export function readPostVisibilityValue(value: string): PostVisibility {
 }
 
 export { VISIBILITY_VALUES };
+
+/** Channels that share a caption together, so the same copy shows once. */
+export function groupChannelsByCaption(
+  channels: PublishPostCardChannel[],
+): PublishPostCardCaptionGroup[] {
+  const groups = new Map<string, PublishPostCardCaptionGroup>();
+  for (const channel of channels) {
+    const key = channel.caption ?? '';
+    const group = groups.get(key);
+    if (group) {
+      group.channels.push(channel);
+    } else {
+      groups.set(key, { caption: channel.caption, channels: [channel] });
+    }
+  }
+  return [...groups.values()];
+}
+
+/** The finished asset behind the card, for its thumbnail. */
+export function resolvePublishCardMedia(
+  contentId: string | undefined,
+  targets: AgentPublishTargetProposal[],
+): AgentWhatWorkedMedia | undefined {
+  const kind = targets[0]?.media?.[0]?.kind;
+  if (!contentId || !kind || kind === 'link') {
+    return undefined;
+  }
+  return {
+    ingredientId: contentId,
+    kind: kind === 'video' || kind === 'short_video' ? 'video' : 'image',
+  };
+}

@@ -9,6 +9,7 @@ import AuthFormLayout from '@/components/layouts/auth/AuthFormLayout';
 import type {
   OAuthClientCardProps,
   OAuthConsentLayoutProps,
+  OAuthConsentStepProps,
 } from '@/props/layout/oauth-consent-layout.props';
 
 /**
@@ -103,4 +104,21 @@ export function OAuthConsentColumn({
   children: ReactNode;
 }): ReactNode {
   return <div className="space-y-6">{children}</div>;
+}
+
+/** Where a consent screen stands: a short status line and what to do next. */
+export function OAuthConsentStep({
+  description,
+  icon,
+  title,
+}: OAuthConsentStepProps): ReactNode {
+  return (
+    <div className="space-y-1.5">
+      <h2 className="flex items-center gap-2 text-sm font-medium">
+        {icon}
+        {title}
+      </h2>
+      <p className="text-sm text-muted-foreground">{description}</p>
+    </div>
+  );
 }

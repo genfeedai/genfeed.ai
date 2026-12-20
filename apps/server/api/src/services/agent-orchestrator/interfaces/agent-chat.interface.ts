@@ -34,7 +34,7 @@ export interface AgentChatAttachment {
 }
 
 /** A social post the person picked in their browser (untrusted; quoted as data). */
-interface AgentSourcePost {
+export interface AgentSourcePost {
   author?: string;
   platform?: string;
   text?: string;

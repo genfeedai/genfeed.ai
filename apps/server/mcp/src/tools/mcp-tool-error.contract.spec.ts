@@ -119,14 +119,14 @@ describe('MCP tool error contract', () => {
       classifyMcpToolFailure({
         domainCode: 'PLAN_LIMIT_EXCEEDED',
         message:
-          'API access is available on paid plans. Upgrade to Scale to create and use API keys.',
+          'Custom model training is available on paid plans. Upgrade to Scale to train brand models.',
         status: 403,
-        title: 'API access requires a paid plan',
+        title: 'Training requires a paid plan',
       }),
     ).toEqual({
       code: 'plan_required',
       message:
-        'API access is available on paid plans. Upgrade to Scale to create and use API keys.',
+        'Custom model training is available on paid plans. Upgrade to Scale to train brand models.',
       nextStepUrl: appUrl(APP_ROUTES.SETTINGS.SUBSCRIPTION),
     });
 

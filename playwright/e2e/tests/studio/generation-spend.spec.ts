@@ -355,7 +355,7 @@ test.describe('Studio generation spend', () => {
     await expectNoErrorOverlay(page);
   });
 
-  test('Auto submits once, pinned to the quoted model, says which model and price, and the wallet follows', async ({
+  test('Auto submits once, pinned to the quoted model, without naming a model or a price, and the wallet follows', async ({
     authenticatedPage: page,
   }) => {
     test.setTimeout(90_000);
@@ -370,11 +370,9 @@ test.describe('Studio generation spend', () => {
     await editor.fill('A lighthouse at dusk');
 
     await page.getByRole('button', { name: 'Generate', exact: true }).click();
-    await expect(
-      page.getByText('Auto chose FLUX.3. This generation costs 8 credits.'),
-    ).toBeVisible();
 
     await expect.poll(() => generationBodies.length).toBe(1);
+    await expect(page.getByText(/auto chose|\d+ credits/i)).toHaveCount(0);
     expect(generationWrites).toHaveLength(1);
     expect(generationBodies[0]).toMatchObject({
       data: {
@@ -398,7 +396,7 @@ test.describe('Studio generation spend', () => {
     await expectNoErrorOverlay(page);
   });
 
-  test('a pinned model quotes the retry credit-back beside the price', async ({
+  test('a pinned model says a retry is partly refunded', async ({
     authenticatedPage: page,
   }) => {
     test.setTimeout(90_000);
@@ -417,7 +415,7 @@ test.describe('Studio generation spend', () => {
 
     await page.getByRole('button', { name: 'Generate', exact: true }).hover();
     await expect(page.getByTestId('studio-retry-credit-back')).toHaveText(
-      'Retry: 25% back (~2 credits)',
+      'Retry: 25% back',
     );
     // The quote asks about the priced amount for the pinned model.
     expect(previewBodies.at(-1)).toMatchObject({

@@ -140,3 +140,38 @@ export function formatCreditCostEstimate(
   const label = formatCreditCost(value, options);
   return label === CREDIT_COST_FREE_LABEL ? label : `≈ ${label}`;
 }
+
+/** A job using at least this share of what is left is worth saying before it runs. */
+export const LARGE_USAGE_SHARE = 0.2;
+
+export type UsageCostNotice =
+  | { kind: 'large'; percent: number }
+  | { kind: 'notEnough' };
+
+/**
+ * What to say about a job's cost before it runs. Everyday screens show no
+ * credit amounts, so an ordinary job says nothing; one that takes a large share
+ * of what is left, or more than is left, still does. An unknown cost or balance
+ * says nothing: a warning needs both.
+ */
+export function getUsageCostNotice(
+  credits: number | null | undefined,
+  remaining: number | null | undefined,
+): UsageCostNotice | null {
+  if (
+    typeof credits !== 'number' ||
+    typeof remaining !== 'number' ||
+    !Number.isFinite(credits) ||
+    !Number.isFinite(remaining) ||
+    credits <= 0
+  ) {
+    return null;
+  }
+  if (credits > remaining) {
+    return { kind: 'notEnough' };
+  }
+  const share = credits / remaining;
+  return share >= LARGE_USAGE_SHARE
+    ? { kind: 'large', percent: Math.round(share * 100) }
+    : null;
+}

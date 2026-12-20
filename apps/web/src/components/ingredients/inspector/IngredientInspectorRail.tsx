@@ -88,7 +88,6 @@ import {
   LIBRARY_SHELF_BADGE_VARIANTS,
 } from './ingredient-shelf.util';
 import { requestLibraryAssetRename } from './library-asset-metadata-event';
-import { useIngredientGenerationCost } from './use-ingredient-generation-cost';
 
 const TYPE_ICONS: Record<LibraryTypeKey, LucideIcon> = {
   audio: Music,
@@ -100,10 +99,6 @@ const TYPE_ICONS: Record<LibraryTypeKey, LucideIcon> = {
   video: Video,
   voice: Mic,
 };
-
-const CREDITS_FORMAT = new Intl.NumberFormat('en-US', {
-  maximumFractionDigits: 2,
-});
 
 function InspectorField({
   icon: Icon,
@@ -284,14 +279,6 @@ export default function IngredientInspectorRail({
   const fileSize = formatIngredientFileSize(
     ingredient.fileSize || ingredient.metadataSize,
   );
-  const generationCost = useIngredientGenerationCost(
-    ingredient.id,
-    ingredient.origin === IngredientOrigin.GENERATED,
-  );
-  const credits =
-    generationCost?.credits == null
-      ? null
-      : CREDITS_FORMAT.format(generationCost.credits);
 
   return (
     <aside
@@ -462,14 +449,6 @@ export default function IngredientInspectorRail({
           value={getIngredientFormatLabel(ingredient)}
         />
         <InspectorField label={translate('file')} value={fileSize} />
-        <InspectorField
-          label={translate('credits')}
-          value={
-            credits && generationCost?.status === 'reserved'
-              ? translate('creditsReserved', { count: credits })
-              : credits
-          }
-        />
         <InspectorField
           label={translate('created')}
           value={

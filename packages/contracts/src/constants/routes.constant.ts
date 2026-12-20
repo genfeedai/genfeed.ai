@@ -18,6 +18,7 @@ export const APP_ROUTES = {
   LOGOUT: '/logout',
   MANAGED_CREDITS_SUCCESS: '/managed-credits/success',
   OAUTH: '/oauth',
+  OAUTH_CHAT: '/oauth/chat',
   OAUTH_CLI: '/oauth/cli',
   OAUTH_CONSENT: '/oauth/consent',
   RESET_PASSWORD: '/reset-password',

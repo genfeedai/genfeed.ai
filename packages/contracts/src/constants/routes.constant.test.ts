@@ -53,6 +53,7 @@ describe('routes.constant', () => {
   it.each([
     '/',
     '/onboarding/brand',
+    '/oauth/chat',
     '/oauth/cli',
     '/settings/personal',
     '/acme',

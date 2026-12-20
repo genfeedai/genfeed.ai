@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { getSubscriptionCycleWindow } from '@api/collections/credits/services/credit-cycle-window.util';
+import { getPlanUsagePeriod } from '@api/collections/credits/services/credit-usage-summary.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { AdminBillingQueryDto } from '@api/collections/subscriptions/dto/admin-billing-query.dto';
 import { ChangePlanDto } from '@api/collections/subscriptions/dto/change-plan.dto';
@@ -27,7 +28,10 @@ import type {
   OrganizationBillingResponse,
   SubscriptionChangePreview,
 } from '@genfeedai/contracts/interfaces';
-import { SubscriptionPlanChangeCreditsOutcome } from '@genfeedai/contracts/interfaces/billing';
+import {
+  type ICreditUsage,
+  SubscriptionPlanChangeCreditsOutcome,
+} from '@genfeedai/contracts/interfaces/billing';
 import { SubscriptionSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
@@ -62,6 +66,7 @@ interface CreditsBreakdownResponse {
     remainingPercent: number;
     cycleStartAt?: Date;
     cycleEndAt?: Date;
+    usage: ICreditUsage;
     credits: Array<{
       balance: number;
       expiresAt?: Date;
@@ -249,12 +254,21 @@ export class SubscriptionsController {
         )) ?? 0;
 
       const cycleWindow = getSubscriptionCycleWindow(subscription ?? null);
-      const cycleMetrics =
-        await this.creditsUtilsService.getCycleRemainingMetrics(
+      const [cycleMetrics, usage] = await Promise.all([
+        this.creditsUtilsService.getCycleRemainingMetrics(
           organizationId,
           cycleWindow,
           creditsData.total,
-        );
+        ),
+        this.creditsUtilsService.getCreditUsage(
+          organizationId,
+          getPlanUsagePeriod({
+            cycleWindow,
+            planCredits: planLimit,
+            subscription,
+          }),
+        ),
+      ]);
 
       return {
         data: {
@@ -263,6 +277,7 @@ export class SubscriptionsController {
           cycleEndAt: cycleWindow?.cycleEndAt,
           cycleStartAt: cycleWindow?.cycleStartAt,
           planLimit,
+          usage,
         },
         success: true,
       };

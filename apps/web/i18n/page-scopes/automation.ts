@@ -1,7 +1,6 @@
 import agentCampaigns from '../../messages/en/pages/agentCampaigns.json';
 import analytics from '../../messages/en/pages/analytics.json';
 import autopilot from '../../messages/en/pages/autopilot.json';
-import botAccountLinks from '../../messages/en/pages/botAccountLinks.json';
 import contentRuns from '../../messages/en/pages/contentRuns.json';
 import livestreamBots from '../../messages/en/pages/livestreamBots.json';
 import models from '../../messages/en/pages/models.json';
@@ -17,7 +16,6 @@ const messages = {
   publishing: { calendar: publishing.calendar },
   workflows,
   autopilot,
-  botAccountLinks,
   agentCampaigns,
   livestreamBots,
   contentRuns,

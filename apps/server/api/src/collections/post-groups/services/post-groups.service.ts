@@ -9,6 +9,7 @@ import { assertReleaseLinksNotRepeated } from '@api/collections/post-groups/serv
 import {
   changesReleaseDelivery,
   classifyReleaseEdit,
+  publishingCapabilityForReleaseStatus,
 } from '@api/collections/post-groups/services/post-group-caption-edit.util';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupIdempotencyService } from '@api/collections/post-groups/services/post-group-idempotency.service';
@@ -49,7 +50,6 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   type ApiKeyPublishingContext,
   assertApiKeyPublishingScope,
-  type PublishingCapability,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import {
   canTransitionPostLifecycle,
@@ -75,22 +75,6 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
-
-function publishingCapabilityForReleaseStatus(
-  status: ReleaseStatus,
-): PublishingCapability {
-  if (status === ReleaseStatus.DRAFT) {
-    return 'draft';
-  }
-  if (
-    status === ReleaseStatus.PUBLISHED ||
-    status === ReleaseStatus.PUBLISHING ||
-    status === ReleaseStatus.PARTIALLY_PUBLISHED
-  ) {
-    return 'publish';
-  }
-  return 'schedule';
-}
 
 @Traced()
 @Injectable()
@@ -651,6 +635,28 @@ export class PostGroupsService {
     );
     await this.approveReleaseTargets(release, userId, 'scheduled', targetIds);
     return release;
+  }
+
+  /** Releases created under keys that start with `keyPrefix`, newest first. */
+  listByIdempotencyKeyPrefix(
+    organizationId: string,
+    keyPrefix: string,
+  ): Promise<IReleaseGroup[]> {
+    return this.persistenceService.listByIdempotencyKeyPrefix(
+      organizationId,
+      keyPrefix,
+    );
+  }
+
+  /** How many keys start with `keyPrefix`, deleted releases included. */
+  countByIdempotencyKeyPrefix(
+    organizationId: string,
+    keyPrefix: string,
+  ): Promise<number> {
+    return this.persistenceService.countByIdempotencyKeyPrefix(
+      organizationId,
+      keyPrefix,
+    );
   }
 
   async publishNow(

@@ -1,8 +1,8 @@
 /**
- * The buttons under a finished image or video: the same five in the app, on a
- * local runtime and over MCP. A button sends its prompt in the conversation;
- * it opens no other screen. Scheduling still ends at the approval card, so the
- * prompt asks for the channel and the time and never schedules by itself.
+ * The buttons under a finished image or video: the same in the app, on a local
+ * runtime and over MCP. A button sends its prompt in the conversation; it opens
+ * no other screen. "Use this" accepts the result, so it comes back as a post
+ * that is ready to schedule. Scheduling still ends at the approval card.
  */
 
 export const RESULT_FOLLOW_UP_IDS = [
@@ -10,7 +10,6 @@ export const RESULT_FOLLOW_UP_IDS = [
   'variations',
   'animate',
   'draft',
-  'schedule',
 ] as const;
 
 export type ResultFollowUpId = (typeof RESULT_FOLLOW_UP_IDS)[number];
@@ -45,7 +44,7 @@ export function buildResultFollowUps(
     {
       id: 'use',
       label: 'Use this',
-      prompt: `Use ${subject} as the pick and carry on with it.`,
+      prompt: `Use ${subject}. If we were making it for something else here, carry on with that. Otherwise get it ready to post: write the copy in the brand's voice for each connected channel, recommend the channels and a time, and show me the approval card. Do not schedule anything until I approve it.`,
     },
     {
       id: 'variations',
@@ -61,11 +60,6 @@ export function buildResultFollowUps(
       id: 'draft',
       label: 'Save draft',
       prompt: `Save ${subject} as a draft post. Ask me which channel it is for if you need to.`,
-    },
-    {
-      id: 'schedule',
-      label: 'Schedule',
-      prompt: `Schedule ${subject}. Ask me for the channel and the time, then show me the approval card. Do not schedule anything until I approve it.`,
     },
   ];
   return all.filter(

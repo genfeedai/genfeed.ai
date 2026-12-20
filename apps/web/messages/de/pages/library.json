@@ -62,8 +62,6 @@
     "assetName": "Asset-Name",
     "copyPrompt": "Prompt kopieren",
     "created": "Erstellt",
-    "credits": "Credits",
-    "creditsReserved": "{count} (laufend)",
     "deletedReference": "Gelöschte Referenz",
     "description": "Beschreibung",
     "descriptionFailed": "Die Beschreibung konnte nicht gespeichert werden. Versuchen Sie es erneut.",

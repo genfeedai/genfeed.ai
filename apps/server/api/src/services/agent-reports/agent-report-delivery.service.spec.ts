@@ -8,7 +8,6 @@ function fixture() {
     enabled: true,
     brandId: 'brand',
     userId: 'user',
-    remoteUserId: 'remote',
     channelId: 'chat',
   };
   const prisma = {

@@ -7,8 +7,8 @@ import {
 
 describe('bot-command.enum', () => {
   describe('BotCommandType', () => {
-    it('should have 4 members', () => {
-      expect(Object.values(BotCommandType)).toHaveLength(4);
+    it('should have 6 members', () => {
+      expect(Object.values(BotCommandType)).toHaveLength(6);
     });
 
     it('should have correct values', () => {
@@ -16,6 +16,8 @@ describe('bot-command.enum', () => {
       expect(BotCommandType.PROMPT_VIDEO).toBe('prompt-video');
       expect(BotCommandType.SET_BRAND).toBe('set-brand');
       expect(BotCommandType.STATUS).toBe('status');
+      expect(BotCommandType.LINK).toBe('link');
+      expect(BotCommandType.UNLINK).toBe('unlink');
     });
   });
 

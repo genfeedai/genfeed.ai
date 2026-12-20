@@ -134,13 +134,7 @@ export default function StudioPlaygroundInspector({
       previewUrl={preview.previewUrl}
     />
   );
-  const factList = (
-    <StudioInspectorFacts
-      facts={preview.facts}
-      generationCost={asset.generationCost}
-      label={label}
-    />
-  );
+  const factList = <StudioInspectorFacts facts={preview.facts} label={label} />;
   const actions = isReady ? (
     <StudioInspectorActions
       continuationJob={continuationJob}
