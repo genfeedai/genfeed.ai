@@ -8,6 +8,7 @@ import { TrainingsService } from '@api/collections/trainings/services/trainings.
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
+import { TrainingIntakeGuard } from '@api/helpers/guards/training-access/training-intake.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { CacheService } from '@api/services/cache/cache.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
@@ -133,6 +134,8 @@ describe('TrainingsController', () => {
       .overrideGuard(SubscriptionGuard)
       .useValue({ canActivate: () => true })
       .overrideGuard(CreditsGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(TrainingIntakeGuard)
       .useValue({ canActivate: () => true })
       .overrideInterceptor(CreditsInterceptor)
       .useValue({

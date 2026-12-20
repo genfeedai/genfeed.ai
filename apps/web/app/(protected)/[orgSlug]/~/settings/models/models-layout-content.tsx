@@ -4,7 +4,10 @@ import { useTrainingsContext } from '@contexts/models/trainings-context/training
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { isSelfHostedDeployment } from '@genfeedai/config/deployment';
 import { ButtonVariant, ModalEnum } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  MODEL_TRAINING_FEATURE_FLAG,
+} from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { hasTrainingAccess } from '@genfeedai/pricing';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
@@ -21,6 +24,7 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { useCallback } from 'react';
 import { LazyModalTrainingNew } from '@/components/lazy/modal/LazyModal';
+import { useFeatureFlag } from '@/hooks/feature-flags/use-feature-flag/use-feature-flag';
 
 // The Filters menu switches between the catalog, the organization's trainings
 // and its managed custom models, and carries the catalog's category filter.
@@ -48,8 +52,11 @@ export default function ModelsLayoutContent({
   const { orgHref } = useOrgUrl();
   const { settings } = useBrand();
   const toolbar = useModelsToolbar();
+  // New trainings are paused while trained models are fixed (#14049).
+  const isTrainingOpen = useFeatureFlag(MODEL_TRAINING_FEATURE_FLAG);
   const canTrain =
-    isSelfHostedDeployment() || hasTrainingAccess(settings?.subscriptionTier);
+    isTrainingOpen &&
+    (isSelfHostedDeployment() || hasTrainingAccess(settings?.subscriptionTier));
 
   const { refreshTrainings, isRefreshing: isRefreshingTrainings } =
     useTrainingsContext();

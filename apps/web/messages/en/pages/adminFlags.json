@@ -17,6 +17,10 @@
       "label": "Agent signup",
       "description": "Let an agent open a Genfeed workspace for its person and write drafts in it. The person pays and signs in later."
     },
+    "model_training": {
+      "label": "Model training",
+      "description": "Start new model trainings. Off keeps trained models and lets trainings already running finish."
+    },
     "studio": {
       "label": "Studio",
       "description": "Generate (Playground), where a prompt becomes an image or video. Each other app has its own switch."
