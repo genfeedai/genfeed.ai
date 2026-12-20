@@ -67,6 +67,11 @@ interface LedgerEntry {
 function setup({
   balance = 10,
   dedicatedOrgs = ['org-1'],
+  leonardoGenerationId = 'generation-1' as string | null,
+  prediction = {
+    output: ['https://replicate.test/1.webp', 'https://replicate.test/2.webp'],
+    status: 'succeeded',
+  } as Record<string, unknown>,
   providerError = null as Error | null,
 } = {}) {
   const state = { balance };
@@ -130,14 +135,23 @@ function setup({
     pollManagedJobForOrg: async (_org: string, _kind: string, jobId: string) =>
       runtimeJobs.get(jobId) ?? null,
   };
+  const leonardo = {
+    generateImage: async () => leonardoGenerationId ?? undefined,
+    waitForImage: async (generationId: string) =>
+      `https://leonardo.test/${generationId}.jpg`,
+  };
+  const replicate = {
+    getPrediction: async (id: string) => ({ id, ...prediction }),
+    runModel: run('replicate', () => 'prediction-1'),
+  };
   const silent = () => undefined;
   const logger = createMockLogger({ error: silent, log: silent, warn: silent });
   const service = new ManagedInferenceService(
     credits as unknown as CreditsUtilsService,
     fal as unknown as FalService,
     runtime as unknown as ManagedInferenceRuntimeService,
-    {} as LeonardoAIService,
-    {} as ReplicateService,
+    leonardo as unknown as LeonardoAIService,
+    replicate as unknown as ReplicateService,
     logger,
     new PollUntilService(logger),
   );
@@ -149,6 +163,18 @@ const falImage: ManagedInferenceRequestDto = {
   model: 'fal-ai/flux/dev',
   operation: ManagedInferenceOperation.IMAGE,
   provider: ManagedInferenceProvider.FAL,
+};
+
+const replicateImage: ManagedInferenceRequestDto = {
+  ...falImage,
+  model: 'black-forest-labs/flux-schnell',
+  provider: ManagedInferenceProvider.REPLICATE,
+};
+
+const leonardoImage: ManagedInferenceRequestDto = {
+  ...falImage,
+  model: 'leonardo-image',
+  provider: ManagedInferenceProvider.LEONARDO,
 };
 
 const genfeedVideo: ManagedInferenceRequestDto = {
@@ -284,6 +310,67 @@ describe('ManagedInferenceService', () => {
         kind: 'refund',
       },
     ]);
+  });
+
+  it('returns the images a Replicate model made, not its job id', async () => {
+    const { service } = setup();
+
+    const { output } = await service.execute(replicateImage, request);
+
+    expect(output).toEqual({
+      url: 'https://replicate.test/1.webp',
+      urls: ['https://replicate.test/1.webp', 'https://replicate.test/2.webp'],
+    });
+  });
+
+  it('returns the video a Replicate model made, not its job id', async () => {
+    const { service } = setup({
+      prediction: {
+        output: 'https://replicate.test/clip.mp4',
+        status: 'succeeded',
+      },
+    });
+
+    const { output } = await service.execute(
+      { ...replicateImage, operation: ManagedInferenceOperation.VIDEO },
+      request,
+    );
+
+    expect(output).toEqual({
+      url: 'https://replicate.test/clip.mp4',
+      urls: ['https://replicate.test/clip.mp4'],
+    });
+  });
+
+  it('returns the image Leonardo made, not its job id', async () => {
+    const { service } = setup();
+
+    const { output } = await service.execute(leonardoImage, request);
+
+    expect(output).toEqual({
+      url: 'https://leonardo.test/generation-1.jpg',
+    });
+  });
+
+  it.each([
+    {
+      dto: replicateImage,
+      message: 'out of memory',
+      name: 'a Replicate job that fails after it was accepted',
+      options: { prediction: { error: 'out of memory', status: 'failed' } },
+    },
+    {
+      dto: leonardoImage,
+      message: 'Leonardo did not accept the image request',
+      name: 'an image request Leonardo does not accept',
+      options: { leonardoGenerationId: null },
+    },
+  ])('gives the credits back for $name', async ({ dto, message, options }) => {
+    const { ledger, service, state } = setup(options);
+
+    await expect(service.execute(dto, request)).rejects.toThrow(message);
+    expect(state.balance).toBe(10);
+    expect(ledger.map(({ kind }) => kind)).toEqual(['debit', 'refund']);
   });
 
   it('refuses crun models before any credit check', async () => {

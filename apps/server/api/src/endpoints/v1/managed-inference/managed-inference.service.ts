@@ -1,4 +1,5 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { waitForReplicatePrediction } from '@api/collections/images/services/providers/replicate-prediction-waiter.util';
 import {
   ManagedInferenceOperation,
   ManagedInferenceProvider,
@@ -29,6 +30,7 @@ import {
 
 const DEFAULT_MANAGED_INFERENCE_CREDITS = 1;
 const MANAGED_INFERENCE_REFUND_DAYS = 30;
+const MANAGED_IMAGE_TIMEOUT_MS = 180_000;
 const MANAGED_VIDEO_POLL_INTERVAL_MS = 10_000;
 const MANAGED_VIDEO_TIMEOUT_MS = 600_000;
 
@@ -140,20 +142,44 @@ export class ManagedInferenceService {
         );
       }
 
-      return await this.leonardoAIService.generateImage(prompt, {
+      const generationId = await this.leonardoAIService.generateImage(prompt, {
         height: this.getNumber(dto.input.height) ?? 1024,
         style: this.getString(dto.input.style) ?? 'photorealistic',
         width: this.getNumber(dto.input.width) ?? 1024,
       });
+      if (!generationId) {
+        throw new Error('Leonardo did not accept the image request');
+      }
+      return { url: await this.leonardoAIService.waitForImage(generationId) };
     }
 
     if (dto.provider === ManagedInferenceProvider.REPLICATE) {
-      return await this.replicateService.runModel(dto.model, dto.input);
+      return await this.runReplicate(dto, MANAGED_IMAGE_TIMEOUT_MS);
     }
 
     throw new BadRequestException(
       `Unsupported managed inference provider: ${dto.provider}`,
     );
+  }
+
+  /** Runs a Replicate model and waits for the files it made. */
+  private async runReplicate(
+    dto: ManagedInferenceRequestDto,
+    timeoutMs: number,
+  ): Promise<{ url: string; urls: string[] }> {
+    const predictionId = await this.replicateService.runModel(
+      dto.model,
+      dto.input,
+      undefined,
+      undefined,
+      undefined,
+      false,
+    );
+    const urls = await waitForReplicatePrediction(this.replicateService, {
+      predictionId,
+      timeoutMs,
+    });
+    return { url: urls[0], urls };
   }
 
   private async executeVideoProvider(
@@ -165,7 +191,7 @@ export class ManagedInferenceService {
     }
 
     if (dto.provider === ManagedInferenceProvider.REPLICATE) {
-      return await this.replicateService.runModel(dto.model, dto.input);
+      return await this.runReplicate(dto, MANAGED_VIDEO_TIMEOUT_MS);
     }
 
     if (dto.provider === ManagedInferenceProvider.GENFEEDAI) {
