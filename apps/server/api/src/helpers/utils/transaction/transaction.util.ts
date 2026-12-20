@@ -16,6 +16,7 @@ export type TransactionOperation =
   | 'credits.reset'
   | 'credits.transfer'
   | 'onboarding.answers'
+  | 'onboarding.claim'
   | 'onboarding.missions'
   | 'reservation.bind'
   | 'reservation.recover'

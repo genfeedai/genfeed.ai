@@ -14,6 +14,8 @@ type AgentSignupPaymentDeps = {
 };
 
 type AgentSignupCheckoutSession = {
+  customer_details?: { email?: string | null } | null;
+  id: string;
   metadata?: Record<string, string> | null;
   payment_status?: string | null;
 };
@@ -21,7 +23,8 @@ type AgentSignupCheckoutSession = {
 /**
  * Records the payment of a workspace an agent registered (#6760): the
  * workspace waits for its person instead of expiring with the unpaid ones,
- * and the agent's key keeps working and can now generate images and videos. A
+ * and the agent's key keeps working and can now generate images and videos. The
+ * email typed at checkout is kept as the one address that may claim it. A
  * repeated delivery changes nothing.
  */
 export const recordAgentSignupPayment = traced(
@@ -49,8 +52,11 @@ export const recordAgentSignupPayment = traced(
       // sql-risk-audit: ignore bulk-write-tenant-review -- one signup by id and organization, conditional on not being paid yet
       const { count } = await tx.agentSignup.updateMany({
         data: {
+          checkoutSessionId: session.id,
           expiresAt: new Date(now + PAID_AGENT_SIGNUP_TTL_MS),
           paidAt: new Date(now),
+          payerEmail:
+            session.customer_details?.email?.trim().toLowerCase() || null,
         },
         where: { id: signup.id, organizationId, paidAt: null },
       });

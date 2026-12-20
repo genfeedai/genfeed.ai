@@ -1,4 +1,8 @@
 import { HOUR_MS, MINUTE_MS } from '@api/agent-auth/agent-signup.constants';
+import {
+  agentSignupClaimUrl,
+  agentSignupRedirectUrls,
+} from '@api/agent-auth/utils/agent-signup-claim-url.util';
 import { isAgentSignupOpen } from '@api/agent-auth/utils/agent-signup-switch.util';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
@@ -23,7 +27,8 @@ type CheckoutSession = Awaited<
 >;
 
 type AgentSignupPayment =
-  | { payment_status: 'paid' | 'processing' }
+  | { claim_url?: string; payment_status: 'paid' }
+  | { payment_status: 'processing' }
   | {
       checkout_expires: string;
       checkout_url: string;
@@ -49,7 +54,7 @@ export class AgentSignupPaymentService {
   async getPayment(user: AuthenticatedUser): Promise<AgentSignupPayment> {
     const signup = await this.findSignup(user);
     if (signup.paidAt) {
-      return { payment_status: 'paid' };
+      return this.describePaid(signup.checkoutSessionId);
     }
 
     const current = await this.readSession(signup.checkoutSessionId);
@@ -77,10 +82,10 @@ export class AgentSignupPaymentService {
     await this.stripeService.stripe.checkout.sessions.expire(created.id);
     const winner = await this.findSignup(user);
     const session = await this.readSession(winner.checkoutSessionId);
-    if (winner.paidAt || !session) {
-      return { payment_status: winner.paidAt ? 'paid' : 'processing' };
+    if (winner.paidAt) {
+      return this.describePaid(winner.checkoutSessionId);
     }
-    return this.describe(session);
+    return session ? this.describe(session) : { payment_status: 'processing' };
   }
 
   private async findSignup(user: AuthenticatedUser) {
@@ -145,13 +150,24 @@ export class AgentSignupPaymentService {
       stripePriceId,
       appUrl,
       undefined,
-      undefined,
+      agentSignupRedirectUrls(appUrl),
       { organizationId: user.organizationId },
       AGENT_SIGNUP_OFFER,
       new Date(
         Math.min(signupExpiresAt.getTime(), Date.now() + MAX_CHECKOUT_MS),
       ),
     );
+  }
+
+  /** Once paid, the agent hands its person the page that claims the workspace. */
+  private describePaid(sessionId: string | null): AgentSignupPayment {
+    const appUrl = this.configService.get('GENFEEDAI_APP_URL');
+    return {
+      ...(appUrl && sessionId
+        ? { claim_url: agentSignupClaimUrl(appUrl, sessionId) }
+        : {}),
+      payment_status: 'paid',
+    };
   }
 
   /** A completed session is `processing` until Stripe's webhook records it. */

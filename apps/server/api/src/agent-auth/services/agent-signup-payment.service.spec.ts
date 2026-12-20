@@ -55,6 +55,7 @@ function buildService({
   const sessions = new Map<string, Session>();
   const customers: unknown[] = [];
   const offers: unknown[] = [];
+  const redirects: unknown[] = [];
   const prisma = asPrismaService({
     agentSignup: {
       findFirst: async ({
@@ -112,6 +113,7 @@ function buildService({
       createPaymentSession: async (...args: PaymentSessionArgs) => {
         const id = `cs_${sessions.size + 1}`;
         offers.push(args[6]);
+        redirects.push(args[4]);
         const session: Session = {
           expires_at: Math.floor((args[7]?.getTime() ?? 0) / 1000),
           id,
@@ -132,7 +134,16 @@ function buildService({
       },
     } as unknown as StripeService,
   );
-  return { customers, flags, offers, read, service, sessions, signup };
+  return {
+    customers,
+    flags,
+    offers,
+    read,
+    redirects,
+    service,
+    sessions,
+    signup,
+  };
 }
 
 describe('AgentSignupPaymentService', () => {
@@ -145,7 +156,7 @@ describe('AgentSignupPaymentService', () => {
   });
 
   it('creates a link without an email and returns the same one when asked again', async () => {
-    const { customers, offers, service, sessions } = buildService();
+    const { customers, offers, redirects, service, sessions } = buildService();
 
     const first = await service.getPayment(agent);
     const second = await service.getPayment(agent);
@@ -159,6 +170,13 @@ describe('AgentSignupPaymentService', () => {
     expect(sessions.size).toBe(1);
     expect(customers).toEqual([{ organizationId: 'org-1', userId: 'user-1' }]);
     expect(offers).toEqual(['agent-signup']);
+    expect(redirects).toEqual([
+      {
+        cancel: 'https://app.example.com/agent-auth/claim?payment=cancelled',
+        success:
+          'https://app.example.com/agent-auth/claim?session={CHECKOUT_SESSION_ID}',
+      },
+    ]);
   });
 
   it('never keeps a link open longer than the workspace', async () => {
@@ -189,6 +207,7 @@ describe('AgentSignupPaymentService', () => {
     });
     signup.paidAt = NOW;
     await expect(service.getPayment(agent)).resolves.toEqual({
+      claim_url: 'https://app.example.com/agent-auth/claim?session=cs_1',
       payment_status: 'paid',
     });
     expect(sessions.size).toBe(1);
@@ -224,6 +243,7 @@ describe('AgentSignupPaymentService', () => {
     expect(sessions.size).toBe(1);
     signup.paidAt = NOW;
     await expect(service.getPayment(agent)).resolves.toEqual({
+      claim_url: 'https://app.example.com/agent-auth/claim?session=cs_1',
       payment_status: 'paid',
     });
   });

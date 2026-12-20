@@ -5,7 +5,8 @@ import { traced } from '@libs/tracing/traced';
 
 /**
  * Whether agents may open workspaces and be given payment links: only where a
- * first payment exists, and only once an operator opens it.
+ * first payment exists, and only once an operator opens it. Closed while new
+ * accounts need an invitation, because the person who pays may need one.
  */
 export const isAgentSignupOpen = traced(
   'isAgentSignupOpen',
@@ -17,6 +18,10 @@ export const isAgentSignupOpen = traced(
     }
     const { isResolved, settings } =
       await platformSettings.getFeatureSettingsState();
-    return isResolved && settings.flags[AGENT_SIGNUP_FEATURE_FLAG] === true;
+    return (
+      isResolved &&
+      !settings.isSignupInviteOnly &&
+      settings.flags[AGENT_SIGNUP_FEATURE_FLAG] === true
+    );
   },
 );
