@@ -42,6 +42,14 @@ vi.mock('@/hooks/data/subscription/use-subscription/use-subscription', () => ({
   useSubscription: () => useSubscriptionMock(),
 }));
 
+const accessStateMock = vi.hoisted(() => ({
+  value: { lowCreditThreshold: 590 } as { lowCreditThreshold: number } | null,
+}));
+vi.mock(
+  '@genfeedai/contexts/providers/access-state/access-state.provider',
+  () => ({ useAccessState: () => ({ accessState: accessStateMock.value }) }),
+);
+
 vi.mock('@services/core/environment.service', () => ({
   EnvironmentService: {
     plans: {
@@ -109,7 +117,7 @@ describe('SettingsCreditsPage', () => {
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     expect(screen.getByTestId('managed-credits-card')).toBeInTheDocument();
     expect(screen.getByTestId('credits-balance-loading')).toBeInTheDocument();
-    expect(screen.queryByText('Credits Left')).not.toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
   it('renders managed credits for self-hosted installs', () => {
@@ -120,10 +128,12 @@ describe('SettingsCreditsPage', () => {
     expect(screen.queryByTestId('hosted-credits-card')).not.toBeInTheDocument();
   });
 
-  it('rounds a fractional balance down like the account menu', () => {
+  it('shows bought credits as a share left, never as a total', () => {
     useSubscriptionMock.mockReturnValue({
       creditsBreakdown: {
+        credits: [],
         cycleTotal: 2526.4,
+        planLimit: 0,
         remainingPercent: 28,
         total: 709.96,
       },
@@ -133,9 +143,38 @@ describe('SettingsCreditsPage', () => {
 
     renderCreditsPage();
 
-    expect(screen.getByText(/^709/)).toBeInTheDocument();
-    expect(screen.queryByText(/^710/)).not.toBeInTheDocument();
-    expect(screen.getByText(/2,526/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('progressbar', { name: '28% left' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/709|710|2,526/)).not.toBeInTheDocument();
+    // Bought credits do not come back, so there is no date to promise.
+    expect(screen.queryByText(/^Resets/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'This is what is left of the credits added to your account. It does not reset.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    { label: 'Usage running low', total: 100 },
+    { label: 'No usage left', total: 0 },
+  ])('warns with "$label" when $total credits remain', ({ label, total }) => {
+    useSubscriptionMock.mockReturnValue({
+      creditsBreakdown: {
+        credits: [],
+        cycleTotal: 2000,
+        planLimit: 0,
+        remainingPercent: total / 20,
+        total,
+      },
+      isLoading: false,
+      refreshCreditsBreakdown: vi.fn(),
+    });
+
+    renderCreditsPage();
+
+    expect(screen.getByText(label)).toBeInTheDocument();
   });
 
   it('explains balance failures without showing stale totals or private errors', () => {
@@ -149,7 +188,7 @@ describe('SettingsCreditsPage', () => {
     renderCreditsPage();
 
     expect(
-      screen.getByText('Your credit balance could not be loaded.'),
+      screen.getByText('Your usage could not be loaded.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/5,461\.8/)).not.toBeInTheDocument();
     expect(
@@ -174,7 +213,7 @@ describe('SettingsCreditsPage', () => {
     });
 
     renderCreditsPage();
-    const retry = screen.getByRole('button', { name: 'Retry balance' });
+    const retry = screen.getByRole('button', { name: 'Retry' });
     fireEvent.click(retry);
     fireEvent.click(retry);
     expect(refreshCreditsBreakdown).toHaveBeenCalledTimes(1);
@@ -206,27 +245,34 @@ describe('SettingsCreditsPage', () => {
     expect(screen.queryByLabelText('Affiliate link')).not.toBeInTheDocument();
   });
 
-  it('shows the remaining balance as a progress bar against the cycle total', () => {
+  it('shows a subscriber the share of the plan used and the reset date', () => {
     useSubscriptionMock.mockReturnValue({
       creditsBreakdown: {
         credits: [],
         cycleTotal: 6000,
+        cycleUsed: 538.2,
         planLimit: 5900,
         remainingPercent: 91.03,
-        total: 5461.8,
+        total: 5361.8,
+        usage: {
+          extraUsageUsd: 0,
+          included: {
+            percentUsed: 9.12,
+            period: 'month',
+            resetsAt: '2026-07-01T12:00:00.000Z',
+          },
+        },
       },
       isLoading: false,
     });
 
     renderCreditsPage();
 
-    const progress = screen.getByRole('progressbar', {
-      name: 'Credits left this cycle',
-    });
-    expect(progress).toHaveAttribute('aria-valuenow', '91.03');
-    expect(screen.getByText('91%')).toBeInTheDocument();
-    expect(screen.getByText(/^5,461/)).toBeInTheDocument();
-    expect(screen.getByText(/of 6,000/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('progressbar', { name: '9% used' }),
+    ).toHaveAttribute('aria-valuenow', '9');
+    expect(screen.getByText(/^Resets/)).toHaveTextContent(/Jul 1/);
+    expect(screen.queryByText(/5,361|5,900|6,000/)).not.toBeInTheDocument();
   });
 });
 
@@ -379,9 +425,9 @@ describe('desktop Credits route boundary', () => {
   });
   function expectDenied() {
     const status = screen.getByRole('status');
-    expect(status).toHaveTextContent('Credits unavailable');
+    expect(status).toHaveTextContent('Usage unavailable');
     expect(status).toHaveTextContent(
-      'Credits are unavailable for the current runtime.',
+      'Usage is unavailable for the current runtime.',
     );
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     expect(useSubscriptionMock).not.toHaveBeenCalled();
@@ -392,15 +438,15 @@ describe('desktop Credits route boundary', () => {
       screen.queryByTestId('managed-credits-card'),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Retry balance' }),
+      screen.queryByRole('button', { name: 'Retry' }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'View affiliates' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByText('Your credit balance could not be loaded.'),
+      screen.queryByText('Your usage could not be loaded.'),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText('Credits Left')).not.toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   }
   it.each(creditsRuntimeCases)(
     '$name',
@@ -422,7 +468,7 @@ describe('desktop Credits route boundary', () => {
           managed ? managedCheckoutMock : hostedCheckoutMock,
         ).toHaveBeenCalled();
         expect(
-          screen.getByRole('button', { name: 'Retry balance' }),
+          screen.getByRole('button', { name: 'Retry' }),
         ).toBeInTheDocument();
         expect(
           Boolean(screen.queryByRole('link', { name: 'View affiliates' })),

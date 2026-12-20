@@ -118,11 +118,6 @@ function legacyUiAllowance(
 
 export const IMPLICIT_LOCALE_ALLOWANCES: ImplicitLocaleAllowance[] = [
   legacyUiAllowance(
-    'apps/web/app/(onboarding)/onboarding/(wizard)/summary/summary-content.tsx',
-    'to-locale-string',
-    1,
-  ),
-  legacyUiAllowance(
     'apps/web/app/(protected)/admin/overview/overview-page.tsx',
     'to-locale-string',
     1,

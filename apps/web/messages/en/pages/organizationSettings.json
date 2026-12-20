@@ -89,11 +89,8 @@
     "noActiveSubscriptionSubscribeTo": "No active subscription. Subscribe to unlock all features.",
     "billingAccount": "Billing account",
     "billingIdentityIsStaleCheckout": "Billing identity is stale. Checkout is blocked until the mapping is repaired.",
-    "available": "Available",
-    "held": "Held",
-    "settled": "Settled",
     "fundedOrganizations": "Funded organizations",
-    "used": "used"
+    "shareOfUsage": "{percent}% of usage"
   },
   "brands": {
     "brand": "Brand",

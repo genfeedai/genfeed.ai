@@ -499,6 +499,7 @@
   "plans": {
     "title": "Choisissez comment commencer.",
     "body": "Rien ne se génère avant votre premier paiement : 5 $ pour démarrer (ils achètent 10 $ de crédits), ou un forfait.",
+    "payingFor": "Vous payez pour {organization}.",
     "choiceLabel": "Offre",
     "planCredits": "{target}. {credits} chaque mois.",
     "perMonth": "{price}/mois",
@@ -540,7 +541,6 @@
   "yourPlan": "Votre offre",
   "subscription": "Abonnement",
   "status": "Statut",
-  "creditsBalance": "Solde de crédits",
   "installSummary": "Résumé de l’installation",
   "auth": "Authentification",
   "workspace": "Espace de travail",

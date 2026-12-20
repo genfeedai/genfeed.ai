@@ -10,6 +10,7 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   createOrganizationAppRoute,
+  createOrganizationPlansRoute,
   createPublishingApprovalsRoute,
   createPublishingBatchRoute,
   getConnectorsLandingPath,
@@ -143,6 +144,8 @@ export interface McpToolFailureSignals {
   retryAfterSeconds?: number;
   status?: number;
   title?: string;
+  /** The page where the refused organization pays, as the API names it. */
+  upgradeUrl?: string;
   validationErrors?: McpToolFieldError[];
 }
 
@@ -694,10 +697,13 @@ function readBodySignals(body: unknown): Partial<McpToolFailureSignals> {
     ),
     ...readFieldErrors(body.errors),
   ];
+  const meta = [body.meta, first?.meta].find(isRecord);
   return {
     domainCode: domainCode ?? memberCode,
     message: message ?? memberDetail,
     title: title ?? memberTitle,
+    upgradeUrl:
+      typeof meta?.upgradeUrl === 'string' ? meta.upgradeUrl : undefined,
     validationErrors: directErrors.length > 0 ? directErrors : memberErrors,
   };
 }
@@ -845,7 +851,7 @@ export function classifyMcpToolFailure(
       message:
         message ||
         'Publishing and scheduling start with your first payment. Pay $5 to start: it buys $10 of credits.',
-      nextStepUrl: appUrl(APP_ROUTES.ONBOARDING.PLANS),
+      nextStepUrl: signals.upgradeUrl,
     });
   }
 
@@ -972,16 +978,17 @@ export function isInsufficientCreditsFailure(error: unknown): boolean {
 }
 
 /**
- * The refusal a generating tool gives an organization that never paid: nothing
- * runs without credits, and the first payment ($5 buys $10) is what starts the
- * first posts, so the agent hands the user the payment link.
+ * The refusal a generating tool gives an organization that never paid: the
+ * first payment starts the first posts, so the agent hands over its link.
  */
-export function firstPaymentRequiredToolResult(): McpToolErrorResult {
+export function firstPaymentRequiredToolResult(
+  organizationSlug: string,
+): McpToolErrorResult {
   return mcpToolErrorResult({
     code: 'insufficient_credits',
     message:
       'This needs credits, and this organization has not made its first payment yet. Pay $5 (it buys $10 of credits), then ask again: your first X, Instagram and LinkedIn posts are written with those credits.',
-    nextStepUrl: appUrl(APP_ROUTES.ONBOARDING.PLANS),
+    nextStepUrl: appUrl(createOrganizationPlansRoute(organizationSlug)),
   });
 }
 

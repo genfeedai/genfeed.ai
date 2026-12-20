@@ -804,6 +804,43 @@ describe('RoutedOrganizationProvider', () => {
     expect(cancelAndClearServicesMock).toHaveBeenCalled();
   });
 
+  it('works in the organization a page names outside its path', async () => {
+    pathname = '/onboarding/plans';
+    getMyOrganizationsMock.mockResolvedValue(ALPHA_ACTIVE);
+    const createHref = (slug: string) =>
+      `/onboarding/plans?organization=${slug}`;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RoutedOrganizationProvider
+          organizationRoute={{ createHref, slug: 'alpha' }}
+        >
+          <ContextProbe />
+        </RoutedOrganizationProvider>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByTestId('is-confirmed')).toHaveTextContent('false');
+    await waitFor(() =>
+      expect(screen.getByTestId('is-confirmed')).toHaveTextContent('true'),
+    );
+    expect(screen.getByTestId('confirmed-id')).toHaveTextContent('org_alpha');
+
+    getMyOrganizationsMock.mockResolvedValue(BRAVO_ACTIVE);
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: ROUTED_ORGANIZATION_STORAGE_KEY,
+          newValue: 'changed',
+        }),
+      );
+    });
+
+    await waitFor(() =>
+      expect(replaceMock).toHaveBeenCalledWith(
+        '/onboarding/plans?organization=bravo',
+      ),
+    );
+  });
+
   it('follows the session when the API refuses the confirmed organization, and stops listening on unmount', async () => {
     pathname = '/alpha/moonrise/playground';
     getMyOrganizationsMock

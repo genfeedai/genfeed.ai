@@ -188,8 +188,10 @@ export class XPostingBillingException extends HttpException {
  * free tier: the first payment, a plan or a credit pack, unlocks publishing.
  */
 export class PublishingPaymentRequiredException extends HttpException {
-  constructor(appUrl?: string) {
-    const upgradeUrl = publishingPaymentUrl(appUrl);
+  readonly upgradeUrl: string;
+
+  constructor(organizationSlug: string) {
+    const upgradeUrl = publishingPaymentUrl(organizationSlug);
     const message = publishingPaymentMessage(upgradeUrl);
     super(
       {
@@ -203,6 +205,7 @@ export class PublishingPaymentRequiredException extends HttpException {
       HttpStatus.PAYMENT_REQUIRED,
     );
     this.name = 'PublishingPaymentRequiredException';
+    this.upgradeUrl = upgradeUrl;
     this.message = message;
   }
 }

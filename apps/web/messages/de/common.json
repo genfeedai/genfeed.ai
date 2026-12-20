@@ -206,19 +206,15 @@
       }
     },
     "creditsBalance": {
-      "unavailableTitle": "Credits nicht verfügbar",
-      "unavailableDescription": "Credits sind für die aktuelle Laufzeitumgebung nicht verfügbar.",
-      "balance": "Guthaben",
-      "creditsLeft": "Verbleibende Credits",
-      "cycleNote": "Basiert auf der Gesamtsumme dieses Zyklus: Abo-Credits plus in diesem Zyklus gekaufte Pakete.",
-      "loadError": "Ihr Credit-Guthaben konnte nicht geladen werden.",
-      "lowCreditsWarning": "Warnung bei niedrigem Guthaben: Ihre Organisation hat weniger als 1.000 Credits.",
-      "ofTotal": "von {total}",
-      "progressLabel": "Verbleibende Credits in diesem Zyklus",
+      "unavailableTitle": "Nutzung nicht verfügbar",
+      "unavailableDescription": "Die Nutzung ist für die aktuelle Laufzeitumgebung nicht verfügbar.",
+      "usage": "Nutzung",
+      "loadError": "Ihre Nutzung konnte nicht geladen werden.",
+      "retryUsage": "Erneut versuchen",
+      "leftNote": "Das ist der Rest der Credits, die Ihrem Konto hinzugefügt wurden. Er wird nicht zurückgesetzt.",
+      "extraNote": "Zusätzliche Nutzung stammt aus Credits, die Sie hinzugefügt haben. Sie wird nach Ihrem Tarif verbraucht und nicht zurückgesetzt.",
       "referralDescription": "Teilen Sie Ihren Partnerlink und verdienen Sie an den Credit-Käufen geworbener Kunden.",
       "referralTitle": "10 % in Credits verdienen",
-      "resets": "Wird zurückgesetzt",
-      "retryBalance": "Guthaben erneut laden",
       "viewReferrals": "Partner ansehen"
     },
     "members": {
@@ -4023,7 +4019,6 @@
     "billingAccount": {
       "linked": "Verknüpft",
       "linkedHeading": "Mit einem gemeinsamen Abrechnungskonto verknüpft",
-      "monthlyBudgetLabel": "Monatsbudget",
       "notLinked": "Nicht verknüpft",
       "sharedDescription": "Diese Organisation teilt die Abrechnung mit anderen Organisationen. Fragen Sie einen Inhaber oder Administrator des Abrechnungskontos nach Wallet- und organisationsübergreifenden Details.",
       "title": "Abrechnungskonto",

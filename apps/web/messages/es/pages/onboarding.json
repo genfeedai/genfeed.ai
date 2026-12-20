@@ -499,6 +499,7 @@
   "plans": {
     "title": "Elige cómo empezar.",
     "body": "No se genera nada hasta tu primer pago: 5 $ para empezar (compran 10 $ de créditos), o un plan.",
+    "payingFor": "Estás pagando por {organization}.",
     "choiceLabel": "Plan",
     "planCredits": "{target}. {credits} cada mes.",
     "perMonth": "{price}/mes",
@@ -540,7 +541,6 @@
   "yourPlan": "Tu plan",
   "subscription": "Suscripción",
   "status": "Estado",
-  "creditsBalance": "Saldo de créditos",
   "installSummary": "Resumen de la instalación",
   "auth": "Autenticación",
   "workspace": "Espacio de trabajo",

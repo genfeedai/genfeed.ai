@@ -289,6 +289,12 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       fields: ['ConnectXAccountDto.credentialId'],
       spec: 'services/bot-account-links/bot-account-links.service.spec.ts',
     },
+    {
+      // Compared with the organization the session is on: any other id is
+      // refused with 403 before Stripe or the database is touched.
+      fields: ['CreateCheckoutSessionDto.organizationId'],
+      spec: 'services/integrations/stripe/controllers/stripe.controller.spec.ts',
+    },
   ];
 
 export const COVERED_FOREIGN_ID_FIELDS: readonly string[] =

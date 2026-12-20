@@ -174,6 +174,8 @@ export class AllExceptionFilter implements ExceptionFilter {
       /** Every required input a workflow run was started without. */
       missingInputs?: readonly WorkflowMissingInput[];
       persistedVideoIngredientIds?: readonly string[];
+      /** The page where the refused organization pays. */
+      upgradeUrl?: string;
       detail: string;
       pointer: string;
       source?: Record<string, unknown>;
@@ -187,7 +189,8 @@ export class AllExceptionFilter implements ExceptionFilter {
         ...(error.persistedVideoIngredientIds ||
         error.brandedGenerationReceiptId ||
         error.missingInputs ||
-        error.scanLimit
+        error.scanLimit ||
+        error.upgradeUrl
           ? {
               meta: {
                 ...(error.scanLimit ? error.scanLimit : {}),
@@ -204,6 +207,7 @@ export class AllExceptionFilter implements ExceptionFilter {
                         error.brandedGenerationReceiptId,
                     }
                   : {}),
+                ...(error.upgradeUrl ? { upgradeUrl: error.upgradeUrl } : {}),
                 ...(error.missingInputs
                   ? { missingInputs: [...error.missingInputs] }
                   : {}),

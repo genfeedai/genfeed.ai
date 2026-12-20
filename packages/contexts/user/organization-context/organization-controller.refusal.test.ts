@@ -74,8 +74,8 @@ function openTab() {
       sessionKey: 'user-1:session',
     };
     controller.setLatest({
+      createHref: (target) => `/${target}/~/overview`,
       getMembershipService,
-      pathname: `/${slug}/~/overview`,
       routeSlug: slug,
     });
     controller.restart(inputs);

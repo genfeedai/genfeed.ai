@@ -17,6 +17,7 @@ import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import type {
+  PlanCheckoutDetails,
   PlanChoice,
   PlanChoiceOption,
   PlanChoiceTilesProps,
@@ -56,7 +57,7 @@ export function usePlanChoice(): {
   options: PlanChoiceOption[];
   startCheckout: (
     choice: PlanChoice,
-    urls: { cancelUrl?: string; successUrl: string },
+    checkout: PlanCheckoutDetails,
   ) => Promise<void>;
 } {
   const translate = useTranslations('pages.onboarding.plans');
@@ -104,7 +105,7 @@ export function usePlanChoice(): {
   const startCheckout = useCallback(
     async (
       choice: PlanChoice,
-      { cancelUrl, successUrl }: { cancelUrl?: string; successUrl: string },
+      { cancelUrl, organizationId, successUrl }: PlanCheckoutDetails,
     ) => {
       const stripePriceId =
         choice === 'starter'
@@ -113,6 +114,7 @@ export function usePlanChoice(): {
       if (!stripePriceId) throw new Error(`No price for ${choice}`);
       await openCheckout({
         cancelUrl,
+        organizationId,
         // A plan bills one seat of a fixed price; the $5 start is its paid credits.
         quantity: choice === 'starter' ? ONBOARDING_STARTER_PACK.credits : null,
         stripePriceId,

@@ -22,15 +22,17 @@ test.describe('Usage with the default API fixtures', () => {
       expect((await summaryResponse).ok()).toBe(true);
 
       await expect(
-        authenticatedPage.getByRole('heading', { name: 'Usage', exact: true }),
+        authenticatedPage.getByRole('heading', {
+          name: 'Usage',
+          exact: true,
+          level: 1,
+        }),
       ).toBeVisible();
-      // Usage measures consumption; zero is an amount, not the "Free" price label.
-      await expect(
-        authenticatedPage.getByText('0 GEN', { exact: true }).first(),
-      ).toBeVisible();
+      // Usage is a share of the period, never a credit total.
+      await expect(authenticatedPage.getByText(/\bGEN\b/)).toHaveCount(0);
       await expect(
         authenticatedPage.getByRole('heading', {
-          name: 'Daily credit burn (GEN)',
+          name: 'Daily usage (% of this period)',
           exact: true,
         }),
       ).toBeVisible();

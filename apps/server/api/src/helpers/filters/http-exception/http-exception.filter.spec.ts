@@ -1,3 +1,4 @@
+import { PublishingPaymentRequiredException } from '@api/exceptions/business-logic.exception';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { ClientClosedRequestException } from '@api/helpers/exceptions/client-closed-request/client-closed-request.exception';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
@@ -720,5 +721,20 @@ describe('HttpExceptionFilter', () => {
       mockArgumentsHost,
     );
     expect(mockResponse.json.mock.calls[1][0].errors[0].meta).toBeUndefined();
+  });
+
+  it('tells a refused unpaid caller where its organization pays', () => {
+    filter.catch(
+      new PublishingPaymentRequiredException('acme'),
+      mockArgumentsHost,
+    );
+
+    expect(mockResponse.json.mock.calls[0][0].errors[0]).toMatchObject({
+      code: 'publishing_payment_required',
+      meta: {
+        upgradeUrl: 'https://app.genfeed.ai/onboarding/plans?organization=acme',
+      },
+      status: '402',
+    });
   });
 });

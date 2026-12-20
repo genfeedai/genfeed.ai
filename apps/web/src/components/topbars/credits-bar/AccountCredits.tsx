@@ -2,20 +2,17 @@
 
 import { shouldShowCreditsNav } from '@genfeedai/config/license';
 import { useAccessState } from '@genfeedai/contexts/providers/access-state/access-state.provider';
-import {
-  APP_ROUTES,
-  formatCreditBalanceExact,
-} from '@genfeedai/contracts/constants';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
 import { DropdownMenuSeparator } from '@ui/primitives/dropdown-menu';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTopbarBalances } from '@/hooks/data/billing/use-topbar-balances/use-topbar-balances';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
+import { getAccountUsage } from './account-usage';
 import CreditsMenuSection from './CreditsMenuSection';
 import { coerceFiniteBalance } from './coerce-finite-balance';
-import { getPlanUsage } from './plan-usage';
 
 interface AccountCreditsPlanProps {
   creditsBreakdown: ReturnType<typeof useSubscription>['creditsBreakdown'];
@@ -63,23 +60,16 @@ function AccountCreditsContent({
     void refreshRef.current();
   }, []);
 
-  const { planLimit, planUsed, extraBalance, planUsagePercent } = useMemo(
-    () =>
-      getPlanUsage({
-        balance,
-        cycleUsed: creditsBreakdown?.cycleUsed ?? 0,
-        planLimit: creditsBreakdown?.planLimit ?? 0,
-      }),
-    [balance, creditsBreakdown],
-  );
-
   if (!showCredits) {
     return null;
   }
 
   const isLoading = isBalanceLoading && balance === null;
-  const fullBalance =
-    balance === null ? '—' : formatCreditBalanceExact(balance);
+  const usage = getAccountUsage({
+    balance,
+    creditsBreakdown: creditsBreakdown ?? null,
+    lowCreditThreshold: coerceFiniteBalance(accessState?.lowCreditThreshold),
+  });
   const visibleProviderSegments = segments
     .filter((segment) => segment.provider !== 'genfeed')
     .slice(0, 2);
@@ -87,17 +77,9 @@ function AccountCreditsContent({
   return (
     <>
       <CreditsMenuSection
-        balance={balance}
         billingHref={orgHref(APP_ROUTES.SETTINGS.CREDITS)}
-        extraBalance={extraBalance}
-        fullBalance={fullBalance}
         isLoading={isLoading}
-        lowCreditThreshold={coerceFiniteBalance(
-          accessState?.lowCreditThreshold,
-        )}
-        planLimit={planLimit}
-        planUsagePercent={planUsagePercent}
-        planUsed={planUsed}
+        usage={usage}
         visibleProviderSegments={visibleProviderSegments}
       />
       <DropdownMenuSeparator />

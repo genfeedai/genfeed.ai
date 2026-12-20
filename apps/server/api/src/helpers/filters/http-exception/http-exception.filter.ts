@@ -1,3 +1,4 @@
+import { PublishingPaymentRequiredException } from '@api/exceptions/business-logic.exception';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import { ResearchScanLimitReachedException } from '@api/helpers/exceptions/research-scan-limit/research-scan-limit.exception';
@@ -165,6 +166,10 @@ export class HttpExceptionFilter extends AllExceptionFilter {
       source,
       status,
       title,
+      upgradeUrl:
+        exception instanceof PublishingPaymentRequiredException
+          ? exception.upgradeUrl
+          : undefined,
     });
   }
 }

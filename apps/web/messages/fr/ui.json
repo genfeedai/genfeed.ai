@@ -864,13 +864,23 @@
   },
   "creditsStatus": {
     "buyCredits": "Acheter des crédits",
-    "lowLabel": "{balance} crédits restants",
+    "lowLabel": "Utilisation bientôt épuisée",
     "lowMessage": "Rechargez pour que vos générations et automatisations ne soient pas bloquées.",
-    "outLabel": "Plus de crédits",
+    "outLabel": "Utilisation épuisée",
     "outMessage": "Rechargez pour continuer à générer et à exécuter des workflows.",
     "topUp": "Recharger",
-    "unaffordableLabel": "Crédits insuffisants",
+    "unaffordableLabel": "Utilisation restante insuffisante",
     "unaffordableMessage": "Tout ce que vous avez créé reste dans votre bibliothèque. Achetez un pack de crédits ou choisissez une offre pour continuer à générer."
+  },
+  "usageBar": {
+    "available": "Utilisation disponible",
+    "extraUsage": "Utilisation supplémentaire disponible",
+    "left": "{percent} % restants",
+    "loading": "Chargement de votre utilisation…",
+    "providers": "Fournisseurs",
+    "resets": "Réinitialisation",
+    "unavailable": "Utilisation indisponible",
+    "used": "{percent} % utilisés"
   },
   "uploadModal": {
     "title": "Importer : {category}",

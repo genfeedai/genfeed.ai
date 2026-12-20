@@ -184,9 +184,9 @@ describe('TopbarCreditsStatus', () => {
       segments: [{ balance: 42, provider: 'genfeed' }],
     });
     renderPill(<TopbarCreditsStatus />);
-    expect(await screen.findByRole('link')).toHaveTextContent(
-      '42 credits left',
-    );
+    const link = await screen.findByRole('link');
+    expect(link).toHaveTextContent('Usage running low');
+    expect(link).not.toHaveTextContent(/\d/);
     expect(mockUseSubscription).not.toHaveBeenCalled();
   });
 
@@ -197,7 +197,7 @@ describe('TopbarCreditsStatus', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('shows one Top up link with the balance when it runs low', () => {
+  it('shows one Top up link without a credit total when usage runs low', () => {
     mockUseSubscription.mockReturnValue({
       creditsBreakdown: { total: 250 },
     });
@@ -205,7 +205,8 @@ describe('TopbarCreditsStatus', () => {
     renderPill(<TopbarCreditsStatus />);
 
     const link = screen.getByRole('link');
-    expect(link).toHaveTextContent('250 credits left');
+    expect(link).toHaveTextContent('Usage running low');
+    expect(link).not.toHaveTextContent(/\d/);
     expect(link).toHaveTextContent('Top up');
     expect(link).toHaveAttribute('href', '/test-org/~/settings/credits');
     expect(screen.getAllByRole('link')).toHaveLength(1);
@@ -224,7 +225,7 @@ describe('TopbarCreditsStatus', () => {
       creditsBreakdown: { total: 40 },
     });
     rerender(<TopbarCreditsStatus />);
-    expect(screen.getByRole('link')).toHaveTextContent('40 credits left');
+    expect(screen.getByRole('link')).toHaveTextContent('Usage running low');
   });
 
   it('shows no ordinary low warning without a server threshold, but still the empty state', () => {
@@ -240,7 +241,7 @@ describe('TopbarCreditsStatus', () => {
       creditsBreakdown: { total: 0 },
     });
     rerender(<TopbarCreditsStatus />);
-    expect(screen.getByRole('link')).toHaveTextContent('Out of credits');
+    expect(screen.getByRole('link')).toHaveTextContent('No usage left');
   });
 
   it('shows the empty state from the topbar GEN wallet when the breakdown is missing', async () => {
@@ -254,7 +255,7 @@ describe('TopbarCreditsStatus', () => {
     renderPill(<TopbarCreditsStatus />);
 
     await waitFor(() => {
-      expect(screen.getByRole('link')).toHaveTextContent('Out of credits');
+      expect(screen.getByRole('link')).toHaveTextContent('No usage left');
     });
   });
 
@@ -267,8 +268,8 @@ describe('TopbarCreditsStatus', () => {
     renderPill(<TopbarCreditsStatus />);
 
     const link = screen.getByRole('link');
-    expect(link).toHaveTextContent('Not enough credits');
-    expect(link).toHaveTextContent('5 credits left');
+    expect(link).toHaveTextContent('Not enough usage left');
+    expect(link).not.toHaveTextContent(/\d/);
     expect(link).toHaveTextContent('Buy credits');
     expect(link).toHaveAttribute('href', '/test-org/~/settings/credits');
     expect(screen.getAllByRole('link')).toHaveLength(1);
@@ -283,7 +284,7 @@ describe('TopbarCreditsStatus', () => {
 
     renderPill(<TopbarCreditsStatus />);
 
-    expect(screen.getByRole('link')).toHaveTextContent('Not enough credits');
+    expect(screen.getByRole('link')).toHaveTextContent('Not enough usage left');
   });
 
   it('hides the ordinary balance warnings when the flag is off', () => {

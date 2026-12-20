@@ -7,6 +7,9 @@ import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service
 import { BotMediaGenerationDispatcherService } from '@api/services/bot-gateway/bot-media-generation-dispatcher.service';
 import { BotGenerationService } from '@api/services/bot-gateway/services/bot-generation.service';
 import { BOT_MEDIA_GENERATION_DISPATCHER } from '@api/services/bot-gateway/services/bot-media-generation-dispatcher.interface';
+import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
+import { TelegramBotApiModule } from '@api/services/integrations/telegram/telegram-bot-api.module';
+import { TelegramGroupLinkModule } from '@api/services/integrations/telegram/telegram-group-link.module';
 import { ConfigModule } from '@libs/config/config.module';
 import { Module } from '@nestjs/common';
 
@@ -19,11 +22,14 @@ import { Module } from '@nestjs/common';
     BotAccountLinksModule,
     BotCallbackModule,
     CreditsModule,
+    TelegramBotApiModule,
+    TelegramGroupLinkModule,
   ],
   providers: [
     BotGatewayService,
     BotGenerationService,
     BotMediaGenerationDispatcherService,
+    TelegramGroupConnectService,
     {
       provide: BOT_MEDIA_GENERATION_DISPATCHER,
       useExisting: BotMediaGenerationDispatcherService,

@@ -37,6 +37,11 @@ export interface CreateCheckoutSessionDto {
    * the PAYG price. The server sets the amount and refuses it once paid.
    */
   offer?: 'onboarding-starter';
+  /**
+   * The organization the payer was shown. Checkout bills the session's
+   * organization and is refused when this names another one.
+   */
+  organizationId?: string;
 }
 
 export type ICheckoutSessionResponse = IUrlResponse;

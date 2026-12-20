@@ -465,6 +465,7 @@ export function buildProtectedAppBootstrapPayload({
       hasEverHadCredits: true,
       isOnboardingCompleted: true,
       isSuperAdmin: true,
+      lowCreditThreshold: 100,
       organizationId: 'mock-org-id-e2e-test',
       subscriptionStatus: 'active',
       subscriptionTier: 'pro',

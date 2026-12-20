@@ -67,7 +67,8 @@ export interface IPlanUsagePeriod {
   /** What the plan includes, used when no reset has been written yet. */
   planCredits: number;
   period: UsagePeriod;
-  resetsAt: Date;
+  /** Null when the plan is ending, so nothing will reset. */
+  resetsAt: Date | null;
 }
 
 /**

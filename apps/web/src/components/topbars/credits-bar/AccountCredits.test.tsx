@@ -1,3 +1,5 @@
+import type { ICreditsBreakdown } from '@genfeedai/contracts/interfaces';
+import type { UsageShare } from '@genfeedai/props/ui/feedback/usage-bar.props';
 import type { DesktopRuntimeSnapshot } from '@genfeedai/services/core/desktop-runtime.service';
 
 const runtimeMocks = vi.hoisted(() => ({
@@ -37,7 +39,7 @@ const {
   mockLoggerWarn: vi.fn(),
   mockRefreshCreditsBreakdown: vi.fn(),
   breakdownState: {
-    value: null as { cycleUsed?: number; planLimit: number } | null,
+    value: null as Pick<ICreditsBreakdown, 'usage'> | null,
   },
 }));
 
@@ -97,37 +99,23 @@ vi.mock('@genfeedai/services/core/logger.service', () => ({
 
 vi.mock('./CreditsMenuSection', () => ({
   default: ({
-    balance,
     billingHref,
-    fullBalance,
     isLoading,
-    planLimit,
-    planUsagePercent,
-    planUsed,
-    extraBalance,
-    lowCreditThreshold,
+    usage,
   }: {
-    balance: number | null;
     billingHref: string;
-    fullBalance: string;
     isLoading?: boolean;
-    planLimit: number;
-    planUsagePercent: number;
-    planUsed: number;
-    extraBalance: number;
-    lowCreditThreshold: number | null;
+    usage: UsageShare;
   }) => (
     <div
       data-testid="credits-trigger"
+      data-direction={usage.direction}
+      data-extra={usage.hasExtraUsage ? 'true' : 'false'}
       data-loading={isLoading ? 'true' : 'false'}
-      data-plan-limit={planLimit}
-      data-plan-usage={planUsagePercent}
-      data-plan-used={planUsed}
-      data-extra={extraBalance}
-      data-low-threshold={lowCreditThreshold ?? 'unknown'}
+      data-reset-at={usage.resetAt ? String(usage.resetAt) : 'none'}
+      data-status={usage.status}
     >
-      <span data-testid="credits-balance">{fullBalance}</span>
-      <span data-testid="credits-numeric">{balance ?? 'unknown'}</span>
+      <span data-testid="usage-percent">{usage.percent ?? 'unknown'}</span>
       <a href={billingHref} data-testid="credits-link">
         top-up
       </a>
@@ -187,6 +175,13 @@ function renderBar() {
   };
 }
 
+function expectStatus(status: UsageShare['status']) {
+  expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
+    'data-status',
+    status,
+  );
+}
+
 describe('AccountCredits', () => {
   beforeEach(() => {
     runtimeMocks.snapshot = { status: 'web', context: null };
@@ -198,7 +193,16 @@ describe('AccountCredits', () => {
       getTopbarBalances: mockGetTopbarBalances,
     });
     mockGetTopbarBalances.mockResolvedValue(balanceResponse(42));
-    breakdownState.value = null;
+    breakdownState.value = {
+      usage: {
+        extraUsageUsd: 0,
+        included: {
+          percentUsed: 58,
+          period: 'month',
+          resetsAt: '2026-07-01T00:00:00.000Z',
+        },
+      },
+    };
   });
 
   it('uses the authoritative cloud wallet without mounting the web plan cache', async () => {
@@ -217,35 +221,41 @@ describe('AccountCredits', () => {
     };
     renderBar();
     await waitFor(() =>
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('42'),
+      expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
+        'data-status',
+        'low',
+      ),
     );
     expect(runtimeMocks.subscription).not.toHaveBeenCalled();
     expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
-      'data-plan-limit',
-      '0',
+      'data-direction',
+      'left',
     );
   });
 
   it('counts spend against the plan when extra credits keep the balance above it', async () => {
     mockGetTopbarBalances.mockResolvedValue(balanceResponse(10_171));
-    breakdownState.value = { cycleUsed: 1_629, planLimit: 5_900 };
+    breakdownState.value = {
+      usage: {
+        extraUsageUsd: 59,
+        included: {
+          percentUsed: 27.61,
+          period: 'month',
+          resetsAt: '2026-07-01T00:00:00.000Z',
+        },
+      },
+    };
 
     renderBar();
 
-    await waitFor(() => {
-      expect(screen.getByTestId('credits-numeric')).toHaveTextContent('10171');
-    });
-    expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
-      'data-plan-used',
-      '1629',
-    );
-    expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
-      'data-extra',
-      '5900',
-    );
-    expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
-      'data-low-threshold',
-      '590',
+    await waitFor(() => expectStatus('healthy'));
+    expect(screen.getByTestId('usage-percent')).toHaveTextContent('27');
+    const section = screen.getByTestId('credits-trigger');
+    expect(section).toHaveAttribute('data-direction', 'used');
+    expect(section).toHaveAttribute('data-extra', 'true');
+    expect(section).toHaveAttribute(
+      'data-reset-at',
+      '2026-07-01T00:00:00.000Z',
     );
   });
 
@@ -260,9 +270,8 @@ describe('AccountCredits', () => {
   it('loads topbar balances without logging an error', async () => {
     renderBar();
 
-    await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('42');
-    });
+    await waitFor(() => expectStatus('low'));
+    expect(screen.getByTestId('usage-percent')).toHaveTextContent('58');
 
     expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
       'data-loading',
@@ -287,7 +296,7 @@ describe('AccountCredits', () => {
       'data-loading',
       'true',
     );
-    expect(screen.getByTestId('credits-balance')).toHaveTextContent('—');
+    expectStatus('unknown');
   });
 
   it('renders nothing on desktop BYOK-only shell', async () => {
@@ -320,10 +329,7 @@ describe('AccountCredits', () => {
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-numeric')).toHaveTextContent(
-        'unknown',
-      );
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('—');
+      expectStatus('unknown');
       expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
         'data-loading',
         'false',
@@ -337,7 +343,7 @@ describe('AccountCredits', () => {
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('42');
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('58');
     });
 
     expect(screen.getByTestId('credits-link')).toHaveAttribute(
@@ -370,15 +376,10 @@ describe('AccountCredits', () => {
       'data-loading',
       'false',
     );
-    expect(screen.getByTestId('credits-balance')).toHaveTextContent('—');
-    expect(screen.getByTestId('credits-numeric')).toHaveTextContent('unknown');
-    expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
-      'data-plan-usage',
-      '0',
-    );
+    expectStatus('unknown');
   });
 
-  it('returns to loading on retry and renders the recovered balance', async () => {
+  it('returns to loading on retry and shows the recovered usage', async () => {
     const retry = createDeferred<ReturnType<typeof balanceResponse>>();
     mockGetTopbarBalances
       .mockRejectedValueOnce(new Error('Temporary failure'))
@@ -387,9 +388,7 @@ describe('AccountCredits', () => {
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-numeric')).toHaveTextContent(
-        'unknown',
-      );
+      expectStatus('unknown');
       expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
         'data-loading',
         'false',
@@ -414,7 +413,7 @@ describe('AccountCredits', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('88');
+      expectStatus('low');
       expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
         'data-loading',
         'false',
@@ -437,7 +436,7 @@ describe('AccountCredits', () => {
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('1');
+      expectStatus('low');
     });
 
     // The first refresh starts the "older" request; a second refresh lands
@@ -458,20 +457,20 @@ describe('AccountCredits', () => {
     });
 
     await act(async () => {
-      older.resolve(balanceResponse(7));
+      older.resolve(balanceResponse(0));
       await older.promise;
     });
 
     // The cancelled "older" request must never publish its data.
-    expect(screen.getByTestId('credits-balance')).toHaveTextContent('1');
+    expectStatus('low');
 
     await act(async () => {
-      newer.resolve(balanceResponse(84));
+      newer.resolve(balanceResponse(8_400));
       await newer.promise;
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('84');
+      expectStatus('healthy');
       expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
         'data-loading',
         'false',
@@ -490,7 +489,7 @@ describe('AccountCredits', () => {
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('1');
+      expectStatus('low');
     });
 
     act(() => {
@@ -507,29 +506,28 @@ describe('AccountCredits', () => {
     });
 
     await act(async () => {
-      newer.resolve(balanceResponse(96));
+      newer.resolve(balanceResponse(9_600));
       await newer.promise;
     });
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('96');
+      expectStatus('healthy');
     });
 
     await act(async () => {
-      older.resolve(balanceResponse(3));
+      older.resolve(balanceResponse(0));
       await older.promise;
     });
 
-    expect(screen.getByTestId('credits-balance')).toHaveTextContent('96');
+    expectStatus('healthy');
   });
 
-  it('keeps a real zero balance distinct from an unavailable balance', async () => {
+  it('keeps a used-up balance distinct from an unavailable balance', async () => {
     mockGetTopbarBalances.mockResolvedValue(balanceResponse(0));
 
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-numeric')).toHaveTextContent('0');
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('0');
+      expectStatus('empty');
       expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
         'data-loading',
         'false',
@@ -547,10 +545,7 @@ describe('AccountCredits', () => {
           'false',
         ),
       );
-      expect(screen.getByTestId('credits-numeric')).toHaveTextContent(
-        'unknown',
-      );
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('—');
+      expectStatus('unknown');
     },
   );
 });

@@ -13,7 +13,7 @@ import { tryClick } from '../../utils/route-assertions';
 /**
  * Billing-limit coverage for credit-gated surfaces.
  *
- * mockInsufficientCredits forces the credits balance to zero and makes every
+ * mockInsufficientCredits forces the wallet to zero and makes every
  * generation POST return HTTP 402; mockExpiredSubscription reports an expired
  * free plan. Both are applied AFTER the authenticatedPage fixture bootstraps,
  * then the gated surface is visited and a generation is attempted.

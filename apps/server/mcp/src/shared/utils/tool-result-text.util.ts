@@ -1,3 +1,4 @@
+import { createOrganizationPlansRoute } from '@genfeedai/contracts/constants';
 import { findProductionVocabularyTerm } from '@genfeedai/contracts/constants/production-vocabulary.constant';
 import {
   describeAutoModelChoice,
@@ -266,7 +267,7 @@ function spendLines(value: unknown): string[] {
 
 export function accountToolText(
   value: unknown,
-  options: { brandsUrl?: string; firstPaymentUrl?: string } = {},
+  options: { brandsUrl?: string; appUrl?: string } = {},
 ): string {
   const data = isRecord(value) ? value : {};
   const profile = isRecord(data.profile) ? data.profile : undefined;
@@ -290,12 +291,15 @@ export function accountToolText(
       lines.push(
         `Account setup: ${profile.isOnboardingCompleted ? 'Complete' : 'Incomplete'}`,
       );
-    if (profile.needsFirstPayment === true)
+    if (profile.needsFirstPayment === true) {
+      const paymentLink =
+        options.appUrl && typeof profile.organizationSlug === 'string'
+          ? ` (${options.appUrl}${createOrganizationPlansRoute(profile.organizationSlug)})`
+          : '';
       lines.push(
-        `Pay $5 to start: it buys $10 of credits, and the first X, Instagram and LinkedIn posts are written with them${
-          options.firstPaymentUrl ? ` (${options.firstPaymentUrl})` : ''
-        }.`,
+        `Pay $5 to start: it buys $10 of credits, and the first X, Instagram and LinkedIn posts are written with them${paymentLink}.`,
       );
+    }
   }
   if (credits)
     lines.push(

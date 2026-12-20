@@ -20,8 +20,8 @@ export interface IIncludedUsage {
   period: UsagePeriod;
   /** 0 to 100. Plan usage only: bought and earned balances do not move it. */
   percentUsed: number;
-  /** ISO timestamp. */
-  resetsAt: string;
+  /** ISO timestamp. Null when the plan is ending, so nothing will reset. */
+  resetsAt: string | null;
 }
 
 export interface ICreditUsage {

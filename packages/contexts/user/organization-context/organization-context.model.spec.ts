@@ -159,8 +159,8 @@ function realTab(world: World, sim: Simulation, options: Options): Tab {
   });
   const latest = () =>
     controller.setLatest({
+      createHref: (slug) => `/${slug}/overview`,
       getMembershipService: async () => service,
-      pathname: `/${routeSlug}/overview`,
       routeSlug,
     });
   latest();
