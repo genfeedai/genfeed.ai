@@ -66,6 +66,8 @@ function productNode(
   };
 }
 
+const NODE_TYPES = { genfeedAction: () => null };
+
 class ResizeObserverStub {
   observe(): void {}
   unobserve(): void {}
@@ -103,7 +105,7 @@ describe('connection drop menu', () => {
   it('creates the selected current action as a rendered action node and connects its real input', () => {
     const action = getActionDefinition('remotion.composition.status');
     expect(action).toBeDefined();
-    render(<ConnectionDropMenu />);
+    render(<ConnectionDropMenu nodeTypes={NODE_TYPES} />);
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Search compatible nodes' }),
       { target: { value: action?.label } },
@@ -127,8 +129,25 @@ describe('connection drop menu', () => {
     expect(useUIStore.getState().connectionDropMenu).toBeNull();
   });
 
+  it('offers a node with its own editor only where the canvas can draw it', () => {
+    useUIStore.setState((state) => ({
+      connectionDropMenu: state.connectionDropMenu
+        ? { ...state.connectionDropMenu, sourceHandleType: 'image' }
+        : null,
+    }));
+    const { rerender } = render(<ConnectionDropMenu nodeTypes={NODE_TYPES} />);
+    expect(screen.queryByRole('button', { name: /annotat/i })).toBeNull();
+
+    rerender(
+      <ConnectionDropMenu
+        nodeTypes={{ ...NODE_TYPES, annotation: () => null }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: /annotat/i })).toBeDefined();
+  });
+
   it('closes on Escape without adding a node', () => {
-    render(<ConnectionDropMenu />);
+    render(<ConnectionDropMenu nodeTypes={NODE_TYPES} />);
 
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Add Node' }), {
       key: 'Escape',
@@ -144,7 +163,7 @@ describe('connection drop menu', () => {
         ? { ...state.connectionDropMenu, sourceHandleType: 'number' }
         : null,
     }));
-    render(<ConnectionDropMenu />);
+    render(<ConnectionDropMenu nodeTypes={NODE_TYPES} />);
     const action = getActionDefinition('remotion.composition.status');
     expect(screen.queryByRole('button', { name: action?.label })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Genfeed Action' })).toBeNull();

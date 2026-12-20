@@ -1,10 +1,22 @@
-import type { NodeType, WorkflowNode } from '@genfeedai/contracts/types';
+import type { WorkflowNode } from '@genfeedai/contracts/types';
 import type { FitViewOptions } from '@xyflow/react';
 import { useEffect } from 'react';
 import { createIdLookup, filterItemsByIdLookup, hasSomeId } from '../lib';
 import { FIT_PADDING } from '../lib/fitPadding';
 import { useWorkflowStore } from '../stores/workflow';
 import type { NodeGroup } from '../types/groups';
+import {
+  type CatalogNodeEntry,
+  catalogEntryForNodeType,
+} from './useAddCatalogNode';
+
+/** Node added by Shift and each letter. */
+const ADD_NODE_KEYS: ReadonlyMap<string, string> = new Map([
+  ['i', 'imageGen'],
+  ['l', 'llm'],
+  ['p', 'promptConstructor'],
+  ['v', 'videoGen'],
+]);
 
 interface UseCanvasKeyboardShortcutsParams {
   selectedNodeIds: string[];
@@ -14,7 +26,7 @@ interface UseCanvasKeyboardShortcutsParams {
   createGroup: (nodeIds: string[]) => string;
   deleteGroup: (groupId: string) => void;
   unlockAllNodes: () => void;
-  addNode: (type: NodeType, position: { x: number; y: number }) => string;
+  addCatalogNode: (entry: CatalogNodeEntry) => string | null;
   fitView: (options?: FitViewOptions) => void;
   openShortcutHelp: () => void;
   openNodeSearch: () => void;
@@ -47,7 +59,7 @@ export function useCanvasKeyboardShortcuts({
   createGroup,
   deleteGroup,
   unlockAllNodes,
-  addNode,
+  addCatalogNode,
   fitView,
   openShortcutHelp,
   openNodeSearch,
@@ -145,44 +157,11 @@ export function useCanvasKeyboardShortcuts({
         unlockAllNodes();
       }
 
-      // Shift+I - Add image generator node at viewport center
-      if (key === 'i' && e.shiftKey && !isMod) {
+      // Shift+I/V/P/L - Add a node at the centre of the canvas
+      const nodeTypeToAdd = ADD_NODE_KEYS.get(key);
+      if (nodeTypeToAdd && e.shiftKey && !isMod) {
         e.preventDefault();
-        const position = {
-          x: window.innerWidth / 2 - 150,
-          y: window.innerHeight / 2 - 150,
-        };
-        addNode('imageGen', position);
-      }
-
-      // Shift+V - Add video generator node at viewport center
-      if (key === 'v' && e.shiftKey && !isMod) {
-        e.preventDefault();
-        const position = {
-          x: window.innerWidth / 2 - 150,
-          y: window.innerHeight / 2 - 150,
-        };
-        addNode('videoGen', position);
-      }
-
-      // Shift+P - Add prompt node at viewport center
-      if (key === 'p' && e.shiftKey && !isMod) {
-        e.preventDefault();
-        const position = {
-          x: window.innerWidth / 2 - 150,
-          y: window.innerHeight / 2 - 150,
-        };
-        addNode('prompt', position);
-      }
-
-      // Shift+L - Add LLM node at viewport center
-      if (key === 'l' && e.shiftKey && !isMod) {
-        e.preventDefault();
-        const position = {
-          x: window.innerWidth / 2 - 150,
-          y: window.innerHeight / 2 - 150,
-        };
-        addNode('llm', position);
+        addCatalogNode(catalogEntryForNodeType(nodeTypeToAdd));
       }
 
       // Cmd/Ctrl+Z - Undo
@@ -208,7 +187,7 @@ export function useCanvasKeyboardShortcuts({
     unlockAllNodes,
     groups,
     nodes,
-    addNode,
+    addCatalogNode,
     fitView,
     openShortcutHelp,
     openNodeSearch,

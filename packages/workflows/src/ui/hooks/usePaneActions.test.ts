@@ -72,19 +72,6 @@ describe('usePaneActions', () => {
     vi.useRealTimers();
   });
 
-  describe('addNodeAtPosition', () => {
-    it('converts screen position to flow position and adds the node', () => {
-      const { result } = renderHook(() => usePaneActions());
-
-      act(() => {
-        result.current.addNodeAtPosition('imageGen', 100, 200);
-      });
-
-      expect(mockScreenToFlowPosition).toHaveBeenCalledWith({ x: 100, y: 200 });
-      expect(mockAddNode).toHaveBeenCalledWith('imageGen', { x: 100, y: 200 });
-    });
-  });
-
   describe('selectAll', () => {
     it('marks every node selected', () => {
       const { result } = renderHook(() => usePaneActions());

@@ -10,17 +10,20 @@ import {
 } from '@genfeedai/ui/primitives/popover';
 import FormSearchbar from '@genfeedai/ui/primitives/searchbar';
 import { Text } from '@ui/typography/text';
-import { useReactFlow } from '@xyflow/react';
+import { type NodeTypes, useReactFlow } from '@xyflow/react';
 import { Plus } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { hasEditorNodeType } from '../../nodes/action-node-persistence';
 import { NODE_DEFINITIONS } from '../../nodes/registry/merged-registry';
 import type { ExtendedNodeCategory } from '../../nodes/types';
+import {
+  canAddNodeType,
+  catalogEntryForNodeType,
+  useAddCatalogNode,
+} from '../hooks/useAddCatalogNode';
 import {
   isCompatibleWorkflowHandle,
   resolveWorkflowNodeDefinition,
 } from '../lib/workflowNodeHandles';
-import { useWorkflowUIConfig } from '../provider/WorkflowUIProvider';
 import { useUIStore } from '../stores/uiStore';
 import { useWorkflowStore } from '../stores/workflow';
 
@@ -48,12 +51,16 @@ const CATEGORY_ORDER: ExtendedNodeCategory[] = [
   'saas',
 ];
 
-function ConnectionDropMenuComponent() {
+interface ConnectionDropMenuProps {
+  /** The node components the canvas can draw; other nodes are left out. */
+  nodeTypes: NodeTypes;
+}
+
+function ConnectionDropMenuComponent({ nodeTypes }: ConnectionDropMenuProps) {
   const { connectionDropMenu, closeConnectionDropMenu } = useUIStore();
-  const { addNode, updateNodeData, findCompatibleHandle, onConnect } =
-    useWorkflowStore();
+  const { findCompatibleHandle, onConnect } = useWorkflowStore();
+  const addCatalogNode = useAddCatalogNode();
   const reactFlow = useReactFlow();
-  const { actionParameterDefaults } = useWorkflowUIConfig();
   const [search, setSearch] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -74,7 +81,10 @@ function ConnectionDropMenuComponent() {
 
     for (const category of CATEGORY_ORDER) {
       for (const [type, registered] of Object.entries(NODE_DEFINITIONS)) {
-        if (registered.category !== category || type === 'genfeedAction')
+        if (
+          registered.category !== category ||
+          !canAddNodeType(nodeTypes, type)
+        )
           continue;
         const action = getActionDefinition(type);
         const definition = action
@@ -93,7 +103,7 @@ function ConnectionDropMenuComponent() {
     }
 
     return result;
-  }, [connectionDropMenu]);
+  }, [connectionDropMenu, nodeTypes]);
 
   const filteredNodes = useMemo(() => {
     if (!search.trim()) return compatibleNodes;
@@ -149,19 +159,11 @@ function ConnectionDropMenuComponent() {
         y: connectionDropMenu.screenPosition.y,
       });
 
-      const action = getActionDefinition(nodeType);
-      const newNodeId = addNode(
-        action && !hasEditorNodeType(action.id) ? 'genfeedAction' : nodeType,
+      const newNodeId = addCatalogNode(
+        catalogEntryForNodeType(nodeType),
         position,
       );
       if (!newNodeId) return;
-      if (action) {
-        updateNodeData(newNodeId, {
-          actionId: action.id,
-          label: action.label,
-          parameters: actionParameterDefaults?.(action.id) ?? {},
-        });
-      }
 
       // Auto-connect: find compatible handle on the new node
       const compatibleHandle = findCompatibleHandle(
@@ -182,11 +184,9 @@ function ConnectionDropMenuComponent() {
       closeConnectionDropMenu();
     },
     [
-      actionParameterDefaults,
       connectionDropMenu,
       reactFlow,
-      addNode,
-      updateNodeData,
+      addCatalogNode,
       findCompatibleHandle,
       onConnect,
       closeConnectionDropMenu,
