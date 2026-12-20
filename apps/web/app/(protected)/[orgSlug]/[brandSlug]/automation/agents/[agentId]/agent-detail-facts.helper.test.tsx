@@ -6,7 +6,7 @@ import { buildAgentDetailFacts } from './agent-detail-facts.helper';
 const LABELS = {
   autonomy: 'Autonomy',
   brand: 'Brand',
-  creditsToday: 'Credits today',
+  dailyLimit: 'Daily limit used',
   lastRun: 'Last run',
   nextRun: 'Next run',
   status: 'Status',
@@ -48,7 +48,7 @@ describe('buildAgentDetailFacts', () => {
 
     expect(byId.get('type')).toBe('General');
     expect(byId.get('autonomy')).toBe('Supervised');
-    expect(byId.get('creditsToday')).toBe('3 / 20');
+    expect(byId.get('dailyLimit')).toBe('15%');
   });
 
   it('puts the status first', () => {

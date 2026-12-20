@@ -20,6 +20,6 @@
   "buyCredits": "Credits kaufen",
   "failed": "Das Trinkgeld ist nicht angekommen. Versuchen Sie es erneut.",
   "sentTitle": "Trinkgeld gesendet",
-  "sentDescription": "{amount, plural, one {# Credit} other {# Credits}} an {creator} gesendet. Ihr Guthaben beträgt jetzt {balance}.",
+  "sentDescription": "{amount, plural, one {# Credit} other {# Credits}} an {creator} gesendet.",
   "backToProfile": "Zurück zu @{handle}"
 }

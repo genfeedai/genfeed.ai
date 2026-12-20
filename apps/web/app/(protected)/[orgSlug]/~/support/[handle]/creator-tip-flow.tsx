@@ -175,7 +175,6 @@ export default function CreatorTipFlow() {
         label={translate('sentTitle')}
         description={translate('sentDescription', {
           amount: sendState.result.amount,
-          balance: sendState.result.balanceAfter,
           creator: sendState.result.creatorLabel,
         })}
       >

@@ -25,19 +25,13 @@ import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
 import { MetaLine } from '@ui/typography/meta-line';
 import { format } from 'date-fns';
-import {
-  CirclePlay,
-  Clock,
-  DollarSign,
-  LayoutDashboard,
-  Plus,
-  Zap,
-} from 'lucide-react';
+import { CirclePlay, Clock, LayoutDashboard, Plus, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { useAgentCampaigns } from '@/features/agents/hooks/agent-campaigns/use-agent-campaigns';
+import { getLimitPercentUsed } from '@/features/agents/limit-share.helper';
 import type {
   AgentCampaignItemProps,
   AgentCampaignProgressProps,
@@ -86,12 +80,6 @@ function formatRelativeTime(
   return translate(isFuture ? 'inDays' : 'daysAgo', {
     days: Math.floor(hours / 24),
   });
-}
-
-function getCreditsPercent(allocated: number, used: number): number {
-  return allocated > 0
-    ? Math.min(100, Math.round((used / allocated) * 100))
-    : 0;
 }
 
 /**
@@ -143,16 +131,9 @@ function CampaignStatsStrip({ campaigns }: { campaigns: AgentCampaign[] }) {
         value: String(activeCampaigns.length),
       },
       {
-        accent: `of ${totalCreditsAllocated.toLocaleString()} allocated`,
-        icon: <DollarSign className="size-4 text-muted-foreground" />,
-        label: translate('totalCreditsUsed'),
-        value: totalCreditsUsed.toLocaleString(),
-      },
-      {
-        accent: `${Math.round(totalCreditsAllocated > 0 ? (totalCreditsUsed / totalCreditsAllocated) * 100 : 0)}% utilization`,
         icon: <Zap className="size-4 text-muted-foreground" />,
-        label: translate('creditsAllocated'),
-        value: totalCreditsAllocated.toLocaleString(),
+        label: translate('budgetUsed'),
+        value: `${getLimitPercentUsed(totalCreditsUsed, totalCreditsAllocated)}%`,
       },
       {
         accent: nextOrchestration
@@ -178,12 +159,12 @@ function CampaignProgress({
   className,
 }: AgentCampaignProgressProps) {
   const translate = useTranslations('common.agentCampaign.collection');
-  const percent = getCreditsPercent(allocated, used);
+  const percent = getLimitPercentUsed(used, allocated);
 
   return (
     <div className={cn('flex items-center gap-2', className)}>
       <Progress
-        aria-label={translate('creditsProgress', { percent })}
+        aria-label={translate('budgetProgress', { percent })}
         className="w-full min-w-16"
         size="sm"
         tone="neutral"
@@ -200,10 +181,6 @@ function useCampaignFacts(campaign: AgentCampaign): (string | null)[] {
   const translate = useTranslations('common.agentCampaign.collection');
   const translateTime = useTranslations('common.agentCampaign.relativeTime');
   const facts = [
-    translate('credits', {
-      allocated: campaign.creditsAllocated.toLocaleString(),
-      used: campaign.creditsUsed.toLocaleString(),
-    }),
     translate('agents', { count: campaign.agents.length }),
     campaign.lastOrchestratedAt
       ? translate('lastRun', {

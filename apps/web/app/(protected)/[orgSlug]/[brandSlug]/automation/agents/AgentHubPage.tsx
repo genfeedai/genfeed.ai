@@ -1,10 +1,6 @@
 'use client';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import {
-  APP_ROUTES,
-  DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
-  ITEMS_PER_PAGE,
-} from '@genfeedai/contracts/constants';
+import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
   isBrandResourceReady,
@@ -50,6 +46,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAgentStrategies } from '@/features/agents/hooks/agent-strategies/use-agent-strategies';
+import { getLimitPercentUsed } from '@/features/agents/limit-share.helper';
 import type {
   AgentHubActionsProps,
   AgentHubFactsProps,
@@ -131,9 +128,11 @@ function AgentHubFacts({ section, strategy }: AgentHubFactsProps) {
 
   if (section === 'all') {
     facts.push(
-      translate('card.creditsToday', {
-        budget: strategy.dailyCreditBudget,
-        used: strategy.creditsUsedToday,
+      translate('card.dailyLimit', {
+        percent: getLimitPercentUsed(
+          strategy.creditsUsedToday,
+          strategy.dailyCreditBudget,
+        ),
       }),
     );
 
@@ -176,12 +175,7 @@ function AgentHubStatusBadge({ strategy }: AgentHubStatusBadgeProps) {
 
   if (isPausedForLowCredits(strategy)) {
     return (
-      <Badge status="paused">
-        {translate('status.pausedLowCredits', {
-          threshold:
-            strategy.minCreditThreshold ?? DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
-        })}
-      </Badge>
+      <Badge status="paused">{translate('status.pausedLowCredits')}</Badge>
     );
   }
 

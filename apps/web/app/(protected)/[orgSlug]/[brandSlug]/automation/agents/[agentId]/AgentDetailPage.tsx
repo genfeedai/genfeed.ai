@@ -7,7 +7,6 @@ import {
 } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
-  DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
@@ -47,6 +46,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
+import { getLimitPercentUsed } from '@/features/agents/limit-share.helper';
 import type { AgentDetailPageProps } from '@/features/automation/props/agent-strategy.props';
 import { useOpenAgentConversation } from '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
@@ -401,7 +401,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
             {
               autonomy: detail('factAutonomy'),
               brand: detail('factBrand'),
-              creditsToday: detail('factCreditsToday'),
+              dailyLimit: detail('dailyLimitUsed'),
               lastRun: detail('factLastRun'),
               nextRun: detail('factNextRun'),
               status: detail('factStatus'),
@@ -417,10 +417,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
             count: strategy.consecutiveFailures,
           })}
           isPausedForLowCredits={isLowCreditPause}
-          lowCreditsDescription={detail('needsYouLowCredits', {
-            threshold:
-              strategy.minCreditThreshold ?? DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
-          })}
+          lowCreditsDescription={detail('needsYouLowCredits')}
           pendingReviewCount={pendingReviewCount}
           pendingReviewDescription={detail('needsYouPendingReview', {
             count: pendingReviewCount,
@@ -495,12 +492,12 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           gridCols={{ desktop: 4, mobile: 2 }}
           items={[
             {
-              label: detail('creditsToday'),
-              value: strategy.creditsUsedToday,
+              label: detail('dailyLimitUsed'),
+              value: `${getLimitPercentUsed(strategy.creditsUsedToday, strategy.dailyCreditBudget)}%`,
             },
             {
-              label: detail('creditsThisWeek'),
-              value: strategy.creditsUsedThisWeek,
+              label: detail('weeklyLimitUsed'),
+              value: `${getLimitPercentUsed(strategy.creditsUsedThisWeek, strategy.weeklyCreditBudget)}%`,
             },
             {
               label: detail('recentExecutions'),

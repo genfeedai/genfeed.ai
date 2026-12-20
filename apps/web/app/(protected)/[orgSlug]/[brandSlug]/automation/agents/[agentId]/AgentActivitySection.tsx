@@ -132,7 +132,6 @@ export default function AgentActivitySection({
           <div className="space-y-1 text-sm text-muted-foreground">
             <p>
               {detail('counts', {
-                credits: snapshot.creditsSpent,
                 generated: snapshot.generatedCount,
                 published: snapshot.publishedCount,
               })}

@@ -513,9 +513,7 @@ describe('response detail semantics', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('Why this post stood out')).toBeNull();
     expect(screen.getByText('Remaining posting slots: 0')).toBeInTheDocument();
-    expect(
-      screen.getByText('Available organization credits: 0'),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/organization credits/i)).not.toBeInTheDocument();
     expect(
       screen.getByText('Detailed output status has not been loaded.'),
     ).toBeInTheDocument();

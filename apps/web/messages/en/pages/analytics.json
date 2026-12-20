@@ -458,7 +458,6 @@
       "capacityUnchecked": "Remaining credits and posting slots have not been checked for a strategy.",
       "capacityHeld": "Capacity is held. {reason}",
       "remainingSlots": "Remaining posting slots: {value}",
-      "availableCredits": "Available organization credits: {value}",
       "snapshot": "Advisory snapshot from {capturedAt}. No credits or posting slots are reserved by this read.",
       "statusRead": "Status read: {readAt}",
       "states": {
