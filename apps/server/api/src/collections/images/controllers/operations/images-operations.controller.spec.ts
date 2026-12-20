@@ -1214,7 +1214,9 @@ describe('ImagesOperationsController', () => {
     });
 
     it('keeps a key limited to some brands on images of those brands', async () => {
-      imagesService.findOne.mockImplementation(brandLimitedLookup(mockImage));
+      imagesService.findOne.mockImplementation(
+        brandLimitedLookup(mockImage) as never,
+      );
       const split = (allowedBrandIds: string[]) =>
         controller.splitContactSheet(
           mockRequest,
