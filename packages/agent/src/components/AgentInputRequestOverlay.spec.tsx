@@ -97,6 +97,16 @@ describe('AgentInputRequestOverlay', () => {
     expect(screen.getByText('Choose one')).toBeInTheDocument();
   });
 
+  it('shows option text as the agent wrote it', () => {
+    render(
+      <AgentInputRequestOverlay onSubmit={vi.fn()} request={makeRequest()} />,
+    );
+
+    expect(screen.getByRole('button', { name: /Hybrid/ })).not.toHaveClass(
+      'capitalize',
+    );
+  });
+
   it('submits the selected option immediately', () => {
     const onSubmit = vi.fn();
 

@@ -320,22 +320,27 @@ export default function SummaryContent() {
             </div>
           </Card>
 
-          <div className="mt-5 flex flex-col gap-3 md:flex-row">
+          <div className="mt-5 flex flex-col gap-4 md:flex-row">
             <div className="relative w-full md:w-auto">
               {readiness.access.selectedMode === 'byok' ? (
                 <CurrentBadge />
               ) : null}
-              <Link
-                href={getConnectorsLandingPath('api-keys')}
-                onClick={(event) => {
-                  void handleByokClick(event);
-                }}
-                className={`inline-flex w-full items-center justify-center rounded-full border border-border bg-muted px-4 py-2.5 text-sm font-medium text-foreground/80 transition hover:border-border-strong hover:bg-hover hover:text-foreground md:w-auto ${
-                  readiness.access.selectedMode === 'byok' ? CURRENT_RING : ''
-                }`}
+              <Button
+                asChild
+                className={`w-full md:w-auto ${readiness.access.selectedMode === 'byok' ? CURRENT_RING : ''}`}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+                wrapperClassName="w-full md:w-auto"
               >
-                {translate('addMyOwnApiKeys')}
-              </Link>
+                <Link
+                  href={getConnectorsLandingPath('api-keys')}
+                  onClick={(event) => {
+                    void handleByokClick(event);
+                  }}
+                >
+                  {translate('addMyOwnApiKeys')}
+                </Link>
+              </Button>
             </div>
 
             <div className="relative w-full md:w-auto">
@@ -354,6 +359,7 @@ export default function SummaryContent() {
                     : 'Continue with self-hosted'
                 }
                 disabled={loading || pendingMode !== null}
+                wrapperClassName="w-full md:w-auto"
                 className={`w-full md:w-auto ${
                   readiness.access.selectedMode === 'server' ? CURRENT_RING : ''
                 }`}
@@ -389,6 +395,7 @@ export default function SummaryContent() {
               }
               icon={<ArrowUpRight className="size-4" />}
               disabled={loading || pendingMode !== null}
+              wrapperClassName="w-full md:w-auto"
               className={`w-full md:w-auto ${
                 readiness.access.selectedMode === 'cloud' ? CURRENT_RING : ''
               }`}

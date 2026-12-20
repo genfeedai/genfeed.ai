@@ -251,6 +251,7 @@ export default function UserDetails({
             onClick={() => {
               void ClipboardService.getInstance().copyToClipboard(user.id);
             }}
+            textTransform="none"
             tooltip={translate('copyId')}
             variant={ButtonVariant.UNSTYLED}
             withWrapper={false}

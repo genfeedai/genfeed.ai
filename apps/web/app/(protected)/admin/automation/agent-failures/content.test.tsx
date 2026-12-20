@@ -115,6 +115,8 @@ describe('AgentFailuresPage', () => {
     expect(
       await screen.findByText('No agent failures found'),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
     expect(mocks.list).toHaveBeenCalledWith(
       undefined,
       0,

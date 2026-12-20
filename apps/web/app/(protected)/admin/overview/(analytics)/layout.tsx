@@ -9,10 +9,23 @@ import type { LayoutProps } from '@props/layout/layout.props';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import DateRangePicker from '@ui/primitives/date-range-picker';
 import { ChartColumn } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
+/** Each page under this layout, most specific path first. */
+const PAGE_TITLES = [
+  [/^\/admin\/customers\/brands\/[^/]+\/platforms\//, 'platformAnalytics'],
+  [/^\/admin\/customers\/brands\/[^/]+/, 'brandAnalytics'],
+  [/^\/admin\/customers\/brands/, 'brandsAnalytics'],
+  [/^\/admin\/overview\/business/, 'businessAnalytics'],
+] as const;
+
 function AnalyticsLayoutContent({ children }: LayoutProps) {
-  const translate = useTranslations('pages.adminOverview.analytics');
+  const translate = useTranslations('pages.adminTitles');
+  const pathname = usePathname();
+  const title =
+    PAGE_TITLES.find(([path]) => path.test(pathname))?.[1] ??
+    'analyticsOverview';
   const {
     isRefreshing,
     searchNode,
@@ -23,7 +36,7 @@ function AnalyticsLayoutContent({ children }: LayoutProps) {
 
   return (
     <AdminPageShell
-      title={translate('title')}
+      title={translate(title)}
       icon={ChartColumn}
       onRefresh={triggerRefresh}
       isRefreshing={isRefreshing}

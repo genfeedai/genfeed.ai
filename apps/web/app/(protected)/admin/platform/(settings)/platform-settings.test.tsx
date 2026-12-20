@@ -250,11 +250,17 @@ vi.mock('@ui/primitives/select', () => {
     SelectContent: ({ children }: { children: ReactNode }) => <>{children}</>,
     SelectItem: ({
       children,
+      className,
       value,
     }: {
       children: ReactNode;
+      className?: string;
       value: string;
-    }) => <option value={value}>{children}</option>,
+    }) => (
+      <option className={className} value={value}>
+        {children}
+      </option>
+    ),
     SelectTrigger,
     SelectValue: () => null,
   };
@@ -921,6 +927,18 @@ describe('Platform settings', () => {
         ).toBeInTheDocument();
         expect(screen.getByText('Brand OCR model')).toBeInTheDocument();
         expect(screen.getByText('Brand detection model')).toBeInTheDocument();
+      });
+
+      it('shows model names and prices in their own letter case', async () => {
+        render(<PlatformSettingsPage />);
+
+        await openTab('Media');
+
+        for (const option of within(
+          screen.getByTestId('platform-brandVisionOcrModelKey'),
+        ).getAllByRole('option')) {
+          expect(option).toHaveClass('normal-case');
+        }
       });
 
       it('is a select, never a free-text input', async () => {
