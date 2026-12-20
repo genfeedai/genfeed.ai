@@ -347,7 +347,13 @@ describe('WhatsappService', () => {
       const bodies: unknown[] = [];
       httpService.post.mockImplementation((_url, body) => {
         bodies.push(body);
-        return of({ data: { sid: 'HX1' } } as never);
+        return of({
+          config: {} as never,
+          data: { sid: 'HX1' },
+          headers: {},
+          status: 200,
+          statusText: 'OK',
+        });
       });
 
       expect(
@@ -386,7 +392,13 @@ describe('WhatsappService', () => {
       const requests: unknown[] = [];
       httpService.post.mockImplementation((url, body) => {
         requests.push({ body, url });
-        return of({ data: {} } as never);
+        return of({
+          config: {} as never,
+          data: {},
+          headers: {},
+          status: 200,
+          statusText: 'OK',
+        });
       });
 
       await service.sendTyping('SM7');

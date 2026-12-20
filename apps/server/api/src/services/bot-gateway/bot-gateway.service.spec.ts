@@ -95,6 +95,7 @@ describe('BotGatewayService', () => {
             discordAdapter as unknown as DiscordBotAdapter,
             slackAdapter as unknown as SlackBotAdapter,
             telegramAdapter as unknown as TelegramBotAdapter,
+            {} as WhatsappBotAdapter,
           ),
         },
         {
