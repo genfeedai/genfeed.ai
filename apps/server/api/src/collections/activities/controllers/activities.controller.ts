@@ -5,7 +5,10 @@ import { BulkUpdateActivitiesDto } from '@api/collections/activities/dto/bulk-up
 import { UpdateActivityDto } from '@api/collections/activities/dto/update-activity.dto';
 import { type ActivityDocument } from '@api/collections/activities/schemas/activity.schema';
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
-import { standaloneRows } from '@api/collections/activities/utils/folded-rows.util';
+import {
+  readableFoldedRows,
+  standaloneRows,
+} from '@api/collections/activities/utils/folded-rows.util';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -67,6 +70,8 @@ export class ActivitiesController {
     aggregate: { where: Record<string, unknown>; orderBy: SortObject };
     isCrossTenantList: boolean;
     isSuperAdmin: boolean;
+    /** The only brands a limited member reads; undefined for everyone else. */
+    memberBrandIds?: readonly string[];
   }> {
     const isDeleted = QueryDefaultsUtil.getIsDeletedDefault(query.isDeleted);
     const where: Record<string, unknown> = { isDeleted };
@@ -158,7 +163,21 @@ export class ActivitiesController {
       }),
       // A folded row is found through the row that stands for it.
       ...(search.AND
-        ? [{ OR: [search, { foldedRows: { some: { ...search, isDeleted } } }] }]
+        ? [
+            {
+              OR: [
+                search,
+                {
+                  foldedRows: {
+                    some: {
+                      AND: [search, readableFoldedRows(accessibleBrandIds)],
+                      isDeleted,
+                    },
+                  },
+                },
+              ],
+            },
+          ]
         : []),
     ];
 
@@ -178,6 +197,7 @@ export class ActivitiesController {
       },
       isCrossTenantList,
       isSuperAdmin,
+      memberBrandIds: accessibleBrandIds,
     };
   }
 
@@ -205,11 +225,8 @@ export class ActivitiesController {
       customLabels,
       ...QueryDefaultsUtil.getPaginationDefaults(query),
     };
-    const { aggregate, isCrossTenantList } = await this.buildListScope(
-      request,
-      query,
-      user,
-    );
+    const { aggregate, isCrossTenantList, memberBrandIds } =
+      await this.buildListScope(request, query, user);
     const load = async (): Promise<
       AggregatePaginateResult<ActivityDocument>
     > => {
@@ -217,6 +234,7 @@ export class ActivitiesController {
       page.docs = await this.activitiesService.attachDisplayContext(
         await this.activitiesService.foldGenerationCharges(
           await this.activitiesService.collapsePostActivities(page.docs),
+          memberBrandIds,
         ),
       );
       return page;
@@ -236,15 +254,16 @@ export class ActivitiesController {
     @Query() query: ActivitiesQueryDto,
     @CurrentUser() user: User,
   ): Promise<{ unreadCount: number }> {
-    const { aggregate, isCrossTenantList } = await this.buildListScope(
-      request,
-      query,
-      user,
-    );
+    const { aggregate, isCrossTenantList, memberBrandIds } =
+      await this.buildListScope(request, query, user);
     return {
       unreadCount: await this.runInListScope(
         isCrossTenantList,
-        async () => await this.activitiesService.countUnread(aggregate.where),
+        async () =>
+          await this.activitiesService.countUnread(
+            aggregate.where,
+            memberBrandIds,
+          ),
       ),
     };
   }

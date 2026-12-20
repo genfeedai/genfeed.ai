@@ -47,6 +47,23 @@ export const FOLDED_WHERE = {
 } satisfies Prisma.ActivityWhereInput;
 
 /**
+ * The folded rows a reader may learn about through the row that stands for
+ * them. A member limited to some brands never reads a charge outside those,
+ * such as one that belongs to no brand; a post shows its whole trail.
+ */
+export function readableFoldedRows(
+  memberBrandIds?: readonly string[],
+): Prisma.ActivityWhereInput {
+  if (!memberBrandIds) return {};
+  return {
+    OR: [
+      { brandId: { in: [...memberBrandIds] } },
+      { action: { in: [...POST_EVENT_KEYS] } },
+    ],
+  };
+}
+
+/**
  * Rows a list shows on their own: the ones nothing stands for, and the ones
  * whose stand-in this list leaves out. Pass the list's own limits; each case is
  * spelled out because a SQL `NOT` would skip a stand-in with a null column.

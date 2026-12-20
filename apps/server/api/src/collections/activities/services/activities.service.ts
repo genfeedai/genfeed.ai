@@ -15,6 +15,7 @@ import { collapsePostActivities } from '@api/collections/activities/utils/activi
 import { loadChargeOutputs } from '@api/collections/activities/utils/charge-output.util';
 import {
   FOLDED_WHERE,
+  readableFoldedRows,
   UNREAD_WHERE,
 } from '@api/collections/activities/utils/folded-rows.util';
 import { hydrateGenerationActivity } from '@api/collections/activities/utils/generation-activity.util';
@@ -114,12 +115,14 @@ export class ActivitiesService extends BaseService<
   /**
    * Shows on each generation's row what its credit charges add up to, and
    * whether all of them were read. Run it on a listed page before
-   * `attachDisplayContext`, under the list's tenant scope.
+   * `attachDisplayContext`, under the list's tenant scope. `memberBrandIds` are
+   * the only brands a limited member reads; undefined for everyone else.
    */
   async foldGenerationCharges(
     activities: ActivityDocument[],
+    memberBrandIds?: readonly string[],
   ): Promise<ActivityDocument[]> {
-    return await foldGenerationCharges(this.prisma, activities);
+    return await foldGenerationCharges(this.prisma, activities, memberBrandIds);
   }
 
   /**
@@ -170,13 +173,26 @@ export class ActivitiesService extends BaseService<
 
   /**
    * Unread rows in a scope, as the list shows them: the listed rows that are
-   * unread themselves or stand for a row that is.
+   * unread themselves or stand for a row that is and that the reader may read.
    */
-  async countUnread(where: Record<string, unknown>): Promise<number> {
+  async countUnread(
+    where: Record<string, unknown>,
+    memberBrandIds?: readonly string[],
+  ): Promise<number> {
     const isUnread: Prisma.ActivityWhereInput = {
       OR: [
         UNREAD_WHERE,
-        { foldedRows: { some: { AND: [FOLDED_WHERE, UNREAD_WHERE] } } },
+        {
+          foldedRows: {
+            some: {
+              AND: [
+                FOLDED_WHERE,
+                UNREAD_WHERE,
+                readableFoldedRows(memberBrandIds),
+              ],
+            },
+          },
+        },
       ],
     };
     const scoped = this.scopeListWhere(where);
