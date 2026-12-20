@@ -29,6 +29,7 @@ import type {
   IAccountAnalyticsList,
   IAgentBrandContextSnapshot,
   IAnalyticsPeriodOverview,
+  IBotAccountLinkOverview,
   IBrandInterviewStartResult,
   IBrandMemoryInsight,
   IBrandSubscriberStats,
@@ -2233,6 +2234,14 @@ export function buildUnhandledApiMockBody(url: string): unknown {
   }
   if (/^(?:\/v1)?\/referrals\/me\/?$/.test(parsedUrl.pathname)) {
     return buildReferralProgramMockBody();
+  }
+  // Settings → Personal reads one overview object, not a JSON:API collection.
+  if (/^(?:\/v1)?\/bot-account-links\/?$/.test(parsedUrl.pathname)) {
+    return {
+      connectableAccounts: [],
+      links: [],
+      startablePlatforms: [],
+    } satisfies IBotAccountLinkOverview;
   }
   if (/^(?:\/v1)?\/tracking\/results\/?$/.test(parsedUrl.pathname)) {
     return {

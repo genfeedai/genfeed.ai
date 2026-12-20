@@ -443,21 +443,17 @@ async function closeGenerationSetup(page: Page) {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
 }
-async function expectSubmitTooltip(page: Page, statusName: string) {
+// An ordinary quote's tooltip carries no credit number: the usage bar shows the
+// plan, and a cost note appears only for a large job.
+async function expectSubmitTooltip(page: Page) {
   const generate = page
     .getByTestId('studio-playground-composer-shell')
     .getByRole('button', { name: 'Generate', exact: true });
-  await expect(
-    page
-      .getByTestId('studio-playground-composer-shell')
-      .getByText(statusName, { exact: true }),
-  ).toHaveCount(0);
   await generate.focus();
   const tooltip = page.getByRole('tooltip');
   await expect(tooltip).toBeVisible();
-  await expect(
-    tooltip.getByRole('status', { name: statusName, exact: true }),
-  ).toBeVisible();
+  await expect(tooltip.getByRole('status')).toHaveCount(0);
+  await expect(tooltip).not.toContainText(/credit/i);
   const descriptionId = await tooltip.getAttribute('id');
   expect(descriptionId).toBeTruthy();
   await expect(generate).toHaveAttribute(
@@ -591,7 +587,7 @@ for (const key of [klingKey, veoKey]) {
       '9:16',
     );
     await closeGenerationSetup(page);
-    await expectSubmitTooltip(page, '3 credits');
+    await expectSubmitTooltip(page);
     const generate = fixture.composer.getByRole('button', {
       name: 'Generate',
       exact: true,

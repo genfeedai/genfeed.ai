@@ -51,6 +51,17 @@ describe('Playwright API mocks', () => {
   );
 
   it.each(['/v1', ''])(
+    'returns an empty chat account overview through %s',
+    (prefix) => {
+      expect(buildUnhandledApiMockBody(`${prefix}/bot-account-links`)).toEqual({
+        connectableAccounts: [],
+        links: [],
+        startablePlatforms: [],
+      });
+    },
+  );
+
+  it.each(['/v1', ''])(
     'matches Newsletter singleton contracts through %s',
     (prefix) => {
       const base = `https://api.genfeed.ai${prefix}/brands/brand-1/newsletter`;

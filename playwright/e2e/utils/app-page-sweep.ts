@@ -381,9 +381,11 @@ async function startMockApiServer(): Promise<Server | null> {
     }
 
     if (
-      ['/v1/costs/summary', '/v1/tracking/results'].includes(
-        new URL(url, 'http://localhost').pathname,
-      )
+      [
+        '/v1/bot-account-links',
+        '/v1/costs/summary',
+        '/v1/tracking/results',
+      ].includes(new URL(url, 'http://localhost').pathname)
     ) {
       jsonResponse(response, buildUnhandledApiMockBody(url));
       return;
