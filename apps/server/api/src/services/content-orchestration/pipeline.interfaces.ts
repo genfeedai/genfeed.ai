@@ -1,7 +1,6 @@
+import type { ActivitySource, ModelProvider } from '@genfeedai/contracts';
 import {
-  ActivitySource,
   ImageTaskModel,
-  ModelProvider,
   MusicTaskModel,
   VideoTaskModel,
 } from '@genfeedai/contracts';
@@ -102,14 +101,16 @@ export interface StepExecutionContext {
 
 // Step charges
 
-export interface PipelineStepPrice {
-  credits: number;
+export interface PipelineChargeLabel {
   description: string;
   source: ActivitySource;
 }
 
-export interface PipelineModelCharge
-  extends Omit<PipelineStepPrice, 'credits'> {
+export interface PipelineStepPrice extends PipelineChargeLabel {
+  credits: number;
+}
+
+export interface PipelineModelCharge extends PipelineChargeLabel {
   model: string;
   provider: ModelProvider;
   /** Output size, for a model priced by it. */
