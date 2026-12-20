@@ -224,6 +224,27 @@ describe('MCP input documentation', () => {
   });
 });
 
+it('tells MCP callers how to price Auto and leaves the video edit model to the router', () => {
+  const tools = toMcpTools(getToolsForSurface('mcp'));
+  const named = (name: string) => tools.find((entry) => entry.name === name);
+
+  expect(
+    named('get_generation_catalog')?.inputSchema.properties.input,
+  ).toMatchObject({
+    anyOf: expect.arrayContaining([
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          hasImageInput: expect.objectContaining({ type: 'boolean' }),
+          speech: expect.objectContaining({ type: 'string' }),
+        }),
+      }),
+    ]),
+  });
+  expect(named('generate_media')?.description).toContain(
+    'sourceVideoId edits that owned Library video',
+  );
+});
+
 it.each([
   'create_scheduled_release',
   'update_scheduled_release',

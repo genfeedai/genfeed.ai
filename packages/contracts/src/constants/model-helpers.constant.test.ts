@@ -7,6 +7,7 @@ import type {
   VideoModelCapability,
 } from './model-capabilities.constant';
 import {
+  canRunWithImageInput,
   getModelDefaultDuration,
   getModelDurationLimits,
   getModelDurations,
@@ -171,6 +172,15 @@ describe('model-helpers.constant', () => {
       );
     });
 
+    it('requires one for the image-to-video only Wan and Kling models', () => {
+      expect(
+        requiresFirstFrame(MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_2_I2V_FAST),
+      ).toBe(true);
+      expect(requiresFirstFrame(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_1)).toBe(
+        true,
+      );
+    });
+
     it('requires a source still for every Higgsfield DoP tier', () => {
       expect(requiresFirstFrame(MODEL_KEYS.HIGGSFIELD_DOP_LITE)).toBe(true);
       expect(requiresFirstFrame(MODEL_KEYS.HIGGSFIELD_DOP_TURBO)).toBe(true);
@@ -184,6 +194,23 @@ describe('model-helpers.constant', () => {
         1,
       );
       expect(hasDurationEditing(MODEL_KEYS.HIGGSFIELD_GENJUTSU)).toBe(false);
+    });
+  });
+
+  describe('canRunWithImageInput', () => {
+    it.each([
+      [MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_2_I2V_FAST, true, false],
+      [MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_7_T2V, false, true],
+      [UNKNOWN, true, true],
+    ])('%s: with an image %s, without %s', (key, withImage, without) => {
+      expect(canRunWithImageInput({ key }, true)).toBe(withImage);
+      expect(canRunWithImageInput({ key }, false)).toBe(without);
+    });
+
+    it('reads the required image from the registry row too', () => {
+      const model = { isReferencesMandatory: true, key: UNKNOWN };
+      expect(canRunWithImageInput(model, false)).toBe(false);
+      expect(canRunWithImageInput(model, true)).toBe(true);
     });
   });
 

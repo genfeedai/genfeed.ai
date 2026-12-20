@@ -22,6 +22,7 @@ function build(credits = 2) {
       estimateWithSnapshot: estimate,
     } as unknown as AgentGenerationEstimateService,
     {} as never,
+    {} as never,
   );
   const context: ToolExecutionContext = {
     organizationId: 'org-1',
@@ -65,6 +66,7 @@ describe('MCP approval selected-model pricing', () => {
       {
         estimateWithSnapshot: estimate,
       } as unknown as AgentGenerationEstimateService,
+      {} as never,
       {} as never,
       { resolveApiKey } as unknown as ByokService,
     );
@@ -272,6 +274,22 @@ describe('MCP approval selected-model pricing', () => {
     expect(auto).not.toHaveProperty('modelKey');
   });
 
+  it('routes a video on the words it speaks', async () => {
+    const { service, estimate, context } = build();
+    await service.quote(
+      'generate',
+      {
+        type: 'video',
+        prompt: 'A founder talks to the camera',
+        structuredPrompt: { speech: 'We built this in a week' },
+      },
+      context,
+    );
+    expect(estimate).toHaveBeenCalledWith(
+      expect.objectContaining({ speech: 'We built this in a week' }),
+    );
+  });
+
   it('quotes what the conversation picked, knowing whether an image goes in', async () => {
     const { service, estimate, context } = build();
     const inThread = { ...context, threadId: 'thread-1' };
@@ -318,6 +336,7 @@ describe('avatar approval estimates', () => {
   const context = { organizationId: 'org', userId: 'user' };
   const quote = vi.fn();
   const pricing = new McpApprovalPricingService(
+    {} as never,
     {} as never,
     {} as never,
     undefined,

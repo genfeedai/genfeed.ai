@@ -1,5 +1,6 @@
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { EstimateGenerationCreditsDto } from '@api/services/router/dto/estimate-generation-credits.dto';
 import { SelectModelDto } from '@api/services/router/dto/select-model.dto';
@@ -806,6 +807,29 @@ describe('RouterController', () => {
         isAvailable: true,
         modelKey: 'openai/gpt-image-2',
       });
+    });
+
+    it('prices Auto on the speech, picture and end frame of the request', async () => {
+      const asked = {
+        hasImageInput: true,
+        requiresEndFrame: true,
+        speech: 'Welcome to the shop.',
+      };
+      estimateService.estimate.mockImplementation(
+        async (input: Partial<typeof asked>) => ({
+          credits: input.speech ? 90 : 45,
+          isAvailable: Boolean(input.hasImageInput && input.requiresEndFrame),
+          modelKey: 'fal/minimax/h3/text-to-video',
+        }),
+      );
+      const body = (await new ValidationPipe().transform(
+        { category: ModelCategory.VIDEO, prompt: 'a shop tour', ...asked },
+        { metatype: EstimateGenerationCreditsDto, type: 'body' },
+      )) as EstimateGenerationCreditsDto;
+
+      await expect(
+        controller.estimateGenerationCredits(body, authenticatedUser),
+      ).resolves.toMatchObject({ credits: 90, isAvailable: true });
     });
 
     it('returns the estimate-unavailable shape as-is rather than throwing', async () => {

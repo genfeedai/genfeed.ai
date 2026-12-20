@@ -347,6 +347,35 @@ describe('AgentGenerationCostToolHandler', () => {
       );
     });
 
+    it('routes on the speech, image and priority generate routes on', async () => {
+      const selectModel = routeTo(NANO_BANANA_2_LITE);
+      const { handler } = setup({ selectModel });
+      await handler.execute(
+        {
+          hasImageInput: true,
+          prompt: 'a founder talks to the camera',
+          speech: 'We built this in a week',
+          type: 'video',
+        },
+        { ...ctx, generationPriority: 'cost' } as ToolExecutionContext,
+      );
+      expect(selectModel).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          hasImageInput: true,
+          prioritize: 'cost',
+          speech: 'We built this in a week',
+        }),
+      );
+      await handler.execute({ prompt: 'a red bicycle', type: 'video' }, ctx);
+      expect(selectModel).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          hasImageInput: false,
+          prioritize: 'quality',
+          speech: undefined,
+        }),
+      );
+    });
+
     it('names the model it priced', async () => {
       const { handler } = setup({ selectModel: routeTo(NANO_BANANA_2_LITE) });
       const result = await handler.execute(

@@ -88,6 +88,16 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
         resolution: { type: 'string', description: 'Cost only.' },
         duration: { type: 'number', description: 'Cost only, in seconds.' },
         outputs: { type: 'number', description: 'Cost only.' },
+        speech: {
+          type: 'string',
+          description:
+            'Cost only, video with Auto. The words spoken in the clip, as generate takes them in structuredPrompt.speech; the router then picks a model with sound.',
+        },
+        hasImageInput: {
+          type: 'boolean',
+          description:
+            'Cost only, image and video with Auto. True when the request starts from an image; defaults to false.',
+        },
         isAudioEnabled: {
           type: 'boolean',
           description:
