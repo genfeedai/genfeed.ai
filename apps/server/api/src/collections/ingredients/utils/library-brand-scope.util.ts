@@ -67,14 +67,18 @@ export function libraryBrandWhere(
 /**
  * Cache-key segment for the access identity behind a Library read. `allBrands`
  * results depend on the caller's API-key role cap, so a session and a scoped
- * key of the same user must never share a cached payload.
+ * key of the same user must never share a cached payload. A key's brand limit
+ * is part of it too, so editing the limit takes effect on the next read.
  */
 export function libraryCacheIdentity(requestUser: object | undefined): string {
   const user = requestUser as
-    | Pick<User, 'apiKeyId' | 'isApiKey' | 'scopes'>
+    | Pick<User, 'allowedBrandIds' | 'apiKeyId' | 'isApiKey' | 'scopes'>
     | undefined;
   if (!user?.isApiKey) {
     return 'session';
   }
-  return `key:${user.apiKeyId ?? 'unknown'}:${[...(user.scopes ?? [])].sort().join(',')}`;
+  const brands = user.allowedBrandIds
+    ? [...user.allowedBrandIds].sort().join(',')
+    : 'all';
+  return `key:${user.apiKeyId ?? 'unknown'}:${[...(user.scopes ?? [])].sort().join(',')}:brands:${brands}`;
 }

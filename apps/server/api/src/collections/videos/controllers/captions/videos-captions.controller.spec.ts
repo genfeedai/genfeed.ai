@@ -173,7 +173,9 @@ describe('VideosCaptionsController', () => {
     Object.entries(where).every(([key, value]) =>
       key === 'OR'
         ? (value as RowWhere[]).some((branch) => matchesWhere(row, branch))
-        : row[key] === value,
+        : Array.isArray((value as { in?: unknown[] } | undefined)?.in)
+          ? (value as { in: unknown[] }).in.includes(row[key])
+          : row[key] === value,
     );
 
   const useVideoRows = () =>
@@ -335,6 +337,32 @@ describe('VideosCaptionsController', () => {
       expect(result).toHaveProperty('statusCode', 404);
       expect(captionsService.findAll).not.toHaveBeenCalled();
     });
+
+    it('returns not found to a key limited to another brand', async () => {
+      useVideoRows();
+      const limitedTo = (allowedBrandIds: string[]): User => ({
+        ...mockUser,
+        allowedBrandIds,
+      });
+
+      const hidden = await controller.getCaptions(
+        mockReq,
+        limitedTo([testId('brand', 2)]),
+        videoId,
+        new BaseQueryDto(),
+      );
+      expect(hidden).toHaveProperty('statusCode', 404);
+      expect(captionsService.findAll).not.toHaveBeenCalled();
+
+      mockServices.captionsService.findAll.mockResolvedValue({ docs: [] });
+      const own = await controller.getCaptions(
+        mockReq,
+        limitedTo([brandId]),
+        videoId,
+        new BaseQueryDto(),
+      );
+      expect(own).not.toHaveProperty('statusCode');
+    });
   });
 
   describe('createVideoWithCaptions', () => {
@@ -416,6 +444,21 @@ describe('VideosCaptionsController', () => {
         mockServices.sharedService.createMediaDocuments,
       ).not.toHaveBeenCalled();
       expect(mockServices.fileQueueService.processVideo).not.toHaveBeenCalled();
+    });
+
+    it('returns not found to a key limited to another brand', async () => {
+      useVideoRows();
+
+      const hidden = await controller.createVideoWithCaptions(
+        mockReq,
+        { ...mockUser, allowedBrandIds: [testId('brand', 2)] },
+        videoId,
+        { caption: captionId },
+      );
+      expect(hidden).toHaveProperty('statusCode', 404);
+      expect(
+        mockServices.sharedService.createMediaDocuments,
+      ).not.toHaveBeenCalled();
     });
 
     describe('caption lookup', () => {

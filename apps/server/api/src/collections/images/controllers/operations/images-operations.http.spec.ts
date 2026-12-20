@@ -28,6 +28,7 @@ import { MediaTaskModelService } from '@api/services/router/media-task-model.ser
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { ActionOrigin, ApiKeyCategory } from '@genfeedai/contracts';
+import { API_KEY_ALLOWED_BRANDS_METADATA_KEY } from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -45,12 +46,20 @@ vi.mock('@genfeedai/auth-client/server', () => ({
   isBetterAuthEnabled: () => false,
 }));
 
+const OWN_BRAND = 'cm0brandaaaaaaaaaaaaaaaa1';
+const OTHER_BRAND = 'cm0brandbbbbbbbbbbbbbbbb1';
+const BRAND_KEY = 'gf_test_brand';
+
 const KEY_SCOPES: Record<string, string[]> = {
+  [BRAND_KEY]: ['images:create'],
   gf_test_create: ['images:create'],
   gf_test_read: ['images:read', 'videos:create'],
 };
 
-function storedKey(scopes: string[]): ApiKeyDocument {
+function storedKey(
+  scopes: string[],
+  allowedBrandIds?: string[],
+): ApiKeyDocument {
   return {
     allowedIps: [],
     category: ApiKeyCategory.GENFEEDAI,
@@ -59,7 +68,9 @@ function storedKey(scopes: string[]): ApiKeyDocument {
     id: 'key-1',
     isRevoked: false,
     key: 'hashed',
-    metadata: null,
+    metadata: allowedBrandIds
+      ? { [API_KEY_ALLOWED_BRANDS_METADATA_KEY]: allowedBrandIds }
+      : null,
     organizationId: 'org-1',
     rateLimit: 60,
     scopes,
@@ -75,7 +86,12 @@ const apiKeysService = {
     retryAfterSeconds: 0,
   }),
   findByKey: async (plainKey: string) =>
-    KEY_SCOPES[plainKey] ? storedKey(KEY_SCOPES[plainKey]) : null,
+    KEY_SCOPES[plainKey]
+      ? storedKey(
+          KEY_SCOPES[plainKey],
+          plainKey === BRAND_KEY ? [OWN_BRAND] : undefined,
+        )
+      : null,
   hasScope: ApiKeysService.prototype.hasScope,
   isIpAllowed: () => true,
   isMcpOAuthSession: () => false,
@@ -83,6 +99,10 @@ const apiKeysService = {
   resolveActionOrigin: () => ActionOrigin.API,
   resolveAnyBrandId: async () => 'brand-1',
   resolveEffectiveOrganizationId: async () => 'org-1',
+  resolveLiveAllowedBrandIds: async (
+    _organizationId: string,
+    brandIds: string[],
+  ) => brandIds,
   resolveValidDefaultBrandId: async () => undefined,
   updateLastUsed: async () => undefined,
 };
@@ -185,6 +205,44 @@ describe('POST /images through the global auth guard', () => {
     expect(response.status).toBe(403);
     expect(response.body.message).toBe(ROUTE_GUARD_REACHED);
     expect(generateImage).not.toHaveBeenCalled();
+  });
+
+  describe('with a key limited to one brand', () => {
+    const post = (body: object) =>
+      request(app.getHttpServer())
+        .post('/images')
+        .set('Authorization', `Bearer ${BRAND_KEY}`)
+        .send(body);
+    const jsonApi = (attributes: object) => ({
+      data: { attributes, type: 'image' },
+    });
+
+    it.each([
+      ['a plain body', { brandId: OTHER_BRAND }],
+      ['a JSON:API body', jsonApi({ brandId: OTHER_BRAND })],
+      [
+        'a JSON:API body beside its own brand',
+        { brandId: OWN_BRAND, ...jsonApi({ brandId: OTHER_BRAND }) },
+      ],
+    ])('answers 404 when %s names another brand', async (_case, body) => {
+      const response = await post(body);
+
+      expect(response.status).toBe(404);
+      expect(generateImage).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a plain body', { brandId: OWN_BRAND }],
+      ['a JSON:API body', jsonApi({ brandId: OWN_BRAND })],
+    ])(
+      'reaches the route guards when %s names its brand',
+      async (_case, body) => {
+        const response = await post(body);
+
+        expect(response.status).toBe(403);
+        expect(response.body.message).toBe(ROUTE_GUARD_REACHED);
+      },
+    );
   });
 
   it('answers 401 for an unknown gf_ key', async () => {

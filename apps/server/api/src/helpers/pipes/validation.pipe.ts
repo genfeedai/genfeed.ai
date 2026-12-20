@@ -1,4 +1,7 @@
-import { getDeserializer, type JsonApiDocument } from '@genfeedai/helpers';
+import {
+  isJsonApiBody,
+  normalizeRequestBody,
+} from '@api/helpers/utils/request/normalize-request-body.util';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import {
   type ArgumentMetadata,
@@ -88,22 +91,9 @@ export class ValidationPipe implements PipeTransform<unknown> {
   ): Promise<unknown> {
     const { metatype } = metadata;
 
-    // Check if this is JSON API format with data.attributes
-    const valueRecord = isRecord(value) ? value : null;
-    const dataRecord = isRecord(valueRecord?.data) ? valueRecord.data : null;
-    const isJsonApiFormat = !!dataRecord && isRecord(dataRecord.attributes);
-
-    if (isJsonApiFormat) {
-      // Deserialize the JSON API data
-      let deserializedValue = value;
-      try {
-        deserializedValue = getDeserializer(value as JsonApiDocument);
-      } catch {
-        deserializedValue = value;
-      }
-
+    if (isJsonApiBody(value)) {
       // Clean the deserialized value (remove id field)
-      let cleanedValue = deserializedValue;
+      let cleanedValue = normalizeRequestBody(value);
       if (
         cleanedValue &&
         typeof cleanedValue === 'object' &&

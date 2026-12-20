@@ -178,6 +178,15 @@ export class VideoGenerationPreparationService {
           validationOrgId,
         )
       : undefined;
+    if (
+      registeredModel?.category &&
+      registeredModel.category !== ModelCategory.VIDEO
+    ) {
+      throw new HttpException(
+        'Select a model for video generation.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
     const edited = await this.applySourceVideoEdit(createVideoDto, {
       brandId: brand.id,
       model,

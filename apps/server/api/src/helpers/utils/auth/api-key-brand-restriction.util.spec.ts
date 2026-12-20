@@ -36,6 +36,28 @@ describe('collectRequestedBrandIds', () => {
       { body: { brand: BRAND_A, brandIds: [BRAND_B] } },
       [BRAND_B, BRAND_A],
     ],
+    [
+      'a brand inside a JSON:API body',
+      { body: { data: { attributes: { brandId: BRAND_B }, type: 'image' } } },
+      [BRAND_B],
+    ],
+    [
+      'a dasherized brand inside a JSON:API body',
+      {
+        body: { data: { attributes: { 'brand-id': BRAND_B }, type: 'image' } },
+      },
+      [BRAND_B],
+    ],
+    [
+      'brands named both beside and inside a JSON:API document',
+      {
+        body: {
+          brandId: BRAND_A,
+          data: { attributes: { brandId: BRAND_B }, type: 'image' },
+        },
+      },
+      [BRAND_A, BRAND_B],
+    ],
     ['a slug, which is not a brand id', { query: { brand: 'my-brand' } }, []],
     ['a body that is not an object', { body: [BRAND_A] }, []],
   ])('reads %s', (_case, request, expected) => {

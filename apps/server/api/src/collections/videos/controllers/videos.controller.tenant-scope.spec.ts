@@ -203,3 +203,118 @@ describe('videos.controller.findAll cache authorization scope', () => {
     expect(second).not.toBe(first);
   });
 });
+
+describe('video records read with a brand-limited key', () => {
+  const ownVideo = {
+    brandId: sessionBrandId,
+    category: 'VIDEO',
+    id: 'own-video',
+    isDeleted: false,
+    organizationId: sessionOrganizationId,
+  };
+  const otherBrandVideo = {
+    ...ownVideo,
+    brandId: targetBrandId,
+    id: 'other-brand-video',
+  };
+  const limitedKey = { ...memberUser, allowedBrandIds: [sessionBrandId] };
+
+  type VideoWhere = { brandId?: { in: string[] }; id: string };
+
+  function setup() {
+    const find = (where: VideoWhere) =>
+      [ownVideo, otherBrandVideo].find(
+        (video) =>
+          video.id === where.id &&
+          (!where.brandId || where.brandId.in.includes(video.brandId)),
+      ) ?? null;
+    const remove = vi.fn().mockImplementation(async (id: string) => ({ id }));
+    const controller = Object.create(
+      VideosController.prototype,
+    ) as VideosController;
+    Object.assign(controller, {
+      constructorName: 'VideosController',
+      loggerService: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
+      metadataService: { removeByIngredient: vi.fn() },
+      videosService: {
+        findAll: async ({ where }: { where: VideoWhere }) => ({
+          docs: [find(where)].filter(Boolean),
+        }),
+        findOne: async (where: VideoWhere) => find(where),
+        remove,
+      },
+      votesService: { findOneSelect: async () => null },
+    });
+    return { controller, remove };
+  }
+
+  it('returns a video of an allowed brand and hides one of another brand', async () => {
+    const { controller } = setup();
+    const request = tenantReadRequest(limitedKey);
+
+    await expect(
+      controller.findOne(request, ownVideo.id, limitedKey),
+    ).resolves.toMatchObject({ data: { id: ownVideo.id } });
+    await expect(
+      controller.findOne(request, otherBrandVideo.id, limitedKey),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('keeps every brand of the organization readable without a brand limit', async () => {
+    const { controller } = setup();
+
+    await expect(
+      controller.findOne(
+        tenantReadRequest(memberUser),
+        otherBrandVideo.id,
+        memberUser,
+      ),
+    ).resolves.toMatchObject({ data: { id: otherBrandVideo.id } });
+  });
+
+  it('hides the thumbnail of a video of another brand', async () => {
+    const { controller } = setup();
+
+    await expect(
+      controller.getThumbnail(
+        otherBrandVideo.id,
+        limitedKey,
+        {} as Parameters<VideosController['getThumbnail']>[2],
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('deletes only videos of an allowed brand', async () => {
+    const { controller, remove } = setup();
+    const request = tenantReadRequest(limitedKey);
+
+    await expect(
+      controller.remove(request, otherBrandVideo.id, limitedKey),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(remove).not.toHaveBeenCalled();
+
+    await controller.remove(request, ownVideo.id, limitedKey);
+    expect(remove).toHaveBeenCalledWith(ownVideo.id);
+  });
+
+  it('never answers a limited key from the cached read of another caller', () => {
+    const config: CacheOptions = Reflect.getMetadata(
+      'cache',
+      VideosController.prototype.findOne,
+    );
+    const key = (user: object) =>
+      config.keyGenerator?.(
+        tenantReadRequest({
+          ...memberUser,
+          ...user,
+        }),
+      );
+    const apiKey = { apiKeyId: 'key-1', isApiKey: true, scopes: [] };
+    const limited = key({ ...apiKey, allowedBrandIds: [sessionBrandId] });
+
+    expect(limited).not.toBe(key({}));
+    expect(limited).not.toBe(
+      key({ ...apiKey, allowedBrandIds: [sessionBrandId, targetBrandId] }),
+    );
+  });
+});
