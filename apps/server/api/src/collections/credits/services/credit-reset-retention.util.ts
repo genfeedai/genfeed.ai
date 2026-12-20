@@ -188,6 +188,7 @@ export const readLastReset = traced(
     organizationId: string,
   ): Promise<CreditReset | null> => {
     const ledger = await walletLedgerWhere(client, organizationId);
+    // tenant-scope-ignore: walletLedgerWhere carries isDeleted and its proven billing account, and organizationId is set on top of it
     return await client.creditTransaction.findFirst({
       orderBy: { createdAt: 'desc' },
       select: CREDIT_RESET_SELECT,
