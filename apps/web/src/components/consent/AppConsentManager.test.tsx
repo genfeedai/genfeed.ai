@@ -1,5 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
-import { CONSENT_REOPEN_EVENT } from '@ui/shell/consent';
+import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import AppConsentManager from './AppConsentManager';
 
@@ -14,13 +13,14 @@ vi.mock('@genfeedai/config/deployment', async (importOriginal) => ({
   isSaaS: () => true,
 }));
 
-it('keeps the privacy card above the account buttons and inside the sidebar', () => {
-  document.cookie = 'genfeed_consent=denied; Path=/';
+it('keeps the privacy card above the account buttons and inside the sidebar', async () => {
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ isConsentRequired: true }),
+  );
   render(<AppConsentManager />);
-  act(() => {
-    window.dispatchEvent(new Event(CONSENT_REOPEN_EVENT));
-  });
 
-  expect(screen.getByRole('region')).toHaveClass('md:bottom-36', 'md:w-64');
-  document.cookie = 'genfeed_consent=; Max-Age=0; Path=/';
+  expect(await screen.findByRole('region')).toHaveClass(
+    'md:bottom-36',
+    'md:w-64',
+  );
 });
