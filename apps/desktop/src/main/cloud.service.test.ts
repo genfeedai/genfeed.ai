@@ -532,6 +532,7 @@ describe('DesktopCloudService agent threads', () => {
     const service = new DesktopCloudService(environment, () => session);
     const created = await service.createAgentThread({
       brandId: 'brand-1',
+      modelChoices: { image: { choiceId: 'hd', modelKey: '' } },
       runtimeKey: 'local/claude-cli',
       source: 'desktop-cli',
       title: 'Launch post',
@@ -558,6 +559,7 @@ describe('DesktopCloudService agent threads', () => {
       {
         body: {
           brandId: 'brand-1',
+          modelChoices: { image: { choiceId: 'hd', modelKey: '' } },
           runtimeKey: 'local/claude-cli',
           source: 'desktop-cli',
           title: 'Launch post',

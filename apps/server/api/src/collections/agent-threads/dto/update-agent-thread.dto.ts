@@ -1,5 +1,8 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
-import { IsModelChoices } from '@api/helpers/validation/model-choices.validator';
+import {
+  IsModelChoices,
+  MODEL_CHOICES_API_SCHEMA,
+} from '@api/helpers/validation/model-choices.validator';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import type { ModelChoices } from '@genfeedai/contracts/constants';
 import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -43,16 +46,9 @@ export class UpdateAgentThreadDto {
   memoryEntryIds?: string[];
 
   @ApiPropertyOptional({
-    additionalProperties: {
-      properties: {
-        choiceId: { type: 'string' },
-        modelKey: { type: 'string' },
-      },
-      type: 'object',
-    },
+    ...MODEL_CHOICES_API_SCHEMA,
     description:
       'What this conversation makes each type with, replacing the earlier picks. A type left out is on Auto.',
-    type: 'object',
   })
   @IsOptional()
   @IsModelChoices()

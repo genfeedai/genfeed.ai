@@ -1248,6 +1248,17 @@ describe('DesktopCliAgentRuntimeService', () => {
       expect(cloud.created).toHaveLength(0);
     });
 
+    it('creates the conversation with the picks sent with the first turn', async () => {
+      const modelChoices = { image: { choiceId: 'hd', modelKey: '' } } as const;
+      await setup().startTurn(
+        turn({ modelChoices, threadId: null }),
+        () => undefined,
+      );
+
+      expect(cloud.created).toHaveLength(1);
+      expect(cloud.created[0]).toMatchObject({ modelChoices });
+    });
+
     it('does not start without a way to confirm the folder', async () => {
       await expect(
         setup({ confirmWorkspaceFolder: undefined }).startTurn(
@@ -1340,6 +1351,19 @@ describe('parseDesktopCliAgentTurnRequest', () => {
       threadId: null,
       turnId: 'turn-12345678',
     });
+  });
+
+  it('keeps valid picks and rejects unknown ones', () => {
+    const modelChoices = { image: { choiceId: 'hd', modelKey: '' } };
+    expect(
+      parseDesktopCliAgentTurnRequest({ ...valid, modelChoices }),
+    ).toMatchObject({ modelChoices });
+    expect(() =>
+      parseDesktopCliAgentTurnRequest({
+        ...valid,
+        modelChoices: { image: { choiceId: 'deep', modelKey: '' } },
+      }),
+    ).toThrow('Invalid model choices.');
   });
 
   it('keeps a valid model and rejects one that could pass as a flag', () => {

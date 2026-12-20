@@ -716,6 +716,23 @@ describe('AgentThreadsController', () => {
       );
     });
 
+    it('stores the picks made before the thread existed', async () => {
+      const modelChoices = { image: { choiceId: 'hd', modelKey: '' } };
+      service.create.mockImplementation(async (input) => ({
+        ...input,
+        id: 'new',
+      }));
+      const response = await controller.createThread(
+        {} as never,
+        { modelChoices },
+        mockUser,
+      );
+      expect(response.data).toMatchObject({
+        attributes: { modelChoices },
+        id: 'new',
+      });
+    });
+
     it('starts an extension thread in auto when the saved default is plan', async () => {
       service.create.mockResolvedValue({ id: 'new' });
       service.resolveSavedMode.mockResolvedValue('plan');

@@ -4,6 +4,7 @@ import {
   type AgentExternalRuntimeKey,
   isAgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import type { ModelChoices } from '@genfeedai/contracts/constants/generation-choices.constant';
 import type {
   IDesktopAgent,
   IDesktopAgentRun,
@@ -235,6 +236,7 @@ export class DesktopCloudService implements IDesktopDataService {
 
   async createAgentThread(input: {
     brandId: string | null;
+    modelChoices?: ModelChoices;
     runtimeKey: AgentExternalRuntimeKey;
     source: string;
     title: string;
@@ -243,6 +245,7 @@ export class DesktopCloudService implements IDesktopDataService {
       await this.fetchJson<AgentThreadResponse>('/agent/threads', {
         body: JSON.stringify({
           ...(input.brandId ? { brandId: input.brandId } : {}),
+          ...(input.modelChoices ? { modelChoices: input.modelChoices } : {}),
           runtimeKey: input.runtimeKey,
           source: input.source,
           title: input.title,

@@ -102,6 +102,44 @@ describe('runDesktopCliAgentTurn', () => {
     expect(second.requests[0]).not.toHaveProperty('model');
   });
 
+  it('creates the conversation with the picks made before it existed', async () => {
+    const image = { choiceId: 'hd', modelKey: '' } as const;
+    useAgentChatStore.setState({ draftModelChoices: { image } });
+    const first = createBridge();
+    void runDesktopCliAgentTurn({
+      activeTurnRef,
+      bridge: first.bridge,
+      content: 'Hi',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+
+    expect(first.requests[0]?.modelChoices).toEqual({ image });
+    const { draftModelChoices, threads } = useAgentChatStore.getState();
+    expect(threads[0]).toMatchObject({
+      id: 'thread-new',
+      modelChoices: { image },
+    });
+    expect(draftModelChoices).toEqual({});
+  });
+
+  it('keeps draft picks out of a conversation that already exists', async () => {
+    useAgentChatStore.setState({
+      activeThreadId: 'thread-1',
+      draftModelChoices: { image: { choiceId: 'hd', modelKey: '' } },
+    });
+    const first = createBridge();
+    void runDesktopCliAgentTurn({
+      activeTurnRef,
+      bridge: first.bridge,
+      content: 'Hi',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+
+    expect(first.requests[0]).not.toHaveProperty('modelChoices');
+  });
+
   it('sends the visible page, without the page controls', async () => {
     useAgentChatStore.setState({
       activeThreadId: null,

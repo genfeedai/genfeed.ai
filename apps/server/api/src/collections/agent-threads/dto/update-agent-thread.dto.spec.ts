@@ -1,5 +1,6 @@
 import { AgentThreadsController } from '@api/collections/agent-threads/controllers/agent-threads.controller';
 import { BulkUpdateAgentThreadsDto } from '@api/collections/agent-threads/dto/bulk-update-agent-threads.dto';
+import { CreateAgentThreadDto } from '@api/collections/agent-threads/dto/create-agent-thread.dto';
 import { UpdateAgentThreadDto } from '@api/collections/agent-threads/dto/update-agent-thread.dto';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { type ArgumentMetadata, BadRequestException } from '@nestjs/common';
@@ -42,6 +43,19 @@ describe('agent thread update bodies', () => {
     expect(body).toMatchObject({ isPinned: true, memoryEntryIds: [ID] });
     expect(body).not.toHaveProperty('isDeleted');
     expect(body).not.toHaveProperty('kind');
+  });
+
+  it('creates a conversation with valid picks only', async () => {
+    const modelChoices = { image: { choiceId: 'hd', modelKey: '' } };
+
+    await expect(
+      run(CreateAgentThreadDto, { modelChoices }),
+    ).resolves.toMatchObject({ modelChoices });
+    await expect(
+      run(CreateAgentThreadDto, {
+        modelChoices: { image: { choiceId: 'deep', modelKey: '' } },
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('accepts what a conversation makes each type with', async () => {

@@ -86,6 +86,7 @@ export interface DesktopCliAgentCloudClient {
   ): Promise<IDesktopCloudAgentThread>;
   createAgentThread(input: {
     brandId: string | null;
+    modelChoices?: IDesktopCliAgentTurnRequest['modelChoices'];
     runtimeKey: IDesktopCliAgentTurnRequest['runtimeKey'];
     source: string;
     title: string;
@@ -284,6 +285,9 @@ export class DesktopCliAgentRuntimeService {
         ? await this.options.cloud.getAgentThread(request.threadId)
         : await this.options.cloud.createAgentThread({
             brandId: request.brandId ?? null,
+            ...(request.modelChoices
+              ? { modelChoices: request.modelChoices }
+              : {}),
             runtimeKey: request.runtimeKey,
             source: AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
             title: request.prompt

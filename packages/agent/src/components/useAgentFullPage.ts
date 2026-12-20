@@ -598,6 +598,9 @@ export function useAgentFullPage({
               contextVersion: thread.contextVersion,
               id: threadId,
               organizationId: thread.organizationId,
+              ...(thread.modelChoices !== undefined
+                ? { modelChoices: thread.modelChoices }
+                : {}),
               ...(thread.requestedModel !== undefined
                 ? { requestedModel: thread.requestedModel }
                 : {}),
@@ -635,6 +638,7 @@ export function useAgentFullPage({
             );
             setThreadPrompt(threadId, thread.systemPrompt ?? undefined);
             if (
+              thread.modelChoices !== undefined ||
               thread.runtimeKey !== undefined ||
               thread.requestedModel !== undefined
             ) {
@@ -644,6 +648,9 @@ export function useAgentFullPage({
                 .threads.find((item) => item.id === threadId);
               if (listedThread) {
                 updateThread(threadId, {
+                  ...(thread.modelChoices !== undefined
+                    ? { modelChoices: thread.modelChoices }
+                    : {}),
                   ...(thread.requestedModel !== undefined
                     ? { requestedModel: thread.requestedModel }
                     : {}),
@@ -658,6 +665,9 @@ export function useAgentFullPage({
                   createdAt: thread.createdAt ?? now,
                   id: threadId,
                   organizationId: thread.organizationId,
+                  ...(thread.modelChoices !== undefined
+                    ? { modelChoices: thread.modelChoices }
+                    : {}),
                   ...(thread.requestedModel !== undefined
                     ? { requestedModel: thread.requestedModel }
                     : {}),

@@ -22,6 +22,7 @@ import {
 } from '@api/collections/agent-threads/utils/agent-thread-kind.util';
 import { pickAgentThreadMetadata } from '@api/collections/agent-threads/utils/agent-thread-metadata.util';
 import { resolveThreadModeForSource } from '@api/collections/agent-threads/utils/agent-thread-mode-for-source.util';
+import { buildModelChoicesConfig } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
 import { TeammateMentionsService } from '@api/collections/mentions/services/teammate-mentions.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -312,6 +313,7 @@ export class AgentThreadsController {
         ...preparedScope.initialScopeFields,
         organizationId,
         ...(body.runtimeKey ? { runtimeKey: body.runtimeKey } : {}),
+        ...buildModelChoicesConfig(body.modelChoices),
         source,
         title: body.title,
         userId: dbUserId,
