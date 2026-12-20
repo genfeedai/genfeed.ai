@@ -102,11 +102,20 @@ describe('ConsentManager', () => {
     expect(screen.queryByText('Your privacy choice')).not.toBeInTheDocument();
   });
 
-  it('lets a page move the card off the controls in its corner', async () => {
+  it('asks inside the place a shell keeps for it, over nothing else', async () => {
     stubRegion(true);
-    render(<ConsentManager {...COPY} className="sm:bottom-40" />);
+    const slot = document.createElement('div');
+    document.body.append(slot);
+    const { rerender } = render(<ConsentManager {...COPY} slot={slot} />);
 
-    expect(await screen.findByRole('region')).toHaveClass('sm:bottom-40');
+    const bar = await screen.findByRole('region');
+    expect(slot).toContainElement(bar);
+    expect(bar).not.toHaveClass('fixed');
+
+    rerender(<ConsentManager {...COPY} slot={null} />);
+    expect(slot).toBeEmptyDOMElement();
+    expect(screen.getByRole('region')).toHaveClass('fixed');
+    slot.remove();
   });
 
   it('shows the banner again when the footer asks to reopen it', async () => {

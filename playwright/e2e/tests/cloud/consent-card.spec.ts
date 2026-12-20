@@ -8,6 +8,7 @@ import { mockAgentSocketHandshake } from '../../utils/agent-socket';
  * (`NEXT_PUBLIC_GENFEED_CLOUD=true`), the only build that shows it.
  */
 const VIEWPORTS = [
+  { height: 844, width: 390 },
   { height: 768, width: 1024 },
   { height: 900, width: 1440 },
   { height: 1080, width: 1920 },
@@ -50,7 +51,11 @@ test.describe('Privacy choice card (Cloud)', () => {
 
       const card = getConsentCard(page);
       await expect(card).toBeVisible();
-      const account = page.getByTestId('app-sidebar');
+      // A phone has the account buttons in its top bar.
+      const account =
+        viewport.width < 768
+          ? page.getByRole('banner')
+          : page.getByTestId('app-sidebar');
       await expectClear(
         card,
         account.getByRole('link', { name: 'Create account' }),
@@ -67,7 +72,7 @@ test.describe('Privacy choice card (Cloud)', () => {
       await expect(page).toHaveURL(/\/login\?callbackUrl=/);
     });
 
-    test(`leaves the signed-in account menu and message box usable at ${viewport.width}`, async ({
+    test(`leaves the signed-in menus and message box usable at ${viewport.width}`, async ({
       authenticatedPage: page,
     }) => {
       await page.setViewportSize(viewport);
@@ -83,10 +88,16 @@ test.describe('Privacy choice card (Cloud)', () => {
         card,
         page.getByRole('textbox', { name: 'Conversation prompt' }),
       );
-      await expectClear(
-        card,
-        page.getByRole('button', { name: 'Open account menu' }),
-      );
+      const controls =
+        viewport.width < 768
+          ? [page.getByRole('button', { name: 'Open navigation' })]
+          : [
+              page.getByTestId('app-sidebar'),
+              page.getByRole('button', { name: 'Open account menu' }),
+            ];
+      for (const control of controls) {
+        await expectClear(card, control);
+      }
     });
   }
 });

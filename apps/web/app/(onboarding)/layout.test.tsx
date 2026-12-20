@@ -25,6 +25,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { useConsentSlotStore } from '@/components/consent/consent-slot.store';
 
 function render(children: ReactNode) {
   return renderView(<AppIntlProvider locale="en">{children}</AppIntlProvider>);
@@ -221,6 +222,20 @@ describe('app/(onboarding)/layout.tsx', () => {
     );
     expect(screen.getByRole('button', { name: 'Exit' })).toBeInTheDocument();
     expect(screen.getByTestId('child')).toBeInTheDocument();
+  });
+
+  it('keeps a place for the privacy choice above the page that scrolls', () => {
+    render(
+      <OnboardingSetupLayout>
+        <span data-testid="child">hello</span>
+      </OnboardingSetupLayout>,
+    );
+
+    const { slot } = useConsentSlotStore.getState();
+    expect(slot).toBeInTheDocument();
+    expect(slot?.nextElementSibling).toContainElement(
+      screen.getByTestId('child'),
+    );
   });
 
   it('shows no impersonation banner for a normal session', () => {
