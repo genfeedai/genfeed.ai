@@ -17,7 +17,10 @@ import BrandContentRulesPage from './content';
 const mocks = vi.hoisted(() => ({
   accounts: vi.fn(),
   brandDetail: {
-    brand: { id: 'brand-1', label: 'Acme' },
+    brand: { id: 'brand-1', label: 'Acme' } as {
+      id: string;
+      label: string;
+    } | null,
     brandId: 'brand-1',
     hasBrandId: true,
     isLoading: false,
@@ -132,7 +135,7 @@ vi.mock('@ui/layout/container/Container', () => ({
     right,
   }: {
     children: ReactNode;
-    headerTabs: {
+    headerTabs?: {
       activeTab: string;
       onTabChange: (tab: string) => void;
       tabs: Array<{ id: string; label: string }>;
@@ -143,7 +146,7 @@ vi.mock('@ui/layout/container/Container', () => ({
     <section>
       <h1>{label}</h1>
       <nav>
-        {headerTabs.tabs.map((tab) => (
+        {headerTabs?.tabs.map((tab) => (
           <button
             key={tab.id}
             aria-pressed={headerTabs.activeTab === tab.id}
@@ -192,6 +195,16 @@ describe('BrandContentRulesPage', () => {
       'true',
     );
     expect(await screen.findByLabelText('Label')).toBeInTheDocument();
+  });
+
+  it('keeps the page title and says so when the brand is missing', async () => {
+    mocks.brandDetail = { ...mocks.brandDetail, brand: null };
+    render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Brand not found.' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Content rules')).toBeInTheDocument();
   });
 
   it('titles the header and keeps status badges out of the header actions', async () => {

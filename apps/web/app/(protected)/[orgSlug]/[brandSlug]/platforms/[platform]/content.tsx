@@ -98,9 +98,7 @@ export default function PlatformHomePage({
   if (!brand) {
     return (
       <Container label={translate('title', { platform: platformLabel })}>
-        <p className="text-sm text-muted-foreground">
-          {translate('brandMissing')}
-        </p>
+        <EmptyState surface="card" title={translate('brandMissing')} />
       </Container>
     );
   }

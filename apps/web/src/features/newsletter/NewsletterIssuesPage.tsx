@@ -10,6 +10,7 @@ import Container from '@ui/layout/container/Container';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { FileText, PenLine } from 'lucide-react';
 import Link from 'next/link';
@@ -52,10 +53,13 @@ export default function NewsletterIssuesPage() {
         <InlineMessage tone="muted">{translate('loadingIssues')}</InlineMessage>
       ) : issues.isError ? (
         <div role="alert">
-          <p>{translate('loadError')}</p>
-          <Button
-            label={translate('retry')}
-            onClick={() => void issues.refetch()}
+          <EmptyState
+            surface="card"
+            title={translate('loadError')}
+            action={{
+              label: translate('retry'),
+              onClick: () => void issues.refetch(),
+            }}
           />
         </div>
       ) : issues.data?.items.length ? (
@@ -79,12 +83,11 @@ export default function NewsletterIssuesPage() {
           ))}
         </div>
       ) : (
-        <div className="space-y-3 py-12 text-center">
-          <h2 className="text-lg font-semibold">{translate('firstIssue')}</h2>
-          <p className="text-sm text-muted-foreground">
-            {translate('firstIssueDescription')}
-          </p>
-          <div className="pt-2">
+        <EmptyState
+          surface="card"
+          title={translate('firstIssue')}
+          description={translate('firstIssueDescription')}
+          actions={
             <Button
               asChild
               size={ButtonSize.SM}
@@ -95,8 +98,8 @@ export default function NewsletterIssuesPage() {
                 {translate('writeIssue')}
               </Link>
             </Button>
-          </div>
-        </div>
+          }
+        />
       )}
       {issues.data && issues.data.totalPages > 1 ? (
         <Pagination

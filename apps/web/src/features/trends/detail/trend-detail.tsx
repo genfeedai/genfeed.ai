@@ -13,9 +13,9 @@ import Card from '@ui/card/Card';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
-import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { buildTrendAgentHref } from '@utils/url/desktop-loop-url.util';
 import {
   ChartColumn,
@@ -92,40 +92,47 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
   });
   const { errorUpdatedAt, isError, isPending: isLoading } = trendQuery;
   const data = trendQuery.data ?? null;
-  const error = isError ? 'Failed to load trend details' : null;
 
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load trend details'),
+    notify: () => notificationsService.error(translate('loadError')),
   });
 
-  if (error) {
+  if (isError) {
     return (
-      <Container label={translate('error')} icon={Flame}>
-        <Alert variant="destructive">
-          {error}
-          <Button
-            label={translate('goBack')}
-            size={ButtonSize.SM}
-            onClick={() => router.back()}
+      <Container label={translate('trendingTopic')} icon={Flame}>
+        <div role="alert">
+          <EmptyState
+            surface="card"
+            title={translate('loadError')}
+            actions={
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  label={translate('retry')}
+                  onClick={() => void trendQuery.refetch()}
+                />
+                <Button
+                  label={translate('goBack')}
+                  onClick={() => router.back()}
+                  variant={ButtonVariant.SECONDARY}
+                />
+              </div>
+            }
           />
-        </Alert>
+        </div>
       </Container>
     );
   }
 
   if (!isLoading && !data) {
     return (
-      <Container label={translate('error')} icon={Flame}>
-        <Alert variant="destructive">
-          {translate('notFound')}
-          <Button
-            label={translate('goBack')}
-            size={ButtonSize.SM}
-            onClick={() => router.back()}
-          />
-        </Alert>
+      <Container label={translate('trendingTopic')} icon={Flame}>
+        <EmptyState
+          surface="card"
+          title={translate('notFound')}
+          action={{ label: translate('goBack'), onClick: () => router.back() }}
+        />
       </Container>
     );
   }

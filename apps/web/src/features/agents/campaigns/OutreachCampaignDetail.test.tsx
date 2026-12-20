@@ -168,6 +168,24 @@ describe('OutreachCampaignDetail', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('says once that the sequence is missing and leads back to the list', async () => {
+    mockDetail(null);
+    const { handleBack } = mockUseOutreachCampaignDetail();
+
+    render(<OutreachCampaignDetail />);
+
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Outreach sequence not found',
+      }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to sequences' }),
+    );
+    expect(handleBack).toHaveBeenCalledTimes(1);
+  });
+
   it('shows exactly one primary action — Pause — for a running sequence', () => {
     mockDetail({
       campaignType: CampaignType.MANUAL,

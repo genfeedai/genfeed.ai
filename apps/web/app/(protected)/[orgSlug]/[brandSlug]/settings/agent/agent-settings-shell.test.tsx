@@ -102,5 +102,8 @@ describe('AgentSettingsShell', () => {
 
     expect(screen.queryByText('Section body')).not.toBeInTheDocument();
     expect(screen.getByText('Agent settings')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Brand not found.' }),
+    ).toBeInTheDocument();
   });
 });

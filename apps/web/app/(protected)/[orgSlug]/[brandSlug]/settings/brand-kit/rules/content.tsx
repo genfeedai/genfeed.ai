@@ -12,12 +12,12 @@ import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useQueryClient } from '@tanstack/react-query';
-import Card from '@ui/card/Card';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -358,11 +358,9 @@ export default function BrandContentRulesPage() {
 
   if (!brand) {
     return (
-      <Card>
-        <p className="text-sm text-muted-foreground">
-          {translate('brandMissing')}
-        </p>
-      </Card>
+      <Container fullWidth label={translate('title')}>
+        <EmptyState surface="card" title={translate('brandMissing')} />
+      </Container>
     );
   }
 

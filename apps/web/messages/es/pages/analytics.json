@@ -339,7 +339,6 @@
     "detail": {
       "loadingTitle": "Cargando la tendencia…",
       "notFound": "Tendencia no encontrada",
-      "error": "Error",
       "goBack": "Volver",
       "trendingTopic": "Tema en tendencia",
       "trendMetrics": "Métricas de la tendencia",
@@ -376,7 +375,9 @@
       "related": {
         "title": "Tendencias entre plataformas",
         "description": "Tendencias similares en otras plataformas"
-      }
+      },
+      "loadError": "No se pudo cargar esta tendencia.",
+      "retry": "Reintentar"
     },
     "corpusHealth": {
       "title": "Estado de las fuentes",
@@ -506,7 +507,8 @@
         "ledger_usage_unavailable": "No se pudo verificar el gasto actual ni los créditos reservados.",
         "policy_unreadable": "No se pudo verificar el presupuesto del agente ni la política de publicación."
       }
-    }
+    },
+    "retry": "Reintentar"
   },
   "winners": {
     "allPosts": "Todas las publicaciones",

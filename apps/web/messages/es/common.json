@@ -2156,7 +2156,8 @@
       "loading": "Cargando…",
       "loadingProgram": "Cargando el Programa",
       "loadingAgents": "Cargando los agentes del Programa",
-      "notFound": "Programa no encontrado"
+      "notFound": "Programa no encontrado",
+      "title": "Programa"
     },
     "draftNotice": "Los Programas nuevos empiezan como borradores. Inicia el Programa desde su página de detalle después de revisar el equipo y el presupuesto.",
     "endDate": "Fecha de fin (opcional)",
@@ -2950,7 +2951,21 @@
         "removeFailed": "No se pudo dejar de monitorizar esa cuenta"
       },
       "search": "Buscar respuestas",
-      "emptySearchTitle": "Ninguna respuesta coincide con tu búsqueda"
+      "emptySearchTitle": "Ninguna respuesta coincide con tu búsqueda",
+      "inbox": {
+        "unavailable": "Bandeja no disponible",
+        "clear": "Bandeja al día",
+        "clearX": "No hay comentarios sin responder en las últimas 24 horas. Conecta X y publica, o vuelve cuando alguien responda.",
+        "clearYouTube": "No hay comentarios de YouTube sin responder en las últimas 48 horas. Conecta YouTube a esta marca, o vuelve cuando alguien comente.",
+        "connect": "Conectar {platform}",
+        "connecting": "Conectando…",
+        "loadFailed": "No se pudo cargar la bandeja de respuestas",
+        "retry": "Reintentar",
+        "enable": "Activar respuestas automáticas",
+        "enabling": "Activando…",
+        "onPost": "En: {preview}",
+        "onYourPost": "En tu publicación"
+      }
     },
     "workflowBinding": {
       "description": "El flujo de trabajo de ejecución determinista usa este grafo. Los preajustes de contratación siembran una plantilla cuando está vacío; elige un flujo de trabajo para fijar uno de forma permanente.",

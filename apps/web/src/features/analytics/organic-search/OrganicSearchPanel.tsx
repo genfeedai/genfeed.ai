@@ -15,6 +15,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import {
@@ -162,8 +163,14 @@ function Report({
       ) : null}
       {query.isError ? (
         <div role="alert">
-          {t('failed')}{' '}
-          <Button label={t('retry')} onClick={() => void query.refetch()} />
+          <EmptyState
+            surface="card"
+            title={t('failed')}
+            action={{
+              label: t('retry'),
+              onClick: () => void query.refetch(),
+            }}
+          />
         </div>
       ) : null}
       {!onBrief && archiveSite ? (
