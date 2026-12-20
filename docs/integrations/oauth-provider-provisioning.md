@@ -136,9 +136,12 @@ and [v26.0 migration changes](https://developers.facebook.com/docs/graph-api/cha
    checked against `INSTAGRAM_APP_SECRET` (or `FACEBOOK_APP_SECRET`). Genfeed
    subscribes each Instagram account to the app when it is connected, so
    accounts connected earlier must reconnect. Register the callback under
-   "Configure webhooks" on the "API setup with Unified login" tab. Meta only delivers webhooks for people
-   without an app role once the app is live and the messaging permissions are
-   approved.
+   "Configure webhooks" on the "API setup with Unified login" tab, not on
+   "API setup with Instagram login": Genfeed does not use that setup, and
+   deliveries from it are not processed. If the callback was ever registered
+   there, remove it and turn off the webhook subscription of each account
+   listed on that tab. Meta only delivers webhooks for people without an app
+   role once the app is live and the messaging permissions are approved.
 7. Hashtag trends use Instagram's official hashtag search, which needs the
    **Instagram Public Content Access** feature (App Review and business
    verification; the review recording shows a hashtag searched on the Trends
