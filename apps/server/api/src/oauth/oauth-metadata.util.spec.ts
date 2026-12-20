@@ -69,6 +69,18 @@ describe('OAuth metadata', () => {
     });
   });
 
+  it('lists registration without an email only while agent signup is open', () => {
+    const serviceConfig = config({
+      GENFEEDAI_API_PUBLIC_URL: 'https://api.genfeed.ai',
+    });
+    const supportedTypes = (isAgentSignupOpen: boolean) =>
+      buildOAuthAuthorizationServerMetadata(serviceConfig, isAgentSignupOpen)
+        .agent_auth.identity_types_supported;
+
+    expect(supportedTypes(true)).toContain('anonymous');
+    expect(supportedTypes(false)).not.toContain('anonymous');
+  });
+
   it("advertises the operator's own policies and docs", () => {
     const metadata = buildOAuthAuthorizationServerMetadata(
       config({

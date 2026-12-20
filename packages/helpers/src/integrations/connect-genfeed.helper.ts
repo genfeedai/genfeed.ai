@@ -82,9 +82,10 @@ export function buildConnectGenfeedChatPrompt(endpoint: string): string {
 /**
  * The prompt a visitor copies from the homepage into any agent (Claude, ChatGPT,
  * Codex, Cursor): it connects Genfeed, then sets up their brand and, when the
- * organization never paid, hands them the payment link. Someone without an
- * account creates it on the same page where they approve access, so no secret
- * enters the chat.
+ * organization never paid, hands them the payment link. For someone without an
+ * account, an agent that can send web requests opens the workspace itself while
+ * Genfeed offers that (auth.md says when); everyone else signs up on the page
+ * where they approve access. No secret enters the chat.
  */
 export function buildConnectOnboardingPrompt(endpoint: string): string {
   const mcpEndpoint = toStandardEndpoint(endpoint);
@@ -96,9 +97,11 @@ export function buildConnectOnboardingPrompt(endpoint: string): string {
     'Transport: remote Streamable HTTP. Authentication: OAuth.',
     'Setup steps by agent: https://genfeed.ai/claude, https://genfeed.ai/claude-code, https://genfeed.ai/chatgpt, https://genfeed.ai/codex, https://genfeed.ai/cursor',
     '',
-    "If Genfeed isn't connected here yet, add it yourself if you can. If you can't, tell me exactly how to add it. Then wait while I sign up or sign in and approve access in my browser. If you need a restart to load it, tell me to paste this prompt again afterwards. Never ask me for a password, token, or API key in this chat.",
+    'If Genfeed is already connected here, use it. If not, ask me whether I have a Genfeed account. If I don\'t and you can send web requests, read https://genfeed.ai/auth.md and follow "Start before the user signs up": you open the workspace and I sign up later. If that isn\'t available, connect the MCP server instead.',
     '',
-    'Once it is connected, check my Genfeed account and set up my brand with me. If my account still needs its first payment, send me the payment link. Show me every post and wait for my approval before you publish anything.',
+    "To connect it, add it yourself if you can. If you can't, tell me exactly how to add it. Then wait while I sign up or sign in and approve access in my browser. If you need a restart to load it, tell me to paste this prompt again afterwards. Never ask me for a password, token, or API key in this chat, and never show me one.",
+    '',
+    'Once Genfeed works, check my account and set up my brand with me. If my account still needs its first payment, send me the payment link. Show me every post and wait for my approval before you publish anything.',
   ].join('\n');
 }
 

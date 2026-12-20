@@ -116,7 +116,20 @@ describe('buildConnectOnboardingPrompt', () => {
       'Show me every post and wait for my approval before you publish anything.',
     );
     expect(prompt).not.toMatch(/trial/i);
+    expect(prompt).not.toMatch(/credits|weekly/i);
     expect(prompt).not.toMatch(/GENFEED_API_KEY|Bearer/);
+  });
+
+  it('lets an agent open the workspace first and keeps the MCP connection as the way back', () => {
+    const prompt = buildConnectOnboardingPrompt('https://mcp.genfeed.ai/mcp');
+
+    expect(prompt).toContain('ask me whether I have a Genfeed account');
+    expect(prompt).toContain(
+      'read https://genfeed.ai/auth.md and follow "Start before the user signs up"',
+    );
+    expect(prompt).toContain(
+      "If that isn't available, connect the MCP server instead.",
+    );
   });
 
   it('rejects non-HTTP endpoints', () => {
