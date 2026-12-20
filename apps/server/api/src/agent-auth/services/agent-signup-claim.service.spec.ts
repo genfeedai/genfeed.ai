@@ -180,9 +180,10 @@ function buildService(signupOverrides: Row = {}) {
       grantAgentSignupClaimBonus: async (
         organizationId: string,
         userId: string,
+        checkoutSessionId: string,
       ) => {
         if (faults.isBonusFailing) throw new Error('ledger busy');
-        bonuses.push(`${organizationId}:${userId}`);
+        bonuses.push(`${organizationId}:${userId}:${checkoutSessionId}`);
         return true;
       },
     } as unknown as OnboardingCreditGrantsService,
@@ -360,7 +361,7 @@ describe('AgentSignupClaimService', () => {
         isOnboardingCompleted: true,
         lastUsedOrganizationId: 'org-1',
       });
-      expect(state.bonuses).toEqual(['org-1:person']);
+      expect(state.bonuses).toEqual(['org-1:person:cs_1']);
     });
 
     it('leaves other workspaces alone', async () => {
@@ -422,7 +423,7 @@ describe('AgentSignupClaimService', () => {
         service.complete(signedInAs('person'), CLAIM),
       ).resolves.toMatchObject({ has_login_bonus: true, status: 'claimed' });
 
-      expect(bonuses).toEqual(['org-1:person']);
+      expect(bonuses).toEqual(['org-1:person:cs_1']);
       expect(members).toHaveLength(2);
     });
 

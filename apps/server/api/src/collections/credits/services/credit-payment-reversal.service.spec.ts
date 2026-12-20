@@ -31,8 +31,21 @@ type LedgerRow = {
 
 type LedgerWhere = {
   category?: CreditTransactionCategory | { in: CreditTransactionCategory[] };
+  OR?: { referenceType: LedgerWhere['referenceType'] }[];
   organizationId: string;
   referenceId?: string;
+  referenceType?: string | { in: string[] } | { startsWith: string };
+};
+
+const isOfType = (
+  row: LedgerRow,
+  expected: LedgerWhere['referenceType'],
+): boolean => {
+  if (expected === undefined) return true;
+  if (typeof expected === 'string') return row.referenceType === expected;
+  return 'in' in expected
+    ? expected.in.includes(row.referenceType)
+    : row.referenceType.startsWith(expected.startsWith);
 };
 
 describe('CreditPaymentReversalService', () => {
@@ -45,6 +58,8 @@ describe('CreditPaymentReversalService', () => {
       (row) =>
         row.organizationId === where.organizationId &&
         (!where.referenceId || row.referenceId === where.referenceId) &&
+        isOfType(row, where.referenceType) &&
+        (!where.OR || where.OR.some((or) => isOfType(row, or.referenceType))) &&
         (!where.category ||
           (typeof where.category === 'object'
             ? where.category.in.includes(row.category)
@@ -102,16 +117,6 @@ describe('CreditPaymentReversalService', () => {
         findMany: vi.fn(async (args: { where: LedgerWhere }) =>
           matching(args.where),
         ),
-        groupBy: vi.fn(async (args: { where: LedgerWhere }) => {
-          const sums = new Map<string, number>();
-          for (const { amount, referenceType } of matching(args.where)) {
-            sums.set(referenceType, (sums.get(referenceType) ?? 0) + amount);
-          }
-          return [...sums].map(([referenceType, amount]) => ({
-            _sum: { amount },
-            referenceType,
-          }));
-        }),
       },
       organization: { findFirst: vi.fn().mockResolvedValue(null) },
     });
@@ -139,14 +144,21 @@ describe('CreditPaymentReversalService', () => {
           _description: string,
           expiresAt: Date | undefined,
           _tx: unknown,
-          reference: { referenceId: string; referenceType: string },
+          reference: {
+            metadata: Record<string, unknown>;
+            referenceId: string;
+            referenceType: string;
+          },
         ) => {
           ledger.push({
             amount,
             billingAccountId: 'ba_1',
             category,
             id: `move_${ledger.length}`,
-            metadata: { expiresAt: expiresAt?.toISOString() },
+            metadata: {
+              ...reference.metadata,
+              expiresAt: expiresAt?.toISOString(),
+            },
             organizationId,
             referenceId: reference.referenceId,
             referenceType: reference.referenceType,
@@ -210,6 +222,117 @@ describe('CreditPaymentReversalService', () => {
     });
     await refund(10_000);
     expect(wallet.balance).toBe(1000);
+  });
+
+  it('records a reversal that found nothing left to take, once', async () => {
+    wallet.balance = 0;
+    await refund(10_000);
+    await refund(10_000);
+    expect(wallet.balance).toBe(0);
+    expect(
+      ledger
+        .filter((row) => row.referenceId === 'adj_1')
+        .map(({ amount, referenceType }) => ({ amount, referenceType })),
+    ).toEqual([{ amount: 0, referenceType: 'payment-reversal' }]);
+  });
+
+  describe('with the bonus for connecting an email', () => {
+    const dispute = { adjustmentId: 'adj_1', checkoutSessionId: SESSION };
+    const addBonus = (checkoutSessionId = SESSION) => {
+      ledger.push({
+        amount: 500,
+        billingAccountId: 'ba_1',
+        category: CreditTransactionCategory.ADD,
+        id: 'bonus_1',
+        metadata: { expiresAt: '2999-02-01T00:00:00.000Z' },
+        organizationId: ORGANIZATION,
+        referenceId: checkoutSessionId,
+        referenceType: 'agent-signup-claim',
+        source: 'agent-signup-claim',
+      });
+      wallet.balance += 500;
+    };
+
+    it('takes back the pack and the bonus that came with it', async () => {
+      addBonus();
+      await refund(10_000);
+      expect(wallet.balance).toBe(0);
+    });
+
+    it('takes the refunded share of both, and a repeated event nothing more', async () => {
+      addBonus();
+      await refund(5000);
+      expect(wallet.balance).toBe(750);
+      await refund(5000);
+      expect(wallet.balance).toBe(750);
+      await refund(10_000);
+      expect(wallet.balance).toBe(0);
+    });
+
+    it.each([
+      { left: 200, when: 'the bonus is partly spent' },
+      { left: 0, when: 'everything is spent' },
+    ])('never goes below zero when $when', async ({ left }) => {
+      addBonus();
+      wallet.balance = left;
+      await refund(10_000);
+      expect(wallet.balance).toBe(0);
+      // Credits added later are not what this payment brought.
+      wallet.balance += 300;
+      ledger.push({
+        ...ledger[0],
+        amount: 300,
+        id: 'later',
+        metadata: { expiresAt: '2999-03-01T00:00:00.000Z' },
+        referenceId: 'cs_later',
+      });
+      await refund(10_000);
+      expect(wallet.balance).toBe(300);
+    });
+
+    it('leaves the part that running work holds', async () => {
+      addBonus();
+      wallet = { balance: 500, held: 200 };
+      await refund(10_000);
+      expect(wallet).toEqual({ balance: 200, held: 200 });
+    });
+
+    it('returns what was taken from each, once, when the dispute is won', async () => {
+      addBonus();
+      wallet.balance = 900;
+      await refund(10_000);
+      expect(wallet.balance).toBe(0);
+      await service.restore(dispute);
+      await service.restore(dispute);
+      expect(wallet.balance).toBe(900);
+      await refund(10_000);
+      expect(wallet.balance).toBe(900);
+      expect(
+        ledger
+          .filter((row) => row.referenceType === 'payment-reversal-return')
+          .map(({ amount, metadata }) => [
+            metadata.purchaseTransactionId,
+            amount,
+            metadata.expiresAt,
+          ]),
+      ).toEqual([
+        ['grant_1', 400, EXPIRES_AT],
+        ['bonus_1', 500, '2999-02-01T00:00:00.000Z'],
+      ]);
+    });
+
+    it('takes neither when the win is delivered before the opening', async () => {
+      addBonus();
+      await service.restore(dispute);
+      await refund(10_000);
+      expect(wallet.balance).toBe(1500);
+    });
+
+    it('leaves a bonus that another payment brought', async () => {
+      addBonus('cs_other');
+      await refund(10_000);
+      expect(wallet.balance).toBe(500);
+    });
   });
 
   it('does nothing for a payment with no recorded revenue', async () => {

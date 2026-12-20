@@ -32,6 +32,8 @@ import { Injectable } from '@nestjs/common';
 
 /** Every credit pack grant is keyed by the Checkout session that paid for it. */
 const PURCHASE_REFERENCE_PREFIX = 'stripe-checkout-session:';
+/** The bonus for claiming a workspace, keyed by the same Checkout session. */
+export const CLAIM_BONUS_REFERENCE_TYPE = 'agent-signup-claim';
 /** Credits taken back; `referenceId` is the refund or dispute. */
 export const WITHDRAWAL_REFERENCE_TYPE = 'payment-reversal';
 /** Credits returned after the dispute was won; same `referenceId`. */
@@ -49,24 +51,46 @@ type PaymentWithdrawal = PaymentAdjustment & {
   originalGrossMinor: number;
 };
 
-type PurchaseGrant = Pick<
+/** Credits a payment brought: the pack it bought, or the bonus tied to it. */
+type PaymentGrant = Pick<
   CreditTransaction,
   'amount' | 'billingAccountId' | 'id' | 'metadata' | 'organizationId'
 >;
 
 type MovedCredits = { amount: number; available: number };
 
+/** What one refund or dispute has moved so far, per grant. */
+type AdjustmentHistory = {
+  hasWithdrawal: boolean;
+  isReturned: boolean;
+  takenByGrant: ReadonlyMap<string, number>;
+};
+
+/** The grant a withdrawal was taken from, as `applyMove` writes it. */
+function readGrantId(metadata: unknown): string | undefined {
+  if (!metadata || typeof metadata !== 'object') {
+    return undefined;
+  }
+  const { purchaseTransactionId } = metadata as {
+    purchaseTransactionId?: unknown;
+  };
+  return typeof purchaseTransactionId === 'string'
+    ? purchaseTransactionId
+    : undefined;
+}
+
 /**
- * Keeps a credit pack in step with the payment that bought it. A refund or a
- * dispute takes back the unspent part of that pack, in proportion to the money
- * returned; a dispute that is won gives it back.
+ * Keeps the credits a payment brought in step with that payment: the pack it
+ * bought and the bonus tied to it. A refund or a dispute takes back the unspent
+ * part of each, in proportion to the money returned; a dispute that is won
+ * gives it back.
  *
- * Only what is left of that one pack can move: plan credits, other packs,
+ * Only what is left of those grants can move: plan credits, other packs,
  * earned credits and credits held by running work are never touched, so the
  * wallet cannot go below zero. Each refund or dispute tracks what it already
  * took inside the same serializable transaction that moves the balance, so a
  * redelivered event never takes more than the refunded share. It can take the
- * rest of that share, if work has released credits of the pack since.
+ * rest of that share, if work has released some of those credits since.
  */
 @Traced()
 @Injectable()
@@ -87,15 +111,15 @@ export class CreditPaymentReversalService {
     if (!(input.adjustedGrossMinor > 0) || !(input.originalGrossMinor > 0)) {
       return;
     }
-    await this.move(input, 'credits.deduct', (grant, tx) =>
-      this.withdrawCore(input, grant, tx),
+    await this.move(input, 'credits.deduct', (grants, tx) =>
+      this.withdrawCore(input, grants, tx),
     );
   }
 
   /** Gives back what a dispute took once it is decided for the business. */
   async restore(input: PaymentAdjustment): Promise<void> {
-    await this.move(input, 'credits.refund', (grant, tx) =>
-      this.restoreCore(input, grant, tx),
+    await this.move(input, 'credits.refund', (grants, tx) =>
+      this.restoreCore(input, grants, tx),
     );
   }
 
@@ -103,28 +127,38 @@ export class CreditPaymentReversalService {
     input: PaymentAdjustment,
     operation: 'credits.deduct' | 'credits.refund',
     work: (
-      grant: PurchaseGrant,
+      grants: readonly PaymentGrant[],
       tx: PrismaTransactionClient,
-    ) => Promise<MovedCredits | null>,
+    ) => Promise<readonly MovedCredits[]>,
   ): Promise<void> {
     if (!usesMeteredCredits()) {
       return;
     }
-    const grant = await this.findPurchaseGrant(input.checkoutSessionId);
-    if (!grant) {
+    const organizationId = await this.findPayingOrganization(
+      input.checkoutSessionId,
+    );
+    if (!organizationId) {
       return;
     }
-    const { organizationId } = grant;
 
-    const moved = await runWithTenantContext({ organizationId }, async () =>
+    const moves = await runWithTenantContext({ organizationId }, async () =>
       retryOnCreditConflict(() =>
-        this.transactionUtil.runInTransaction((tx) => work(grant, tx), {
-          ...BALANCE_TX_OPTIONS,
-          operation,
-        }),
+        this.transactionUtil.runInTransaction(
+          async (tx) =>
+            work(
+              await this.findGrants(
+                organizationId,
+                input.checkoutSessionId,
+                tx,
+              ),
+              tx,
+            ),
+          { ...BALANCE_TX_OPTIONS, operation },
+        ),
       ),
     );
-    if (!moved) {
+    const last = moves.at(-1);
+    if (!last) {
       return;
     }
 
@@ -132,22 +166,22 @@ export class CreditPaymentReversalService {
       this.websocketService,
       this.logger,
       organizationId,
-      moved.available,
+      last.available,
     );
     await this.accessBootstrapCacheService.invalidateForOrganization(
       organizationId,
     );
     this.logger.log('payment reversal moved credits', {
       adjustmentId: input.adjustmentId,
-      amount: moved.amount,
+      amount: moves.reduce((sum, move) => sum + move.amount, 0),
       organizationId,
     });
   }
 
-  /** The grant the payment bought, in the organization its revenue is booked to. */
-  private async findPurchaseGrant(
+  /** The organization the payment's revenue is booked to. */
+  private async findPayingOrganization(
     checkoutSessionId: string,
-  ): Promise<PurchaseGrant | null> {
+  ): Promise<string | null> {
     // tenant-scope-ignore: the signed Stripe payment id establishes the organization scope
     const payment = await this.prisma.billingRevenueEvent.findFirst({
       select: { organizationId: true },
@@ -159,7 +193,22 @@ export class CreditPaymentReversalService {
       });
       return null;
     }
-    return this.prisma.creditTransaction.findFirst({
+    return payment.organizationId;
+  }
+
+  /**
+   * What the payment brought, the pack first. Read in the transaction that
+   * moves the credits, so a bonus granted at the same time conflicts with it
+   * instead of being missed.
+   */
+  private async findGrants(
+    organizationId: string,
+    checkoutSessionId: string,
+    tx: PrismaTransactionClient,
+  ): Promise<PaymentGrant[]> {
+    // sql-risk-audit: ignore unbounded-read -- One payment's grants: the pack it bought and at most one bonus.
+    return tx.creditTransaction.findMany({
+      orderBy: { createdAt: 'asc' },
       select: {
         amount: true,
         billingAccountId: true,
@@ -167,83 +216,114 @@ export class CreditPaymentReversalService {
         metadata: true,
         organizationId: true,
       },
-      where: scopedWhere(payment.organizationId, {
+      where: scopedWhere(organizationId, {
         category: CreditTransactionCategory.ADD,
+        OR: [
+          { referenceType: { startsWith: PURCHASE_REFERENCE_PREFIX } },
+          { referenceType: CLAIM_BONUS_REFERENCE_TYPE },
+        ],
         referenceId: checkoutSessionId,
-        referenceType: { startsWith: PURCHASE_REFERENCE_PREFIX },
       }),
     });
   }
 
   private async withdrawCore(
     input: PaymentWithdrawal,
-    grant: PurchaseGrant,
+    grants: readonly PaymentGrant[],
     tx: PrismaTransactionClient,
-  ): Promise<MovedCredits | null> {
-    const wallet = await this.walletOf(grant, tx);
-    if (!wallet) {
-      return null;
-    }
-    const { isReturned, taken } = await this.movedSoFar(input, grant, tx);
-    if (isReturned) {
+  ): Promise<MovedCredits[]> {
+    const history = await this.historyOf(input, grants, tx);
+    if (history.isReturned) {
       // The dispute is settled in the business's favor; its opening, when it
       // is delivered late or again, must not take the credits.
-      return null;
+      return [];
     }
 
     const share = Math.min(
       1,
       input.adjustedGrossMinor / input.originalGrossMinor,
     );
-    const due = Math.round(grant.amount * share) - taken;
-    const amount = Math.min(due, await this.unspentOf(grant, wallet, tx));
-    if (!(amount > 0)) {
-      return null;
+    let { hasWithdrawal } = history;
+    const moves: MovedCredits[] = [];
+    for (const grant of grants) {
+      const wallet = await this.walletOf(grant, tx);
+      if (!wallet) {
+        continue;
+      }
+      const due =
+        Math.round(grant.amount * share) -
+        (history.takenByGrant.get(grant.id) ?? 0);
+      const amount = Math.max(
+        0,
+        Math.min(due, await this.unspentOf(grant, wallet, tx)),
+      );
+      // The first row is written even when nothing is left to take: it is what
+      // tells a later bonus that its payment was reversed.
+      if (amount === 0 && hasWithdrawal) {
+        continue;
+      }
+      hasWithdrawal = true;
+      moves.push(
+        await this.applyMove(
+          {
+            amount,
+            balanceDelta: -amount,
+            category: CreditTransactionCategory.EXPIRE,
+            description: 'Payment refunded or disputed',
+            referenceId: input.adjustmentId,
+            referenceType: WITHDRAWAL_REFERENCE_TYPE,
+          },
+          grant,
+          wallet,
+          tx,
+        ),
+      );
     }
-    return this.applyMove(
-      {
-        amount,
-        balanceDelta: -amount,
-        category: CreditTransactionCategory.EXPIRE,
-        description: 'Payment refunded or disputed',
-        referenceId: input.adjustmentId,
-        referenceType: WITHDRAWAL_REFERENCE_TYPE,
-      },
-      grant,
-      wallet,
-      tx,
-    );
+    return moves;
   }
 
   private async restoreCore(
     input: PaymentAdjustment,
-    grant: PurchaseGrant,
+    grants: readonly PaymentGrant[],
     tx: PrismaTransactionClient,
-  ): Promise<MovedCredits | null> {
-    const wallet = await this.walletOf(grant, tx);
-    if (!wallet) {
-      return null;
-    }
-    const { isReturned, taken } = await this.movedSoFar(input, grant, tx);
-    if (isReturned) {
-      return null;
-    }
-    // Recorded even when nothing comes back: Stripe does not deliver events in
-    // order, and this row is what stops an opening that arrives after the win.
-    const amount = isUnexpired(this.packOf(grant), new Date()) ? taken : 0;
-    return this.applyMove(
-      {
-        amount,
-        balanceDelta: amount,
-        category: CreditTransactionCategory.ADD,
-        description: 'Payment dispute resolved',
-        referenceId: input.adjustmentId,
-        referenceType: RETURN_REFERENCE_TYPE,
-      },
-      grant,
-      wallet,
+  ): Promise<MovedCredits[]> {
+    const { isReturned, takenByGrant } = await this.historyOf(
+      input,
+      grants,
       tx,
     );
+    if (isReturned) {
+      return [];
+    }
+    const moves: MovedCredits[] = [];
+    for (const grant of grants) {
+      const wallet = await this.walletOf(grant, tx);
+      if (!wallet) {
+        continue;
+      }
+      // Recorded even when nothing comes back: Stripe does not deliver events
+      // in order, and this row is what stops an opening that arrives after the
+      // win.
+      const amount = isUnexpired(this.retainedOf(grant), new Date())
+        ? (takenByGrant.get(grant.id) ?? 0)
+        : 0;
+      moves.push(
+        await this.applyMove(
+          {
+            amount,
+            balanceDelta: amount,
+            category: CreditTransactionCategory.ADD,
+            description: 'Payment dispute resolved',
+            referenceId: input.adjustmentId,
+            referenceType: RETURN_REFERENCE_TYPE,
+          },
+          grant,
+          wallet,
+          tx,
+        ),
+      );
+    }
+    return moves;
   }
 
   private async applyMove(
@@ -255,11 +335,11 @@ export class CreditPaymentReversalService {
       referenceId: string;
       referenceType: string;
     },
-    grant: PurchaseGrant,
+    grant: PaymentGrant,
     wallet: ICreditWalletSnapshot,
     tx: PrismaTransactionClient,
   ): Promise<MovedCredits> {
-    const { expiresAt } = this.packOf(grant);
+    const { expiresAt } = this.retainedOf(grant);
     const after = await this.creditBalanceService.applyDelta(
       grant.organizationId,
       {
@@ -288,9 +368,9 @@ export class CreditPaymentReversalService {
     return { amount: move.amount, available: after.available };
   }
 
-  /** The wallet the pack was added to, or null once the organization left it. */
+  /** The wallet the grant was added to, or null once the organization left it. */
   private async walletOf(
-    grant: PurchaseGrant,
+    grant: PaymentGrant,
     tx: PrismaTransactionClient,
   ): Promise<ICreditWalletSnapshot | null> {
     const { organizationId } = grant;
@@ -312,42 +392,55 @@ export class CreditPaymentReversalService {
   }
 
   /** What this refund or dispute already took, and whether its win was booked. */
-  private async movedSoFar(
+  private async historyOf(
     input: PaymentAdjustment,
-    grant: PurchaseGrant,
+    grants: readonly PaymentGrant[],
     tx: PrismaTransactionClient,
-  ): Promise<{ isReturned: boolean; taken: number }> {
-    const moves = await tx.creditTransaction.groupBy({
-      by: ['referenceType'],
-      _sum: { amount: true },
-      where: scopedWhere(grant.organizationId, {
+  ): Promise<AdjustmentHistory> {
+    const takenByGrant = new Map<string, number>();
+    const organizationId = grants[0]?.organizationId;
+    if (!organizationId) {
+      return { hasWithdrawal: false, isReturned: false, takenByGrant };
+    }
+    // sql-risk-audit: ignore unbounded-read -- One refund's or dispute's own rows: a withdrawal and a return per grant, plus one for each later top-up of the share.
+    const moves = await tx.creditTransaction.findMany({
+      select: { amount: true, metadata: true, referenceType: true },
+      where: scopedWhere(organizationId, {
         referenceId: input.adjustmentId,
         referenceType: {
           in: [WITHDRAWAL_REFERENCE_TYPE, RETURN_REFERENCE_TYPE],
         },
       }),
     });
-    const moveOf = (referenceType: string) =>
-      moves.find((move) => move.referenceType === referenceType);
+    const withdrawals = moves.filter(
+      (move) => move.referenceType === WITHDRAWAL_REFERENCE_TYPE,
+    );
+    for (const { amount, metadata } of withdrawals) {
+      const grantId = readGrantId(metadata);
+      if (grantId) {
+        takenByGrant.set(grantId, (takenByGrant.get(grantId) ?? 0) + amount);
+      }
+    }
     return {
-      isReturned: moveOf(RETURN_REFERENCE_TYPE) !== undefined,
-      taken: moveOf(WITHDRAWAL_REFERENCE_TYPE)?._sum.amount ?? 0,
+      hasWithdrawal: withdrawals.length > 0,
+      isReturned: withdrawals.length < moves.length,
+      takenByGrant,
     };
   }
 
   /**
-   * What is left of the pack, by the same spending order a plan reset uses.
-   * A pack is recognized by its expiry, one exact year after its purchase.
+   * What is left of the grant, by the same spending order a plan reset uses.
+   * A grant is recognized by its expiry, one exact year after it was made.
    * Held credits are left out: the work that holds them is already running.
    */
   private async unspentOf(
-    grant: PurchaseGrant,
+    grant: PaymentGrant,
     wallet: ICreditWalletSnapshot,
     tx: PrismaTransactionClient,
   ): Promise<number> {
-    const { expiresAt } = this.packOf(grant);
+    const { expiresAt } = this.retainedOf(grant);
     if (!expiresAt) {
-      // Without its expiry the pack cannot be told from other lasting grants.
+      // Without its expiry the grant cannot be told from other lasting grants.
       return 0;
     }
     const { grants } = await readResetRetention(
@@ -360,7 +453,7 @@ export class CreditPaymentReversalService {
       .reduce((sum, retained) => sum + retained.amount, 0);
   }
 
-  private packOf(grant: PurchaseGrant): RetainedCreditGrant {
+  private retainedOf(grant: PaymentGrant): RetainedCreditGrant {
     const expiresAt = readExpiresAt(grant.metadata);
     return { amount: grant.amount, ...(expiresAt ? { expiresAt } : {}) };
   }
