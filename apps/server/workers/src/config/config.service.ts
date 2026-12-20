@@ -1,5 +1,6 @@
 import {
   createServiceConfig,
+  higgsfieldSchema,
   type IEnvConfig,
   microservicesSchema,
   postgresSchema,
@@ -32,6 +33,8 @@ export class ConfigService extends createServiceConfig<WorkersEnvConfig>({
     // microservices URLs default to localhost in self-hosted instead of
     // silently resolving to undefined.
     microservicesSchema,
+    // The weekly model scan samples Higgsfield's estimate endpoint.
+    higgsfieldSchema,
   ],
   extend: {
     META_CAPI_ACCESS_TOKEN: Joi.string().trim().optional().allow(''),
