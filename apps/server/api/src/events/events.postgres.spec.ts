@@ -76,6 +76,19 @@ describe.skipIf(!connectionString)(
   () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
+      log: [{ emit: 'event', level: 'query' }],
+    });
+    // Every credit-table write this suite's own client sends. Other suites write
+    // credit rows to the same database in parallel, so row counts prove nothing.
+    const creditWrites: string[] = [];
+    prisma.$on('query', ({ query }) => {
+      if (
+        /\b(INSERT INTO|UPDATE|DELETE FROM)\b[^;]*\bcredit_(transactions|balances|reservations)\b/i.test(
+          query,
+        )
+      ) {
+        creditWrites.push(query);
+      }
     });
     const email = `buyer-${randomUUID()}@example.com`;
 
@@ -1057,19 +1070,14 @@ describe.skipIf(!connectionString)(
     });
 
     it('charges no credits for a guest order, whether it succeeds or fails', async () => {
-      const ledger = () =>
-        Promise.all([
-          prisma.creditTransaction.count(),
-          prisma.creditBalance.count(),
-        ]);
-      const before = await ledger();
+      creditWrites.length = 0;
       const succeeded = await payFor([LOOK_A]);
       await settle(succeeded.orderId);
       refuseEveryPhoto();
       const refused = await payFor([LOOK_A]);
       await settle(refused.orderId);
 
-      expect(await ledger()).toEqual(before);
+      expect(creditWrites).toEqual([]);
     });
 
     it('lets the buyer retry a failed photo for free, up to twice, and never when the picture itself was refused', async () => {
