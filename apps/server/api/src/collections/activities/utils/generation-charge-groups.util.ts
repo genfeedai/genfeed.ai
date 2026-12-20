@@ -16,11 +16,16 @@ interface FoldedCharges {
   isRead: boolean;
 }
 
-/** The charge rows folded into each of the given rows, and what they add up to. */
+/**
+ * The charge rows folded into each of the given rows, and what they add up to.
+ * The sum covers every charge; the ids and the read state only those a member
+ * limited to `memberBrandIds` may read.
+ */
 async function loadFoldedCharges(
   prisma: PrismaService,
   organizationId: string,
   activityIds: string[],
+  memberBrandIds?: readonly string[],
 ): Promise<Map<string, FoldedCharges>> {
   const folded = new Map<string, FoldedCharges>();
   // sql-risk-audit: ignore unbounded-read -- Only the charge rows folded into the generations of one activity page. A take could drop a charge and understate what a generation cost.
@@ -41,18 +46,19 @@ async function loadFoldedCharges(
   });
   const amounts = new Map(charges.map(({ amount, id }) => [id, amount]));
   for (const row of rows) {
-    const { entityId, foldedIntoId, id, isRead } = normalizeActivityDocument(
-      row as ActivityDocument,
-    );
+    const { brandId, entityId, foldedIntoId, id, isRead } =
+      normalizeActivityDocument(row as ActivityDocument);
     if (!entityId || !foldedIntoId) continue;
     const entry = folded.get(foldedIntoId) ?? {
       activityIds: [],
       credits: 0,
       isRead: true,
     };
-    entry.activityIds.push(id);
     entry.credits += amounts.get(entityId) ?? 0;
-    entry.isRead &&= Boolean(isRead);
+    if (!memberBrandIds || (brandId && memberBrandIds.includes(brandId))) {
+      entry.activityIds.push(id);
+      entry.isRead &&= Boolean(isRead);
+    }
     folded.set(foldedIntoId, entry);
   }
   return folded;
@@ -70,6 +76,7 @@ export const foldGenerationCharges = traced(
   async (
     prisma: PrismaService,
     activities: ActivityDocument[],
+    memberBrandIds?: readonly string[],
   ): Promise<ActivityDocument[]> => {
     const idsByOrganization = new Map<string, string[]>();
     for (const { id, key, organizationId } of activities) {
@@ -82,7 +89,7 @@ export const foldGenerationCharges = traced(
       (
         await Promise.all(
           [...idsByOrganization].map(([organizationId, ids]) =>
-            loadFoldedCharges(prisma, organizationId, ids),
+            loadFoldedCharges(prisma, organizationId, ids, memberBrandIds),
           ),
         )
       ).flatMap((entries) => [...entries]),

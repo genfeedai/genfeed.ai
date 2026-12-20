@@ -51,6 +51,11 @@ function matchesField(actual: unknown, filter: unknown): boolean {
       );
     return contains(value, filter.array_contains);
   }
+  if (typeof filter.contains === 'string')
+    return (
+      typeof actual === 'string' &&
+      actual.toLowerCase().includes(filter.contains.toLowerCase())
+    );
   const operators: Record<string, (bound: unknown) => boolean> = {
     gt: (bound) => comparable(actual) > comparable(bound),
     gte: (bound) => comparable(actual) >= comparable(bound),

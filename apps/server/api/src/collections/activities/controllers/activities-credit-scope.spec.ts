@@ -101,7 +101,7 @@ describe('credit activity tenant scope', () => {
     );
 
     expect(page).toEqual({ docs: [priced] });
-    expect(foldGenerationCharges).toHaveBeenCalledWith([generation]);
+    expect(foldGenerationCharges).toHaveBeenCalledWith([generation], undefined);
   });
 
   it('rejects a foreign organization filter', async () => {
