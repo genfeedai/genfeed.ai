@@ -1135,11 +1135,9 @@
     "newThread": "Nouveau fil",
     "calendar": "Calendrier",
     "more": "Plus",
-    "keep": "Garder",
-    "hide": "Masquer",
-    "keepPage": "Garder {page} dans la barre latérale",
-    "hidePage": "Masquer {page} de la barre latérale",
-    "backToThreads": "Retour aux fils",
+    "pinPage": "Épingler {page} dans la barre latérale",
+    "unpinPage": "Désépingler {page} de la barre latérale",
+    "back": "Retour",
     "needYou": "{count, plural, one {# fil a besoin de vous} other {# fils ont besoin de vous}}"
   },
   "appRail": {

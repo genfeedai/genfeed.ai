@@ -690,7 +690,7 @@ test.describe('Agent assistant and thread list', () => {
     ).toHaveCount(0);
     const resolvedToggle = panel.getByRole('button', { name: /^Resolved/ });
     await expect(resolvedToggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(resolvedToggle).toHaveText(/^Resolved\s*·\s*1$/);
+    await expect(resolvedToggle).toHaveText(/^Resolved\s*1$/);
     await resolvedToggle.click();
     const resolvedRow = panel
       .getByTestId('agent-threads-panel-group-resolved')

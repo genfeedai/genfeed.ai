@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { Library } from 'lucide-react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import AppSidebarFrame from './AppSidebarFrame';
 
 describe('AppSidebarFrame', () => {
@@ -67,5 +67,38 @@ describe('AppSidebarFrame', () => {
     const assistant = screen.getByTestId('app-sidebar-assistant');
     expect(assistant.querySelectorAll('svg')).toHaveLength(1);
     expect(assistant).toHaveTextContent('AssistantRuns your threads');
+  });
+
+  it('gives the column to the page menu, under Back and above the account', () => {
+    const onOpen = vi.fn();
+    render(
+      <AppSidebarFrame
+        assistant={{
+          href: '/agent',
+          isActive: false,
+          label: 'Assistant',
+          subtitle: 'Runs your threads',
+        }}
+        back={{ label: 'Back', onOpen }}
+        footer={<p>Account</p>}
+        label="Main navigation"
+        more={<p>More</p>}
+        newThread={{ href: '/', isActive: false, label: 'New thread' }}
+        pages={[
+          { href: '/lib', icon: Library, id: 'library', label: 'Library' },
+        ]}
+      >
+        <p>Calendar</p>
+      </AppSidebarFrame>,
+    );
+
+    const sidebar = screen.getByTestId('app-sidebar');
+    expect(sidebar).toHaveTextContent(/^BackCalendarAccount$/);
+    expect(
+      screen.getByRole('navigation', { name: 'Main navigation' }),
+    ).toHaveTextContent(/^BackCalendar$/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(onOpen).toHaveBeenCalledOnce();
   });
 });

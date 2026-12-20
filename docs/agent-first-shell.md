@@ -16,16 +16,19 @@ and in the phone drawer. There is no app rail and no app switcher.
 
 - The assistant stays at the top, then New thread, the pages the person keeps,
   and More.
-- More lists every available page. Keep or Hide decides, per device, whether a
-  page stays in the sidebar. Library, Calendar and Analytics are kept by
+- More lists every available page. The pin beside a page decides, per device,
+  whether it stays in the sidebar. Library, Calendar and Analytics are kept by
   default; Messages is not. A hidden page shows while it is open, and its URL
   always works.
 - Until the organization's settings are read, a kept page that depends on them
   holds its place with a placeholder that opens nothing, so the rows under it
   do not move. A page the organization does not have, or a failed read, closes
   the gap.
-- The threads fill the rest. A page with its own menu takes their place, with
-  Back to threads above it.
+- The threads fill the rest. Snoozed and Resolved stay at the foot of the
+  list, above the account, while the other groups scroll.
+- A page with its own menu replaces the whole main menu: Back on top, then the
+  section's name, its action and its items. The account row stays. Back returns
+  to the main menu.
 - Opening a thread scrolls its row into view once, unless it is already visible
   or the person is using the list.
 - The list starts with the newest threads. Load more at the end of Earlier reads

@@ -10,18 +10,19 @@ import {
   PopoverTrigger,
 } from '@ui/primitives/popover';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
-import { Ellipsis, Lock } from 'lucide-react';
+import { Ellipsis, Lock, Pin } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useKeepRoutesPrefetched } from '@/hooks/navigation/use-keep-routes-prefetched/use-keep-routes-prefetched';
 import type {
   AppSidebarMoreLink,
+  AppSidebarMorePage,
   AppSidebarMoreProps,
 } from '@/props/ui/app-sidebar.props';
 
 /**
- * Every page in one menu. A name opens its page; Keep or Hide beside it
+ * Every page in one menu. A name opens its page; the pin beside it
  * decides whether the page stays in the sidebar.
  */
 export default function AppSidebarMore({
@@ -44,6 +45,9 @@ export default function AppSidebarMore({
       : [],
   );
   const hasUnread = unreadLabels.length > 0;
+
+  const pinLabel = (page: AppSidebarMorePage) =>
+    translate(page.isKept ? 'unpinPage' : 'pinPage', { page: page.label });
 
   const renderLink = (page: AppSidebarMoreLink) => {
     const Icon = page.icon;
@@ -141,18 +145,21 @@ export default function AppSidebarMore({
           >
             {renderLink(page)}
             <Button
-              ariaLabel={translate(page.isKept ? 'hidePage' : 'keepPage', {
-                page: page.label,
-              })}
+              ariaLabel={pinLabel(page)}
               className="mr-1 shrink-0"
+              icon={
+                <Pin
+                  aria-hidden="true"
+                  className={cn('size-4', page.isKept && 'fill-current')}
+                />
+              }
               onClick={() => onKeepChange(page.id, !page.isKept)}
-              size={ButtonSize.MICRO}
+              size={ButtonSize.ICON}
+              tooltip={pinLabel(page)}
               type="button"
               variant={ButtonVariant.GHOST}
               withWrapper={false}
-            >
-              {translate(page.isKept ? 'hide' : 'keep')}
-            </Button>
+            />
           </div>
         ))}
         {extraPages.map((page) => (

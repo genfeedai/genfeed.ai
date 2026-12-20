@@ -16,7 +16,7 @@ const FRAME_STYLE = {
 
 /**
  * The protected app frame as markup: the top bar across the window, then the
- * one rounded panel (sidebar and page) at the same size and place as
+ * one square frame (sidebar and page) at the same size and place as
  * `AppLayout`, holding placeholders instead of data. It takes everything it
  * draws as props and reads neither the pathname nor the session, so it can
  * stand in a Suspense fallback that is prerendered with the page.
@@ -55,7 +55,7 @@ export default function WorkspaceFrame({ label }: WorkspaceFrameProps) {
 
       <div className="flex min-h-0 flex-1 md:px-2 md:pb-2">
         <div
-          className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background md:rounded-xl md:border md:border-border"
+          className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background md:border md:border-border"
           data-testid="workspace-frame-skeleton-panel"
         >
           <div

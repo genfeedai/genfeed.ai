@@ -1,7 +1,7 @@
-import { waitRealTime } from '@e2e/utils/real-time';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
+import { openMainMenu } from '../../utils/app-chrome';
 import { expectNoErrorOverlay, tryClick } from '../../utils/route-assertions';
 
 /**
@@ -279,11 +279,17 @@ test.describe('Shell — navigation interactions', () => {
     await expect(sidebar, 'app sidebar should be visible').toBeVisible({
       timeout: 10_000,
     });
+    // The section's menu replaces the main menu until Back.
+    await expect(sidebar.getByTestId('app-sidebar-back')).toBeVisible();
+    await expect(sidebar.getByTestId('app-sidebar-assistant')).toHaveCount(0);
+    await openMainMenu(authenticatedPage);
     await expect(sidebar.getByTestId('app-sidebar-assistant')).toBeVisible();
 
     const library = sidebar.getByTestId('app-sidebar-page-library');
     await library.click();
     await authenticatedPage.waitForURL(/\/library\//, { timeout: 30_000 });
+    await expect(library).toHaveCount(0);
+    await openMainMenu(authenticatedPage);
     await expect(library).toHaveAttribute('aria-current', 'page');
 
     await assertHealthy(authenticatedPage);
@@ -297,7 +303,7 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    const sidebar = authenticatedPage.getByTestId('app-sidebar');
+    const sidebar = await openMainMenu(authenticatedPage);
     const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');
 
     // Workspace is not a default page: it shows only while it is open.
@@ -335,7 +341,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('More keeps and hides a page, and a short window keeps Settings visible', async ({
+  test('More pins and unpins a page, and a short window keeps Settings visible', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ height: 440, width: 1280 });
@@ -344,7 +350,7 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    const sidebar = authenticatedPage.getByTestId('app-sidebar');
+    const sidebar = await openMainMenu(authenticatedPage);
     const messages = sidebar.getByTestId('app-sidebar-page-messages');
     const menu = authenticatedPage.getByTestId('app-sidebar-more-menu');
     await expect(
@@ -358,9 +364,9 @@ test.describe('Shell — navigation interactions', () => {
     await expect(
       menu.getByTestId('app-sidebar-more-item-messages'),
     ).toBeVisible();
-    await menu.getByRole('button', { name: /^Keep Messages/ }).click();
+    await menu.getByRole('button', { name: /^Pin Messages/ }).click();
     await expect(messages).toHaveCount(1);
-    await menu.getByRole('button', { name: /^Hide Messages/ }).click();
+    await menu.getByRole('button', { name: /^Unpin Messages/ }).click();
     await expect(messages).toHaveCount(0);
 
     await authenticatedPage.keyboard.press('Escape');
@@ -369,7 +375,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('sidebar pages keep one active highlight that follows the clicked page', async ({
+  test('sidebar pages keep one active highlight, on the page that is open', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(`${BRAND_BASE}/library/assets`, {
@@ -377,7 +383,8 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    const pages = authenticatedPage.getByTestId('app-sidebar-pages');
+    const sidebar = await openMainMenu(authenticatedPage);
+    const pages = sidebar.getByTestId('app-sidebar-pages');
     const highlight = pages.locator('[data-sidebar-active-highlight]');
     await expect(highlight).toHaveCount(1);
     await expect(
@@ -386,9 +393,10 @@ test.describe('Shell — navigation interactions', () => {
         .locator('[data-sidebar-active-highlight]'),
     ).toHaveCount(1);
 
-    await startTrackingHighlight(authenticatedPage, 'app-sidebar-pages');
     await pages.getByTestId('app-sidebar-page-analytics').click();
     await authenticatedPage.waitForURL(/\/analytics/, { timeout: 30_000 });
+    await expect(pages).toHaveCount(0);
+    await openMainMenu(authenticatedPage);
 
     await expect(highlight).toHaveCount(1);
     await expect(
@@ -396,8 +404,6 @@ test.describe('Shell — navigation interactions', () => {
         .getByTestId('app-sidebar-page-analytics')
         .locator('[data-sidebar-active-highlight]'),
     ).toHaveCount(1);
-    await waitRealTime(400);
-    expectNoSnapBack(await stopTrackingHighlight(authenticatedPage));
 
     await assertHealthy(authenticatedPage);
   });
@@ -418,6 +424,7 @@ test.describe('Shell — navigation interactions', () => {
     const drawer = authenticatedPage.getByRole('dialog', {
       name: 'Navigation',
     });
+    await openMainMenu(drawer);
     const assistant = drawer.getByTestId('app-sidebar-assistant');
     await expect(assistant).toBeVisible();
 

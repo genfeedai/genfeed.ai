@@ -324,10 +324,10 @@ export default function AppLayout({
                 className={cn(
                   'flex flex-1 flex-col bg-background',
                   lockViewportHeight && 'min-h-0',
-                  // Menu, page and side panel share one rounded panel; 1px
+                  // Menu, page and side panel share one square frame; 1px
                   // lines divide them.
                   hasChrome &&
-                    'md:min-h-0 md:flex-row md:overflow-hidden md:rounded-xl md:border md:border-border',
+                    'md:min-h-0 md:flex-row md:overflow-hidden md:border md:border-border',
                 )}
               >
                 {hasChrome ? desktopSidebar : null}

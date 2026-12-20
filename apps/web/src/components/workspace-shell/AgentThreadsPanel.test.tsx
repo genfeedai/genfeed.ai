@@ -204,14 +204,31 @@ describe('AgentThreadsPanel', () => {
       'Working· 1',
       'Ready for review· 1',
       'Earlier· 1',
-      'Snoozed· 1',
-      'Resolved· 1',
+      'Snoozed1',
+      'Resolved1',
     ]);
     for (const name of ['Earlier', 'Snoozed', 'Resolved']) {
       expect(section(name)).toHaveAttribute('aria-expanded', 'false');
     }
     expect(screen.queryByRole('link', { name: /Old idea/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Shipped reel/ })).toBeNull();
+  });
+
+  it('keeps snoozed and resolved at the foot, out of the list that scrolls', async () => {
+    const user = userEvent.setup();
+    useAgentChatStore.getState().setThreadSnoozed('running', true);
+    renderPanel();
+    const foot = screen.getByTestId('agent-threads-panel-foot');
+
+    expect(foot).toContainElement(section('Snoozed'));
+    expect(foot).toContainElement(section('Resolved'));
+    expect(foot).not.toContainElement(section('Needs you'));
+    expect(foot).not.toContainElement(section('Earlier'));
+
+    await user.click(section('Resolved'));
+    expect(foot).toContainElement(
+      screen.getByRole('link', { name: /Shipped reel/ }),
+    );
   });
 
   it('opens one fold without the others', async () => {
@@ -512,7 +529,7 @@ describe('AgentThreadsPanel', () => {
       await user.click(
         await screen.findByRole('menuitem', { name: 'Wait for generation' }),
       );
-      expect(section('Snoozed')).toHaveTextContent('Snoozed· 1');
+      expect(section('Snoozed')).toHaveTextContent('Snoozed1');
       panel.unmount();
       act(() =>
         store.settleUiActionRun('video', 'take', { status: 'completed' }),
@@ -586,7 +603,7 @@ describe('AgentThreadsPanel', () => {
       const onLoadMoreResolved = vi.fn();
       const user = userEvent.setup();
       renderPanel({ hasMoreResolved: true, onLoadMoreResolved });
-      expect(section('Resolved')).toHaveTextContent('Resolved· 1+');
+      expect(section('Resolved')).toHaveTextContent('Resolved1+');
       expect(
         screen.queryByRole('button', { name: 'Load more resolved' }),
       ).toBeNull();

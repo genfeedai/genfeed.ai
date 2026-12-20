@@ -527,6 +527,25 @@ describe('MenuShared', () => {
     expect(screen.getByRole('link', { name: 'Library' })).toBeInTheDocument();
   });
 
+  it('names the section once, above its action', () => {
+    render(
+      <MenuShared
+        config={{
+          items: [{ href: '/publishing/posts', label: 'Posts' }],
+          logoHref: '/',
+          primaryAction: { href: '/publishing/new', label: 'New Post' },
+        }}
+        sectionLabel="Publishing"
+      />,
+    );
+
+    const name = screen.getByText('Publishing');
+    const action = screen.getByTestId('sidebar-primary-action');
+    expect(name.compareDocumentPosition(action)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   it('renders named menu groups as static section headers by default', () => {
     const groupedConfig: MenuConfig = {
       items: [

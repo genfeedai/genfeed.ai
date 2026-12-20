@@ -5,7 +5,7 @@ import { useAccessState } from '@genfeedai/contexts/providers/access-state/acces
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import { useOptionalUser } from '@genfeedai/contexts/user/user-context/user-context';
-import { ButtonSize, ButtonVariant, PlatformRole } from '@genfeedai/contracts';
+import { PlatformRole } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createBrandAppRoute,
@@ -18,8 +18,6 @@ import type {
 } from '@genfeedai/contracts/interfaces/ui/app-rail.interface';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
-import { Button } from '@ui/primitives/button';
-import { ArrowLeft } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type MouseEvent, Suspense, useState } from 'react';
@@ -154,13 +152,16 @@ function AppProtectedSidebarContent({
   const needsYouCount = groups.needsYou.length;
 
   const activeAppId = getActiveAppId(apps, pathname) ?? null;
-  // A page's own menu takes the place of the threads until the person asks for
-  // them back, and again once they open a page.
-  const sectionKey = activeAppId ?? pathname;
-  const [areThreadsShownOver, setAreThreadsShownOver] = useState(false);
-  useResetOnChange([sectionKey], () => setAreThreadsShownOver(false));
+  // A page that may still turn out to be there holds its place, so the rows
+  // under it do not move once it is known.
+  const possibleActiveAppId = getActiveAppId(possibleApps, pathname);
+  // A page's own menu takes the place of the main menu until the person goes
+  // back to it, and again once they open a page.
+  const sectionKey = possibleActiveAppId ?? pathname;
+  const [isMainMenuShownOver, setIsMainMenuShownOver] = useState(false);
+  useResetOnChange([sectionKey], () => setIsMainMenuShownOver(false));
   const isModuleMenuShown =
-    Boolean(moduleMenu) && (isAdminRoute || !areThreadsShownOver);
+    Boolean(moduleMenu) && (isAdminRoute || !isMainMenuShownOver);
 
   const assistantHref = activeHref(APP_ROUTES.AGENT.ROOT);
   const newThreadHref = activeHref(APP_ROUTES.AGENT.NEW);
@@ -253,7 +254,7 @@ function AppProtectedSidebarContent({
         ? translateRail('locked', { app: label })
         : undefined,
       onOpen: () => {
-        setAreThreadsShownOver(false);
+        setIsMainMenuShownOver(false);
         if (app.id === LIBRARY_APP_ID) clearUnseenGenerations();
         captureAppRailNavigation({
           from_app: activeAppId,
@@ -273,9 +274,6 @@ function AppProtectedSidebarContent({
       isKept: keptPages[app.id] ?? false,
     }));
 
-  // A page that may still turn out to be there holds its place, so the rows
-  // under it do not move once it is known.
-  const possibleActiveAppId = getActiveAppId(possibleApps, pathname);
   const sidebarPages = possibleApps
     .filter((app) => app.id !== AGENT_APP_ID)
     .toSorted((a, b) => getPageRank(a.id) - getPageRank(b.id))
@@ -335,7 +333,7 @@ function AppProtectedSidebarContent({
     { app, href }: AppRailNavigationItem,
     via: AppRailNavigationVia,
   ) => {
-    setAreThreadsShownOver(false);
+    setIsMainMenuShownOver(false);
     if (app.id === LIBRARY_APP_ID) clearUnseenGenerations();
     captureAppRailNavigation({
       from_app: activeAppId,
@@ -420,6 +418,14 @@ function AppProtectedSidebarContent({
               }
             : undefined
         }
+        back={
+          isModuleMenuShown
+            ? {
+                label: translate('back'),
+                onOpen: () => setIsMainMenuShownOver(true),
+              }
+            : undefined
+        }
         footer={footer}
         label={translate('navigation')}
         more={
@@ -442,25 +448,7 @@ function AppProtectedSidebarContent({
         search={search}
       >
         {isModuleMenuShown ? (
-          <>
-            <div className="shrink-0 px-1.5 pt-1.5">
-              <Button
-                className="w-full"
-                data-testid="app-sidebar-back-to-threads"
-                onClick={() => setAreThreadsShownOver(true)}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.GHOST}
-                withWrapper={false}
-              >
-                <ArrowLeft
-                  aria-hidden="true"
-                  className="size-4 text-muted-foreground"
-                />
-                {translate('backToThreads')}
-              </Button>
-            </div>
-            {embeddedMenu}
-          </>
+          embeddedMenu
         ) : agentApiService ? (
           <DirectoryThreadsPanel
             apiService={agentApiService}

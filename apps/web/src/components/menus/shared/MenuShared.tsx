@@ -125,17 +125,7 @@ export default function MenuShared({
           </Link>
         </div>
       )}
-      {sectionLabel ? (
-        <CollapsibleGroup
-          label={sectionLabel}
-          isDrillDown={false}
-          storageKey={`__${sectionLabel.toLowerCase()}__`}
-        >
-          <MenuSharedGroupedItems groups={groupedItems} {...sharedGroupProps} />
-        </CollapsibleGroup>
-      ) : (
-        <MenuSharedGroupedItems groups={groupedItems} {...sharedGroupProps} />
-      )}
+      <MenuSharedGroupedItems groups={groupedItems} {...sharedGroupProps} />
     </>
   );
 
@@ -186,6 +176,14 @@ export default function MenuShared({
               <div className="px-3 pt-2">{topSlotContent}</div>
             ) : null}
 
+            {sectionLabel && !(nestedGroup && nestedGroupId) ? (
+              <div className="shrink-0 px-3">
+                <CollapsibleGroup label={sectionLabel} isDrillDown={false}>
+                  {null}
+                </CollapsibleGroup>
+              </div>
+            ) : null}
+
             {/* Primary actions */}
             {showPrimaryItems ? (
               <MenuSharedPrimaryAction
@@ -199,17 +197,6 @@ export default function MenuShared({
 
             {bodyContent ? (
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                {sectionLabel ? (
-                  <div className="shrink-0 px-3">
-                    <CollapsibleGroup
-                      label={sectionLabel}
-                      isDrillDown={false}
-                      storageKey={`__${sectionLabel.toLowerCase()}__`}
-                    >
-                      {null}
-                    </CollapsibleGroup>
-                  </div>
-                ) : null}
                 <div className="min-h-0 flex-1 overflow-hidden">
                   {bodyContent}
                 </div>

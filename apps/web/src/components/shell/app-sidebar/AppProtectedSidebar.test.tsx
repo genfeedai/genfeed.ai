@@ -273,6 +273,7 @@ describe('AppProtectedSidebar', () => {
       state.pendingAppIds = ['messages'];
       state.pathname = MESSAGES_PATH;
       renderSidebar({ moduleMenu: conversations });
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
       expect(rows()).toContain('app-sidebar-page-pending-messages');
     });
@@ -298,12 +299,12 @@ describe('AppProtectedSidebar', () => {
     renderSidebar();
     const menu = openMore();
     fireEvent.click(
-      menu.getByRole('button', { name: 'Keep Messages in the sidebar' }),
+      menu.getByRole('button', { name: 'Pin Messages to sidebar' }),
     );
     expect(pageNames()).toContain('Messages');
 
     fireEvent.click(
-      menu.getByRole('button', { name: 'Hide Library from the sidebar' }),
+      menu.getByRole('button', { name: 'Unpin Library from sidebar' }),
     );
     expect(pageNames()).not.toContain('Library');
     expect(menu.getByRole('link', { name: 'Library' })).toBeInTheDocument();
@@ -321,20 +322,30 @@ describe('AppProtectedSidebar', () => {
   it('shows a hidden page while it is open', () => {
     state.pathname = MESSAGES_PATH;
     renderSidebar({ moduleMenu: conversations });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(pageNames()).toContain('Messages');
   });
 
-  it('puts the conversations in place of the threads until asked for them back', () => {
+  it('replaces the whole main menu with the conversations until Back', () => {
     state.pathname = MESSAGES_PATH;
     renderSidebar({ moduleMenu: conversations });
     expect(screen.getByTestId('conversations')).toBeInTheDocument();
-    expect(screen.queryByTestId('threads')).not.toBeInTheDocument();
-    expect(screen.getByTestId('app-sidebar-assistant')).toBeInTheDocument();
+    for (const testId of [
+      'threads',
+      'app-sidebar-assistant',
+      'app-sidebar-pages',
+      'app-sidebar-more',
+    ]) {
+      expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
+    }
+    expect(screen.getByTestId('account')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to threads' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(screen.getByTestId('threads')).toBeInTheDocument();
+    expect(screen.getByTestId('app-sidebar-assistant')).toBeInTheDocument();
+    expect(pageNames()).toContain('Messages');
     expect(screen.queryByTestId('conversations')).not.toBeInTheDocument();
   });
 
@@ -346,13 +357,14 @@ describe('AppProtectedSidebar', () => {
     state.lastConversationHref = last;
     const onClose = vi.fn();
     renderSidebar({ moduleMenu: conversations, onClose });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     const menu = openMore();
     fireEvent.click(
-      menu.getByRole('button', { name: 'Keep Messages in the sidebar' }),
+      menu.getByRole('button', { name: 'Pin Messages to sidebar' }),
     );
     expect(state.push).not.toHaveBeenCalled();
     fireEvent.click(
-      menu.getByRole('button', { name: 'Hide Messages from the sidebar' }),
+      menu.getByRole('button', { name: 'Unpin Messages from sidebar' }),
     );
 
     expect(state.push).toHaveBeenCalledWith(href);
@@ -363,12 +375,19 @@ describe('AppProtectedSidebar', () => {
     const onClose = vi.fn();
     state.pathname = MESSAGES_PATH;
     renderSidebar({ moduleMenu: conversations, onClose });
-    const pages = within(screen.getByTestId('app-sidebar-pages'));
+    const openPage = (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      fireEvent.click(
+        within(screen.getByTestId('app-sidebar-pages')).getByRole('link', {
+          name,
+        }),
+      );
+    };
 
-    fireEvent.click(pages.getByRole('link', { name: 'Messages' }));
+    openPage('Messages');
     expect(onClose).not.toHaveBeenCalled();
 
-    fireEvent.click(pages.getByRole('link', { name: 'Library' }));
+    openPage('Library');
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -419,7 +438,7 @@ describe('AppProtectedSidebar', () => {
 
     expect(screen.getByTestId('conversations')).toBeInTheDocument();
     expect(screen.queryByTestId('app-sidebar-assistant')).toBeNull();
-    expect(screen.queryByTestId('app-sidebar-back-to-threads')).toBeNull();
+    expect(screen.queryByTestId('app-sidebar-back')).toBeNull();
     expect(screen.getByTestId('account')).toBeInTheDocument();
   });
 
@@ -436,7 +455,7 @@ describe('AppProtectedSidebar', () => {
       );
     };
     const { rerender } = render(sidebar(MESSAGES_PATH));
-    fireEvent.click(screen.getByRole('button', { name: 'Back to threads' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     rerender(sidebar('/acme/brand/library'));
     rerender(sidebar(MESSAGES_PATH));
