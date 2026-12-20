@@ -75,9 +75,10 @@ const CONFIG_PATTERNS: Array<{
   {
     match: /insufficient credits|not enough credits/i,
     reason: AgentFailureReason.INSUFFICIENT_CREDITS,
-    title: 'Not enough credits',
-    summary: 'This run needs more credits than your workspace currently has.',
-    recovery: 'Add credits or switch to a lower-cost model, then retry.',
+    title: 'Not enough usage left',
+    summary: 'This run needs more usage than your workspace has left.',
+    recovery:
+      'Add usage, wait for your limit to reset, or switch to a lower-cost model, then retry.',
   },
   {
     // Anchor bare 429 to status-code context — token counts / ids must not match.

@@ -26,7 +26,14 @@ import { Button } from '@ui/primitives/button';
 import { ArrowRight, Check, Coins, Minus, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
-import type { ModalUpgradePromptProps } from '@/props/modals/modal-upgrade-prompt.props';
+import { getAccountUsage } from '@/components/topbars/credits-bar/account-usage';
+import { useUsageLimitText } from '@/hooks/data/billing/use-usage-notice/use-usage-notice';
+import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
+import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
+import type {
+  ModalUpgradePromptProps,
+  PaymentPromptProps,
+} from '@/props/modals/modal-upgrade-prompt.props';
 
 const TIER_LABELS: Record<SubscriptionTier, string> = {
   [SubscriptionTier.FREE]: 'Free',
@@ -98,28 +105,23 @@ function useAppNavigation() {
   return { isNavigating, navigateTo };
 }
 
-/**
- * Shown whenever the API refuses a credit-spending action with
- * `INSUFFICIENT_CREDITS` (generate, clips, batch, editor renders, agent runs).
- * Admission is all-or-nothing, so this is also the answer when some credits
- * are left but not enough for the action. Read-only pages stay reachable.
- */
-function CreditsRequiredPrompt({
-  modalId = ModalEnum.CREDITS_REQUIRED,
-  namespace = 'ui.creditsRequiredPrompt',
-}: {
-  modalId?: ModalEnum;
-  namespace?: 'ui.creditsRequiredPrompt' | 'ui.publishingPaymentPrompt';
-}) {
-  const translate = useTranslations(namespace);
+/** A refused action with its two ways out: pay for usage, or pick a plan. */
+function PaymentPrompt({
+  body,
+  buyLabel,
+  heading,
+  modalId,
+  plansLabel,
+  title,
+}: PaymentPromptProps) {
   const { isNavigating, navigateTo } = useAppNavigation();
 
   return (
-    <Modal id={modalId} title={translate('title')}>
+    <Modal id={modalId} title={title}>
       <div className="space-y-6 py-2">
         <Alert icon={<Coins />} variant="info">
-          <AlertTitle>{translate('heading')}</AlertTitle>
-          <AlertDescription>{translate('body')}</AlertDescription>
+          <AlertTitle>{heading}</AlertTitle>
+          <AlertDescription>{body}</AlertDescription>
         </Alert>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -130,7 +132,7 @@ function CreditsRequiredPrompt({
             isLoading={isNavigating}
             className="w-full"
           >
-            {translate('buyCredits')}
+            {buyLabel}
             <ArrowRight className="size-4" />
           </Button>
           <Button
@@ -139,11 +141,88 @@ function CreditsRequiredPrompt({
             isDisabled={isNavigating}
             className="w-full"
           >
-            {translate('seePlans')}
+            {plansLabel}
           </Button>
         </div>
       </div>
     </Modal>
+  );
+}
+
+function CatalogPaymentPrompt({
+  modalId,
+  namespace,
+}: {
+  modalId: ModalEnum;
+  namespace: 'ui.creditsRequiredPrompt' | 'ui.publishingPaymentPrompt';
+}) {
+  const translate = useTranslations(namespace);
+
+  return (
+    <PaymentPrompt
+      body={translate('body')}
+      buyLabel={translate('buyCredits')}
+      heading={translate('heading')}
+      modalId={modalId}
+      plansLabel={translate('seePlans')}
+      title={translate('title')}
+    />
+  );
+}
+
+/** With a plan the prompt names the limit and says when it resets. */
+function WebUsageRequiredPrompt() {
+  const translate = useTranslations('ui.creditsRequiredPrompt');
+  const { creditsBreakdown } = useSubscription();
+  const usage = getAccountUsage({
+    balance: creditsBreakdown?.total ?? null,
+    creditsBreakdown,
+    lowCreditThreshold: null,
+  });
+  const limit = useUsageLimitText(usage);
+
+  if (!limit) {
+    return (
+      <CatalogPaymentPrompt
+        modalId={ModalEnum.CREDITS_REQUIRED}
+        namespace="ui.creditsRequiredPrompt"
+      />
+    );
+  }
+
+  return (
+    <PaymentPrompt
+      body={[limit.limitResets, limit.next, translate('kept')]
+        .filter(Boolean)
+        .join(' ')}
+      buyLabel={translate('getExtraUsage')}
+      heading={
+        usage.status === 'empty' ? limit.reachedLabel : translate('heading')
+      }
+      modalId={ModalEnum.CREDITS_REQUIRED}
+      plansLabel={translate('seePlans')}
+      title={translate('title')}
+    />
+  );
+}
+
+/**
+ * Shown whenever the API refuses a usage-spending action with
+ * `INSUFFICIENT_CREDITS` (generate, clips, batch, editor renders, agent runs).
+ * Admission is all-or-nothing, so this is also the answer when some usage is
+ * left but not enough for the action. Read-only pages stay reachable.
+ */
+function UsageRequiredPrompt() {
+  const runtime = useDesktopRuntimeContext();
+
+  // The desktop shells have no plan to read, so they get the general wording.
+  return runtime.status === 'web' ? (
+    <WebUsageRequiredPrompt />
+  ) : (
+    <CatalogPaymentPrompt
+      modalId={ModalEnum.CREDITS_REQUIRED}
+      namespace="ui.creditsRequiredPrompt"
+    />
   );
 }
 
@@ -153,13 +232,13 @@ export default function ModalUpgradePrompt({
   reason = 'plan',
 }: ModalUpgradePromptProps) {
   if (reason === 'credits') {
-    return <CreditsRequiredPrompt />;
+    return <UsageRequiredPrompt />;
   }
 
   // Never paid: the same two ways out, worded for a refused publish.
   if (reason === 'publishing') {
     return (
-      <CreditsRequiredPrompt
+      <CatalogPaymentPrompt
         modalId={ModalEnum.PUBLISHING_PAYMENT_REQUIRED}
         namespace="ui.publishingPaymentPrompt"
       />

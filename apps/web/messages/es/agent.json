@@ -581,7 +581,7 @@
     "webBlocked": "Este hilo se ejecuta en {runtime}, que solo funciona en Genfeed Desktop. Tu borrador se conserva. Cambia este hilo a alojado (usa créditos de Genfeed) o ábrelo en Genfeed Desktop."
   },
   "runFailureCard": {
-    "getCredits": "Obtener créditos",
+    "getCredits": "Obtener más uso",
     "copyError": "Copiar el error",
     "errorCopied": "Error copiado",
     "retry": "Reintentar"

@@ -801,11 +801,13 @@
     "cameraMovementPlaceholder": "Camera movement"
   },
   "creditsRequiredPrompt": {
-    "title": "Not enough credits",
-    "heading": "This needs more credits than you have left",
+    "title": "Not enough usage left",
+    "heading": "This needs more usage than you have left",
     "body": "Everything you already made stays in your Library. Buy a credit pack or pick a plan to keep creating.",
     "buyCredits": "Buy credits",
-    "seePlans": "See plans"
+    "seePlans": "See plans",
+    "kept": "Everything you already made stays in your Library.",
+    "getExtraUsage": "Get extra usage"
   },
   "publishingPaymentPrompt": {
     "title": "Pick a plan to publish",
@@ -881,6 +883,14 @@
     "resets": "Resets",
     "unavailable": "Usage unavailable",
     "used": "{percent}% used"
+  },
+  "usageLimit": {
+    "limitResets": "Your {period, select, week {weekly} month {monthly} other {yearly}} limit resets {date}.",
+    "next": "Upgrade your plan or add extra usage to keep going.",
+    "reached": "You've reached your {period, select, week {weekly} month {monthly} other {yearly}} limit.",
+    "reachedLabel": "{period, select, week {Weekly} month {Monthly} other {Yearly}} limit reached",
+    "resets": "It resets {date}.",
+    "used": "You've used {percent}% of your {period, select, week {weekly} month {monthly} other {yearly}} limit."
   },
   "uploadModal": {
     "title": "Upload {category}",

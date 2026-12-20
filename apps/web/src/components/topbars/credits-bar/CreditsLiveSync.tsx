@@ -10,6 +10,7 @@ import { useSocketManager } from '@genfeedai/hooks/utils/use-socket-manager/use-
 import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
 import { useEffect, useRef } from 'react';
 import { useTopbarBalances } from '@/hooks/data/billing/use-topbar-balances/use-topbar-balances';
+import { useWeeklyUsageWarning } from '@/hooks/data/billing/use-weekly-usage-warning/use-weekly-usage-warning';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 import { coerceFiniteBalance } from './coerce-finite-balance';
@@ -86,7 +87,8 @@ function CreditsLiveSyncContent({
 }
 
 function WebCreditsLiveSync() {
-  const { refreshCreditsBreakdown } = useSubscription();
+  const { creditsBreakdown, refreshCreditsBreakdown } = useSubscription();
+  useWeeklyUsageWarning(creditsBreakdown);
   return (
     <CreditsLiveSyncContent refreshCreditsBreakdown={refreshCreditsBreakdown} />
   );
@@ -97,7 +99,8 @@ const noDesktopPlanRefresh = async () => {};
 /**
  * Headless. Keeps the shared wallet balance live from socket events on every
  * protected page, since the balance is no longer rendered in the topbar but
- * LowCreditsBanner and the account menu still read it.
+ * the topbar notice and the account menu still read it. It also warns once a
+ * week when the weekly limit is nearly used up.
  */
 export default function CreditsLiveSync() {
   const runtime = useDesktopRuntimeContext();

@@ -11,6 +11,7 @@ describe('createTranslateFromCatalog', () => {
       connections:
         '{count, plural, =0 {Not connected} one {# connected} other {# connected}}',
       items: '{count, plural, one {# item} other {# items}}',
+      limit: '{period, select, week {Weekly} other {Yearly}} limit',
       length: '{used, number} characters',
     },
   });
@@ -24,6 +25,13 @@ describe('createTranslateFromCatalog', () => {
     expect(translateExample('items', { count: 1 })).toBe('1 item');
     expect(translateExample('items', { count: 2 })).toBe('2 items');
     expect(translateExample('length', { used: 6000 })).toBe('6,000 characters');
+  });
+
+  it('picks the matching `select` clause, or `other`', () => {
+    const translateExample = translate('example');
+
+    expect(translateExample('limit', { period: 'week' })).toBe('Weekly limit');
+    expect(translateExample('limit', { period: 'year' })).toBe('Yearly limit');
   });
 
   it('prefers an exact `=N` clause over the keyword categories', () => {

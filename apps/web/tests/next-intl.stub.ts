@@ -14,9 +14,10 @@ const catalog = loadMessages(DEFAULT_LOCALE) as unknown as MessageCatalog;
  * English catalog, so component tests keep asserting the copy a user actually
  * reads instead of a `catalog:` placeholder.
  *
- * Interpolation covers simple `{name}` placeholders and the catalog's
- * `{count, plural, one {...} other {...}}` cardinal form. It is intentionally
- * not a full ICU implementation. A missing key returns its own path, which
+ * Interpolation covers simple `{name}` placeholders, the catalog's
+ * `{count, plural, one {...} other {...}}` cardinal form and its
+ * `{name, select, value {...} other {...}}` form. It is intentionally not a
+ * full ICU implementation. A missing key returns its own path, which
  * surfaces as a failed assertion rather than a silent blank.
  */
 export const translateFromCatalog = createTranslateFromCatalog(catalog);

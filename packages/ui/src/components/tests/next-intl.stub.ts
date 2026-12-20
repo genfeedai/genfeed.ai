@@ -8,6 +8,8 @@ const CARDINAL_PLURAL_PATTERN =
   /\{(\w+),\s*plural,\s*((?:[^{}]*\{[^{}]*\})+[^{}]*)\}/g;
 const PLURAL_CLAUSE_PATTERN =
   /(=\d+|zero|one|two|few|many|other)\s*\{([^{}]*)\}/g;
+const SELECT_PATTERN = /\{(\w+),\s*select,\s*((?:[^{}]*\{[^{}]*\})+[^{}]*)\}/g;
+const SELECT_CLAUSE_PATTERN = /(\w+)\s*\{([^{}]*)\}/g;
 
 function selectPluralClause(body: string, value: number): string | undefined {
   const clauses = new Map<string, string>();
@@ -22,6 +24,16 @@ function selectPluralClause(body: string, value: number): string | undefined {
     (value === 1 ? clauses.get('one') : undefined) ??
     clauses.get('other')
   );
+}
+
+function selectClause(body: string, value: string): string | undefined {
+  const clauses = new Map<string, string>();
+
+  for (const [, selector, text] of body.matchAll(SELECT_CLAUSE_PATTERN)) {
+    clauses.set(selector, text);
+  }
+
+  return clauses.get(value) ?? clauses.get('other');
 }
 
 function interpolateMessage(
@@ -45,7 +57,18 @@ function interpolateMessage(
     },
   );
 
-  const withNumbers = withPlurals.replace(
+  const withSelects = withPlurals.replace(
+    SELECT_PATTERN,
+    (token, name: string, body: string) => {
+      const value = values?.[name];
+
+      return value === undefined
+        ? token
+        : (selectClause(body, String(value)) ?? token);
+    },
+  );
+
+  const withNumbers = withSelects.replace(
     /\{(\w+),\s*number\}/g,
     (token, name: string) => {
       const value = values?.[name];

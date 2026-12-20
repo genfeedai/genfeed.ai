@@ -581,7 +581,7 @@
     "webBlocked": "Dieser Thread läuft auf {runtime}, das nur in Genfeed Desktop funktioniert. Ihr Entwurf bleibt erhalten. Stellen Sie diesen Thread auf gehostet um (verbraucht Genfeed-Credits) oder öffnen Sie ihn in Genfeed Desktop."
   },
   "runFailureCard": {
-    "getCredits": "Credits holen",
+    "getCredits": "Mehr Nutzung holen",
     "copyError": "Fehler kopieren",
     "errorCopied": "Fehler kopiert",
     "retry": "Erneut versuchen"

@@ -1,3 +1,4 @@
+import type { UsagePeriod } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
 import { getAccountUsage } from './account-usage';
 
@@ -9,10 +10,12 @@ describe('getAccountUsage with a plan', () => {
     {
       balance = 5_000,
       extraUsageUsd = 0,
+      period = 'month',
       resetsAt = RESET_AT,
     }: {
       balance?: number | null;
       extraUsageUsd?: number;
+      period?: UsagePeriod;
       resetsAt?: string | null;
     } = {},
   ) {
@@ -22,7 +25,7 @@ describe('getAccountUsage with a plan', () => {
         remainingPercent: 50,
         usage: {
           extraUsageUsd,
-          included: { percentUsed, period: 'month', resetsAt },
+          included: { percentUsed, period, resetsAt },
         },
       },
       lowCreditThreshold: 500,
@@ -34,6 +37,7 @@ describe('getAccountUsage with a plan', () => {
       direction: 'used',
       hasExtraUsage: true,
       percent: 27,
+      period: 'month',
       resetAt: RESET_AT,
       status: 'healthy',
     });
@@ -63,6 +67,34 @@ describe('getAccountUsage with a plan', () => {
       percent: 40,
       resetAt: null,
     });
+  });
+});
+
+describe('getAccountUsage with a weekly limit', () => {
+  function weekUsage(percentUsed: number, balance: number, extraUsageUsd = 0) {
+    return getAccountUsage({
+      balance,
+      creditsBreakdown: {
+        remainingPercent: 50,
+        usage: {
+          extraUsageUsd,
+          included: { percentUsed, period: 'week', resetsAt: RESET_AT },
+        },
+      },
+      lowCreditThreshold: 500,
+    }).status;
+  }
+
+  it('warns from 80% of the week, whatever the wallet threshold says', () => {
+    expect(weekUsage(40, 300)).toBe('healthy');
+    expect(weekUsage(79.9, 100)).toBe('healthy');
+    expect(weekUsage(80, 900)).toBe('low');
+    expect(weekUsage(100, 0)).toBe('empty');
+  });
+
+  it('follows the wallet once extra usage carries on after the limit', () => {
+    expect(weekUsage(100, 5_000, 50)).toBe('healthy');
+    expect(weekUsage(100, 300, 3)).toBe('low');
   });
 });
 
