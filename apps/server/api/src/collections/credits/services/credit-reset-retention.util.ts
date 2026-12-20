@@ -1,5 +1,5 @@
+import { walletLedgerWhere } from '@api/collections/credits/services/wallet-ledger-where.util';
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
-import { scopedWhere } from '@api/index';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
@@ -153,7 +153,9 @@ export function totalRetained(grants: readonly RetainedCreditGrant[]): number {
 /**
  * The non-plan credits a reset keeps, read through the reset's own
  * transaction: a top-up that commits first is seen, and one that commits later
- * conflicts with the serializable write instead of being wiped.
+ * conflicts with the serializable write instead of being wiped. The whole
+ * wallet's ledger counts, so a top-up bought by another organization on the
+ * same billing account is kept too.
  * `total` is what the balance gains; `metadata` goes on the RESET ledger row so
  * the next reset carries the same grants forward with their expiry.
  */
@@ -168,19 +170,21 @@ export const readResetRetention = traced(
     metadata: Record<string, RetainedCreditGrant[]>;
     total: number;
   }> => {
+    const ledger = await walletLedgerWhere(client, organizationId);
+    // tenant-scope-ignore: walletLedgerWhere carries isDeleted and the organization or its proven billing account on every branch
     const lastReset = await client.creditTransaction.findFirst({
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true, metadata: true },
-      where: scopedWhere(organizationId, {
-        category: CreditTransactionCategory.RESET,
-      }),
+      where: { ...ledger, category: CreditTransactionCategory.RESET },
     });
+    // tenant-scope-ignore: walletLedgerWhere carries isDeleted and the organization or its proven billing account on every branch
     const grants = await client.creditTransaction.findMany({
       select: { amount: true, metadata: true, source: true },
-      where: scopedWhere(organizationId, {
+      where: {
+        ...ledger,
         category: CreditTransactionCategory.ADD,
         ...(lastReset ? { createdAt: { gt: lastReset.createdAt } } : {}),
-      }),
+      },
     });
     const retained = computeRetainedGrants({
       grantsSinceReset: grants,

@@ -198,7 +198,7 @@
         "disconnectError": "La cuenta no se desconectó. Inténtalo de nuevo.",
         "startError": "No se pudo crear el código. Inténtalo de nuevo.",
         "expired": "Este código ha caducado.",
-        "taken": "Esta cuenta de chat está conectada a otra cuenta de Genfeed. Desconéctala allí primero.",
+        "taken": "Esta cuenta de chat está conectada a otra cuenta o espacio de trabajo de Genfeed. Envía primero /unlink en el chat.",
         "confirmError": "La cuenta no se conectó. Inténtalo de nuevo."
       }
     },
@@ -2177,7 +2177,7 @@
       },
       "taken": {
         "title": "Ya está conectada en otro sitio",
-        "description": "{account} está conectada a otra cuenta de Genfeed. Desconéctala allí primero."
+        "description": "{account} está conectada a otra cuenta o espacio de trabajo de Genfeed. Envía primero /unlink en el chat."
       },
       "connected": {
         "title": "Cuenta conectada",

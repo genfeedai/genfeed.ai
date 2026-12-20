@@ -4,6 +4,7 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
 import {
   BotAccountLinkCodeDto,
@@ -50,11 +51,14 @@ export class BotAccountLinksController {
   constructor(private readonly links: BotAccountLinksService) {}
 
   @Get()
+  @TenantReadPolicy('owner')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @ApiOperation({ summary: 'List the chat accounts the person connected' })
+  @ApiOperation({
+    summary: 'List the chat accounts the person connected to this workspace',
+  })
   @LogMethod({ logEnd: false, logError: true, logStart: false })
   list(@CurrentUser() user: User): Promise<IBotAccountLinkOverview> {
-    return this.links.list(ownerOf(user).userId);
+    return this.links.list(ownerOf(user));
   }
 
   @Post('challenges')
@@ -101,6 +105,6 @@ export class BotAccountLinksController {
   @ApiOperation({ summary: 'Disconnect a chat account' })
   @LogMethod({ logEnd: false, logError: true, logStart: false })
   unlink(@CurrentUser() user: User, @Param('id') id: string): Promise<void> {
-    return this.links.unlink(id, ownerOf(user).userId);
+    return this.links.unlink(id, ownerOf(user));
   }
 }

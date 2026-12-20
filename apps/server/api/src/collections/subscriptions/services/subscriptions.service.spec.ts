@@ -724,7 +724,6 @@ describe('SubscriptionsService', () => {
         600_000,
         'change_to_yearly',
         expect.stringContaining('monthly'),
-        { keepTopUps: true },
       );
       expect(result).toEqual(
         expect.objectContaining({
@@ -793,7 +792,6 @@ describe('SubscriptionsService', () => {
         5_900,
         'change_to_monthly',
         expect.any(String),
-        { keepTopUps: true },
       );
     });
 
@@ -816,7 +814,6 @@ describe('SubscriptionsService', () => {
         60_000,
         'change_to_monthly',
         expect.stringContaining('price'),
-        { keepTopUps: true },
       );
     });
 
@@ -842,7 +839,6 @@ describe('SubscriptionsService', () => {
         5_900,
         'change_to_monthly',
         expect.stringContaining('price'),
-        { keepTopUps: true },
       );
     });
 

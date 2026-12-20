@@ -391,10 +391,6 @@ export default function StudioPlaygroundComposer({
             videoDraft={
               pricing.draftSettings
                 ? {
-                    credits:
-                      pricing.draftEstimate.status === 'estimated'
-                        ? pricing.draftEstimate.credits
-                        : null,
                     isEnabled: isDraftActive,
                     onChange: pricing.setIsDraftMode,
                   }

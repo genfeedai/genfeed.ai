@@ -1,4 +1,5 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { buildConnectChannelCard } from '@api/services/agent-orchestrator/tools/agent-connect-card.util';
 import { AgentConnectionRequestService } from '@api/services/agent-orchestrator/tools/agent-connection-request.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import {
@@ -201,21 +202,9 @@ export class AgentConnectionToolHandler {
     mode: 'init' | 'status',
   ): AgentUiAction {
     const normalizedPlatform = platform.trim().toLowerCase();
-    const isGenericPicker = !normalizedPlatform;
 
-    if (isGenericPicker) {
-      return {
-        ctas: [
-          {
-            href: getConnectAccountLandingPath(),
-            label: 'Open integrations',
-          },
-        ],
-        data: { isGenericIntegrationPicker: true, returnTo },
-        id: `oauth-connect-integrations-${Date.now()}`,
-        title: 'Choose an integration',
-        type: 'oauth_connect_card',
-      };
+    if (!normalizedPlatform) {
+      return buildConnectChannelCard(returnTo);
     }
 
     const connectHref = getConnectAccountLandingPath();

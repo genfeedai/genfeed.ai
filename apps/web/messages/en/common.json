@@ -676,7 +676,7 @@
       },
       "taken": {
         "title": "Already connected elsewhere",
-        "description": "{account} is connected to another Genfeed account. Disconnect it there first."
+        "description": "{account} is connected to another Genfeed account or workspace. Send /unlink in the chat first."
       },
       "connected": {
         "title": "Account connected",
@@ -1441,7 +1441,7 @@
         "disconnectError": "The account was not disconnected. Try again.",
         "startError": "The code could not be created. Try again.",
         "expired": "This code has expired.",
-        "taken": "This chat account is connected to another Genfeed account. Disconnect it there first.",
+        "taken": "This chat account is connected to another Genfeed account or workspace. Send /unlink in the chat first.",
         "confirmError": "The account was not connected. Try again."
       }
     },

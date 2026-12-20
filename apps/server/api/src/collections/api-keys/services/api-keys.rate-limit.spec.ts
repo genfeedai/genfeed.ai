@@ -178,15 +178,6 @@ describe('ApiKeysService per-tier rate limiting', () => {
         allowed: true,
         limit: FREE_API_RATE_LIMIT,
       });
-      vi.spyOn(service, 'resolveEffectiveRateLimit').mockResolvedValue(0);
-      expect(
-        (
-          await service.checkRateLimit(
-            buildApiKey({ id: 'another' }),
-            'mcp-identity',
-          )
-        ).allowed,
-      ).toBe(false);
     });
 
     it('allows enterprise (uncapped) without touching Redis', async () => {

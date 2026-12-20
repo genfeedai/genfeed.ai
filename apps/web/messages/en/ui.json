@@ -535,6 +535,10 @@
     "elapsed": "{time} elapsed",
     "outputs": "{count} of {total} ready"
   },
+  "usageCostNote": {
+    "large": "Uses about {percent}% of your remaining usage",
+    "notEnough": "Not enough usage left"
+  },
   "postBatch": {
     "asset": {
       "thumbnail": "{name} thumbnail",
@@ -1662,7 +1666,7 @@
     "customTileRange": "{min} to {max}",
     "customTileTitle": "Custom",
     "decreaseAmount": "Decrease amount by {amount}",
-    "description": "Credits land within a few minutes. They last up to one year and end when your plan renews.",
+    "description": "Credits land within a few minutes. They last up to one year.",
     "enterAmountPrompt": "Enter an amount to continue.",
     "forAmount": "for {amount}",
     "increaseAmount": "Increase amount by {amount}",

@@ -2687,7 +2687,6 @@ describe('follow-ups on a finished result', () => {
     'Use this',
     'Animate',
     'Save draft',
-    'Schedule',
     'Make variations',
   ];
   const image = {
@@ -2706,7 +2705,7 @@ describe('follow-ups on a finished result', () => {
     ];
   }
 
-  it('shows the five follow-ups under a finished image', () => {
+  it('shows the follow-ups under a finished image', () => {
     result('generate', image);
 
     expect(followUpButtons().map((button) => button.textContent)).toEqual(
@@ -2724,7 +2723,6 @@ describe('follow-ups on a finished result', () => {
     expect(followUpButtons().map((button) => button.textContent)).toEqual([
       'Use this',
       'Save draft',
-      'Schedule',
       'Make variations',
     ]);
   });
@@ -2744,7 +2742,7 @@ describe('follow-ups on a finished result', () => {
     result('generate', image);
 
     followUpButtons()
-      .find((button) => button.textContent === 'Schedule')
+      .find((button) => button.textContent === 'Use this')
       ?.click();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -2858,7 +2856,7 @@ describe('versions review', () => {
       [...document.querySelectorAll('[data-testid="follow-ups"] button')].map(
         (button) => button.textContent,
       ),
-    ).toEqual(['Use this', 'Save draft', 'Schedule', 'Make variations']);
+    ).toEqual(['Use this', 'Save draft', 'Make variations']);
     expect(document.body.textContent).toContain('2 versions');
     expect(document.body.textContent).toContain('Generate more');
   });

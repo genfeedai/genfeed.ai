@@ -1,15 +1,20 @@
-import { createHash, randomUUID } from 'node:crypto';
 import { AgentPublishAuditsService } from '@api/collections/agent-publish-audits/services/agent-publish-audits.service';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { AgentScopeContextService, SERVER_TOKENS } from '@api/index';
+import { AgentPostTimeSuggestionService } from '@api/services/agent-orchestrator/tools/agent-post-time-suggestion.service';
 import {
   linkExternalPublicationCredentialAction,
   recordExternalPublicationAction,
   scheduleCanonicalPostAction,
 } from '@api/services/agent-orchestrator/tools/agent-publish-canonical-actions';
+import {
+  buildAgentPublishIdempotencyKey,
+  findAgentCardRelease,
+  resolveAgentPublishCardId,
+} from '@api/services/agent-orchestrator/tools/agent-publish-card-release.util';
 import { resolveConfirmedPublishTargets } from '@api/services/agent-orchestrator/tools/agent-publish-confirmed-targets.util';
 import {
   authorizeAgentTextDraft,
@@ -28,6 +33,13 @@ import {
   resolveConfirmedFallbackPolicy,
   scheduleAgentPost,
 } from '@api/services/agent-orchestrator/tools/agent-publish-post-actions';
+import {
+  applyAgentTargetCaptions,
+  readAgentChannelCaptions,
+  readUnpostableAssetError,
+  recommendAgentPublishTargets,
+  resolveAgentTargetCaption,
+} from '@api/services/agent-orchestrator/tools/agent-publish-recommendation.util';
 import { assertAgentPublishingScope } from '@api/services/agent-orchestrator/tools/agent-publish-scope.util';
 import {
   buildAgentPublishTargetProposals,
@@ -41,6 +53,7 @@ import {
   resolvePublishValidationMedia,
   toCanonicalChannelTarget,
 } from '@api/services/agent-orchestrator/tools/agent-publish-target.util';
+import { saveUnconnectedPublishDraft } from '@api/services/agent-orchestrator/tools/agent-publish-unconnected-draft.util';
 import { AgentRepurposeToolHandler } from '@api/services/agent-orchestrator/tools/agent-repurpose-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { isMemberConfirmedInThread } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-approval.util';
@@ -49,7 +62,6 @@ import {
   persistPendingToolConfirmation,
   verifyPendingToolConfirmation,
 } from '@api/services/agent-orchestrator/tools/agent-tool-pending-confirmation.util';
-import { AgentTranslatePostToolHandler } from '@api/services/agent-orchestrator/tools/agent-translate-post-tool-handler.service';
 import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
 import { BrandCopyCheckService } from '@api/services/brand-copy-check/brand-copy-check.service';
 import { CacheService } from '@api/services/cache/cache.service';
@@ -66,7 +78,7 @@ import {
 import { evaluateAgentAutoPublishPolicies } from '@genfeedai/contracts/api-types/contracts/agent-auto-publish.contract';
 import { type AgentPublishPolicyResult } from '@genfeedai/contracts/api-types/contracts/agent-publish-policy.contract';
 import {
-  type AgentPublishIdempotencyInput,
+  type AgentPublishCardInput,
   type AgentToolResult,
   type AgentUiActionOf,
   type PublishConfirmedContentInput,
@@ -122,9 +134,9 @@ export class AgentPublishToolHandler {
     @Optional()
     private readonly brandCopyCheckService?: BrandCopyCheckService,
     @Optional()
-    private readonly translatePostHandler?: AgentTranslatePostToolHandler,
-    @Optional()
     private readonly channelVideoService?: ChannelVideoService,
+    @Optional()
+    private readonly timeSuggestionService?: AgentPostTimeSuggestionService,
   ) {}
 
   async recordExternalPublication(
@@ -221,10 +233,10 @@ export class AgentPublishToolHandler {
     const baseContent = this.resolvePublishBaseContent(caption, ingredient);
     const media = resolvePublishValidationMedia(ingredient, contentId);
     const publishMode = scheduledAt ? 'scheduled' : 'publish_now';
-    const targetsWithCaptions = resolvedTargets.payloads.map((target) => ({
-      ...target,
-      caption: target.caption ?? baseContent,
-    }));
+    const targetsWithCaptions = applyAgentTargetCaptions(
+      resolvedTargets.payloads,
+      { caption: baseContent, channelCaptions: input.channelCaptions },
+    );
     const invalidTargets = collectInvalidTargetBlockers({
       caption: baseContent,
       media,
@@ -297,16 +309,13 @@ export class AgentPublishToolHandler {
       }),
     );
 
-    const idempotencyKey = this.buildIdempotencyKey({
+    const idempotencyKey = buildAgentPublishIdempotencyKey(ctx, {
       baseContent,
       contentId,
-      organizationId: ctx.organizationId,
       platforms,
       scheduledAt,
       sourceActionId,
       targets: targetsWithCaptions,
-      threadId: ctx.threadId,
-      userId: ctx.userId,
       visibility,
     });
     const mediaKind = resolvePublishMediaKind(ingredient.category);
@@ -469,18 +478,6 @@ export class AgentPublishToolHandler {
     });
   }
 
-  private buildIdempotencyKey(input: AgentPublishIdempotencyInput): string {
-    const digest = createHash('sha256')
-      .update(
-        JSON.stringify({
-          ...input,
-          platforms: [...input.platforms].sort(),
-        }),
-      )
-      .digest('hex');
-    return `agent-publish:${digest}`;
-  }
-
   private resolvePublishBaseContent(
     caption: string | undefined,
     ingredient: Record<string, unknown>,
@@ -503,6 +500,7 @@ export class AgentPublishToolHandler {
 
   private readPublishRequest(params: Record<string, unknown>): {
     caption: string | undefined;
+    channelCaptions: ReturnType<typeof readAgentChannelCaptions>;
     platforms: string[];
     requestedScheduledAt: string | undefined;
     requestedTargets: ReturnType<typeof parseAgentPublishTargetPayloads>;
@@ -522,14 +520,44 @@ export class AgentPublishToolHandler {
       typeof params.scheduledAt === 'string' && params.scheduledAt.trim()
         ? params.scheduledAt.trim()
         : undefined;
-    return { caption, platforms, requestedScheduledAt, requestedTargets };
+    return {
+      caption,
+      channelCaptions: readAgentChannelCaptions(params.channelCaptions),
+      platforms,
+      requestedScheduledAt,
+      requestedTargets,
+    };
   }
 
-  /** Verifies persisted confirmation only for resumed publish cards. */
-  private async rejectUnverifiedPublishCard(
+  private readPublishCardInput(
+    params: Record<string, unknown>,
+    contentId: string,
+    visibility: PostVisibility,
+  ): AgentPublishCardInput {
+    const request = this.readPublishRequest(params);
+    return {
+      caption: request.caption,
+      channelCaptions: request.channelCaptions,
+      contentId,
+      isTimeSuggested:
+        params.suggestTime === true && !request.requestedScheduledAt,
+      platforms: request.platforms,
+      scheduledAt: request.requestedScheduledAt,
+      targets: request.requestedTargets,
+      timezone: readOptionalString(params.timezone),
+      visibility,
+    };
+  }
+
+  /**
+   * What a confirmed card returns without making a post: a refusal when no such
+   * card was offered, or the post it already made. `undefined` lets it publish.
+   */
+  private async settlePublishCard(
     sourceActionId: string,
+    contentId: string,
     ctx: ToolExecutionContext,
-  ): Promise<AgentToolResult | null> {
+  ): Promise<AgentToolResult | undefined> {
     if (!this.cacheService) {
       throw new InternalServerErrorException(
         'Publish confirmation persistence is unavailable.',
@@ -545,7 +573,11 @@ export class AgentPublishToolHandler {
       },
     );
     if (isVerifiedConfirmation) {
-      return null;
+      return findAgentCardRelease(this.postGroupsService, {
+        contentId,
+        organizationId: ctx.organizationId,
+        sourceActionId,
+      });
     }
 
     return {
@@ -594,51 +626,8 @@ export class AgentPublishToolHandler {
     >;
   }
 
-  private buildPublishPostCard(params: {
-    availablePlatforms: string[];
-    contentId: string;
-    defaultCaption?: string;
-    defaultPlatforms?: string[];
-    description: string;
-    scheduledAt?: string;
-    sourceActionId: string;
-    targets: AgentUiActionOf<'publish_post_card'>['targets'];
-    title: string;
-    visibility: PostVisibility;
-  }): AgentUiActionOf<'publish_post_card'> {
-    const selectedPlatforms =
-      params.defaultPlatforms && params.defaultPlatforms.length > 0
-        ? params.defaultPlatforms.filter((platform) =>
-            params.availablePlatforms.includes(platform),
-          )
-        : params.availablePlatforms;
-
-    return {
-      contentId: params.contentId,
-      data: {
-        availablePlatforms: params.availablePlatforms,
-      },
-      description: params.description,
-      id: params.sourceActionId,
-      platforms: selectedPlatforms,
-      requiresConfirmation: true,
-      scheduledAt: params.scheduledAt,
-      targets: params.targets,
-      textContent: params.defaultCaption,
-      title: params.title,
-      type: 'publish_post_card' as const,
-      visibility: params.visibility,
-    };
-  }
-
   async buildPublishCardResult(
-    params: {
-      caption?: string;
-      contentId: string;
-      platforms?: string[];
-      scheduledAt?: string;
-      visibility: PostVisibility;
-    },
+    params: AgentPublishCardInput,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
     const ingredient = await this.resolveIngredientForContent(
@@ -659,6 +648,10 @@ export class AgentPublishToolHandler {
       readOptionalString(ingredient.brandId),
       'selected content',
     );
+    const unpostableError = readUnpostableAssetError(ingredient);
+    if (unpostableError) {
+      return { creditsUsed: 0, error: unpostableError, success: false };
+    }
 
     const requestedPlatforms = params.platforms ?? [];
     const credentials = await this.resolveBrandCredentials({
@@ -678,6 +671,7 @@ export class AgentPublishToolHandler {
     if (availablePlatforms.length === 0) {
       return {
         creditsUsed: 0,
+        data: { hasConnectedChannel: false },
         error: 'No connected social accounts are available for this content.',
         success: false,
       };
@@ -699,22 +693,49 @@ export class AgentPublishToolHandler {
       };
     }
 
-    const media = resolvePublishValidationMedia(ingredient, params.contentId);
-    const targets = buildAgentPublishTargetProposals({
-      caption: params.caption,
+    const proposals = buildAgentPublishTargetProposals({
       credentials,
       defaultPlatforms,
-      media,
-      publishMode: params.scheduledAt ? 'scheduled' : 'publish_now',
+      media: resolvePublishValidationMedia(ingredient, params.contentId),
+      publishMode:
+        params.scheduledAt || params.isTimeSuggested
+          ? 'scheduled'
+          : 'publish_now',
+      resolveCaption: (target) => resolveAgentTargetCaption(target, params),
       visibility: params.visibility,
     });
+    // Channels the person named stay selected, with what blocks them shown.
+    const targets =
+      requestedPlatforms.length > 0
+        ? proposals
+        : recommendAgentPublishTargets(proposals);
+    const selectedTargets = targets.filter((target) => target.isSelected);
+    const timeSuggestion = params.isTimeSuggested
+      ? await this.timeSuggestionService?.suggest({
+          brandId: readOptionalString(ingredient.brandId),
+          channels: selectedTargets.length > 0 ? selectedTargets : targets,
+          organizationId: ctx.organizationId,
+          timezone: params.timezone,
+        })
+      : undefined;
+    const scheduledAt = params.scheduledAt ?? timeSuggestion?.scheduledAt;
 
     if (!this.cacheService) {
       throw new InternalServerErrorException(
         'Publish confirmation persistence is unavailable.',
       );
     }
-    const sourceActionId = `publish-post-${randomUUID()}`;
+    const sourceActionId = await resolveAgentPublishCardId(
+      this.postGroupsService,
+      {
+        contentId: params.contentId,
+        organizationId: ctx.organizationId,
+        platforms: requestedPlatforms,
+        scheduledAt: params.scheduledAt,
+        threadId: ctx.threadId,
+        userId: ctx.userId,
+      },
+    );
     await persistPendingToolConfirmation(this.cacheService, {
       organizationId: ctx.organizationId,
       sourceActionId,
@@ -722,35 +743,67 @@ export class AgentPublishToolHandler {
       toolName: 'create_post',
     });
 
+    const card: AgentUiActionOf<'publish_post_card'> = {
+      contentId: params.contentId,
+      data: { availablePlatforms },
+      description: scheduledAt
+        ? 'Review the caption, schedule, and platforms before confirming.'
+        : 'Review the caption and platforms before confirming.',
+      id: sourceActionId,
+      platforms: Array.from(
+        new Set(selectedTargets.map((target) => target.platform)),
+      ),
+      requiresConfirmation: true,
+      scheduledAt,
+      targets,
+      textContent: params.caption,
+      ...(timeSuggestion ? { timeSuggestion } : {}),
+      title: scheduledAt
+        ? 'Schedule selected content'
+        : 'Publish selected content',
+      type: 'publish_post_card',
+      visibility: params.visibility,
+    };
     return {
       creditsUsed: 0,
       data: {
         availablePlatforms,
         contentId: params.contentId,
+        ...(scheduledAt ? { scheduledAt } : {}),
+        ...(timeSuggestion ? { timeSuggestion } : {}),
       },
-      nextActions: [
-        this.buildPublishPostCard({
-          availablePlatforms,
-          contentId: params.contentId,
-          defaultCaption: params.caption,
-          defaultPlatforms,
-          description:
-            params.scheduledAt != null
-              ? 'Review the caption, schedule, and platforms before confirming.'
-              : 'Review the caption and platforms before confirming.',
-          scheduledAt: params.scheduledAt,
-          sourceActionId,
-          targets,
-          title:
-            params.scheduledAt != null
-              ? 'Schedule selected content'
-              : 'Publish selected content',
-          visibility: params.visibility,
-        }),
-      ],
+      nextActions: [card],
       success: true,
     };
   }
+
+  /** Shows the publish card, or saves a draft when no channel is connected. */
+  private async offerPublishCard(
+    card: AgentPublishCardInput,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    const result = await this.buildPublishCardResult(card, ctx);
+    if (result.data?.hasConnectedChannel !== false) {
+      return result;
+    }
+    return saveUnconnectedPublishDraft({
+      card,
+      ctx,
+      postsService: this.postsService,
+      saveDraft: (draft) =>
+        createAgentTextDraft(
+          this.postsService,
+          draft,
+          ctx,
+          card.visibility,
+          this.ingredientsService,
+          this.brandCopyCheckService,
+          this.turboRunService,
+          this.loggerService,
+        ),
+    });
+  }
+
   private assertPublishingScope(
     ctx: ToolExecutionContext,
     resourceBrandId: string | undefined,
@@ -778,11 +831,10 @@ export class AgentPublishToolHandler {
           'Valid content and visibility are required to prepare publishing.',
       };
     }
-    const { caption, platforms, requestedScheduledAt } =
-      this.readPublishRequest(params);
+    const card = this.readPublishCardInput(params, contentId, visibility);
     if (
-      requestedScheduledAt &&
-      Number.isNaN(new Date(requestedScheduledAt).getTime())
+      card.scheduledAt &&
+      Number.isNaN(new Date(card.scheduledAt).getTime())
     ) {
       return {
         creditsUsed: 0,
@@ -790,16 +842,7 @@ export class AgentPublishToolHandler {
         error: 'scheduledAt must be a valid date and time.',
       };
     }
-    return this.buildPublishCardResult(
-      {
-        caption,
-        contentId,
-        platforms,
-        scheduledAt: requestedScheduledAt,
-        visibility,
-      },
-      ctx,
-    );
+    return this.offerPublishCard(card, ctx);
   }
 
   async createPost(
@@ -818,8 +861,13 @@ export class AgentPublishToolHandler {
     }
     const contentId = readPublishContentId(params);
     if (contentId) {
-      const { caption, platforms, requestedScheduledAt, requestedTargets } =
-        this.readPublishRequest(params);
+      const {
+        caption,
+        channelCaptions,
+        platforms,
+        requestedScheduledAt,
+        requestedTargets,
+      } = this.readPublishRequest(params);
       const scheduledDate = requestedScheduledAt
         ? new Date(requestedScheduledAt)
         : undefined;
@@ -839,14 +887,8 @@ export class AgentPublishToolHandler {
           channels: platforms,
         });
         if (!policy.isPermitted) {
-          return this.buildPublishCardResult(
-            {
-              caption,
-              contentId,
-              platforms,
-              scheduledAt: requestedScheduledAt,
-              visibility,
-            },
+          return this.offerPublishCard(
+            this.readPublishCardInput(params, contentId, visibility),
             ctx,
           );
         }
@@ -868,6 +910,10 @@ export class AgentPublishToolHandler {
 
       const brandId = readOptionalString(ingredient.brandId);
       await this.assertPublishingScope(ctx, brandId, 'selected content');
+      const unpostableError = readUnpostableAssetError(ingredient);
+      if (unpostableError) {
+        return { creditsUsed: 0, error: unpostableError, success: false };
+      }
 
       if (platforms.length === 0) {
         return {
@@ -896,12 +942,13 @@ export class AgentPublishToolHandler {
         };
       }
       if (isCardConfirmed) {
-        const rejection = await this.rejectUnverifiedPublishCard(
+        const settled = await this.settlePublishCard(
           sourceActionId,
+          contentId,
           ctx,
         );
-        if (rejection) {
-          return rejection;
+        if (settled) {
+          return settled;
         }
       }
 
@@ -909,6 +956,7 @@ export class AgentPublishToolHandler {
       const timezone = readOptionalString(params.timezone);
       return this.publishConfirmedContent({
         caption,
+        channelCaptions,
         contentId,
         credentials,
         ctx,
@@ -982,13 +1030,13 @@ export class AgentPublishToolHandler {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
-    if (!this.translatePostHandler) {
+    if (!this.repurposeHandler) {
       return Promise.resolve({
         creditsUsed: 0,
         error: 'Post translation is not available on this deployment.',
         success: false,
       });
     }
-    return this.translatePostHandler.translatePost(params, ctx);
+    return this.repurposeHandler.translatePost(params, ctx);
   }
 }

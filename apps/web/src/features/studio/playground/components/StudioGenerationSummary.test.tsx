@@ -1,3 +1,4 @@
+import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Button } from '@ui/primitives/button';
@@ -25,25 +26,28 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
-describe('Studio submit credit tooltip', () => {
+const LARGE_JOB = 'Uses about 50% of your remaining usage';
+
+describe('Studio submit tooltip', () => {
   beforeEach(() => vi.useRealTimers());
 
-  it('keeps credits out of the toolbar and reveals them on keyboard focus', async () => {
+  it('says what share of the remaining usage a large job takes, never a credit number', async () => {
     const user = userEvent.setup();
     render(
       <StudioGenerationSummary
         label="Generate"
         type="image"
-        estimate={{ status: 'estimated', credits: 12 }}
+        estimate={{ status: 'estimated', credits: 2700 }}
       >
         <Button withWrapper={false}>Generate</Button>
       </StudioGenerationSummary>,
     );
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-    expect(screen.queryByText('~12')).not.toBeInTheDocument();
+    expect(screen.queryByText(LARGE_JOB)).not.toBeInTheDocument();
     await user.tab();
     const tooltip = await screen.findByRole('tooltip');
-    expect(tooltip.textContent).toMatch(/~12\s*\/\s*5,397/);
+    expect(tooltip).toHaveTextContent(LARGE_JOB);
+    expect(tooltip).not.toHaveTextContent(/2,?700|5,?397|credit/i);
     expect(screen.getByRole('button', { name: 'Generate' })).toHaveAttribute(
       'aria-describedby',
       tooltip.id,
@@ -52,12 +56,12 @@ describe('Studio submit credit tooltip', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
-  it('shows the same estimate when the submit button is hovered', async () => {
+  it('shows the same note when the submit button is hovered', async () => {
     render(
       <StudioGenerationSummary
         label="Generate"
         type="image"
-        estimate={{ status: 'estimated', credits: 12 }}
+        estimate={{ status: 'estimated', credits: 2700 }}
       >
         <Button withWrapper={false}>Generate</Button>
       </StudioGenerationSummary>,
@@ -65,12 +69,10 @@ describe('Studio submit credit tooltip', () => {
     fireEvent.pointerMove(screen.getByRole('button', { name: 'Generate' }), {
       pointerType: 'mouse',
     });
-    expect((await screen.findByRole('tooltip')).textContent).toMatch(
-      /~12\s*\/\s*5,397/,
-    );
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(LARGE_JOB);
   });
 
-  it('keeps a blocked submit focusable and explains the pending estimate', async () => {
+  it('keeps a blocked submit focusable and says nothing about a pending estimate', async () => {
     const user = userEvent.setup();
     render(
       <StudioGenerationSummary
@@ -85,8 +87,49 @@ describe('Studio submit credit tooltip', () => {
     );
     await user.tab();
     expect(screen.getByRole('button', { name: 'Generate' })).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Generate');
+    expect(
+      screen.getByTestId('studio-generation-summary'),
+    ).toBeEmptyDOMElement();
+  });
+
+  it('adds nothing for an ordinary job', async () => {
+    const user = userEvent.setup();
+    render(
+      <StudioGenerationSummary
+        label="Generate"
+        type="image"
+        estimate={{ status: 'estimated', credits: 12 }}
+      >
+        <Button withWrapper={false}>Generate</Button>
+      </StudioGenerationSummary>,
+    );
+    await user.tab();
+    await screen.findByRole('tooltip');
+    expect(
+      screen.getByTestId('studio-generation-summary'),
+    ).toBeEmptyDOMElement();
+  });
+
+  it('explains why a job cannot be priced', async () => {
+    const user = userEvent.setup();
+    render(
+      <StudioGenerationSummary
+        label="Generate"
+        type="image"
+        estimate={{
+          status: 'unavailable',
+          credits: null,
+          unavailableReason:
+            AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED,
+        }}
+      >
+        <Button withWrapper={false}>Generate</Button>
+      </StudioGenerationSummary>,
+    );
+    await user.tab();
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Loading estimate',
+      'This model has no confirmed price yet.',
     );
   });
 
@@ -96,7 +139,7 @@ describe('Studio submit credit tooltip', () => {
         label="Generate"
         type="image"
         isDisabled
-        estimate={{ status: 'estimated', credits: 12 }}
+        estimate={{ status: 'estimated', credits: 2700 }}
       >
         <Button isDisabled withWrapper={false}>
           Generate
@@ -107,19 +150,17 @@ describe('Studio submit credit tooltip', () => {
     fireEvent.pointerMove(screen.getByRole('group', { name: 'Generate' }), {
       pointerType: 'mouse',
     });
-    expect((await screen.findByRole('tooltip')).textContent).toMatch(
-      /~12\s*\/\s*5,397/,
-    );
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(LARGE_JOB);
   });
 
-  it('focuses the busy summary from the keyboard and shows the estimate', async () => {
+  it('focuses the busy summary from the keyboard and shows the note', async () => {
     const user = userEvent.setup();
     render(
       <StudioGenerationSummary
         label="Generate"
         type="image"
         isDisabled
-        estimate={{ status: 'estimated', credits: 12 }}
+        estimate={{ status: 'estimated', credits: 2700 }}
       >
         <Button isDisabled withWrapper={false}>
           Generate
@@ -132,7 +173,8 @@ describe('Studio submit credit tooltip', () => {
     expect(screen.getByRole('group', { name: 'Generate' })).toHaveFocus();
     expect(submit).toBeDisabled();
     const tooltip = await screen.findByRole('tooltip');
-    expect(tooltip.textContent).toMatch(/~12\s*\/\s*5,397/);
+    expect(tooltip).toHaveTextContent(LARGE_JOB);
+    expect(tooltip).not.toHaveTextContent(/2,?700|5,?397|credit/i);
   });
 
   it('tells the owner when the quote opens so it can refresh the retry credit-back', async () => {
@@ -143,7 +185,7 @@ describe('Studio submit credit tooltip', () => {
         label="Generate"
         onOpen={onOpen}
         type="image"
-        estimate={{ status: 'estimated', credits: 12 }}
+        estimate={{ status: 'estimated', credits: 2700 }}
       >
         <Button withWrapper={false}>Generate</Button>
       </StudioGenerationSummary>,
@@ -171,7 +213,7 @@ describe('Studio submit credit tooltip', () => {
     await user.tab();
     expect(
       await screen.findByTestId('studio-retry-credit-back'),
-    ).toHaveTextContent('Retry: 25% back (~10 credits)');
+    ).toHaveTextContent('Retry: 25% back');
 
     rerender(
       <StudioGenerationSummary

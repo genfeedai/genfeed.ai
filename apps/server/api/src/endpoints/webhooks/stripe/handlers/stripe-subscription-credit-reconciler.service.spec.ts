@@ -137,14 +137,6 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
         },
       }),
       {
-        addOrganizationCreditsWithExpiration: async (
-          organizationId: string,
-          amount: number,
-          source: string,
-          _description: string,
-          _expiresAt: Date,
-          options: Omit<Grant, 'amount' | 'kind' | 'organizationId' | 'source'>,
-        ) => write({ ...options, amount, kind: 'add', organizationId, source }),
         getOrganizationCreditsBalance: async (organizationId: string) =>
           grants
             .filter((grant) => grant.organizationId === organizationId)
@@ -202,7 +194,7 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
         ...INITIAL,
         amount: 5_900,
         billingAccountId: 'ba_1',
-        kind: 'add',
+        kind: 'reset',
         metadata: {
           billingReason: 'subscription_create',
           periodEnd: periodEnd.toISOString(),
@@ -216,7 +208,7 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
     ]);
     expect(activities).toEqual([
       {
-        key: ActivityKey.CREDITS_ADD,
+        key: ActivityKey.CREDITS_RESET,
         organizationId: 'org_1',
         source: ActivitySource.SUBSCRIPTION,
         userId: 'user_1',
@@ -372,12 +364,9 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
     expect(outcomes()).toEqual(['unique_constraint_race']);
   });
 
-  it.each([
-    [SubscriptionPlan.MONTHLY, 'add', ActivityKey.CREDITS_ADD],
-    [SubscriptionPlan.YEARLY, 'reset', ActivityKey.CREDITS_RESET],
-  ])(
-    'pins the %s ledger write to the verified billing account',
-    async (plan, kind, activity) => {
+  it.each([SubscriptionPlan.MONTHLY, SubscriptionPlan.YEARLY])(
+    'resets the %s plan credits on the verified billing account',
+    async (plan) => {
       await service.reconcile(
         renewal('in_cycle', { subscription: { ...monthly, plan } }),
       );
@@ -385,12 +374,14 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
       expect(grants).toEqual([
         expect.objectContaining({
           billingAccountId: 'ba_1',
-          kind,
+          kind: 'reset',
           referenceId: 'stripe-invoice:in_cycle',
           source: plan,
         }),
       ]);
-      expect(activities.map(({ key }) => key)).toEqual([activity]);
+      expect(activities.map(({ key }) => key)).toEqual([
+        ActivityKey.CREDITS_RESET,
+      ]);
     },
   );
 

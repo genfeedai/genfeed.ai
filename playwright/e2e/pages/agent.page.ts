@@ -115,8 +115,8 @@ export class AgentPage {
   }
 
   confirmPublishButton(): Locator {
-    return this.page.getByRole('button', {
-      name: /Confirm publish|Confirm schedule|Publishing/i,
-    });
+    return this.page
+      .getByTestId('agent-conversation-column')
+      .getByRole('button', { name: /^(Publish now|Schedule|Publishing…)$/ });
   }
 }

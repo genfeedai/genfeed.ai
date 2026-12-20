@@ -535,6 +535,10 @@
     "elapsed": "{time} écoulées",
     "outputs": "{count} sur {total} prêts"
   },
+  "usageCostNote": {
+    "large": "Utilise environ {percent} % de votre quota restant",
+    "notEnough": "Quota restant insuffisant"
+  },
   "postBatch": {
     "asset": {
       "thumbnail": "Miniature de {name}",
@@ -1662,7 +1666,7 @@
     "customTileRange": "{min} à {max}",
     "customTileTitle": "Personnalisé",
     "decreaseAmount": "Diminuer le montant de {amount}",
-    "description": "Les crédits arrivent en quelques minutes. Ils sont valables un an maximum et expirent au renouvellement de votre offre.",
+    "description": "Les crédits arrivent en quelques minutes. Ils sont valables un an maximum.",
     "enterAmountPrompt": "Saisissez un montant pour continuer.",
     "forAmount": "pour {amount}",
     "increaseAmount": "Augmenter le montant de {amount}",

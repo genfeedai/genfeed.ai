@@ -258,7 +258,7 @@ describe.skipIf(!connectionString)(
         expect(await entries()).toBe(3);
       });
 
-      it('restores the earned part, which then survives a plan reset', async () => {
+      it('restores the earned part, which then survives a plan reset with the bought credits', async () => {
         await seedWorkspace(creator, {
           balance: 10,
           earnedBalance: 6,
@@ -299,7 +299,7 @@ describe.skipIf(!connectionString)(
           'Monthly plan reset',
         );
         expect(await wallet(creator)).toMatchObject({
-          balance: 106,
+          balance: 110,
           earnedBalance: 6,
         });
       });

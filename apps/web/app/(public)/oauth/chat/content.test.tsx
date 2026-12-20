@@ -122,7 +122,7 @@ describe('ChatAccountLinkPage', () => {
     [404, 'This link no longer works'],
     [
       409,
-      '@ada is connected to another Genfeed account. Disconnect it there first.',
+      '@ada is connected to another Genfeed account or workspace. Send /unlink in the chat first.',
     ],
     [403, 'You are not an active member of this workspace.'],
     [500, 'The account was not connected. Try again.'],

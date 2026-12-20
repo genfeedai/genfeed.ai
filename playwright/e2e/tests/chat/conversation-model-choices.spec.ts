@@ -340,7 +340,7 @@ test.describe('Results picked for a conversation', () => {
       userId: 'mock-user',
     });
 
-    await expect(makeHd).toHaveText('Make it in HD · ~12 credits');
+    await expect(makeHd).toHaveText('Make it in HD');
     await makeHd.click();
     await expect.poll(() => runs.length).toBe(2);
     expect(runs.map(({ model }) => model)).toEqual([

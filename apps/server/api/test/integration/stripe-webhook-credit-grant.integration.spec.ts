@@ -21,14 +21,9 @@
  *     keyed on a `referenceId`/`referenceType` persisted on the credit
  *     transaction row.
  *
- * The Postgres-level MONTHLY path already persisted this reference via
- * `CreditsUtilsService#addOrganizationCreditsWithExpiration`. The YEARLY
- * path did not — `resetOrganizationCredits` had no mechanism to persist a
- * reference, making the pre-check dead code for YEARLY organizations, so a
- * replayed `invoice.paid` past the Redis TTL would double (or triple, ...)
- * a yearly organization's credit balance. Both `resetOrganizationCredits`
- * (via a new optional `options` param) and this spec's YEARLY scenario cover
- * that gap.
+ * Monthly and yearly plans share one path: every paid period resets the plan
+ * credits through `CreditsUtilsService#resetOrganizationCredits`, which
+ * persists that reference on its RESET row.
  */
 
 // Allow skipping this file when the Prisma DB is not available
@@ -744,7 +739,7 @@ describe('Stripe webhook subscription credit grant (#1398 real-backend E2E)', ()
       },
     });
     expect(transactions).toHaveLength(1);
-    expect(transactions[0]?.category).toBe(CreditTransactionCategory.ADD);
+    expect(transactions[0]?.category).toBe(CreditTransactionCategory.RESET);
 
     const balance = await prisma.creditBalance.findFirst({
       where: { isDeleted: false, organizationId },

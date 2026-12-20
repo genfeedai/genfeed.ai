@@ -38,7 +38,7 @@ const LEADING_AT_SIGN_PATTERN = /^@/;
 const TRAILING_SLASHES_PATTERN = /\/+$/;
 
 const CONNECTED_ELSEWHERE_MESSAGE =
-  'This chat account is already connected to another Genfeed account. Send /unlink in the chat first.';
+  'This chat account is already connected to another Genfeed account or workspace. Send /unlink in the chat first.';
 
 function challengeKey(code: string): string {
   return `bot-account-link:challenge:${hashToken(code)}`;
@@ -73,6 +73,10 @@ function senderOf(
  * who is writing (its webhook is signed), the Genfeed side is a signed-in
  * person who sees that chat account's name and confirms it. Nothing is linked
  * until they do.
+ *
+ * A signed-in request reads and writes only the workspace it is in. Whether a
+ * chat account is held somewhere else is settled on the chat side, where the
+ * chat account itself is the actor, and by the one-live-link unique index.
  */
 @Traced()
 @Injectable()
@@ -93,10 +97,7 @@ export class BotAccountLinksService {
     platform: CredentialPlatform,
     remoteUserId: string,
   ): Promise<ResolvedBotAccountLink | null> {
-    const link = await this.findLiveLink(
-      { platform, remoteUserId },
-      this.prisma,
-    );
+    const link = await this.findLiveLink({ platform, remoteUserId });
     if (!link) {
       return null;
     }
@@ -111,6 +112,7 @@ export class BotAccountLinksService {
 
   /** The brands a linked person may work in, oldest first. */
   async listBrands(owner: BotAccountOwner): Promise<LinkedAccountBrand[]> {
+    // sql-risk-audit: ignore unbounded-read -- One workspace's brands, only those this person may open; a cap would hide a brand they can pick.
     return this.prisma.brand.findMany({
       orderBy: { createdAt: 'asc' },
       select: { id: true, label: true },
@@ -143,6 +145,7 @@ export class BotAccountLinksService {
   async startFromChat(
     identity: BotChatIdentity,
   ): Promise<IBotAccountLinkStart> {
+    await this.findWorkingLink(identity);
     const { code, expiresAt } = await this.issue({
       platform: identity.platform,
       sender: senderOf(identity),
@@ -167,8 +170,11 @@ export class BotAccountLinksService {
     ) {
       return { status: 'expired' };
     }
+    const link = await this.findWorkingLink(identity);
     if (
-      await this.isHeldByAnother(identity, challenge.issuer.userId, this.prisma)
+      link &&
+      (link.userId !== challenge.issuer.userId ||
+        link.organizationId !== challenge.issuer.organizationId)
     ) {
       return { status: 'connected-elsewhere' };
     }
@@ -199,9 +205,7 @@ export class BotAccountLinksService {
     const challenge = this.assertReadable(await this.readPending(code), actor);
     return {
       expiresAt: challenge.expiresAt,
-      organizationLabel: await this.organizationLabel(
-        (challenge.issuer ?? actor).organizationId,
-      ),
+      organizationLabel: await this.organizationLabel(actor.organizationId),
       platform: challenge.platform,
       sender: challenge.sender
         ? {
@@ -226,13 +230,13 @@ export class BotAccountLinksService {
     }
     await this.replaceLink(
       { platform: challenge.platform, ...challenge.sender },
-      challenge.issuer ?? actor,
+      actor,
     );
   }
 
-  /** Every chat account the person connected, whichever workspace it acts in. */
-  async list(userId: string): Promise<IBotAccountLinkOverview> {
-    // tenant-scope-ignore: a chat account has one link across all organizations, so its owner sees and removes it from any of them; scoped by userId
+  /** The chat accounts that act for the person in this workspace. */
+  async list(owner: BotAccountOwner): Promise<IBotAccountLinkOverview> {
+    // sql-risk-audit: ignore unbounded-read -- One person's live links in one workspace, each confirmed by hand; a cap would hide a link they need to disconnect.
     const links = await this.prisma.botAccountLink.findMany({
       orderBy: { verifiedAt: 'desc' },
       select: {
@@ -242,7 +246,12 @@ export class BotAccountLinksService {
         remoteLabel: true,
         verifiedAt: true,
       },
-      where: { isDeleted: false, revokedAt: null, userId },
+      where: {
+        isDeleted: false,
+        organizationId: owner.organizationId,
+        revokedAt: null,
+        userId: owner.userId,
+      },
     });
     return {
       links: links.flatMap((link) => {
@@ -264,8 +273,16 @@ export class BotAccountLinksService {
   }
 
   /** The person disconnects one of their own chat accounts in Genfeed. */
-  async unlink(linkId: string, userId: string): Promise<void> {
-    if (!(await this.revoke({ id: linkId, userId }, this.prisma))) {
+  async unlink(linkId: string, owner: BotAccountOwner): Promise<void> {
+    const isRevoked = await this.revoke(
+      {
+        id: linkId,
+        organizationId: owner.organizationId,
+        userId: owner.userId,
+      },
+      this.prisma,
+    );
+    if (!isRevoked) {
       throw new NotFoundException('Link', linkId);
     }
   }
@@ -331,14 +348,16 @@ export class BotAccountLinksService {
       : null;
   }
 
-  /** A code issued in Genfeed answers only the person who issued it. */
+  /** A code from Genfeed answers only its issuer, in the workspace it is for. */
   private assertReadable(
     challenge: BotLinkChallenge | null,
     actor: BotAccountOwner,
   ): BotLinkChallenge {
     if (
       !challenge ||
-      (challenge.issuer && challenge.issuer.userId !== actor.userId)
+      (challenge.issuer &&
+        (challenge.issuer.userId !== actor.userId ||
+          challenge.issuer.organizationId !== actor.organizationId))
     ) {
       throw new NotFoundException('Link');
     }
@@ -357,11 +376,14 @@ export class BotAccountLinksService {
             'You are not an active member of this workspace',
           );
         }
-        if (await this.isHeldByAnother(identity, owner.userId, tx)) {
-          throw new ConflictException(CONNECTED_ELSEWHERE_MESSAGE);
-        }
+        // Only their own link here gives way; any other one fails the create.
         await this.revoke(
-          { platform, remoteUserId: identity.remoteUserId },
+          {
+            organizationId: owner.organizationId,
+            platform,
+            remoteUserId: identity.remoteUserId,
+            userId: owner.userId,
+          },
           tx,
         );
         await tx.botAccountLink.create({
@@ -375,7 +397,7 @@ export class BotAccountLinksService {
         });
       });
     } catch (error: unknown) {
-      // Two people confirmed the same chat account at once; the first one won.
+      // One live link per chat account: someone, or another workspace, has it.
       if ((error as { code?: unknown } | null)?.code === 'P2002') {
         throw new ConflictException(CONNECTED_ELSEWHERE_MESSAGE);
       }
@@ -383,24 +405,30 @@ export class BotAccountLinksService {
     }
   }
 
-  /** A link whose person left its organization no longer holds the identity. */
-  private async isHeldByAnother(
+  /**
+   * The link a chat account acts through. One whose person left its
+   * organization is released, so it no longer holds the chat account. Chat side
+   * only: the link may belong to any organization.
+   */
+  private async findWorkingLink(
     identity: Pick<BotChatIdentity, 'platform' | 'remoteUserId'>,
-    userId: string,
-    tx: Prisma.TransactionClient,
-  ): Promise<boolean> {
-    const link = await this.findLiveLink(identity, tx);
-    return Boolean(
-      link && link.userId !== userId && (await this.findActiveMember(link, tx)),
+  ): Promise<BotAccountOwner | null> {
+    const link = await this.findLiveLink(identity);
+    if (!link || (await this.findActiveMember(link, this.prisma))) {
+      return link;
+    }
+    await this.revoke(
+      { id: link.id, organizationId: link.organizationId },
+      this.prisma,
     );
+    return null;
   }
 
   private findLiveLink(
     identity: Pick<BotChatIdentity, 'platform' | 'remoteUserId'>,
-    tx: Prisma.TransactionClient,
   ) {
     // tenant-scope-ignore: the verified chat identity is what names the organization; at most one live link exists per identity
-    return tx.botAccountLink.findFirst({
+    return this.prisma.botAccountLink.findFirst({
       select: { id: true, organizationId: true, userId: true },
       where: {
         isDeleted: false,
@@ -461,7 +489,7 @@ export class BotAccountLinksService {
     where: Prisma.BotAccountLinkWhereInput,
     tx: Prisma.TransactionClient,
   ): Promise<boolean> {
-    // tenant-scope-ignore: callers name the link's own person or its verified chat identity, which may act in any organization
+    // tenant-scope-ignore: callers name the organization, except the verified chat identity disconnecting itself, whose one link may be in any
     const { count } = await tx.botAccountLink.updateMany({
       data: {
         isDeleted: true,

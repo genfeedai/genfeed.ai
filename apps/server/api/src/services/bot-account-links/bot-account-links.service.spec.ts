@@ -4,6 +4,8 @@ import type { CacheService } from '@api/services/cache/cache.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { ForbiddenException } from '@nestjs/common';
 
 interface LinkRow {
@@ -19,12 +21,36 @@ interface LinkRow {
 }
 
 const ADA = { organizationId: 'org-a', userId: 'ada' };
+const ADA_IN_B = { organizationId: 'org-b', userId: 'ada' };
 const BOB = { organizationId: 'org-b', userId: 'bob' };
 const TELEGRAM_42 = {
   platform: CredentialPlatform.TELEGRAM,
   remoteLabel: '@ada',
   remoteUserId: '42',
 };
+
+const TENANT_MODELS = { botAccountLink: 'BotAccountLink', member: 'Member' };
+
+/** Sends every query through the real CLOUD guard, as the Prisma client does. */
+function guarded<T extends object>(delegate: T, model: string): T {
+  return new Proxy(delegate, {
+    get(target, operation, receiver) {
+      const run: unknown = Reflect.get(target, operation, receiver);
+      return typeof run === 'function'
+        ? async (args: unknown) => {
+            assertTenantScopedQuery({
+              args,
+              isCloud: true,
+              model,
+              operation: String(operation),
+              tenantModelNames: new Set(Object.values(TENANT_MODELS)),
+            });
+            return run(args);
+          }
+        : run;
+    },
+  });
+}
 
 /** Keeps rows and cache entries so each test reads the outcome, not the calls. */
 function setup() {
@@ -54,7 +80,7 @@ function setup() {
     return entry && entry.expiresAt > Date.now() ? entry.value : null;
   };
 
-  const tx = {
+  const tables = {
     botAccountLink: {
       create: async ({ data }: { data: Partial<LinkRow> }) => {
         const isTaken = links.some(
@@ -118,7 +144,7 @@ function setup() {
         where: { organizationId: string; userId: string };
       }) =>
         inactive.has(where.userId) ||
-        ![ADA, BOB].some((owner) =>
+        ![ADA, ADA_IN_B, BOB].some((owner) =>
           matches(owner, {
             organizationId: where.organizationId,
             userId: where.userId,
@@ -132,6 +158,14 @@ function setup() {
         label: `Label ${where.id}`,
       }),
     },
+  };
+  const tx = {
+    ...tables,
+    botAccountLink: guarded(
+      tables.botAccountLink,
+      TENANT_MODELS.botAccountLink,
+    ),
+    member: guarded(tables.member, TENANT_MODELS.member),
   };
   const prisma = {
     ...tx,
@@ -176,9 +210,26 @@ function setup() {
     asConfigService({ get: (key: string) => settings[key] }),
   );
 
+  /** Genfeed's side: a request signed in to the person's open workspace. */
+  const signedIn = (owner: typeof ADA) => {
+    const request = <T>(run: () => Promise<T>) =>
+      runWithTenantContext(
+        { organizationId: owner.organizationId },
+        async () => await run(),
+      );
+    return {
+      confirm: (code: string) => request(() => service.confirm(code, owner)),
+      list: () => request(() => service.list(owner)),
+      readChallenge: (code: string) =>
+        request(() => service.readChallenge(code, owner)),
+      startFromWeb: (platform: CredentialPlatform) =>
+        request(() => service.startFromWeb(platform, owner)),
+      unlink: (linkId: string) => request(() => service.unlink(linkId, owner)),
+    };
+  };
   const connect = async (owner = ADA, identity = TELEGRAM_42) => {
     const { code } = await service.startFromChat(identity);
-    await service.confirm(code, owner);
+    await signedIn(owner).confirm(code);
   };
   const resolveTelegram42 = () =>
     service.resolve(CredentialPlatform.TELEGRAM, '42');
@@ -193,6 +244,7 @@ function setup() {
     resolveTelegram42,
     service,
     settings,
+    signedIn,
   };
 }
 
@@ -203,17 +255,17 @@ describe('BotAccountLinksService', () => {
 
   describe('a link sent by the chat', () => {
     it('links the chat account to whoever confirms it, and not before', async () => {
-      const { resolveTelegram42, service } = setup();
+      const { resolveTelegram42, service, signedIn } = setup();
       const { code, url } = await service.startFromChat(TELEGRAM_42);
 
       expect(url).toBe(`https://app.example.com/oauth/chat?code=${code}`);
-      expect(await service.readChallenge(code, ADA)).toMatchObject({
+      expect(await signedIn(ADA).readChallenge(code)).toMatchObject({
         organizationLabel: 'Label org-a',
         sender: { label: '@ada' },
       });
       expect(await resolveTelegram42()).toBeNull();
 
-      await service.confirm(code, ADA);
+      await signedIn(ADA).confirm(code);
 
       expect(await resolveTelegram42()).toEqual({
         ...ADA,
@@ -223,22 +275,22 @@ describe('BotAccountLinksService', () => {
     });
 
     it('works once', async () => {
-      const { service } = setup();
+      const { service, signedIn } = setup();
       const { code } = await service.startFromChat(TELEGRAM_42);
-      await service.confirm(code, ADA);
+      await signedIn(ADA).confirm(code);
 
-      await expect(service.confirm(code, ADA)).rejects.toMatchObject({
+      await expect(signedIn(ADA).confirm(code)).rejects.toMatchObject({
         status: 404,
       });
     });
 
     it('links one person when two confirm at the same moment', async () => {
-      const { links, service } = setup();
+      const { links, service, signedIn } = setup();
       const { code } = await service.startFromChat(TELEGRAM_42);
 
       const results = await Promise.allSettled([
-        service.confirm(code, ADA),
-        service.confirm(code, BOB),
+        signedIn(ADA).confirm(code),
+        signedIn(BOB).confirm(code),
       ]);
 
       expect(
@@ -249,11 +301,11 @@ describe('BotAccountLinksService', () => {
 
     it('stops working after ten minutes', async () => {
       vi.useFakeTimers();
-      const { resolveTelegram42, service } = setup();
+      const { resolveTelegram42, service, signedIn } = setup();
       const { code } = await service.startFromChat(TELEGRAM_42);
       vi.advanceTimersByTime(10 * 60 * 1000 + 1);
 
-      await expect(service.confirm(code, ADA)).rejects.toMatchObject({
+      await expect(signedIn(ADA).confirm(code)).rejects.toMatchObject({
         status: 404,
       });
       expect(await resolveTelegram42()).toBeNull();
@@ -290,14 +342,13 @@ describe('BotAccountLinksService', () => {
 
   describe('a link started in Genfeed', () => {
     it('links only after the chat answered and the issuer confirmed', async () => {
-      const { resolveTelegram42, service } = setup();
-      const { code, url } = await service.startFromWeb(
+      const { resolveTelegram42, service, signedIn } = setup();
+      const { code, url } = await signedIn(ADA).startFromWeb(
         CredentialPlatform.TELEGRAM,
-        ADA,
       );
       expect(url).toBe(`https://t.me/genfeed_bot?start=${code}`);
-      expect((await service.readChallenge(code, ADA)).sender).toBeNull();
-      await expect(service.confirm(code, ADA)).rejects.toMatchObject({
+      expect((await signedIn(ADA).readChallenge(code)).sender).toBeNull();
+      await expect(signedIn(ADA).confirm(code)).rejects.toMatchObject({
         status: 409,
       });
 
@@ -306,33 +357,44 @@ describe('BotAccountLinksService', () => {
         status: 'claimed',
       });
       expect(await resolveTelegram42()).toBeNull();
-      await service.confirm(code, ADA);
+      await signedIn(ADA).confirm(code);
 
       expect(await resolveTelegram42()).toMatchObject(ADA);
     });
 
     it('answers nobody but its issuer', async () => {
-      const { resolveTelegram42, service } = setup();
-      const { code } = await service.startFromWeb(
+      const { resolveTelegram42, service, signedIn } = setup();
+      const { code } = await signedIn(ADA).startFromWeb(
         CredentialPlatform.TELEGRAM,
-        ADA,
       );
       await service.claimFromChat(code, TELEGRAM_42);
 
-      await expect(service.readChallenge(code, BOB)).rejects.toMatchObject({
+      await expect(signedIn(BOB).readChallenge(code)).rejects.toMatchObject({
         status: 404,
       });
-      await expect(service.confirm(code, BOB)).rejects.toMatchObject({
+      await expect(signedIn(BOB).confirm(code)).rejects.toMatchObject({
         status: 404,
       });
       expect(await resolveTelegram42()).toBeNull();
     });
 
-    it('counts only the first chat account that answers', async () => {
-      const { service } = setup();
-      const { code } = await service.startFromWeb(
+    it('is for the workspace it was made in', async () => {
+      const { service, signedIn } = setup();
+      const { code } = await signedIn(ADA).startFromWeb(
         CredentialPlatform.TELEGRAM,
-        ADA,
+      );
+      await service.claimFromChat(code, TELEGRAM_42);
+
+      await expect(signedIn(ADA_IN_B).confirm(code)).rejects.toMatchObject({
+        status: 404,
+      });
+      await signedIn(ADA).confirm(code);
+    });
+
+    it('counts only the first chat account that answers', async () => {
+      const { service, signedIn } = setup();
+      const { code } = await signedIn(ADA).startFromWeb(
+        CredentialPlatform.TELEGRAM,
       );
       const second = { ...TELEGRAM_42, remoteLabel: '@eve', remoteUserId: '9' };
 
@@ -345,16 +407,15 @@ describe('BotAccountLinksService', () => {
         'claimed',
         'expired',
       ]);
-      expect((await service.readChallenge(code, ADA)).sender).toEqual({
+      expect((await signedIn(ADA).readChallenge(code)).sender).toEqual({
         label: '@ada',
       });
     });
 
     it('is refused in another chat app', async () => {
-      const { service } = setup();
-      const { code } = await service.startFromWeb(
+      const { service, signedIn } = setup();
+      const { code } = await signedIn(ADA).startFromWeb(
         CredentialPlatform.TELEGRAM,
-        ADA,
       );
 
       expect(
@@ -366,29 +427,28 @@ describe('BotAccountLinksService', () => {
     });
 
     it('is offered only when the bot can answer', async () => {
-      const { service, settings } = setup();
-      expect((await service.list('ada')).startablePlatforms).toEqual([
+      const { settings, signedIn } = setup();
+      expect((await signedIn(ADA).list()).startablePlatforms).toEqual([
         CredentialPlatform.TELEGRAM,
       ]);
 
       settings.TELEGRAM_WEBHOOK_SECRET = undefined;
 
-      expect((await service.list('ada')).startablePlatforms).toEqual([]);
+      expect((await signedIn(ADA).list()).startablePlatforms).toEqual([]);
       await expect(
-        service.startFromWeb(CredentialPlatform.TELEGRAM, ADA),
+        signedIn(ADA).startFromWeb(CredentialPlatform.TELEGRAM),
       ).rejects.toMatchObject({ status: 503 });
     });
   });
 
   describe('a chat account that is already connected', () => {
     it('is never taken over by another person', async () => {
-      const { connect, resolveTelegram42, service } = setup();
+      const { connect, resolveTelegram42, service, signedIn } = setup();
       await connect(ADA);
 
       await expect(connect(BOB)).rejects.toMatchObject({ status: 409 });
-      const { code } = await service.startFromWeb(
+      const { code } = await signedIn(BOB).startFromWeb(
         CredentialPlatform.TELEGRAM,
-        BOB,
       );
       expect(await service.claimFromChat(code, TELEGRAM_42)).toEqual({
         status: 'connected-elsewhere',
@@ -413,6 +473,33 @@ describe('BotAccountLinksService', () => {
       await connect(ADA);
 
       expect(links.filter((row) => !row.revokedAt)).toHaveLength(1);
+    });
+
+    it('moves to another workspace only after it was disconnected', async () => {
+      const { connect, resolveTelegram42, service, signedIn } = setup();
+      await connect(ADA);
+
+      await expect(connect(ADA_IN_B)).rejects.toMatchObject({ status: 409 });
+      const { code } = await signedIn(ADA_IN_B).startFromWeb(
+        CredentialPlatform.TELEGRAM,
+      );
+      expect(await service.claimFromChat(code, TELEGRAM_42)).toEqual({
+        status: 'connected-elsewhere',
+      });
+      expect(await resolveTelegram42()).toMatchObject(ADA);
+
+      await service.unlinkFromChat(TELEGRAM_42);
+      await connect(ADA_IN_B);
+      expect(await resolveTelegram42()).toMatchObject(ADA_IN_B);
+    });
+
+    it('keeps working when only the link was asked for', async () => {
+      const { connect, resolveTelegram42, service } = setup();
+      await connect(ADA);
+
+      await service.startFromChat(TELEGRAM_42);
+
+      expect(await resolveTelegram42()).toMatchObject(ADA);
     });
 
     it('cannot be confirmed by someone who left the organization', async () => {
@@ -471,19 +558,20 @@ describe('BotAccountLinksService', () => {
     });
 
     it('works in Genfeed for the owner only', async () => {
-      const { connect, resolveTelegram42, service } = setup();
+      const { connect, resolveTelegram42, signedIn } = setup();
       await connect();
-      const [link] = (await service.list('ada')).links;
+      const [link] = (await signedIn(ADA).list()).links;
 
-      expect((await service.list('bob')).links).toEqual([]);
-      await expect(service.unlink(link.id, 'bob')).rejects.toMatchObject({
+      expect((await signedIn(BOB).list()).links).toEqual([]);
+      expect((await signedIn(ADA_IN_B).list()).links).toEqual([]);
+      await expect(signedIn(BOB).unlink(link.id)).rejects.toMatchObject({
         status: 404,
       });
       expect(await resolveTelegram42()).not.toBeNull();
 
-      await service.unlink(link.id, 'ada');
+      await signedIn(ADA).unlink(link.id);
       expect(await resolveTelegram42()).toBeNull();
-      expect((await service.list('ada')).links).toEqual([]);
+      expect((await signedIn(ADA).list()).links).toEqual([]);
     });
   });
 });
