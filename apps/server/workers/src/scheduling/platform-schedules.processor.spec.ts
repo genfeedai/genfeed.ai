@@ -53,6 +53,7 @@ describe('PlatformSchedulesProcessor', () => {
   const mediaDeliveryRecovery = { recoverMedia: handler() };
   const brandedDispatchRecovery = { recoverExpiredDispatches: handler() };
   const notificationRetention = { purgeExpiredNotifications: handler() };
+  const agentSignupCleanup = { deleteUnpaidWorkspaces: handler() };
   const oauthClientCleanup = { deleteAbandonedClients: handler() };
   const patterns = { computeDailyPatterns: handler() };
   const posts = { publishScheduledPosts: handler() };
@@ -227,6 +228,10 @@ describe('PlatformSchedulesProcessor', () => {
       [
         PLATFORM_SCHEDULED_TASKS.NOTIFICATION_RETENTION,
         notificationRetention.purgeExpiredNotifications,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.AGENT_SIGNUP_CLEANUP,
+        agentSignupCleanup.deleteUnpaidWorkspaces,
       ],
       [
         PLATFORM_SCHEDULED_TASKS.OAUTH_CLIENT_CLEANUP,
@@ -411,6 +416,7 @@ describe('PlatformSchedulesProcessor', () => {
         brandedDispatchRecovery as never,
       ),
       new PlatformAccountTaskHandlers(
+        agentSignupCleanup as never,
         brief as never,
         credits as never,
         credentials as never,

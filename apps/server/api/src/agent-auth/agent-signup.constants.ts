@@ -7,6 +7,8 @@ const DAY_MS = 24 * HOUR_MS;
 
 /** An unpaid workspace, its key and its claim token. */
 export const AGENT_SIGNUP_TTL_MS = 72 * HOUR_MS;
+/** How many unpaid workspaces may exist at once, on the whole platform. */
+export const MAX_OPEN_AGENT_SIGNUPS = 100;
 /** How long a paid workspace waits for its person to claim it. */
 export const PAID_AGENT_SIGNUP_TTL_MS = 365 * DAY_MS;
 /** How long the agent's key works after the payment. */
