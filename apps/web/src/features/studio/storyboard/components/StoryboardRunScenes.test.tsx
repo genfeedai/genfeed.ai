@@ -16,6 +16,10 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StoryboardRunScenes from './StoryboardRunScenes';
 
+const wallet = vi.hoisted(() => ({ genfeedBalance: 1000 }));
+vi.mock('@/hooks/data/billing/use-topbar-balances/use-topbar-balances', () => ({
+  useTopbarBalances: () => wallet,
+}));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ organizationId: 'org' }),
@@ -198,6 +202,46 @@ describe('Storyboard run scene actions', () => {
     };
     return run;
   }
+  it.each([
+    { name: 'stays quiet about the cost of an ordinary job', total: 40 },
+    { name: 'names the share of a large job', note: 'large', total: 400 },
+    {
+      name: 'warns when the job is more than what is left',
+      note: 'notEnough',
+      total: 1200,
+    },
+  ])('$name', ({ note, total }) => {
+    const run = withPipeline('quoted');
+    if (!run.scenePipeline) throw new Error('missing pipeline');
+    run.scenePipeline.quote = {
+      id: 'quote',
+      revision: 1,
+      operation: 'generate',
+      inputHash: 'hash',
+      createdAt: '2026-09-24T00:00:00.000Z',
+      expiresAt: '2099-09-24T00:00:00.000Z',
+      total,
+      items: [
+        {
+          key: 'a:video',
+          sceneId: 'a',
+          stage: 'video',
+          model: 'example/video-model',
+          credits: total,
+          billingMode: 'platform',
+          attempt: 1,
+        },
+      ],
+    };
+    render(
+      <StoryboardRunScenes run={run} actions={actions} isWorking={false} />,
+    );
+    expect(screen.getByRole('button', { name: 'accept' })).toBeEnabled();
+    expect(screen.queryByText('large') !== null).toBe(note === 'large');
+    expect(screen.queryByText('notEnough') !== null).toBe(note === 'notEnough');
+    expect(screen.queryByText(String(total), { exact: false })).toBeNull();
+    expect(screen.queryByText(/video-model/)).toBeNull();
+  });
   it('offers cancellation but not a concurrent resume while paid work is processing', () => {
     render(
       <StoryboardRunScenes

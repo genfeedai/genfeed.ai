@@ -350,9 +350,6 @@ export default function LibraryAutoSortAction() {
               items={
                 suggestion
                   ? [
-                      translate('credits', {
-                        credits: suggestion.creditsCharged,
-                      }),
                       suggestion.remaining > 0
                         ? translate('remaining', {
                             count: suggestion.remaining,

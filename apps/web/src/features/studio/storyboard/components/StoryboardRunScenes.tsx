@@ -13,6 +13,7 @@ import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { VideosService } from '@services/ingredients/videos.service';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -28,6 +29,7 @@ import StoryboardSelect from '@/features/studio/storyboard/components/Storyboard
 import { useStoryboardAssets } from '@/features/studio/storyboard/hooks/use-storyboard-assets';
 import { getStoryboardAssetLabel } from '@/features/studio/storyboard/utils/storyboard-asset-label';
 import { getStoryboardScenePreview } from '@/features/studio/storyboard/utils/storyboard-scene-preview';
+import { useTopbarBalances } from '@/hooks/data/billing/use-topbar-balances/use-topbar-balances';
 import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
 
 const LIBRARY_VIDEO_STATUSES: string[] = ['UPLOADED', 'GENERATED', 'VALIDATED'];
@@ -40,6 +42,7 @@ export default function StoryboardRunScenes({
 }: StoryboardRunScenesProps) {
   const t = useTranslations('pages.studioStoryboard.scenes');
   const { organizationId } = useBrand();
+  const { genfeedBalance } = useTopbarBalances();
   const { avatars, isLoading: avatarsLoading } =
     useAvatarImages(organizationId);
   const { voices, isLoading: voicesLoading } = useVoiceCatalog({
@@ -297,9 +300,6 @@ export default function StoryboardRunScenes({
       </div>
       {pipeline?.quote && pipeline.state === 'quoted' ? (
         <div className="space-y-2 rounded-lg border border-border p-3">
-          <p className="font-medium">
-            {t('total', { credits: pipeline.quote.total })}
-          </p>
           <p className="text-xs">
             {t('expires', { time: pipeline.quote.expiresAt })}
           </p>
@@ -318,15 +318,16 @@ export default function StoryboardRunScenes({
                         })
                       : null,
                     line.stage,
-                    line.model,
                     line.billingMode,
-                    line.credits,
                   ]}
                 />
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted-foreground">{t('vendorCosts')}</p>
+          <UsageCostNote
+            credits={pipeline.quote.total}
+            remaining={genfeedBalance}
+          />
           <Button
             label={t('accept')}
             isDisabled={

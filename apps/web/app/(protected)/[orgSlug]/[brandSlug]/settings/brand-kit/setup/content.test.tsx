@@ -271,13 +271,13 @@ describe('BrandSettingsInterviewPage', () => {
     });
   });
 
-  it('renders Start in idle state with credit note', () => {
+  it('renders Start in idle state with a usage note', () => {
     render(<BrandSettingsInterviewPage />);
 
     expect(
       screen.getByRole('button', { name: 'Start interview' }),
     ).toBeVisible();
-    expect(screen.getByText(/10 credits/i)).toBeVisible();
+    expect(screen.getByText(/counts toward your usage/i)).toBeVisible();
   });
 
   it('calls startInterview when Start is clicked', async () => {

@@ -186,11 +186,11 @@ describe('BrandSettingsAgentContextPage', () => {
     expect(within(prompting).getByText('Launch post')).toBeInTheDocument();
   });
 
-  it('shows the model, credits per round, budget usage, and insights', () => {
+  it('shows the model, budget usage, and insights', () => {
     render(<BrandSettingsAgentContextPage />);
 
     expect(screen.getByText('Model A')).toBeInTheDocument();
-    expect(screen.getByText('3 credits per round')).toBeInTheDocument();
+    expect(screen.queryByText(/credits per round/)).not.toBeInTheDocument();
     expect(screen.getByText('6,000 of 6,000 characters')).toBeInTheDocument();
     expect(
       screen.getByText(

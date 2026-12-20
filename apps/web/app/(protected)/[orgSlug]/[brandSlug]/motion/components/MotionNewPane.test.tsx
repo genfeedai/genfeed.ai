@@ -42,6 +42,10 @@ const mocks = vi.hoisted(() => ({
   source: vi.fn(),
   cancel: vi.fn(),
 }));
+const wallet = vi.hoisted(() => ({ genfeedBalance: 1000 }));
+vi.mock('@/hooks/data/billing/use-topbar-balances/use-topbar-balances', () => ({
+  useTopbarBalances: () => wallet,
+}));
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => mocks.identity,
 }));
@@ -182,6 +186,7 @@ const quote = {
 };
 beforeEach(() => {
   vi.clearAllMocks();
+  wallet.genfeedBalance = 1000;
   mocks.identity = { orgId: 'org', userId: 'user', sessionId: 'session' };
   mocks.catalog = {
     isAvailable: true,
@@ -308,6 +313,19 @@ describe('Motion quote review', () => {
       screen.queryByRole('button', { name: 'confirm' }),
     ).not.toBeInTheDocument();
     expect(mocks.submit).not.toHaveBeenCalled();
+  });
+  it('shows the share of usage only when the request is large', async () => {
+    const view = render(<MotionNewPane />);
+    fireEvent.change(screen.getByLabelText('prompt'), {
+      target: { value: 'Animate a title' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'getQuote' }));
+    await screen.findByRole('button', { name: 'confirm' });
+    expect(screen.queryByText('large')).not.toBeInTheDocument();
+
+    wallet.genfeedBalance = 10;
+    view.rerender(<MotionNewPane />);
+    expect(await screen.findByText('large')).toBeInTheDocument();
   });
   it('discards an in-flight quote when the input changes', async () => {
     let resolve: (value: typeof quote) => void = () => {};

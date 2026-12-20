@@ -130,7 +130,9 @@ test.describe('Brand Context Interview (settings stepper)', () => {
     await gotoInterview(authenticatedPage);
 
     // Credit disclosure is visible before starting.
-    await expect(authenticatedPage.getByText(/10 credits/i)).toBeVisible();
+    await expect(
+      authenticatedPage.getByText(/counts toward your usage/i),
+    ).toBeVisible();
 
     await authenticatedPage
       .getByRole('button', { name: /start interview/i })

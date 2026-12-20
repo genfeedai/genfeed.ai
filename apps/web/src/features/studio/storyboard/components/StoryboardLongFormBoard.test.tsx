@@ -14,6 +14,10 @@ import type {
 } from '@/features/studio/props/storyboard.props';
 import StoryboardLongFormBoard from './StoryboardLongFormBoard';
 
+const wallet = vi.hoisted(() => ({ genfeedBalance: 1000 }));
+vi.mock('@/hooks/data/billing/use-topbar-balances/use-topbar-balances', () => ({
+  useTopbarBalances: () => wallet,
+}));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useLocale: () => 'en', useTranslations: translateFromCatalog };
@@ -167,6 +171,7 @@ function renderBoard(overrides: Partial<StoryboardLongFormBoardProps> = {}) {
 
 describe('StoryboardLongFormBoard', () => {
   beforeEach(() => {
+    wallet.genfeedBalance = 1000;
     mocks.info.mockClear();
     mocks.openConfirm.mockClear();
     mocks.push.mockClear();
@@ -187,7 +192,7 @@ describe('StoryboardLongFormBoard', () => {
     ).toBeTruthy();
   });
 
-  it('prices the missing B-roll stills, then draws them', async () => {
+  it('says how many B-roll stills are drawn, then draws them', async () => {
     const props = renderBoard();
     await userEvent.click(
       screen.getByRole('button', { name: 'Draw missing stills' }),
@@ -196,7 +201,7 @@ describe('StoryboardLongFormBoard', () => {
       expect(props.actions?.generateCutaways).toHaveBeenCalled(),
     );
     expect(props.actions?.quoteCutaways).toHaveBeenCalledWith(3);
-    expect(mocks.info).toHaveBeenCalledWith('1 still: 2 credits');
+    expect(mocks.info).toHaveBeenCalledWith('Drawing 1 still.');
   });
 
   it('asks before the paid presenter render and renders the accepted quote', async () => {
@@ -210,7 +215,7 @@ describe('StoryboardLongFormBoard', () => {
       onConfirm: () => void;
     };
     expect(confirm.message).toBe(
-      '1 part, about 01:05 of video: 30 credits. Parts already rendered are not charged again.',
+      '1 part, about 01:05 of video. Parts already rendered are not charged again.',
     );
     expect(props.actions?.renderPresenter).not.toHaveBeenCalled();
     confirm.onConfirm();
@@ -244,11 +249,11 @@ describe('StoryboardLongFormBoard', () => {
     expect(mocks.warning).not.toHaveBeenCalled();
   });
 
-  it('shows what the whole video still costs before any step runs', async () => {
+  it('says every step asks first, without a credit total', async () => {
     const props = renderBoard();
     expect(
       await screen.findByText(
-        'The whole video still costs about 3 credits. Each step asks before it charges. Approve the storyboard before rendering the presenter.',
+        'Each step asks before it charges. Approve the storyboard before rendering the presenter.',
       ),
     ).toBeTruthy();
     expect(props.actions?.estimateLongForm).toHaveBeenCalledWith(
@@ -257,7 +262,7 @@ describe('StoryboardLongFormBoard', () => {
     );
   });
 
-  it('shows no price when the estimate cannot be read', async () => {
+  it('shows no cost text when the estimate cannot be read', async () => {
     const props = renderBoard({
       actions: {
         ...actions(),
@@ -269,7 +274,15 @@ describe('StoryboardLongFormBoard', () => {
     await waitFor(() =>
       expect(props.actions?.estimateLongForm).toHaveBeenCalled(),
     );
-    expect(screen.queryByText(/The whole video still costs/)).toBeNull();
+    expect(screen.queryByText(/Each step asks before it charges/)).toBeNull();
+  });
+
+  it('warns when the rest of the video takes a large share of the remaining usage', async () => {
+    wallet.genfeedBalance = 10;
+    renderBoard();
+    expect(
+      await screen.findByText(/Uses about 30% of your remaining usage\./),
+    ).toBeTruthy();
   });
 
   it('makes a copy in the chosen language and opens it', async () => {

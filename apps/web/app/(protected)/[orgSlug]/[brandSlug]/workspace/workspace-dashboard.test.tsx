@@ -311,7 +311,8 @@ describe('workspace dashboard sections', () => {
     expect(
       within(cards[0]).getByRole('link', { name: 'Open Writer Agent Run' }),
     ).toHaveAttribute('href', '/demo/FUDNEWS/automation/runs/run-1');
-    expect(cards[0]).toHaveTextContent('40% done · 12 credits');
+    expect(cards[0]).toHaveTextContent('40% done');
+    expect(cards[0]).not.toHaveTextContent(/credits/);
     expect(cards[1]).not.toHaveTextContent(/Prisma|secret/);
     expect(cards[1]).toHaveTextContent('The result could not be saved.');
     // The label appears once — the old nested box repeated it.

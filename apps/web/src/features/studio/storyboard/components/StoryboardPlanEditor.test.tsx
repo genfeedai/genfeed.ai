@@ -30,6 +30,10 @@ import type {
 } from '@/features/studio/props/storyboard.props';
 import StoryboardPlanEditor from './StoryboardPlanEditor';
 
+const wallet = vi.hoisted(() => ({ genfeedBalance: 1000 }));
+vi.mock('@/hooks/data/billing/use-topbar-balances/use-topbar-balances', () => ({
+  useTopbarBalances: () => wallet,
+}));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -294,6 +298,7 @@ describe('slideshow storyboard editor', () => {
     await preloadButtonTooltip();
   });
   beforeEach(() => {
+    wallet.genfeedBalance = 1000;
     vi.stubGlobal('ResizeObserver', MockResizeObserver);
     modal.openConfirm.mockReset();
     modal.openGallery.mockReset();
@@ -358,7 +363,7 @@ describe('slideshow storyboard editor', () => {
 
     await waitFor(() => expect(generateStills).toHaveBeenCalledWith(quote));
     expect(modal.info).toHaveBeenCalledWith(
-      '2 slide images for 8 credits. You are charged only for images that render.',
+      '2 slide images. You are charged only for images that render.',
     );
   });
 });
@@ -369,6 +374,7 @@ describe('persisted storyboard plan editor', () => {
     await preloadButtonTooltip();
   });
   beforeEach(() => {
+    wallet.genfeedBalance = 1000;
     // The app config unstubs globals after every test, so stub per test.
     vi.stubGlobal('ResizeObserver', MockResizeObserver);
     modal.openConfirm.mockReset();
@@ -843,7 +849,7 @@ describe('persisted storyboard plan editor', () => {
       } as StoryboardRun;
     }
 
-    it('says what the stills cost and starts them without a confirmation', async () => {
+    it('says what starts without a credit number and asks no confirmation', async () => {
       const user = userEvent.setup();
       const quoteStills = vi.fn().mockResolvedValue(quote);
       const generateStills = vi.fn().mockResolvedValue(run);
@@ -857,9 +863,27 @@ describe('persisted storyboard plan editor', () => {
       );
       await waitFor(() => expect(generateStills).toHaveBeenCalledWith(quote));
       expect(modal.info).toHaveBeenCalledWith(
-        '1 black-and-white sketch still for 4 credits. You are charged only for stills that render.',
+        '1 black-and-white sketch still. You are charged only for stills that render.',
       );
       expect(modal.openConfirm).not.toHaveBeenCalled();
+    });
+
+    it('warns when the stills take a large share of the remaining usage', async () => {
+      wallet.genfeedBalance = 10;
+      const user = userEvent.setup();
+      renderEditor({
+        quoteStills: vi.fn().mockResolvedValue(quote),
+        generateStills: vi.fn().mockResolvedValue(run),
+      });
+      await user.click(screen.getByRole('button', { name: 'Shot 1 actions' }));
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Regenerate still' }),
+      );
+      await waitFor(() =>
+        expect(modal.info).toHaveBeenCalledWith(
+          '1 black-and-white sketch still. You are charged only for stills that render. Uses about 40% of your remaining usage.',
+        ),
+      );
     });
 
     it('generates every described shot that needs a still from the Shots tab', async () => {

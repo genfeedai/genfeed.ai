@@ -99,7 +99,6 @@
     }
   },
   "model": {
-    "credits": "{credits, plural, one {# crédit} other {# crédits}} par tour",
     "title": "Modèle"
   },
   "origin": {

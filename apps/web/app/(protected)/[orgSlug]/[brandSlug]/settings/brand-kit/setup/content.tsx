@@ -47,8 +47,6 @@ import { useBrandInterviewDraftStore } from '@/store/brand-interview-draft.store
 
 const LIST_SEPARATOR_PATTERN = /[\n,]/;
 
-const INTERVIEW_CREDIT_COST = 10;
-
 const GROUP_LABELS: Record<BrandInterviewGroup, string> = {
   expert: 'Positioning',
   identity: 'Identity',
@@ -699,9 +697,7 @@ function BrandGuidedSetup() {
               <ProgressBar label={`${idleScore}%`} percent={idleScore} />
             ) : null}
             <p className="text-xs text-muted-foreground">
-              {translate('newInterviewCost', {
-                credits: INTERVIEW_CREDIT_COST,
-              })}
+              {translate('newInterviewCost')}
             </p>
             {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
           </div>
