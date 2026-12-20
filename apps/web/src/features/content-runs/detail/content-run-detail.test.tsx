@@ -91,6 +91,21 @@ describe('ContentRunDetailPage', () => {
     expect(screen.queryByText('run-1')).not.toBeInTheDocument();
   });
 
+  it('shows words, not raw values, for a run with no status or skill', async () => {
+    mocks.findOne.mockResolvedValue({
+      brief: { angle: 'Bare run' },
+      id: 'run-1',
+      source: 'content_engine',
+    });
+    render();
+
+    await screen.findByRole('heading', { level: 1, name: 'Bare run' });
+    expect(screen.getAllByText('Pending')[0]).toBeInTheDocument();
+    expect(screen.getByText('Content Engine')).toBeInTheDocument();
+    expect(screen.queryByText('unknown')).not.toBeInTheDocument();
+    expect(screen.queryByText('content-run')).not.toBeInTheDocument();
+  });
+
   it('paints the cached run at once when coming back', async () => {
     const client = createTestQueryClient();
     const firstVisit = render('run-1', client);

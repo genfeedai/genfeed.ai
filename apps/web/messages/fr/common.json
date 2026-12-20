@@ -509,6 +509,8 @@
         "title": "Nouveau personnage"
       },
       "empty": "Créez un personnage ici, puis réutilisez-le avec @identifiant dans Studio ou avec l'agent.",
+      "emptyTitle": "Aucun personnage pour le moment",
+      "noMatches": "Aucun personnage correspondant",
       "errors": {
         "approveFailed": "Impossible de créer le personnage à partir de cette planche.",
         "brandUnavailable": "La marque sélectionnée n'est pas disponible pour cette page de paramètres.",
@@ -1765,7 +1767,6 @@
   },
   "adminDashboard": {
     "activityChart": {
-      "description": "Vues et mentions J'aime sur les plateformes connectées",
       "empty": "Aucune activité sur cette période",
       "likes": "Mentions J'aime",
       "loading": "Chargement du graphique…",

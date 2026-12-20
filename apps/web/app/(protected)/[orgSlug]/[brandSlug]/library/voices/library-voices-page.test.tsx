@@ -335,7 +335,8 @@ describe('LibraryVoicesPage', () => {
     render(<LibraryVoicesPage />);
 
     expect(screen.getByTestId('voice-catalog-list')).toBeInTheDocument();
-    expect(screen.getByText('1 voice on this page')).toBeInTheDocument();
+    // The header already counts the voices.
+    expect(screen.queryByText('1 voice on this page')).not.toBeInTheDocument();
     expect(screen.getAllByText('Rachel').length).toBeGreaterThan(0);
   });
 

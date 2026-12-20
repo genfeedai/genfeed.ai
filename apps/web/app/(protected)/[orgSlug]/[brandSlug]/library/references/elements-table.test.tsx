@@ -90,5 +90,24 @@ describe('ElementsTable', () => {
     fireEvent.click(screen.getByRole('button', { name: /New element/ }));
 
     expect(created).toEqual(['new']);
+    expect(screen.getByText('No elements yet')).toBeInTheDocument();
+  });
+
+  it('says nothing matches when a search or filter leaves the list empty', () => {
+    render(
+      <ElementsTable
+        elements={[]}
+        isFiltered
+        isLoadFailed={false}
+        isLoading={false}
+        onCreate={vi.fn()}
+        onEdit={vi.fn()}
+        onRemove={vi.fn()}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('No elements match')).toBeInTheDocument();
+    expect(screen.queryByText('No elements yet')).not.toBeInTheDocument();
   });
 });

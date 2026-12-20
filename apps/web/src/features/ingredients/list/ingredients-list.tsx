@@ -420,7 +420,7 @@ export default function IngredientsList({
                 query?.shelf === LibraryShelf.UNSORTED ||
                 query?.shelf === LibraryShelf.NEEDS_REVIEW
               }
-              isOriginBadgeHidden={isImportedOnlyView}
+              isImportedOnly={isImportedOnlyView}
               isTrash={Boolean(query?.isDeleted)}
               type={type}
               activeTypeLabel={activeTypeLabel}

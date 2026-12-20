@@ -361,7 +361,9 @@
     }
   },
   "imported": {
-    "label": "Importiert"
+    "label": "Importiert",
+    "emptyTitle": "Noch keine Importe",
+    "emptyDescription": "Hochgeladene Dateien und importierte Beiträge erscheinen hier."
   },
   "assetDeepLink": {
     "opening": "Ihr Asset wird geöffnet…",
@@ -399,6 +401,8 @@
         "title": "Element bearbeiten"
       },
       "empty": "Bewahren Sie hier die Orte, Stile und Requisiten auf, die diese Marke wiederverwendet, jeweils mit Beschreibung und Referenzdateien.",
+      "emptyTitle": "Noch keine Elemente",
+      "noMatches": "Keine passenden Elemente",
       "errors": {
         "createFailed": "Das Element konnte nicht erstellt werden. Prüfen Sie, ob das Handle in dieser Marke eindeutig ist, und versuchen Sie es erneut.",
         "invalidHandle": "Das Handle muss aus 2–32 Zeichen bestehen: Kleinbuchstaben, Ziffern, Bindestriche oder Unterstriche.",

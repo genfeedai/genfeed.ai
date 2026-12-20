@@ -5,6 +5,7 @@ import {
   ButtonVariant,
   CardGap,
   CardPadding,
+  formatPlatformLabel,
 } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
@@ -155,7 +156,11 @@ function DeskPaidAdCard({
   return (
     <AdsMediaTile
       body={item.text}
-      eyebrow={ad.accountName || ad.sourceLabel || ad.platform}
+      eyebrow={
+        ad.accountName ||
+        ad.sourceLabel ||
+        (formatPlatformLabel(ad.platform) ?? ad.platform)
+      }
       isSelected={isCursored || isSelected}
       media={
         previewUrl
@@ -287,7 +292,9 @@ function DeskLightCard({
 
   const label =
     item.title || item.text || item.trendTopic || translateCard('untitled');
-  const handle = item.authorHandle ? `@${item.authorHandle}` : item.platform;
+  const handle = item.authorHandle
+    ? `@${item.authorHandle}`
+    : formatPlatformLabel(item.platform);
   const author = (
     <ConnectedAccountAvatar
       account={{
@@ -595,7 +602,9 @@ export default function DeskLightTableView({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {openedVideo?.title || openedVideo?.text || openedVideo?.platform}
+              {openedVideo?.title ||
+                openedVideo?.text ||
+                formatPlatformLabel(openedVideo?.platform)}
             </DialogTitle>
           </DialogHeader>
           <DialogBody>
@@ -607,7 +616,10 @@ export default function DeskLightTableView({
                 sourceUrl={openedVideo.sourceUrl}
                 thumbnailUrl={openedVideo.thumbnailUrl}
                 title={
-                  openedVideo.title || openedVideo.text || openedVideo.platform
+                  openedVideo.title ||
+                  openedVideo.text ||
+                  formatPlatformLabel(openedVideo.platform) ||
+                  undefined
                 }
                 sourcePostId={
                   openedVideo.kind === 'source_post' ? openedVideo.id : null

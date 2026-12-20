@@ -49,7 +49,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
-import { CirclePlus, Columns2, List } from 'lucide-react';
+import { CirclePlus, ClipboardCheck, Columns2, List } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -612,6 +612,7 @@ export default function IssuesList() {
       ) : isEmpty ? (
         <EmptyState
           surface="card"
+          icon={ClipboardCheck}
           title={
             isFiltered ? translate('noMatchingTasks') : translate('noTasksYet')
           }

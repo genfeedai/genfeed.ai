@@ -28,6 +28,7 @@ export interface IngredientTimeGroupHeadingProps {
 export interface IngredientsMediaGridProps extends IngredientMediaTileOptions {
   /** Shown when `items` is empty. Omit when the caller renders its own empty state. */
   emptyLabel?: string;
+  emptyDescription?: string;
   /** Optional call to action rendered in the empty state. */
   emptyActions?: ReactNode;
   items: IIngredient[];
