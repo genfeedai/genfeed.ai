@@ -178,7 +178,7 @@ export default function AppLayout({
                   : '[--shell-topbar-offset:0px]',
                 // Where the side panel sits: inside the shell's panel, under
                 // the top bar, clear of its 1px border and 8px gutter.
-                'md:[--shell-panel-bottom:9px] md:[--shell-panel-radius:11px] md:[--shell-panel-right:9px] md:[--shell-panel-top:calc(var(--shell-topbar-offset)+1px)]',
+                'md:[--shell-panel-bottom:9px] md:[--shell-panel-right:9px] md:[--shell-panel-top:calc(var(--shell-topbar-offset)+1px)]',
               ),
             lockViewportHeight ? 'h-dvh overflow-hidden' : 'min-h-screen',
           )}

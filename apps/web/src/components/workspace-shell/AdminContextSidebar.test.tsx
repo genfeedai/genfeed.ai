@@ -30,6 +30,7 @@ describe('AdminContextSidebar', () => {
     );
 
     const rail = screen.getByRole('complementary');
+    expect(rail.getAttribute('style')).not.toContain('radius');
     expect(rail.style.transition).toBe('');
     expect(rail).toHaveStyle({ width: '384px' });
     expect(screen.getByTestId('context-sidebar-outlet')).toHaveTextContent(

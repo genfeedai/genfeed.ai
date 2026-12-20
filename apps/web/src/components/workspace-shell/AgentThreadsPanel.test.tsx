@@ -440,6 +440,25 @@ describe('AgentThreadsPanel', () => {
       expect(list().scrollTop).toBe(702);
     });
 
+    it('scrolls the foot again on a return to a thread kept there', () => {
+      const foot = () => screen.getByTestId('agent-threads-panel-foot');
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          return this === foot()
+            ? new DOMRect(0, 0, 280, 200)
+            : new DOMRect(0, 400 - foot().scrollTop, 280, 56);
+        },
+      );
+      const { rerenderPanel } = renderPanel({ openThreadId: 'done' });
+      expect(foot().scrollTop).toBe(256);
+
+      rerenderPanel({ openThreadId: 'running' });
+      foot().scrollTop = 0;
+      rerenderPanel({ openThreadId: 'done' });
+
+      expect(foot().scrollTop).toBe(256);
+    });
+
     it('leaves the list alone when the row is already visible', () => {
       layOutRowsAt(300);
       renderPanel({ openThreadId: 'old' });

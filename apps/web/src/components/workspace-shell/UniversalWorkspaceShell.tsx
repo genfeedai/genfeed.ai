@@ -1382,8 +1382,6 @@ function UniversalWorkspaceShellContent({
             inert={!isPanelOpen}
             ref={inspectorRef}
             style={{
-              borderBottomRightRadius: 'var(--shell-panel-radius, 0px)',
-              borderTopRightRadius: 'var(--shell-panel-radius, 0px)',
               bottom: 'var(--shell-panel-bottom, 0px)',
               minWidth: inspectorRailWidth,
               right: 'var(--shell-panel-right, 0px)',
