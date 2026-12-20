@@ -1,11 +1,14 @@
+import { GENFEED_PUBLIC_MCP_URL } from '@data/agent-clients.data';
 import { FIRST_PAYMENT_PRICE } from '@data/first-payment';
 import { getHeroAgents } from '@data/hero-agents';
+import { buildConnectOnboardingPrompt } from '@genfeedai/helpers/integrations/connect-genfeed.helper';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import {
   HOME_HERO_VIDEO,
   localizeOutputAssets,
 } from '@web-components/home/_assets';
+import HomeCopyPromptAction from '@web-components/home/_copy-prompt-action';
 import HomeHeroAgentLogos from '@web-components/home/_hero-agent-logos';
 import HomeHeroAgentTitle from '@web-components/home/_hero-agent-title';
 import HomeHeroVideo from '@web-components/home/_hero-video';
@@ -73,6 +76,11 @@ export default function HomeHero({
             <HomeStartAction
               label={copy.hero.start(FIRST_PAYMENT_PRICE)}
               trackingName="home_hero_click"
+            />
+            <HomeCopyPromptAction
+              copy={copy.hero.copyPrompt}
+              prompt={buildConnectOnboardingPrompt(GENFEED_PUBLIC_MCP_URL)}
+              trackingName="home_hero_copy_prompt"
             />
           </div>
           <HomePriceLine locale={locale} />
