@@ -245,6 +245,10 @@ function ReplyCampaignsContent({
     setDraft(EMPTY_DRAFT);
   }
 
+  const platformLabel = selectedPlatform
+    ? (formatPlatformLabel(selectedPlatform) ?? selectedPlatform)
+    : null;
+
   return (
     <div className="space-y-6">
       {error ? (
@@ -385,9 +389,9 @@ function ReplyCampaignsContent({
         >
           {translate('rosterSummary', {
             count: enrolledIds.length,
-            // ui-guard-allow:meta-line-separator -- part of one interpolated translation sentence
-            platform: selectedPlatform
-              ? ` · ${formatPlatformLabel(selectedPlatform) ?? selectedPlatform}`
+            platform: platformLabel
+              ? // ui-guard-allow:meta-line-separator -- part of one interpolated translation sentence
+                ` · ${platformLabel}`
               : '',
             scope: translate(
               pageScope === 'org' ? 'scopeOrganization' : 'scopeBrand',
