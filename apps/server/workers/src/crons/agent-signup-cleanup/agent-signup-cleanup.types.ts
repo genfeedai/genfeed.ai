@@ -1,6 +1,7 @@
 export type UnpaidSignup = {
   checkoutSessionId: string | null;
   id: string;
+  organizationId: string | null;
   userId: string;
 };
 

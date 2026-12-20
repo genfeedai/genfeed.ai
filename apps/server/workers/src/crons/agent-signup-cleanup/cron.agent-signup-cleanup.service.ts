@@ -35,7 +35,12 @@ export class CronAgentSignupCleanupService {
     // tenant-scope-ignore: platform-wide expiry sweep; each workspace is then deleted on its own, by its own organization id
     const signups = await this.prisma.agentSignup.findMany({
       orderBy: { expiresAt: 'asc' },
-      select: { checkoutSessionId: true, id: true, userId: true },
+      select: {
+        checkoutSessionId: true,
+        id: true,
+        organizationId: true,
+        userId: true,
+      },
       take: MAX_OPEN_AGENT_SIGNUPS,
       where: { expiresAt: { lt: now }, paidAt: null },
     });
@@ -100,6 +105,7 @@ export class CronAgentSignupCleanupService {
           checkoutSessionId: signup.checkoutSessionId,
           expiresAt: { lt: now },
           id: signup.id,
+          organizationId: signup.organizationId,
           paidAt: null,
         },
       });
