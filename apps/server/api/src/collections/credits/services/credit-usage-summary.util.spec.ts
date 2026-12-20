@@ -2,8 +2,14 @@ import { getSubscriptionCycleWindow } from '@api/collections/credits/services/cr
 import {
   computeCreditUsage,
   getPlanUsagePeriod,
+  readCreditUsage,
 } from '@api/collections/credits/services/credit-usage-summary.util';
-import { SubscriptionPlan, SubscriptionStatus } from '@genfeedai/contracts';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  CreditTransactionCategory,
+  SubscriptionPlan,
+  SubscriptionStatus,
+} from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
 
 const resetsAt = new Date('2026-04-01T09:00:00.000Z');
@@ -128,5 +134,55 @@ describe('computeCreditUsage', () => {
     const expected = { extraUsageUsd: 12.35, included: null };
     expect(computeCreditUsage({ plan: null, wallet })).toEqual(expected);
     expect(computeCreditUsage({ plan: plan(0), wallet })).toEqual(expected);
+  });
+});
+
+describe('readCreditUsage', () => {
+  it('counts the plan usage of every organization on a shared wallet', async () => {
+    const ownReset = {
+      amount: 100,
+      createdAt: new Date(),
+      id: 'reset_1',
+      metadata: {
+        planEndsAt: '2999-01-01T00:00:00.000Z',
+        planShares: [
+          {
+            amount: 100,
+            endsAt: '2999-01-15T00:00:00.000Z',
+            granted: 100,
+            organizationId: 'org_2',
+          },
+        ],
+      },
+      organizationId: 'org_1',
+      source: SubscriptionPlan.MONTHLY,
+    };
+    const tx = {
+      billingAccount: { findFirst: async () => ({ id: 'ba_1' }) },
+      creditTransaction: {
+        findMany: async ({ where }: { where: { category: string } }) =>
+          where.category === CreditTransactionCategory.RESET ? [ownReset] : [],
+      },
+      organization: {
+        findFirst: async () => ({ billingAccountId: 'ba_1', id: 'org_1' }),
+      },
+    };
+    const prisma = {
+      $transaction: async (run: (client: typeof tx) => Promise<unknown>) =>
+        await run(tx),
+    } as unknown as PrismaService;
+
+    const usage = await readCreditUsage({
+      organizationId: 'org_1',
+      planPeriod: { period: 'month', planCredits: 100, resetsAt },
+      prisma,
+      readWallet: async () => ({ available: 150, earned: 0 }),
+    });
+
+    // 150 of the 200 granted to both plans are left.
+    expect(usage).toMatchObject({
+      extraUsageUsd: 0,
+      included: { percentUsed: 25 },
+    });
   });
 });

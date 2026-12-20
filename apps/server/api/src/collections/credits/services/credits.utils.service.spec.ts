@@ -957,6 +957,35 @@ describe('CreditsUtilsService', () => {
       );
     });
 
+    it('keeps the unused plan usage of another organization on the same wallet', async () => {
+      const service = buildService();
+      const resets = [
+        {
+          amount: 80,
+          createdAt: new Date(),
+          id: 'reset_2',
+          metadata: { planEndsAt: '2999-01-01T00:00:00.000Z' },
+          organizationId: 'org_2',
+          source: SubscriptionPlan.MONTHLY,
+        },
+      ];
+      txCreditTransactionFindMany.mockImplementation(
+        async ({ where }: { where: { category: string } }) =>
+          where.category === CreditTransactionCategory.RESET ? resets : [],
+      );
+
+      await service.resetOrganizationCredits('org_1', 500, 'system', 'reset');
+
+      // 100 on the wallet: 80 of the other plan stay, the remaining 20 drop.
+      expect(creditBalanceService.updateBalance).toHaveBeenCalledWith(
+        'org_1',
+        580,
+        'ba_1',
+        txClient,
+        { maxOverdraftCredits: 0 },
+      );
+    });
+
     it('aborts the reset when the wallet resolves to a different billing account', async () => {
       const service = buildService();
       billingAccountsService.resolveForOrganization.mockResolvedValue({
