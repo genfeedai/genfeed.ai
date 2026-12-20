@@ -20,7 +20,6 @@ import { AGENT_CONVERSATION_TRACK_CLASS } from '@genfeedai/agent/constants/conve
 import { useAgentChatContainer } from '@genfeedai/agent/hooks/use-agent-chat-container';
 import { useAgentModelChoices } from '@genfeedai/agent/hooks/use-agent-model-choices';
 import { useAgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
-import { useIsChoosingModels } from '@genfeedai/agent/hooks/use-is-choosing-models';
 import { useOverlayElementHeight } from '@genfeedai/agent/hooks/use-overlay-element-height';
 import { useStableSocketConnectionState } from '@genfeedai/agent/hooks/use-stable-socket-connection-state';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
@@ -29,6 +28,7 @@ import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.u
 import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { resolveComposerTranscriptPaddingPx } from '@genfeedai/agent/utils/resolve-composer-transcript-padding.util';
 import { selectActiveGenerationReviewId } from '@genfeedai/agent/utils/select-active-generation-review.util';
+import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
 import { Alert } from '@ui/primitives/alert';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';

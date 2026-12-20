@@ -66,9 +66,6 @@ async function mockVideoMedia(page: Page): Promise<void> {
   });
 }
 
-/** The price sits on the action: "Extend · 100 credits". */
-const EXTEND_BUTTON_NAME = /^Extend · [\d,]+ credits$/;
-
 /** One active, organization-enabled video model, so Extend can confirm. */
 async function mockVideoModels(page: Page): Promise<void> {
   const fulfillModels = async (route: Route): Promise<void> => {
@@ -378,7 +375,7 @@ test.describe('Studio Generate — video results and composer drafts', () => {
       exact: true,
     });
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: EXTEND_BUTTON_NAME }).click();
+    await dialog.getByRole('button', { exact: true, name: 'Extend' }).click();
 
     await expect
       .poll(() => extendBodies)
@@ -407,7 +404,7 @@ test.describe('Studio Generate — video results and composer drafts', () => {
     });
     await expect(dialog).toBeVisible();
     expect(extendBodies).toEqual([]);
-    await dialog.getByRole('button', { name: EXTEND_BUTTON_NAME }).click();
+    await dialog.getByRole('button', { exact: true, name: 'Extend' }).click();
     await expect.poll(() => extendBodies.length).toBe(1);
     await expectLinkedToSource(authenticatedPage, EXTENDED_ID);
     await authenticatedPage.reload({ waitUntil: 'domcontentloaded' });

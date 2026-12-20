@@ -3572,7 +3572,7 @@
       }
     },
     "extend": {
-      "confirmAction": "{cost, plural, one {Extend · # credit} other {Extend · # credits}}",
+      "confirmAction": "Extend",
       "continuationPromptLabel": "Continuation prompt",
       "continuationPromptPlaceholder": "Describe what happens next…",
       "dialogLabel": "Extend video",
@@ -3605,8 +3605,7 @@
       "unconfirmed": "HeyGen has not answered yet for: {languages}. It may still be rendering, so don’t start it again. Finished videos appear as versions."
     },
     "upscale": {
-      "confirmAction": "{cost, plural, one {Upscale · # credit} other {Upscale · # credits}}",
-      "confirmActionUnpriced": "Upscale · pricing…",
+      "confirmAction": "Upscale",
       "dialogLabel": "Upscale video",
       "framesPerSecond": "{fps} fps",
       "quoteUnavailable": "Couldn't price this upscale. Try changing the options or reopen the dialog.",

@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { SHELL_ICON_CLASS } from '@ui/constants/shell-chrome.constant';
 import CreativeAppPromptBar from '@ui/layout/creative-app-prompt-bar/CreativeAppPromptBar';
@@ -32,6 +33,7 @@ export default function MotionComposer({
   controller,
 }: MotionControllerProps): ReactElement {
   const t = useTranslations('pages.studioMotion');
+  const isChoosingModels = useIsChoosingModels();
   const {
     assetIds,
     catalog,
@@ -68,6 +70,7 @@ export default function MotionComposer({
     updateSetting,
     updateText,
   } = controller;
+  const isModelShown = !project && isChoosingModels;
   const hasNotice = Boolean(error || (catalog && !catalog.isAvailable));
   const banner =
     hasNotice || review ? (
@@ -130,7 +133,7 @@ export default function MotionComposer({
           {t('sourceHint')}
         </p>
       )}
-      {!project && selectedModel?.inspectionCapability === 'unknown' && (
+      {isModelShown && selectedModel?.inspectionCapability === 'unknown' && (
         <p className="mt-1.5 text-xs text-muted-foreground">
           {t('unverifiedVision')}
         </p>
@@ -145,7 +148,7 @@ export default function MotionComposer({
               options={modeOptions}
               value={mode}
             />
-            {!project && (
+            {isModelShown && (
               <PromptBarCompactSelect
                 ariaLabel={t('model')}
                 icon="model"

@@ -4073,7 +4073,7 @@
       }
     },
     "extend": {
-      "confirmAction": "{cost, plural, one {Prolonger · # crédit} other {Prolonger · # crédits}}",
+      "confirmAction": "Prolonger",
       "continuationPromptLabel": "Prompt de continuation",
       "continuationPromptPlaceholder": "Décrivez la suite…",
       "dialogLabel": "Prolonger la vidéo",
@@ -4106,8 +4106,7 @@
       "unconfirmed": "HeyGen n’a pas encore répondu pour : {languages}. Le rendu est peut-être en cours, ne le relancez pas. Les vidéos terminées apparaîtront comme versions."
     },
     "upscale": {
-      "confirmAction": "{cost, plural, one {Agrandir · # crédit} other {Agrandir · # crédits}}",
-      "confirmActionUnpriced": "Agrandir · tarification…",
+      "confirmAction": "Agrandir",
       "dialogLabel": "Agrandir la vidéo",
       "framesPerSecond": "{fps} i/s",
       "quoteUnavailable": "Impossible de chiffrer cet agrandissement. Essayez de modifier les options ou rouvrez la boîte de dialogue.",

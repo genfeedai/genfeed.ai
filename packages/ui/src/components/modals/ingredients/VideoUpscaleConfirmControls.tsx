@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   VideoUpscaleModelOption,
@@ -71,6 +72,7 @@ export default function VideoUpscaleConfirmControls({
   videoId,
 }: VideoUpscaleConfirmControlsProps) {
   const translate = useTranslations('common.videoCreativeActions.upscale');
+  const isChoosingModels = useIsChoosingModels();
   const defaultModel = getDefaultModel(modelOptions);
   const [modelKey, setModelKey] = useState(defaultModel?.key ?? '');
   const selectedModel =
@@ -134,20 +136,22 @@ export default function VideoUpscaleConfirmControls({
 
   return (
     <div className="space-y-3">
-      <FormControl label={translate('upscaleModelLabel')}>
-        <Select value={selectedModel.key} onValueChange={handleModelChange}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {modelOptions.map((option) => (
-              <SelectItem key={option.key} value={option.key}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </FormControl>
+      {isChoosingModels ? (
+        <FormControl label={translate('upscaleModelLabel')}>
+          <Select value={selectedModel.key} onValueChange={handleModelChange}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {modelOptions.map((option) => (
+                <SelectItem key={option.key} value={option.key}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormControl>
+      ) : null}
 
       <FormRow>
         <FormControl label={translate('targetResolutionLabel')}>
@@ -165,23 +169,25 @@ export default function VideoUpscaleConfirmControls({
           </Select>
         </FormControl>
 
-        <FormControl label={translate('targetFrameRateLabel')}>
-          <Select
-            value={String(targetFps)}
-            onValueChange={(value) => setTargetFps(Number(value))}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {selectedModel.fps.map((fps) => (
-                <SelectItem key={fps} value={String(fps)}>
-                  {translate('framesPerSecond', { fps })}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FormControl>
+        {isChoosingModels ? (
+          <FormControl label={translate('targetFrameRateLabel')}>
+            <Select
+              value={String(targetFps)}
+              onValueChange={(value) => setTargetFps(Number(value))}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {selectedModel.fps.map((fps) => (
+                  <SelectItem key={fps} value={String(fps)}>
+                    {translate('framesPerSecond', { fps })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormControl>
+        ) : null}
       </FormRow>
 
       {quote.isFailed ? (
