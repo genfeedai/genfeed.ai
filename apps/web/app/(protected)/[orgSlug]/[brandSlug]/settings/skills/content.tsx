@@ -49,6 +49,7 @@ import { useBrandEnabledSkills } from '@/hooks/data/skills/use-brand-enabled-ski
 import { useDebounce } from '@/hooks/utils/use-debounce/use-debounce';
 import SkillDetailPanel from './skill-detail-panel';
 import { prepareSkillDraftPatch } from './skill-draft-patch';
+import { skillsFilterQuery } from './skill-filter-options';
 import SkillAgentAction, { SkillSearch } from './skill-filters';
 import SkillImportForm, {
   type SkillImportFormLabels,
@@ -181,24 +182,26 @@ export default function BrandSettingsSkillsPage() {
   );
 
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
-  const pageQuery = useMemo(
-    () => ({
-      limit: ITEMS_PER_PAGE,
-      modality: modalityFilter === 'all' ? undefined : modalityFilter,
-      page: currentPage,
-      runsOn: runsOnFilter === 'all' ? undefined : runsOnFilter,
-      search: debouncedSearchQuery,
-      source: sourceFilter === 'all' ? undefined : sourceFilter,
-      stage: stageFilter === 'all' ? undefined : stageFilter,
-    }),
+  const filterQuery = useMemo(
+    () =>
+      skillsFilterQuery({
+        modalityFilter,
+        runsOnFilter,
+        search: debouncedSearchQuery,
+        sourceFilter,
+        stageFilter,
+      }),
     [
-      currentPage,
       debouncedSearchQuery,
       modalityFilter,
       runsOnFilter,
       sourceFilter,
       stageFilter,
     ],
+  );
+  const pageQuery = useMemo(
+    () => ({ ...filterQuery, limit: ITEMS_PER_PAGE, page: currentPage }),
+    [currentPage, filterQuery],
   );
   const pageQueryRef = useRef(pageQuery);
   pageQueryRef.current = pageQuery;
@@ -276,13 +279,7 @@ export default function BrandSettingsSkillsPage() {
     };
   }, [refreshCatalog]);
 
-  const filterSignature = JSON.stringify([
-    debouncedSearchQuery,
-    modalityFilter,
-    runsOnFilter,
-    sourceFilter,
-    stageFilter,
-  ]);
+  const filterSignature = JSON.stringify(filterQuery);
   const previousFilterSignatureRef = useRef(filterSignature);
   // use-effect-audit: ignore a new search, source, modality or stage drops the page param from the route
   useEffect(() => {
@@ -941,12 +938,7 @@ export default function BrandSettingsSkillsPage() {
 
       <SkillsTable
         enabledSlugs={enabledSlugs}
-        isFiltered={
-          debouncedSearchQuery.trim() !== '' ||
-          [modalityFilter, runsOnFilter, sourceFilter, stageFilter].some(
-            (filter) => filter !== 'all',
-          )
-        }
+        isFiltered={Object.values(filterQuery).some((value) => value?.trim())}
         isLoading={isLoading || isPageLoading}
         pendingSlugs={pendingSlugs}
         onSkillSelect={handleSkillSelect}
