@@ -38,3 +38,11 @@ it('leaves the campaign name to the page header and still shows its status', () 
   expect(screen.getByText('Draft')).toBeInTheDocument();
   expect(screen.getByText('accounts.nextStep')).toBeInTheDocument();
 });
+
+it('shows one dash when the campaign has no dates', () => {
+  render(<CampaignDetailOverview campaignId="cmp-1" />);
+
+  expect(
+    screen.getByText('columns.dates').nextElementSibling,
+  ).toHaveTextContent(/^—$/);
+});

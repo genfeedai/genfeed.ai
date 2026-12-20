@@ -200,6 +200,9 @@ export function AgentChatEmptyState({
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <PromptEmptyState
         description={emptyStateDescription}
+        // The composer below takes its own height, so the cards must scroll
+        // above it instead of running underneath.
+        isInFlow={Boolean(composer)}
         isWide={isWideLayout}
         title={emptyStateTitle}
       >

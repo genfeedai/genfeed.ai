@@ -3202,6 +3202,25 @@ describe('AgentChatContainer', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps the suggestion cards in a scroll area above the inline composer', () => {
+    storeState.messages = [];
+    storeState.error = null;
+    setRun({ isGenerating: false });
+    storeState.pendingInputRequest = null;
+
+    render(
+      <AgentChatContainer
+        apiService={createApiService() as never}
+        emptyStateTitle="Start a chat"
+      />,
+    );
+
+    const emptyState = screen.getByTestId('prompt-empty-state');
+
+    expect(emptyState).toHaveClass('flex-1', 'overflow-y-auto');
+    expect(emptyState).not.toHaveClass('absolute');
+  });
+
   it('keeps the empty-state composer inline instead of portaling into the shell slot', () => {
     const apiService = createApiService();
     const portalTarget = document.createElement('div');
