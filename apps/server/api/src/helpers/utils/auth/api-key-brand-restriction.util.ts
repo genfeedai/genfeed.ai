@@ -1,3 +1,4 @@
+import { normalizeRequestBody } from '@api/helpers/utils/request/normalize-request-body.util';
 import { isEntityId } from '@genfeedai/contracts/api-types';
 
 /** Request fields that name a brand directly, by id. */
@@ -39,7 +40,8 @@ function readFields(source: unknown): string[] {
 }
 
 /**
- * Every brand id a request names in its path, query or JSON body (#9130).
+ * Every brand id a request names in its path, query or JSON body (#9130),
+ * whether the body is flat or a JSON:API document.
  * The key guard 404s a brand-restricted key when any of them is outside its
  * list. Ids that are not entity ids (slugs, names) are not brand ids and are
  * left to the handler.
@@ -59,6 +61,7 @@ export function collectRequestedBrandIds(
       ...readFields(request.params),
       ...readFields(request.query),
       ...readFields(request.body),
+      ...readFields(normalizeRequestBody(request.body)),
     ]),
   ];
 }

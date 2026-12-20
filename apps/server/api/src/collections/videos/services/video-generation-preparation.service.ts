@@ -173,10 +173,7 @@ export class VideoGenerationPreparationService {
     const validationOrgId =
       user.organizationId || request.context?.organizationId;
     const registeredModel = validationOrgId
-      ? await this.modelRegistrationService.validateModelForOrg(
-          model,
-          validationOrgId,
-        )
+      ? await this.validateVideoModel(model, validationOrgId)
       : undefined;
     const edited = await this.applySourceVideoEdit(createVideoDto, {
       brandId: brand.id,
@@ -409,6 +406,24 @@ export class VideoGenerationPreparationService {
       referenceVideoSeconds,
       width,
     };
+  }
+
+  private async validateVideoModel(model: string, organizationId: string) {
+    const registeredModel =
+      await this.modelRegistrationService.validateModelForOrg(
+        model,
+        organizationId,
+      );
+    if (
+      registeredModel?.category &&
+      registeredModel.category !== ModelCategory.VIDEO
+    ) {
+      throw new HttpException(
+        'Select a model for video generation.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    return registeredModel;
   }
 
   private assertSourceVideoModelChosen(createVideoDto: CreateVideoDto): void {

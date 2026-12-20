@@ -3,6 +3,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { BrandCoverStyleService } from '@api/collections/brands/services/brand-cover-style.service';
 import { ContentEvaluationProjectionService } from '@api/collections/evaluations/services/content-evaluation-projection.service';
 import { IngredientCharacterFilterService } from '@api/collections/ingredients/services/ingredient-character-filter.service';
+import { libraryCacheIdentity } from '@api/collections/ingredients/utils/library-brand-scope.util';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { buildVideoListAggregate } from '@api/collections/videos/controllers/video-list-query.util';
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
@@ -33,6 +34,7 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { EntityIdUtil } from '@api/helpers/utils/entity-id/entity-id.util';
 import { isImageToVideoRequest } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
@@ -216,7 +218,7 @@ export class VideosController {
   @Get(':videoId')
   @Cache({
     keyGenerator: (req) =>
-      `video:${req.params?.videoId ?? 'unknown'}:org:${CollectionFilterUtil.resolveListCacheScope(req).organizationId || 'global'}:user:${req.user?.id ?? 'anonymous'}`,
+      `video:${req.params?.videoId ?? 'unknown'}:org:${CollectionFilterUtil.resolveListCacheScope(req).organizationId || 'global'}:user:${req.user?.id ?? 'anonymous'}:access:${libraryCacheIdentity(req.user)}`,
     tags: ['videos'],
     ttl: 900, // 15 minutes
   })
@@ -231,6 +233,7 @@ export class VideosController {
     const readScope = resolveTenantReadScope(user);
     const pipeline = {
       where: scopedWhere(readScope.organizationId, {
+        ...brandRestrictionWhere(user),
         id: videoId,
         isDeleted: false,
         category: IngredientCategory.VIDEO,
@@ -250,6 +253,7 @@ export class VideosController {
     // Populate relationships that aren't in aggregation
     const populatedData = await this.videosService.findOne(
       scopedWhere(readScope.organizationId, {
+        ...brandRestrictionWhere(user),
         id: videoId,
         isDeleted: false,
         category: IngredientCategory.VIDEO,
@@ -314,6 +318,7 @@ export class VideosController {
     @Query('brandId') brandId?: string,
   ): Promise<StreamableFile> {
     const video = await this.videosService.findOne({
+      ...brandRestrictionWhere(user),
       id: videoId,
       organizationId: user.organizationId,
     });
@@ -409,6 +414,7 @@ export class VideosController {
     // Find the video first to ensure it exists and belongs to the user or is part of the same organization
     const video = await this.videosService.findOne(
       scopedWhere(user.organizationId, {
+        ...brandRestrictionWhere(user),
         id: videoId,
         category: IngredientCategory.VIDEO,
       }),

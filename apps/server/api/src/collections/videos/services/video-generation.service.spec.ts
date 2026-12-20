@@ -29,6 +29,7 @@ import {
   IngredientOrigin,
   IngredientStatus,
   MetadataExtension,
+  ModelCategory,
   ModelProvider,
 } from '@genfeedai/contracts';
 import {
@@ -119,7 +120,12 @@ describe('VideoGenerationService', () => {
             model: string,
             organizationId: string,
           ) => Promise<
-            { endpoint: string; provider: ModelProvider } | undefined
+            | {
+                category?: ModelCategory;
+                endpoint: string;
+                provider: ModelProvider;
+              }
+            | undefined
           >
         >()
         .mockResolvedValue(undefined),
@@ -1043,6 +1049,26 @@ describe('VideoGenerationService', () => {
       expect(
         modelRegistrationService.validateModelForOrg,
       ).not.toHaveBeenCalled();
+    });
+
+    it('refuses a registered model of another category before anything is created', async () => {
+      const {
+        service,
+        modelRegistrationService,
+        replicateService,
+        sharedService,
+      } = createService();
+      modelRegistrationService.validateModelForOrg.mockResolvedValue({
+        category: ModelCategory.IMAGE,
+        endpoint: NON_BATCH_MODEL,
+        provider: ModelProvider.REPLICATE,
+      });
+
+      await expect(
+        service.generateVideo(buildUser(), baseDto(), buildRequest()),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+      expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
     });
 
     it('dispatches a Fal partner selection key to its exact registered endpoint', async () => {
