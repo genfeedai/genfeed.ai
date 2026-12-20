@@ -1,14 +1,21 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-const handleOutlierBaselineMessage = vi.hoisted(() => vi.fn());
-const handlePageLibraryMessage = vi.hoisted(() => vi.fn());
+type Respond = (response?: Record<string, unknown>) => void;
 
+const answerAs = vi.hoisted(
+  () => (handler: string) => (request: object, respond: Respond) =>
+    respond({ handler, request }),
+);
+
+vi.mock('~services/ask-genfeed-message', () => ({
+  handleAskGenfeedMessage: answerAs('ask'),
+}));
 vi.mock('~services/outlier-baseline-message', () => ({
-  handleOutlierBaselineMessage,
+  handleOutlierBaselineMessage: answerAs('outlier'),
 }));
 vi.mock('~services/page-library-message', () => ({
   PAGE_LIBRARY_EVENTS: new Set(['pageLibraryList']),
-  handlePageLibraryMessage,
+  handlePageLibraryMessage: answerAs('library'),
 }));
 
 import {
@@ -17,30 +24,28 @@ import {
 } from '~services/page-request-message';
 
 describe('page requests', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('answers library and outlier events, and nothing else', () => {
+  it('answers ask, library and outlier events, and nothing else', () => {
     expect([...PAGE_REQUEST_EVENTS].sort()).toEqual([
+      'askGenfeed',
       'outlierBaselines',
       'pageLibraryList',
     ]);
   });
 
-  it('sends an outlier request to the baseline handler only', () => {
-    const respond = vi.fn();
+  it.each([
+    ['askGenfeed', 'ask'],
+    ['outlierBaselines', 'outlier'],
+    ['pageLibraryList', 'library'],
+  ])('answers %s once, from the %s handler', (event, handler) => {
+    const request = { event, prompt: 'Make a carousel' };
+    const responses: unknown[] = [];
 
-    handlePageRequestMessage({ event: 'outlierBaselines' }, respond, vi.fn());
+    handlePageRequestMessage(
+      request,
+      (response) => responses.push(response),
+      async () => null,
+    );
 
-    expect(handleOutlierBaselineMessage).toHaveBeenCalledOnce();
-    expect(handlePageLibraryMessage).not.toHaveBeenCalled();
-  });
-
-  it('sends a library request to the library handler only', () => {
-    handlePageRequestMessage({ event: 'pageLibraryList' }, vi.fn(), vi.fn());
-
-    expect(handlePageLibraryMessage).toHaveBeenCalledOnce();
-    expect(handleOutlierBaselineMessage).not.toHaveBeenCalled();
+    expect(responses).toEqual([{ handler, request }]);
   });
 });

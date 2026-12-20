@@ -719,7 +719,7 @@ describe('GenerationActionCard', () => {
       slug: 'test-brand',
     };
     brandState.settings = null;
-    brandState.personalSettings = null;
+    brandState.personalSettings = { isAdvancedMode: true };
     brandState.settingsLoading = false;
     orgUrlParams.brandSlug = 'test-brand';
     orgUrlParams.orgSlug = 'test-org';
@@ -1135,6 +1135,50 @@ describe('GenerationActionCard', () => {
     expect(
       screen.getByRole('button', { name: /number of outputs/i }),
     ).toHaveTextContent('3x');
+  });
+
+  it('shows no model picker and uses the named model over a hidden conversation choice until the person chooses models', async () => {
+    const hidden = createModel({
+      key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
+      label: 'Flux 2 Dev',
+    });
+    const named = createModel({
+      key: MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4,
+      label: 'Imagen 4',
+    });
+    brandState.personalSettings = { defaultImageModel: hidden.key };
+    conversationChoices.pick('thread-1', 'image', {
+      choiceId: '',
+      modelKey: hidden.key,
+    });
+    const estimateGenerationCredits = vi.fn().mockResolvedValue({
+      credits: 5,
+      isAvailable: true,
+      modelKey: named.key,
+    });
+
+    renderGenerationActionCard(
+      <GenerationActionCard
+        action={{
+          generationParams: { model: named.key, prompt: 'A red bicycle' },
+          generationType: 'image',
+          id: 'action-picker-hidden',
+          title: 'Generate Image',
+          type: 'generation_action_card',
+        }}
+        apiService={createApiServiceMock({
+          estimateGenerationCredits,
+          models: [hidden, named],
+        })}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(estimateGenerationCredits.mock.lastCall?.[0].modelKey).toBe(
+        named.key,
+      ),
+    );
+    expect(screen.queryByTestId('model-choice-picker')).toBeNull();
   });
 
   it('keeps the generate form open while a run is in flight', async () => {
@@ -1815,7 +1859,10 @@ describe('GenerationActionCard', () => {
       defaultImageModel: organizationModel.key,
       enabledModelIds: [organizationModel.key, mine.key],
     };
-    brandState.personalSettings = { defaultImageModel: mine.key };
+    brandState.personalSettings = {
+      defaultImageModel: mine.key,
+      isAdvancedMode: true,
+    };
     const estimateGenerationCredits = vi.fn().mockResolvedValue({
       credits: 5,
       isAvailable: true,
@@ -3527,7 +3574,7 @@ describe('GenerationActionCard on the prompt bar', () => {
       slug: 'test-brand',
     };
     brandState.settings = null;
-    brandState.personalSettings = null;
+    brandState.personalSettings = { isAdvancedMode: true };
     brandState.settingsLoading = false;
     storeState.activeThreadId = 'thread-1';
     storeState.uiActionStatesByThread = {};

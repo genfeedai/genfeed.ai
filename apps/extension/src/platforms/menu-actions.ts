@@ -1,3 +1,4 @@
+import { openAskGenfeed } from '~platforms/ask-genfeed';
 import { markWrittenByGenfeed } from '~platforms/composer-helpers';
 import type { PlatformConfig } from '~platforms/config';
 import { openLibraryPicker } from '~platforms/library-picker';
@@ -58,6 +59,18 @@ export function buildMenuGroups({
     run: () => openPost('SHORTCUT_REMIX'),
   };
 
+  // The menu's own button has focus after a click, so panels open beside it.
+  const askGenfeed: MenuItemSpec = {
+    icon: icons.sparkles,
+    id: 'ask-genfeed',
+    label: 'Ask Genfeed',
+    run: () =>
+      openAskGenfeed(
+        { platform, platformName, post: postRoot, postUrl },
+        document.activeElement,
+      ),
+  };
+
   // Proofread and Rewrite act on the draft in the composer and only preview it.
   const textActions = (
     [
@@ -95,7 +108,6 @@ export function buildMenuGroups({
     }),
   );
 
-  // The menu's own button has focus after a click, so the picker opens beside it.
   const fromLibrary: MenuItemSpec = {
     icon: icons.library,
     id: 'attach-from-library',
@@ -114,7 +126,7 @@ export function buildMenuGroups({
   return [
     {
       id: 'write',
-      items: [generateReply, remixPost, ...textActions],
+      items: [generateReply, remixPost, askGenfeed, ...textActions],
       label: 'Write',
     },
     {

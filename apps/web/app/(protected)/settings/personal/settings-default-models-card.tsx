@@ -8,9 +8,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { Switch } from '@ui/primitives/switch';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
+import { PERSONAL_SETTINGS_ANCHOR } from '@/config/personal-settings-anchor';
 import DefaultModelSelectItems from '@/features/models/components/models/DefaultModelSelectItems';
 import {
   MEDIA_MODEL_CATEGORIES,
@@ -70,6 +72,18 @@ export default function SettingsDefaultModelsCard({
       description={translate('description')}
       title={translate('title')}
     >
+      <SettingsRow
+        description={translate('pickerDescription')}
+        id={PERSONAL_SETTINGS_ANCHOR.MODEL_PICKER}
+        label={translate('picker')}
+      >
+        <Switch
+          aria-label={translate('picker')}
+          isChecked={settings?.isAdvancedMode === true}
+          isDisabled={isSaving}
+          onCheckedChange={(isAdvancedMode) => onChange({ isAdvancedMode })}
+        />
+      </SettingsRow>
       {rows.map(({ description, field, label, models: rowModels, options }) => {
         const id = `personal-${field}`;
         const savedKey = settings?.[field] ?? '';

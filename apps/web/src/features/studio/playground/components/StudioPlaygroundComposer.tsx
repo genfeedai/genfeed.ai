@@ -17,7 +17,6 @@ import PromptBarToolbar from '@ui/prompt-bars/components/toolbar/PromptBarToolba
 import PromptEditor from '@ui/prompt-editor/PromptEditor';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
-import { useCallback } from 'react';
 import GenerationSetupSectionChips from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupSectionChips';
 import GenerationSetupTypeBar from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupTypeBar';
 import PromptBarContextRow from '@/features/studio/components/prompt-bars/components/context-row/PromptBarContextRow';
@@ -131,21 +130,12 @@ export default function StudioPlaygroundComposer({
     type,
   });
   const { favoriteModelKeys, onFavoriteToggle } = useModelFavorites();
-  // Advanced Mode only reveals manual model choice; Look, presets and
+  // The personal setting only reveals manual model choice; Look, presets and
   // references stay available either way.
-  const { isAdvancedMode, setAdvancedMode } = useAdvancedModePreference();
+  const { isAdvancedMode } = useAdvancedModePreference();
   const isModelChoiceVisible = capabilities.hasModelSelection && isAdvancedMode;
   // Auto: the user picks only the output type; routing picks the rest.
   const isAutoView = capabilities.hasModelSelection && !isAdvancedMode;
-  const handleAdvancedModeChange = useCallback(
-    (next: boolean) => {
-      void setAdvancedMode(next);
-      if (!next && settings.modelKey !== AUTO_MODEL_OPTION_VALUE) {
-        onSettingsChange({ modelKey: AUTO_MODEL_OPTION_VALUE });
-      }
-    },
-    [onSettingsChange, setAdvancedMode, settings.modelKey],
-  );
 
   const isPromptEmpty = prompt.trim().length === 0;
   const validation = resolveStudioComposerValidation({
@@ -383,12 +373,6 @@ export default function StudioPlaygroundComposer({
         trailingLabel={translateSetup('generationControls')}
         mode={
           <GenerationSetupTypeBar
-            // Every type keeps the Auto/Advanced button; Avatar just has no
-            // model to choose in Advanced.
-            advancedMode={{
-              isEnabled: isAdvancedMode,
-              onChange: handleAdvancedModeChange,
-            }}
             // Editing is a mode of Image, not a type of its own.
             imageEditing={{
               isEnabled: type === 'image-edit',
