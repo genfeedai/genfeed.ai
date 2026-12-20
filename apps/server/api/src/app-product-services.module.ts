@@ -30,6 +30,7 @@ import { SyncModule } from '@api/services/sync/sync.module';
 import { TurboContentModule } from '@api/services/turbo-content/turbo-content.module';
 import { TurboRunModule } from '@api/services/turbo-run/turbo-run.module';
 import { TwitterPipelineModule } from '@api/services/twitter-pipeline/twitter-pipeline.module';
+import { XMentionAgentModule } from '@api/services/x-mention-agent/x-mention-agent.module';
 import { SkillsProModule } from '@api/skills-pro/skills-pro.module';
 import { Module } from '@nestjs/common';
 
@@ -55,6 +56,7 @@ import { Module } from '@nestjs/common';
     OpenRouterModule,
     PushDevicesModule,
     TwitterPipelineModule,
+    XMentionAgentModule,
     SkillsProModule,
     EventsModule,
     AdminModule,

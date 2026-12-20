@@ -1815,6 +1815,23 @@ describe('TwitterService (coverage)', () => {
       });
     });
 
+    it('returns the full text of a post longer than 280 characters', async () => {
+      const full = `${'long '.repeat(80)}ending`;
+      mockV2SingleTweet.mockImplementation(
+        async (_id: string, options: { 'tweet.fields': string[] }) => ({
+          data: {
+            id: '1',
+            text: `${full.slice(0, 279)}…`,
+            ...(options['tweet.fields'].includes('note_tweet')
+              ? { note_tweet: { text: full } }
+              : {}),
+          },
+        }),
+      );
+
+      expect((await service.getTweetById('1')).text).toBe(full);
+    });
+
     it('throws when the tweet payload is incomplete', async () => {
       mockV2SingleTweet.mockResolvedValue({ data: { id: '1' } });
 

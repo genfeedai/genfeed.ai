@@ -91,6 +91,47 @@ describe('X activity webhook Messages admission', () => {
     expect(processor.enqueue).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { enqueued: 1, ignored: 0, isStarted: true },
+    { enqueued: 0, ignored: 1, isStarted: false },
+  ])(
+    'reports whether a mention started work: $isStarted',
+    async ({ isStarted, ...counts }) => {
+      const mention = { data: { event_type: 'post.mention.create' } };
+      const handler = vi.fn().mockResolvedValue(isStarted);
+      xMentions.recordDelivery.mockResolvedValue(true);
+      service.bindMentionHandler(handler);
+      await expect(service.handleEventPayload(mention)).resolves.toEqual({
+        ...counts,
+        mode: 'live',
+      });
+      expect(handler).toHaveBeenCalledExactlyOnceWith(mention);
+    },
+  );
+
+  it('starts nothing for a mention over the monthly limit', async () => {
+    const handler = vi.fn().mockResolvedValue(true);
+    xMentions.recordDelivery.mockResolvedValue(false);
+    service.bindMentionHandler(handler);
+    await expect(
+      service.handleEventPayload({
+        data: { event_type: 'post.mention.create' },
+      }),
+    ).resolves.toEqual({ enqueued: 0, ignored: 1, mode: 'live' });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('fails the delivery when the mention could not be handled', async () => {
+    const error = new Error('Database unavailable');
+    xMentions.recordDelivery.mockResolvedValue(true);
+    service.bindMentionHandler(() => Promise.reject(error));
+    await expect(
+      service.handleEventPayload({
+        data: { event_type: 'post.mention.create' },
+      }),
+    ).rejects.toBe(error);
+  });
+
   it('does not count a reply delivery as a mention', async () => {
     await service.handleEventPayload(PAYLOAD);
     expect(xMentions.recordDelivery).not.toHaveBeenCalled();
