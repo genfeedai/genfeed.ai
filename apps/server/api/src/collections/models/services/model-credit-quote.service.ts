@@ -107,7 +107,20 @@ export class ModelCreditQuoteService {
     input: ModelCreditQuoteInput = {},
   ): Promise<ModelBillableQuoteSnapshot> {
     const entry = findReviewedRateSheetEntry(provider, endpoint);
-    if (!entry) return this.quoteSnapshotByKey(endpoint, input);
+    if (!entry) {
+      const snapshot = await this.quoteSnapshotByKey(endpoint, input);
+      // The catalog prices the cheapest offer, but the caller always calls the
+      // provider it named, so another offer's price would be the wrong one.
+      if (
+        snapshot.provider !== provider ||
+        (snapshot.routedDispatch?.endpoint ?? endpoint) !== endpoint
+      )
+        throw createPricingUnavailableException(
+          endpoint,
+          `No price is set for this model on ${provider}`,
+        );
+      return snapshot;
+    }
 
     const rateVersion = hashReviewedRateSheetEntry(entry);
     const profile: ModelBillablePricingProfile = {
