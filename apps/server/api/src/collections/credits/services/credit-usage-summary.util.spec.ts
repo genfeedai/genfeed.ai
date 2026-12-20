@@ -4,12 +4,12 @@ import {
   getPlanUsagePeriod,
   readCreditUsage,
 } from '@api/collections/credits/services/credit-usage-summary.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CreditTransactionCategory,
   SubscriptionPlan,
   SubscriptionStatus,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 const resetsAt = new Date('2026-04-01T09:00:00.000Z');
@@ -167,10 +167,10 @@ describe('readCreditUsage', () => {
         findFirst: async () => ({ billingAccountId: 'ba_1', id: 'org_1' }),
       },
     };
-    const prisma = {
+    const prisma = asPrismaService({
       $transaction: async (run: (client: typeof tx) => Promise<unknown>) =>
         await run(tx),
-    } as unknown as PrismaService;
+    });
 
     const usage = await readCreditUsage({
       organizationId: 'org_1',
