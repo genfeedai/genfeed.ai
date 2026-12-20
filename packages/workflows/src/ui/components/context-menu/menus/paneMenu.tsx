@@ -2,6 +2,7 @@ import {
   getNodesByCategory,
   type NodeCategory,
 } from '@genfeedai/contracts/types';
+import type { NodeTypes } from '@xyflow/react';
 import {
   ArrowLeftFromLine,
   ArrowRightToLine,
@@ -33,6 +34,7 @@ import {
   Volume2,
   WandSparkles,
 } from 'lucide-react';
+import { canAddNodeType } from '../../../hooks/useAddCatalogNode';
 import {
   type ContextMenuItemConfig,
   createSeparator,
@@ -84,6 +86,8 @@ const CATEGORY_ICONS: Record<NodeCategory, LucideIcon> = {
 };
 
 interface PaneMenuOptions {
+  /** The node components the canvas can draw; other nodes are left out. */
+  nodeTypes: NodeTypes;
   screenX: number;
   screenY: number;
   hasClipboard: boolean;
@@ -95,6 +99,7 @@ interface PaneMenuOptions {
 }
 
 export function getPaneMenuItems({
+  nodeTypes,
   screenX,
   screenY,
   hasClipboard,
@@ -105,15 +110,20 @@ export function getPaneMenuItems({
   onAutoLayout,
 }: PaneMenuOptions): ContextMenuItemConfig[] {
   const nodesByCategory = getNodesByCategory();
-  // Filter out categories with no nodes (e.g., deprecated 'output' category)
   const categories = (
     ['input', 'ai', 'processing', 'output', 'composition'] as NodeCategory[]
-  ).filter((cat) => nodesByCategory[cat].length > 0);
+  )
+    .map((category) => ({
+      category,
+      nodes: nodesByCategory[category].filter((node) =>
+        canAddNodeType(nodeTypes, node.type),
+      ),
+    }))
+    .filter(({ nodes }) => nodes.length > 0);
 
-  // Generate category submenus with all nodes
-  const addNodeItems: ContextMenuItemConfig[] = categories.map((category) => {
+  const addNodeItems: ContextMenuItemConfig[] = categories.map((entry) => {
+    const { category, nodes } = entry;
     const CategoryIcon = CATEGORY_ICONS[category];
-    const nodes = nodesByCategory[category];
 
     return {
       icon: <CategoryIcon className="size-4" />,

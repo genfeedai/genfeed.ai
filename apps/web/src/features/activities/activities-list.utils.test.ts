@@ -256,6 +256,18 @@ describe('generation credit amounts', () => {
       }),
     ).toBe(12);
   });
+  it.each([
+    ActivityKeys.image.generate.processing,
+    ActivityKeys.image.generate.failed,
+  ])('shows the charges a %s row stands for', (key) => {
+    expect(
+      getActivityCreditsDelta({
+        foldedActivityIds: ['charge-1'],
+        key,
+        value: '{"credits":12}',
+      } as IActivity),
+    ).toBe('\u221212');
+  });
 });
 
 describe('activity output and timing', () => {

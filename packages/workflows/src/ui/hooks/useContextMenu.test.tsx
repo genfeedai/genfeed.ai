@@ -49,8 +49,10 @@ const EDGES = [
 const initialWorkflow = useWorkflowStore.getState();
 const initialMenu = useContextMenuStore.getState();
 
+const NODE_TYPES = { annotation: () => null, genfeedAction: () => null };
+
 function renderMenu(config: WorkflowUIConfig = {}) {
-  const { result } = renderHook(() => useContextMenu(), {
+  const { result } = renderHook(() => useContextMenu(NODE_TYPES), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <WorkflowUIProvider config={config}>{children}</WorkflowUIProvider>
     ),
@@ -316,19 +318,40 @@ describe('useContextMenu', () => {
     });
   });
 
-  it('adds the chosen node where the pane menu was opened', async () => {
-    const { choose, find, menu } = renderMenu();
-    act(() => menu.current.openPaneMenu(400, 600));
-    const choice = find('add-ai')?.submenu?.[0];
-    if (!choice) throw new Error('The AI category has no nodes');
+  it.each([
+    ['ai', 'imageGen', 'genfeedAction'],
+    ['input', 'promptConstructor', 'genfeedAction'],
+    ['processing', 'annotation', 'annotation'],
+  ])(
+    'adds the chosen %s action %s where the pane menu was opened',
+    async (category, actionId, type) => {
+      const { choose, menu } = renderMenu();
+      act(() => menu.current.openPaneMenu(400, 600));
 
-    await choose('add-ai', choice.id);
+      await choose(`add-${category}`, `add-${actionId}`);
 
-    expect(addedNodes()).toHaveLength(1);
-    expect(addedNodes()[0]).toMatchObject({
-      position: { x: 200, y: 300 },
-      type: choice.id.replace('add-', ''),
-    });
+      expect(addedNodes()).toHaveLength(1);
+      expect(addedNodes()[0]).toMatchObject({
+        data: { actionId },
+        position: { x: 200, y: 300 },
+        type,
+      });
+    },
+  );
+
+  it('offers only the nodes the canvas can draw', () => {
+    const { find, ids, menu } = renderMenu();
+    act(() => menu.current.openPaneMenu(0, 0));
+
+    const offered = (category: string) =>
+      find(`add-${category}`)?.submenu?.map(({ id }) => id);
+    expect(offered('input')).toEqual([
+      'add-promptConstructor',
+      'add-castPrompt',
+    ]);
+    expect(offered('processing')).toContain('add-annotation');
+    expect(offered('processing')).not.toContain('add-resize');
+    expect(ids()).not.toContain('add-composition');
   });
 
   describe('selection menu', () => {

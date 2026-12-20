@@ -1,197 +1,67 @@
 import type { ActivityDocument } from '@api/collections/activities/schemas/activity.schema';
 import { normalizeActivityDocument } from '@api/collections/activities/utils/activity-document.util';
-import { compareNewestFirst } from '@api/collections/activities/utils/activity-post-groups.util';
 import {
-  loadChargeOutputs,
-  toChargeActivity,
-} from '@api/collections/activities/utils/charge-output.util';
-import { hydrateGenerationActivity } from '@api/collections/activities/utils/generation-activity.util';
-import type { GenerationIngredient } from '@api/collections/activities/utils/generation-ingredient.select';
+  CHARGE_MODEL,
+  FOLDED_WHERE,
+} from '@api/collections/activities/utils/folded-rows.util';
 import { parseActivityValue } from '@api/helpers/utils/activity-value/activity-value.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import {
-  CreditTransactionCategory,
-  isCompletedMediaGenerationKey,
-  isMediaGenerationKey,
-} from '@genfeedai/contracts';
+import { isMediaGenerationKey } from '@genfeedai/contracts';
 import { traced } from '@libs/tracing/traced';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * When a generation's charges can settle, around the creation of its asset.
- * It bounds the ledger read; a charge outside it keeps its own row.
- */
-const SETTLES_AFTER_MS = 7 * DAY_MS;
-const SETTLES_BEFORE_MS = DAY_MS;
-
-const CHARGE_MODEL = 'CreditTransaction';
-
-interface GenerationCharge {
-  amount: number;
-  id: string;
-}
-
-function settlesWith(ingredient: GenerationIngredient, chargedAt: Date) {
-  const offset = chargedAt.getTime() - ingredient.createdAt.getTime();
-  return offset >= -SETTLES_BEFORE_MS && offset <= SETTLES_AFTER_MS;
-}
-
-/** Every charge that paid for each ingredient, and for nothing else. */
-async function loadGenerationCharges(
-  prisma: PrismaService,
-  organizationId: string,
-  ingredients: ReadonlyMap<string, GenerationIngredient>,
-): Promise<Map<string, GenerationCharge[]>> {
-  const ids = [...ingredients.keys()];
-  const createdTimes = [...ingredients.values()].map((ingredient) =>
-    ingredient.createdAt.getTime(),
-  );
-  const actions = await prisma.ingredient.findMany({
-    select: { sourceActionId: true },
-    take: ids.length,
-    where: scopedWhere(organizationId, { id: { in: ids } }),
-  });
-  const workloadIds = [
-    ...ids,
-    ...actions.flatMap(({ sourceActionId }) => sourceActionId ?? []),
-  ];
-  // sql-risk-audit: ignore unbounded-read -- Only the charges naming the generations of one activity page, inside the days those settle in. A take could drop a charge and understate what a generation cost.
-  const candidates = await prisma.creditTransaction.findMany({
-    select: {
-      amount: true,
-      brandId: true,
-      createdAt: true,
-      id: true,
-      metadata: true,
-    },
-    where: scopedWhere(organizationId, {
-      amount: { gt: 0 },
-      category: CreditTransactionCategory.DEDUCT,
-      createdAt: {
-        gte: new Date(Math.min(...createdTimes) - SETTLES_BEFORE_MS),
-        lte: new Date(Math.max(...createdTimes) + SETTLES_AFTER_MS),
-      },
-      OR: [
-        { referenceId: { in: ids } },
-        { reservation: { workloadId: { in: workloadIds } } },
-        ...ids.flatMap((ingredientId) => [
-          { metadata: { equals: ingredientId, path: ['assetId'] } },
-          {
-            metadata: {
-              array_contains: [{ ingredientId }],
-              path: ['completedArtifacts'],
-            },
-          },
-          {
-            reservation: {
-              metadata: {
-                array_contains: [{ ingredientId }],
-                path: ['completedArtifacts'],
-              },
-            },
-          },
-          {
-            reservation: {
-              metadata: {
-                array_contains: [{ artifacts: [{ ingredientId }] }],
-                path: ['workflowFunding', 'operations'],
-              },
-            },
-          },
-        ]),
-      ],
-    }),
-  });
-
-  // The query only finds candidates. What a charge paid for is decided by the
-  // same rules that put the media on a charge row.
-  const outputs = await loadChargeOutputs(
-    prisma,
-    candidates.map((charge) => toChargeActivity(charge, organizationId)),
-  );
-  const charges = new Map<string, GenerationCharge[]>();
-  for (const { amount, createdAt, id } of candidates) {
-    const ingredient = ingredients.get(outputs.get(id)?.ingredient?.id ?? '');
-    if (!ingredient || !settlesWith(ingredient, createdAt)) continue;
-    charges.set(ingredient.id, [
-      ...(charges.get(ingredient.id) ?? []),
-      { amount, id },
-    ]);
-  }
-  return charges;
-}
-
-interface GenerationFold {
-  chargeActivityIds: string[];
+interface FoldedCharges {
+  activityIds: string[];
   credits: number;
-  generationActivityId: string;
-  isEveryChargeRead: boolean;
+  isRead: boolean;
 }
 
-/** One fold per generation that has both its own row and a charge in the list. */
-async function loadGenerationFolds(
+/** The charge rows folded into each of the given rows, and what they add up to. */
+async function loadFoldedCharges(
   prisma: PrismaService,
   organizationId: string,
-  ingredients: ReadonlyMap<string, GenerationIngredient>,
-  listWhere: Record<string, unknown>,
-): Promise<GenerationFold[]> {
-  const charges = await loadGenerationCharges(
-    prisma,
-    organizationId,
-    ingredients,
-  );
-  if (!charges.size) return [];
-  const chargeIds = [...charges.values()].flat().map(({ id }) => id);
-  // sql-risk-audit: ignore unbounded-read -- Only the rows of the generations on one activity page and of their charges, by entity id. A take could drop a charge's row and show it twice.
-  const listed = await prisma.activity.findMany({
+  activityIds: string[],
+): Promise<Map<string, FoldedCharges>> {
+  const folded = new Map<string, FoldedCharges>();
+  // sql-risk-audit: ignore unbounded-read -- Only the charge rows folded into the generations of one activity page. A take could drop a charge and understate what a generation cost.
+  const rows = await prisma.activity.findMany({
     where: scopedWhere(organizationId, {
-      // The list's own filter: a row it leaves out can neither stand for a
-      // generation nor be folded into one.
-      AND: [listWhere],
-      entityId: { in: [...charges.keys(), ...chargeIds] },
+      AND: [FOLDED_WHERE],
+      entityModel: CHARGE_MODEL,
+      foldedIntoId: { in: activityIds },
     }),
   });
-  const rows = listed
-    .map((row) => normalizeActivityDocument(row as ActivityDocument))
-    .sort(compareNewestFirst);
-
-  return [...charges].flatMap(([ingredientId, paid]) => {
-    const ingredient = ingredients.get(ingredientId);
-    // Settlement stamps the newest row of the asset, so that one stands for it.
-    const generation = rows.find(
-      (row) =>
-        row.entityId === ingredientId && isMediaGenerationKey(row.key ?? ''),
-    );
-    if (!ingredient || !generation) return [];
-    const { key } = hydrateGenerationActivity(generation, ingredient);
-    // Only a completed generation shows what it cost.
-    if (!isCompletedMediaGenerationKey(key ?? '')) return [];
-    const paidIds = new Set(paid.map(({ id }) => id));
-    const chargeRows = rows.filter(
-      (row) =>
-        row.entityModel === CHARGE_MODEL &&
-        row.entityId !== null &&
-        paidIds.has(row.entityId),
-    );
-    return {
-      chargeActivityIds: chargeRows.map(({ id }) => id),
-      credits: paid.reduce((total, { amount }) => total + amount, 0),
-      generationActivityId: generation.id,
-      isEveryChargeRead: chargeRows.every(({ isRead }) => isRead),
-    };
+  if (!rows.length) return folded;
+  const charges = await prisma.creditTransaction.findMany({
+    select: { amount: true, id: true },
+    take: rows.length,
+    where: scopedWhere(organizationId, {
+      id: { in: rows.flatMap(({ entityId }) => entityId ?? []) },
+    }),
   });
+  const amounts = new Map(charges.map(({ amount, id }) => [id, amount]));
+  for (const row of rows) {
+    const { entityId, foldedIntoId, id, isRead } = normalizeActivityDocument(
+      row as ActivityDocument,
+    );
+    if (!entityId || !foldedIntoId) continue;
+    const entry = folded.get(foldedIntoId) ?? {
+      activityIds: [],
+      credits: 0,
+      isRead: true,
+    };
+    entry.activityIds.push(id);
+    entry.credits += amounts.get(entityId) ?? 0;
+    entry.isRead &&= Boolean(isRead);
+    folded.set(foldedIntoId, entry);
+  }
+  return folded;
 }
 
 /**
- * One feed row per generation. A paid generation writes its own activity and
- * one for each credit charge; the generation's row takes the credits and the
- * charge rows are dropped, whichever page they are on. The ledger and the
- * stored activities stay as they are.
- *
- * A charge keeps its row when no completed generation in the list stands for
- * it: text, agent chat, several files at once, a deleted or failed output.
+ * Shows on each generation's row what it cost. Its credit charges have
+ * activity rows of their own, which the list leaves out because they are marked
+ * as folded into this one (`standaloneRows`).
  *
  * Every read is by id and scoped to the activity's own organization.
  */
@@ -200,49 +70,36 @@ export const foldGenerationCharges = traced(
   async (
     prisma: PrismaService,
     activities: ActivityDocument[],
-    listWhere: Record<string, unknown> = {},
   ): Promise<ActivityDocument[]> => {
-    const chargeOutputs = await loadChargeOutputs(prisma, activities);
-    const byOrganization = new Map<string, Map<string, GenerationIngredient>>();
-    for (const activity of activities) {
-      const ingredient = isMediaGenerationKey(activity.key ?? '')
-        ? (activity.ingredient as GenerationIngredient | undefined)
-        : chargeOutputs.get(activity.id)?.ingredient;
-      if (!ingredient || !activity.organizationId) continue;
-      const ingredients =
-        byOrganization.get(activity.organizationId) ?? new Map();
-      ingredients.set(ingredient.id, ingredient);
-      byOrganization.set(activity.organizationId, ingredients);
+    const idsByOrganization = new Map<string, string[]>();
+    for (const { id, key, organizationId } of activities) {
+      if (!organizationId || !isMediaGenerationKey(key ?? '')) continue;
+      const ids = idsByOrganization.get(organizationId) ?? [];
+      ids.push(id);
+      idsByOrganization.set(organizationId, ids);
     }
-    if (!byOrganization.size) return activities;
-
-    const folds = (
-      await Promise.all(
-        [...byOrganization].map(([organizationId, ingredients]) =>
-          loadGenerationFolds(prisma, organizationId, ingredients, listWhere),
-        ),
-      )
-    ).flat();
-    const foldByGeneration = new Map(
-      folds.map((fold) => [fold.generationActivityId, fold]),
+    const folded = new Map(
+      (
+        await Promise.all(
+          [...idsByOrganization].map(([organizationId, ids]) =>
+            loadFoldedCharges(prisma, organizationId, ids),
+          ),
+        )
+      ).flatMap((entries) => [...entries]),
     );
-    const foldedIds = new Set(folds.flatMap((fold) => fold.chargeActivityIds));
 
-    return activities.flatMap((activity) => {
-      if (foldedIds.has(activity.id)) return [];
-      const fold = foldByGeneration.get(activity.id);
-      if (!fold) return [activity];
-      return [
-        {
-          ...activity,
-          foldedActivityIds: fold.chargeActivityIds,
-          isRead: Boolean(activity.isRead) && fold.isEveryChargeRead,
-          value: JSON.stringify({
-            ...parseActivityValue(activity.value ?? undefined),
-            credits: fold.credits,
-          }),
-        },
-      ];
+    return activities.map((activity) => {
+      const charges = folded.get(activity.id);
+      if (!charges) return activity;
+      return {
+        ...activity,
+        foldedActivityIds: charges.activityIds,
+        isRead: Boolean(activity.isRead) && charges.isRead,
+        value: JSON.stringify({
+          ...parseActivityValue(activity.value ?? undefined),
+          credits: charges.credits,
+        }),
+      };
     });
   },
 );

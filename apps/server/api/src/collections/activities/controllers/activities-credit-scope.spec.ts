@@ -2,6 +2,7 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { ActivitiesController } from '@api/collections/activities/controllers/activities.controller';
 import { ActivitiesQueryDto } from '@api/collections/activities/dto/activities-query.dto';
 import type { ActivitiesService } from '@api/collections/activities/services/activities.service';
+import { standaloneRows } from '@api/collections/activities/utils/folded-rows.util';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
@@ -49,6 +50,7 @@ describe('credit activity tenant scope', () => {
     expect(findAll).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          AND: [standaloneRows({ brandIds: ['brand-1'], isDeleted: false })],
           isDeleted: false,
           organizationId: 'org-1',
           OR: [
@@ -64,6 +66,7 @@ describe('credit activity tenant scope', () => {
   it('applies the same boundary to the implicit active-brand feed', async () => {
     await controller.findAll({} as Request, new ActivitiesQueryDto(), user);
     expect(findAll.mock.calls[0][0].where).toEqual({
+      AND: [standaloneRows({ brandIds: ['brand-1'], isDeleted: false })],
       isDeleted: false,
       organizationId: 'org-1',
       OR: [
@@ -79,16 +82,17 @@ describe('credit activity tenant scope', () => {
       brandId: '',
     });
     expect(findAll.mock.calls[0][0].where).toEqual({
+      AND: [standaloneRows({ isDeleted: false })],
       isDeleted: false,
       organizationId: 'org-1',
     });
   });
 
-  it("lists the folded rows, folded under the list's own scope", async () => {
+  it('lists the rows with their credits', async () => {
     const generation = { id: 'generation' };
-    const charge = { id: 'charge' };
-    findAll.mockResolvedValueOnce({ docs: [charge, generation] });
-    foldGenerationCharges.mockResolvedValueOnce([generation]);
+    findAll.mockResolvedValueOnce({ docs: [generation] });
+    const priced = { ...generation, creditAmount: 78 };
+    foldGenerationCharges.mockResolvedValueOnce([priced]);
 
     const page = await controller.findAll(
       {} as Request,
@@ -96,11 +100,8 @@ describe('credit activity tenant scope', () => {
       user,
     );
 
-    expect(page).toEqual({ docs: [generation] });
-    expect(foldGenerationCharges).toHaveBeenCalledWith(
-      [charge, generation],
-      findAll.mock.calls[0]?.[0].where,
-    );
+    expect(page).toEqual({ docs: [priced] });
+    expect(foldGenerationCharges).toHaveBeenCalledWith([generation]);
   });
 
   it('rejects a foreign organization filter', async () => {
