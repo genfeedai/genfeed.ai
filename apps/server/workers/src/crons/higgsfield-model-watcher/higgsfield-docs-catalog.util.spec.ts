@@ -96,6 +96,7 @@ describe('parseWorkflowPage', () => {
       expect(parseWorkflowPage(markdown, sourceUrl, category)).toEqual({
         category: expectedCategory,
         endpoint,
+        inputSchema: null,
         label: expectedLabel,
         sourceUrl,
       });
@@ -109,5 +110,28 @@ describe('parseWorkflowPage', () => {
     expect(parseWorkflowPage(markdown, sourceUrl, ModelCategory.IMAGE)).toBe(
       null,
     );
+  });
+
+  it.each([
+    {
+      expected: { properties: { prompt: { type: 'string' } } },
+      name: 'the complete input schema',
+      schema:
+        '  ```json theme={null}\n  {"properties":{"prompt":{"type":"string"}}}\n  ```',
+    },
+    { expected: null, name: 'no schema from a page without one', schema: '' },
+    {
+      expected: null,
+      name: 'no schema from a block that is not JSON',
+      schema: '```json\n{"properties":\n```',
+    },
+  ])('reads $name', ({ expected, schema }) => {
+    const entry = parseWorkflowPage(
+      `# X — Y API\n\n**Endpoint ID:** \`x/y\`\n\n\`\`\`json\n{"prompt":"example"}\n\`\`\`\n\n<Accordion title="Complete JSON schema">\n${schema}\n</Accordion>\n`,
+      sourceUrl,
+      ModelCategory.VIDEO,
+    );
+    expect(entry?.endpoint).toBe('x/y');
+    expect(entry?.inputSchema).toEqual(expected);
   });
 });

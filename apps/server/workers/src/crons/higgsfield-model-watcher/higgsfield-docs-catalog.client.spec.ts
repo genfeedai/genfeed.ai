@@ -40,12 +40,14 @@ describe('HiggsfieldDocsCatalogClient', () => {
       {
         category: 'video',
         endpoint: 'higgsfield/genjutsu/restyle/v1.0',
+        inputSchema: null,
         label: 'Genjutsu Restyle',
         sourceUrl: `${BASE}/genjutsu/restyle.md`,
       },
       {
         category: 'image',
         endpoint: 'higgsfield-ai/soul/v2/standard',
+        inputSchema: null,
         label: 'SOUL V2 Text to image',
         sourceUrl: `${BASE}/soul-2/generate.md`,
       },

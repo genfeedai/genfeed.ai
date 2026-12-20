@@ -6,6 +6,8 @@ import { forwardRef, Module } from '@nestjs/common';
 import { ConfigModule } from '@workers/config/config.module';
 import { CronHiggsfieldModelWatcherService } from '@workers/crons/higgsfield-model-watcher/cron.higgsfield-model-watcher.service';
 import { HiggsfieldDocsCatalogClient } from '@workers/crons/higgsfield-model-watcher/higgsfield-docs-catalog.client';
+import { HiggsfieldEstimateClient } from '@workers/services/higgsfield-estimate.client';
+import { HiggsfieldEstimateSyncService } from '@workers/services/higgsfield-estimate-sync.service';
 import { ModelDiscoveryService } from '@workers/services/model-discovery.service';
 
 @Module({
@@ -20,6 +22,8 @@ import { ModelDiscoveryService } from '@workers/services/model-discovery.service
   providers: [
     CronHiggsfieldModelWatcherService,
     HiggsfieldDocsCatalogClient,
+    HiggsfieldEstimateClient,
+    HiggsfieldEstimateSyncService,
     ModelDiscoveryService,
   ],
 })
