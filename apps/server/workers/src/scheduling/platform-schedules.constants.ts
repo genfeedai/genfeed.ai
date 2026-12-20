@@ -11,7 +11,6 @@ import { OAUTH_CLIENT_CLEANUP_SCHEDULE } from '@workers/crons/oauth-client-clean
 import { OUTLIER_WEEKLY_READ_SCHEDULE } from '@workers/crons/outlier-library/outlier-library-read.constants';
 import { TRANSCRIPT_PURGE_SCHEDULE } from '@workers/crons/transcript-purge/transcript-purge.constants';
 import { VIDEO_RETENTION_SCHEDULE } from '@workers/crons/video-retention/video-retention.constants';
-import { X_MENTION_SUBSCRIPTION_SCHEDULE } from '@workers/crons/x-mentions/x-mention-subscription.constants';
 import { X_REPLY_WATCH_SCHEDULE } from '@workers/crons/x-replies/x-reply-watch.constants';
 import type { Job } from 'bullmq';
 
@@ -418,7 +417,8 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.X_MENTION_SUBSCRIPTION]: {
-    pattern: X_MENTION_SUBSCRIPTION_SCHEDULE,
+    // Every 15 minutes, off the hour so it misses the hourly sweeps.
+    pattern: '7,22,37,52 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.X_REPLY_WATCH]: {

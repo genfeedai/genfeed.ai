@@ -21,6 +21,7 @@ import { CrunModule } from '@api/services/integrations/crun/crun.module';
 import { GoogleSearchConsoleModule } from '@api/services/integrations/google-search-console/google-search-console.module';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { NotificationsModule } from '@api/services/notifications/notifications.module';
+import { ReplyBotModule } from '@api/services/reply-bot/reply-bot.module';
 import { StillBrandLayerModule } from '@api/services/still-brand-layer/still-brand-layer.module';
 import { WorkspaceTaskRollupModule } from '@api/services/task-orchestration/workspace-task-rollup.module';
 import { VideoCompletionCoreModule } from '@api/services/video-completion/video-completion-core.module';
@@ -66,7 +67,6 @@ import { CronTrendsModule } from '@workers/crons/trends/cron.trends.module';
 import { CronTurboRunModule } from '@workers/crons/turbo-run/cron.turbo-run.module';
 import { CronVideoRetentionModule } from '@workers/crons/video-retention/cron.video-retention.module';
 import { CronWorkflowArtifactsModule } from '@workers/crons/workflow-artifacts/cron.workflow-artifacts.module';
-import { CronXMentionsModule } from '@workers/crons/x-mentions/cron.x-mentions.module';
 import { CronXRepliesModule } from '@workers/crons/x-replies/cron.x-replies.module';
 import { CronYoutubeModule } from '@workers/crons/youtube/cron.youtube.module';
 import { QueueMetricsModule } from '@workers/monitoring/queue-metrics.module';
@@ -168,7 +168,7 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     CronTrendsModule,
     CronVideoRetentionModule,
     CronWorkflowArtifactsModule,
-    CronXMentionsModule,
+    ReplyBotModule,
     CronXRepliesModule,
     CronYoutubeModule,
     NotificationDeliveryRecoveryModule,
