@@ -170,6 +170,7 @@ describe('PostGroupPersistenceService', () => {
     ]);
     expect(prisma.postGroup.findMany).toHaveBeenCalledWith({
       orderBy: { createdAt: 'desc' },
+      take: 20,
       where: {
         idempotencyKey: { startsWith: 'agent-publish:card-1:' },
         isDeleted: false,

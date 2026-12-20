@@ -9,6 +9,7 @@ import type {
   AgentToolResult,
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
+import { traced } from '@libs/tracing/traced';
 
 const PUBLISH_KEY_PREFIX = 'agent-publish:';
 
@@ -64,23 +65,26 @@ export function buildAgentPublishIdempotencyKey(
  * The id of the publish card for one request. Asking again for the same asset
  * in the same thread gives the same card until that card has made a post.
  */
-export async function resolveAgentPublishCardId(
-  postGroupsService: Pick<PostGroupsService, 'countByIdempotencyKeyPrefix'>,
-  request: AgentPublishCardRequest,
-): Promise<string> {
-  const cardBase = `publish-post-${digest([
-    request.organizationId,
-    request.threadId ?? request.userId,
-    request.contentId,
-    [...request.platforms].sort(),
-    request.scheduledAt ?? null,
-  ]).slice(0, 32)}-`;
-  const usedCount = await postGroupsService.countByIdempotencyKeyPrefix(
-    request.organizationId,
-    `${PUBLISH_KEY_PREFIX}${cardBase}`,
-  );
-  return `${cardBase}${usedCount}`;
-}
+export const resolveAgentPublishCardId = traced(
+  'resolveAgentPublishCardId',
+  async (
+    postGroupsService: Pick<PostGroupsService, 'countByIdempotencyKeyPrefix'>,
+    request: AgentPublishCardRequest,
+  ): Promise<string> => {
+    const cardBase = `publish-post-${digest([
+      request.organizationId,
+      request.threadId ?? request.userId,
+      request.contentId,
+      [...request.platforms].sort(),
+      request.scheduledAt ?? null,
+    ]).slice(0, 32)}-`;
+    const usedCount = await postGroupsService.countByIdempotencyKeyPrefix(
+      request.organizationId,
+      `${PUBLISH_KEY_PREFIX}${cardBase}`,
+    );
+    return `${cardBase}${usedCount}`;
+  },
+);
 
 function describeExistingRelease(release: IReleaseGroup): string {
   switch (release.status) {
@@ -101,49 +105,56 @@ function describeExistingRelease(release: IReleaseGroup): string {
  * card has none. One card makes one post: a second tap, with or without
  * edits, gets the first post back.
  */
-export async function findAgentCardRelease(
-  postGroupsService: Pick<PostGroupsService, 'listByIdempotencyKeyPrefix'>,
-  input: { contentId: string; organizationId: string; sourceActionId: string },
-): Promise<AgentToolResult | undefined> {
-  const releases = await postGroupsService.listByIdempotencyKeyPrefix(
-    input.organizationId,
-    `${PUBLISH_KEY_PREFIX}${input.sourceActionId}:`,
-  );
-  const release = releases.find((item) =>
-    LIVE_RELEASE_STATUSES.includes(item.status),
-  );
-  if (!release) {
-    return undefined;
-  }
-
-  const targets = release.targets ?? [];
-  const createdPlatforms = Array.from(
-    new Set(targets.map((target) => String(target.platform))),
-  );
-  const postIds = targets.map((target) => String(target.id));
-  const summary = `This post is ${describeExistingRelease(release)}${
-    createdPlatforms.length > 0 ? ` on ${createdPlatforms.join(', ')}` : ''
-  }. Open it to change it.`;
-
-  return {
-    creditsUsed: 0,
-    data: {
-      contentId: input.contentId,
-      createdPlatforms,
-      existingReleaseSummary: summary,
-      postIds,
-      ...(release.scheduledAt ? { scheduledAt: release.scheduledAt } : {}),
-      totalCreated: postIds.length,
+export const findAgentCardRelease = traced(
+  'findAgentCardRelease',
+  async (
+    postGroupsService: Pick<PostGroupsService, 'listByIdempotencyKeyPrefix'>,
+    input: {
+      contentId: string;
+      organizationId: string;
+      sourceActionId: string;
     },
-    nextActions: [
-      {
-        ctas: [{ href: APP_ROUTES.PUBLISHING.POSTS, label: 'Open posts' }],
-        description: summary,
-        id: `published-posts-${release.id}`,
-        title: 'Post already created',
-        type: 'content_preview_card',
+  ): Promise<AgentToolResult | undefined> => {
+    const releases = await postGroupsService.listByIdempotencyKeyPrefix(
+      input.organizationId,
+      `${PUBLISH_KEY_PREFIX}${input.sourceActionId}:`,
+    );
+    const release = releases.find((item) =>
+      LIVE_RELEASE_STATUSES.includes(item.status),
+    );
+    if (!release) {
+      return undefined;
+    }
+
+    const targets = release.targets ?? [];
+    const createdPlatforms = Array.from(
+      new Set(targets.map((target) => String(target.platform))),
+    );
+    const postIds = targets.map((target) => String(target.id));
+    const summary = `This post is ${describeExistingRelease(release)}${
+      createdPlatforms.length > 0 ? ` on ${createdPlatforms.join(', ')}` : ''
+    }. Open it to change it.`;
+
+    return {
+      creditsUsed: 0,
+      data: {
+        contentId: input.contentId,
+        createdPlatforms,
+        existingReleaseSummary: summary,
+        postIds,
+        ...(release.scheduledAt ? { scheduledAt: release.scheduledAt } : {}),
+        totalCreated: postIds.length,
       },
-    ],
-    success: true,
-  };
-}
+      nextActions: [
+        {
+          ctas: [{ href: APP_ROUTES.PUBLISHING.POSTS, label: 'Open posts' }],
+          description: summary,
+          id: `published-posts-${release.id}`,
+          title: 'Post already created',
+          type: 'content_preview_card',
+        },
+      ],
+      success: true,
+    };
+  },
+);

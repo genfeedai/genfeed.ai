@@ -91,6 +91,9 @@ function isSchedulerPostTarget(
 /** Delivery history shown in the article and newsletter editors. */
 const SOURCE_RELEASE_LIMIT = 20;
 
+/** Releases read for one idempotency key prefix: a card and its retries. */
+const KEY_PREFIX_RELEASE_LIMIT = 20;
+
 @Traced()
 @Injectable()
 export class PostGroupPersistenceService {
@@ -398,7 +401,7 @@ export class PostGroupPersistenceService {
     return group ? this.hydrateReleaseGroup(organizationId, group) : undefined;
   }
 
-  /** Every release whose key starts with `keyPrefix`, newest first. */
+  /** The latest releases whose key starts with `keyPrefix`, newest first. */
   async listByIdempotencyKeyPrefix(
     organizationId: string,
     keyPrefix: string,
@@ -408,6 +411,7 @@ export class PostGroupPersistenceService {
       where: scopedWhere(organizationId, {
         idempotencyKey: { startsWith: keyPrefix },
       }),
+      take: KEY_PREFIX_RELEASE_LIMIT,
     })) as SchedulerPostGroup[];
     return Promise.all(
       groups.map((group) => this.hydrateReleaseGroup(organizationId, group)),
