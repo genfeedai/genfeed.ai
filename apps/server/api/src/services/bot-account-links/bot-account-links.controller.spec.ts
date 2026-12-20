@@ -1,5 +1,6 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
 import { BotAccountLinksController } from '@api/services/bot-account-links/bot-account-links.controller';
 import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
@@ -40,6 +41,9 @@ async function requestList(query: Record<string, string>) {
       {} as unknown as BrandAccessService,
       {} as unknown as CacheService,
       asConfigService({ get: () => undefined }),
+      {
+        getFeatureSettingsState: async () => ({ settings: { flags: {} } }),
+      } as unknown as PlatformSettingsService,
     ),
   );
   const request = {

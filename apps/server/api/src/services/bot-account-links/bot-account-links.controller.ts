@@ -8,6 +8,7 @@ import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenan
 import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
 import {
   BotAccountLinkCodeDto,
+  ConnectXAccountDto,
   StartBotAccountLinkDto,
 } from '@api/services/bot-account-links/dto/bot-account-link.dto';
 import type { BotAccountOwner } from '@api/services/bot-account-links/interfaces/bot-account-link.interface';
@@ -97,6 +98,22 @@ export class BotAccountLinksController {
     @Body() dto: BotAccountLinkCodeDto,
   ): Promise<void> {
     return this.links.confirm(dto.code, ownerOf(user));
+  }
+
+  @Post('x-accounts')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @RateLimit({ limit: 8, scope: 'ip', windowMs: 60000 })
+  @ApiOperation({
+    summary:
+      'Let mentions from an X account the person signed in to act for them',
+  })
+  @LogMethod({ logEnd: false, logError: true, logStart: false })
+  connectXAccount(
+    @CurrentUser() user: User,
+    @Body() dto: ConnectXAccountDto,
+  ): Promise<void> {
+    return this.links.connectXAccount(dto.credentialId, ownerOf(user));
   }
 
   @Delete(':id')

@@ -1422,6 +1422,8 @@
         "loadError": "Your chat accounts did not load.",
         "tryAgain": "Try again",
         "connectDescription": "Scan a code with your phone, or open the chat on this device.",
+        "connectAccount": "Connect {account}",
+        "connectXDescription": "Mention @GenfeedAI in a post or reply on X to start a private thread in {organization}. Anyone who can post from this account can start one.",
         "connect": "Connect",
         "newCode": "Get a new code",
         "scanDescription": "Scan the code with your phone, or open {platform} on this device, then press Start in the chat.",
@@ -1438,6 +1440,7 @@
         "startError": "The code could not be created. Try again.",
         "expired": "This code has expired.",
         "taken": "This chat account is connected to another Genfeed account or workspace. Send /unlink in the chat first.",
+        "takenX": "This X account is connected to another Genfeed account or workspace. Disconnect it there first.",
         "confirmError": "The account was not connected. Try again."
       }
     },

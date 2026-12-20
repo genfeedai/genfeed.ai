@@ -183,6 +183,8 @@
         "loadError": "Deine Chat-Konten wurden nicht geladen.",
         "tryAgain": "Erneut versuchen",
         "connectDescription": "Scanne einen Code mit deinem Handy oder öffne den Chat auf diesem Gerät.",
+        "connectAccount": "{account} verbinden",
+        "connectXDescription": "Erwähne @GenfeedAI in einem Beitrag oder einer Antwort auf X, um in {organization} einen privaten Thread zu starten. Das kann jede Person, die über dieses Konto posten kann.",
         "connect": "Verbinden",
         "newCode": "Neuen Code holen",
         "scanDescription": "Scanne den Code mit deinem Handy oder öffne {platform} auf diesem Gerät und drücke dann im Chat auf Start.",
@@ -199,6 +201,7 @@
         "startError": "Der Code konnte nicht erstellt werden. Versuche es erneut.",
         "expired": "Dieser Code ist abgelaufen.",
         "taken": "Dieses Chat-Konto ist mit einem anderen Genfeed-Konto oder Arbeitsbereich verbunden. Sende zuerst /unlink im Chat.",
+        "takenX": "Dieses X-Konto ist mit einem anderen Genfeed-Konto oder Arbeitsbereich verbunden. Trenne es zuerst dort.",
         "confirmError": "Das Konto wurde nicht verbunden. Versuche es erneut."
       }
     },
