@@ -1,7 +1,12 @@
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
 import { MusicGenerationProviderRegistryService } from '@api/collections/musics/services/music-generation-provider-registry.service';
+import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { ByokService } from '@api/services/byok/byok.service';
-import type { StepExecutionContext } from '@api/services/content-orchestration/step-executor.service';
+import type {
+  PipelineStep,
+  StepExecutionContext,
+} from '@api/services/content-orchestration/pipeline.interfaces';
+import { createPipelineChargeLedger } from '@api/services/content-orchestration/pipeline-charge.fixture';
 import { StepExecutorService } from '@api/services/content-orchestration/step-executor.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
@@ -23,6 +28,10 @@ import { BadRequestException } from '@nestjs/common';
 
 describe('StepExecutorService', () => {
   let service: StepExecutorService;
+  let ledger: ReturnType<typeof createPipelineChargeLedger>;
+  let useLedger: (
+    options?: Parameters<typeof createPipelineChargeLedger>[0],
+  ) => void;
   let mockByokService: Record<string, ReturnType<typeof vi.fn>>;
   let mockFalService: Record<string, ReturnType<typeof vi.fn>>;
   let mockHiggsFieldService: Record<string, ReturnType<typeof vi.fn>>;
@@ -46,6 +55,8 @@ describe('StepExecutorService', () => {
   const baseContext: StepExecutionContext = {
     globalPrompt: 'a beautiful sunset',
     organizationId: 'org-123',
+    userId: 'user-1',
+    workloadId: 'execution-1:generate-1',
   };
 
   beforeEach(async () => {
@@ -87,21 +98,26 @@ describe('StepExecutorService', () => {
     };
     mockIssueExecutionUrls = vi.fn();
 
-    service = new StepExecutorService(
-      mockLoggerService,
-      mockByokService as unknown as ByokService,
-      mockFalService as unknown as FalService,
-      mockHiggsFieldService as unknown as HiggsFieldService,
-      mockElevenLabsService as unknown as ElevenLabsService,
-      mockManagedInferenceRuntimeService as unknown as ManagedInferenceRuntimeService,
-      mockMusicGenerationService as unknown as MusicGenerationService,
-      mockMusicProviderRegistry as unknown as MusicGenerationProviderRegistryService,
-      mockReplicateService as unknown as ReplicateService,
-      asConfigService(mockConfigService),
-      {
-        issueExecutionUrls: mockIssueExecutionUrls,
-      } as unknown as AuthorizedMediaUrlService,
-    );
+    useLedger = (options) => {
+      ledger = createPipelineChargeLedger(options);
+      service = new StepExecutorService(
+        mockLoggerService,
+        mockByokService as unknown as ByokService,
+        mockFalService as unknown as FalService,
+        mockHiggsFieldService as unknown as HiggsFieldService,
+        mockElevenLabsService as unknown as ElevenLabsService,
+        mockManagedInferenceRuntimeService as unknown as ManagedInferenceRuntimeService,
+        mockMusicGenerationService as unknown as MusicGenerationService,
+        mockMusicProviderRegistry as unknown as MusicGenerationProviderRegistryService,
+        mockReplicateService as unknown as ReplicateService,
+        asConfigService(mockConfigService),
+        ledger.pipelineCharge,
+        {
+          issueExecutionUrls: mockIssueExecutionUrls,
+        } as unknown as AuthorizedMediaUrlService,
+      );
+    };
+    useLedger();
   });
 
   describe('text-to-image', () => {
@@ -123,7 +139,10 @@ describe('StepExecutorService', () => {
       });
       expect(mockFalService.generateImage).toHaveBeenCalledWith(
         'fal-ai/flux/dev',
-        { image_size: '1024x1024', prompt: 'a beautiful sunset' },
+        {
+          image_size: { height: 1024, width: 1024 },
+          prompt: 'a beautiful sunset',
+        },
       );
     });
 
@@ -180,7 +199,7 @@ describe('StepExecutorService', () => {
             model: VideoTaskModel.HIGGSFIELD,
             type: 'image-to-video',
           },
-          { ...baseContext, userId: 'user-1' },
+          baseContext,
         );
 
         expect(mockIssueExecutionUrls).toHaveBeenCalledWith(
@@ -204,7 +223,7 @@ describe('StepExecutorService', () => {
             model: VideoTaskModel.HIGGSFIELD,
             type: 'image-to-video',
           },
-          { ...baseContext, userId: 'user-1' },
+          baseContext,
         );
 
         expect(mockIssueExecutionUrls).not.toHaveBeenCalled();
@@ -225,7 +244,7 @@ describe('StepExecutorService', () => {
               model: VideoTaskModel.HIGGSFIELD,
               type: 'image-to-video',
             },
-            { ...baseContext, userId: 'user-1' },
+            baseContext,
           ),
         ).rejects.toThrow('Media is unavailable');
         expect(
@@ -241,7 +260,7 @@ describe('StepExecutorService', () => {
               model: VideoTaskModel.HIGGSFIELD,
               type: 'image-to-video',
             },
-            baseContext,
+            { ...baseContext, userId: '' },
           ),
         ).rejects.toThrow('Authorized media delivery is unavailable');
       });
@@ -362,7 +381,7 @@ describe('StepExecutorService', () => {
             type: 'text-to-speech',
             voiceId: 'v1',
           },
-          { organizationId: 'org-1' },
+          { ...baseContext, globalPrompt: undefined },
         ),
       ).rejects.toThrow('requires text');
     });
@@ -527,7 +546,7 @@ describe('StepExecutorService', () => {
       await expect(
         service.execute(
           { type: 'text-to-music' },
-          { organizationId: 'org-123' },
+          { ...baseContext, globalPrompt: undefined },
         ),
       ).rejects.toThrow('requires prompt');
       expect(
@@ -712,14 +731,14 @@ describe('StepExecutorService', () => {
   });
 
   describe('text-to-image - configuration options', () => {
-    it('should use custom aspectRatio', async () => {
+    it('sends the size of the step aspect ratio', async () => {
       mockFalService.generateImage.mockResolvedValue({
         url: 'https://fal.ai/image.png',
       });
 
       await service.execute(
         {
-          aspectRatio: '512x768',
+          aspectRatio: '9:16',
           model: ImageTaskModel.FAL,
           type: 'text-to-image',
         },
@@ -729,12 +748,12 @@ describe('StepExecutorService', () => {
       expect(mockFalService.generateImage).toHaveBeenCalledWith(
         'fal-ai/flux/dev',
         expect.objectContaining({
-          image_size: '512x768',
+          image_size: { height: 1024, width: 576 },
         }),
       );
     });
 
-    it('should default to 1024x1024 when aspectRatio not specified', async () => {
+    it('sends a square size when the step names no aspect ratio', async () => {
       mockFalService.generateImage.mockResolvedValue({
         url: 'https://fal.ai/image.png',
       });
@@ -750,7 +769,7 @@ describe('StepExecutorService', () => {
       expect(mockFalService.generateImage).toHaveBeenCalledWith(
         'fal-ai/flux/dev',
         expect.objectContaining({
-          image_size: '1024x1024',
+          image_size: { height: 1024, width: 1024 },
         }),
       );
     });
@@ -839,6 +858,183 @@ describe('StepExecutorService', () => {
           prompt: 'Animate this image',
         }),
       );
+    });
+  });
+
+  describe('charges', () => {
+    const musicModel = 'acme/replicate-music';
+    const imageStep: PipelineStep = {
+      model: ImageTaskModel.FAL,
+      type: 'text-to-image',
+    };
+    const speechStep: PipelineStep = {
+      model: MusicTaskModel.ELEVENLABS,
+      text: 'Hello world',
+      type: 'text-to-speech',
+      voiceId: 'voice-1',
+    };
+    const musicStep: PipelineStep = { type: 'text-to-music' };
+    const videoStep = (model: VideoTaskModel): PipelineStep => ({
+      imageUrl: 'https://example.com/img.png',
+      model,
+      type: 'image-to-video',
+    });
+
+    beforeEach(() => {
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+      useLedger({ catalogCredits: { [musicModel]: 12 } });
+      mockFalService.generateImage.mockResolvedValue({
+        url: 'https://fal.ai/image.png',
+      });
+      mockFalService.generateVideo.mockResolvedValue({
+        url: 'https://fal.ai/video.mp4',
+      });
+      mockHiggsFieldService.generateImageToVideo.mockResolvedValue({
+        requestId: 'req-1',
+      });
+      mockHiggsFieldService.waitForVideoCompletion.mockResolvedValue({
+        videoUrl: 'https://hf.ai/video.mp4',
+      });
+      mockElevenLabsService.textToSpeech.mockResolvedValue({
+        audioBase64: 'dGVzdA==',
+      });
+      mockMusicGenerationService.resolveMusicModel.mockResolvedValue({
+        model: musicModel,
+        modelDocument: {
+          endpoint: 'acme/replicate-music:abc123',
+          key: musicModel,
+          provider: ModelProvider.REPLICATE,
+        },
+      });
+      mockMusicProviderRegistry.providerFor.mockReturnValue('replicate');
+      mockMusicProviderRegistry.generate.mockResolvedValue({
+        externalId: 'prediction-1',
+        outputUrl: 'https://replicate.delivery/music.mp3',
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it.each([
+      ['image', imageStep, 8],
+      ['speech', speechStep, 3],
+      ['music', musicStep, 12],
+    ])('charges one %s step once', async (_name, step, credits) => {
+      await service.execute(step, baseContext);
+
+      expect(ledger.charges).toEqual([credits]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
+
+    it('prices an image on the size it asks the provider for', async () => {
+      await service.execute({ ...imageStep, aspectRatio: '9:16' }, baseContext);
+
+      expect(mockFalService.generateImage).toHaveBeenCalledWith(
+        'fal-ai/flux/dev',
+        expect.objectContaining({ image_size: { height: 1024, width: 576 } }),
+      );
+      expect(ledger.charges).toEqual([4]);
+    });
+
+    it('charges a retry of the same step once, and another step again', async () => {
+      await service.execute(imageStep, baseContext);
+      await service.execute(imageStep, baseContext);
+      expect(ledger.charges).toHaveLength(1);
+
+      await service.execute(imageStep, {
+        ...baseContext,
+        workloadId: 'execution-1:generate-2',
+      });
+      expect(ledger.charges).toHaveLength(2);
+    });
+
+    it('charges nothing when the provider fails, and keeps nothing held', async () => {
+      mockFalService.generateImage.mockRejectedValue(
+        new Error('provider down'),
+      );
+      mockElevenLabsService.textToSpeech.mockRejectedValue(
+        new Error('provider down'),
+      );
+      mockMusicProviderRegistry.generate.mockResolvedValue({
+        externalId: 'prediction-1',
+      });
+      mockReplicateService.getPrediction.mockResolvedValue({
+        status: 'failed',
+      });
+
+      for (const step of [imageStep, speechStep, musicStep]) {
+        await expect(service.execute(step, baseContext)).rejects.toThrow(
+          /provider down|prediction-1 failed/,
+        );
+      }
+
+      expect(ledger.charges).toEqual([]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
+
+    it('refuses a step the balance cannot cover before calling the provider', async () => {
+      useLedger({ balance: 1, catalogCredits: { [musicModel]: 12 } });
+
+      for (const step of [imageStep, speechStep, musicStep]) {
+        await expect(service.execute(step, baseContext)).rejects.toThrow(
+          InsufficientCreditsException,
+        );
+      }
+
+      expect(mockFalService.generateImage).not.toHaveBeenCalled();
+      expect(mockElevenLabsService.textToSpeech).not.toHaveBeenCalled();
+      expect(mockMusicProviderRegistry.generate).not.toHaveBeenCalled();
+      expect(ledger.balance()).toBe(1);
+    });
+
+    it('refuses a model without a price before calling the provider', async () => {
+      useLedger();
+
+      for (const step of [
+        musicStep,
+        videoStep(VideoTaskModel.FAL),
+        videoStep(VideoTaskModel.HIGGSFIELD),
+      ]) {
+        await expect(service.execute(step, baseContext)).rejects.toMatchObject({
+          status: 503,
+        });
+      }
+
+      expect(mockMusicProviderRegistry.generate).not.toHaveBeenCalled();
+      expect(mockFalService.generateVideo).not.toHaveBeenCalled();
+      expect(mockHiggsFieldService.generateImageToVideo).not.toHaveBeenCalled();
+    });
+
+    it('is free on the organization key, even with an empty balance', async () => {
+      useLedger({ balance: 0 });
+      mockByokService.resolveApiKey.mockResolvedValue({ apiKey: 'own-key' });
+
+      for (const step of [musicStep, videoStep(VideoTaskModel.HIGGSFIELD)]) {
+        await expect(service.execute(step, baseContext)).resolves.toMatchObject(
+          {
+            url: expect.any(String),
+          },
+        );
+      }
+
+      expect(ledger.charges).toEqual([]);
+    });
+
+    it('is free on a self-hosted install', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '');
+      useLedger({ balance: 0 });
+
+      for (const step of [imageStep, speechStep, musicStep]) {
+        await expect(service.execute(step, baseContext)).resolves.toMatchObject(
+          {
+            url: expect.any(String),
+          },
+        );
+      }
+
+      expect(ledger.charges).toEqual([]);
     });
   });
 });

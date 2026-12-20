@@ -250,6 +250,7 @@ export class ContentOrchestrationService implements OnModuleInit {
           previousResult,
           runReferences,
           userId: request.context.userId,
+          workloadId: `${request.provenance.executionId}:${request.provenance.nodeId ?? stepIndex}`,
         }),
     );
     const ingredientId = await this.persistGeneratedResult(
