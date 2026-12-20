@@ -10,6 +10,7 @@ import { CronSocialSourceResyncService } from '@workers/crons/social-sources/cro
 import { CronStreaksService } from '@workers/crons/streaks/cron.streaks.service';
 import { CronTiktokStatusService } from '@workers/crons/tiktok/cron.tiktok-status.service';
 import { CronTrendsService } from '@workers/crons/trends/cron.trends.service';
+import { CronXMentionSubscriptionService } from '@workers/crons/x-mentions/cron.x-mention-subscription.service';
 import { CronXReplyWatchService } from '@workers/crons/x-replies/cron.x-reply-watch.service';
 import { CronYoutubeMessagesService } from '@workers/crons/youtube/cron.youtube-messages.service';
 import { CronYoutubeStatusService } from '@workers/crons/youtube/cron.youtube-status.service';
@@ -32,6 +33,7 @@ export class PlatformPublishingTaskHandlers {
     private readonly youtubeMessages: CronYoutubeMessagesService,
     private readonly youtubeStatus: CronYoutubeStatusService,
     private readonly xReplyWatch: CronXReplyWatchService,
+    private readonly xMentions: CronXMentionSubscriptionService,
     private readonly rss: CronRssAutopostService,
     private readonly socialSourceResync: CronSocialSourceResyncService,
     private readonly engagementTriggers: CronEngagementTriggersService,
@@ -82,6 +84,8 @@ export class PlatformPublishingTaskHandlers {
         this.streaks.processStreaks(),
       [PLATFORM_SCHEDULED_TASKS.TIKTOK_STATUS]: () =>
         this.tiktok.checkPendingTiktokPosts(),
+      [PLATFORM_SCHEDULED_TASKS.X_MENTION_SUBSCRIPTION]: () =>
+        this.xMentions.reconcileSubscription(),
       [PLATFORM_SCHEDULED_TASKS.X_REPLY_WATCH]: () =>
         this.xReplyWatch.watchRecentPostReplies(),
       [PLATFORM_SCHEDULED_TASKS.YOUTUBE_MESSAGES]: () =>

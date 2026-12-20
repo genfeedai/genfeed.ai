@@ -18,6 +18,7 @@ describe('X activity webhook Messages admission', () => {
   const prisma = { credential: { findFirst: vi.fn() } };
   const processor = { enqueue: vi.fn() };
   const access = { canStartWork: vi.fn() };
+  const xMentions = { recordDelivery: vi.fn() };
   let service: XActivityWebhookService;
 
   beforeEach(() => {
@@ -36,6 +37,7 @@ describe('X activity webhook Messages admission', () => {
       prisma as never,
       processor as never,
       access as never,
+      xMentions as never,
     );
   });
 
@@ -76,6 +78,32 @@ describe('X activity webhook Messages admission', () => {
         source: 'xaa',
       }),
     );
+  });
+
+  it('counts a delivered mention and never queues it as a reply', async () => {
+    await expect(
+      service.handleEventPayload({
+        ...PAYLOAD,
+        data: { event_type: 'post.mention.create', payload: { id: '1' } },
+      }),
+    ).resolves.toEqual({ enqueued: 0, ignored: 1, mode: 'live' });
+    expect(xMentions.recordDelivery).toHaveBeenCalledOnce();
+    expect(processor.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('does not count a reply delivery as a mention', async () => {
+    await service.handleEventPayload(PAYLOAD);
+    expect(xMentions.recordDelivery).not.toHaveBeenCalled();
+  });
+
+  it('fails the delivery when the mention could not be counted', async () => {
+    const error = new Error('Database unavailable');
+    xMentions.recordDelivery.mockRejectedValue(error);
+    await expect(
+      service.handleEventPayload({
+        data: { event_type: 'post.mention.create' },
+      }),
+    ).rejects.toBe(error);
   });
 
   it('rechecks access between candidates and ignores later work after revocation', async () => {

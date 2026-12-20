@@ -30,12 +30,19 @@ export const PLATFORM_MODULE_FLAG_KEYS = [
 /** Seasonal collections stay hidden until an operator enables them. */
 export const PLATFORM_SEASONAL_FLAG_KEYS = ['seasonal_christmas'] as const;
 
+/**
+ * Features that start paid third-party traffic. They stay off until an
+ * operator accepts the cost.
+ */
+export const PLATFORM_PAID_INTAKE_FLAG_KEYS = ['x_mentions'] as const;
+
 /** Product features, switched from Admin → Flags. */
 export const PLATFORM_FEATURE_FLAG_KEYS = [
   'library_canvas',
   'low_credits_banner',
   'turbo_ideas',
   ...PLATFORM_SEASONAL_FLAG_KEYS,
+  ...PLATFORM_PAID_INTAKE_FLAG_KEYS,
 ] as const;
 
 export type PlatformModuleFlagKey = (typeof PLATFORM_MODULE_FLAG_KEYS)[number];
@@ -55,20 +62,18 @@ export const PLATFORM_FLAG_KEYS: readonly PlatformFlagKey[] = [
   ...PLATFORM_RELEASE_FLAG_KEYS,
 ];
 
-const PLATFORM_RELEASE_FLAG_KEY_SET = new Set<string>(
-  PLATFORM_RELEASE_FLAG_KEYS,
-);
+const PLATFORM_DEFAULT_OFF_FLAG_KEY_SET = new Set<string>([
+  ...PLATFORM_RELEASE_FLAG_KEYS,
+  ...PLATFORM_SEASONAL_FLAG_KEYS,
+  ...PLATFORM_PAID_INTAKE_FLAG_KEYS,
+]);
 
-const PLATFORM_SEASONAL_FLAG_KEY_SET = new Set<string>(
-  PLATFORM_SEASONAL_FLAG_KEYS,
-);
-
-/** Releases and seasonal collections default off; everyday features default on. */
+/**
+ * Releases, seasonal collections and paid intakes default off; everyday
+ * features default on.
+ */
 function isPlatformFlagDefaultOn(key: PlatformFlagKey): boolean {
-  return (
-    !PLATFORM_RELEASE_FLAG_KEY_SET.has(key) &&
-    !PLATFORM_SEASONAL_FLAG_KEY_SET.has(key)
-  );
+  return !PLATFORM_DEFAULT_OFF_FLAG_KEY_SET.has(key);
 }
 
 /**
@@ -84,6 +89,7 @@ export const PLATFORM_FLAG_PARENTS: Readonly<
   turbo_ideas: 'turbo',
   library_canvas: 'library',
   reply_bot: 'messages',
+  x_mentions: 'agent',
 };
 
 /** Direct children of `parent`, in `PLATFORM_FLAG_KEYS` order. */
@@ -97,7 +103,8 @@ export function getPlatformFlagChildren(
 
 /**
  * What a deployment gets until an operator changes a flag: modules and
- * everyday features on, seasonal collections off, releases preview-only.
+ * everyday features on, seasonal collections and paid intakes off, releases
+ * preview-only.
  */
 export const DEFAULT_PLATFORM_FLAGS: PlatformFlagValues = Object.freeze(
   Object.fromEntries(
@@ -114,8 +121,8 @@ export function isPlatformFlagKey(value: string): value is PlatformFlagKey {
 /**
  * The one rule for "is this platform flag on": an explicit boolean wins, and
  * a flag the map does not carry takes its `DEFAULT_PLATFORM_FLAGS` value, so
- * an everyday feature added by a newer release is on while releases and seasonal
- * collections stay off. Every
+ * an everyday feature added by a newer release is on while releases, seasonal
+ * collections and paid intakes stay off. Every
  * surface (rail, Apps page, route gate, modules settings) asks through here.
  */
 export function isPlatformFlagOn(
@@ -128,8 +135,8 @@ export function isPlatformFlagOn(
 
 /**
  * Narrow the persisted `flags` JSON. A missing, unknown or malformed entry
- * keeps its default: everyday features stay on; seasonal collections and
- * release items wait for an operator to enable them.
+ * keeps its default: everyday features stay on; seasonal collections, paid
+ * intakes and release items wait for an operator to enable them.
  */
 export function parsePlatformFlags(value: unknown): PlatformFlagValues {
   const stored =
@@ -201,6 +208,9 @@ export const LOW_CREDITS_BANNER_FEATURE_FLAG =
 
 /** Batch idea projects (brand data → content ideas) in Studio batches (#5463). */
 export const TURBO_IDEAS_FEATURE_FLAG = 'turbo_ideas' satisfies PlatformFlagKey;
+
+/** Starting an agent thread by mentioning Genfeed on X (#13965). */
+export const X_MENTIONS_FEATURE_FLAG = 'x_mentions' satisfies PlatformFlagKey;
 
 export type AppRailFeatureFlagApp = keyof typeof APP_RAIL_FEATURE_FLAGS;
 

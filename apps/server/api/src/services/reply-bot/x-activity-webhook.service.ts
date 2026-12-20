@@ -10,6 +10,8 @@ import {
   verifyXActivitySignature,
 } from '@api/services/reply-bot/x-activity-crc.util';
 import { extractInboundCandidatesFromXActivityPayload } from '@api/services/reply-bot/x-activity-event.util';
+import { isXMentionDelivery } from '@api/services/reply-bot/x-mention-event.util';
+import { XMentionSubscriptionService } from '@api/services/reply-bot/x-mention-subscription.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { toPrismaCredentialPlatform } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
@@ -39,6 +41,7 @@ export class XActivityWebhookService {
     private readonly prisma: PrismaService,
     private readonly replyInboundProcessorService: ReplyInboundProcessorService,
     private readonly moduleAccess: OrganizationModuleAccessService,
+    private readonly xMentions: XMentionSubscriptionService,
   ) {}
 
   isEnabled(): boolean {
@@ -125,6 +128,11 @@ export class XActivityWebhookService {
         { enabled: false },
       );
       return { enqueued: 0, ignored: 0, mode: 'disabled' };
+    }
+
+    if (isXMentionDelivery(payload)) {
+      await this.xMentions.recordDelivery();
+      return { enqueued: 0, ignored: 1, mode: 'live' };
     }
 
     const candidates = extractInboundCandidatesFromXActivityPayload(payload);

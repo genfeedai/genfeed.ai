@@ -66,6 +66,7 @@ import { CronTrendsModule } from '@workers/crons/trends/cron.trends.module';
 import { CronTurboRunModule } from '@workers/crons/turbo-run/cron.turbo-run.module';
 import { CronVideoRetentionModule } from '@workers/crons/video-retention/cron.video-retention.module';
 import { CronWorkflowArtifactsModule } from '@workers/crons/workflow-artifacts/cron.workflow-artifacts.module';
+import { CronXMentionsModule } from '@workers/crons/x-mentions/cron.x-mentions.module';
 import { CronXRepliesModule } from '@workers/crons/x-replies/cron.x-replies.module';
 import { CronYoutubeModule } from '@workers/crons/youtube/cron.youtube.module';
 import { QueueMetricsModule } from '@workers/monitoring/queue-metrics.module';
@@ -167,6 +168,7 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     CronTrendsModule,
     CronVideoRetentionModule,
     CronWorkflowArtifactsModule,
+    CronXMentionsModule,
     CronXRepliesModule,
     CronYoutubeModule,
     NotificationDeliveryRecoveryModule,

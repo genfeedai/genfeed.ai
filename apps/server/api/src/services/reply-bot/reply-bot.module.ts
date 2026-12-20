@@ -23,6 +23,7 @@ import { ReplyBotConfigsCoreModule } from '@api/collections/reply-bot-configs/re
 import { TemplatesModule } from '@api/collections/templates/templates.module';
 import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.module';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
+import { ActivityRecordingModule } from '@api/services/activity-recording/activity-recording.module';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { ApifyModule } from '@api/services/integrations/apify/apify.module';
 import { InstagramModule } from '@api/services/integrations/instagram/instagram.module';
@@ -42,6 +43,9 @@ import { ReplyTargetDiscoveryService } from '@api/services/reply-bot/reply-targe
 import { SocialMonitorService } from '@api/services/reply-bot/social-monitor.service';
 import { XActivitySubscriptionService } from '@api/services/reply-bot/x-activity-subscription.service';
 import { XActivityWebhookService } from '@api/services/reply-bot/x-activity-webhook.service';
+import { XMentionAlertService } from '@api/services/reply-bot/x-mention-alert.service';
+import { XMentionSubscriptionService } from '@api/services/reply-bot/x-mention-subscription.service';
+import { XMentionUsageService } from '@api/services/reply-bot/x-mention-usage.service';
 import { TypedDecisionsModule } from '@api/services/typed-decisions/typed-decisions.module';
 import { ConfigModule } from '@libs/config/config.module';
 import { LoggerModule } from '@libs/logger/logger.module';
@@ -57,6 +61,7 @@ import { Module } from '@nestjs/common';
     ReplyTargetDiscoveryService,
     XActivityWebhookService,
     XActivitySubscriptionService,
+    XMentionSubscriptionService,
 
     BotActionExecutorService,
     RateLimitService,
@@ -73,6 +78,7 @@ import { Module } from '@nestjs/common';
     ConfigModule,
     LoggerModule,
 
+    ActivityRecordingModule,
     BotActivitiesModule,
     ByokModule,
     CreditsModule,
@@ -113,6 +119,9 @@ import { Module } from '@nestjs/common';
     ReplyTargetDiscoveryService,
     XActivityWebhookService,
     XActivitySubscriptionService,
+    XMentionAlertService,
+    XMentionSubscriptionService,
+    XMentionUsageService,
     // Core services
     SocialMonitorService,
 

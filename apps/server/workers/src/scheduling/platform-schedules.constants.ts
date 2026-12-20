@@ -11,6 +11,7 @@ import { OAUTH_CLIENT_CLEANUP_SCHEDULE } from '@workers/crons/oauth-client-clean
 import { OUTLIER_WEEKLY_READ_SCHEDULE } from '@workers/crons/outlier-library/outlier-library-read.constants';
 import { TRANSCRIPT_PURGE_SCHEDULE } from '@workers/crons/transcript-purge/transcript-purge.constants';
 import { VIDEO_RETENTION_SCHEDULE } from '@workers/crons/video-retention/video-retention.constants';
+import { X_MENTION_SUBSCRIPTION_SCHEDULE } from '@workers/crons/x-mentions/x-mention-subscription.constants';
 import { X_REPLY_WATCH_SCHEDULE } from '@workers/crons/x-replies/x-reply-watch.constants';
 import type { Job } from 'bullmq';
 
@@ -92,6 +93,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   WORKFLOW_CONTINUATION_RECONCILE: 'workflow-continuation-reconcile',
   WORKSPACE_TASK_ROLLUP_RECOVERY: 'workspace-task-rollup-recovery',
   AGENT_TRANSFER_RECOVERY: 'agent-transfer-recovery',
+  X_MENTION_SUBSCRIPTION: 'x-mention-subscription',
   X_REPLY_WATCH: 'x-reply-watch',
   AVATAR_TWIN_TRACKING: 'avatar-twin-tracking',
   EXTERNAL_VOICE_CATALOG_SYNC: 'external-voice-catalog-sync',
@@ -413,6 +415,10 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   // never reached the master (a lost event, or a render that never reported).
   [PLATFORM_SCHEDULED_TASKS.AGENT_TRANSFER_RECOVERY]: {
     pattern: '*/5 * * * *',
+    timezone: 'UTC',
+  },
+  [PLATFORM_SCHEDULED_TASKS.X_MENTION_SUBSCRIPTION]: {
+    pattern: X_MENTION_SUBSCRIPTION_SCHEDULE,
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.X_REPLY_WATCH]: {
