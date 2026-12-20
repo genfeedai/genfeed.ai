@@ -36,6 +36,7 @@ import {
   NO_OUTCOMES,
   RoutingSignalsService,
 } from '@api/services/router/routing-signals.service';
+import { VideoLengthUnavailableException } from '@api/services/router/video-length-unavailable.exception';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   canRunWithImageInput,
@@ -670,6 +671,8 @@ export class RouterService {
 
       return recommendation;
     } catch (error: unknown) {
+      // The request asked for more than any model makes; nothing is broken.
+      if (error instanceof VideoLengthUnavailableException) throw error;
       this.logger.error(`${url} error`, {
         context: {
           category: options.category,

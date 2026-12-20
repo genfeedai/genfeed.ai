@@ -5,6 +5,7 @@ import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
+import { VideoLengthGateService } from '@api/services/router/video-length-gate.service';
 import { RouterPriority, VoiceProvider } from '@genfeedai/contracts';
 import {
   isFlux3ImageModel,
@@ -67,6 +68,7 @@ export class AgentGenerationCostToolHandler {
     private readonly estimateService: AgentGenerationEstimateService,
     private readonly voiceGeneration: VoiceGenerationService,
     private readonly mediaTaskModel: MediaTaskModelService,
+    private readonly videoLength: VideoLengthGateService,
   ) {}
 
   async execute(
@@ -104,6 +106,11 @@ export class AgentGenerationCostToolHandler {
           AgentGenerationQuoteUnavailableReason.INSUFFICIENT_INPUT,
       });
     }
+
+    const tooLong =
+      type === 'video' &&
+      (await this.tooLongEstimate({ ...params, model: modelKey.value }, ctx));
+    if (tooLong) return this.result(balance, tooLong);
 
     // No model named: the saved default, or the router's pick for Auto, is the
     // model this request would run on. It is then priced like a named one, so
@@ -304,6 +311,23 @@ export class AgentGenerationCostToolHandler {
         return { estimate: this.invalidOutputs() };
       throw error;
     }
+  }
+
+  /** The answer for a clip longer than any model makes, or null when one can. */
+  private async tooLongEstimate(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<StudioGenerationCostEstimate | null> {
+    const refusal = await this.videoLength.refusal(params, ctx);
+    return refusal
+      ? {
+          credits: null,
+          status: 'unavailable',
+          unavailableDetail: refusal.error,
+          unavailableReason:
+            AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+        }
+      : null;
   }
 
   private invalidOutputs(): StudioGenerationCostEstimate {

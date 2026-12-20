@@ -8,6 +8,7 @@ import { AgentMediaTurboRunService } from '@api/services/agent-orchestrator/tool
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentVideoPieceGateService } from '@api/services/agent-orchestrator/tools/agent-video-piece-gate.service';
 import { idempotencySourceActionId } from '@api/services/agent-orchestrator/tools/media-generation-idempotency.util';
+import { VideoLengthGateService } from '@api/services/router/video-length-gate.service';
 import {
   findInapplicableMediaGenerationParameters,
   isMediaGenerationType,
@@ -49,6 +50,7 @@ export class AgentMediaGenerationToolHandler {
     private readonly turboRun: AgentMediaTurboRunService,
     private readonly transform: AgentMediaTransformService,
     private readonly videoPiece: AgentVideoPieceGateService,
+    private readonly videoLength: VideoLengthGateService,
     private readonly codedMotionAvailability: AgentCodedMotionAvailabilityService,
   ) {}
 
@@ -126,6 +128,12 @@ export class AgentMediaGenerationToolHandler {
         : null;
     if (motionError) {
       return motionError;
+    }
+
+    const lengthRefusal =
+      type === 'video' ? await this.videoLength.refusal(rest, ctx) : null;
+    if (lengthRefusal) {
+      return lengthRefusal;
     }
 
     // A further clip of a multi-clip video needs an approved shot plan, and

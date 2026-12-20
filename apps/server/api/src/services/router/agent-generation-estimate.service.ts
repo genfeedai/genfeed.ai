@@ -18,6 +18,7 @@ import {
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RouterService } from '@api/services/router/router.service';
+import { VideoLengthUnavailableException } from '@api/services/router/video-length-unavailable.exception';
 import { ModelCategory } from '@genfeedai/contracts';
 import {
   DEFAULT_AGENT_IMAGE_ASPECT_RATIO,
@@ -729,6 +730,13 @@ export class AgentGenerationEstimateService {
       return unavailableQuote(
         AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED,
         modelKey,
+      );
+    }
+    if (error instanceof VideoLengthUnavailableException) {
+      return unavailableQuote(
+        AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+        modelKey,
+        error.message,
       );
     }
     this.logger.error('Generation credit estimate failed', error, {

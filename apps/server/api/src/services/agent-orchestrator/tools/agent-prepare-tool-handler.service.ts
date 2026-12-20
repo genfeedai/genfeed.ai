@@ -23,6 +23,7 @@ import {
   resolveLockedGenerationType,
   type ThreadGenerationType,
 } from '@api/services/agent-orchestrator/utils/thread-generation-type.util';
+import { VideoLengthGateService } from '@api/services/router/video-length-gate.service';
 import {
   isExplicitAgentMediaGenerationMode,
   VoiceCloneStatus,
@@ -118,6 +119,7 @@ export class AgentPrepareToolHandler {
     private readonly membersService: AgentMembersServiceLike,
     private readonly workflowsService: WorkflowsService,
     private readonly codedMotionAvailability: AgentCodedMotionAvailabilityService,
+    private readonly videoLength: VideoLengthGateService,
     @Optional()
     private readonly organizationSettingsService?: OrganizationSettingsService,
     @Optional()
@@ -181,6 +183,15 @@ export class AgentPrepareToolHandler {
         : null;
     if (motionError) {
       return motionError;
+    }
+
+    // The card would reset a length its model lacks, so refuse it here.
+    const lengthRefusal =
+      generationType === 'video' && ctx
+        ? await this.videoLength.refusal(params, ctx)
+        : null;
+    if (lengthRefusal) {
+      return lengthRefusal;
     }
 
     const title =

@@ -18,6 +18,7 @@ import {
   type PreparedAgentGenerationQuote,
 } from '@api/services/router/agent-generation-estimate.service';
 import { RouterService } from '@api/services/router/router.service';
+import { VideoLengthGateService } from '@api/services/router/video-length-gate.service';
 import { ModelCategory, RouterPriority } from '@genfeedai/contracts';
 import {
   DEFAULT_AGENT_IMAGE_ASPECT_RATIO,
@@ -65,6 +66,7 @@ export class McpApprovalPricingService {
     private readonly estimate: AgentGenerationEstimateService,
     private readonly ingredients: IngredientsService,
     private readonly router: RouterService,
+    private readonly videoLength: VideoLengthGateService,
     @Optional() private readonly byok?: ByokService,
     @Optional() private readonly avatars?: AvatarVideoGenerationService,
   ) {}
@@ -218,6 +220,10 @@ export class McpApprovalPricingService {
         'videoReferences, audioUrl and endFrame apply to video only; remove them from an image request.',
       );
     }
+    const tooLong = video
+      ? await this.videoLength.refusal(args, context)
+      : null;
+    if (tooLong?.error) return this.unavailable(tooLong.error);
     const quote = await this.estimate.estimateWithSnapshot({
       // Execution resolves the brand the same way: an explicit brandId wins.
       brandId: this.string(args.brandId) ?? context.brandId,

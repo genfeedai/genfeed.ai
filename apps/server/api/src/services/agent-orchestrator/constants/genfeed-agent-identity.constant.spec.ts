@@ -45,6 +45,7 @@ const AGENT_PROMPTS = [
       GENFEED_CONTENT_AGENT_APPS_MAP,
       '## Generation Prompt Quality',
       'A video from chat starts as a draft:',
+      'plan the video as several clips or offer that length, and never shorten it without saying so.',
       '## Recurring Automation Flow',
       '## Workflow Creation Flow',
       '## Livestream Bot Flow',

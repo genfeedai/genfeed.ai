@@ -77,7 +77,7 @@ Selects the optimal model based on prompt analysis.
     width?: number;
     height?: number;
   };
-  duration?: number;           // For videos (4-60 seconds)
+  duration?: number;           // For videos, in seconds; refused when no model reaches it
   speech?: string;             // For videos with narration
   outputs?: number;            // Number of outputs (1-4)
 }

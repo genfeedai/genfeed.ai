@@ -13,7 +13,7 @@ import type { AgentGenerationEstimateService } from '@api/services/router/agent-
 import { resolveAgentGenerationDimensions } from '@genfeedai/contracts/constants';
 import { describe, expect, it, vi } from 'vitest';
 
-function build(credits = 2) {
+function build(credits = 2, lengthRefusal: unknown = null) {
   const estimate = vi
     .fn()
     .mockResolvedValue({ credits, isAvailable: true, modelKey: 'selected' });
@@ -23,6 +23,7 @@ function build(credits = 2) {
     } as unknown as AgentGenerationEstimateService,
     {} as never,
     {} as never,
+    { refusal: async () => lengthRefusal } as never,
   );
   const context: ToolExecutionContext = {
     organizationId: 'org-1',
@@ -68,6 +69,7 @@ describe('MCP approval selected-model pricing', () => {
       } as unknown as AgentGenerationEstimateService,
       {} as never,
       {} as never,
+      { refusal: async () => null } as never,
       { resolveApiKey } as unknown as ByokService,
     );
     const prepared = await service.prepare(
@@ -211,6 +213,23 @@ describe('MCP approval selected-model pricing', () => {
     expect(estimate).toHaveBeenCalledOnce();
   });
 
+  it('refuses a clip longer than any model makes without pricing it', async () => {
+    const { service, estimate, context } = build(2, {
+      creditsUsed: 0,
+      error: 'The longest single clip available is 45 seconds',
+      success: false,
+    });
+
+    await expect(
+      service.prepare(
+        'generate',
+        { type: 'video', duration: 60, prompt: 'A film' },
+        context,
+      ),
+    ).rejects.toThrow('The longest single clip available is 45 seconds');
+    expect(estimate).not.toHaveBeenCalled();
+  });
+
   it('names the input to change when a quote is unavailable', async () => {
     const { service, estimate, context } = build();
     estimate.mockResolvedValue({
@@ -339,6 +358,7 @@ describe('avatar approval estimates', () => {
     {} as never,
     {} as never,
     {} as never,
+    { refusal: async () => null } as never,
     undefined,
     { quote } as never,
   );
