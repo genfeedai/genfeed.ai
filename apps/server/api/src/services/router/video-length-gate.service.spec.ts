@@ -90,6 +90,26 @@ describe('VideoLengthGateService', () => {
     await expect(gate.refusal({ duration: 30 }, ctx)).resolves.toBeNull();
   });
 
+  it('checks the length on the balanced Auto table the chat video runs on', async () => {
+    const { gate, selectModel } = build();
+
+    await gate.refusal({ duration: 30 }, {
+      ...ctx,
+      generationPriority: 'quality',
+    } as ToolExecutionContext);
+    expect(selectModel).toHaveBeenLastCalledWith(
+      expect.objectContaining({ duration: 30, prioritize: 'balanced' }),
+    );
+
+    await gate.refusal({ duration: 30 }, {
+      ...ctx,
+      isBestQualityRequested: true,
+    } as ToolExecutionContext);
+    expect(selectModel).toHaveBeenLastCalledWith(
+      expect.objectContaining({ prioritize: 'quality' }),
+    );
+  });
+
   it('leaves any other routing failure to the run', async () => {
     const { gate } = build({
       routerError: new BadRequestException('No active models'),
