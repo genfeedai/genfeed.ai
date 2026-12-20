@@ -13,48 +13,20 @@ import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-ru
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { getAccountUsage } from '@/components/topbars/credits-bar/account-usage';
 import { coerceFiniteBalance } from '@/components/topbars/credits-bar/coerce-finite-balance';
 import { useTopbarBalances } from '@/hooks/data/billing/use-topbar-balances/use-topbar-balances';
+import { useUsageNotice } from '@/hooks/data/billing/use-usage-notice/use-usage-notice';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
 import { useFeatureFlag } from '@/hooks/feature-flags/use-feature-flag';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 
-type CreditsStatus = 'empty' | 'low' | 'unaffordable';
-
-/**
- * The paywall state (`unaffordable`) always shows. `empty` and
- * `low` are the ordinary balance warnings, behind the platform flag.
- */
-function getCreditsStatus({
-  balance,
-  isLowBalanceWarningEnabled,
-  isTrialUsedUp,
-  lowCreditThreshold,
-}: {
-  balance: number | null;
-  isLowBalanceWarningEnabled: boolean;
-  isTrialUsedUp: boolean;
-  lowCreditThreshold: number | null;
-}): CreditsStatus | null {
-  if (isTrialUsedUp) {
-    return 'unaffordable';
-  }
-  if (!isLowBalanceWarningEnabled || balance === null) {
-    return null;
-  }
-  if (balance <= 0) {
-    return 'empty';
-  }
-  return lowCreditThreshold !== null && balance < lowCreditThreshold
-    ? 'low'
-    : null;
-}
-
 interface TopbarCreditsStatusContentProps {
   creditsBreakdown: ReturnType<typeof useSubscription>['creditsBreakdown'];
   /**
-   * Gates the ordinary low-balance warning. The "cannot afford a generation"
-   * paywall state always shows, so unpaid users see why generation stopped.
+   * Gates the ordinary low-balance warning. A weekly limit always warns, and
+   * so does the "cannot afford a generation" paywall state, so people see why
+   * generation stopped.
    */
   isLowBalanceWarningEnabled: boolean;
 }
@@ -79,37 +51,31 @@ function TopbarCreditsStatusContent({
     coerceFiniteBalance(genfeedBalance) ??
     coerceFiniteBalance(creditsBreakdown?.total);
 
-  const status = getCreditsStatus({
+  const usage = getAccountUsage({
     balance,
-    isLowBalanceWarningEnabled,
-    isTrialUsedUp,
+    creditsBreakdown,
     lowCreditThreshold,
   });
+  const usageNotice = useUsageNotice(usage);
+  const isUsageNoticeShown =
+    isLowBalanceWarningEnabled || usage.period === 'week';
 
-  // Nothing renders while the balance is unknown or comfortably above the
-  // server threshold.
-  if (!status) {
+  const copy = isTrialUsedUp
+    ? {
+        action: translate('buyCredits'),
+        label: translate('unaffordableLabel'),
+        message: translate('unaffordableMessage'),
+      }
+    : isUsageNoticeShown && usageNotice
+      ? { action: translate('topUp'), ...usageNotice }
+      : null;
+
+  // Nothing renders while the balance is unknown or there is enough usage left.
+  if (!copy) {
     return null;
   }
 
-  const isCritical = status !== 'low';
-  const copy = {
-    empty: {
-      action: translate('topUp'),
-      label: translate('outLabel'),
-      message: translate('outMessage'),
-    },
-    low: {
-      action: translate('topUp'),
-      label: translate('lowLabel'),
-      message: translate('lowMessage'),
-    },
-    unaffordable: {
-      action: translate('buyCredits'),
-      label: translate('unaffordableLabel'),
-      message: translate('unaffordableMessage'),
-    },
-  }[status];
+  const isCritical = isTrialUsedUp || usage.status === 'empty';
 
   return (
     <Button

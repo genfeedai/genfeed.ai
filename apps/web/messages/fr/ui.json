@@ -801,11 +801,13 @@
     "cameraMovementPlaceholder": "Mouvement de caméra"
   },
   "creditsRequiredPrompt": {
-    "title": "Crédits insuffisants",
-    "heading": "Cela demande plus de crédits qu’il ne vous en reste",
+    "title": "Utilisation restante insuffisante",
+    "heading": "Cela demande plus d’utilisation qu’il ne vous en reste",
     "body": "Tout ce que vous avez déjà créé reste dans votre bibliothèque. Achetez un pack de crédits ou choisissez une offre pour continuer à créer.",
     "buyCredits": "Acheter des crédits",
-    "seePlans": "Voir les offres"
+    "seePlans": "Voir les offres",
+    "kept": "Tout ce que vous avez déjà créé reste dans votre bibliothèque.",
+    "getExtraUsage": "Obtenir de l’utilisation supplémentaire"
   },
   "publishingPaymentPrompt": {
     "title": "Choisissez une offre pour publier",
@@ -881,6 +883,14 @@
     "resets": "Réinitialisation",
     "unavailable": "Utilisation indisponible",
     "used": "{percent} % utilisés"
+  },
+  "usageLimit": {
+    "limitResets": "Réinitialisation de votre limite {period, select, week {hebdomadaire} month {mensuelle} other {annuelle}} : {date}.",
+    "next": "Passez à une offre supérieure ou ajoutez de l’utilisation supplémentaire pour continuer.",
+    "reached": "Vous avez atteint votre limite {period, select, week {hebdomadaire} month {mensuelle} other {annuelle}}.",
+    "reachedLabel": "Limite {period, select, week {hebdomadaire} month {mensuelle} other {annuelle}} atteinte",
+    "resets": "Réinitialisation : {date}.",
+    "used": "Vous avez utilisé {percent} % de votre limite {period, select, week {hebdomadaire} month {mensuelle} other {annuelle}}."
   },
   "uploadModal": {
     "title": "Importer : {category}",

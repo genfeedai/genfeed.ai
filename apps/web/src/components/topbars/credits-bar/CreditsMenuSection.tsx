@@ -16,6 +16,7 @@ import { Text } from '@ui/typography/text';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { useUsageNotice } from '@/hooks/data/billing/use-usage-notice/use-usage-notice';
 
 type Props = {
   billingHref: string;
@@ -52,7 +53,7 @@ export default function CreditsMenuSection({
   const severity = isLoading ? 'loading' : SEVERITY_BY_STATUS[usage.status];
   const isCritical = severity === 'critical';
   const isWarning = severity === 'warning';
-  const isLow = isCritical || isWarning;
+  const notice = useUsageNotice(usage);
 
   return (
     <div data-testid="account-credits" data-severity={severity}>
@@ -101,7 +102,7 @@ export default function CreditsMenuSection({
           isWarning && 'rounded-md bg-warning/5',
         )}
       >
-        {isLow ? (
+        {notice && !isLoading ? (
           <p
             className={cn(
               'px-0.5 text-2xs leading-snug',
@@ -109,7 +110,7 @@ export default function CreditsMenuSection({
               isWarning && 'text-warning',
             )}
           >
-            {translateStatus(isCritical ? 'outMessage' : 'lowMessage')}
+            {notice.message}
           </p>
         ) : null}
         <Button

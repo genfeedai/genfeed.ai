@@ -15,6 +15,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { getAccountUsage } from '@/components/topbars/credits-bar/account-usage';
 import { coerceFiniteBalance } from '@/components/topbars/credits-bar/coerce-finite-balance';
+import { useUsageNotice } from '@/hooks/data/billing/use-usage-notice/use-usage-notice';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 
@@ -36,7 +37,12 @@ function AccountUsageContent() {
   const { accessState } = useAccessState();
   const [isRetryingBalance, setIsRetryingBalance] = useState(false);
   const translate = useTranslations('common.settings.creditsBalance');
-  const translateStatus = useTranslations('ui.creditsStatus');
+  const usage = getAccountUsage({
+    balance: creditsBreakdown?.total ?? null,
+    creditsBreakdown,
+    lowCreditThreshold: coerceFiniteBalance(accessState?.lowCreditThreshold),
+  });
+  const notice = useUsageNotice(usage);
 
   async function handleBalanceRetry() {
     setIsRetryingBalance(true);
@@ -80,29 +86,15 @@ function AccountUsageContent() {
     return null;
   }
 
-  const usage = getAccountUsage({
-    balance: creditsBreakdown.total,
-    creditsBreakdown,
-    lowCreditThreshold: coerceFiniteBalance(accessState?.lowCreditThreshold),
-  });
-
   return (
     <Card label={translate('usage')} padding={CardPadding.LG} gap={CardGap.LG}>
-      {usage.status === 'low' || usage.status === 'empty' ? (
+      {notice ? (
         <Alert
           variant={usage.status === 'empty' ? 'destructive' : 'warning'}
           icon={<TriangleAlert aria-hidden="true" className="size-4" />}
         >
-          <AlertTitle>
-            {translateStatus(
-              usage.status === 'empty' ? 'outLabel' : 'lowLabel',
-            )}
-          </AlertTitle>
-          <AlertDescription>
-            {translateStatus(
-              usage.status === 'empty' ? 'outMessage' : 'lowMessage',
-            )}
-          </AlertDescription>
+          <AlertTitle>{notice.label}</AlertTitle>
+          <AlertDescription>{notice.message}</AlertDescription>
         </Alert>
       ) : null}
       <UsageBar {...usage} size="lg" />

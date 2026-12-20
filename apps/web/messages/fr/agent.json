@@ -581,7 +581,7 @@
     "webBlocked": "Cette conversation s’exécute sur {runtime}, qui ne fonctionne que dans Genfeed Desktop. Votre brouillon est conservé. Passez cette conversation en mode hébergé (utilise des crédits Genfeed) ou ouvrez-la dans Genfeed Desktop."
   },
   "runFailureCard": {
-    "getCredits": "Obtenir des crédits",
+    "getCredits": "Obtenir plus d’utilisation",
     "copyError": "Copier l’erreur",
     "errorCopied": "Erreur copiée",
     "retry": "Réessayer"

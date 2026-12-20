@@ -7,13 +7,16 @@ import type {
 export interface AccountUsageInput {
   /** Wallet balance across every credit source; null while unknown. */
   balance: number | null;
-  creditsBreakdown: Pick<
-    ICreditsBreakdown,
-    'remainingPercent' | 'usage'
-  > | null;
+  creditsBreakdown:
+    | Pick<ICreditsBreakdown, 'remainingPercent' | 'usage'>
+    | null
+    | undefined;
   /** Server-computed. Null means unknown: no low warning. */
   lowCreditThreshold: number | null;
 }
+
+/** Share of a weekly limit at which customers are told it is running out. */
+const WEEKLY_LIMIT_WARNING_PERCENT = 80;
 
 function getUsageStatus(
   balance: number | null,
@@ -45,13 +48,29 @@ export function getAccountUsage({
   const usage = creditsBreakdown?.usage;
 
   if (usage?.included) {
+    const { percentUsed, period, resetsAt } = usage.included;
+    const hasExtraUsage = usage.extraUsageUsd > 0;
+    // Rounded down, so 100% means the plan is really used up.
+    const percent = Math.floor(percentUsed);
+    // A weekly limit warns on its own share. The wallet threshold follows the
+    // monthly amount, so it would warn too early in a week. With extra usage
+    // left the limit blocks nothing, and the wallet threshold still applies.
+    const isShareDecisive =
+      period === 'week' &&
+      !hasExtraUsage &&
+      (status === 'low' || status === 'healthy');
+
     return {
       direction: 'used',
-      hasExtraUsage: usage.extraUsageUsd > 0,
-      // Rounded down, so 100% means the plan is really used up.
-      percent: Math.floor(usage.included.percentUsed),
-      resetAt: usage.included.resetsAt,
-      status,
+      hasExtraUsage,
+      percent,
+      period,
+      resetAt: resetsAt,
+      status: isShareDecisive
+        ? percent >= WEEKLY_LIMIT_WARNING_PERCENT
+          ? 'low'
+          : 'healthy'
+        : status,
     };
   }
 

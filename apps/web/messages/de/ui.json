@@ -801,11 +801,13 @@
     "cameraMovementPlaceholder": "Kamerabewegung"
   },
   "creditsRequiredPrompt": {
-    "title": "Nicht genügend Credits",
-    "heading": "Dafür benötigen Sie mehr Credits, als Sie noch haben",
+    "title": "Nicht genügend Nutzung übrig",
+    "heading": "Dafür benötigen Sie mehr Nutzung, als Sie noch übrig haben",
     "body": "Alles, was Sie bereits erstellt haben, bleibt in Ihrer Bibliothek. Kaufen Sie ein Credit-Paket oder wählen Sie einen Tarif, um weiter zu erstellen.",
     "buyCredits": "Credits kaufen",
-    "seePlans": "Tarife ansehen"
+    "seePlans": "Tarife ansehen",
+    "kept": "Alles, was Sie bereits erstellt haben, bleibt in Ihrer Bibliothek.",
+    "getExtraUsage": "Zusätzliche Nutzung holen"
   },
   "publishingPaymentPrompt": {
     "title": "Wählen Sie einen Tarif zum Veröffentlichen",
@@ -881,6 +883,14 @@
     "resets": "Wird zurückgesetzt",
     "unavailable": "Nutzung nicht verfügbar",
     "used": "{percent} % genutzt"
+  },
+  "usageLimit": {
+    "limitResets": "Nächste Zurücksetzung Ihres {period, select, week {Wochenlimits} month {Monatslimits} other {Jahreslimits}}: {date}.",
+    "next": "Wechseln Sie in einen höheren Tarif oder fügen Sie zusätzliche Nutzung hinzu, um weiterzumachen.",
+    "reached": "Sie haben Ihr {period, select, week {Wochenlimit} month {Monatslimit} other {Jahreslimit}} erreicht.",
+    "reachedLabel": "{period, select, week {Wochenlimit} month {Monatslimit} other {Jahreslimit}} erreicht",
+    "resets": "Nächste Zurücksetzung: {date}.",
+    "used": "Sie haben {percent} % Ihres {period, select, week {Wochenlimits} month {Monatslimits} other {Jahreslimits}} genutzt."
   },
   "uploadModal": {
     "title": "{category} hochladen",

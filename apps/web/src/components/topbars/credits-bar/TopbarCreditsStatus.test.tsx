@@ -212,6 +212,41 @@ describe('TopbarCreditsStatus', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
+  function weeklyPlan(percentUsed: number, total: number, extraUsageUsd = 0) {
+    return {
+      creditsBreakdown: {
+        total,
+        usage: {
+          extraUsageUsd,
+          included: {
+            percentUsed,
+            period: 'week',
+            resetsAt: '2026-11-23T08:27:00.000Z',
+          },
+        },
+      },
+    };
+  }
+
+  it('names a reached weekly limit even while the low-balance flag is off', () => {
+    accessState.isLowBalanceWarningEnabled = false;
+    mockUseSubscription.mockReturnValue(weeklyPlan(100, 0));
+
+    renderPill(<TopbarCreditsStatus />);
+
+    expect(screen.getByRole('link')).toHaveTextContent('Weekly limit reached');
+  });
+
+  it('stays quiet early in the week and when extra usage covers the limit', () => {
+    mockUseSubscription.mockReturnValue(weeklyPlan(40, 250));
+    const { rerender } = renderPill(<TopbarCreditsStatus />);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+
+    mockUseSubscription.mockReturnValue(weeklyPlan(100, 5000, 50));
+    rerender(<TopbarCreditsStatus />);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('shows nothing while the balance is above the server threshold', () => {
     accessState.lowCreditThreshold = 50;
     mockUseSubscription.mockReturnValue({

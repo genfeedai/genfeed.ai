@@ -385,7 +385,7 @@ describe('agent failure delivery', () => {
     expect(notifications.deliverEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         subject: 'Agent run failed: <Daily>',
-        text: expect.stringContaining('Not enough credits'),
+        text: expect.stringContaining('Not enough usage left'),
         idempotencyKey: 'stable-key',
       }),
     );

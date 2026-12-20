@@ -1,4 +1,4 @@
-import type { QualityTier } from '@genfeedai/contracts';
+import type { ModalEnum, QualityTier } from '@genfeedai/contracts';
 
 /**
  * `plan`: a feature or quality tier needs a higher plan.
@@ -12,4 +12,13 @@ export interface ModalUpgradePromptProps {
   currentTier?: string | null;
   lockedQualityTier?: QualityTier;
   reason?: UpgradePromptReason;
+}
+
+export interface PaymentPromptProps {
+  body: string;
+  buyLabel: string;
+  heading: string;
+  modalId: ModalEnum;
+  plansLabel: string;
+  title: string;
 }

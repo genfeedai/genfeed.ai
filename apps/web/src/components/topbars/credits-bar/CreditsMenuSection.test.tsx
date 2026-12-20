@@ -85,6 +85,22 @@ describe('CreditsMenuSection', () => {
     expect(screen.getByText(LOW_MESSAGE)).toBeInTheDocument();
   });
 
+  it('says how much of the limit is used and when it resets', () => {
+    renderSection({
+      ...planUsage,
+      percent: 92,
+      period: 'month',
+      status: 'low',
+    });
+
+    expect(
+      screen.getByText(
+        "You've used 92% of your monthly limit. It resets Nov 1.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(LOW_MESSAGE)).not.toBeInTheDocument();
+  });
+
   it('highlights used-up usage and keeps Buy credits reachable', () => {
     renderSection({ ...planUsage, percent: 100, status: 'empty' });
 
