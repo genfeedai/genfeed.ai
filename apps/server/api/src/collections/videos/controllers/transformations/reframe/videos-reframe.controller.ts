@@ -113,7 +113,6 @@ export class VideosReframeController {
   @Credits({
     description: 'Video reframe',
     settlement: 'completion',
-    isBodyModelIgnored: true,
     // #5294 no allowByokBypass: dispatch calls
     // replicateService.generateTextToVideo with no key override, so credits
     // charge normally by default.

@@ -36,7 +36,6 @@ export interface IPlatformFeatureSettings {
   generationMaxTokens: number;
   typedDecisionTimeoutMs: number;
   trainingCreditsCost: number;
-  customModelCreditsCost: number;
   replicateModelHardware: string;
   replicateModelVisibility: 'private' | 'public';
   replicateTrainerModel: string;

@@ -84,7 +84,6 @@ const PATCHABLE_FEATURE_KEYS = [
   'generationMaxTokens',
   'typedDecisionTimeoutMs',
   'trainingCreditsCost',
-  'customModelCreditsCost',
   'replicateModelHardware',
   'replicateModelVisibility',
   'replicateTrainerModel',

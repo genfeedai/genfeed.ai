@@ -10,7 +10,6 @@ export const PLATFORM_RUNTIME_ENV_MIGRATIONS = {
   MAX_TOKENS: 'generationMaxTokens',
   TYPED_DECISION_TIMEOUT_MS: 'typedDecisionTimeoutMs',
   TRAINING_TRAINING_CREDITS_COST: 'trainingCreditsCost',
-  TRAINING_CUSTOM_MODEL_CREDITS_COST: 'customModelCreditsCost',
   REPLICATE_MODEL_HARDWARE: 'replicateModelHardware',
   REPLICATE_MODEL_VISIBILITY: 'replicateModelVisibility',
   REPLICATE_MODELS_TRAINER: 'replicateTrainerModel',

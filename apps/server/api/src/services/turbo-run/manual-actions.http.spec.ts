@@ -216,7 +216,6 @@ describe('Manual actions HTTP routes', () => {
     expect(credits.admit).toHaveBeenCalledWith(
       expect.objectContaining({ creditsOutputCount: 1 }),
       expect.objectContaining({
-        isBodyModelIgnored: true,
         isReservationDeferred: true,
         source: 'post-enhance',
       }),

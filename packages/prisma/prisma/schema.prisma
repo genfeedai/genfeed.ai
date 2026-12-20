@@ -2174,7 +2174,6 @@ model PlatformSetting {
   generationMaxTokens Int @default(4000)
   typedDecisionTimeoutMs Int @default(800)
   trainingCreditsCost Float @default(500)
-  customModelCreditsCost Float @default(5)
   replicateModelHardware String @default("gpu-t4")
   replicateModelVisibility String @default("private")
   replicateTrainerModel String @default("replicate/fast-flux-trainer:f463fbfc97389e10a2f443a8a84b6953b1058eafbf0c9af4d84457ff07cb04db")

@@ -23,18 +23,6 @@ export function baseModelKey(key?: string): string | undefined {
   return key.split(':')[0];
 }
 
-export function isTrainingKey(key?: unknown): boolean {
-  if (!key || typeof key !== 'string') return false;
-  const normalized = key.toLowerCase();
-  if (normalized.startsWith('genfeed-ai/')) {
-    return key.split('/').length === 3;
-  }
-  if (normalized.startsWith('genfeedai/')) {
-    return key.split('/').length === 3;
-  }
-  return false;
-}
-
 export function isTrainerKey(key?: string): boolean {
   const base = baseModelKey(key);
   return base === MODEL_KEYS.REPLICATE_FAST_FLUX_TRAINER;
