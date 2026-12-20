@@ -7,6 +7,7 @@ import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { NotificationsService } from '@api/services/notifications/notifications.service';
@@ -74,6 +75,7 @@ export class PlatformSettingsController {
     }
   }
 
+  @TenantReadPolicy('owner')
   @Get('x-mention-accounts')
   @ApiOperation({
     summary:

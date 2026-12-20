@@ -1,6 +1,11 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { PlatformSettingsController } from '@api/endpoints/admin/platform-settings/platform-settings.controller';
+import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
+import { testId } from '@helpers/testing/test-id.helper';
+import { getTenantContext } from '@libs/prisma/tenant-context';
+import type { ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
+import { defer, firstValueFrom, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const request = { originalUrl: '/admin/platform-settings' } as Request;
@@ -114,5 +119,39 @@ describe('PlatformSettingsController', () => {
     );
 
     expect(attributes).toEqual({ accounts: [account] });
+  });
+
+  describe('reading X accounts while naming an organization', () => {
+    const ownOrganizationId = testId('org');
+
+    const tenantOf = async (organizationId: string) =>
+      firstValueFrom(
+        new TenantContextInterceptor().intercept(
+          {
+            getHandler: () =>
+              PlatformSettingsController.prototype.getXMentionAccounts,
+            switchToHttp: () => ({
+              getRequest: () => ({
+                method: 'GET',
+                query: { organizationId },
+                user: { isSuperAdmin: true, organizationId: ownOrganizationId },
+              }),
+            }),
+          } as unknown as ExecutionContext,
+          { handle: () => defer(() => of(getTenantContext()?.organizationId)) },
+        ),
+      );
+
+    it('serves the organization the operator is signed in to', async () => {
+      await expect(tenantOf(ownOrganizationId)).resolves.toBe(
+        ownOrganizationId,
+      );
+    });
+
+    it('refuses another organization, even for a super admin', async () => {
+      await expect(tenantOf(testId('org', 2))).rejects.toMatchObject({
+        status: 403,
+      });
+    });
   });
 });
