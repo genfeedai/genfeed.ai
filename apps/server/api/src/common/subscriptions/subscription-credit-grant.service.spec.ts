@@ -1,6 +1,8 @@
+import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { SubscriptionCreditGrantService } from '@api/common/subscriptions/subscription-credit-grant.service';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { SubscriptionPlan, SubscriptionTier } from '@genfeedai/contracts';
+import { WEEKLY_USAGE_LIMIT_FEATURE_FLAG } from '@genfeedai/contracts/constants';
 import { TIER_INCLUDED_MONTHLY_CREDITS } from '@genfeedai/pricing';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -15,6 +17,11 @@ describe('SubscriptionCreditGrantService', () => {
   const configService = { get: vi.fn() };
   const loggerService = createMockLogger();
   const stripeService = { getPrice: vi.fn() };
+  const platformSettingsService = { getFeatureSettings: vi.fn() };
+  const setWeeklyLimit = (isEnabled: boolean) =>
+    platformSettingsService.getFeatureSettings.mockResolvedValue({
+      flags: { [WEEKLY_USAGE_LIMIT_FEATURE_FLAG]: isEnabled },
+    });
 
   const configuredPrices: Record<string, string> = {
     STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY: CREATOR_MONTHLY_PRICE_ID,
@@ -28,11 +35,13 @@ describe('SubscriptionCreditGrantService', () => {
       (key: string) => configuredPrices[key] ?? '',
     );
     stripeService.getPrice.mockResolvedValue({ metadata: {} });
+    setWeeklyLimit(false);
 
     service = new SubscriptionCreditGrantService(
       asConfigService(configService),
       loggerService,
       stripeService as unknown as StripeService,
+      platformSettingsService as unknown as PlatformSettingsService,
     );
   });
 
@@ -222,6 +231,92 @@ describe('SubscriptionCreditGrantService', () => {
       await expect(
         service.resolvePlanCredits(SubscriptionPlan.MONTHLY, 'price_unmapped'),
       ).resolves.toBeNull();
+    });
+  });
+
+  describe('resolvePlanGrant', () => {
+    const period = {
+      end: new Date('2026-09-01T00:00:00.000Z'),
+      start: new Date('2026-08-01T00:00:00.000Z'),
+    };
+    const grant = (
+      fields: Partial<Parameters<typeof service.resolvePlanGrant>[0]> = {},
+    ) =>
+      service.resolvePlanGrant({
+        now: new Date('2026-08-01T00:05:00.000Z'),
+        period,
+        plan: SubscriptionPlan.MONTHLY,
+        stripePriceId: CREATOR_MONTHLY_PRICE_ID,
+        stripeSubscriptionId: 'sub_1',
+        ...fields,
+      });
+
+    it('grants the whole period while the weekly limit is off', async () => {
+      await expect(grant()).resolves.toEqual({ credits: 1_900, metadata: {} });
+      await expect(grant({ plan: SubscriptionPlan.YEARLY })).resolves.toEqual({
+        credits: 22_800,
+        metadata: {},
+      });
+    });
+
+    it('grants one week of a monthly plan and marks when it ends', async () => {
+      setWeeklyLimit(true);
+
+      await expect(grant()).resolves.toEqual({
+        credits: 475,
+        metadata: {
+          usageWeek: {
+            monthlyCredits: 1_900,
+            periodEndAt: '2026-09-01T00:00:00.000Z',
+            periodMonths: 1,
+            periodStartAt: '2026-08-01T00:00:00.000Z',
+            stripeSubscriptionId: 'sub_1',
+            weekEndsAt: '2026-08-08T00:00:00.000Z',
+          },
+        },
+      });
+    });
+
+    it('gives a yearly plan the same week as a monthly one', async () => {
+      setWeeklyLimit(true);
+
+      const yearly = await grant({
+        period: { ...period, end: new Date('2027-08-01T00:00:00.000Z') },
+        plan: SubscriptionPlan.YEARLY,
+      });
+
+      expect(yearly).toMatchObject({
+        credits: 475,
+        metadata: { usageWeek: { periodMonths: 12 } },
+      });
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['reversed', { end: period.start, start: period.end }],
+    ])(
+      'grants the whole period and warns when its dates are %s',
+      async (_label, dates) => {
+        setWeeklyLimit(true);
+
+        await expect(grant({ period: dates })).resolves.toEqual({
+          credits: 1_900,
+          metadata: {},
+        });
+        expect(loggerService.warn).toHaveBeenCalledWith(
+          expect.stringContaining('granting the whole period'),
+          { stripeSubscriptionId: 'sub_1' },
+        );
+      },
+    );
+
+    it('resolves null for an unmapped price or a plan without an allowance', async () => {
+      setWeeklyLimit(true);
+
+      await expect(
+        grant({ stripePriceId: 'price_unmapped' }),
+      ).resolves.toBeNull();
+      await expect(grant({ plan: SubscriptionPlan.PAYG })).resolves.toBeNull();
     });
   });
 

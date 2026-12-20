@@ -15,7 +15,6 @@ export class AgentReportBindingDto {
   @IsBoolean() enabled!: boolean;
   @IsString() brandId!: string;
   @IsString() userId!: string;
-  @IsString() remoteUserId!: string;
   @IsString() channelId!: string;
 }
 

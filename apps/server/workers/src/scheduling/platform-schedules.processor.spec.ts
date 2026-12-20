@@ -62,6 +62,7 @@ describe('PlatformSchedulesProcessor', () => {
   const credits = {
     grantLifetimeDealCredits: handler(),
     renewCreatorSubscriptions: handler(),
+    resetWeeklyUsage: handler(),
     settleReferralRewards: handler(),
   };
   const reviewGate = { resolveTimedOutReviewGates: handler() };
@@ -186,6 +187,7 @@ describe('PlatformSchedulesProcessor', () => {
         PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT,
         credits.grantLifetimeDealCredits,
       ],
+      [PLATFORM_SCHEDULED_TASKS.USAGE_WEEK_RESET, credits.resetWeeklyUsage],
       [
         PLATFORM_SCHEDULED_TASKS.GLOBAL_TRENDS_REFRESH,
         trends.refreshGlobalTrends,

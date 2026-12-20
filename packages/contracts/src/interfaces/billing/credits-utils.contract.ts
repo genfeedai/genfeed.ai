@@ -102,6 +102,15 @@ export interface IAddCreditsOptions {
   referenceType?: string;
 }
 
+export interface IResetCreditsOptions extends IAddCreditsOptions {
+  /**
+   * When set, the reset only replaces this RESET ledger row. If a payment or
+   * plan change wrote a newer one first, the write aborts inside its
+   * transaction instead of overwriting the newer allocation.
+   */
+  replacesResetId?: string;
+}
+
 export interface ICreditsUtilsService {
   /**
    * Returns true if the organization has at least `requiredCredits` available.
@@ -182,7 +191,7 @@ export interface ICreditsUtilsService {
     newCreditAmount: number,
     source: string,
     description: string,
-    options?: IAddCreditsOptions,
+    options?: IResetCreditsOptions,
   ): Promise<void>;
 
   /**

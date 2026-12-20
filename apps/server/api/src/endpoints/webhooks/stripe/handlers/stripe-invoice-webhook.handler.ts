@@ -3,6 +3,7 @@ import { AccessBootstrapCacheService } from '@api/common/services/access-bootstr
 import { StripeSubscriptionCreditReconcilerService } from '@api/endpoints/webhooks/stripe/handlers/stripe-subscription-credit-reconciler.service';
 import { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/handlers/stripe-webhook-support.service';
 import {
+  extractInvoiceServicePeriod,
   extractInvoiceSubscriptionId,
   extractInvoiceSubscriptionMetadata,
 } from '@api/endpoints/webhooks/stripe/stripe-webhook.util';
@@ -100,6 +101,10 @@ export class StripeInvoiceWebhookHandler {
       const subscription = identity.subscription;
       const periodEnd = stripeWebhookPeriod(invoice.period_end);
       const periodStart = stripeWebhookPeriod(invoice.period_start);
+      const servicePeriod = extractInvoiceServicePeriod(
+        invoice,
+        identity.stripeSubscriptionId,
+      );
       const updatedSubscription = await this.billingService.persist(identity, {
         status: SubscriptionStatus.ACTIVE,
         stripeSubscriptionId: identity.stripeSubscriptionId,
@@ -115,6 +120,7 @@ export class StripeInvoiceWebhookHandler {
         invoiceId: invoice.id,
         ...(periodEnd ? { periodEnd } : {}),
         ...(periodStart ? { periodStart } : {}),
+        ...(servicePeriod ? { servicePeriod } : {}),
         stripeSubscriptionId: identity.stripeSubscriptionId,
         subscription: updatedSubscription,
         trigger: 'invoice.paid',

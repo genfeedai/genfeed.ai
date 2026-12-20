@@ -186,7 +186,6 @@ describe('agent report binding consent', () => {
     enabled: true,
     brandId: 'brand',
     userId: 'owner',
-    remoteUserId: 'remote',
     channelId: 'chat',
   };
   function setup() {

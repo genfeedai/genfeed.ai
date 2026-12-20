@@ -1,5 +1,6 @@
 import type { CreditCycleWindow } from '@api/collections/credits/services/credit-cycle-window.util';
 import { readResetRetention } from '@api/collections/credits/services/credit-reset-retention.util';
+import { readUsageWeek } from '@api/collections/credits/services/usage-week.util';
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SubscriptionPlan, SubscriptionStatus } from '@genfeedai/contracts';
@@ -108,11 +109,15 @@ export const readCreditUsage = traced(
           organizationId,
           wallet.available - wallet.earned,
         );
+        const usageWeek = readUsageWeek(retention.lastReset?.metadata);
         return computeCreditUsage({
           plan: {
             ...planPeriod,
+            ...(usageWeek
+              ? { period: 'week' as const, resetsAt: usageWeek.weekEndsAt }
+              : {}),
             expiredCredits: retention.expiredTotal,
-            planCredits: retention.planCredits ?? planPeriod.planCredits,
+            planCredits: retention.lastReset?.amount ?? planPeriod.planCredits,
             retainedCredits: retention.total,
           },
           wallet,

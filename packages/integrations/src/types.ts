@@ -11,7 +11,6 @@ export interface AgentReportBinding {
   enabled: boolean;
   brandId: string;
   userId: string;
-  remoteUserId: string;
   channelId: string;
 }
 
