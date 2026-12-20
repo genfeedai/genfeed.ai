@@ -31,7 +31,6 @@ import agentFailures from './pages/agentFailures.json';
 import analytics from './pages/analytics.json';
 import articles from './pages/articles.json';
 import autopilot from './pages/autopilot.json';
-import botAccountLinks from './pages/botAccountLinks.json';
 import brandAgentContext from './pages/brandAgentContext.json';
 import brandAgentProfile from './pages/brandAgentProfile.json';
 import brandAgentSettings from './pages/brandAgentSettings.json';
@@ -125,7 +124,6 @@ const pages = {
   analytics,
   articles,
   autopilot,
-  botAccountLinks,
   brandAgentContext,
   brandAgentProfile,
   brandAgentSettings,

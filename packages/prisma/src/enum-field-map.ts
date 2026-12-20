@@ -968,7 +968,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['allowedIps', 'botAccountLinks', 'scopes'],
+    listFields: ['allowedIps', 'scopes'],
     enumFields: {
       category: { enumType: 'ApiKeyCategory', isRequired: true },
     },
@@ -1357,17 +1357,13 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
   },
   BotAccountLink: {
     allFields: [
-      'capturedApiKey',
-      'capturedApiKeyId',
-      'capturedIsApiKey',
       'createdAt',
       'id',
-      'integration',
-      'integrationId',
       'isDeleted',
       'organization',
       'organizationId',
       'platform',
+      'remoteLabel',
       'remoteUserId',
       'revision',
       'revokedAt',
@@ -1376,13 +1372,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'verifiedAt',
     ],
-    listFields: ['capturedScopes'],
+    listFields: [],
     enumFields: {
-      platform: { enumType: 'IntegrationPlatform', isRequired: true },
+      platform: { enumType: 'CredentialPlatform', isRequired: true },
     },
     relationIdFields: {
-      capturedApiKey: 'capturedApiKeyId',
-      integration: 'integrationId',
       organization: 'organizationId',
       user: 'userId',
     },
@@ -6238,7 +6232,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: ['botAccountLinks'],
+    listFields: [],
     enumFields: {
       platform: { enumType: 'IntegrationPlatform', isRequired: true },
       status: { enumType: 'IntegrationStatus', isRequired: true },

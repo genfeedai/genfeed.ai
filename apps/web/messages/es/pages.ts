@@ -12,7 +12,6 @@ const PAGE_LOADERS = {
   analytics: () => import('./pages/analytics.json'),
   articles: () => import('./pages/articles.json'),
   autopilot: () => import('./pages/autopilot.json'),
-  botAccountLinks: () => import('./pages/botAccountLinks.json'),
   brandAgentContext: () => import('./pages/brandAgentContext.json'),
   brandAgentProfile: () => import('./pages/brandAgentProfile.json'),
   brandAgentSettings: () => import('./pages/brandAgentSettings.json'),

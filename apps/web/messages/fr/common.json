@@ -175,6 +175,31 @@
         "auto": "Auto : l’agent génère, écrit le contexte de marque et lance les actions protégées sans demander. L’envoi à des personnes et la publication demandent toujours confirmation.",
         "manual": "Manuel : l’agent demande avant de dépenser des crédits, d’écrire le contexte de marque ou de lancer une action protégée.",
         "plan": "Plan : l’agent rédige un plan avec une estimation en crédits et ne l’exécute qu’après votre approbation."
+      },
+      "chatApps": {
+        "title": "Applications de chat",
+        "description": "Écrivez à Genfeed depuis les applications de chat que vous utilisez déjà. Seuls les comptes connectés ici peuvent agir pour vous.",
+        "accounts": "Comptes connectés",
+        "loadError": "Vos comptes de chat n’ont pas été chargés.",
+        "tryAgain": "Réessayer",
+        "connectDescription": "Scannez un code avec votre téléphone ou ouvrez le chat sur cet appareil.",
+        "connect": "Connecter",
+        "newCode": "Obtenir un nouveau code",
+        "scanDescription": "Scannez le code avec votre téléphone ou ouvrez {platform} sur cet appareil, puis appuyez sur Démarrer dans le chat.",
+        "qr": "Code QR qui ouvre Genfeed dans {platform}",
+        "open": "Ouvrir {platform}",
+        "waiting": "En attente de {platform}. Le code fonctionne jusqu’à {time}.",
+        "confirmDescription": "{account} a répondu. Connecter ce compte à {organization} ?",
+        "confirm": "Connecter le compte",
+        "cancel": "Annuler",
+        "connectedDescription": "{platform}, travaille dans {organization}",
+        "disconnect": "Déconnecter",
+        "disconnectAccount": "Déconnecter {account}",
+        "disconnectError": "Le compte n’a pas été déconnecté. Réessayez.",
+        "startError": "Le code n’a pas pu être créé. Réessayez.",
+        "expired": "Ce code a expiré.",
+        "taken": "Ce compte de chat est connecté à un autre compte ou espace de travail Genfeed. Envoyez d’abord /unlink dans le chat.",
+        "confirmError": "Le compte n’a pas été connecté. Réessayez."
       }
     },
     "creditsBalance": {
@@ -2114,6 +2139,49 @@
       "title": {
         "cli": "Authentification de la CLI",
         "desktop": "Authentification de l'application de bureau"
+      }
+    },
+    "chat": {
+      "title": "Connecter un compte de chat",
+      "subtitle": "Laissez ce compte de chat travailler avec votre compte Genfeed",
+      "client": {
+        "label": "Compte de chat",
+        "unknownAccount": "Pas encore connu",
+        "unknownApp": "Application de chat"
+      },
+      "signedInAs": "Connecté en tant que {email}",
+      "tryAgain": "Réessayer",
+      "loading": {
+        "title": "Vérification du lien",
+        "description": "Cela prend un instant."
+      },
+      "signIn": {
+        "title": "Connexion requise",
+        "description": "Connectez-vous pour voir quel compte de chat veut se connecter.",
+        "action": "Se connecter"
+      },
+      "expired": {
+        "title": "Ce lien ne fonctionne plus",
+        "description": "Les liens servent une fois et peu de temps. Envoyez /link dans votre chat privé avec Genfeed pour en obtenir un nouveau."
+      },
+      "loadError": {
+        "title": "Le lien n’a pas été chargé",
+        "description": "Vérifiez votre connexion et réessayez."
+      },
+      "confirm": {
+        "title": "Est-ce votre compte de chat ?",
+        "description": "Les messages de ce compte {platform} agiront pour vous dans {organization}. Connectez-le seulement si vous avez ouvert ce lien depuis votre propre chat.",
+        "action": "Connecter le compte",
+        "notMember": "Vous n’êtes pas un membre actif de cet espace de travail.",
+        "error": "Le compte n’a pas été connecté. Réessayez."
+      },
+      "taken": {
+        "title": "Déjà connecté ailleurs",
+        "description": "{account} est connecté à un autre compte ou espace de travail Genfeed. Envoyez d’abord /unlink dans le chat."
+      },
+      "connected": {
+        "title": "Compte connecté",
+        "description": "Revenez à {platform} et écrivez à Genfeed. Vous pouvez le déconnecter dans vos paramètres personnels."
       }
     }
   },

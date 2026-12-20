@@ -34,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import SettingsChatAppsCard from './settings-chat-apps-card';
 import SettingsDefaultModelsCard from './settings-default-models-card';
 import SettingsHomeAppCard from './settings-home-app-card';
 import SettingsMcpApprovalCard from './settings-mcp-approval-card';
@@ -316,6 +317,8 @@ export default function SettingsProfilePage() {
           }}
         />
       </SettingsSection>
+
+      <SettingsChatAppsCard />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import {
 import type {
   IBotMessage,
   IBotPlatformAdapter,
+  IBotReplyLink,
 } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -29,9 +30,13 @@ interface TelegramUpdate {
 interface TelegramUpdateMessage {
   chat?: {
     id: number | string;
+    type?: string;
   };
   from?: {
+    first_name?: string;
     id: number | string;
+    last_name?: string;
+    username?: string;
   };
   text?: string;
 }
@@ -101,13 +106,17 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
       .toLowerCase();
 
     const commandMap: Record<string, BotCommandType> = {
+      link: BotCommandType.LINK,
       prompt_image: BotCommandType.PROMPT_IMAGE,
       prompt_video: BotCommandType.PROMPT_VIDEO,
       'prompt-image': BotCommandType.PROMPT_IMAGE,
       'prompt-video': BotCommandType.PROMPT_VIDEO,
       set_brand: BotCommandType.SET_BRAND,
       'set-brand': BotCommandType.SET_BRAND,
+      // The button Telegram shows first, and what a t.me link with a code sends.
+      start: BotCommandType.LINK,
       status: BotCommandType.STATUS,
+      unlink: BotCommandType.UNLINK,
     };
 
     const command = commandMap[commandToken];
@@ -126,8 +135,12 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
       chatId,
       command,
       interactionToken: chatId,
+      isSharedChat: message.chat.type !== 'private',
+      linkCode:
+        command === BotCommandType.LINK && argsText ? argsText : undefined,
       platform: this.platform,
       platformUserId: String(message.from.id),
+      platformUserLabel: this.senderLabel(message.from),
       prompt:
         (command === BotCommandType.PROMPT_IMAGE ||
           command === BotCommandType.PROMPT_VIDEO) &&
@@ -152,6 +165,7 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
     _applicationId: string,
     chatId: string,
     message: string,
+    link?: IBotReplyLink,
   ): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.ensureTelegramApiConfigured(url);
@@ -162,8 +176,12 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
           `${this.telegramApiBaseUrl}/sendMessage`,
           {
             chat_id: chatId,
-            parse_mode: 'Markdown',
             text: message,
+            ...(link && {
+              reply_markup: {
+                inline_keyboard: [[{ text: link.label, url: link.url }]],
+              },
+            }),
           },
           {
             headers: { 'Content-Type': 'application/json' },
@@ -197,7 +215,6 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
             [mediaKey]: mediaUrl,
             caption,
             chat_id: chatId,
-            parse_mode: 'Markdown',
           },
           {
             headers: { 'Content-Type': 'application/json' },
@@ -216,6 +233,17 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
       return null;
     }
     return String(message.chat.id);
+  }
+
+  private senderLabel(
+    from: NonNullable<TelegramUpdateMessage['from']>,
+  ): string | undefined {
+    if (from.username) {
+      return `@${from.username}`;
+    }
+    return (
+      [from.first_name, from.last_name].filter(Boolean).join(' ') || undefined
+    );
   }
 
   private getCommandMessage(body: unknown): TelegramUpdateMessage | undefined {

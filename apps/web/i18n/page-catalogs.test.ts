@@ -38,7 +38,6 @@ const ORIGINAL_NAMES = [
   'analytics',
   'articles',
   'autopilot',
-  'botAccountLinks',
   'brandAgentContext',
   'brandAgentProfile',
   'brandAgentSettings',

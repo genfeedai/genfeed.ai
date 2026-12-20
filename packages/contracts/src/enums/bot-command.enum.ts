@@ -3,6 +3,8 @@ export enum BotCommandType {
   PROMPT_VIDEO = 'prompt-video',
   SET_BRAND = 'set-brand',
   STATUS = 'status',
+  LINK = 'link',
+  UNLINK = 'unlink',
 }
 
 export enum BotInteractionType {

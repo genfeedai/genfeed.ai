@@ -104,6 +104,7 @@ export class BotGatewayController {
           return this.discordAdapter.buildImmediateResponse(
             BotResponseType.CHANNEL_MESSAGE,
             response.message,
+            response,
           );
 
         case 'media':
@@ -190,6 +191,7 @@ export class BotGatewayController {
       '',
       chatId,
       response.message || 'Command processed',
+      response.link,
     );
 
     return { ok: true };
@@ -259,6 +261,7 @@ export class BotGatewayController {
           return this.slackAdapter.buildImmediateResponse(
             BotResponseType.CHANNEL_MESSAGE,
             response.message,
+            response,
           );
 
         default:
