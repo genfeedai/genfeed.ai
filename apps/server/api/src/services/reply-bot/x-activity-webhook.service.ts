@@ -30,10 +30,14 @@ export type XActivityIntakeResult = {
   mode: 'live' | 'disabled' | 'missing-secret';
 };
 
+/** Acts on one mention delivery. Resolves to whether it started anything. */
+export type XMentionHandler = (payload: unknown) => Promise<boolean>;
+
 @Traced()
 @Injectable()
 export class XActivityWebhookService {
   private readonly constructorName = String(this.constructor.name);
+  private mentionHandler?: XMentionHandler;
 
   constructor(
     private readonly configService: ConfigService,
@@ -43,6 +47,14 @@ export class XActivityWebhookService {
     private readonly moduleAccess: OrganizationModuleAccessService,
     private readonly xMentions: XMentionSubscriptionService,
   ) {}
+
+  /**
+   * The agent that acts on mentions cannot be imported here: its modules are
+   * loaded in the API only. Where nothing is bound, mentions are just counted.
+   */
+  bindMentionHandler(handler: XMentionHandler): void {
+    this.mentionHandler = handler;
+  }
 
   isEnabled(): boolean {
     const flag = this.configService.get<string>('X_ACTIVITY_WEBHOOK_ENABLED');
@@ -131,8 +143,14 @@ export class XActivityWebhookService {
     }
 
     if (isXMentionDelivery(payload)) {
-      await this.xMentions.recordDelivery();
-      return { enqueued: 0, ignored: 1, mode: 'live' };
+      const isBelowLimit = await this.xMentions.recordDelivery();
+      const isStarted =
+        isBelowLimit && this.mentionHandler
+          ? await this.mentionHandler(payload)
+          : false;
+      return isStarted
+        ? { enqueued: 1, ignored: 0, mode: 'live' }
+        : { enqueued: 0, ignored: 1, mode: 'live' };
     }
 
     const candidates = extractInboundCandidatesFromXActivityPayload(payload);

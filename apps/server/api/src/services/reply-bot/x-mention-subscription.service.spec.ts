@@ -276,9 +276,10 @@ describe('XMentionSubscriptionService', () => {
   describe('recordDelivery', () => {
     it('does not call X below the limit', async () => {
       const x = fakeX({ rows: [OURS] });
-      await createHarness({
+      const { service } = createHarness({
         delivered: X_MENTION_MONTHLY_LIMIT - 1,
-      }).service.recordDelivery(NOW);
+      });
+      await expect(service.recordDelivery(NOW)).resolves.toBe(true);
       expect(x.calls).toEqual([]);
     });
 
@@ -287,16 +288,18 @@ describe('XMentionSubscriptionService', () => {
       const { alerts, service, usage } = createHarness({
         delivered: X_MENTION_MONTHLY_LIMIT,
       });
-      await service.recordDelivery(NOW);
+      await expect(service.recordDelivery(NOW)).resolves.toBe(false);
       expect(ids(x.rows)).toEqual(ids(OTHERS));
       expect(alerts.limitReached).toHaveBeenCalledExactlyOnceWith(usage);
     });
 
     it('retries every 100 deliveries past the limit, not on each one', async () => {
       const x = fakeX({ rows: [OURS] });
-      await createHarness({
-        delivered: X_MENTION_MONTHLY_LIMIT + 99,
-      }).service.recordDelivery(NOW);
+      await expect(
+        createHarness({
+          delivered: X_MENTION_MONTHLY_LIMIT + 99,
+        }).service.recordDelivery(NOW),
+      ).resolves.toBe(false);
       expect(x.calls).toEqual([]);
       await createHarness({
         delivered: X_MENTION_MONTHLY_LIMIT + 100,
@@ -309,7 +312,7 @@ describe('XMentionSubscriptionService', () => {
       const { alerts, service } = createHarness({
         delivered: X_MENTION_MONTHLY_LIMIT,
       });
-      await expect(service.recordDelivery(NOW)).resolves.toBeUndefined();
+      await expect(service.recordDelivery(NOW)).resolves.toBe(false);
       expect(alerts.limitReached).not.toHaveBeenCalled();
     });
   });
