@@ -1,6 +1,8 @@
+import { GENFEED_PUBLIC_MCP_URL } from '@data/agent-clients.data';
 import { FIRST_PAYMENT_PRICE } from '@data/first-payment';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers';
+import { buildConnectOnboardingPrompt } from '@genfeedai/helpers/integrations/connect-genfeed.helper';
 import type {
   HomeBoardMediaProps,
   HomeBoardTextProps,
@@ -38,6 +40,7 @@ import {
   VoiceDraft,
 } from './_board-drafts';
 import HomeBriefScene from './_brief-scene';
+import HomeCopyPromptAction from './_copy-prompt-action';
 import DraftPreview from './_draft-preview';
 import HomePriceLine from './_price-line';
 import HomeStartAction from './_start-action';
@@ -321,10 +324,17 @@ export default function HomeProduct({
               data-testid="home-hero-actions"
               className="flex flex-col items-center"
             >
-              <HomeStartAction
-                label={hero.start(FIRST_PAYMENT_PRICE)}
-                trackingName="home_hero_click"
-              />
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <HomeStartAction
+                  label={hero.start(FIRST_PAYMENT_PRICE)}
+                  trackingName="home_hero_click"
+                />
+                <HomeCopyPromptAction
+                  copy={hero.copyPrompt}
+                  prompt={buildConnectOnboardingPrompt(GENFEED_PUBLIC_MCP_URL)}
+                  trackingName="home_hero_copy_prompt"
+                />
+              </div>
               <HomePriceLine className="mt-3" locale={locale} />
             </div>
           </div>

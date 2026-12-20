@@ -65,6 +65,12 @@ export const HOME_COPY_DE: HomeCopy = {
     agentsLabel: 'Funktioniert mit Ihrem Agenten',
     body: 'Agenten erkennen Trends, erstellen Video, Bilder, Beiträge und Artikel im Look Ihrer Marke, veröffentlichen auf Ihren Kanälen und werten aus, was funktioniert.',
     connectAgent: 'Agent verbinden',
+    copyPrompt: {
+      copied: 'Kopiert',
+      errorMessage: 'Kopieren fehlgeschlagen. Versuchen Sie es erneut.',
+      label: 'Prompt kopieren',
+      successMessage: 'Prompt kopiert. Fügen Sie ihn in Ihren Agenten ein.',
+    },
     start: (price) => `Für ${price} starten`,
     signUp: 'Loslegen',
     title: 'Ihr Content-Studio, betrieben von Agenten',

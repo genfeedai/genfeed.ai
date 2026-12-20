@@ -56,6 +56,9 @@ describe('the home page in French', () => {
     expect(
       screen.getByRole('link', { name: 'Commencer pour $5' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Copier le prompt' }),
+    ).toBeInTheDocument();
   });
 
   it('shows the rail cards with French captions', () => {
