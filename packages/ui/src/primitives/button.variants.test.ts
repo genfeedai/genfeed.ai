@@ -46,6 +46,12 @@ describe('button variants', () => {
     expect(className).toContain('justify-start');
   });
 
+  it('fills the ghost row a list is on', () => {
+    const className = buttonVariants({ variant: ButtonVariant.GHOST });
+
+    expect(className).toContain('aria-[current=true]:bg-hover');
+  });
+
   it('uses the themed hairline on the default action', () => {
     const className = buttonVariants({
       variant: ButtonVariant.DEFAULT,

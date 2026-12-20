@@ -287,7 +287,7 @@ const apiService = {
 
 function Composer() {
   const selection = useAgentRuntimeSelection({ apiService, isActive: false });
-  const { blockedReason, sendMessage } = useDesktopCliAgentChat();
+  const { blockedReason, sendMessage } = useDesktopCliAgentChat({ apiService });
   return (
     <>
       <AgentDesktopRuntimeBar selection={selection} />

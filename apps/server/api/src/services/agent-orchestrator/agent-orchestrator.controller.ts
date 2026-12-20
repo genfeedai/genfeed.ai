@@ -200,6 +200,7 @@ export class AgentOrchestratorController {
       hostSupportsApproval: body.hostSupportsApproval,
       knowledgeSelection: body.knowledgeSelection,
       model: body.model,
+      modelChoices: body.modelChoices,
       pageContext,
       agentMode: body.agentMode,
       agentType: body.agentType,

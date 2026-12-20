@@ -1551,17 +1551,38 @@
     "auto": "Auto",
     "autoDescription": "Genfeed ordnet jeder Anfrage die passende Auswahl zu.",
     "brandModels": "Markenmodelle",
+    "changeChoices": "Auswahl ändern…",
     "choices": {
+      "article": {
+        "draft": "Schnell und günstig, zum Testen von Ansätzen.",
+        "finished": "Bester Text, bereit zum Veröffentlichen."
+      },
+      "avatar": {
+        "draft": "Schnell und günstig, zum Prüfen des Skripts.",
+        "hd": "Natürliche Sprache und Bewegung, bereit zum Veröffentlichen."
+      },
+      "conversation": {
+        "deep": "Denkt länger nach, für Pläne und schwierige Fragen.",
+        "quick": "Schnelle Antworten für alltägliche Anfragen."
+      },
       "image": {
         "draft": "Schnell und günstig, zum Ausprobieren.",
         "hd": "Scharf und fertig, bereit zum Veröffentlichen.",
         "portrait": "Natürliche Gesichter und Haut.",
         "product": "Gibt Produkte, Etiketten und Text genau wieder."
       },
+      "post": {
+        "draft": "Schnell und günstig, zum Testen von Ansätzen.",
+        "finished": "Bester Text, bereit zum Veröffentlichen."
+      },
       "video": {
         "cinematic": "Licht und Kamerafahrten wie im Film.",
         "draft": "Schnell und günstig, zum Ausprobieren.",
         "hd": "Scharf und fertig, bereit zum Veröffentlichen."
+      },
+      "voice": {
+        "draft": "Schnell und günstig, zum Prüfen eines Skripts.",
+        "hd": "Ausdrucksstark und fertig, bereit zum Veröffentlichen."
       }
     },
     "choose": "Ergebnis wählen",
@@ -1571,27 +1592,51 @@
     "done": "Fertig",
     "favorites": "Favoriten",
     "groupAria": "Ergebnis",
+    "loadFailed": "Die Modelle konnten nicht geladen werden.",
     "moreModels": "Weitere Modelle",
     "names": {
       "cinematic": "Filmisch",
+      "deep": "Gründlich",
       "draft": "Entwurf",
+      "finished": "Fertig",
       "hd": "HD",
       "portrait": "Porträt",
-      "product": "Produkt"
+      "product": "Produkt",
+      "quick": "Schnell"
     },
     "noModels": "Keine Modelle gefunden",
     "now": "Jetzt {model}",
+    "openChoices": "Ergebnisse für diese Unterhaltung",
     "recommended": "Empfohlen",
     "reset": "Auf Standard zurücksetzen",
+    "retry": "Erneut versuchen",
     "searchPlaceholder": "Modelle suchen…",
     "specificModel": "Bestimmtes Modell verwenden",
     "specificModelHint": "Ein bestimmtes Modell bleibt gleich, wenn Genfeed die Auswahl aktualisiert.",
     "specificModelSelected": "Bestimmtes Modell: {model}",
+    "specificModelShort": "Bestimmtes Modell",
+    "summaryCount": "Auto, {count} festgelegt",
     "title": {
+      "all": "Was möchten Sie erstellen?",
+      "article": "Welche Art von Artikel?",
+      "avatar": "Welche Art von Sprechervideo?",
+      "conversation": "Welche Art von Antworten?",
       "image": "Welche Art von Bild?",
       "other": "Modell wählen",
-      "video": "Welche Art von Video?"
-    }
+      "post": "Welche Art von Beitrag?",
+      "video": "Welche Art von Video?",
+      "voice": "Welche Art von Stimme?"
+    },
+    "types": {
+      "article": "Artikel",
+      "avatar": "Sprechervideos",
+      "conversation": "Unterhaltung",
+      "image": "Bild",
+      "post": "Beiträge",
+      "video": "Video",
+      "voice": "Stimme"
+    },
+    "typesAria": "Was erstellt wird"
   },
   "creditTopUp": {
     "amountLabel": "Betrag",

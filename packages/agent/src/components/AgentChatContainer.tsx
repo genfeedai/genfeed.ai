@@ -11,12 +11,14 @@ import { AgentConversationSkeleton } from '@genfeedai/agent/components/AgentConv
 import { AgentDesktopRuntimeBar } from '@genfeedai/agent/components/AgentDesktopRuntimeBar';
 import { AgentGenerationReviewDockContext } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
 import { AgentInlineVariationStrip } from '@genfeedai/agent/components/AgentInlineVariationStrip';
+import { AgentModelChoices } from '@genfeedai/agent/components/AgentModelChoices';
 import { AgentThreadUpdateNotice } from '@genfeedai/agent/components/AgentThreadUpdateNotice';
 import { AgentWebLocalCliNotice } from '@genfeedai/agent/components/AgentWebLocalCliNotice';
 import type { AgentChatContainerProps } from '@genfeedai/agent/components/agent-chat-container.types';
 import { useConversationComposerShell } from '@genfeedai/agent/components/ConversationComposerShellContext';
 import { AGENT_CONVERSATION_TRACK_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
 import { useAgentChatContainer } from '@genfeedai/agent/hooks/use-agent-chat-container';
+import { useAgentModelChoices } from '@genfeedai/agent/hooks/use-agent-model-choices';
 import { useAgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
 import { useOverlayElementHeight } from '@genfeedai/agent/hooks/use-overlay-element-height';
 import { useStableSocketConnectionState } from '@genfeedai/agent/hooks/use-stable-socket-connection-state';
@@ -85,6 +87,16 @@ export function AgentChatContainer({
     apiService,
     isActive: getGenfeedDesktopBridge() !== null,
   });
+  const { modelChoices, onModelChoiceChange, updateFailure } =
+    useAgentModelChoices({ apiService });
+  const modelChoicesControl = isReadOnly ? null : (
+    <AgentModelChoices
+      apiService={apiService}
+      creditsAvailable={creditsRemaining}
+      modelChoices={modelChoices}
+      onModelChoiceChange={onModelChoiceChange}
+    />
+  );
   const activeThreadId = useAgentChatStore((state) => state.activeThreadId);
   // In the plain web app a thread bound to a local CLI cannot send: the
   // notice offers the two ways forward instead of the Desktop runtime bar.
@@ -101,8 +113,9 @@ export function AgentChatContainer({
     ) : null;
 
   const runtimeBanner =
-    runtimeSelection.updateFailure || runtimePicker ? (
+    runtimeSelection.updateFailure || updateFailure || runtimePicker ? (
       <>
+        <AgentThreadUpdateNotice failure={updateFailure} />
         <AgentThreadUpdateNotice failure={runtimeSelection.updateFailure} />
         {runtimePicker}
       </>
@@ -313,6 +326,7 @@ export function AgentChatContainer({
         apiService={apiService}
         knowledgeSelection={knowledgeSelection}
         knowledgeSection={knowledgeSection}
+        modelChoices={modelChoicesControl}
         chatAttachments={container.chatAttachments}
         clearAllAttachments={container.clearAllAttachments}
         dragHandlers={container.dragHandlers}
@@ -409,6 +423,7 @@ export function AgentChatContainer({
               apiService={apiService}
               knowledgeSelection={knowledgeSelection}
               knowledgeSection={knowledgeSection}
+              modelChoices={modelChoicesControl}
               chatAttachments={container.chatAttachments}
               clearAllAttachments={container.clearAllAttachments}
               composerBanner={runtimeBanner}

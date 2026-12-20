@@ -1,4 +1,5 @@
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { readAgentThreadModelChoices } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
 import {
   ActionOrigin,
   AgentGenerationMode,
@@ -92,6 +93,22 @@ describe('AgentTurnAcceptanceService', () => {
         }),
     );
     agentMessagesService.addMessage.mockResolvedValue({});
+  });
+
+  it('creates the conversation with the picks made before its first message', async () => {
+    await service.accept(
+      {
+        clientRequestId: 'picked-first',
+        content: 'A coast',
+        modelChoices: { image: { choiceId: 'hd', modelKey: '' } },
+      },
+      { organizationId: 'org-1', userId: 'user-1' },
+    );
+
+    const [{ create }] = prisma.agentThread.upsert.mock.calls[0];
+    expect(readAgentThreadModelChoices(create.config)).toEqual({
+      image: { choiceId: 'hd', modelKey: '' },
+    });
   });
 
   it('captures each invocation entry instead of caller or conversation source labels', async () => {

@@ -1,4 +1,5 @@
 import type { AgentExternalRuntimeKey } from '../constants/agent-external-runtime.constant';
+import type { ModelChoices } from '../constants/generation-choices.constant';
 import type { AgentType } from '../enums/agent-strategy.enum';
 import type { IAgentThreadExternalRuntime } from '../interfaces/ai/agent-external-turn.interface';
 import type { AgentUiAction } from '../interfaces/ai/agent-ui-action.interface';
@@ -672,6 +673,8 @@ export interface IDesktopCliAgentTurnRequest {
    * empty, the CLI picks its own model.
    */
   model?: string | null;
+  /** What a conversation created by this turn makes each type with. */
+  modelChoices?: ModelChoices;
   /** The visible page, so "this project" means the one open. Optional. */
   pageContext?: IDesktopCliAgentPageContext;
   prompt: string;

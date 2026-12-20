@@ -5,9 +5,9 @@ import {
   shouldOfferGenerationPromptPreview,
 } from '@genfeedai/agent/utils/generation-prompt-preview.util';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import type { ModelChoiceSelection } from '@genfeedai/contracts/constants';
 import type { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import type { ModelChoiceSelection } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import { SHELL_CONTROL_HEIGHT_CLASS } from '@ui/constants/shell-chrome.constant';
 import AspectRatioDropdown from '@ui/dropdowns/aspect-ratio/AspectRatioDropdown';
 import ModelChoicePicker from '@ui/dropdowns/model-selector/ModelChoicePicker';

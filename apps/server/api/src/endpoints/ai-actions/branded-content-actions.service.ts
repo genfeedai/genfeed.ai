@@ -141,7 +141,7 @@ export class BrandedContentActionsService {
     platform: CredentialPlatform;
     request: Pick<
       SocialContentRequestV1,
-      'actor' | 'defaultsUserId' | 'requestKey'
+      'actor' | 'defaultsUserId' | 'pickedModel' | 'requestKey'
     >;
     spec: Pick<
       BrandedTextRunSpecV1,
@@ -154,6 +154,7 @@ export class BrandedContentActionsService {
       brandId: input.brandId,
       contentType: input.isThread ? 'thread' : 'post',
       defaultsUserId: input.request.defaultsUserId,
+      pickedModel: input.request.pickedModel,
       gate: input.gate,
       generation: {
         maxTokens: input.maxTokens,

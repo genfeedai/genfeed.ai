@@ -1,3 +1,4 @@
+import type { ModelChoices } from '@genfeedai/contracts/constants';
 import type {
   ContentSpecialistRole,
   DesktopCliAgentPermissionOutcome,
@@ -22,6 +23,8 @@ export interface AgentChatAcpOutputState {
    * the same option id (e.g. `{ 'local/claude-cli': { thought_level: 'high' } }`).
    */
   acpConfigValues: Record<string, Record<string, string>>;
+  /** Picks made before the conversation exists. A type left out is on Auto. */
+  draftModelChoices: ModelChoices;
   /** Optional model chosen on a draft before the first thread is created. */
   draftRequestedModel: string | null;
   /** Currently focused output group or variant id for chat <-> stage sync. */
@@ -37,6 +40,7 @@ export interface AgentChatAcpOutputState {
 export interface AgentChatAcpOutputActions {
   setAcpConfigValue: (runtimeKey: string, id: string, value: string) => void;
   setDesktopStartupPhase: (phase: DesktopCliAgentStartupPhase | null) => void;
+  setDraftModelChoices: (modelChoices: ModelChoices) => void;
   setDraftRequestedModel: (model: string | null) => void;
   setSelectedSpecialistRole: (role: ContentSpecialistRole | null) => void;
   addPendingAcpPermission: (permission: PendingAcpPermission) => void;
@@ -75,6 +79,7 @@ export function createAgentChatAcpOutputSlice(
         ),
       })),
     desktopStartupPhase: null,
+    draftModelChoices: {},
     draftRequestedModel: null,
     focusedOutputId: null,
     pendingAcpPermissions: [],
@@ -93,6 +98,8 @@ export function createAgentChatAcpOutputSlice(
         },
       })),
     setDesktopStartupPhase: (phase) => set({ desktopStartupPhase: phase }),
+    setDraftModelChoices: (modelChoices) =>
+      set({ draftModelChoices: modelChoices }),
     setDraftRequestedModel: (model) => set({ draftRequestedModel: model }),
     setFocusedOutputId: (id) => set({ focusedOutputId: id }),
     setSelectedSpecialistRole: (role) => set({ selectedSpecialistRole: role }),

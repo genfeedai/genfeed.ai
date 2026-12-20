@@ -7,6 +7,8 @@ import { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrato
 import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-text-generation.service';
 import { AgentMediaTransformService } from '@api/services/agent-orchestrator/tools/agent-media-transform.service';
 import { AgentMediaTurboRunService } from '@api/services/agent-orchestrator/tools/agent-media-turbo-run.service';
+import { AgentWritingModelService } from '@api/services/agent-orchestrator/tools/agent-writing-model.service';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { getToolByName } from '@genfeedai/actions';
@@ -95,7 +97,10 @@ function createHandler(scope?: AgentGenerationScopeService) {
           status: 'none',
         }),
       } as never,
-      testTextTaskModel(),
+      new AgentWritingModelService(
+        testConversationModelChoice(),
+        testTextTaskModel(),
+      ),
     ),
     assetGeneration,
     new AgentMediaTurboRunService(

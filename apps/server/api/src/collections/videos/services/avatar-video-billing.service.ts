@@ -69,11 +69,13 @@ export class AvatarVideoBillingService {
     params: AvatarVideoGenerationParams,
     identity: ResolvedIdentity,
     organizationId: string,
+    threadId?: string,
   ): Promise<AvatarGenerationFunding> {
     const selection = await this.avatarModels.resolve(
       params,
       identity.avatarRef,
       organizationId,
+      threadId,
     );
     const connection =
       identity.heygenConnection ??

@@ -5,23 +5,11 @@ import {
   ButtonVariant,
   ModelLifecycle,
 } from '@genfeedai/contracts';
-import {
-  isGenerationChoiceType,
-  resolveGenerationChoices,
-} from '@genfeedai/contracts/constants';
+import { isGenerationChoiceType } from '@genfeedai/contracts/constants';
 import type { ModelChoiceDialogProps } from '@genfeedai/props/ui/model-selector/model-selector.props';
-import ModelChoiceModelList from '@ui/dropdowns/model-selector/ModelChoiceModelList';
-import {
-  findModelByKey,
-  formatModelCostLabel,
-  getModelCreditLockReason,
-} from '@ui/dropdowns/model-selector/model-selector.utils';
+import ModelChoiceOptions from '@ui/dropdowns/model-selector/ModelChoiceOptions';
+import { getModelChoiceRows } from '@ui/dropdowns/model-selector/model-selector.utils';
 import { Button } from '@ui/primitives/button';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@ui/primitives/collapsible';
 import {
   Dialog,
   DialogBody,
@@ -31,10 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
-import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { useTranslations } from 'next-intl';
-
-const AUTO_VALUE = 'auto';
 
 /**
  * Asks what the result should be, never which model makes it: Genfeed keeps the
@@ -42,30 +27,18 @@ const AUTO_VALUE = 'auto';
  * rare person who needs one.
  */
 export default function ModelChoiceDialog({
-  creditsAvailable,
-  favoriteModelKeys,
-  hasImageInput = false,
   isConversationScoped = false,
   isOpen,
-  models,
-  onChange,
-  onFavoriteToggle,
   onOpenChange,
   onReset,
-  selection,
-  type,
+  ...options
 }: ModelChoiceDialogProps) {
   const translate = useTranslations('ui.modelChoice');
-  const choiceType = isGenerationChoiceType(type) ? type : undefined;
-  const choices = choiceType
-    ? resolveGenerationChoices(choiceType, models, { hasImageInput })
-    : [];
-  const hasChoices = choices.length > 0;
-  const selectedModel = findModelByKey(models, selection.modelKey);
-  const isAuto = !selection.choiceId && !selection.modelKey;
+  const { models, selection, type } = options;
+  const hasChoices = getModelChoiceRows(options).length > 0;
   // Auto only routes between recommended, priced models.
   const isAutoAvailable =
-    isAuto ||
+    (!selection.choiceId && !selection.modelKey) ||
     models.some(
       (model) =>
         model.lifecycle === ModelLifecycle.RECOMMENDED &&
@@ -74,28 +47,13 @@ export default function ModelChoiceDialog({
         (!model.isDiscovered || model.reviewStatus === 'approved'),
     );
 
-  function handleChoice(value: string): void {
-    onChange({ choiceId: value === AUTO_VALUE ? '' : value, modelKey: '' });
-  }
-
-  const modelList = (
-    <ModelChoiceModelList
-      creditsAvailable={creditsAvailable}
-      favoriteModelKeys={favoriteModelKeys}
-      models={models}
-      onFavoriteToggle={onFavoriteToggle}
-      onSelect={(modelKey) => onChange({ choiceId: '', modelKey })}
-      selectedModelKey={selectedModel?.key ?? ''}
-    />
-  );
-
   return (
     <Dialog onOpenChange={onOpenChange} open={isOpen}>
       <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>
-            {choiceType && hasChoices
-              ? translate(`title.${choiceType}`)
+            {isGenerationChoiceType(type) && hasChoices
+              ? translate(`title.${type}`)
               : translate('title.other')}
           </DialogTitle>
           <DialogDescription>
@@ -104,78 +62,7 @@ export default function ModelChoiceDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="-mx-1 flex flex-col gap-3 px-1 py-1">
-          {isAutoAvailable || hasChoices ? (
-            <OptionTileGroup
-              ariaLabel={translate('groupAria')}
-              columns={1}
-              onValueChange={handleChoice}
-              value={selection.choiceId || (isAuto ? AUTO_VALUE : undefined)}
-            >
-              {isAutoAvailable ? (
-                <OptionTile
-                  description={translate('autoDescription')}
-                  title={translate('auto')}
-                  value={AUTO_VALUE}
-                />
-              ) : null}
-              {choiceType
-                ? choices.map(({ id, model }) => {
-                    const lockReason = getModelCreditLockReason(
-                      model.cost,
-                      creditsAvailable,
-                    );
-                    return (
-                      <OptionTile
-                        description={
-                          <>
-                            <span className="block">
-                              {translate(`choices.${choiceType}.${id}`)}
-                            </span>
-                            <span className="block truncate">
-                              {lockReason ??
-                                translate('now', { model: model.label })}
-                            </span>
-                          </>
-                        }
-                        isUnavailable={Boolean(lockReason)}
-                        key={id}
-                        title={translate(`names.${id}`)}
-                        trailing={
-                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                            {formatModelCostLabel(model)}
-                          </span>
-                        }
-                        value={id}
-                      />
-                    );
-                  })
-                : null}
-            </OptionTileGroup>
-          ) : null}
-
-          {hasChoices ? (
-            <Collapsible defaultOpen={Boolean(selection.modelKey)}>
-              <CollapsibleTrigger className="py-2 text-xs text-muted-foreground hover:text-foreground hover:no-underline">
-                <span className="truncate">
-                  {selectedModel
-                    ? translate('specificModelSelected', {
-                        model: selectedModel.label,
-                      })
-                    : translate('specificModel')}
-                </span>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <div className="flex flex-col gap-2">
-                  <p className="text-xs text-muted-foreground">
-                    {translate('specificModelHint')}
-                  </p>
-                  {modelList}
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
-          ) : (
-            modelList
-          )}
+          <ModelChoiceOptions {...options} isAutoAvailable={isAutoAvailable} />
         </DialogBody>
         <DialogFooter>
           {onReset ? (

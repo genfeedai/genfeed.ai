@@ -1,6 +1,10 @@
 import { ModelLifecycle, QualityTier } from '..';
 import type { IModel } from '../interfaces/content/model.interface';
 import {
+  AGENT_CHAT_CAPABILITY,
+  LLM_DEFAULTS,
+} from './agent-chat-models.constant';
+import {
   getModelMaxReferences,
   isReferencesMandatory,
   requiresFirstFrame,
@@ -14,9 +18,35 @@ import type { ModelStrength } from './model-strengths.constant';
 export const GENERATION_CHOICE_IDS = {
   image: ['draft', 'hd', 'product', 'portrait'],
   video: ['draft', 'hd', 'cinematic'],
+  // Videos of a person talking (UGC). Their models take a person and a voice,
+  // so a Video choice can never run one.
+  avatar: ['draft', 'hd'],
+  article: ['draft', 'finished'],
+  post: ['draft', 'finished'],
+  conversation: ['quick', 'deep'],
+  voice: ['draft', 'hd'],
 } as const;
 
 export type GenerationChoiceType = keyof typeof GENERATION_CHOICE_IDS;
+
+export const GENERATION_CHOICE_TYPES = Object.keys(
+  GENERATION_CHOICE_IDS,
+) as GenerationChoiceType[];
+
+/**
+ * Types whose choices come from writing roles instead of the registry. Text is
+ * priced per token, so registry cost and quality say little about prose; the
+ * role says which model writes best today and moves every choice with it.
+ */
+export type WritingChoiceType = 'article' | 'post';
+
+/** Types whose choices are picked from the recommended registry models. */
+export type ModelChoiceType = Exclude<GenerationChoiceType, WritingChoiceType>;
+
+export const WRITING_CHOICE_MODEL_KEYS = {
+  draft: LLM_DEFAULTS.productTextFallback,
+  finished: LLM_DEFAULTS.contentWriting,
+} as const;
 
 export type GenerationChoiceId =
   (typeof GENERATION_CHOICE_IDS)[GenerationChoiceType][number];
@@ -52,6 +82,22 @@ export interface ResolvedGenerationChoice<
   model: TModel;
 }
 
+/**
+ * What a person picked: a result, one exact model, or Auto when both are empty.
+ * Never both, because an exact model does not follow the choice's updates.
+ */
+export interface ModelChoiceSelection {
+  choiceId: string;
+  modelKey: string;
+}
+
+/** The picks kept on one conversation. A type left out is on Auto. */
+export type ModelChoices = Partial<
+  Record<GenerationChoiceType, ModelChoiceSelection>
+>;
+
+const MODEL_KEY_MAX_LENGTH = 200;
+
 const CHOICE_STRENGTHS: Partial<Record<GenerationChoiceId, ModelStrength>> = {
   cinematic: 'cinematic',
   portrait: 'portrait',
@@ -65,10 +111,32 @@ const QUALITY_RANK: Record<string, number> = {
   [QualityTier.ULTRA]: 3,
 };
 
+/**
+ * The quality the better choice asks for. Where the top tier costs far more
+ * (pictures and footage) it stays an exact pick; where it does not, it counts.
+ */
+const BEST_TIERS: Record<ModelChoiceType, readonly QualityTier[]> = {
+  avatar: [QualityTier.HIGH],
+  conversation: [QualityTier.HIGH, QualityTier.ULTRA],
+  image: [QualityTier.HIGH],
+  video: [QualityTier.HIGH],
+  voice: [QualityTier.HIGH, QualityTier.ULTRA],
+};
+
 export function isGenerationChoiceType(
   value: unknown,
 ): value is GenerationChoiceType {
-  return value === 'image' || value === 'video';
+  return GENERATION_CHOICE_TYPES.some((type) => type === value);
+}
+
+export function isWritingChoiceType(
+  value: unknown,
+): value is WritingChoiceType {
+  return value === 'article' || value === 'post';
+}
+
+export function isModelChoiceType(value: unknown): value is ModelChoiceType {
+  return isGenerationChoiceType(value) && !isWritingChoiceType(value);
 }
 
 export function isGenerationChoiceId(
@@ -76,6 +144,68 @@ export function isGenerationChoiceId(
   value: unknown,
 ): value is GenerationChoiceId {
   return GENERATION_CHOICE_IDS[type].some((id) => id === value);
+}
+
+/** One pick that means something for its type: a choice or a key, never both. */
+export function isModelChoiceSelection(
+  type: GenerationChoiceType,
+  value: unknown,
+): value is ModelChoiceSelection {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const { choiceId, modelKey } = value as Partial<
+    Record<keyof ModelChoiceSelection, unknown>
+  >;
+  if (choiceId === '') {
+    return (
+      typeof modelKey === 'string' &&
+      modelKey.trim().length > 0 &&
+      modelKey.length <= MODEL_KEY_MAX_LENGTH
+    );
+  }
+  return modelKey === '' && isGenerationChoiceId(type, choiceId);
+}
+
+/** A whole set of picks, refused when any part of it means nothing. */
+export function isModelChoices(value: unknown): value is ModelChoices {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(
+      ([type, selection]) =>
+        isGenerationChoiceType(type) && isModelChoiceSelection(type, selection),
+    )
+  );
+}
+
+/** Stored picks, without the entries that no longer mean anything. */
+export function readModelChoices(value: unknown): ModelChoices {
+  if (typeof value !== 'object' || value === null) {
+    return {};
+  }
+  const stored = value as Record<string, unknown>;
+  const choices: ModelChoices = {};
+  for (const type of GENERATION_CHOICE_TYPES) {
+    const selection = stored[type];
+    if (isModelChoiceSelection(type, selection)) {
+      choices[type] = {
+        choiceId: selection.choiceId,
+        modelKey: selection.modelKey,
+      };
+    }
+  }
+  return choices;
+}
+
+/** The model a writing choice runs today. */
+export function resolveWritingChoiceModelKey(
+  choiceId: string,
+): string | undefined {
+  return choiceId === 'draft' || choiceId === 'finished'
+    ? WRITING_CHOICE_MODEL_KEYS[choiceId]
+    : undefined;
 }
 
 /**
@@ -103,7 +233,7 @@ function compareNewest(
 }
 
 function canRunChoice(
-  type: GenerationChoiceType,
+  type: ModelChoiceType,
   model: GenerationChoiceModel,
   { hasImageInput }: GenerationChoiceInputs,
 ): boolean {
@@ -116,6 +246,15 @@ function canRunChoice(
     (model.isDiscovered && model.reviewStatus !== 'approved')
   ) {
     return false;
+  }
+
+  if (type === 'conversation') {
+    // The text category also holds models that cannot run the agent's tools.
+    return model.recommendedFor?.includes(AGENT_CHAT_CAPABILITY) ?? false;
+  }
+
+  if (type !== 'image' && type !== 'video') {
+    return true;
   }
 
   if (hasImageInput) {
@@ -136,7 +275,7 @@ function canRunChoice(
  * passes the models the workspace may use.
  */
 export function resolveGenerationChoices<TModel extends GenerationChoiceModel>(
-  type: GenerationChoiceType,
+  type: ModelChoiceType,
   models: readonly TModel[],
   inputs: GenerationChoiceInputs,
 ): ResolvedGenerationChoice<TModel>[] {
@@ -152,18 +291,19 @@ export function resolveGenerationChoices<TModel extends GenerationChoiceModel>(
 
   // `sort` is stable, so the newest of the cheapest comes first.
   const draft = [...candidates].sort((a, b) => a.cost - b.cost)[0];
-  pick('draft', draft);
-  pick(
-    'hd',
-    candidates.find(
-      (model) =>
-        model.qualityTier === QualityTier.HIGH && model.key !== draft?.key,
-    ),
+  const best = candidates.find(
+    (model) =>
+      BEST_TIERS[type].some((tier) => tier === model.qualityTier) &&
+      model.key !== draft?.key,
   );
+  const [draftId, bestId] = GENERATION_CHOICE_IDS[type];
+  pick(draftId, draft);
+  pick(bestId, best);
 
   // Two choices on one model would be the same choice twice. The subject with
   // the fewest models picks first, so a model good at several is left to it.
-  const subjects = GENERATION_CHOICE_IDS[type]
+  const ids: readonly GenerationChoiceId[] = GENERATION_CHOICE_IDS[type];
+  const subjects = ids
     .flatMap((id) => {
       const strength = CHOICE_STRENGTHS[id];
       return strength
@@ -183,7 +323,7 @@ export function resolveGenerationChoices<TModel extends GenerationChoiceModel>(
     pick(id, matches.find((model) => !taken.has(model.key)) ?? matches[0]);
   }
 
-  return GENERATION_CHOICE_IDS[type].flatMap((id) => {
+  return ids.flatMap((id) => {
     const model = picks.get(id);
     return model ? [{ id, model }] : [];
   });
@@ -191,7 +331,7 @@ export function resolveGenerationChoices<TModel extends GenerationChoiceModel>(
 
 /** The model one choice runs today, or undefined when nothing can serve it. */
 export function resolveGenerationChoice<TModel extends GenerationChoiceModel>(
-  type: GenerationChoiceType,
+  type: ModelChoiceType,
   choiceId: string | undefined,
   models: readonly TModel[],
   inputs: GenerationChoiceInputs,

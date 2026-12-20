@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { isAgentExternalRuntimeKey } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import { isModelChoices } from '@genfeedai/contracts/constants/generation-choices.constant';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCliAgentErrorCode,
@@ -136,10 +137,15 @@ export function parseDesktopCliAgentTurnRequest(
             );
           })();
 
+  if (value.modelChoices !== undefined && !isModelChoices(value.modelChoices)) {
+    throw new DesktopCliAgentRequestError('Invalid model choices.');
+  }
+
   return {
     brandId: readOptionalEntityId(value.brandId, 'brand id'),
     ...(configValues ? { configValues } : {}),
     ...(model ? { model } : {}),
+    ...(value.modelChoices ? { modelChoices: value.modelChoices } : {}),
     ...(pageContext ? { pageContext } : {}),
     prompt,
     runtimeKey: value.runtimeKey,

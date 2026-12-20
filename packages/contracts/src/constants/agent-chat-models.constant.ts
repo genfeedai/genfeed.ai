@@ -42,6 +42,9 @@ export interface AgentChatModel {
   pricing: AgentChatModelPricing;
 }
 
+/** Marks the registry rows the conversation itself may run on. */
+export const AGENT_CHAT_CAPABILITY = 'agent-chat';
+
 /** 1 credit = $0.01 of retail spend. */
 export const AGENT_CREDIT_USD = 0.01;
 

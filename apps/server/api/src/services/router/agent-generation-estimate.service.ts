@@ -349,7 +349,10 @@ export class AgentGenerationEstimateService {
       isImageToVideo ? 'image-to-video' : input.category,
       {
         brandId: input.brandId,
+        hasImageInput:
+          input.hasImageInput ?? Boolean(input.referenceUrls?.length),
         organizationId: input.organizationId,
+        threadId: input.threadId,
         userId: input.userId,
       },
     );

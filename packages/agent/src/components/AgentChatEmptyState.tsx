@@ -25,6 +25,8 @@ type AgentChatEmptyStateProps = {
   knowledgeSelection?: KnowledgeSelection;
   /** Host-provided Knowledge picker rendered inside the composer. */
   knowledgeSection?: ReactNode;
+  /** The control for what this conversation makes things with. */
+  modelChoices?: ReactNode;
   chatAttachments: AttachmentItem[];
   clearAllAttachments: () => void;
   dragHandlers: DragHandlers;
@@ -66,6 +68,7 @@ type AgentChatEmptyStateProps = {
 export function AgentChatEmptyState({
   knowledgeSelection,
   knowledgeSection,
+  modelChoices,
   addFiles,
   apiService,
   chatAttachments,
@@ -158,6 +161,7 @@ export function AgentChatEmptyState({
         apiService={apiService}
         knowledgeSelection={knowledgeSelection}
         knowledgeSection={knowledgeSection}
+        modelChoices={modelChoices}
         attachments={chatAttachments}
         clearAllAttachments={clearAllAttachments}
         disabled={isReadOnly}

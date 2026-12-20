@@ -253,6 +253,89 @@ describe('useAgentChatStream', () => {
     });
   });
 
+  describe('picks made before the first message', () => {
+    const image = { choiceId: 'hd', modelKey: '' } as const;
+    const video = { choiceId: 'draft', modelKey: '' } as const;
+    const accepted = {
+      clientRequestId: 'server-echo',
+      contextId: 'thread-new:v1',
+      contextVersion: 1,
+      executionId: 'run-new',
+      queuedAt: '2026-08-26T08:00:00.000Z',
+      status: 'queued',
+      threadId: 'thread-new',
+    };
+    const openThread = () =>
+      useAgentChatStore
+        .getState()
+        .threads.find((thread) => thread.id === 'thread-new');
+
+    it('creates the conversation with them and empties the draft', async () => {
+      useAgentChatStore.setState({ draftModelChoices: { image } });
+      const chatStream = vi
+        .fn()
+        .mockRejectedValueOnce(
+          Object.assign(new Error('Network request failed'), { status: 0 }),
+        )
+        .mockResolvedValue(accepted);
+      const updateThread = vi.fn();
+      const apiService = createApiService({ chatStream, updateThread });
+      const { result } = renderHook(() => useAgentChatStream({ apiService }));
+
+      await act(() => result.current.sendMessage('A launch image'));
+
+      expect(chatStream.mock.calls.map(([body]) => body.modelChoices)).toEqual([
+        { image },
+        { image },
+      ]);
+      expect(openThread()?.modelChoices).toEqual({ image });
+      expect(useAgentChatStore.getState().draftModelChoices).toEqual({});
+      expect(updateThread).not.toHaveBeenCalled();
+    });
+
+    it('saves a pick changed while the conversation was being created', async () => {
+      useAgentChatStore.setState({ draftModelChoices: { image } });
+      const acknowledgement = Promise.withResolvers<typeof accepted>();
+      const updateThread = vi.fn().mockResolvedValue({});
+      const apiService = createApiService({
+        chatStream: () => acknowledgement.promise,
+        updateThread,
+      });
+      const { result } = renderHook(() => useAgentChatStream({ apiService }));
+
+      await act(async () => {
+        const sending = result.current.sendMessage('A launch image');
+        useAgentChatStore.getState().setDraftModelChoices({ image, video });
+        acknowledgement.resolve(accepted);
+        await sending;
+      });
+
+      expect(updateThread).toHaveBeenCalledWith('thread-new', {
+        modelChoices: { image, video },
+      });
+      expect(openThread()?.modelChoices).toEqual({ image, video });
+    });
+
+    it('shows the picks the conversation has when the late one is not saved', async () => {
+      useAgentChatStore.setState({ draftModelChoices: {} });
+      const acknowledgement = Promise.withResolvers<typeof accepted>();
+      const apiService = createApiService({
+        chatStream: () => acknowledgement.promise,
+        updateThread: () => Promise.reject(new Error('offline')),
+      });
+      const { result } = renderHook(() => useAgentChatStream({ apiService }));
+
+      await act(async () => {
+        const sending = result.current.sendMessage('A launch clip');
+        useAgentChatStore.getState().setDraftModelChoices({ video });
+        acknowledgement.resolve(accepted);
+        await sending;
+      });
+
+      expect(openThread()?.modelChoices).toEqual({});
+    });
+  });
+
   it('writes the send title into the store immediately without a refresh event', async () => {
     const refreshListener = vi.fn();
     window.addEventListener('agent:threads:refresh', refreshListener);

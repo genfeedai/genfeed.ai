@@ -19,6 +19,7 @@ import {
   AgentThreadStatus,
   AgentTransferDeliveryMode,
 } from '@genfeedai/contracts';
+import type { ModelChoices } from '@genfeedai/contracts/constants/generation-choices.constant';
 import type {
   AgentScopePayload,
   AgentTransferPresentation,
@@ -427,6 +428,7 @@ export async function updateThread(
   threadId: string,
   payload: {
     isPinned?: boolean;
+    modelChoices?: ModelChoices;
     requestedModel?: string;
     runtimeKey?: string;
     title?: string;

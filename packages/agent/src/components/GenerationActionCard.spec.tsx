@@ -11,10 +11,7 @@ import {
   QualityTier,
 } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
-import type {
-  ModelChoicePickerProps,
-  ModelChoiceSelection,
-} from '@genfeedai/props/ui/model-selector/model-selector.props';
+import type { ModelChoicePickerProps } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -23,7 +20,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import { type ReactElement, type ReactNode, useSyncExternalStore } from 'react';
 import {
   afterEach,
   beforeEach,
@@ -320,8 +317,63 @@ vi.mock('@genfeedai/agent/stores/agent-chat.store', () => ({
   ),
 }));
 
+/** What each conversation makes things with, as the server would keep it. */
+const conversationChoices = vi.hoisted(() => {
+  let choices: Record<string, ModelChoices> = {};
+  const listeners = new Set<() => void>();
+  const none: ModelChoices = {};
+  return {
+    pick: (
+      threadId: string,
+      type: GenerationChoiceType,
+      selection: ModelChoiceSelection,
+    ) => {
+      const { [type]: _replaced, ...others } = choices[threadId] ?? none;
+      choices = {
+        ...choices,
+        [threadId]:
+          selection.choiceId || selection.modelKey
+            ? { ...others, [type]: selection }
+            : others,
+      };
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+    read: (threadId: string): ModelChoices => choices[threadId] ?? none,
+    reset: () => {
+      choices = {};
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+});
+
+vi.mock('@genfeedai/agent/hooks/use-agent-model-choices', () => ({
+  useAgentModelChoices: () => {
+    const threadId = storeState.activeThreadId ?? '';
+    return {
+      modelChoices: useSyncExternalStore(conversationChoices.subscribe, () =>
+        conversationChoices.read(threadId),
+      ),
+      onModelChoiceChange: (
+        type: GenerationChoiceType,
+        selection: ModelChoiceSelection,
+      ) => conversationChoices.pick(threadId, type, selection),
+      updateFailure: null,
+    };
+  },
+}));
+
 import { buildDefaultAgentGenerationSetupValues } from '@genfeedai/agent/utils/agent-generation-setup.util';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  type GenerationChoiceType,
+  MODEL_KEYS,
+  type ModelChoiceSelection,
+  type ModelChoices,
+} from '@genfeedai/contracts/constants';
 import {
   buildAgentGenerationSetupScope,
   setGenerationSetupField,
@@ -377,20 +429,6 @@ function acceptingUiAction() {
 interface AgentGenerationScopeParams {
   generationType: 'image' | 'video';
   threadId: string | null;
-}
-
-function writePreferredGenerationModel(
-  value: string,
-  scopeParams: AgentGenerationScopeParams,
-): void {
-  const scope = buildAgentGenerationSetupScope(
-    scopeParams.threadId,
-    scopeParams.generationType,
-  );
-  const defaults = buildDefaultAgentGenerationSetupValues(
-    scopeParams.generationType,
-  );
-  setGenerationSetupField(scope, 'modelKey', value, defaults);
 }
 
 function writePreferredGenerationOutputs(
@@ -679,6 +717,7 @@ describe('GenerationActionCard', () => {
     orgUrlParams.brandSlug = 'test-brand';
     orgUrlParams.orgSlug = 'test-org';
     storeState.activeThreadId = 'thread-1';
+    conversationChoices.reset();
     useAgentWorkObjectGateStore.setState({ threads: {} });
     useAgentWorkObjectGateStore.getState().setObjects('thread-1', []);
     storeState.error = null;
@@ -1047,14 +1086,11 @@ describe('GenerationActionCard', () => {
     ).toHaveTextContent('3x');
   });
 
-  it('hydrates a stored generation model over the action pin', async () => {
-    writePreferredGenerationModel(
-      MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
-      {
-        generationType: 'image',
-        threadId: 'thread-1',
-      },
-    );
+  it('starts on the model picked in the conversation, ahead of the one the request named', async () => {
+    conversationChoices.pick('thread-1', 'image', {
+      choiceId: '',
+      modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,
+    });
     writePreferredGenerationOutputs(3, {
       generationType: 'image',
       threadId: 'thread-1',
@@ -1938,12 +1974,7 @@ describe('GenerationActionCard', () => {
         defaultImageModel: cheapImage.key,
         enabledModelIds: [cheapImage.key],
       };
-      setGenerationSetupField(
-        buildAgentGenerationSetupScope('thread-1', 'image'),
-        'modelChoice',
-        'hd',
-        buildDefaultAgentGenerationSetupValues('image'),
-      );
+      conversationChoices.pick('thread-1', 'image', hd);
       const estimateGenerationCredits = vi.fn().mockResolvedValue({
         credits: 4,
         isAvailable: true,
@@ -2159,6 +2190,72 @@ describe('GenerationActionCard', () => {
         expect.any(AbortSignal),
       );
     });
+  });
+
+  it('runs the full length on the pilot model when the conversation moves on meanwhile', async () => {
+    const generateIngredient = vi.fn().mockResolvedValue({
+      id: 'video-pilot-1',
+      url: 'https://cdn.test/pilot.mp4',
+    });
+    const otherVideoModel = createModel({
+      category: ModelCategory.VIDEO,
+      durations: [5, 10],
+      key: 'maker/other-video',
+      label: 'Other Video',
+    });
+
+    renderGenerationActionCard(
+      <GenerationActionCard
+        action={{
+          generationParams: {
+            duration: 10,
+            model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_6,
+            prompt: 'A presenter walking through neon rain.',
+          },
+          generationType: 'video',
+          id: 'action-video-pilot-model',
+          title: 'Generate Video',
+          type: 'generation_action_card',
+        }}
+        apiService={createApiServiceMock({
+          generateIngredient,
+          models: [
+            createModel({
+              category: ModelCategory.VIDEO,
+              durations: [5, 10],
+              key: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_6,
+              label: 'Kling 2.6',
+            }),
+            otherVideoModel,
+          ],
+        })}
+      />,
+    );
+
+    await clickGenerate('video');
+    await screen.findByText('Review this 5s pilot before the full-length run');
+    act(() => {
+      conversationChoices.pick('thread-1', 'video', {
+        choiceId: '',
+        modelKey: otherVideoModel.key,
+      });
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Accept the pilot and generate the full-length video',
+      }),
+    );
+    await clickGenerate('video');
+
+    await waitFor(() => expect(generateIngredient).toHaveBeenCalledTimes(2));
+    expect(generateIngredient).toHaveBeenLastCalledWith(
+      'video',
+      expect.objectContaining({
+        duration: 10,
+        model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_6,
+      }),
+      expect.any(AbortSignal),
+    );
   });
 
   it('halts after three rejected video pilots and does not call the provider again', async () => {

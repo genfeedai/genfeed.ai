@@ -7,6 +7,7 @@ import type {
   AgentType,
   RouterPriority,
 } from '@genfeedai/contracts';
+import type { ModelChoices } from '@genfeedai/contracts/constants';
 import type {
   AgentArtifactReference,
   AgentPageControl,
@@ -92,6 +93,9 @@ export interface AgentChatRequest {
   generationSettings?: AgentGenerationSettings;
   /** Explicit Knowledge selection for content generated in this turn. */
   knowledgeSelection?: KnowledgeSelection;
+  /** What the conversation makes each type with. Only meaningful when creating
+   * a thread: an existing thread keeps its own persisted picks. */
+  modelChoices?: ModelChoices;
   pageContext?: AgentPageContext;
   /** Skills the operator picked from the composer `/` palette for this turn. */
   requestedSkillSlugs?: string[];

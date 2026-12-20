@@ -551,6 +551,10 @@ const UI_TEST_MESSAGES = {
       autoDescription: 'Genfeed matches each request to the right choice.',
       brandModels: 'Brand models',
       choices: {
+        article: {
+          draft: 'Fast and cheap, for trying angles.',
+          finished: 'Best writing, ready to publish.',
+        },
         image: {
           draft: 'Fast and cheap, for trying ideas.',
           hd: 'Sharp and finished, ready to publish.',
@@ -574,6 +578,7 @@ const UI_TEST_MESSAGES = {
       names: {
         cinematic: 'Cinematic',
         draft: 'Draft',
+        finished: 'Finished',
         hd: 'HD',
         portrait: 'Portrait',
         product: 'Product',
@@ -588,6 +593,7 @@ const UI_TEST_MESSAGES = {
         'A specific model stays the same when Genfeed updates the choices.',
       specificModelSelected: 'Specific model: {model}',
       title: {
+        article: 'What kind of article?',
         image: 'What kind of image?',
         other: 'Choose a model',
         video: 'What kind of video?',

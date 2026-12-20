@@ -13,6 +13,7 @@ import type {
 import { composeAgentGuardrails } from '@api/services/agent-orchestrator/utils/agent-guardrail-compose.util';
 import { UNTRUSTED_USER_DATA_FRAMING } from '@api/services/agent-orchestrator/utils/agent-untrusted-content.util';
 import type { OpenRouterMessage } from '@api/services/integrations/openrouter/dto/openrouter.dto';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import {
   AgentGenerationMode,
   AgentMessageRole,
@@ -75,6 +76,7 @@ function createService(options?: {
     } as never,
     { findOneById: vi.fn() } as never,
     modelAccess as never,
+    testConversationModelChoice(),
   );
 }
 
@@ -110,6 +112,7 @@ describe('AgentOrchestratorContextService brand context layers (#3019)', () => {
       { findOne: vi.fn().mockResolvedValue(null) } as never,
       { findOneById: vi.fn() } as never,
       modelAccess as never,
+      testConversationModelChoice(),
     );
 
     await service.resolveSystemPromptAndModel(
@@ -165,6 +168,7 @@ describe('AgentOrchestratorContextService brand context layers (#3019)', () => {
         { findOne: vi.fn().mockResolvedValue(null) } as never,
         { findOneById: vi.fn() } as never,
         modelAccess as never,
+        testConversationModelChoice(),
       );
 
       await service.resolveSystemPromptAndModel(
@@ -676,6 +680,7 @@ describe('AgentOrchestratorContextService resolveModel chain (chat model pin)', 
         findOneById: vi.fn().mockResolvedValue(options?.strategy ?? null),
       } as never,
       lockingModelAccess as never,
+      testConversationModelChoice({ conversation: 'picked-model' }),
     );
     return { modelAccess: lockingModelAccess, registry, service };
   }
@@ -711,6 +716,38 @@ describe('AgentOrchestratorContextService resolveModel chain (chat model pin)', 
 
     expect(result.model).toBe('resolved-model');
     expect(result.policy.thinkingModelOverride).toBe('thinking-model');
+  });
+
+  it('runs the conversation model picked in the thread, after a strategy and before the organization override', async () => {
+    const agentPolicy = { thinkingModelOverride: 'thinking-model' };
+    const { registry, service } = createServiceForModelResolution({
+      agentPolicy,
+    });
+    const content = 'Plan next week of posts';
+    await service.resolveSystemPromptAndModel(
+      { content, threadId: 'thread-1' },
+      CONTEXT,
+    );
+    await service.resolveSystemPromptAndModel({ content }, CONTEXT);
+
+    const strategy = createServiceForModelResolution({
+      agentPolicy,
+      strategy: { model: 'strategy-model' },
+    });
+    await strategy.service.resolveSystemPromptAndModel(
+      { content, threadId: 'thread-1' },
+      { ...CONTEXT, strategyId: 'strategy-1' },
+    );
+
+    expect(JSON.stringify(registry.resolveModelKey.mock.calls)).toContain(
+      'picked-model',
+    );
+    expect(
+      JSON.stringify(registry.resolveOverrideModelKey.mock.calls),
+    ).toContain('thinking-model');
+    expect(
+      JSON.stringify(strategy.registry.resolveModelKey.mock.calls),
+    ).toContain('strategy-model');
   });
 
   it('never reads request.model — the pinned catalogue default resolves it instead', async () => {

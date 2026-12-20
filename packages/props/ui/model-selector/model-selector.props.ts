@@ -3,6 +3,10 @@ import type {
   ModelLifecycle,
   QualityTier,
 } from '@genfeedai/contracts';
+import type {
+  GenerationChoiceId,
+  ModelChoiceSelection,
+} from '@genfeedai/contracts/constants/generation-choices.constant';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import type { IconType } from '@genfeedai/contracts/interfaces/ui/icon.interface';
 import type { RefObject } from 'react';
@@ -70,15 +74,6 @@ export interface ModelSelectorQualityBarProps {
   qualityTier?: QualityTier;
 }
 
-/**
- * What a person picked: a result, one exact model, or Auto when both are empty.
- * Never both, because an exact model does not follow the choice's updates.
- */
-export interface ModelChoiceSelection {
-  choiceId: string;
-  modelKey: string;
-}
-
 export interface ModelChoiceSelectionInput {
   choiceId?: string;
   /** An image goes in with the prompt, so the model must accept one. */
@@ -89,24 +84,37 @@ export interface ModelChoiceSelectionInput {
   type: string;
 }
 
-export interface ModelChoiceDialogProps {
+export interface ModelChoiceOptionsProps {
   creditsAvailable?: number | null;
   favoriteModelKeys: string[];
   /** A start frame or reference picture is attached, so every model must take it. */
   hasImageInput?: boolean;
-  /** The pick is kept on one conversation, so the modal says so. */
-  isConversationScoped?: boolean;
-  isOpen: boolean;
+  isAutoAvailable: boolean;
   /** The models the workspace may use for this type. */
   models: readonly IModel[];
   onChange: (selection: ModelChoiceSelection) => void;
   onFavoriteToggle: (modelKey: string) => void;
-  onOpenChange: (isOpen: boolean) => void;
-  /** Goes back to the saved default. Pass it only when there is one to go back to. */
-  onReset?: () => void;
   selection: ModelChoiceSelection;
   /** A type without choices still offers Auto and the exact models. */
   type: string;
+}
+
+export interface ModelChoiceDialogProps
+  extends Omit<ModelChoiceOptionsProps, 'isAutoAvailable'> {
+  /** The pick is kept on one conversation, so the modal says so. */
+  isConversationScoped?: boolean;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  /** Goes back to the saved default. Pass it only when there is one to go back to. */
+  onReset?: () => void;
+}
+
+/** One result on offer, with what it runs today and what that costs. */
+export interface ModelChoiceRow {
+  costLabel?: string;
+  id: GenerationChoiceId;
+  lockReason?: string;
+  modelLabel: string;
 }
 
 export interface ModelChoiceModelListProps {

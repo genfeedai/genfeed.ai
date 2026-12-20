@@ -133,6 +133,7 @@ vi.mock('@ui/primitives/dialog', () => ({
   DialogTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
 }));
 
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { useConversationScopeControls } from './use-conversation-scope-controls';
 
 const activeThread = {
@@ -192,6 +193,32 @@ describe('useConversationScopeControls', () => {
     api.getThread.mockResolvedValue(activeThread);
     window.sessionStorage.clear();
     window.localStorage.clear();
+  });
+
+  it('creates the conversation with the picks made before it existed', async () => {
+    const modelChoices = { image: { choiceId: 'hd', modelKey: '' } } as const;
+    const created = { ...activeThread, brandId: 'brand-b', id: 'thread-new' };
+    api.createThread.mockResolvedValue(created);
+    useAgentChatStore.setState({
+      draftModelChoices: modelChoices,
+      threads: [created as never],
+    });
+    render(<Harness activeThreadOverride={null} />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Select Brand B' }),
+    );
+
+    await waitFor(() =>
+      expect(store.setActiveThread).toHaveBeenCalledWith('thread-new'),
+    );
+    expect(api.createThread).toHaveBeenCalledWith({
+      brandId: 'brand-b',
+      modelChoices,
+    });
+    const { draftModelChoices, threads } = useAgentChatStore.getState();
+    expect(threads[0]?.modelChoices).toEqual(modelChoices);
+    expect(draftModelChoices).toEqual({});
   });
 
   it('mutates only authoritative thread context when an authorized brand is selected', async () => {

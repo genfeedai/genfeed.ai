@@ -18,11 +18,19 @@ describe('resolveAgentMediaModel', () => {
 
   it('runs the saved default when the call names no model', async () => {
     await expect(
-      resolveAgentMediaModel(saved, 'image-to-video', ctx, undefined),
+      resolveAgentMediaModel(
+        saved,
+        'image-to-video',
+        { ...ctx, threadId: 'thread' },
+        undefined,
+        true,
+      ),
     ).resolves.toBe('saved/i2v');
     expect(saved.savedDefault).toHaveBeenCalledWith('image-to-video', {
       brandId: 'brand',
+      hasImageInput: true,
       organizationId: 'org',
+      threadId: 'thread',
       userId: 'user',
     });
   });

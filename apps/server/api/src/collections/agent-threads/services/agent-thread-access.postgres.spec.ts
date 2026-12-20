@@ -11,6 +11,7 @@ import { prepareAgentThreadsForRelocation } from '@api/collections/agent-threads
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AgentOrchestratorContextService } from '@api/services/agent-orchestrator/agent-orchestrator-context.service';
 import { AgentThreadRuntimeController } from '@api/services/agent-threading/controllers/agent-thread-runtime.controller';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import {
   AgentThreadAccessLevel,
   AgentThreadKind,
@@ -1126,6 +1127,7 @@ describe.skipIf(!connectionString)(
           {} as never,
           {} as never,
           {} as never,
+          testConversationModelChoice(),
           undefined,
           undefined,
           {

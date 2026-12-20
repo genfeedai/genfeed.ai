@@ -5,8 +5,8 @@ import {
   ButtonVariant,
   RouterPriority,
 } from '@genfeedai/contracts';
+import type { ModelChoiceSelection } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import type { ModelChoiceSelection } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import {
   PROMPT_BAR_CHIP_FIT_CLASS,
   PROMPT_BAR_CHIP_LABEL_CLASS,

@@ -1,13 +1,9 @@
 import type { RouterPriority } from '@genfeedai/contracts';
+import type { ModelChoiceSelection } from '@genfeedai/contracts/constants/generation-choices.constant';
 import type { GenerationSetupValues } from '@genfeedai/contracts/interfaces/studio/generation-setup.interface';
 import { getGenerationSetup } from '@ui/dropdowns/generation-setup/generation-setup.store';
 
 export interface AgentGenerationPreference {
-  /** The result the user picked (Draft, HD…) in place of a model. */
-  choiceId?: string;
-  /** Whether the shared setup scope has an explicit (`'user'`) model pick. */
-  hasModelPreference: boolean;
-  model: string;
   outputs: number | null;
   priority: RouterPriority | null;
 }
@@ -63,10 +59,8 @@ const SAVED_MODEL_FIELDS = {
 } as const satisfies Record<string, SavedMediaModelField>;
 
 /**
- * Reads the shared generation-setup scope's model/priority/outputs prefs,
- * treating a field as "preferred" only when its source is `'user'` — mirrors
- * the null-vs-set distinction the retired `agent-preferred-model.store` made
- * between "never chosen" and "explicitly set to Auto".
+ * Reads the shared generation-setup scope's priority/outputs prefs, treating a
+ * field as "preferred" only when its source is `'user'`.
  */
 export function readAgentGenerationPreference(
   scope: string,
@@ -74,34 +68,42 @@ export function readAgentGenerationPreference(
 ): AgentGenerationPreference {
   const setup = getGenerationSetup(scope, defaults);
   return {
-    ...(setup.sources.modelChoice === 'user' && setup.values.modelChoice
-      ? { choiceId: setup.values.modelChoice }
-      : {}),
-    hasModelPreference: setup.sources.modelKey === 'user',
-    model: setup.values.modelKey,
     outputs: setup.sources.outputs === 'user' ? setup.values.outputs : null,
     priority:
       setup.sources.prioritize === 'user' ? setup.values.prioritize : null,
   };
 }
 
-export function resolveGenerationModelStart(
-  preference: AgentGenerationPreference,
-  requestedModel: string | undefined,
-): GenerationModelChoice {
-  if (preference.choiceId) {
+/**
+ * What the conversation makes this with comes first, then an Auto picked on
+ * this card, then the model the request named.
+ */
+export function resolveGenerationModelStart({
+  conversationChoice,
+  hasPickedAuto = false,
+  requestedModel,
+}: {
+  conversationChoice: ModelChoiceSelection | undefined;
+  hasPickedAuto?: boolean;
+  requestedModel: string | undefined;
+}): GenerationModelChoice {
+  if (conversationChoice?.choiceId) {
     return {
       ...AUTO_MODEL_CHOICE,
-      choiceId: preference.choiceId,
+      choiceId: conversationChoice.choiceId,
       isUnchosen: true,
     };
   }
-  const modelKey = preference.hasModelPreference
-    ? preference.model
-    : (requestedModel ?? '');
+  if (conversationChoice?.modelKey) {
+    return { ...NO_MODEL_CHOICE, modelKey: conversationChoice.modelKey };
+  }
+  if (hasPickedAuto) {
+    return AUTO_MODEL_CHOICE;
+  }
+  const modelKey = requestedModel ?? '';
   return {
     isAutoMode: modelKey === '',
-    isUnchosen: !preference.hasModelPreference && modelKey === '',
+    isUnchosen: modelKey === '',
     modelKey,
   };
 }

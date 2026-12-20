@@ -1638,6 +1638,71 @@ describe('RouterService', () => {
     });
   });
 
+  describe('resolveGenerationChoice', () => {
+    const draft = createMockModel({
+      cost: 5,
+      createdAt: new Date('2026-01-01'),
+      id: testId('draft'),
+      key: 'draft-model',
+      qualityTier: 'basic',
+    });
+    const newerDraft = createMockModel({
+      ...draft,
+      createdAt: new Date('2026-06-01'),
+      id: testId('newer'),
+      key: 'newer-draft',
+    });
+    const request = { organizationId: 'org-1' };
+
+    beforeEach(() => {
+      orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+        testId('draft'),
+        testId('newer'),
+      ]);
+    });
+
+    it('moves the choice to a newer recommended model by itself', async () => {
+      modelsService.findAllActive.mockResolvedValue([draft]);
+      await expect(
+        service.resolveGenerationChoice('image', 'draft', request),
+      ).resolves.toBe('draft-model');
+
+      modelsService.findAllActive.mockResolvedValue([draft, newerDraft]);
+      // The catalog is cached for a moment per workspace, so ask as another.
+      await expect(
+        service.resolveGenerationChoice('image', 'draft', {
+          organizationId: 'org-2',
+        }),
+      ).resolves.toBe('newer-draft');
+    });
+
+    it('offers only models the workspace enabled and the request can run', async () => {
+      modelsService.findAllActive.mockResolvedValue([draft, newerDraft]);
+      await expect(
+        service.resolveGenerationChoice('image', 'draft', {
+          ...request,
+          eligibleModelKeys: ['draft-model'],
+        }),
+      ).resolves.toBe('draft-model');
+
+      orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+        testId('draft'),
+      ]);
+      await expect(
+        service.resolveGenerationChoice('image', 'draft', request),
+      ).resolves.toBe('draft-model');
+    });
+
+    it('answers nothing when no recommended model fits', async () => {
+      modelsService.findAllActive.mockResolvedValue([
+        createMockModel({ lifecycle: ModelLifecycle.LEGACY }),
+      ]);
+      await expect(
+        service.resolveGenerationChoice('image', 'draft', request),
+      ).resolves.toBeUndefined();
+    });
+  });
+
   describe('resolveModelKey', () => {
     it('restricts candidate and default selection to the supplied eligible keys', async () => {
       modelsService.findAllActive.mockResolvedValue([
