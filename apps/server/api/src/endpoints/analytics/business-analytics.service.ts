@@ -2,6 +2,7 @@ import {
   CREDIT_USAGE_AMOUNT_SQL,
   CREDIT_USAGE_FILTER_SQL,
 } from '@api/collections/credits/services/credit-usage.util';
+import { USAGE_WEEK_REFERENCE_TYPE } from '@api/collections/credits/services/usage-week.util';
 import { runInAnalyticsTenantScope } from '@api/endpoints/analytics/analytics-tenant-scope';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
@@ -419,8 +420,9 @@ export class BusinessAnalyticsService {
 
   /**
    * Sold credits are `add` rows plus the `reset` rows a Stripe subscription
-   * payment wrote (a plan change resets without a payment); consumed credits are usage — deductions net
-   * of refunds, without referral reward reversals.
+   * payment wrote, at once or one week at a time (a plan change resets without
+   * a payment); consumed credits are usage — deductions net of refunds,
+   * without referral reward reversals.
    */
   private creditFlowSql(flow: CreditFlow): {
     amount: Prisma.Sql;
@@ -430,7 +432,7 @@ export class BusinessAnalyticsService {
       ? { amount: CREDIT_USAGE_AMOUNT_SQL, filter: CREDIT_USAGE_FILTER_SQL }
       : {
           amount: Prisma.sql`"amount"`,
-          filter: Prisma.sql`("category" = ${CreditTransactionCategory.ADD} OR ("category" = ${CreditTransactionCategory.RESET} AND "referenceType" LIKE 'stripe-%'))`,
+          filter: Prisma.sql`("category" = ${CreditTransactionCategory.ADD} OR ("category" = ${CreditTransactionCategory.RESET} AND ("referenceType" LIKE 'stripe-%' OR "referenceType" = ${USAGE_WEEK_REFERENCE_TYPE})))`,
         };
   }
 

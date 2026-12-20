@@ -22,11 +22,13 @@ import {
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { computeCreditUsage } from '@api/collections/credits/services/credit-usage-summary.util';
 import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
+import { readUsageWeek } from '@api/collections/credits/services/usage-week.util';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import {
   BusinessLogicException,
   CreditGrantBillingAccountMismatchException,
+  CreditResetSupersededException,
 } from '@api/exceptions/business-logic.exception';
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
@@ -50,6 +52,7 @@ import type {
   IPlanUsagePeriod,
   IReleaseCreditReservationInput,
   IReserveCreditsInput,
+  IResetCreditsOptions,
   ISettleCreditReservationInput,
 } from '@genfeedai/contracts/interfaces/billing';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -863,10 +866,14 @@ export class CreditsUtilsService implements ICreditsUtilsService {
       organizationId,
       wallet.available - wallet.earned,
     );
+    const usageWeek = readUsageWeek(retention.lastReset?.metadata);
     return computeCreditUsage({
       plan: {
         ...planPeriod,
-        planCredits: retention.planCredits ?? planPeriod.planCredits,
+        ...(usageWeek
+          ? { period: 'week' as const, resetsAt: usageWeek.weekEndsAt }
+          : {}),
+        planCredits: retention.lastReset?.amount ?? planPeriod.planCredits,
         retainedCredits: retention.total,
       },
       wallet,
@@ -878,7 +885,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     newCreditAmount: number,
     source: string,
     description: string,
-    options?: IAddCreditsOptions,
+    options?: IResetCreditsOptions,
   ): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -914,6 +921,12 @@ export class CreditsUtilsService implements ICreditsUtilsService {
           organizationId,
           wallet.settled - wallet.earned,
         );
+        if (
+          options?.replacesResetId &&
+          retention.lastReset?.id !== options.replacesResetId
+        ) {
+          throw new CreditResetSupersededException(options.replacesResetId);
+        }
         const balanceAfterReset =
           newCreditAmount + wallet.earned + retention.total;
 

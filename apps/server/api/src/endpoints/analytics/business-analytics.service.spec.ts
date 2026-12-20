@@ -1,3 +1,4 @@
+import { USAGE_WEEK_REFERENCE_TYPE } from '@api/collections/credits/services/usage-week.util';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import {
   ActivitySource,
@@ -56,12 +57,22 @@ describe('BusinessAnalyticsService', () => {
     },
     // A paid subscription period: the grant is written as a reset.
     {
-      amount: 40,
+      amount: 30,
       category: CreditTransactionCategory.RESET,
       createdAt: new Date('2026-06-10T09:30:00.000Z'),
       isDeleted: false,
       organizationId: 'org_b',
       referenceType: 'stripe-invoice:subscription-grant',
+      source: ActivitySource.SUBSCRIPTION,
+    },
+    // The same paid period's next week, granted without a new payment.
+    {
+      amount: 10,
+      category: CreditTransactionCategory.RESET,
+      createdAt: new Date('2026-06-10T09:40:00.000Z'),
+      isDeleted: false,
+      organizationId: 'org_b',
+      referenceType: USAGE_WEEK_REFERENCE_TYPE,
       source: ActivitySource.SUBSCRIPTION,
     },
     // A plan change resets the same credits without a payment of its own.
@@ -154,7 +165,7 @@ describe('BusinessAnalyticsService', () => {
   }
 
   const USAGE_FILTER = `"category" IN (?, ?) AND "referenceType" IS DISTINCT FROM ?`;
-  const SOLD_FILTER = `("category" = ? OR ("category" = ? AND "referenceType" LIKE 'stripe-%'))`;
+  const SOLD_FILTER = `("category" = ? OR ("category" = ? AND ("referenceType" LIKE 'stripe-%' OR "referenceType" = ?)))`;
   const USAGE_AMOUNT = `CASE WHEN "category" = ? THEN -ABS("amount") ELSE ABS("amount") END`;
 
   /**
@@ -185,7 +196,8 @@ describe('BusinessAnalyticsService', () => {
             row.referenceType !== REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE
           : row.category === CreditTransactionCategory.ADD ||
             (row.category === CreditTransactionCategory.RESET &&
-              row.referenceType?.startsWith('stripe-'))),
+              (row.referenceType?.startsWith('stripe-') ||
+                row.referenceType === USAGE_WEEK_REFERENCE_TYPE))),
     );
     return rows.map((row) => ({
       ...row,

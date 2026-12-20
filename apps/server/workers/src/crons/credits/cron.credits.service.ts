@@ -8,6 +8,10 @@ import {
   LifetimeDealService,
   type LifetimeGrantTotals,
 } from '@api/services/lifetime-deal/lifetime-deal.service';
+import {
+  type UsageWeekResetTotals,
+  UsageWeekService,
+} from '@api/services/usage-week/usage-week.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Injectable } from '@nestjs/common';
 import {
@@ -20,10 +24,15 @@ import {
   LIFETIME_DEAL_CREDIT_GRANT_LOCK_TTL_SECONDS,
   LIFETIME_DEAL_CREDIT_GRANT_PAGE_SIZE,
 } from '@workers/crons/credits/lifetime-deal-credit-grant.constants';
+import {
+  USAGE_WEEK_RESET_LOCK_KEY,
+  USAGE_WEEK_RESET_LOCK_TTL_SECONDS,
+  USAGE_WEEK_RESET_PAGE_SIZE,
+} from '@workers/crons/credits/usage-week-reset.constants';
 
 /**
  * Platform-scheduled credit maintenance: referral rewards, paid creator
- * subscription renewals and lifetime-deal credit grants.
+ * subscription renewals, lifetime-deal credit grants and weekly usage resets.
  */
 @Injectable()
 export class CronCreditsService {
@@ -35,6 +44,7 @@ export class CronCreditsService {
     private readonly logger: LoggerService,
     private readonly creatorSubscriptionsService: CreatorSubscriptionsService,
     private readonly lifetimeDealService: LifetimeDealService,
+    private readonly usageWeekService: UsageWeekService,
   ) {}
 
   settleReferralRewards(): Promise<void> {
@@ -71,6 +81,39 @@ export class CronCreditsService {
       return totals;
     } finally {
       await this.cacheService.releaseLock(LIFETIME_DEAL_CREDIT_GRANT_LOCK_KEY);
+    }
+  }
+
+  /**
+   * Starts the new usage week of every subscription whose last one is over.
+   * Each reset is keyed by subscription and week, so a re-run changes nothing
+   * and a failing subscription is retried next tick. Returns null when another
+   * worker holds the sweep.
+   */
+  async resetWeeklyUsage(
+    now: Date = new Date(),
+  ): Promise<UsageWeekResetTotals | null> {
+    const isAcquired = await this.cacheService.acquireLock(
+      USAGE_WEEK_RESET_LOCK_KEY,
+      USAGE_WEEK_RESET_LOCK_TTL_SECONDS,
+    );
+    if (!isAcquired) {
+      return null;
+    }
+    try {
+      const totals = await this.usageWeekService.resetAllDueWeeks(
+        now,
+        USAGE_WEEK_RESET_PAGE_SIZE,
+      );
+      if (totals.resets + totals.failed > 0) {
+        this.logger.log('Weekly usage reset sweep finished', {
+          ...this.context,
+          ...totals,
+        });
+      }
+      return totals;
+    } finally {
+      await this.cacheService.releaseLock(USAGE_WEEK_RESET_LOCK_KEY);
     }
   }
 

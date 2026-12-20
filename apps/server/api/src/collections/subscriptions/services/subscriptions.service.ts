@@ -22,6 +22,7 @@ import {
   resolveAdminPlanLimit,
 } from '@api/collections/subscriptions/utils/admin-billing-plan.util';
 import { buildOrganizationBillingRow } from '@api/collections/subscriptions/utils/organization-billing.util';
+import { getStripeSubscriptionPeriod } from '@api/collections/subscriptions/utils/stripe-subscription-period.util';
 import { SubscriptionCreditGrantService } from '@api/common/subscriptions/subscription-credit-grant.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
@@ -693,6 +694,7 @@ export class SubscriptionsService
         organizationId,
         previousPlan,
         previousPriceId,
+        updatedStripeSubscription,
         url,
       });
 
@@ -743,12 +745,10 @@ export class SubscriptionsService
     subscriptionId: string;
     updatedStripeSubscription: StripeSubscription;
   }): Promise<SubscriptionDocument> {
-    const currentPeriodEnd =
-      input.updatedStripeSubscription.items.data[0]?.current_period_end;
+    const period = getStripeSubscriptionPeriod(input.updatedStripeSubscription);
     const patch = {
-      currentPeriodEnd: currentPeriodEnd
-        ? new Date(currentPeriodEnd * 1000)
-        : undefined,
+      currentPeriodEnd: period?.end,
+      currentPeriodStart: period?.start,
       plan: input.newPlan,
       status: toPrismaSubscriptionStatus(
         input.updatedStripeSubscription.status,
@@ -787,6 +787,7 @@ export class SubscriptionsService
     organizationId: string;
     previousPlan?: string;
     previousPriceId?: string;
+    updatedStripeSubscription: StripeSubscription;
     url: string;
   }): Promise<SubscriptionPlanChangeCreditsOutcome> {
     if (input.newPriceId === input.previousPriceId) {
@@ -797,13 +798,14 @@ export class SubscriptionsService
       // The new allocation is whatever the customer's new Stripe price
       // includes — a price we cannot resolve leaves the existing balance alone
       // rather than resetting it to a default unrelated to what they now pay.
-      const creditsForNewPlan =
-        (await this.creditGrantService.resolvePlanCredits(
-          input.newPlan,
-          input.newPriceId,
-        )) ?? 0;
+      const grant = await this.creditGrantService.resolvePlanGrant({
+        period: getStripeSubscriptionPeriod(input.updatedStripeSubscription),
+        plan: input.newPlan,
+        stripePriceId: input.newPriceId,
+        stripeSubscriptionId: input.updatedStripeSubscription.id,
+      });
 
-      if (creditsForNewPlan <= 0) {
+      if (!grant || grant.credits <= 0) {
         this.creditGrantService.logUnresolvedGrant(input.url, {
           organizationId: input.organizationId,
           stripePriceId: input.newPriceId,
@@ -818,13 +820,14 @@ export class SubscriptionsService
 
       await this.creditsUtilsService.resetOrganizationCredits(
         input.organizationId,
-        creditsForNewPlan,
+        grant.credits,
         source,
         `Credits reset due to subscription price change from ${input.previousPriceId ?? 'unknown'} to ${input.newPriceId} (${input.previousPlan ?? 'unknown'} to ${input.newPlan})`,
+        { metadata: grant.metadata },
       );
 
       this.logger.log(`${input.url} credits reset for plan change`, {
-        newCredits: creditsForNewPlan,
+        newCredits: grant.credits,
         newPlan: input.newPlan,
         oldPlan: input.previousPlan,
         organizationId: input.organizationId,

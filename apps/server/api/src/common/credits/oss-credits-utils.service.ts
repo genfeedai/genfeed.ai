@@ -14,6 +14,7 @@ import type {
   IPlanUsagePeriod,
   IReleaseCreditReservationInput,
   IReserveCreditsInput,
+  IResetCreditsOptions,
   ISettleCreditReservationInput,
 } from '@genfeedai/contracts/interfaces/billing';
 import { Traced } from '@libs/tracing/traced';
@@ -72,7 +73,7 @@ export class OssCreditsUtilsService implements ICreditsUtilsService {
     _newCreditAmount: number,
     _source: string,
     _description: string,
-    _options?: IAddCreditsOptions,
+    _options?: IResetCreditsOptions,
   ): Promise<void> {
     return undefined;
   }

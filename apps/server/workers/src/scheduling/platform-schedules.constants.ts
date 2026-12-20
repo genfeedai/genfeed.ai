@@ -3,6 +3,7 @@ import { AVATAR_TWIN_TRACKING_SCHEDULE } from '@workers/crons/avatar-twins/cron.
 import { BRANDED_DISPATCH_RECOVERY_SCHEDULE } from '@workers/crons/branded-dispatch-recovery/branded-dispatch-recovery.constants';
 import { CREATOR_SUBSCRIPTION_RENEWAL_SCHEDULE } from '@workers/crons/credits/creator-subscription-renewal.constants';
 import { LIFETIME_DEAL_CREDIT_GRANT_SCHEDULE } from '@workers/crons/credits/lifetime-deal-credit-grant.constants';
+import { USAGE_WEEK_RESET_SCHEDULE } from '@workers/crons/credits/usage-week-reset.constants';
 import { MEDIA_DELIVERY_RECOVERY_SCHEDULE } from '@workers/crons/media-delivery-recovery/media-delivery-recovery.constants';
 import { MEDIA_PERCEPTION_SWEEP_SCHEDULE } from '@workers/crons/media-perception/media-perception.constants';
 import { NEWSLETTER_SENDS_SCHEDULE } from '@workers/crons/newsletter-sends/cron.newsletter-sends.service';
@@ -55,6 +56,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   FAL_MODEL_DISCOVERY: PROVIDER_PRICE_SYNC_TASKS.fal,
   HIGGSFIELD_MODEL_DISCOVERY: PROVIDER_PRICE_SYNC_TASKS.higgsfield,
   LIFETIME_DEAL_CREDIT_GRANT: 'lifetime-deal-credit-grant',
+  USAGE_WEEK_RESET: 'usage-week-reset',
   GLOBAL_TRENDS_REFRESH: 'global-trends-refresh',
   INGREDIENT_METADATA_REFRESH: 'ingredient-metadata-refresh',
   INGREDIENT_PROCESSING_RECONCILE: 'ingredient-processing-reconcile',
@@ -237,6 +239,11 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   // within the hour.
   [PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT]: {
     pattern: LIFETIME_DEAL_CREDIT_GRANT_SCHEDULE,
+    timezone: 'UTC',
+  },
+  // Every 5 minutes: customers see the time their weekly usage resets.
+  [PLATFORM_SCHEDULED_TASKS.USAGE_WEEK_RESET]: {
+    pattern: USAGE_WEEK_RESET_SCHEDULE,
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.GLOBAL_TRENDS_REFRESH]: {

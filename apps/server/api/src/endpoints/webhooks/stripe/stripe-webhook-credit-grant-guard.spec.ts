@@ -249,7 +249,10 @@ describe('Stripe webhook credit grant guard (relink between persist and reconcil
           provide: SubscriptionCreditGrantService,
           useValue: {
             logUnresolvedGrant: vi.fn(),
-            resolvePlanCredits: vi.fn(async () => 5_900),
+            resolvePlanGrant: vi.fn(async () => ({
+              credits: 5_900,
+              metadata: {},
+            })),
           },
         },
         { provide: NotificationsPublisherService, useValue: websocket },
