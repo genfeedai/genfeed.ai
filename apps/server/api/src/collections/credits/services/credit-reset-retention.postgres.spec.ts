@@ -386,6 +386,51 @@ describe.skipIf(!connectionString)(
       expect(await wallet()).toMatchObject({ balance: 146, earnedBalance: 6 });
     });
 
+    const usage = (planCredits: number) =>
+      credits.getCreditUsage(owner.organizationId, {
+        period: 'year',
+        planCredits,
+        resetsAt: inAYear(),
+      });
+
+    it('reads plan usage from the last grant and bought credits as dollars', async () => {
+      await seedWorkspace({ balance: 0 });
+      await renew(1000);
+      await topUp(500);
+      expect(await usage(9999)).toMatchObject({
+        extraUsageUsd: 5,
+        included: { percentUsed: 0 },
+      });
+
+      await spend(250);
+      expect(await usage(9999)).toMatchObject({
+        extraUsageUsd: 5,
+        included: { percentUsed: 25 },
+      });
+
+      await spend(1000);
+      expect(await usage(9999)).toMatchObject({
+        extraUsageUsd: 2.5,
+        included: { percentUsed: 100 },
+      });
+
+      await renew(1000);
+      expect(await usage(9999)).toMatchObject({
+        extraUsageUsd: 2.5,
+        included: { percentUsed: 0 },
+      });
+    });
+
+    it('counts credits held by running generations as used', async () => {
+      await seedWorkspace({ balance: 0, heldAmount: 400 });
+      await renew(1000);
+      await topUp(500);
+      expect(await usage(1000)).toMatchObject({
+        extraUsageUsd: 5,
+        included: { percentUsed: 40 },
+      });
+    });
+
     it('resets while generations hold more credits than the new plan holds', async () => {
       await seedWorkspace({ balance: 300, heldAmount: 300 });
       await renew(100);

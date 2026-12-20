@@ -20,6 +20,7 @@ import {
   creditTransactionOptions,
 } from '@api/collections/credits/services/credit-transaction-options';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
+import { computeCreditUsage } from '@api/collections/credits/services/credit-usage-summary.util';
 import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
@@ -42,9 +43,11 @@ import type {
   IBindCreditReservationOutputInput,
   ICreditReservation,
   ICreditsUtilsService,
+  ICreditUsage,
   ICreditWalletSnapshot,
   ICycleRemainingMetrics,
   IDeductCreditsOptions,
+  IPlanUsagePeriod,
   IReleaseCreditReservationInput,
   IReserveCreditsInput,
   ISettleCreditReservationInput,
@@ -840,6 +843,34 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     );
 
     return { cycleTotal, cycleUsed, remainingPercent };
+  }
+
+  /**
+   * Reads the wallet with the rule a reset applies: plan credits are spent
+   * first, so what a reset would keep is extra usage and the rest is plan.
+   */
+  async getCreditUsage(
+    organizationId: string,
+    planPeriod: IPlanUsagePeriod | null,
+  ): Promise<ICreditUsage> {
+    const wallet = await this.getWalletSnapshot(organizationId);
+    if (!planPeriod) {
+      return computeCreditUsage({ plan: null, wallet });
+    }
+    // Credits held by running generations count as spent already.
+    const retention = await readResetRetention(
+      this.prisma,
+      organizationId,
+      wallet.available - wallet.earned,
+    );
+    return computeCreditUsage({
+      plan: {
+        ...planPeriod,
+        planCredits: retention.planCredits ?? planPeriod.planCredits,
+        retainedCredits: retention.total,
+      },
+      wallet,
+    });
   }
 
   async resetOrganizationCredits(

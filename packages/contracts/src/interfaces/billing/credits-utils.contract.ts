@@ -6,7 +6,11 @@ import type {
   IReserveCreditsInput,
   ISettleCreditReservationInput,
 } from './billing-account.interface';
-import type { ICreditWalletSnapshot } from './credits.interface';
+import type {
+  ICreditUsage,
+  ICreditWalletSnapshot,
+  UsagePeriod,
+} from './credits.interface';
 
 /**
  * Contract for the credits utility service.
@@ -56,6 +60,14 @@ export interface ICycleRemainingMetrics {
   /** Credits spent in the current cycle, net of refunds; any wallet source. */
   cycleUsed: number;
   remainingPercent: number;
+}
+
+/** The subscription period whose included usage is being read. */
+export interface IPlanUsagePeriod {
+  /** What the plan includes, used when no reset has been written yet. */
+  planCredits: number;
+  period: UsagePeriod;
+  resetsAt: Date;
 }
 
 /**
@@ -197,6 +209,17 @@ export interface ICreditsUtilsService {
     cycleWindow: { cycleStartAt: Date; cycleEndAt: Date } | null,
     currentBalance: number,
   ): Promise<ICycleRemainingMetrics>;
+
+  /**
+   * The wallet as customers see it: the share of the plan's included usage
+   * that is spent, and the balance that is spent after it.
+   * `planPeriod` is null without an active subscription.
+   * OSS no-op returns no included usage and unlimited extra usage.
+   */
+  getCreditUsage(
+    organizationId: string,
+    planPeriod: IPlanUsagePeriod | null,
+  ): Promise<ICreditUsage>;
 
   getWalletSnapshot(organizationId: string): Promise<ICreditWalletSnapshot>;
 

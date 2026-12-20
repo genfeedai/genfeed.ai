@@ -158,6 +158,7 @@ export function totalRetained(grants: readonly RetainedCreditGrant[]): number {
  * same billing account is kept too.
  * `total` is what the balance gains; `metadata` goes on the RESET ledger row so
  * the next reset carries the same grants forward with their expiry.
+ * `planCredits` is the allocation the last reset granted, or null before one.
  */
 export const readResetRetention = traced(
   'readResetRetention',
@@ -168,13 +169,14 @@ export const readResetRetention = traced(
     now: Date = new Date(),
   ): Promise<{
     metadata: Record<string, RetainedCreditGrant[]>;
+    planCredits: number | null;
     total: number;
   }> => {
     const ledger = await walletLedgerWhere(client, organizationId);
     // tenant-scope-ignore: walletLedgerWhere carries isDeleted and the organization or its proven billing account on every branch
     const lastReset = await client.creditTransaction.findFirst({
       orderBy: { createdAt: 'desc' },
-      select: { createdAt: true, metadata: true },
+      select: { amount: true, createdAt: true, metadata: true },
       where: { ...ledger, category: CreditTransactionCategory.RESET },
     });
     // tenant-scope-ignore: walletLedgerWhere carries isDeleted and the organization or its proven billing account on every branch
@@ -194,6 +196,7 @@ export const readResetRetention = traced(
     });
     return {
       metadata: { [RETAINED_GRANTS_METADATA_KEY]: retained },
+      planCredits: lastReset?.amount ?? null,
       total: totalRetained(retained),
     };
   },
