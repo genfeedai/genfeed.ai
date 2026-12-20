@@ -8,6 +8,11 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
+// Covered by the Credits page test; it reads the wallet, not the report.
+vi.mock('@/features/settings/account-usage/AccountUsageCard', () => ({
+  default: () => <div data-testid="account-usage" />,
+}));
+
 const entries = vi.hoisted(() => ({ total: 53 }));
 
 const { mockExportUsageCsv, mockGetEntriesPage, mockUseQuery } = vi.hoisted(
@@ -125,13 +130,15 @@ describe('CostUsagePage', () => {
     });
   });
 
-  it('shows credit usage and charts without vendor accounting', async () => {
+  it('shows usage shares and charts without credit totals or vendor accounting', async () => {
     const user = userEvent.setup();
     render(<CostUsagePage />);
     expect(screen.getByRole('heading', { name: 'Usage' })).toBeInTheDocument();
-    expect(screen.getAllByText('18.5 GEN').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('account-usage')).toBeInTheDocument();
+    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(screen.queryByText(/18\.5|GEN\b/)).not.toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Daily credit burn (GEN)' }),
+      screen.getByRole('heading', { name: 'Daily usage (% of this period)' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Daily generations' }),
@@ -187,21 +194,17 @@ describe('CostUsagePage', () => {
       render(<CostUsagePage />);
 
       expect(screen.queryByText('Free')).not.toBeInTheDocument();
-      expect(screen.queryByText('0 GEN')).not.toBeInTheDocument();
-      // KPI card and the brand row both say the spend was not recorded.
-      expect(screen.getAllByText('Not recorded').length).toBeGreaterThanOrEqual(
-        2,
-      );
+      expect(screen.queryByText('0%')).not.toBeInTheDocument();
+      expect(screen.getByText('Not recorded')).toBeInTheDocument();
     });
 
-    it('shows "0 GEN" for a period with no generations and no credits', () => {
+    it('shows "0%" for a period with no generations and no credits', () => {
       mockSummary(0, 0);
       render(<CostUsagePage />);
 
       expect(screen.queryByText('Free')).not.toBeInTheDocument();
       expect(screen.queryByText('Not recorded')).not.toBeInTheDocument();
-      // KPI card and the brand row.
-      expect(screen.getAllByText('0 GEN').length).toBeGreaterThanOrEqual(2);
+      expect(screen.getByText('0%')).toBeInTheDocument();
     });
   });
 
@@ -276,6 +279,8 @@ describe('CostUsagePage', () => {
 
     render(<CostUsagePage lockedBrandId="brand-1" />);
 
+    // A brand page reports that brand, not the account's plan.
+    expect(screen.queryByTestId('account-usage')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(
       await screen.findByRole('menuitem', { name: /^Date range/ }),

@@ -6,10 +6,7 @@ import {
 } from '@genfeedai/config/license';
 import { useAccessState } from '@genfeedai/contexts/providers/access-state/access-state.provider';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import {
-  APP_ROUTES,
-  formatCreditBalanceExact,
-} from '@genfeedai/contracts/constants';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
@@ -95,10 +92,6 @@ function TopbarCreditsStatusContent({
     return null;
   }
 
-  const remaining =
-    balance === null
-      ? null
-      : translate('lowLabel', { balance: formatCreditBalanceExact(balance) });
   const isCritical = status !== 'low';
   const copy = {
     empty: {
@@ -108,7 +101,7 @@ function TopbarCreditsStatusContent({
     },
     low: {
       action: translate('topUp'),
-      label: remaining,
+      label: translate('lowLabel'),
       message: translate('lowMessage'),
     },
     unaffordable: {
@@ -139,9 +132,6 @@ function TopbarCreditsStatusContent({
           )}
         />
         <span className="max-sm:hidden">{copy.label}</span>
-        {isCritical && remaining ? (
-          <span className="tabular-nums">{remaining}</span>
-        ) : null}
         <span
           aria-hidden="true"
           className="text-muted-foreground max-sm:hidden"

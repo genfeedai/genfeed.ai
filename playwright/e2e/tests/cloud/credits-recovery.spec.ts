@@ -33,9 +33,9 @@ test('a failed credit balance explains the failure and recovers without checkout
   const settings = new SettingsPage(page);
   await settings.goToBilling();
   await expect(
-    settings.canvas.getByText('Your credit balance could not be loaded.'),
+    settings.canvas.getByText('Your usage could not be loaded.'),
   ).toBeVisible();
-  await expect(settings.canvas.getByText('Credits Left')).toHaveCount(0);
+  await expect(settings.canvas.getByRole('progressbar')).toHaveCount(0);
   await expect(
     page.getByRole('dialog', { name: 'Request failed', exact: true }),
   ).toHaveCount(0);
@@ -44,12 +44,12 @@ test('a failed credit balance explains the failure and recovers without checkout
   });
 
   isBalanceAvailable = true;
-  await settings.canvas.getByRole('button', { name: 'Retry balance' }).click();
+  await settings.canvas.getByRole('button', { name: 'Retry' }).click();
   await expect(
-    settings.canvas.getByText('500of 625', { exact: true }),
+    settings.canvas.getByRole('progressbar', { name: '20% used' }),
   ).toBeVisible();
   await expect(
-    settings.canvas.getByText('Your credit balance could not be loaded.'),
+    settings.canvas.getByText('Your usage could not be loaded.'),
   ).toHaveCount(0);
   expect(checkoutRequests).toEqual([]);
   await expectNoErrorOverlay(page);

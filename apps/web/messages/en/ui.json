@@ -864,13 +864,23 @@
   },
   "creditsStatus": {
     "buyCredits": "Buy credits",
-    "lowLabel": "{balance} credits left",
+    "lowLabel": "Usage running low",
     "lowMessage": "Top up so generations and automations do not get blocked.",
-    "outLabel": "Out of credits",
+    "outLabel": "No usage left",
     "outMessage": "Top up to keep generating and running workflows.",
     "topUp": "Top up",
-    "unaffordableLabel": "Not enough credits",
+    "unaffordableLabel": "Not enough usage left",
     "unaffordableMessage": "Everything you made stays in your Library. Buy a credit pack or pick a plan to keep generating."
+  },
+  "usageBar": {
+    "available": "Usage available",
+    "extraUsage": "Extra usage available",
+    "left": "{percent}% left",
+    "loading": "Loading usage…",
+    "providers": "Providers",
+    "resets": "Resets",
+    "unavailable": "Usage unavailable",
+    "used": "{percent}% used"
   },
   "uploadModal": {
     "title": "Upload {category}",

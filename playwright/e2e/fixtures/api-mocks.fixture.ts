@@ -793,6 +793,17 @@ export async function mockActiveSubscription(
         planLimit: cycleTotal,
         remainingPercent: cycleTotal > 0 ? (credits / cycleTotal) * 100 : 0,
         total: credits,
+        usage: {
+          extraUsageUsd: 0,
+          included: {
+            percentUsed:
+              cycleTotal > 0
+                ? Math.round((1 - credits / cycleTotal) * 10_000) / 100
+                : 100,
+            period: 'month',
+            resetsAt: '2027-01-15T12:00:00.000Z',
+          },
+        },
       }),
     );
     if (route.request().method() !== 'GET' || body === undefined) {

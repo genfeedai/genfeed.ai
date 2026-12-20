@@ -203,19 +203,15 @@
       }
     },
     "creditsBalance": {
-      "unavailableTitle": "Créditos no disponibles",
-      "unavailableDescription": "Los créditos no están disponibles para el entorno de ejecución actual.",
-      "balance": "Saldo",
-      "creditsLeft": "Créditos restantes",
-      "cycleNote": "Basado en el total de este ciclo: créditos de suscripción más los paquetes comprados en este ciclo.",
-      "loadError": "No se pudo cargar tu saldo de créditos.",
-      "lowCreditsWarning": "Aviso de créditos bajos: tu organización tiene menos de 1.000 créditos.",
-      "ofTotal": "de {total}",
-      "progressLabel": "Créditos restantes este ciclo",
+      "unavailableTitle": "Uso no disponible",
+      "unavailableDescription": "El uso no está disponible en el entorno actual.",
+      "usage": "Uso",
+      "loadError": "No se pudo cargar tu uso.",
+      "retryUsage": "Reintentar",
+      "leftNote": "Es lo que queda de los créditos añadidos a tu cuenta. No se restablece.",
+      "extraNote": "El uso adicional proviene de los créditos que añadiste. Se usa después de tu plan y no se restablece.",
       "referralDescription": "Comparte tu enlace de afiliado y gana con las compras de créditos de los clientes referidos.",
       "referralTitle": "Gana un 10 % en créditos",
-      "resets": "Se restablece",
-      "retryBalance": "Reintentar el saldo",
       "viewReferrals": "Ver afiliados"
     },
     "members": {
@@ -4020,7 +4016,6 @@
     "billingAccount": {
       "linked": "Vinculada",
       "linkedHeading": "Vinculada a una cuenta de facturación compartida",
-      "monthlyBudgetLabel": "Presupuesto mensual",
       "notLinked": "No vinculada",
       "sharedDescription": "Esta organización comparte la facturación con otras organizaciones. Pide a un propietario o administrador de la cuenta de facturación los detalles del monedero y entre organizaciones.",
       "title": "Cuenta de facturación",

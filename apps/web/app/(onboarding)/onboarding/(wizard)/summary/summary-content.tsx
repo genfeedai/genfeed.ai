@@ -251,16 +251,6 @@ export default function SummaryContent() {
                   )}
                 </span>
               </div>
-              <div className="flex items-start justify-between gap-4 border-t border-border pt-3">
-                <span className="text-muted-foreground">
-                  {translate('creditsBalance')}
-                </span>
-                <span className="text-right text-foreground">
-                  {billingValue(() =>
-                    (billingState?.creditsBalance ?? 0).toLocaleString(),
-                  )}
-                </span>
-              </div>
             </div>
           </Card>
         ) : null}

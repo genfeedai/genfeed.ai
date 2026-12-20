@@ -24,11 +24,15 @@ const INCLUDED_USAGE_STATUSES: ReadonlySet<string> = new Set([
   SubscriptionStatus.TRIALING,
 ]);
 
-/** The period whose included usage resets next, or null without one. */
+/** The period whose included usage is being spent, or null without one. */
 export function getPlanUsagePeriod(input: {
   cycleWindow: CreditCycleWindow | null;
   planCredits: number;
-  subscription: { plan?: string | null; status?: string | null } | null;
+  subscription: {
+    cancelAtPeriodEnd?: boolean | null;
+    plan?: string | null;
+    status?: string | null;
+  } | null;
 }): IPlanUsagePeriod | null {
   const { cycleWindow, planCredits, subscription } = input;
   const period = USAGE_PERIOD_BY_PLAN.get(subscription?.plan ?? '');
@@ -39,7 +43,11 @@ export function getPlanUsagePeriod(input: {
   ) {
     return null;
   }
-  return { period, planCredits, resetsAt: cycleWindow.cycleEndAt };
+  return {
+    period,
+    planCredits,
+    resetsAt: subscription?.cancelAtPeriodEnd ? null : cycleWindow.cycleEndAt,
+  };
 }
 
 const toUsd = (credits: number): number =>
@@ -75,7 +83,7 @@ export function computeCreditUsage(input: {
       percentUsed:
         Math.round(Math.min(100, Math.max(0, percentUsed)) * 100) / 100,
       period: plan.period,
-      resetsAt: plan.resetsAt.toISOString(),
+      resetsAt: plan.resetsAt?.toISOString() ?? null,
     },
   };
 }

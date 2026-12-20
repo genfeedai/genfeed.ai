@@ -17,7 +17,13 @@ const plan = (planCredits: number, retainedCredits = 0) => ({
 });
 
 describe('getPlanUsagePeriod', () => {
-  const read = (subscription: { plan?: string; status?: string } | null) =>
+  const read = (
+    subscription: {
+      cancelAtPeriodEnd?: boolean;
+      plan?: string;
+      status?: string;
+    } | null,
+  ) =>
     getPlanUsagePeriod({
       cycleWindow: subscription
         ? getSubscriptionCycleWindow({
@@ -52,12 +58,31 @@ describe('getPlanUsagePeriod', () => {
     expect(read({ plan: planName, status })).toBeNull();
   });
 
+  it('has no reset date when the plan ends with its period', () => {
+    expect(
+      read({
+        cancelAtPeriodEnd: true,
+        plan: SubscriptionPlan.MONTHLY,
+        status: SubscriptionStatus.ACTIVE,
+      }),
+    ).toEqual({ period: 'month', planCredits: 1900, resetsAt: null });
+  });
+
   it('has no period without a subscription', () => {
     expect(read(null)).toBeNull();
   });
 });
 
 describe('computeCreditUsage', () => {
+  it('reports no reset date for a plan that is ending', () => {
+    expect(
+      computeCreditUsage({
+        plan: { ...plan(1000), resetsAt: null },
+        wallet: { available: 750, earned: 0 },
+      }).included,
+    ).toEqual({ percentUsed: 25, period: 'month', resetsAt: null });
+  });
+
   it('reports plan usage apart from bought and earned balances', () => {
     expect(
       computeCreditUsage({

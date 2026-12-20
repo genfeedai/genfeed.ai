@@ -548,6 +548,14 @@ const UI_TEST_MESSAGES = {
     },
   },
   ui: {
+    creditsStatus: { lowLabel: 'Usage running low' },
+    usageBar: {
+      available: 'Usage available',
+      extraUsage: 'Extra usage available',
+      left: '{percent}% left',
+      resets: 'Resets',
+      used: '{percent}% used',
+    },
     assetLabel: { untitled: 'Untitled asset' },
     usageCostNote: {
       large: 'Uses about {percent}% of your remaining usage',

@@ -28,8 +28,10 @@ const editModel = MODEL_KEYS.REPLICATE_IDEOGRAM_AI_IDEOGRAM_4_5;
 const fluxEditModel = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE_EDIT;
 const sourceId = 'spend-source-e2e';
 const outputId = 'spend-output-e2e';
+// The low-usage line sits between them, so the spend shows without a number.
 const startingBalance = 500;
 const balanceAfterSpend = 436;
+const lowUsageThreshold = 450;
 
 const pixel = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII=',
@@ -173,6 +175,7 @@ async function mountPlayground(
     return route.fulfill({
       json: {
         ...bootstrap,
+        access: { ...bootstrap.access, lowCreditThreshold: lowUsageThreshold },
         currentUser: {
           ...bootstrap.currentUser,
           settings: {
@@ -362,9 +365,8 @@ test.describe('Studio generation spend', () => {
     const { editor, generationBodies, generationWrites, wallet } =
       await mountPlayground(page, { routedModelKey: imageModel });
     const walletBlock = await openWallet(page);
-    await expect(walletBlock).toContainText(
-      new RegExp(`${startingBalance}\\s*GEN`),
-    );
+    await expect(walletBlock).toContainText('Usage available');
+    await expect(walletBlock).not.toContainText(String(startingBalance));
     await page.keyboard.press('Escape');
     const requestsBeforeSpend = wallet.requests;
     await editor.fill('A lighthouse at dusk');
@@ -390,9 +392,9 @@ test.describe('Studio generation spend', () => {
     await expect
       .poll(() => wallet.requests)
       .toBeGreaterThan(requestsBeforeSpend);
-    await expect(await openWallet(page)).toContainText(
-      new RegExp(`${balanceAfterSpend}\\s*GEN`),
-    );
+    const spentWallet = await openWallet(page);
+    await expect(spentWallet).toContainText(/running low/i);
+    await expect(spentWallet).not.toContainText(String(balanceAfterSpend));
     await expectNoErrorOverlay(page);
   });
 
