@@ -112,7 +112,7 @@ export class ActivitiesController {
     // owner, an admin and an operator are not limited (`undefined`).
     const accessibleBrandIds =
       organizationId && !isSuperAdmin
-        ? (await this.brandAccess.resolve(resolveKnowledgeActor(user))).brandIds
+        ? await this.loadMemberBrandIds(user)
         : undefined;
 
     // The brands whose own rows the list returns; undefined for all of them.
@@ -212,6 +212,24 @@ export class ActivitiesController {
     return isCrossTenantList ? await crossOrgUnsafe(run) : await run();
   }
 
+  /** The only brands a limited member reads; undefined for an owner or admin. */
+  private async loadMemberBrandIds(
+    user: User,
+  ): Promise<readonly string[] | undefined> {
+    return (await this.brandAccess.resolve(resolveKnowledgeActor(user)))
+      .brandIds;
+  }
+
+  /** The same limit on a read-state change, which can reach folded rows. */
+  private async loadWriterBrandIds(
+    request: Request,
+    user: User,
+  ): Promise<readonly string[] | undefined> {
+    return user.organizationId && !getIsSuperAdmin(user, request)
+      ? await this.loadMemberBrandIds(user)
+      : undefined;
+  }
+
   @Get()
   // Members list activities scoped by brand/org (preferred over nested duals).
   // Superadmins without filters still see all non-deleted activities.
@@ -292,6 +310,10 @@ export class ActivitiesController {
     const data: ActivityDocument = await this.activitiesService.patch(
       activityId,
       updateActivityDto,
+      [],
+      updateActivityDto.isRead
+        ? await this.loadWriterBrandIds(request, user)
+        : undefined,
     );
     return serializeSingle(request, ActivitySerializer, data);
   }
@@ -300,7 +322,7 @@ export class ActivitiesController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async bulkUpdate(
-    @Req() _request: Request,
+    @Req() request: Request,
     @Body() bulkUpdateDto: BulkUpdateActivitiesDto,
     @CurrentUser() user: User,
   ): Promise<{ updated: string[]; failed: string[]; message: string }> {
@@ -316,6 +338,9 @@ export class ActivitiesController {
       ids,
       ...(typeof isDeleted === 'boolean' ? { isDeleted } : {}),
       ...(typeof isRead === 'boolean' ? { isRead } : {}),
+      memberBrandIds: isRead
+        ? await this.loadWriterBrandIds(request, user)
+        : undefined,
       organizationId: user.organizationId.toString(),
       userId: (user.userId ?? user.id).toString(),
     });

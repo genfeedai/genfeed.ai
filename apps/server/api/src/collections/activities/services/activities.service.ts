@@ -28,6 +28,7 @@ import {
 } from '@api/services/activity-recording/activity-folding';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
+import type { PopulateInput } from '@api/shared/services/base/base-query-normalization.adapter';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import {
@@ -297,9 +298,12 @@ export class ActivitiesService extends BaseService<
     });
   }
 
+  /** `memberBrandIds` limits which folded rows are marked read with the row. */
   override async patch(
     id: string,
     updateDto: Partial<UpdateActivityDto> | Record<string, unknown>,
+    populate: PopulateInput = [],
+    memberBrandIds?: readonly string[],
   ): Promise<ActivityDocument> {
     // The base `patch` writes by id; resolve the pre-read under the request tenant.
     const tenantOrganizationId = getTenantContext()?.organizationId;
@@ -311,10 +315,14 @@ export class ActivitiesService extends BaseService<
       existing,
     );
 
-    const updated = await super.patch(id, { ...mutation });
+    const updated = await super.patch(id, { ...mutation }, populate);
     if (updateDto.isRead === true && existing?.organizationId) {
       const access = { organizationId: existing.organizationId };
-      const foldedRows = await this.loadUnreadFoldedRows(access, [id]);
+      const foldedRows = await this.loadUnreadFoldedRows(
+        access,
+        [id],
+        memberBrandIds,
+      );
       if (foldedRows.length) {
         await this.prisma.$transaction(this.markRowsRead(access, foldedRows));
       }
@@ -336,17 +344,24 @@ export class ActivitiesService extends BaseService<
   /**
    * The rows a listed row stands for have no row of their own to open. `access`
    * is the proof the listed rows passed, which each folded row must pass too.
+   * A limited member leaves the ones they cannot read as they are.
    */
   private async loadUnreadFoldedRows(
     access: ActivityAccess,
     ids: string[],
+    memberBrandIds?: readonly string[],
   ): Promise<Pick<ActivityDocument, 'data' | 'id'>[]> {
     // sql-risk-audit: ignore unbounded-read -- Only the rows folded into the given ones: a generation's charges or a post's events. A take could leave one unread that nobody can open.
     // tenant-scope-ignore: `access` is the caller's owner-or-organization proof, applied to every folded row
     return await this.prisma.activity.findMany({
       select: { data: true, id: true },
       where: {
-        AND: [FOLDED_WHERE, UNREAD_WHERE, access],
+        AND: [
+          FOLDED_WHERE,
+          UNREAD_WHERE,
+          access,
+          readableFoldedRows(memberBrandIds),
+        ],
         foldedIntoId: { in: ids },
         isDeleted: false,
       },
@@ -398,17 +413,21 @@ export class ActivitiesService extends BaseService<
    * `isRead` has to be merged into each row's `data` JSON without clobbering
    * the sibling keys `bulkPatch` destroys).
    *
-   * Marking a row read also marks the rows folded into it. They are extra
+   * Marking a row read also marks the rows folded into it that the caller may
+   * read. They are extra
    * writes, so the result still reports only the supplied ids.
    */
   async bulkUpdateScoped(params: {
     ids: string[];
     isDeleted?: boolean;
     isRead?: boolean;
+    /** The only brands a limited member reads; undefined for everyone else. */
+    memberBrandIds?: readonly string[];
     organizationId: string;
     userId: string;
   }): Promise<{ failed: string[]; updated: string[] }> {
-    const { ids, isDeleted, isRead, organizationId, userId } = params;
+    const { ids, isDeleted, isRead, memberBrandIds, organizationId, userId } =
+      params;
 
     if (!ids || ids.length === 0) {
       return { failed: [], updated: [] };
@@ -465,7 +484,7 @@ export class ActivitiesService extends BaseService<
         }
       } else {
         const foldedRows = isRead
-          ? await this.loadUnreadFoldedRows(access, writeIds)
+          ? await this.loadUnreadFoldedRows(access, writeIds, memberBrandIds)
           : [];
         await this.prisma.$transaction([
           ...writeIds.map((id) => {

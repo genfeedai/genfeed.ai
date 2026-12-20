@@ -2,6 +2,8 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ActivitiesController } from '@api/collections/activities/controllers/activities.controller';
 import { ActivitiesQueryDto } from '@api/collections/activities/dto/activities-query.dto';
+import type { BulkUpdateActivitiesDto } from '@api/collections/activities/dto/bulk-update-activities.dto';
+import type { UpdateActivityDto } from '@api/collections/activities/dto/update-activity.dto';
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import {
   activity,
@@ -32,6 +34,8 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
     _serializer: unknown,
     data: unknown,
   ) => data,
+  serializeSingle: (_request: unknown, _serializer: unknown, data: unknown) =>
+    data,
 }));
 
 const rows = [
@@ -202,18 +206,29 @@ describe('activity feed brand access', () => {
 describe('charges behind a generation a restricted member can see', () => {
   const generation = 'generation-video-1';
 
-  /** A read video whose own-brand charge is read, and its brandless one not. */
-  function feedFor(role: MemberRole, brandIds: string[]) {
-    const asset = video('video-1');
-    const read = { data: { isRead: true }, isRead: true };
+  const READ = { data: { isRead: true }, isRead: true };
+
+  function activityRows(state: Row = READ): Row[] {
     const folded = { foldedIntoId: generation };
+    return [
+      { ...generationRow(video('video-1'), state) },
+      { ...chargeRow('tx-own', { ...state, ...folded }) },
+      { ...chargeRow('tx-brandless', { ...folded, brandId: null }) },
+    ];
+  }
+
+  /** A read video whose own-brand charge is read, and its brandless one not. */
+  function feedFor(
+    role: MemberRole,
+    brandIds: string[],
+    activities = activityRows(),
+  ) {
+    const asset = video('video-1');
     const service = new ActivitiesService(
       asPrismaService({
-        activity: table([
-          { ...generationRow(asset, read) },
-          { ...chargeRow('tx-own', { ...read, ...folded }) },
-          { ...chargeRow('tx-brandless', { ...folded, brandId: null }) },
-        ]),
+        $transaction: async (writes: Promise<unknown>[]) =>
+          await Promise.all(writes),
+        activity: table(activities),
         creditTransaction: table([
           charge('tx-own', 70, paidFor('video-1')),
           charge('tx-brandless', 8, { ...paidFor('video-1'), brandId: null }),
@@ -278,4 +293,54 @@ describe('charges behind a generation a restricted member can see', () => {
       await idsListedFor(controller, member, { search: 'tx-brandless' }),
     ).toEqual([generation]);
   });
+
+  const markRead = {
+    'one row': (controller: ActivitiesController) =>
+      controller.update(
+        {} as Request,
+        generation,
+        { isRead: true } as UpdateActivityDto,
+        member,
+      ),
+    'several rows': (controller: ActivitiesController) =>
+      controller.bulkUpdate(
+        {} as Request,
+        { ids: [generation], isRead: true } as BulkUpdateActivitiesDto,
+        member,
+      ),
+  };
+
+  it.each(Object.entries(markRead))(
+    'leaves a charge they cannot read unread when they mark %s read',
+    async (_name, mark) => {
+      const activities = activityRows({});
+      const controller = feedFor(MemberRole.CREATOR, ['brand-1'], activities);
+
+      await mark(controller);
+
+      expect(activities.map(({ data }) => (data as Row).isRead)).toEqual([
+        true,
+        true,
+        undefined,
+      ]);
+      expect(
+        await controller.unreadCount({} as Request, query(), member),
+      ).toEqual({ unreadCount: 0 });
+    },
+  );
+
+  it.each(Object.entries(markRead))(
+    'marks every charge read when an organization admin marks %s read',
+    async (_name, mark) => {
+      const activities = activityRows({});
+
+      await mark(feedFor(MemberRole.ADMIN, [], activities));
+
+      expect(activities.map(({ data }) => (data as Row).isRead)).toEqual([
+        true,
+        true,
+        true,
+      ]);
+    },
+  );
 });

@@ -268,6 +268,15 @@ describe('generation credit amounts', () => {
       } as IActivity),
     ).toBe('\u221212');
   });
+  it('shows the total when the reader may read none of its charges', () => {
+    expect(
+      getGenerationCreditAmount({
+        foldedActivityIds: [],
+        key: ActivityKeys.image.generate.processing,
+        value: '{"credits":12}',
+      }),
+    ).toBe(12);
+  });
 });
 
 describe('activity output and timing', () => {
