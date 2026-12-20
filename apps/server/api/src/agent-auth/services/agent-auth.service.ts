@@ -3,18 +3,15 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { hashToken, toBase64Url } from '@api/auth/shared/pkce.util';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { isCloudDeployment } from '@genfeedai/config';
-import { ApiKeyCategory, PlatformRole } from '@genfeedai/contracts';
+import { ApiKeyCategory } from '@genfeedai/contracts';
 import {
   API_KEY_SCOPE_PRESETS,
   APP_ROUTES,
 } from '@genfeedai/contracts/constants';
-import { hasApiAccess, PLAN_LABELS } from '@genfeedai/pricing';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
-  ForbiddenException,
   GoneException,
   Injectable,
   UnauthorizedException,
@@ -262,10 +259,6 @@ export class AgentAuthService {
       );
     }
 
-    await this.assertApiAccess(
-      registration.userId,
-      registration.organizationId,
-    );
     const activeKeyCount = await this.prisma.apiKey.count({
       where: {
         isRevoked: false,
@@ -398,36 +391,6 @@ export class AgentAuthService {
   private assertActive(registration: AgentAuthRegistrationRecord): void {
     if (registration.revokedAt || registration.expiresAt <= new Date()) {
       throw new GoneException('This registration expired or was revoked.');
-    }
-  }
-
-  private async assertApiAccess(
-    userId: string,
-    organizationId: string,
-  ): Promise<void> {
-    if (!isCloudDeployment()) {
-      return;
-    }
-
-    const [user, setting] = await Promise.all([
-      this.prisma.user.findFirst({
-        select: { platformRole: true },
-        where: { id: userId, isDeleted: false },
-      }),
-      this.prisma.organizationSetting.findUnique({
-        select: { subscriptionTier: true },
-        where: { organizationId },
-      }),
-    ]);
-    if (
-      user?.platformRole !== PlatformRole.SUPERADMIN &&
-      !hasApiAccess(setting?.subscriptionTier)
-    ) {
-      throw new ForbiddenException({
-        code: 'PLAN_LIMIT_EXCEEDED',
-        detail: `API access is available on paid plans. Upgrade to ${PLAN_LABELS.scale} before authorizing an agent.`,
-        title: 'API access requires a paid plan',
-      });
     }
   }
 

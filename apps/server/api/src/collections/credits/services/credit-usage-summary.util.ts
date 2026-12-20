@@ -1,4 +1,8 @@
 import type { CreditCycleWindow } from '@api/collections/credits/services/credit-cycle-window.util';
+import { readResetRetention } from '@api/collections/credits/services/credit-reset-retention.util';
+import { readUsageWeek } from '@api/collections/credits/services/usage-week.util';
+import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SubscriptionPlan, SubscriptionStatus } from '@genfeedai/contracts';
 import type {
   ICreditUsage,
@@ -7,6 +11,8 @@ import type {
   UsagePeriod,
 } from '@genfeedai/contracts/interfaces/billing';
 import { PAYG_CREDITS_PER_USD } from '@genfeedai/pricing';
+import { Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 const USAGE_PERIOD_BY_PLAN: ReadonlyMap<string, UsagePeriod> = new Map([
   [SubscriptionPlan.MONTHLY, 'month'],
@@ -45,7 +51,9 @@ const toUsd = (credits: number): number =>
  * so the whole balance is extra usage.
  */
 export function computeCreditUsage(input: {
-  plan: (IPlanUsagePeriod & { retainedCredits: number }) | null;
+  plan:
+    | (IPlanUsagePeriod & { expiredCredits: number; retainedCredits: number })
+    | null;
   wallet: Pick<ICreditWalletSnapshot, 'available' | 'earned'>;
 }): ICreditUsage {
   const { plan, wallet } = input;
@@ -57,7 +65,8 @@ export function computeCreditUsage(input: {
     wallet.available,
     plan.retainedCredits + wallet.earned,
   );
-  const planCreditsLeft = wallet.available - extraCredits;
+  // Expired credits are neither: nothing to offer, and not plan credits.
+  const planCreditsLeft = wallet.available - extraCredits - plan.expiredCredits;
   const percentUsed = (1 - planCreditsLeft / plan.planCredits) * 100;
 
   return {
@@ -70,3 +79,51 @@ export function computeCreditUsage(input: {
     },
   };
 }
+
+/**
+ * Reads the wallet with the rule a reset applies: plan credits are spent first,
+ * so what a reset would keep is extra usage and the rest is plan. The balance
+ * and the ledger come from one snapshot, so a reset that commits between the
+ * two reads cannot pair the old balance with the new allocation.
+ */
+export const readCreditUsage = traced(
+  'readCreditUsage',
+  async (input: {
+    organizationId: string;
+    planPeriod: IPlanUsagePeriod | null;
+    prisma: PrismaService;
+    readWallet: (
+      tx?: PrismaTransactionClient,
+    ) => Promise<Pick<ICreditWalletSnapshot, 'available' | 'earned'>>;
+  }): Promise<ICreditUsage> => {
+    const { organizationId, planPeriod, prisma, readWallet } = input;
+    if (!planPeriod) {
+      return computeCreditUsage({ plan: null, wallet: await readWallet() });
+    }
+    return await prisma.$transaction(
+      async (tx) => {
+        const wallet = await readWallet(tx);
+        // Credits held by running generations count as spent already.
+        const retention = await readResetRetention(
+          tx,
+          organizationId,
+          wallet.available - wallet.earned,
+        );
+        const usageWeek = readUsageWeek(retention.lastReset?.metadata);
+        return computeCreditUsage({
+          plan: {
+            ...planPeriod,
+            ...(usageWeek
+              ? { period: 'week' as const, resetsAt: usageWeek.weekEndsAt }
+              : {}),
+            expiredCredits: retention.expiredTotal,
+            planCredits: retention.lastReset?.amount ?? planPeriod.planCredits,
+            retainedCredits: retention.total,
+          },
+          wallet,
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  },
+);

@@ -143,13 +143,6 @@ export default function GenerationSetupTypeBar({
               onCheckedChange={(isChecked) => videoDraft.onChange(isChecked)}
             >
               <span className="text-xs">{translate('modeDraft')}</span>
-              {typeof videoDraft.credits === 'number' ? (
-                <span className="ml-auto pl-2 text-xs normal-case text-muted-foreground">
-                  {translate('modeDraftCredits', {
-                    credits: videoDraft.credits,
-                  })}
-                </span>
-              ) : null}
             </DropdownMenuCheckboxItem>
           ) : null}
         </DropdownMenuContent>

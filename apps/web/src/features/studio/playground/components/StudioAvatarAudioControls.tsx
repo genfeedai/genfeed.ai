@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { logger } from '@services/core/logger.service';
 import { VoicesService } from '@services/ingredients/voices.service';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -18,6 +19,7 @@ import {
 import { resolveStudioAssetUrl } from '@/features/studio/playground/utils/studio-playground-asset';
 import type { StudioAvatarAudioControlsProps } from '@/features/studio/props/studio-playground-composer.props';
 import { requestTopbarBalancesRefresh } from '@/hooks/data/billing/use-topbar-balances/request-topbar-balances-refresh';
+import { useTopbarBalances } from '@/hooks/data/billing/use-topbar-balances/use-topbar-balances';
 
 /**
  * Hear the script before paying for the video. The kept audio drives the
@@ -36,18 +38,13 @@ export default function StudioAvatarAudioControls({
   const [hasFailed, setHasFailed] = useState(false);
   const request = buildStudioAvatarSpeechRequest(settings, script);
   const estimate = useStudioSpeechEstimate(request);
+  const { genfeedBalance } = useTopbarBalances();
   const audio = resolveStudioAvatarAudio(settings, script);
 
   if (!request) return null;
 
-  const price =
-    estimate.status === 'loading'
-      ? translate('priceLoading')
-      : estimate.credits === null
-        ? translate('priceUnavailable')
-        : estimate.billingMode === 'byok'
-          ? translate('ownKey')
-          : translate('price', { credits: estimate.credits });
+  const isPriceUnavailable =
+    estimate.status !== 'loading' && estimate.credits === null;
 
   const speak = async () => {
     setIsGenerating(true);
@@ -103,12 +100,21 @@ export default function StudioAvatarAudioControls({
           variant={ButtonVariant.GHOST}
         />
       ) : null}
-      <InlineMessage size="xs" tone="muted">
-        <MetaLine
-          isInline
-          items={[price, audio ? translate('approved') : null]}
-        />
-      </InlineMessage>
+      {isPriceUnavailable || audio ? (
+        <InlineMessage size="xs" tone="muted">
+          <MetaLine
+            isInline
+            items={[
+              isPriceUnavailable ? translate('priceUnavailable') : null,
+              audio ? translate('approved') : null,
+            ]}
+          />
+        </InlineMessage>
+      ) : null}
+      <UsageCostNote
+        credits={estimate.billingMode === 'byok' ? null : estimate.credits}
+        remaining={genfeedBalance}
+      />
       {hasFailed ? (
         <InlineMessage size="xs" tone="error">
           {translate('failed')}

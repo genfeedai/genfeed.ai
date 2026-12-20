@@ -313,7 +313,11 @@ describe('SubscriptionsController', () => {
       mockCreditsUtilsService.getCreditUsage.mockImplementationOnce(
         async (_organizationId: string, planPeriod: IPlanUsagePeriod | null) =>
           computeCreditUsage({
-            plan: planPeriod && { ...planPeriod, retainedCredits: 250 },
+            plan: planPeriod && {
+              ...planPeriod,
+              expiredCredits: 0,
+              retainedCredits: 250,
+            },
             wallet: { available: 1200, earned: 0 },
           }),
       );

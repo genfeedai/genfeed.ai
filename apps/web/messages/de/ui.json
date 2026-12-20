@@ -535,6 +535,10 @@
     "elapsed": "{time} vergangen",
     "outputs": "{count} von {total} bereit"
   },
+  "usageCostNote": {
+    "large": "Verbraucht etwa {percent} % Ihres restlichen Kontingents",
+    "notEnough": "Nicht genug Kontingent übrig"
+  },
   "postBatch": {
     "asset": {
       "thumbnail": "Vorschaubild von {name}",

@@ -12,7 +12,6 @@
  *
  * Enforcement lives in the API:
  *   - seat gate:    apps/server/api/src/helpers/guards/member-credits/member-credits.guard.ts
- *   - issuance gate:  apps/server/api/src/helpers/guards/api-access/api-access.guard.ts
  *   - rate limiting:  apps/server/api/src/collections/api-keys/services/api-keys.service.ts
  *   - BYOK gate:      apps/server/api/src/services/byok/byok.service.ts (paid subscription grant)
  *
@@ -25,19 +24,13 @@ import { SubscriptionTier } from '@genfeedai/contracts';
 
 export type TierLimit = number | null;
 
-export type ApiTierEntitlement = {
-  /** Whether the tier may mint API keys and authenticate requests with them. */
-  apiAccess: boolean;
+export type TierPlanEntitlement = {
   /**
    * Requests-per-minute ceiling applied to API-key-authenticated requests.
-   *  - a positive number → that per-minute limit
-   *  - `0`               → no API access (the limiter denies every request)
-   *  - `null`            → no platform-enforced ceiling (Enterprise: custom / negotiated per SLA)
+   * Every plan can create and use API keys; only this ceiling differs. `null`
+   * means no platform-enforced ceiling (Enterprise: negotiated per SLA).
    */
-  apiRateLimit: number | null;
-};
-
-export type TierPlanEntitlement = ApiTierEntitlement & {
+  apiRateLimit: TierLimit;
   /** Connected brand kits. `null` means no platform-enforced product cap. */
   brandLimit: TierLimit;
   /**
@@ -106,7 +99,6 @@ export const TIER_PLAN_ENTITLEMENTS: Record<
   TierPlanEntitlement
 > = {
   [SubscriptionTier.FREE]: {
-    apiAccess: true,
     apiRateLimit: FREE_API_RATE_LIMIT,
     brandLimit: PLAN_LIMIT_UNLIMITED,
     byokAccess: false,
@@ -116,7 +108,6 @@ export const TIER_PLAN_ENTITLEMENTS: Record<
     trainingAccess: false,
   },
   [SubscriptionTier.CREATOR]: {
-    apiAccess: true,
     apiRateLimit: CREATOR_API_RATE_LIMIT,
     brandLimit: PLAN_LIMIT_UNLIMITED,
     byokAccess: false,
@@ -126,7 +117,6 @@ export const TIER_PLAN_ENTITLEMENTS: Record<
     trainingAccess: false,
   },
   [SubscriptionTier.PRO]: {
-    apiAccess: true,
     apiRateLimit: PRO_API_RATE_LIMIT,
     brandLimit: PLAN_LIMIT_UNLIMITED,
     byokAccess: true,
@@ -136,7 +126,6 @@ export const TIER_PLAN_ENTITLEMENTS: Record<
     trainingAccess: false,
   },
   [SubscriptionTier.TEAM]: {
-    apiAccess: true,
     apiRateLimit: TEAM_API_RATE_LIMIT,
     brandLimit: PLAN_LIMIT_UNLIMITED,
     byokAccess: true,
@@ -146,7 +135,6 @@ export const TIER_PLAN_ENTITLEMENTS: Record<
     trainingAccess: false,
   },
   [SubscriptionTier.SCALE]: {
-    apiAccess: true,
     apiRateLimit: SCALE_API_RATE_LIMIT,
     brandLimit: PLAN_LIMIT_UNLIMITED,
     byokAccess: true,
@@ -156,7 +144,6 @@ export const TIER_PLAN_ENTITLEMENTS: Record<
     trainingAccess: true,
   },
   [SubscriptionTier.ENTERPRISE]: {
-    apiAccess: true,
     apiRateLimit: null,
     brandLimit: PLAN_LIMIT_UNLIMITED,
     byokAccess: true,
@@ -166,22 +153,6 @@ export const TIER_PLAN_ENTITLEMENTS: Record<
     trainingAccess: true,
   },
 };
-
-/**
- * API-only projection kept for existing call sites and tests.
- */
-export const TIER_API_ENTITLEMENTS: Record<
-  SubscriptionTier,
-  ApiTierEntitlement
-> = Object.fromEntries(
-  Object.entries(TIER_PLAN_ENTITLEMENTS).map(([tier, entitlement]) => [
-    tier,
-    {
-      apiAccess: entitlement.apiAccess,
-      apiRateLimit: entitlement.apiRateLimit,
-    },
-  ]),
-) as Record<SubscriptionTier, ApiTierEntitlement>;
 
 /**
  * Default entitlement for unknown/empty tiers. In managed cloud, an org with
@@ -203,25 +174,6 @@ export function getPlanEntitlementForTier(
   return (
     TIER_PLAN_ENTITLEMENTS[tier as SubscriptionTier] ?? DEFAULT_PLAN_ENTITLEMENT
   );
-}
-
-/**
- * Resolve the API entitlement for a subscription tier. Unknown/empty tiers get
- * the free tier's entitlement.
- */
-export function getApiEntitlementForTier(
-  tier: string | null | undefined,
-): ApiTierEntitlement {
-  const entitlement = getPlanEntitlementForTier(tier);
-  return {
-    apiAccess: entitlement.apiAccess,
-    apiRateLimit: entitlement.apiRateLimit,
-  };
-}
-
-/** Whether a tier may create and use API keys. */
-export function hasApiAccess(tier: string | null | undefined): boolean {
-  return getApiEntitlementForTier(tier).apiAccess;
 }
 
 /** Whether a tier may bring its own provider keys (BYOK). Pro and above. */
@@ -250,12 +202,12 @@ export function hasTrainingAccess(tier: string | null | undefined): boolean {
 
 /**
  * Per-minute rate limit for a tier. `null` means no platform-enforced ceiling
- * (Enterprise custom); `0` means the tier has no API access.
+ * (Enterprise custom).
  */
 export function getApiRateLimitForTier(
   tier: string | null | undefined,
 ): number | null {
-  return getApiEntitlementForTier(tier).apiRateLimit;
+  return getPlanEntitlementForTier(tier).apiRateLimit;
 }
 
 /** Connected brand-kit limit for a tier. `null` means unlimited. */

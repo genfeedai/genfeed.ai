@@ -62,8 +62,6 @@
     "assetName": "Nombre del recurso",
     "copyPrompt": "Copiar el prompt",
     "created": "Creado",
-    "credits": "Créditos",
-    "creditsReserved": "{count} (en curso)",
     "deletedReference": "Referencia eliminada",
     "description": "Descripción",
     "descriptionFailed": "No se pudo guardar la descripción. Inténtalo de nuevo.",
