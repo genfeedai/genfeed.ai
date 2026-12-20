@@ -28,7 +28,8 @@ describe('splitChatText', () => {
     expect(parts.join('')).toBe(text);
     for (const part of parts) {
       expect(part.length).toBeLessThanOrEqual(10);
-      expect(part.isWellFormed()).toBe(true);
+      // Encoding throws on half of a split emoji.
+      expect(() => encodeURIComponent(part)).not.toThrow();
     }
   });
 });
