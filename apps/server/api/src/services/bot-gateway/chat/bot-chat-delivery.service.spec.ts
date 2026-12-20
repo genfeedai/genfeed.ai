@@ -74,10 +74,18 @@ describe('BotChatDeliveryService', () => {
     status: IngredientStatus.GENERATED,
     workflowExecutionId: 'run-1',
   };
+  /** Everything the person sees in the chat, in order. */
+  let received: unknown[][];
   let service: BotChatDeliveryService;
 
   beforeEach(() => {
     vi.resetAllMocks();
+    received = [];
+    const receive = async (...sent: unknown[]) => {
+      received.push(sent);
+    };
+    transport.sendMedia.mockImplementation(receive);
+    transport.sendText.mockImplementation(receive);
     const claimed = new Set<string>();
     prisma.workflowExecution.findFirst.mockResolvedValue({
       result: { metadata: { clientRequestId: 'bot-chat:telegram:42:7' } },
@@ -94,8 +102,11 @@ describe('BotChatDeliveryService', () => {
         label,
       })),
     );
-    mediaUrls.issueServerPublish.mockResolvedValue(
-      new Map([['ingredient-1', 'https://cdn.example/1.jpg']]),
+    mediaUrls.issueServerPublish.mockImplementation(
+      async (organizationId: string, ids: string[]) =>
+        new Map(
+          ids.map((id) => [id, `https://cdn.example/${organizationId}/${id}`]),
+        ),
     );
     service = new BotChatDeliveryService(
       asPrismaService(prisma),
@@ -122,9 +133,7 @@ describe('BotChatDeliveryService', () => {
     it('brings the answer back to the chat as plain text', async () => {
       await service.handleRunReply(answered);
 
-      expect(transport.sendText.mock.calls).toEqual([
-        ['42', 'Here is your post.'],
-      ]);
+      expect(received).toEqual([['42', 'Here is your post.']]);
     });
 
     it('sends an approval with buttons bound to the link and thread', async () => {
@@ -158,24 +167,27 @@ describe('BotChatDeliveryService', () => {
         userId: 'user-1',
         validUntil: expiresAt,
       });
-      expect(transport.sendText).toHaveBeenLastCalledWith(
-        '42',
-        'Approve the post\n\nCreate one post.',
-        {
-          buttons: [
-            { data: 'token:0', label: 'Approve' },
-            { data: 'token:1', label: 'Decline' },
-          ],
-          link: webLink,
-        },
-      );
+      expect(received).toEqual([
+        ['42', 'Here is your post.'],
+        [
+          '42',
+          'Approve the post\n\nCreate one post.',
+          {
+            buttons: [
+              { data: 'token:0', label: 'Approve' },
+              { data: 'token:1', label: 'Decline' },
+            ],
+            link: webLink,
+          },
+        ],
+      ]);
     });
 
     it('asks a question once, though the run also ends with it', async () => {
       await service.handleRunReply(asked);
       await service.handleRunReply({ ...answered, content: 'Which format?' });
 
-      expect(transport.sendText.mock.calls).toEqual([
+      expect(received).toEqual([
         [
           '42',
           'Format\n\nWhich format?',
@@ -187,11 +199,13 @@ describe('BotChatDeliveryService', () => {
     it('says that a run failed', async () => {
       await service.handleRunReply(failed);
 
-      expect(transport.sendText).toHaveBeenCalledWith(
-        '42',
-        'I could not finish this. The model is busy.',
-        { link: webLink },
-      );
+      expect(received).toEqual([
+        [
+          '42',
+          'I could not finish this. The model is busy.',
+          { link: webLink },
+        ],
+      ]);
     });
 
     it.each([
@@ -203,7 +217,7 @@ describe('BotChatDeliveryService', () => {
 
       await service.handleRunReply(answered);
 
-      expect(transport.sendText).not.toHaveBeenCalled();
+      expect(received).toEqual([]);
     });
 
     it.each([
@@ -220,7 +234,7 @@ describe('BotChatDeliveryService', () => {
 
       await service.handleRunReply(answered);
 
-      expect(transport.sendText).not.toHaveBeenCalled();
+      expect(received).toEqual([]);
     });
 
     it('does not break the run when the chat app refuses', async () => {
@@ -235,11 +249,11 @@ describe('BotChatDeliveryService', () => {
       await service.handleOutputTerminal(finished);
       await service.handleOutputTerminal(finished);
 
-      expect(transport.sendMedia.mock.calls).toEqual([
-        ['42', { kind: 'photo', url: 'https://cdn.example/1.jpg' }],
-      ]);
-      expect(mediaUrls.issueServerPublish).toHaveBeenCalledWith('org-1', [
-        'ingredient-1',
+      expect(received).toEqual([
+        [
+          '42',
+          { kind: 'photo', url: 'https://cdn.example/org-1/ingredient-1' },
+        ],
       ]);
     });
 
@@ -252,11 +266,9 @@ describe('BotChatDeliveryService', () => {
 
       await service.handleOutputTerminal(finished);
 
-      expect(transport.sendText).toHaveBeenCalledWith(
-        '42',
-        'Your video is ready in Genfeed.',
-        { link: webLink },
-      );
+      expect(received).toEqual([
+        ['42', 'Your video is ready in Genfeed.', { link: webLink }],
+      ]);
     });
 
     it('says that it failed', async () => {
@@ -267,11 +279,9 @@ describe('BotChatDeliveryService', () => {
 
       await service.handleOutputTerminal({ ...finished, outcome: 'released' });
 
-      expect(transport.sendText).toHaveBeenCalledWith(
-        '42',
-        'I could not finish this image.',
-        { link: webLink },
-      );
+      expect(received).toEqual([
+        ['42', 'I could not finish this image.', { link: webLink }],
+      ]);
     });
 
     it('says nothing about an expired hold or media of no run', async () => {
@@ -282,8 +292,7 @@ describe('BotChatDeliveryService', () => {
       });
       await service.handleOutputTerminal(finished);
 
-      expect(transport.sendText).not.toHaveBeenCalled();
-      expect(transport.sendMedia).not.toHaveBeenCalled();
+      expect(received).toEqual([]);
     });
   });
 });

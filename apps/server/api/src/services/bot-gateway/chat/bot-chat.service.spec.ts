@@ -74,12 +74,73 @@ describe('BotChatService', () => {
     showTyping: vi.fn(),
   };
   const cache = { withLock: vi.fn() };
+  /** What the person reads in the chat, in order. */
+  let received: unknown[][];
+  /** The short notices shown on a pressed button. */
+  let notices: string[];
+  /** Presses whose buttons are gone from the chat. */
+  let closed: BotChatPress[];
+  let turns: { principal: unknown; request: unknown }[];
+  let approvals: { principal: unknown; request: unknown }[];
+  let recordedAnswers: { principal: unknown; answer: unknown }[];
+  /** The thread each link was moved to. */
+  let conversations: { linkId: string; threadId?: string | null }[];
+  /** Cards that can be pressed again. */
+  let restored: Map<string, BotChatPendingCard>;
   let service: BotChatService;
 
   beforeEach(() => {
     vi.resetAllMocks();
+    received = [];
+    notices = [];
+    closed = [];
+    turns = [];
+    approvals = [];
+    recordedAnswers = [];
+    conversations = [];
+    restored = new Map();
     accountLinks.resolve.mockResolvedValue(link);
-    agentTurns.accept.mockResolvedValue({ threadId: 'thread-new' });
+    accountLinks.setConversation.mockImplementation(
+      async (
+        { linkId }: ResolvedBotAccountLink,
+        conversation: { threadId?: string | null },
+      ) => {
+        conversations.push({ linkId, ...conversation });
+      },
+    );
+    agentTurns.accept.mockImplementation(
+      async (request: unknown, principal: unknown) => {
+        turns.push({ principal, request });
+        return { threadId: 'thread-new' };
+      },
+    );
+    agent.handleThreadUiAction.mockImplementation(
+      async (request: unknown, principal: unknown) => {
+        approvals.push({ principal, request });
+      },
+    );
+    answers.answer.mockImplementation(
+      async (principal: unknown, answer: { answer: string }) => {
+        recordedAnswers.push({ answer, principal });
+        return `Selected answer: ${answer.answer}`;
+      },
+    );
+    buttons.restore.mockImplementation(
+      async (token: string, pending: BotChatPendingCard) => {
+        restored.set(token, pending);
+      },
+    );
+    transport.acknowledgePress.mockImplementation(
+      async (_press: BotChatPress, notice: string) => {
+        notices.push(notice);
+      },
+    );
+    transport.removeButtons.mockImplementation(async (done: BotChatPress) => {
+      closed.push(done);
+    });
+    transport.sendText.mockImplementation(async (...sent: unknown[]) => {
+      received.push(sent);
+    });
     buttons.read.mockReturnValue({ index: 0, token: 'abcdefghijkl' });
     buttons.take.mockResolvedValue(card);
     cache.withLock.mockImplementation(
@@ -107,34 +168,41 @@ describe('BotChatService', () => {
 
       await service.handleMessage(message);
 
-      expect(transport.sendText).toHaveBeenCalledWith(
-        '42',
-        expect.stringContaining('Connect your Telegram account'),
-        {
-          link: {
-            label: 'Connect to Genfeed',
-            url: 'https://app.example/connect/1',
+      expect(received).toEqual([
+        [
+          '42',
+          expect.stringContaining('Connect your Telegram account'),
+          {
+            link: {
+              label: 'Connect to Genfeed',
+              url: 'https://app.example/connect/1',
+            },
           },
-        },
-      );
-      expect(agentTurns.accept).not.toHaveBeenCalled();
+        ],
+      ]);
+      expect(turns).toEqual([]);
     });
 
     it('opens a thread for the linked person and keeps it', async () => {
       await service.handleMessage(message);
 
-      expect(agentTurns.accept).toHaveBeenCalledWith(
+      expect(turns).toEqual([
         {
-          brandId: 'brand-1',
-          clientRequestId: 'bot-chat:telegram:42:7',
-          content: 'Make a post about bikes',
-          hostSupportsApproval: true,
+          principal: expect.objectContaining({
+            organizationId: 'org-1',
+            userId: 'user-1',
+          }),
+          request: {
+            brandId: 'brand-1',
+            clientRequestId: 'bot-chat:telegram:42:7',
+            content: 'Make a post about bikes',
+            hostSupportsApproval: true,
+          },
         },
-        expect.objectContaining({ organizationId: 'org-1', userId: 'user-1' }),
-      );
-      expect(accountLinks.setConversation).toHaveBeenCalledWith(link, {
-        threadId: 'thread-new',
-      });
+      ]);
+      expect(conversations).toEqual([
+        { linkId: 'link-1', threadId: 'thread-new' },
+      ]);
     });
 
     it('continues the thread the chat is in', async () => {
@@ -143,40 +211,38 @@ describe('BotChatService', () => {
 
       await service.handleMessage(message);
 
-      expect(agentTurns.accept.mock.calls).toEqual([
-        [
-          {
-            clientRequestId: 'bot-chat:telegram:42:7',
-            content: 'Make a post about bikes',
-            expectedContextVersion: 3,
-            hostSupportsApproval: true,
-            threadId: 'thread-1',
-          },
-          expect.anything(),
-        ],
+      expect(turns.map(({ request }) => request)).toEqual([
+        {
+          clientRequestId: 'bot-chat:telegram:42:7',
+          content: 'Make a post about bikes',
+          expectedContextVersion: 3,
+          hostSupportsApproval: true,
+          threadId: 'thread-1',
+        },
       ]);
-      expect(accountLinks.setConversation).not.toHaveBeenCalled();
+      expect(conversations).toEqual([]);
     });
 
     it('answers the question the thread waits on', async () => {
       accountLinks.resolve.mockResolvedValue({ ...link, threadId: 'thread-1' });
       threads.find.mockResolvedValue({ contextVersion: 3 });
       answers.findOpenQuestion.mockResolvedValue('request-1');
-      answers.answer.mockResolvedValue('The recorded answer');
 
       await service.handleMessage(message);
 
-      expect(answers.answer).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: 'user-1' }),
+      expect(recordedAnswers).toEqual([
         {
-          answer: 'Make a post about bikes',
-          contextVersion: 3,
-          requestId: 'request-1',
-          threadId: 'thread-1',
+          principal: expect.objectContaining({ userId: 'user-1' }),
+          answer: {
+            answer: 'Make a post about bikes',
+            contextVersion: 3,
+            requestId: 'request-1',
+            threadId: 'thread-1',
+          },
         },
-      );
-      expect(agentTurns.accept.mock.calls[0]?.[0]).toMatchObject({
-        content: 'The recorded answer',
+      ]);
+      expect(turns[0]?.request).toMatchObject({
+        content: 'Selected answer: Make a post about bikes',
         threadId: 'thread-1',
       });
     });
@@ -187,10 +253,9 @@ describe('BotChatService', () => {
 
       await service.handleMessage(message);
 
-      expect(accountLinks.setConversation).toHaveBeenCalledWith(
-        expect.objectContaining({ linkId: 'link-1' }),
-        { threadId: 'thread-new' },
-      );
+      expect(conversations).toEqual([
+        { linkId: 'link-1', threadId: 'thread-new' },
+      ]);
     });
 
     it('starts one turn when the chat app delivers it twice', async () => {
@@ -198,11 +263,11 @@ describe('BotChatService', () => {
 
       await service.handleMessage(message);
 
-      expect(agentTurns.accept).not.toHaveBeenCalled();
+      expect(turns).toEqual([]);
       // The first delivery stopped before it kept its thread.
-      expect(accountLinks.setConversation).toHaveBeenCalledWith(link, {
-        threadId: 'thread-1',
-      });
+      expect(conversations).toEqual([
+        { linkId: 'link-1', threadId: 'thread-1' },
+      ]);
     });
 
     it('asks for a new delivery while another message opens the thread', async () => {
@@ -211,7 +276,7 @@ describe('BotChatService', () => {
       await expect(service.handleMessage(message)).rejects.toMatchObject({
         status: 503,
       });
-      expect(transport.sendText).not.toHaveBeenCalled();
+      expect(received).toEqual([]);
     });
 
     it('does not open a second thread after waiting for the first', async () => {
@@ -222,7 +287,7 @@ describe('BotChatService', () => {
       await expect(service.handleMessage(message)).rejects.toMatchObject({
         status: 503,
       });
-      expect(agentTurns.accept).not.toHaveBeenCalled();
+      expect(turns).toEqual([]);
     });
 
     it('tells the person why Genfeed refused', async () => {
@@ -232,11 +297,8 @@ describe('BotChatService', () => {
 
       await service.handleMessage(message);
 
-      expect(transport.sendText).toHaveBeenCalledWith(
-        '42',
-        'You have no credits left.',
-      );
-      expect(accountLinks.setConversation).not.toHaveBeenCalled();
+      expect(received).toEqual([['42', 'You have no credits left.']]);
+      expect(conversations).toEqual([]);
     });
 
     it('lets the chat app deliver it again after a failure', async () => {
@@ -245,17 +307,16 @@ describe('BotChatService', () => {
       await expect(service.handleMessage(message)).rejects.toThrow(
         'database is away',
       );
-      expect(transport.sendText).not.toHaveBeenCalled();
+      expect(received).toEqual([]);
     });
 
     it('says it reads text only', async () => {
       await service.handleMessage({ ...message, text: '' });
 
-      expect(transport.sendText).toHaveBeenCalledWith(
-        '42',
-        'I can only read text messages here for now.',
-      );
-      expect(agentTurns.accept).not.toHaveBeenCalled();
+      expect(received).toEqual([
+        ['42', 'I can only read text messages here for now.'],
+      ]);
+      expect(turns).toEqual([]);
     });
 
     it('does not fail an accepted turn over the typing notice', async () => {
@@ -269,18 +330,23 @@ describe('BotChatService', () => {
     it('runs the approval as the linked person and closes the card', async () => {
       await service.handlePress(press);
 
-      expect(agent.handleThreadUiAction).toHaveBeenCalledWith(
+      expect(approvals).toEqual([
         {
-          action: 'confirm_mutation',
-          clientRequestId: 'bot-chat:telegram:42:abcdefghijkl',
-          expectedContextVersion: 3,
-          payload: { approvalId: 'approval-1' },
-          threadId: 'thread-1',
+          principal: expect.objectContaining({
+            organizationId: 'org-1',
+            userId: 'user-1',
+          }),
+          request: {
+            action: 'confirm_mutation',
+            clientRequestId: 'bot-chat:telegram:42:abcdefghijkl',
+            expectedContextVersion: 3,
+            payload: { approvalId: 'approval-1' },
+            threadId: 'thread-1',
+          },
         },
-        expect.objectContaining({ organizationId: 'org-1', userId: 'user-1' }),
-      );
-      expect(transport.acknowledgePress).toHaveBeenCalledWith(press, 'Approve');
-      expect(transport.removeButtons).toHaveBeenCalledWith(press);
+      ]);
+      expect(notices).toEqual(['Approve']);
+      expect(closed).toEqual([press]);
     });
 
     it('records the picked option and lets the agent go on', async () => {
@@ -296,18 +362,17 @@ describe('BotChatService', () => {
           },
         ],
       });
-      answers.answer.mockResolvedValue('Selected answer: Reel');
 
       await service.handlePress(press);
 
-      expect(answers.answer.mock.calls[0]?.[1]).toEqual({
+      expect(recordedAnswers[0]?.answer).toEqual({
         answer: 'Reel',
         contextVersion: 3,
         optionId: 'option-1',
         requestId: 'request-1',
         threadId: 'thread-1',
       });
-      expect(agentTurns.accept.mock.calls[0]?.[0]).toMatchObject({
+      expect(turns[0]?.request).toMatchObject({
         content: 'Selected answer: Reel',
         threadId: 'thread-1',
       });
@@ -323,11 +388,10 @@ describe('BotChatService', () => {
 
       await service.handlePress(press);
 
-      expect(agent.handleThreadUiAction).not.toHaveBeenCalled();
-      expect(transport.acknowledgePress).toHaveBeenCalledWith(
-        press,
+      expect(approvals).toEqual([]);
+      expect(notices).toEqual([
         'This button no longer works. Write to me to go on.',
-      );
+      ]);
     });
 
     it.each([
@@ -342,7 +406,7 @@ describe('BotChatService', () => {
 
       await service.handlePress(press);
 
-      expect(agent.handleThreadUiAction).not.toHaveBeenCalled();
+      expect(approvals).toEqual([]);
     });
 
     it('does not act on an expired card', async () => {
@@ -353,11 +417,10 @@ describe('BotChatService', () => {
 
       await service.handlePress(press);
 
-      expect(agent.handleThreadUiAction).not.toHaveBeenCalled();
-      expect(transport.sendText).toHaveBeenCalledWith(
-        '42',
-        'This has expired. Ask me again and I will prepare a new one.',
-      );
+      expect(approvals).toEqual([]);
+      expect(received).toEqual([
+        ['42', 'This has expired. Ask me again and I will prepare a new one.'],
+      ]);
     });
 
     it('tells the person why Genfeed refused and does not offer it again', async () => {
@@ -367,11 +430,8 @@ describe('BotChatService', () => {
 
       await service.handlePress(press);
 
-      expect(transport.sendText).toHaveBeenCalledWith(
-        '42',
-        'The brand of this thread changed.',
-      );
-      expect(buttons.restore).not.toHaveBeenCalled();
+      expect(received).toEqual([['42', 'The brand of this thread changed.']]);
+      expect(restored.size).toBe(0);
     });
 
     it('keeps the button working after a failure', async () => {
@@ -379,12 +439,11 @@ describe('BotChatService', () => {
 
       await expect(service.handlePress(press)).resolves.toBeUndefined();
 
-      expect(buttons.restore).toHaveBeenCalledWith('abcdefghijkl', card);
-      expect(transport.acknowledgePress).toHaveBeenCalledWith(
-        press,
+      expect(restored).toEqual(new Map([['abcdefghijkl', card]]));
+      expect(notices).toEqual([
         'Something went wrong. Please press the button again.',
-      );
-      expect(transport.removeButtons).not.toHaveBeenCalled();
+      ]);
+      expect(closed).toEqual([]);
     });
   });
 });

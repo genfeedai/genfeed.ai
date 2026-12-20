@@ -6,7 +6,7 @@ export interface TelegramUpdate {
 }
 
 /** A press on a button under one of the bot's messages. */
-export interface TelegramCallbackQuery {
+interface TelegramCallbackQuery {
   data?: string;
   from: { id: number | string };
   id: string;
