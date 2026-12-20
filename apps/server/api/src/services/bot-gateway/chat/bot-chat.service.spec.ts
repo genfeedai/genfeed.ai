@@ -311,6 +311,34 @@ describe('BotChatService', () => {
       expect(received).toEqual([]);
     });
 
+    it.each([
+      ['linked', true],
+      ['not linked', false],
+    ])(
+      'tells a person who asks for help how to reach a person (%s)',
+      async (_, isLinked) => {
+        if (!isLinked) accountLinks.resolve.mockResolvedValue(null);
+
+        for (const text of ['help', '/help', 'Support?', ' HUMAN ']) {
+          await service.handleMessage({ ...message, text });
+        }
+
+        expect(received).toHaveLength(4);
+        for (const [to, text] of received) {
+          expect(to).toBe('42');
+          expect(text).toContain('support@genfeed.ai');
+        }
+        expect(turns).toEqual([]);
+        expect(accountLinks.startFromChat).not.toHaveBeenCalled();
+      },
+    );
+
+    it('lets the agent answer a message that only mentions help', async () => {
+      await service.handleMessage({ ...message, text: 'help me write a post' });
+
+      expect(turns).toHaveLength(1);
+    });
+
     it('says it reads text only', async () => {
       await service.handleMessage({ ...message, text: '' });
 
