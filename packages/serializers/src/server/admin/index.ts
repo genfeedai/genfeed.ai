@@ -10,4 +10,5 @@ export * from '@serializers/server/admin/system-notification-overview.serializer
 export * from '@serializers/server/admin/user-signup-network.serializer';
 export * from '@serializers/server/admin/waitlist-entry.serializer';
 export * from '@serializers/server/admin/warmup-account.serializer';
+export * from '@serializers/server/admin/x-mention-account-options.serializer';
 export * from './credit-hold-report.serializer';

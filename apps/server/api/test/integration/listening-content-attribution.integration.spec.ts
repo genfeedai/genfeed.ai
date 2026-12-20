@@ -10,6 +10,7 @@ import { OutlierInputsService } from '@api/collections/outliers/services/outlier
 import { OutliersService } from '@api/collections/outliers/services/outliers.service';
 import { BrandVisionModelCatalogService } from '@api/collections/platform-settings/services/brand-vision-model-catalog.service';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import { XMentionAccountsService } from '@api/collections/platform-settings/services/x-mention-accounts.service';
 import {
   type WorkflowExecutionJobData,
   WorkflowExecutionQueueService,
@@ -225,6 +226,7 @@ describeWithDatabase('Listening content attribution lifecycle (#1798)', () => {
         OrganizationPaidAccessService,
         PlatformSettingsService,
         BrandVisionModelCatalogService,
+        XMentionAccountsService,
         ...[
           WORKFLOW_EXECUTION_QUEUE,
           PLATFORM_SYSTEM_WORKFLOW_QUEUE,

@@ -92,3 +92,41 @@ describe('AdminPlatformSettingsService.getBrandVisionModels', () => {
     });
   });
 });
+
+describe('AdminPlatformSettingsService.getXMentionAccounts', () => {
+  const account = { credentialId: 'credential-x', label: '@acme' };
+  let service: AdminPlatformSettingsService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    service = new AdminPlatformSettingsService('test-token');
+  });
+
+  it('returns the accounts and drops malformed entries', async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        data: {
+          attributes: { accounts: [account, { label: '@no-id' }, null] },
+          id: 'x-mention-accounts',
+        },
+      },
+    });
+
+    await expect(service.getXMentionAccounts()).resolves.toEqual({
+      accounts: [account],
+      id: 'x-mention-accounts',
+    });
+    expect(mockGet).toHaveBeenCalledWith('x-mention-accounts', {
+      signal: undefined,
+    });
+  });
+
+  it('yields no accounts for a response without a list', async () => {
+    mockGet.mockResolvedValue({ data: { data: { attributes: {}, id: 'x' } } });
+
+    await expect(service.getXMentionAccounts()).resolves.toEqual({
+      accounts: [],
+      id: 'x',
+    });
+  });
+});

@@ -5,6 +5,7 @@ import {
   PLATFORM_MARGIN_UPDATED_CHANNEL,
 } from '@api/collections/platform-settings/platform-settings.constants';
 import { BrandVisionModelCatalogService } from '@api/collections/platform-settings/services/brand-vision-model-catalog.service';
+import { XMentionAccountsService } from '@api/collections/platform-settings/services/x-mention-accounts.service';
 import { isTypedDecisionProviderAvailable } from '@api/services/typed-decisions/typed-decision-provider.factory';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
@@ -158,6 +159,7 @@ export class PlatformSettingsService
     public readonly logger: LoggerService,
     private readonly configService: ConfigService,
     private readonly brandVisionModels: BrandVisionModelCatalogService,
+    private readonly xMentionAccounts: XMentionAccountsService,
     private readonly redisService: RedisService,
   ) {
     super(prisma, 'platformSetting', logger);
@@ -389,9 +391,12 @@ export class PlatformSettingsService
    * process-scoped pricing runtimes so the new margins take effect
    * immediately in this process. Only whitelisted fields are patched — the
    * singleton `key` and `id` can never be mutated through this path.
+   * `organizationId` is the one the operator is signed in to: the X account
+   * that receives mentions is only accepted from there.
    */
   async updateSingleton(
     dto: UpdatePlatformSettingDto,
+    organizationId: string,
   ): Promise<PlatformSetting> {
     this.assertTypedDecisionProviderAvailable(dto);
     this.assertModerationProviderAvailable(dto);
@@ -412,6 +417,7 @@ export class PlatformSettingsService
         ? {}
         : { typedDecisionProvider: dto.typedDecisionProvider }),
       ...this.toFeaturePatch(dto),
+      ...(await this.toXMentionAccountPatch(dto, current, organizationId)),
     };
     const hasFlagPatch = Object.keys(dto.flags ?? {}).length > 0;
     if (Object.keys(patchData).length === 0 && !hasFlagPatch) {
@@ -559,6 +565,37 @@ export class PlatformSettingsService
         );
       }
     }
+  }
+
+  /**
+   * The account that receives X mentions, stored with the organization it was
+   * found in. The stored id is not checked again: the page resends it with
+   * every save, also from another organization. `null` changes nothing, because
+   * without an account the paid X subscription could no longer be removed; the
+   * `x_mentions` flag is the off switch.
+   */
+  private async toXMentionAccountPatch(
+    { xMentionCredentialId }: UpdatePlatformSettingDto,
+    current: PlatformSetting,
+    organizationId: string,
+  ): Promise<Prisma.PlatformSettingUpdateInput> {
+    if (
+      !xMentionCredentialId ||
+      xMentionCredentialId === current.xMentionCredentialId
+    ) {
+      return {};
+    }
+    if (
+      !(await this.xMentionAccounts.isSelectable(
+        organizationId,
+        xMentionCredentialId,
+      ))
+    ) {
+      throw new BadRequestException(
+        'The account for X mentions must be an X account connected in your current organization',
+      );
+    }
+    return { xMentionCredentialId, xMentionOrganizationId: organizationId };
   }
 
   /**

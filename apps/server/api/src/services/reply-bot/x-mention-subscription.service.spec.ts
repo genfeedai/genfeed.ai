@@ -118,7 +118,6 @@ function createHarness(
   const env: Record<string, string> = {
     TWITTER_BEARER_TOKEN: 'app-token',
     X_ACTIVITY_WEBHOOK_ENABLED: String(options.isIntakeOn ?? true),
-    X_ACTIVITY_WEBHOOK_URL: WEBHOOK_URL,
   };
   const service = new XMentionSubscriptionService(
     asPrismaService({ credential: { findFirst: findCredential } }),
@@ -133,7 +132,10 @@ function createHarness(
       }),
     } as unknown as PlatformSettingsService,
     new XActivitySubscriptionService(
-      asConfigService({ get: (key: string) => env[key] }),
+      asConfigService({
+        apiUrl: 'https://api.example.test',
+        get: (key: string) => env[key],
+      }),
       logger,
     ),
     {

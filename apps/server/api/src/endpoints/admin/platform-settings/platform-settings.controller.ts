@@ -1,9 +1,12 @@
+import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { UpdatePlatformSettingDto } from '@api/collections/platform-settings/dto/update-platform-setting.dto';
 import { BrandVisionModelCatalogService } from '@api/collections/platform-settings/services/brand-vision-model-catalog.service';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import { XMentionAccountsService } from '@api/collections/platform-settings/services/x-mention-accounts.service';
 import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { NotificationsService } from '@api/services/notifications/notifications.service';
@@ -12,6 +15,7 @@ import type { PlatformSetting } from '@genfeedai/prisma';
 import {
   BrandVisionModelOptionsSerializer,
   PlatformSettingSerializer,
+  XMentionAccountOptionsSerializer,
 } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Body, Controller, Get, Patch, Req, UseGuards } from '@nestjs/common';
@@ -27,6 +31,7 @@ export class PlatformSettingsController {
     private readonly loggerService: LoggerService,
     private readonly notificationsService: NotificationsService,
     private readonly brandVisionModels: BrandVisionModelCatalogService,
+    private readonly xMentionAccounts: XMentionAccountsService,
   ) {}
 
   @Get()
@@ -69,14 +74,45 @@ export class PlatformSettingsController {
     }
   }
 
+  @Get('x-mention-accounts')
+  @ApiOperation({
+    summary:
+      'Connected X accounts of the current organization an operator can pick to receive X mentions',
+  })
+  async getXMentionAccounts(
+    @Req() request: Request,
+    @CurrentUser() user: User,
+  ) {
+    try {
+      return serializeSingle(
+        request,
+        XMentionAccountOptionsSerializer,
+        await this.xMentionAccounts.list(user.organizationId),
+      );
+    } catch (error) {
+      return ErrorResponse.handle(
+        error,
+        this.loggerService,
+        'getXMentionAccounts',
+      );
+    }
+  }
+
   @Patch()
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
     summary: 'Update platform-wide operator settings (singleton)',
   })
-  async update(@Req() request: Request, @Body() dto: UpdatePlatformSettingDto) {
+  async update(
+    @Req() request: Request,
+    @Body() dto: UpdatePlatformSettingDto,
+    @CurrentUser() user: User,
+  ) {
     try {
-      const settings = await this.platformSettingsService.updateSingleton(dto);
+      const settings = await this.platformSettingsService.updateSingleton(
+        dto,
+        user.organizationId,
+      );
       return serializeSingle(
         request,
         PlatformSettingSerializer,

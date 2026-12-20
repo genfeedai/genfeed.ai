@@ -10,6 +10,7 @@ import type {
   IBrandVisionModelOptions,
   IPlatformFeatureSettings,
   IPlatformSetting,
+  IXMentionAccountOption,
   TypedDecisionProviderName,
 } from '@genfeedai/contracts/interfaces';
 import {
@@ -99,6 +100,9 @@ export default function PlatformSettingsProvider({
     useState<IPlatformFeatureSettings>(DEFAULT_PLATFORM_FEATURE_SETTINGS);
   const [brandVisionModels, setBrandVisionModels] =
     useState<IBrandVisionModelOptions>(NO_BRAND_VISION_MODELS);
+  const [xMentionAccounts, setXMentionAccounts] = useState<
+    readonly IXMentionAccountOption[]
+  >([]);
   const [invalidFeatureFieldIds, setInvalidFeatureFieldIds] = useState<
     ReadonlySet<string>
   >(() => new Set());
@@ -184,7 +188,7 @@ export default function PlatformSettingsProvider({
     async (signal: AbortSignal) => {
       try {
         const service = await getPlatformSettingsService();
-        const [data, models] = await Promise.all([
+        const [data, models, mentionAccounts] = await Promise.all([
           service.getSettings(signal),
           // The model choices are a convenience: without them the selects
           // keep showing the stored choice and the rest of the page works.
@@ -194,6 +198,15 @@ export default function PlatformSettingsProvider({
             }
             return NO_BRAND_VISION_MODELS;
           }),
+          service.getXMentionAccounts(signal).then(
+            ({ accounts }) => accounts,
+            (error: unknown) => {
+              if (!signal.aborted) {
+                logger.error('Failed to load X mention accounts', error);
+              }
+              return [];
+            },
+          ),
         ]);
 
         if (!signal.aborted) {
@@ -203,6 +216,7 @@ export default function PlatformSettingsProvider({
           );
           setFeatureSettings(parsePlatformFeatureSettings(data));
           setBrandVisionModels(models);
+          setXMentionAccounts(mentionAccounts);
           setIsEmailDeliveryConfigured(
             data.isEmailDeliveryConfigured !== false,
           );
@@ -412,6 +426,7 @@ export default function PlatformSettingsProvider({
     },
     refresh,
     typedDecisionProvider,
+    xMentionAccounts,
   };
 
   return (

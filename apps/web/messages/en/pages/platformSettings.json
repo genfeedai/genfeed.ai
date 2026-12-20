@@ -86,7 +86,12 @@
       "systemEventsLabel": "Record system events",
       "systemEventsHelp": "Records signup and billing events for operator alerts. Events before recording started are never replayed.",
       "systemEventsSince": "Recording since {date}",
-      "emailHeading": "Email sender"
+      "emailHeading": "Email sender",
+      "xMentionsHeading": "X mentions",
+      "xMentionAccountLabel": "Account that receives mentions",
+      "xMentionAccountHelp": "Lists the connected X accounts of the organization you are in. Mentions start only when the x_mentions flag is on.",
+      "xMentionAccountNone": "No account chosen",
+      "xMentionAccountUnavailable": "Current account (not connected in this organization)"
     },
     "runtime": {
       "private": "Private",

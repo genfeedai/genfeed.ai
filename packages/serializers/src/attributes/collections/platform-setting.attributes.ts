@@ -60,6 +60,7 @@ export const platformSettingAttributes = createEntityAttributes([
   'isBrandVisualAnalysisEnabled',
   'brandVisionOcrModelKey',
   'brandVisionDetectModelKey',
+  'xMentionCredentialId',
   'systemEventsEnabledAt',
   'isEmailVerificationRequired',
   'isSignupInviteOnly',

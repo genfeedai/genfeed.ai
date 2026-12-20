@@ -290,6 +290,12 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'services/bot-account-links/bot-account-links.service.spec.ts',
     },
     {
+      // Looked up among the X accounts connected in the operator's current
+      // organization: any other id is refused and nothing of the save is kept.
+      fields: ['UpdatePlatformSettingDto.xMentionCredentialId'],
+      spec: 'collections/platform-settings/services/platform-settings.service.spec.ts',
+    },
+    {
       // Compared with the organization the session is on: any other id is
       // refused with 403 before Stripe or the database is touched.
       fields: ['CreateCheckoutSessionDto.organizationId'],
