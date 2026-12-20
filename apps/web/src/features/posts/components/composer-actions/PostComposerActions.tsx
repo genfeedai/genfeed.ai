@@ -188,7 +188,6 @@ export default function PostComposerActions({
         label={translate('discard')}
         variant={ButtonVariant.GHOST}
         size={ButtonSize.SM}
-        textTransform="none"
         isDisabled={isAddingThread}
         onClick={onDiscard}
       />
@@ -197,7 +196,6 @@ export default function PostComposerActions({
         icon={<RefreshCw className="size-3.5" />}
         variant={ButtonVariant.SECONDARY}
         size={ButtonSize.SM}
-        textTransform="none"
         isDisabled={isRunning}
         onClick={handleRetry}
       />
@@ -206,7 +204,6 @@ export default function PostComposerActions({
         icon={<Check className="size-3.5" />}
         variant={ButtonVariant.DEFAULT}
         size={ButtonSize.SM}
-        textTransform="none"
         isLoading={isAddingThread}
         onClick={onAccept}
       />
@@ -319,7 +316,6 @@ export default function PostComposerActions({
             <Button
               variant={ButtonVariant.GHOST}
               size={ButtonSize.SM}
-              textTransform="none"
               withWrapper={false}
               isDisabled={isRunning || !hasTargetContent}
             >
@@ -362,7 +358,6 @@ export default function PostComposerActions({
             icon={<MessageSquare className="size-3.5" />}
             variant={ButtonVariant.SECONDARY}
             size={ButtonSize.SM}
-            textTransform="none"
             className="ml-auto"
             onClick={onAskAgent}
           />

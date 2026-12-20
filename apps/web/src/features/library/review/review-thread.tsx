@@ -210,7 +210,6 @@ export default function ReviewThread({
                   void send(true);
                 }}
                 size={ButtonSize.SM}
-                textTransform="none"
               >
                 {translate('shareAndSend')}
               </Button>
@@ -218,7 +217,6 @@ export default function ReviewThread({
             <Button
               onClick={() => setShareRequest(null)}
               size={ButtonSize.SM}
-              textTransform="none"
               variant={ButtonVariant.GHOST}
             >
               {translate('dismiss')}

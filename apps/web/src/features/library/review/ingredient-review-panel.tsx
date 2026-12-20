@@ -182,7 +182,6 @@ export default function IngredientReviewPanel({
       <Button
         className="w-full"
         onClick={() => setIsRequestOpen(true)}
-        textTransform="none"
         variant={ButtonVariant.SECONDARY}
       >
         <UserCheck aria-hidden="true" className="size-4" />
@@ -238,7 +237,6 @@ export default function IngredientReviewPanel({
                   void decide('approve');
                 }}
                 size={ButtonSize.SM}
-                textTransform="none"
                 variant={ButtonVariant.DEFAULT}
               >
                 <Check aria-hidden="true" className="size-4" />
@@ -247,7 +245,6 @@ export default function IngredientReviewPanel({
               <Button
                 onClick={() => setIsAskingChanges(true)}
                 size={ButtonSize.SM}
-                textTransform="none"
                 variant={ButtonVariant.SECONDARY}
               >
                 <X aria-hidden="true" className="size-4" />

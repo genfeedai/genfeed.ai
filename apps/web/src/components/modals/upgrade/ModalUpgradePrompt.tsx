@@ -287,18 +287,13 @@ function PlanUpgradePrompt({
       </div>
 
       <ModalActions>
-        <Button
-          onClick={handleDismiss}
-          textTransform="none"
-          variant={ButtonVariant.GHOST}
-        >
+        <Button onClick={handleDismiss} variant={ButtonVariant.GHOST}>
           {translate('notNow')}
         </Button>
         <Button
           isDisabled={isNavigating}
           isLoading={isNavigating}
           onClick={handleUpgrade}
-          textTransform="none"
           variant={ButtonVariant.DEFAULT}
         >
           {isNavigating ? (

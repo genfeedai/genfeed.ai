@@ -81,7 +81,6 @@ export function WorkflowRenameDialog({
             <Button
               isDisabled={isRenaming}
               onClick={() => onOpenChange(false)}
-              textTransform="none"
               variant={ButtonVariant.GHOST}
               withWrapper={false}
             >
@@ -90,7 +89,6 @@ export function WorkflowRenameDialog({
             <Button
               isDisabled={!canSave}
               isLoading={isRenaming}
-              textTransform="none"
               type="submit"
               withWrapper={false}
             >

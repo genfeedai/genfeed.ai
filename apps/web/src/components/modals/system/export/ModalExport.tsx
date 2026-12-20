@@ -129,7 +129,6 @@ export default function ModalExport({
             <Button
               onClick={() => updateFields(isEverySelected ? [] : ALL_FIELDS)}
               size={ButtonSize.XS}
-              textTransform="none"
               variant={ButtonVariant.GHOST}
             >
               {isEverySelected ? translate('clearAll') : translate('selectAll')}
@@ -158,7 +157,6 @@ export default function ModalExport({
       <ModalActions>
         <Button
           onClick={() => closeModal(ModalEnum.EXPORT)}
-          textTransform="none"
           variant={ButtonVariant.GHOST}
         >
           {translate('cancel')}
@@ -166,7 +164,6 @@ export default function ModalExport({
         <Button
           isDisabled={selectedFields.length === 0}
           onClick={handleExport}
-          textTransform="none"
           variant={ButtonVariant.DEFAULT}
         >
           {translate('exportAs', { format: format.toUpperCase() })}
