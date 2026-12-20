@@ -95,15 +95,17 @@ export class XMentionSubscriptionService {
 
   /**
    * Counts one delivered mention. The delivery that reaches the monthly limit
-   * unsubscribes at once; the scheduled run retries if that fails.
+   * unsubscribes at once; the scheduled run retries if that fails. Returns
+   * whether the mention is below the limit, so it may be acted on.
    */
-  async recordDelivery(now = new Date()): Promise<void> {
+  async recordDelivery(now = new Date()): Promise<boolean> {
     const usage = await this.usage.recordDelivery(now);
     const overLimit = usage.deliveredMentions - X_MENTION_MONTHLY_LIMIT;
-    if (overLimit < 0 || overLimit % X_MENTION_LIMIT_RETRY_EVERY !== 0) return;
+    if (overLimit < 0) return true;
+    if (overLimit % X_MENTION_LIMIT_RETRY_EVERY !== 0) return false;
 
     const connection = this.connection();
-    if (!connection) return;
+    if (!connection) return false;
     try {
       await this.apply(
         connection,
@@ -117,6 +119,7 @@ export class XMentionSubscriptionService {
         deliveredMentions: usage.deliveredMentions,
       });
     }
+    return false;
   }
 
   private connection(): XConnection | null {

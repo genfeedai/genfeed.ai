@@ -18,3 +18,9 @@ export const X_MENTION_LIMIT_RETRY_EVERY = 100;
  * takes three calls and X gives up on a webhook after 10 seconds.
  */
 export const X_MENTION_DELIVERY_TIMEOUT_MS = 2_500;
+
+/** How long reading one post may take while X waits for the answer. */
+export const X_MENTION_POST_READ_TIMEOUT_MS = 2_500;
+
+/** Agent threads one linked account can start from X in 24 hours. */
+export const X_MENTION_DAILY_ACCOUNT_LIMIT = 20;
