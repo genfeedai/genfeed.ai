@@ -248,7 +248,7 @@ describe('api/client', () => {
       await expect(
         lastClientOptions().onResponseError?.({ response: { status: 429 } })
       ).rejects.toMatchObject({
-        message: 'Rate limited: too many requests, or your plan has no API access.',
+        message: 'Rate limited: too many requests.',
         statusCode: 429,
       });
     });

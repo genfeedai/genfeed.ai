@@ -79,10 +79,6 @@ function formatPlanLimit(limit: number | null): string {
 function getApiAccessLabel(
   entitlement: ReturnType<typeof getPlanEntitlementForTier>,
 ): string {
-  if (!entitlement.apiAccess) {
-    return 'Paid plans';
-  }
-
   return entitlement.apiRateLimit === null ? 'Custom' : 'Included';
 }
 
