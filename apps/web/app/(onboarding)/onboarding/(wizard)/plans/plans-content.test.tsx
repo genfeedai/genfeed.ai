@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +17,40 @@ const mocks = vi.hoisted(() => ({
     isSuperAdmin: false,
     refreshAccessState: vi.fn(),
   },
+  getMyOrganizations: vi.fn(),
   openCheckout: vi.fn(),
+  replace: vi.fn(),
+  search: '',
+  switchOrganization: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/onboarding/plans',
+  useRouter: () => ({ replace: mocks.replace }),
+  useSearchParams: () => new URLSearchParams(mocks.search),
+}));
+
+vi.mock('@genfeedai/auth-client', () => ({
+  isBetterAuthEnabled: () => true,
+}));
+
+vi.mock('@genfeedai/hooks/auth/use-auth-identity/use-auth-identity', () => ({
+  useAuthIdentity: () => ({
+    getToken: async () => 'token',
+    isLoaded: true,
+    isSignedIn: true,
+    sessionId: 'session_1',
+    userId: 'user_1',
+  }),
+}));
+
+vi.mock('@genfeedai/services/organization/organizations.service', () => ({
+  OrganizationsService: {
+    getInstance: () => ({
+      getMyOrganizations: mocks.getMyOrganizations,
+      switchOrganization: mocks.switchOrganization,
+    }),
+  },
 }));
 
 vi.mock('next-intl', async () => {
@@ -36,9 +70,13 @@ vi.mock('@providers/access-state/access-state.provider', () => ({
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  BrandProvider: ({ children }: { children: ReactNode }) => children,
   useBrand: () => ({
     brands: [],
-    selectedBrand: { organization: { slug: 'acme' }, slug: 'main' },
+    selectedBrand: {
+      organization: { id: 'org_acme', label: 'Acme', slug: 'acme' },
+      slug: 'main',
+    },
   }),
 }));
 
@@ -65,10 +103,32 @@ vi.mock('@services/core/environment.service', () => ({
   },
 }));
 
+const organizationsActiveOn = (activeId: string) =>
+  [
+    { id: 'org_acme', label: 'Acme', slug: 'acme' },
+    { id: 'org_bravo', label: 'Bravo', slug: 'bravo' },
+  ].map((organization) => ({
+    ...organization,
+    brand: null,
+    isActive: organization.id === activeId,
+    isOwner: true,
+  }));
+
+const renderPlans = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PlansContent />
+    </QueryClientProvider>,
+  );
+
 describe('PlansContent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.removeItem(ONBOARDING_STORAGE_KEYS.selectedPlan);
+    mocks.search = '';
+    mocks.getMyOrganizations.mockResolvedValue(
+      organizationsActiveOn('org_acme'),
+    );
     mocks.openCheckout.mockResolvedValue(undefined);
     mocks.access = {
       accessState: { isNeverPaid: true },
@@ -79,7 +139,7 @@ describe('PlansContent', () => {
   });
 
   it('offers the $5 start, Creator, Pro, Team and Scale to an organization that never paid', () => {
-    render(<PlansContent />);
+    renderPlans();
 
     expect(
       screen.getByRole('heading', {
@@ -102,7 +162,7 @@ describe('PlansContent', () => {
   });
 
   it('opens Stripe Checkout for the $5 start on the credits price', async () => {
-    render(<PlansContent />);
+    renderPlans();
 
     fireEvent.click(screen.getByRole('button', { name: 'Pay $5' }));
 
@@ -119,7 +179,7 @@ describe('PlansContent', () => {
 
   it('keeps Team selected from signup through subscription checkout', async () => {
     persistOnboardingHandoffParams('?plan=team', localStorage);
-    render(<PlansContent />);
+    renderPlans();
     expect(
       screen.getByRole('radio', { name: /^Team.*15,000.*\$149/ }),
     ).toBeChecked();
@@ -138,7 +198,7 @@ describe('PlansContent', () => {
   });
 
   it('opens Stripe Checkout for Pro as one plan seat', async () => {
-    render(<PlansContent />);
+    renderPlans();
 
     fireEvent.click(screen.getByRole('radio', { name: /Pro/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Continue with Pro/ }));
@@ -155,7 +215,7 @@ describe('PlansContent', () => {
 
   it('shows a paid organization the way into its workspace instead', () => {
     mocks.access.accessState = { isNeverPaid: false };
-    render(<PlansContent />);
+    renderPlans();
 
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(
@@ -165,7 +225,7 @@ describe('PlansContent', () => {
 
   it('offers a retry and the drafts when the access read failed', () => {
     mocks.access.accessState = null;
-    render(<PlansContent />);
+    renderPlans();
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
@@ -173,5 +233,76 @@ describe('PlansContent', () => {
     expect(
       screen.getByRole('link', { name: 'Read my drafts first' }),
     ).toHaveAttribute('href', '/acme/main/publishing/posts?status=draft');
+  });
+
+  it('names the organization the session pays for', async () => {
+    renderPlans();
+
+    expect(screen.getByText('You are paying for Acme.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Pay $5' }));
+    await waitFor(() =>
+      expect(mocks.openCheckout).toHaveBeenCalledWith(
+        expect.objectContaining({ organizationId: 'org_acme' }),
+      ),
+    );
+  });
+
+  describe('with a payment link for one organization', () => {
+    it('switches a person who is on another organization before checkout', async () => {
+      mocks.search = 'organization=bravo';
+      let finishSwitch: () => void = () => undefined;
+      mocks.switchOrganization.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finishSwitch = () => {
+              mocks.getMyOrganizations.mockResolvedValue(
+                organizationsActiveOn('org_bravo'),
+              );
+              resolve({ organization: { id: 'org_bravo' } });
+            };
+          }),
+      );
+      renderPlans();
+
+      await waitFor(() =>
+        expect(mocks.switchOrganization).toHaveBeenCalledWith('org_bravo'),
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Pay $5' }),
+      ).not.toBeInTheDocument();
+
+      finishSwitch();
+
+      expect(
+        await screen.findByText('You are paying for Bravo.'),
+      ).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Pay $5' }));
+      await waitFor(() =>
+        expect(mocks.openCheckout).toHaveBeenCalledWith(
+          expect.objectContaining({ organizationId: 'org_bravo' }),
+        ),
+      );
+    });
+
+    it('refuses an organization the person does not belong to', async () => {
+      mocks.search = 'plan=team&organization=someone-else';
+      renderPlans();
+
+      expect(
+        await screen.findByRole('heading', {
+          name: 'Organization unavailable',
+        }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: 'Pay $5' }),
+      ).not.toBeInTheDocument();
+      expect(mocks.switchOrganization).not.toHaveBeenCalled();
+      expect(
+        screen.getAllByRole('link').map((link) => link.getAttribute('href')),
+      ).toEqual([
+        '/onboarding/plans?plan=team&organization=acme',
+        '/onboarding/plans?plan=team&organization=bravo',
+      ]);
+    });
   });
 });

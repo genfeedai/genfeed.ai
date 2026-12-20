@@ -56,6 +56,15 @@ export class CreateCheckoutSessionDto {
   })
   readonly quantity?: number;
 
+  @IsEntityId()
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'The organization the payer was shown. Checkout bills the session organization and is refused when this names another one.',
+    required: false,
+  })
+  readonly organizationId?: string;
+
   @IsString()
   @IsOptional()
   @ApiProperty({

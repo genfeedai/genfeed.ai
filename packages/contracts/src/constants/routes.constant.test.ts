@@ -8,6 +8,7 @@ import {
   createArtifactEditorRoute,
   createBrandAppRoute,
   createOrganizationAppRoute,
+  createOrganizationPlansRoute,
   createPlatformHomeRoute,
   getOrgSwitchHref,
   isPersonalSettingsPath,
@@ -420,5 +421,11 @@ describe('routes.constant', () => {
       expect(isReservedAppRootSegment('turbo-2')).toBe(false);
       expect(isReservedAppRootSegment('')).toBe(false);
     });
+  });
+
+  it('names the organization a plans link pays for', () => {
+    expect(createOrganizationPlansRoute('acme & co')).toBe(
+      '/onboarding/plans?organization=acme%20%26%20co',
+    );
   });
 });

@@ -46,6 +46,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpException,
   Inject,
@@ -133,6 +134,13 @@ export class StripeController {
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url, { ...createCheckoutSessionDto });
+
+    const { organizationId: shownOrganizationId } = createCheckoutSessionDto;
+    if (shownOrganizationId && shownOrganizationId !== user.organizationId) {
+      throw new ForbiddenException(
+        'You are working in another organization. Switch to the one you want to pay for and try again.',
+      );
+    }
 
     const origin = readRequestOrigin(
       request,

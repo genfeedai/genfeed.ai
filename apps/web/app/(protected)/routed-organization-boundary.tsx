@@ -9,8 +9,16 @@ import { Building2, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/WorkspaceFrameSkeleton';
 import WorkspacePagePending from '@/components/shell/workspace-frame-skeleton/WorkspacePagePending';
+
+type RoutedOrganizationBoundaryProps = LayoutProps & {
+  /** This page for another organization; by default the same path in it. */
+  createHref?: (organizationSlug: string) => string;
+  /** Shown while the organization is confirmed; by default the app frame. */
+  pendingView?: ReactNode;
+};
 
 function OrganizationRoutePending({ status }: { status: string }) {
   const translate = useTranslations('pages.organizationRouting.pending');
@@ -22,7 +30,9 @@ function OrganizationRoutePending({ status }: { status: string }) {
   return <WorkspaceFrameSkeleton label={label} />;
 }
 
-function OrganizationUnavailable() {
+function OrganizationUnavailable({
+  createHref,
+}: Pick<RoutedOrganizationBoundaryProps, 'createHref'>) {
   const pathname = usePathname() ?? APP_ROUTES.ROOT;
   const { organizations } = useRoutedOrganization();
   const translate = useTranslations('pages.organizationRouting.unavailable');
@@ -67,7 +77,10 @@ function OrganizationUnavailable() {
                       aria-label={translate('openWorkspaceAria', {
                         organization: organization.label,
                       })}
-                      href={getOrgSwitchHref(organization.slug, pathname)}
+                      href={
+                        createHref?.(organization.slug) ??
+                        getOrgSwitchHref(organization.slug, pathname)
+                      }
                     >
                       <CardIcon
                         as="span"
@@ -127,7 +140,11 @@ export function RoutedOrganizationPageGate({ children }: LayoutProps) {
   );
 }
 
-export default function RoutedOrganizationBoundary({ children }: LayoutProps) {
+export default function RoutedOrganizationBoundary({
+  children,
+  createHref,
+  pendingView,
+}: RoutedOrganizationBoundaryProps) {
   const { isRouteConfirmed, pendingOrganizationId, retry, status } =
     useRoutedOrganization();
   const translate = useTranslations('pages.organizationRouting');
@@ -143,7 +160,7 @@ export default function RoutedOrganizationBoundary({ children }: LayoutProps) {
   }
 
   if (status === 'unauthorized') {
-    return <OrganizationUnavailable />;
+    return <OrganizationUnavailable createHref={createHref} />;
   }
 
   if (status === 'failed') {
@@ -159,5 +176,5 @@ export default function RoutedOrganizationBoundary({ children }: LayoutProps) {
     );
   }
 
-  return <OrganizationRoutePending status={status} />;
+  return pendingView ?? <OrganizationRoutePending status={status} />;
 }

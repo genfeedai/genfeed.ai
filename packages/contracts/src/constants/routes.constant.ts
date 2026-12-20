@@ -706,6 +706,18 @@ export function withPlatformQuery(path: string, platform: string): string {
   return `${path}${separator}platform=${encodeURIComponent(platform)}`;
 }
 
+/** Names the organization a plans link is for. */
+export const PLANS_ORGANIZATION_PARAM = 'organization';
+
+/**
+ * The plans page for one organization. The browser that opens the link may be
+ * signed in to another of the person's organizations, so a link handed out of
+ * the app always says which one it pays for.
+ */
+export function createOrganizationPlansRoute(organizationSlug: string): string {
+  return `${APP_ROUTES.ONBOARDING.PLANS}?${PLANS_ORGANIZATION_PARAM}=${encodeURIComponent(organizationSlug)}`;
+}
+
 export function createOrganizationAppRoute(
   orgSlug: string,
   path: string = APP_ROUTES.ROOT,

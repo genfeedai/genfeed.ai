@@ -406,8 +406,8 @@ function scenarioOf(options: Options, variant: Variant): () => Scenario {
         const mounted = controller;
         const latest = () =>
           mounted.setLatest({
+            createHref: (slug) => `/${slug}/overview`,
             getMembershipService: async () => service,
-            pathname: `/${routeSlug}/overview`,
             routeSlug,
           });
         latest();
@@ -691,8 +691,8 @@ function handoverScenario(unmounts: boolean): () => Scenario {
       provisional: { organizationId: string; userId: string } | null,
     ): void => {
       controller.setLatest({
+        createHref: (slug) => `/${slug}/overview`,
         getMembershipService: async () => service,
-        pathname: '/a/overview',
         routeSlug: 'a',
       });
       controller.restart({

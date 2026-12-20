@@ -340,6 +340,29 @@ describe('StripeController', () => {
       ]);
     });
 
+    it('charges the organization the payer was shown', async () => {
+      await controller.createCheckoutSession(
+        mockUser,
+        { ...dto, organizationId: orgId },
+        mockRequest,
+      );
+      expect(checkouts.map(({ metadata }) => metadata)).toEqual([
+        { organizationId: orgId },
+      ]);
+    });
+
+    it('refuses to charge one organization when the payer was shown another', async () => {
+      await expect(
+        controller.createCheckoutSession(
+          mockUser,
+          { ...dto, organizationId: testId('other-org') },
+          mockRequest,
+        ),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(ensuredAccounts).toEqual([]);
+      expect(checkouts).toEqual([]);
+    });
+
     it('opens the $5 start for an organization that never paid', async () => {
       neverPaid.value = true;
       await controller.createCheckoutSession(

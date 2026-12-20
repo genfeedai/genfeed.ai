@@ -147,7 +147,7 @@ function createDeliveryMocks() {
       }),
     },
     organizationsService: {
-      findOne: vi.fn().mockResolvedValue({ id: 'org-1' }),
+      findOne: vi.fn().mockResolvedValue({ id: 'org-1', slug: 'acme' }),
     },
     prisma: {
       credential: { findMany: vi.fn() },
@@ -3468,7 +3468,7 @@ describe('ScheduledPostDeliveryService', () => {
     expect(mocks.publisherFactory.getPublisher).not.toHaveBeenCalled();
     expect(result).toEqual(
       expect.objectContaining({
-        error: expect.stringContaining('/onboarding/plans'),
+        error: expect.stringContaining('/onboarding/plans?organization=acme'),
         executionState: TargetExecutionState.FAILED,
         success: false,
       }),

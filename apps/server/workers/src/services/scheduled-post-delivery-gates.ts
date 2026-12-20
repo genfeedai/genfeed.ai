@@ -31,6 +31,7 @@ import {
 import {
   PUBLISHING_PAYMENT_REQUIRED_CODE,
   publishingPaymentMessage,
+  publishingPaymentUrl,
 } from '@genfeedai/contracts/api-types/contracts/publishing-payment.contract';
 import { resolvePostVisibility } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
@@ -452,7 +453,9 @@ export class ScheduledPostDeliveryGates {
       return {
         code: PUBLISHING_PAYMENT_REQUIRED_CODE,
         isRetryable: false,
-        message: publishingPaymentMessage(),
+        message: publishingPaymentMessage(
+          publishingPaymentUrl(organization.slug),
+        ),
         platform,
       };
     }

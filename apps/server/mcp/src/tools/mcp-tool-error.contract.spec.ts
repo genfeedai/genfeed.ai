@@ -186,17 +186,31 @@ describe('MCP tool error contract', () => {
     });
   });
 
-  it('sends a never-paid publish to the plans page, not the credits page', () => {
+  it('sends a never-paid publish to the plans page of the organization the API refused', () => {
     expect(
-      classifyMcpToolFailure({
-        domainCode: 'publishing_payment_required',
-        message: 'Publishing and scheduling start with your first payment.',
-        status: 402,
-      }),
+      toMcpToolErrorResult(
+        new McpUpstreamError('Request failed', {
+          body: {
+            errors: [
+              {
+                code: 'publishing_payment_required',
+                detail:
+                  'Publishing and scheduling start with your first payment.',
+                meta: {
+                  upgradeUrl:
+                    'https://app.genfeed.ai/onboarding/plans?organization=acme',
+                },
+                status: '402',
+              },
+            ],
+          },
+          status: 402,
+        }),
+      )?.structuredContent,
     ).toMatchObject({
       code: 'plan_required',
       message: 'Publishing and scheduling start with your first payment.',
-      nextStepUrl: appUrl(APP_ROUTES.ONBOARDING.PLANS),
+      nextStepUrl: 'https://app.genfeed.ai/onboarding/plans?organization=acme',
     });
   });
 
