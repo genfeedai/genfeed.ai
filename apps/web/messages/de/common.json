@@ -4078,7 +4078,7 @@
       }
     },
     "extend": {
-      "confirmAction": "{cost, plural, one {Verlängern · # Credit} other {Verlängern · # Credits}}",
+      "confirmAction": "Verlängern",
       "continuationPromptLabel": "Fortsetzungs-Prompt",
       "continuationPromptPlaceholder": "Beschreiben Sie, was als Nächstes passiert…",
       "dialogLabel": "Video verlängern",
@@ -4111,8 +4111,7 @@
       "unconfirmed": "HeyGen hat noch nicht geantwortet für: {languages}. Das Rendern läuft möglicherweise noch, starten Sie es daher nicht erneut. Fertige Videos erscheinen als Versionen."
     },
     "upscale": {
-      "confirmAction": "{cost, plural, one {Hochskalieren · # Credit} other {Hochskalieren · # Credits}}",
-      "confirmActionUnpriced": "Hochskalieren · Preis wird ermittelt…",
+      "confirmAction": "Hochskalieren",
       "dialogLabel": "Video hochskalieren",
       "framesPerSecond": "{fps} fps",
       "quoteUnavailable": "Das Hochskalieren konnte nicht bepreist werden. Ändern Sie die Optionen oder öffnen Sie den Dialog erneut.",

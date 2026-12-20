@@ -4,9 +4,15 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import VideoExtendConfirmControls, {
   getDefaultVideoExtendSelection,
 } from '@ui/modals/ingredients/VideoExtendConfirmControls';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+
+const modelChoice = vi.hoisted(() => ({ isChoosing: false }));
+vi.mock(
+  '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models',
+  () => ({ useIsChoosingModels: () => modelChoice.isChoosing }),
+);
 
 // The TipTap editor needs a real DOM layout; a textarea keeps these tests on
 // the controls' own behaviour.
@@ -66,6 +72,20 @@ const model: VideoExtendModelOption = {
 };
 
 describe('VideoExtendConfirmControls', () => {
+  beforeEach(() => {
+    modelChoice.isChoosing = false;
+  });
+
+  it('asks for a length and leaves the model to Genfeed', () => {
+    render(
+      <VideoExtendConfirmControls modelOptions={[model]} onChange={vi.fn()} />,
+    );
+    expect(screen.getByLabelText('newClipDurationLabel')).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('generationModelLabel'),
+    ).not.toBeInTheDocument();
+  });
+
   it.each([undefined, [], [4.5], [0], [31]])(
     'does not invent duration choices when support is missing or invalid (%j)',
     (durations) => {
@@ -128,6 +148,7 @@ describe('VideoExtendConfirmControls', () => {
   });
 
   it('reports the continuation prompt and option changes to the confirm dialog', () => {
+    modelChoice.isChoosing = true;
     const onChange = vi.fn();
     render(
       <VideoExtendConfirmControls modelOptions={[model]} onChange={onChange} />,

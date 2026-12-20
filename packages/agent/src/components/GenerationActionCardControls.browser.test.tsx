@@ -15,9 +15,12 @@ vi.mock('@genfeedai/helpers', async () => {
   return { cn };
 });
 
-vi.mock('@genfeedai/agent/hooks/use-is-choosing-models', () => ({
-  useIsChoosingModels: () => true,
-}));
+vi.mock(
+  '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models',
+  () => ({
+    useIsChoosingModels: () => true,
+  }),
+);
 
 vi.mock('@ui/dropdowns/model-selector/useModelFavorites', () => ({
   useModelFavorites: () => ({

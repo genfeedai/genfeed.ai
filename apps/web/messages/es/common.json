@@ -4078,7 +4078,7 @@
       }
     },
     "extend": {
-      "confirmAction": "{cost, plural, one {Extender · # crédito} other {Extender · # créditos}}",
+      "confirmAction": "Extender",
       "continuationPromptLabel": "Prompt de continuación",
       "continuationPromptPlaceholder": "Describe qué pasa a continuación…",
       "dialogLabel": "Extender vídeo",
@@ -4111,8 +4111,7 @@
       "unconfirmed": "HeyGen aún no ha respondido para: {languages}. Puede que siga en proceso, así que no lo inicies de nuevo. Los vídeos terminados aparecerán como versiones."
     },
     "upscale": {
-      "confirmAction": "{cost, plural, one {Ampliar · # crédito} other {Ampliar · # créditos}}",
-      "confirmActionUnpriced": "Ampliar · calculando precio…",
+      "confirmAction": "Ampliar",
       "dialogLabel": "Ampliar vídeo",
       "framesPerSecond": "{fps} fps",
       "quoteUnavailable": "No se pudo calcular el precio de esta ampliación. Prueba a cambiar las opciones o reabre el cuadro de diálogo.",

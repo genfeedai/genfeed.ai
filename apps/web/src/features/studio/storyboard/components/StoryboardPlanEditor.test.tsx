@@ -35,6 +35,12 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
+const modelChoice = vi.hoisted(() => ({ isChoosing: false }));
+vi.mock(
+  '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models',
+  () => ({ useIsChoosingModels: () => modelChoice.isChoosing }),
+);
+
 const modal = vi.hoisted(() => ({
   info: vi.fn(),
   openConfirm: vi.fn(),
@@ -292,6 +298,7 @@ describe('slideshow storyboard editor', () => {
     modal.openConfirm.mockReset();
     modal.openGallery.mockReset();
     modal.info.mockReset();
+    modelChoice.isChoosing = false;
     Element.prototype.scrollIntoView = vi.fn();
   });
 
@@ -367,6 +374,7 @@ describe('persisted storyboard plan editor', () => {
     modal.openConfirm.mockReset();
     modal.openGallery.mockReset();
     modal.info.mockReset();
+    modelChoice.isChoosing = false;
     Element.prototype.scrollIntoView = vi.fn();
   });
 
@@ -487,7 +495,7 @@ describe('persisted storyboard plan editor', () => {
       const details = within(screen.getByTestId('storyboard-details'));
       expect(details.getByLabelText('Title')).toHaveValue('Plan');
       expect(details.getByLabelText('Logline')).toHaveValue('A scene');
-      expect(details.getByLabelText('Video model')).toBeInTheDocument();
+      expect(details.queryByLabelText('Video model')).not.toBeInTheDocument();
       expect(details.getByLabelText('Format')).toBeInTheDocument();
       expect(details.getByLabelText('Runtime budget (seconds)')).toHaveValue(
         10,
@@ -496,6 +504,16 @@ describe('persisted storyboard plan editor', () => {
       expect(screen.getByTestId('storyboard-references')).toBeInTheDocument();
       await openTab(/^Cast/);
       expect(screen.getByTestId('storyboard-cast')).toBeInTheDocument();
+    });
+    it('offers the video model under Details to a person who picks models', async () => {
+      modelChoice.isChoosing = true;
+      renderEditor();
+      await openTab(/^Details/);
+      expect(
+        within(screen.getByTestId('storyboard-details')).getByLabelText(
+          'Video model',
+        ),
+      ).toBeInTheDocument();
     });
     it('scrolls to a shot picked from the sidebar and marks it selected', async () => {
       renderEditor();

@@ -1,4 +1,3 @@
-import { useIsChoosingModels } from '@genfeedai/agent/hooks/use-is-choosing-models';
 import type { GenerationModel } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import {
@@ -6,6 +5,7 @@ import {
   GENERATION_PROMPT_COMPACT_ROWS,
   shouldOfferGenerationPromptPreview,
 } from '@genfeedai/agent/utils/generation-prompt-preview.util';
+import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { ModelChoiceSelection } from '@genfeedai/contracts/constants';
 import type { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
