@@ -1,11 +1,9 @@
-import { canTransitionTaskStatus } from '@api/collections/tasks/services/task-status-transition.util';
 import { TASKS_SERVICE } from '@api/collections/tasks/tasks.tokens';
 import { ReviewGateNotificationService } from '@api/collections/workflows/services/review-gate-notification.service';
 import type { PendingReviewGateState } from '@api/collections/workflows/services/workflow-executor.types';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivityKey, NotificationChannel } from '@genfeedai/contracts';
-import type { TaskStatus } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { ModuleRef } from '@nestjs/core';
@@ -62,9 +60,8 @@ describe('ReviewGateNotificationService', () => {
   let activityRecorder: { record: ReturnType<typeof vi.fn> };
   let httpService: { post: ReturnType<typeof vi.fn> };
   let tasksService: {
+    closeReviewed: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
-    findOneSelect: ReturnType<typeof vi.fn>;
-    patch: ReturnType<typeof vi.fn>;
   };
   let prisma: { user: { findUnique: ReturnType<typeof vi.fn> } };
 
@@ -77,9 +74,8 @@ describe('ReviewGateNotificationService', () => {
     };
     httpService = { post: vi.fn().mockReturnValue(of({ data: {} })) };
     tasksService = {
+      closeReviewed: vi.fn().mockResolvedValue(undefined),
       create: vi.fn().mockResolvedValue({ id: 'task-1' }),
-      findOneSelect: vi.fn().mockResolvedValue({ status: 'in_review' }),
-      patch: vi.fn().mockResolvedValue({ id: 'task-1' }),
     };
     prisma = {
       user: {
@@ -268,66 +264,33 @@ describe('ReviewGateNotificationService', () => {
   });
 
   describe('resolvePendingTask', () => {
-    it('closes the task as done when approved', async () => {
-      await service.resolvePendingTask('org-1', 'task-1', 'approved');
-      expect(tasksService.patch).toHaveBeenCalledWith('task-1', {
-        reviewState: 'approved',
-        status: 'done',
-      });
-    });
-
-    it('cancels the task on rejection/timeout', async () => {
-      await service.resolvePendingTask('org-1', 'task-1', 'timeout');
-      expect(tasksService.patch).toHaveBeenCalledWith('task-1', {
-        reviewState: 'dismissed',
-        status: 'cancelled',
-      });
-    });
-
     it.each([
-      { closedAs: 'done', outcome: 'timeout', reviewState: 'dismissed' },
-      { closedAs: 'done', outcome: 'rejected', reviewState: 'dismissed' },
-      { closedAs: 'cancelled', outcome: 'approved', reviewState: 'approved' },
+      { isApproved: true, outcome: 'approved' },
+      { isApproved: false, outcome: 'rejected' },
+      { isApproved: false, outcome: 'timeout' },
     ] as const)(
-      'keeps a task someone already closed as $closedAs when the gate is $outcome',
-      async ({ closedAs, outcome, reviewState }) => {
-        const task: { reviewState: string; status: TaskStatus } = {
-          reviewState: 'pending_approval',
-          status: closedAs,
-        };
-        tasksService.findOneSelect.mockResolvedValue(task);
-        tasksService.patch.mockImplementation(
-          async (_id: string, update: Partial<typeof task>) => {
-            if (
-              update.status &&
-              !canTransitionTaskStatus(task.status, update.status)
-            ) {
-              throw new Error(`Cannot transition to ${update.status}`);
-            }
-            return Object.assign(task, update);
-          },
-        );
-
+      'closes the task in its organization when the gate is $outcome',
+      async ({ isApproved, outcome }) => {
         await service.resolvePendingTask('org-1', 'task-1', outcome);
-
-        expect(task).toEqual({ reviewState, status: closedAs });
-        expect(logger.error).not.toHaveBeenCalled();
+        expect(tasksService.closeReviewed).toHaveBeenCalledWith(
+          'org-1',
+          'task-1',
+          isApproved,
+        );
       },
     );
 
-    it('leaves a task outside the organization untouched', async () => {
-      tasksService.findOneSelect.mockResolvedValue(null);
-      await service.resolvePendingTask('org-2', 'task-1', 'approved');
-      expect(tasksService.findOneSelect).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'task-1', organizationId: 'org-2' }),
-        { status: true },
-      );
-      expect(tasksService.patch).not.toHaveBeenCalled();
+    it('never throws into the resolution path', async () => {
+      tasksService.closeReviewed.mockRejectedValue(new Error('unavailable'));
+      await expect(
+        service.resolvePendingTask('org-1', 'task-1', 'approved'),
+      ).resolves.toBeUndefined();
+      expect(logger.error).toHaveBeenCalledOnce();
     });
 
     it('is a no-op when no task id is present', async () => {
       await service.resolvePendingTask('org-1', undefined, 'approved');
-      expect(tasksService.patch).not.toHaveBeenCalled();
+      expect(tasksService.closeReviewed).not.toHaveBeenCalled();
     });
   });
 });

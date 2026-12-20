@@ -19,10 +19,6 @@ import {
   TaskPlanningService,
 } from '@api/collections/tasks/services/task-planning.service';
 import { TaskRoutingService } from '@api/collections/tasks/services/task-routing.service';
-import {
-  allowedTaskStatuses,
-  canTransitionTaskStatus,
-} from '@api/collections/tasks/services/task-status-transition.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -47,6 +43,17 @@ import {
 } from '@nestjs/common';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
+
+const STATUS_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
+  backlog: ['todo', 'in_progress', 'cancelled'],
+  blocked: ['todo', 'in_progress', 'cancelled'],
+  cancelled: ['backlog', 'todo'],
+  done: ['in_progress'],
+  failed: ['backlog', 'in_progress'],
+  in_progress: ['blocked', 'in_review', 'done', 'failed', 'cancelled'],
+  in_review: ['in_progress', 'done', 'cancelled'],
+  todo: ['in_progress', 'blocked', 'backlog', 'cancelled'],
+};
 
 const TASK_RELATION_INCLUDE = {
   approvedOutputs: { select: { id: true } },
@@ -754,6 +761,29 @@ export class TasksService extends BaseService<
     return task;
   }
 
+  /**
+   * Records a review decision on the task and closes it. Someone may have
+   * closed the task by hand first: it then keeps its status. Does nothing when
+   * the task is not in the organization.
+   */
+  async closeReviewed(
+    organizationId: string,
+    taskId: string,
+    isApproved: boolean,
+  ): Promise<void> {
+    const task = await this.findOne(
+      scopedWhere(organizationId, { id: taskId }),
+    );
+    if (!task) return;
+    const status: TaskStatus = isApproved ? 'done' : 'cancelled';
+    await this.patch(taskId, {
+      reviewState: isApproved ? 'approved' : 'dismissed',
+      ...(STATUS_TRANSITIONS[task.status as TaskStatus]?.includes(status) && {
+        status,
+      }),
+    });
+  }
+
   private buildTaskTitle(createDto: CreateTaskDto): string {
     if (createDto.title?.trim()) {
       return createDto.title.trim();
@@ -770,10 +800,13 @@ export class TasksService extends BaseService<
     currentStatus: TaskStatus,
     newStatus: TaskStatus,
   ): void {
-    if (canTransitionTaskStatus(currentStatus, newStatus)) return;
+    if (currentStatus === newStatus) return;
 
-    throw new BadRequestException(
-      `Cannot transition from '${currentStatus}' to '${newStatus}'. Allowed: ${allowedTaskStatuses(currentStatus)?.join(', ') ?? 'none'}`,
-    );
+    const allowed = STATUS_TRANSITIONS[currentStatus];
+    if (!allowed?.includes(newStatus)) {
+      throw new BadRequestException(
+        `Cannot transition from '${currentStatus}' to '${newStatus}'. Allowed: ${allowed?.join(', ') ?? 'none'}`,
+      );
+    }
   }
 }
