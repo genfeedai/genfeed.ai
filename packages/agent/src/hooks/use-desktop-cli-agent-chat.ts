@@ -19,6 +19,7 @@ import {
   type DesktopCliAgentTurnHandleRef,
   runDesktopCliAgentTurn,
 } from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
+import type { DraftModelChoicesSaver } from '@genfeedai/agent/utils/draft-model-choices.util';
 import type { AgentExternalRuntimeKey } from '@genfeedai/contracts/constants';
 import { useTranslations } from 'next-intl';
 import { useCallback, useRef } from 'react';
@@ -55,7 +56,11 @@ export interface DesktopCliAgentChat {
  * `local/codex-cli`: turns run in Genfeed Desktop on the user's own CLI
  * subscription instead of the hosted agent API stream.
  */
-export function useDesktopCliAgentChat(): DesktopCliAgentChat {
+export function useDesktopCliAgentChat({
+  apiService,
+}: {
+  apiService: DraftModelChoicesSaver;
+}): DesktopCliAgentChat {
   const { isResolved: isDetectionResolved, tools: desktopTools } =
     useDesktopLocalTools();
   const activeThreadId = useAgentChatStore((s) => s.activeThreadId);
@@ -120,6 +125,7 @@ export function useDesktopCliAgentChat(): DesktopCliAgentChat {
 
       await runDesktopCliAgentTurn({
         activeTurnRef,
+        apiService,
         bridge,
         content,
         options,
@@ -127,7 +133,7 @@ export function useDesktopCliAgentChat(): DesktopCliAgentChat {
         supportsWorkspaceFolder,
       });
     },
-    [blockedReason, runtimeKey, supportsWorkspaceFolder],
+    [apiService, blockedReason, runtimeKey, supportsWorkspaceFolder],
   );
 
   const cancelActiveTurn = useCallback((): boolean => {

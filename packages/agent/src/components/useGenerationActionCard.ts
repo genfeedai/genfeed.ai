@@ -1,6 +1,6 @@
 import { findUiActionState } from '@genfeedai/agent/hooks/agent-chat-container.ui-actions';
-import { useAgentModelChoices } from '@genfeedai/agent/hooks/use-agent-model-choices';
 import { useGenerationDraftQuote } from '@genfeedai/agent/hooks/use-generation-draft-quote';
+import { useGenerationModelChoice } from '@genfeedai/agent/hooks/use-generation-model-choice';
 import { useSavedGenerationModelKey } from '@genfeedai/agent/hooks/use-saved-generation-model-key';
 import type {
   AgentUiActionHandler,
@@ -23,11 +23,7 @@ import {
   generationCardReducer,
   getGenerationCardError,
 } from '@genfeedai/agent/utils/generation-card-state.util';
-import {
-  NO_MODEL_CHOICE,
-  readAgentGenerationPreference,
-  resolveGenerationModelStart,
-} from '@genfeedai/agent/utils/generation-model-choice.util';
+import { readAgentGenerationPreference } from '@genfeedai/agent/utils/generation-model-choice.util';
 import {
   buildAgentGenerationRequestBody,
   DEFAULT_AGENT_GENERATION_PRIORITY,
@@ -152,19 +148,6 @@ export function useGenerationActionCard({
   const preferredPriority = initialPreference.priority;
   const preferredOutputs = initialPreference.outputs;
   const actionPriority = toRouterPriority(initParams?.prioritize);
-  const {
-    modelChoices,
-    onModelChoiceChange,
-    updateFailure: modelChoiceFailure,
-  } = useAgentModelChoices({ apiService });
-  const conversationChoice = modelChoices[generationType];
-  const [hasPickedAuto, setHasPickedAuto] = useState(false);
-  const [modelChoice, setModelChoice] = useState(() =>
-    resolveGenerationModelStart({
-      conversationChoice,
-      requestedModel: initParams?.model,
-    }),
-  );
 
   const [prompt, setPrompt] = useState(() =>
     formatStructuredPrompt(initParams?.prompt ?? ''),
@@ -199,6 +182,14 @@ export function useGenerationActionCard({
   );
   const status: GenerationActionCardStatus = card.phase.status;
   const error = getGenerationCardError(card);
+  const { clearModelChoice, modelChoice, modelChoiceFailure, pickModelChoice } =
+    useGenerationModelChoice({
+      apiService,
+      generationType,
+      isFollowingConversation:
+        !card.isFullRun && (status === 'idle' || status === 'error'),
+      requestedModel: initParams?.model,
+    });
   const {
     hasStarted,
     isDeclining,
@@ -250,28 +241,6 @@ export function useGenerationActionCard({
   const abortRef = useRef<AbortController | null>(null);
   const busyThreadIdRef = useRef<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  // A started card keeps its model: the full run has to match its pilot.
-  const isFollowingConversation =
-    !isFullRun && (status === 'idle' || status === 'error');
-
-  useEffect(() => {
-    if (!isFollowingConversation) {
-      return;
-    }
-    setModelChoice(
-      resolveGenerationModelStart({
-        conversationChoice,
-        hasPickedAuto,
-        requestedModel: initParams?.model,
-      }),
-    );
-  }, [
-    conversationChoice,
-    hasPickedAuto,
-    initParams?.model,
-    isFollowingConversation,
-  ]);
 
   useEffect(() => {
     const next = readAgentGenerationPreference(setupScope, setupDefaults);
@@ -391,7 +360,7 @@ export function useGenerationActionCard({
   const isAutoMode = modelChoice.isAutoMode && !modelKey;
 
   if (isAllowlistEmpty && (isAutoMode || modelKey)) {
-    setModelChoice(NO_MODEL_CHOICE);
+    clearModelChoice();
   }
 
   if (
@@ -400,7 +369,7 @@ export function useGenerationActionCard({
     modelKey &&
     !filteredModels.some((model) => model.key === modelKey)
   ) {
-    setModelChoice(NO_MODEL_CHOICE);
+    clearModelChoice();
   }
 
   const selectedModel = useMemo(
@@ -1097,8 +1066,7 @@ export function useGenerationActionCard({
 
   const handleModelChange = useCallback(
     (selection: ModelChoiceSelection) => {
-      const isAuto = !selection.choiceId && !selection.modelKey;
-      if (isAuto) {
+      if (!selection.choiceId && !selection.modelKey) {
         setGenerationSetupField(
           setupScope,
           'prioritize',
@@ -1107,17 +1075,9 @@ export function useGenerationActionCard({
         );
         setPrioritize(DEFAULT_AGENT_GENERATION_PRIORITY);
       }
-      setHasPickedAuto(isAuto);
-      setModelChoice(
-        resolveGenerationModelStart({
-          conversationChoice: selection,
-          hasPickedAuto: isAuto,
-          requestedModel: undefined,
-        }),
-      );
-      onModelChoiceChange(generationType, selection);
+      pickModelChoice(selection);
     },
-    [generationType, onModelChoiceChange, setupScope, setupDefaults],
+    [pickModelChoice, setupScope, setupDefaults],
   );
 
   const handleAspectRatioChange = useCallback(

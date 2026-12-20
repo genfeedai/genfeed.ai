@@ -31,7 +31,7 @@ export default function AgentDockHistory({
             <li key={thread.id}>
               <Button
                 aria-current={thread.id === activeThreadId ? 'true' : undefined}
-                className="h-auto min-h-10 w-full justify-start py-3 text-left aria-[current=true]:bg-hover"
+                className="h-auto min-h-10 w-full justify-start py-3 text-left"
                 data-testid={`agent-dock-thread-${thread.id}`}
                 onClick={() => onSelectThread?.(thread.id)}
                 size={ButtonSize.SM}

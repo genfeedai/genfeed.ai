@@ -27,15 +27,23 @@ function createServer() {
   const updateThread = async (
     id: string,
     { modelChoices }: { modelChoices?: ModelChoices },
+    signal?: AbortSignal,
   ) => {
+    signal?.throwIfAborted();
     if (server.isRefusing) {
       throw new Error('offline');
     }
     saved[id] = modelChoices;
     return thread(id, modelChoices);
   };
+  const getThread = async (id: string) => {
+    if (server.isRefusing) {
+      throw new Error('offline');
+    }
+    return thread(id, saved[id] ?? {});
+  };
   return {
-    apiService: { updateThread } as unknown as AgentApiService,
+    apiService: { getThread, updateThread } as unknown as AgentApiService,
     server,
   };
 }
@@ -89,7 +97,10 @@ describe('useAgentModelChoices', () => {
   });
 
   it('keeps both picks made in quick succession', async () => {
-    useAgentChatStore.setState({ activeThreadId: 'a', threads: [thread('a')] });
+    useAgentChatStore.setState({
+      activeThreadId: 'a',
+      threads: [thread('a', {})],
+    });
     const { apiService, server } = createServer();
     const { result } = renderHook(() => useAgentModelChoices({ apiService }));
 
@@ -100,6 +111,38 @@ describe('useAgentModelChoices', () => {
 
     expect(server.saved).toEqual({ a: { image: HD, video: DRAFT } });
     expect(choicesOf('a')).toEqual({ image: HD, video: DRAFT });
+  });
+
+  it('keeps the saved picks when a conversation is picked for before it has loaded', async () => {
+    useAgentChatStore.setState({ activeThreadId: 'a', threads: [] });
+    const { apiService, server } = createServer();
+    server.saved.a = { avatar: HD, voice: DRAFT };
+    const { result } = renderHook(() => useAgentModelChoices({ apiService }));
+
+    await act(async () => {
+      result.current.onModelChoiceChange('image', HD);
+      result.current.onModelChoiceChange('voice', AUTO);
+    });
+
+    expect(server.saved).toEqual({ a: { avatar: HD, image: HD } });
+    expect(result.current.modelChoices).toEqual({ avatar: HD, image: HD });
+  });
+
+  it('keeps a pick made just before the conversation loaded', async () => {
+    useAgentChatStore.setState({ activeThreadId: 'a', threads: [] });
+    const { apiService, server } = createServer();
+    server.saved.a = { avatar: HD };
+    const { result } = renderHook(() => useAgentModelChoices({ apiService }));
+
+    await act(async () => {
+      result.current.onModelChoiceChange('image', HD);
+      useAgentChatStore.getState().upsertThread(thread('a', { avatar: HD }));
+      result.current.onModelChoiceChange('video', DRAFT);
+    });
+
+    const expected = { avatar: HD, image: HD, video: DRAFT };
+    expect(server.saved).toEqual({ a: expected });
+    expect(result.current.modelChoices).toEqual(expected);
   });
 
   it('goes back to what is saved, and says so, when saving fails', async () => {

@@ -12,9 +12,8 @@ import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
 import type { AgentPageContextState } from '@genfeedai/agent/utils/agent-page-context.util';
 import { readDesktopWorkspaceFolder } from '@genfeedai/agent/utils/desktop-workspace-folder.util';
 import {
-  clearSentDraftModelChoices,
-  readDraftModelChoices,
-  settleDraftModelChoices,
+  type DraftModelChoicesSaver,
+  takeDraftModelChoices,
 } from '@genfeedai/agent/utils/draft-model-choices.util';
 import { syncAgentThreadFromTurn } from '@genfeedai/agent/utils/sync-agent-thread-from-turn';
 import type { AgentExternalRuntimeKey } from '@genfeedai/contracts/constants';
@@ -172,12 +171,14 @@ function buildUiActionsFromMcpOutputs(
 export function runDesktopCliAgentTurn(params: {
   supportsWorkspaceFolder?: boolean;
   activeTurnRef: DesktopCliAgentTurnHandleRef;
+  apiService: DraftModelChoicesSaver;
   bridge: IGenfeedDesktopBridge;
   content: string;
   options?: SendStreamMessageOptions;
   runtimeKey: AgentExternalRuntimeKey;
 }): Promise<void> {
-  const { activeTurnRef, bridge, content, options, runtimeKey } = params;
+  const { activeTurnRef, apiService, bridge, content, options, runtimeKey } =
+    params;
   const store = useAgentChatStore;
 
   if (options?.signal?.aborted) {
@@ -200,7 +201,7 @@ export function runDesktopCliAgentTurn(params: {
 
   const initialState = store.getState();
   const threadId = initialState.activeThreadId;
-  const draftModelChoices = threadId ? undefined : readDraftModelChoices();
+  const draft = takeDraftModelChoices(apiService, threadId);
   const thread = initialState.threads.find((item) => item.id === threadId);
   const brandId = options?.brandId ?? thread?.brandId ?? null;
   const requestedModel =
@@ -522,7 +523,7 @@ export function runDesktopCliAgentTurn(params: {
         ...(configValues ? { configValues } : {}),
         // The model the thread was set to for this CLI; empty lets the CLI decide.
         ...(requestedModel ? { model: requestedModel } : {}),
-        ...(draftModelChoices ? { modelChoices: draftModelChoices } : {}),
+        ...(draft.choices ? { modelChoices: draft.choices } : {}),
         ...(pageContext ? { pageContext } : {}),
         prompt: content,
         runtimeKey,
@@ -543,7 +544,7 @@ export function runDesktopCliAgentTurn(params: {
         visibleThreadId = handle.threadId;
         localTurn.threadId = handle.threadId;
         if (state.activeThreadId !== null) {
-          clearSentDraftModelChoices(draftModelChoices);
+          draft.drop();
           return;
         }
 
@@ -559,7 +560,7 @@ export function runDesktopCliAgentTurn(params: {
         // Leave `draftRequestedModel` intact until `useAgentRuntimeSelection`
         // persists it through the thread update API and receives server confirmation.
         store.getState().updateThread(handle.threadId, { runtimeKey });
-        settleDraftModelChoices(handle.threadId, draftModelChoices);
+        draft.settle(handle.threadId);
         store.setState((current) => ({
           messages: current.messages.map((message) =>
             message.id === userMessageId || message.id === assistantMessageId

@@ -15,10 +15,7 @@ import {
   writeConversationComposerAttachments,
   writeConversationComposerDocument,
 } from '@genfeedai/agent/stores/conversation-composer-draft.store';
-import {
-  readDraftModelChoices,
-  settleDraftModelChoices,
-} from '@genfeedai/agent/utils/draft-model-choices.util';
+import { takeDraftModelChoices } from '@genfeedai/agent/utils/draft-model-choices.util';
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import {
   getBrandEntityId,
@@ -428,15 +425,15 @@ export function useConversationScopeControls({
       setScopeError(null);
       try {
         if (!activeThread) {
-          const modelChoices = readDraftModelChoices();
+          const draft = takeDraftModelChoices(apiService, null);
           const created = await apiService.createThread({
             brandId: nextBrandId,
-            modelChoices,
+            modelChoices: draft.choices,
           });
           const nextDraftScopeKey = `${currentOrganizationSlug}:${created.id}:${created.contextVersion}`;
           preserveDraftText(currentDraftScopeKey, nextDraftScopeKey);
           upsertThread(created);
-          settleDraftModelChoices(created.id, modelChoices);
+          draft.settle(created.id);
           setActiveThread(created.id);
           push(
             buildScopedThreadHref(

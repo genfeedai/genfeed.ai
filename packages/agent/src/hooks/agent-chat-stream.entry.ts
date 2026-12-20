@@ -59,17 +59,11 @@ import {
   mapSnapshotWorkEvents,
   readSnapshotRunError,
 } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
-import {
-  clearSentDraftModelChoices,
-  readDraftModelChoices,
-  settleDraftModelChoices,
-} from '@genfeedai/agent/utils/draft-model-choices.util';
+import { takeDraftModelChoices } from '@genfeedai/agent/utils/draft-model-choices.util';
 import { serializeAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { isMutationApprovalReplacement } from '@genfeedai/agent/utils/is-mutation-approval-replacement.util';
 import { syncAgentThreadFromTurn } from '@genfeedai/agent/utils/sync-agent-thread-from-turn';
 import { isTerminalAgentThreadRunStatus } from '@genfeedai/contracts';
-import type { ModelChoices } from '@genfeedai/contracts/constants/generation-choices.constant';
-import { logger } from '@genfeedai/services/core/logger.service';
 
 export type {
   SendStreamMessageOptions,
@@ -508,28 +502,6 @@ export function createAgentStreamController(
     );
   };
 
-  /** Picks changed while the conversation was being created are saved now. */
-  const settleModelChoices = (
-    threadId: string,
-    sent: ModelChoices | undefined,
-  ) => {
-    const late = settleDraftModelChoices(threadId, sent);
-    if (!late) {
-      return;
-    }
-    useAgentChatStore.getState().updateThread(threadId, { modelChoices: late });
-    void apiService
-      .updateThread(threadId, { modelChoices: late })
-      .catch((error: unknown) => {
-        const { threads, updateThread } = useAgentChatStore.getState();
-        const thread = threads.find((item) => item.id === threadId);
-        if (thread?.modelChoices === late) {
-          updateThread(threadId, { modelChoices: sent ?? {} });
-        }
-        logger.error('Failed to save the model choices', error);
-      });
-  };
-
   const sendMessage = async (
     content: string,
     sendOptions?: SendStreamMessageOptions,
@@ -540,9 +512,7 @@ export function createAgentStreamController(
 
     const currentActiveThreadId = entry.activeStreamThreadRef.current;
     // Read once so the retry below creates the conversation with the same picks.
-    const draftModelChoices = currentActiveThreadId
-      ? undefined
-      : readDraftModelChoices();
+    const draft = takeDraftModelChoices(apiService, currentActiveThreadId);
 
     const preAssistantIds = collectAssistantMessageIds(
       presentationStore.getState().messages,
@@ -627,7 +597,7 @@ export function createAgentStreamController(
             generationSettings: sendOptions?.generationSettings,
             knowledgeSelection: sendOptions?.knowledgeSelection,
             model: resolvedModel,
-            modelChoices: draftModelChoices,
+            modelChoices: draft.choices,
             requestedSkillSlugs: sendOptions?.requestedSkillSlugs,
             pageContext: requestPageContext,
             agentMode: sendOptions?.agentMode,
@@ -659,7 +629,7 @@ export function createAgentStreamController(
         !isCurrentAgentStreamEntry(entry) ||
         streamRuntime.ownerGeneration !== sendGeneration
       ) {
-        clearSentDraftModelChoices(draftModelChoices);
+        draft.drop();
         return;
       }
 
@@ -704,9 +674,7 @@ export function createAgentStreamController(
         response.contextVersion,
         response.brandId,
       );
-      if (!currentActiveThreadId) {
-        settleModelChoices(response.threadId, draftModelChoices);
-      }
+      draft.settle(response.threadId);
       setActiveRun(response.executionId, {
         startedAt: acceptedAt,
         status: 'running',

@@ -1,5 +1,6 @@
 import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-text-generation.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { AgentWritingModelService } from '@api/services/agent-orchestrator/tools/agent-writing-model.service';
 import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { describe, expect, it, vi } from 'vitest';
@@ -119,8 +120,10 @@ function createService(
     knowledgeSelection as never,
     scriptGeneration as never,
     textReceipt as never,
-    testTextTaskModel(),
-    testConversationModelChoice(options.picks),
+    new AgentWritingModelService(
+      testConversationModelChoice(options.picks),
+      testTextTaskModel(),
+    ),
     turboRunService as never,
     logger as never,
   );

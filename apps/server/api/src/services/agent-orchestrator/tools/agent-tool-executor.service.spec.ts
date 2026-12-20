@@ -77,6 +77,7 @@ import { AgentWorkflowToolHandler } from '@api/services/agent-orchestrator/tools
 import { AgentWorkflowToolInstallService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-install.service';
 import { AgentWorkflowToolOfficialResolverService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-official-resolver.service';
 import { AgentWorkspaceToolHandler } from '@api/services/agent-orchestrator/tools/agent-workspace-tool-handler.service';
+import { AgentWritingModelService } from '@api/services/agent-orchestrator/tools/agent-writing-model.service';
 import { AgentXActionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-x-actions-tool-handler.service';
 import {
   ActivitySource,
@@ -1174,8 +1175,10 @@ describe('AgentToolExecutorService', () => {
             status: 'none',
           }),
         } as never,
-        testTextTaskModel(),
-        testConversationModelChoice(),
+        new AgentWritingModelService(
+          testConversationModelChoice(),
+          testTextTaskModel(),
+        ),
       ),
       assetGenerationService,
       new AgentMediaTurboRunService(
@@ -6820,8 +6823,10 @@ describe('AgentToolExecutorService', () => {
               status: 'none',
             }),
           } as never,
-          testTextTaskModel(),
-          testConversationModelChoice(),
+          new AgentWritingModelService(
+            testConversationModelChoice(),
+            testTextTaskModel(),
+          ),
         ),
         new AgentMediaAssetGenerationService(
           loggerService,

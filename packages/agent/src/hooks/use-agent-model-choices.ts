@@ -20,23 +20,20 @@ export type AgentModelChoices = {
   updateFailure: AgentThreadUpdateFailure | null;
 };
 
-function readThreadChoices(threadId: string): ModelChoices {
-  return (
-    useAgentChatStore.getState().threads.find((item) => item.id === threadId)
-      ?.modelChoices ?? NO_CHOICES
-  );
+/** Undefined until the conversation's saved choices have been read. */
+function readThreadChoices(threadId: string): ModelChoices | undefined {
+  return useAgentChatStore
+    .getState()
+    .threads.find((item) => item.id === threadId)?.modelChoices;
 }
 
 /** Auto is the absence of a choice, so it leaves no entry behind. */
-function withChoice(
-  choices: ModelChoices,
-  type: GenerationChoiceType,
-  selection: ModelChoiceSelection,
-): ModelChoices {
-  const { [type]: _replaced, ...others } = choices;
-  return selection.choiceId || selection.modelKey
-    ? { ...others, [type]: selection }
-    : others;
+function withPicks(choices: ModelChoices, picks: ModelChoices): ModelChoices {
+  return Object.fromEntries(
+    Object.entries({ ...choices, ...picks }).filter(
+      ([, selection]) => selection.choiceId || selection.modelKey,
+    ),
+  );
 }
 
 /**
@@ -60,18 +57,48 @@ export function useAgentModelChoices({
   // What the server last confirmed, kept while picks are still being saved.
   const confirmed = useRef(new Map<string, ModelChoices>());
 
+  // Picks made before the conversation's saved choices were read. A save
+  // replaces them all, so these wait to be added to the saved ones.
+  const waiting = useRef(new Map<string, ModelChoices>());
+
   const onModelChoiceChange = useCallback(
     (type: GenerationChoiceType, selection: ModelChoiceSelection) => {
       const state = useAgentChatStore.getState();
       if (!activeThreadId) {
         state.setDraftModelChoices(
-          withChoice(state.draftModelChoices, type, selection),
+          withPicks(state.draftModelChoices, { [type]: selection }),
         );
         return;
       }
 
+      const picks = {
+        ...waiting.current.get(activeThreadId),
+        [type]: selection,
+      };
       const previous = readThreadChoices(activeThreadId);
-      const next = withChoice(previous, type, selection);
+      if (!previous) {
+        waiting.current.set(activeThreadId, picks);
+        void runUpdate(activeThreadId, async (signal) => {
+          const saved = await apiService.getThread(activeThreadId, signal);
+          return apiService.updateThread(
+            activeThreadId,
+            { modelChoices: withPicks(saved.modelChoices ?? {}, picks) },
+            signal,
+          );
+        }).then((updated) => {
+          if (waiting.current.get(activeThreadId) !== picks) {
+            return;
+          }
+          waiting.current.delete(activeThreadId);
+          if (updated) {
+            useAgentChatStore.getState().upsertThread(updated);
+          }
+        });
+        return;
+      }
+
+      waiting.current.delete(activeThreadId);
+      const next = withPicks(previous, picks);
       const restored = confirmed.current.get(activeThreadId) ?? previous;
       confirmed.current.set(activeThreadId, restored);
       state.updateThread(activeThreadId, { modelChoices: next });

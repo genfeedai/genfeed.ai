@@ -12,7 +12,6 @@ import {
   type GenerationChoiceType,
   type ModelChoiceSelection,
 } from '@genfeedai/contracts/constants/generation-choices.constant';
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import ModelChoiceOptions from '@ui/dropdowns/model-selector/ModelChoiceOptions';
 import { useModelFavorites } from '@ui/dropdowns/model-selector/useModelFavorites';
 import { Alert, AlertActions } from '@ui/primitives/alert';
@@ -63,21 +62,20 @@ function TypeRow({
   return (
     <Button
       aria-current={isActive ? 'true' : undefined}
-      className={cn(
-        'h-8 shrink-0 flex-col items-start justify-center gap-0 px-2 text-left md:h-11 md:w-full',
-        isActive && 'bg-hover',
-      )}
+      className="h-auto min-h-8 shrink-0 justify-start text-left md:min-h-11 md:w-full"
       onClick={onSelect}
       size={ButtonSize.SM}
       textTransform="none"
       variant={ButtonVariant.GHOST}
       withWrapper={false}
     >
-      <span className="block max-w-full truncate text-sm leading-4 text-foreground">
-        {translate(`types.${type}`)}
-      </span>
-      <span className="hidden max-w-full truncate text-xs font-normal leading-4 text-muted-foreground md:block">
-        {label}
+      <span className="flex min-w-0 flex-col">
+        <span className="block max-w-full truncate text-sm leading-4 text-foreground">
+          {translate(`types.${type}`)}
+        </span>
+        <span className="hidden max-w-full truncate text-xs font-normal leading-4 text-muted-foreground md:block">
+          {label}
+        </span>
       </span>
     </Button>
   );

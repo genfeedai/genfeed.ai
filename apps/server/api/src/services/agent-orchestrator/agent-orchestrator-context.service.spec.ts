@@ -732,7 +732,7 @@ describe('AgentOrchestratorContextService resolveModel chain (chat model pin)', 
 
     const strategy = createServiceForModelResolution({
       agentPolicy,
-      strategy: { id: 'strategy-1', model: 'strategy-model' },
+      strategy: { model: 'strategy-model' },
     });
     await strategy.service.resolveSystemPromptAndModel(
       { content, threadId: 'thread-1' },

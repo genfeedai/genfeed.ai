@@ -187,6 +187,7 @@ function AgentWorkspaceLayoutClientContent({
 
       void runDesktopCliAgentTurn({
         activeTurnRef: localTurnRef,
+        apiService: agentApiService,
         bridge: desktopBridge,
         content: prefillPrompt,
         options: {
@@ -212,6 +213,7 @@ function AgentWorkspaceLayoutClientContent({
 
     return () => controller.abort();
   }, [
+    agentApiService,
     isJourneyRoute,
     brandId,
     desktopTools,
