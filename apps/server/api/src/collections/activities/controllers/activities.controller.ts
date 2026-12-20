@@ -213,9 +213,7 @@ export class ActivitiesController {
   }
 
   /** The only brands a limited member reads; undefined for an owner or admin. */
-  private async loadMemberBrandIds(
-    user: User,
-  ): Promise<readonly string[] | undefined> {
+  private async loadMemberBrandIds(user: User): Promise<string[] | undefined> {
     return (await this.brandAccess.resolve(resolveKnowledgeActor(user)))
       .brandIds;
   }
