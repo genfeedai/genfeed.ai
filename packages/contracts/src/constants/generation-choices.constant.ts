@@ -4,11 +4,7 @@ import {
   AGENT_CHAT_CAPABILITY,
   LLM_DEFAULTS,
 } from './agent-chat-models.constant';
-import {
-  getModelMaxReferences,
-  isReferencesMandatory,
-  requiresFirstFrame,
-} from './model-helpers.constant';
+import { canRunWithImageInput } from './model-helpers.constant';
 import type { ModelStrength } from './model-strengths.constant';
 
 /**
@@ -297,13 +293,7 @@ function canRunChoice(
     return true;
   }
 
-  if (hasImageInput) {
-    return getModelMaxReferences(model.key) > 0;
-  }
-
-  return type === 'video'
-    ? !requiresFirstFrame(model.key)
-    : !(model.isReferencesMandatory || isReferencesMandatory(model.key));
+  return canRunWithImageInput(model, hasImageInput);
 }
 
 /**

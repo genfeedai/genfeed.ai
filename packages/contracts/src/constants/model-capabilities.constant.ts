@@ -819,6 +819,7 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       isBatchSupported: false,
       maxOutputs: 4,
       maxReferences: 2,
+      requiresFirstFrame: true,
     },
 
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V1_6_PRO]: {
@@ -846,6 +847,7 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       isBatchSupported: false,
       maxOutputs: 4,
       maxReferences: 1,
+      requiresFirstFrame: true,
     },
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_1_MASTER]: {
       aspectRatios: ASPECT_RATIOS.KLING,

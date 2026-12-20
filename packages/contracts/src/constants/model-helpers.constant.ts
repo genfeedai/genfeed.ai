@@ -116,6 +116,23 @@ export function requiresFirstFrame(
   return (cap as VideoModelCapability).requiresFirstFrame ?? false;
 }
 
+/**
+ * Whether a model can run on what the request brings: with a source image it
+ * must take one, without one it must not need one.
+ */
+export function canRunWithImageInput(
+  model: { isReferencesMandatory?: boolean | null; key: string },
+  hasImageInput: boolean,
+): boolean {
+  return hasImageInput
+    ? getModelMaxReferences(model.key) > 0
+    : !(
+        requiresFirstFrame(model.key) ||
+        model.isReferencesMandatory ||
+        isReferencesMandatory(model.key)
+      );
+}
+
 /** True when the clip is sized from its first frame, not the selected aspect ratio. */
 export function hasSourceDerivedAspect(
   modelKey: string,

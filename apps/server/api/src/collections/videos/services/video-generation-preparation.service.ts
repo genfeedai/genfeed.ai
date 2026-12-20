@@ -784,11 +784,13 @@ export class VideoGenerationPreparationService {
           width: createVideoDto.width,
         },
         duration: createVideoDto.duration,
+        hasImageInput: referenceIds.length > 0,
         organizationId,
         prioritize: createVideoDto.prioritize || 'balanced',
         prompt: createVideoDto.text || '',
         requiresEndFrame: Boolean(createVideoDto.endFrame),
         requiresSourceVideoEdit: Boolean(createVideoDto.sourceVideoId),
+        resolution: createVideoDto.resolution,
         speech: createVideoDto.speech,
         task: createVideoDto.sourceVideoId ? 'edit' : 'generate',
       });

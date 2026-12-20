@@ -41,8 +41,15 @@ export interface ModelSelectionOptions {
     height?: number;
   };
   duration?: number;
+  /** Restricts video routing to models that offer this resolution, at a length they can run there. */
+  resolution?: string;
   speech?: string;
   outputs?: number;
+  /**
+   * Whether the request starts from an image: not every model takes one, and
+   * some cannot run without one. Left out when the caller does not know.
+   */
+  hasImageInput?: boolean;
   /** Restricts video routing to models that accept an end frame. */
   requiresEndFrame?: boolean;
   /** Restricts video routing to models with a native clip-continuation endpoint (e.g. Muse Video 2, Seedance 2.5). */

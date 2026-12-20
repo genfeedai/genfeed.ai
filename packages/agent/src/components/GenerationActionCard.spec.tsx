@@ -1036,6 +1036,40 @@ describe('GenerationActionCard', () => {
     await waitFor(() => expect(generate).toBeEnabled(), { timeout: 2000 });
   });
 
+  it('quotes on the images the request brought, so Auto prices the model that will run', async () => {
+    const estimateGenerationCredits = vi.fn().mockResolvedValue({
+      credits: 40,
+      isAvailable: true,
+      modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    });
+
+    renderGenerationActionCard(
+      <GenerationActionCard
+        action={{
+          generationParams: {
+            prompt: 'The bottle turns from the first picture to the last.',
+            references: ['507f1f77bcf86cd799439011'],
+          },
+          generationType: 'video',
+          id: 'action-first-frame',
+          title: 'Generate Video',
+          type: 'generation_action_card',
+        }}
+        apiService={createApiServiceMock({ estimateGenerationCredits })}
+        onUiAction={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    await waitFor(
+      () =>
+        expect(estimateGenerationCredits).toHaveBeenLastCalledWith(
+          expect.objectContaining({ category: 'video', hasImageInput: true }),
+          expect.any(AbortSignal),
+        ),
+      { timeout: 2000 },
+    );
+  });
+
   it('restores a concrete generation model and 3x outputs after remount', async () => {
     const imageModel = createModel({
       key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,

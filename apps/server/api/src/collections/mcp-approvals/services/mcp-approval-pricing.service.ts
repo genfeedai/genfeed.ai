@@ -17,7 +17,8 @@ import {
   AgentGenerationEstimateService,
   type PreparedAgentGenerationQuote,
 } from '@api/services/router/agent-generation-estimate.service';
-import { RouterPriority } from '@genfeedai/contracts';
+import { RouterService } from '@api/services/router/router.service';
+import { ModelCategory, RouterPriority } from '@genfeedai/contracts';
 import {
   DEFAULT_AGENT_IMAGE_ASPECT_RATIO,
   DEFAULT_AGENT_VIDEO_ASPECT_RATIO,
@@ -63,6 +64,7 @@ export class McpApprovalPricingService {
   constructor(
     private readonly estimate: AgentGenerationEstimateService,
     private readonly ingredients: IngredientsService,
+    private readonly router: RouterService,
     @Optional() private readonly byok?: ByokService,
     @Optional() private readonly avatars?: AvatarVideoGenerationService,
   ) {}
@@ -234,6 +236,7 @@ export class McpApprovalPricingService {
             ...(requested ? { autoSelectModel: true } : {}),
             prioritize: context.generationPriority || RouterPriority.QUALITY,
             prompt,
+            ...(video ? { speech: this.speech(args) } : {}),
           }
         : { modelKey: requested }),
       aspectRatio,
@@ -277,12 +280,10 @@ export class McpApprovalPricingService {
       !video ||
       typeof args.sourceVideoId !== 'string' ||
       !args.sourceVideoId.trim() ||
-      isRouted ||
-      !requested ||
       !brandId
     )
       return this.unavailable(
-        'Source-video edits require an owned Library video, brand and explicit Kling 4.0/Flash model.',
+        'Source-video edits require an owned Library video and a brand.',
       );
     if (
       args.imageUrl ||
@@ -306,10 +307,26 @@ export class McpApprovalPricingService {
     };
     const references = readIds(args.references);
     const videoReferences = readIds(args.videoReferences);
+    // The pick is frozen in the snapshot and the approved edit runs on it.
+    const model =
+      isRouted || !requested
+        ? (
+            await this.router.selectModel({
+              category: ModelCategory.VIDEO,
+              hasImageInput: Boolean(references?.length),
+              organizationId: context.organizationId,
+              prioritize: context.generationPriority || RouterPriority.QUALITY,
+              prompt: prompt ?? '',
+              requiresSourceVideoEdit: true,
+              resolution: this.string(args.resolution),
+              task: 'edit',
+            })
+          ).selectedModel
+        : requested;
     const edit = await resolveSourceVideoEdit(this.ingredients, {
       organizationId: context.organizationId,
       brandId,
-      model: requested,
+      model,
       dto: {
         sourceVideoId: args.sourceVideoId,
         references,
@@ -320,7 +337,7 @@ export class McpApprovalPricingService {
     });
     const compiled = runVideoGenerationBrief({
       sourceVideo: edit.sourceVideo,
-      model: requested,
+      model,
       objective: prompt || 'Edit the source video',
       surface: 'studio',
       fidelityMode: 'off',
@@ -338,7 +355,7 @@ export class McpApprovalPricingService {
     return this.estimate.estimateWithSnapshot({
       organizationId: context.organizationId,
       category: 'video',
-      modelKey: requested,
+      modelKey: model,
       dimensions: {
         width: edit.sourceVideo.width,
         height: edit.sourceVideo.height,
@@ -354,6 +371,16 @@ export class McpApprovalPricingService {
         inputDuration: edit.inputDuration,
       },
     });
+  }
+
+  /** The words a clip speaks, where `generate` takes them. */
+  private speech(args: Record<string, unknown>): string | undefined {
+    const structured = args.structuredPrompt;
+    return typeof structured === 'object' &&
+      structured !== null &&
+      'speech' in structured
+      ? this.string(structured.speech)
+      : undefined;
   }
 
   private string(value: unknown): string | undefined {
