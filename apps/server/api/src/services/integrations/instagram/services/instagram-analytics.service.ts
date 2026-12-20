@@ -35,6 +35,7 @@ type ResolveInstagramCredential = (
   credentialId: string,
 ) => Promise<InstagramCredentialResponse>;
 
+@Traced()
 export class InstagramAnalyticsService {
   constructor(
     private readonly httpService: HttpService,
@@ -44,7 +45,6 @@ export class InstagramAnalyticsService {
     private readonly resolveCredential: ResolveInstagramCredential,
   ) {}
 
-  @Traced()
   async getMediaAnalytics(
     organizationId: string,
     brandId: string,
@@ -135,7 +135,6 @@ export class InstagramAnalyticsService {
    * Comments are a different Graph object from media: they have likes and
    * replies, but no `comments_count` and no insights.
    */
-  @Traced()
   async getCommentAnalytics(
     organizationId: string,
     brandId: string,
