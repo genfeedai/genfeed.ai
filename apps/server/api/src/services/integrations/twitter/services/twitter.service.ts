@@ -777,6 +777,7 @@ export class TwitterService {
           'text',
           'conversation_id',
           'referenced_tweets',
+          'note_tweet',
         ],
         expansions: ['author_id'],
         'user.fields': ['username', 'name'],
@@ -805,7 +806,8 @@ export class TwitterService {
         )?.id,
         replyCount: metrics?.reply_count,
         retweetCount: metrics?.retweet_count,
-        text: tweet.text,
+        // `text` stops at 280 characters; a longer post is in `note_tweet`.
+        text: tweet.note_tweet?.text || tweet.text,
         url: this.buildTweetUrl(tweet.id, username || 'i'),
       };
     } catch (error: unknown) {
