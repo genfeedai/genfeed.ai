@@ -14,6 +14,7 @@ export type TransactionOperation =
   | 'credits.deduct'
   | 'credits.refund'
   | 'credits.reset'
+  | 'credits.reversal'
   | 'credits.transfer'
   | 'onboarding.answers'
   | 'onboarding.missions'

@@ -1,3 +1,4 @@
+import type { CreditPaymentReversalService } from '@api/collections/credits/services/credit-payment-reversal.service';
 import type { ReferralsService } from '@api/collections/referrals/services/referrals.service';
 import { StripePaymentWebhookHandler } from '@api/endpoints/webhooks/stripe/handlers/stripe-payment-webhook.handler';
 import type { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/handlers/stripe-webhook-support.service';
@@ -19,6 +20,7 @@ describe('StripePaymentWebhookHandler', () => {
   let isStripeDown: boolean;
   let reversals: unknown[];
   let adjustments: Array<Record<string, unknown>>;
+  let creditMoves: Array<Record<string, unknown>>;
   let warnings: string[];
   let handler: StripePaymentWebhookHandler;
 
@@ -29,6 +31,7 @@ describe('StripePaymentWebhookHandler', () => {
     isStripeDown = false;
     reversals = [];
     adjustments = [];
+    creditMoves = [];
     warnings = [];
 
     handler = new StripePaymentWebhookHandler(
@@ -55,6 +58,14 @@ describe('StripePaymentWebhookHandler', () => {
           adjustments.push(input);
         },
       } as unknown as StripeWebhookSupportService,
+      {
+        restore: async (input: Record<string, unknown>) => {
+          creditMoves.push({ move: 'restore', ...input });
+        },
+        withdraw: async (input: Record<string, unknown>) => {
+          creditMoves.push({ move: 'withdraw', ...input });
+        },
+      } as unknown as CreditPaymentReversalService,
     );
   });
 
@@ -94,6 +105,7 @@ describe('StripePaymentWebhookHandler', () => {
       amount: 10_000,
       id: 'dp_1',
       payment_intent: paymentIntent,
+      status: 'needs_response',
     } as unknown as StripeDispute);
 
     expect(adjustments).toEqual([
@@ -110,6 +122,72 @@ describe('StripePaymentWebhookHandler', () => {
         stripePaymentIntentId: 'pi_1',
       },
     ]);
+  });
+
+  const dispute = (status: string) =>
+    ({
+      amount: 10_000,
+      id: 'dp_1',
+      payment_intent: 'pi_1',
+      status,
+    }) as unknown as StripeDispute;
+  const disputeWithdrawal = {
+    adjustedGrossMinor: 10_000,
+    adjustmentId: 'dispute:dp_1',
+    checkoutSessionId: 'cs_1',
+    move: 'withdraw',
+    originalGrossMinor: 10_000,
+  };
+
+  it('takes back credits for the refunded part of the payment', async () => {
+    await handler.handleChargeRefunded(refund);
+
+    expect(creditMoves).toEqual([
+      {
+        adjustedGrossMinor: 2_500,
+        adjustmentId: 'refund:ch_1',
+        checkoutSessionId: 'cs_1',
+        move: 'withdraw',
+        originalGrossMinor: 10_000,
+      },
+    ]);
+  });
+
+  it('takes back credits when a dispute opens, under the same id it closes with', async () => {
+    await handler.handleDisputeCreated(dispute('needs_response'));
+    await handler.handleDisputeClosed(dispute('lost'));
+
+    expect(creditMoves).toEqual([disputeWithdrawal, disputeWithdrawal]);
+    // Closing moves credits only: revenue and referrals were booked at opening.
+    expect(adjustments).toHaveLength(1);
+    expect(reversals).toHaveLength(1);
+  });
+
+  it('returns credits when the dispute is won', async () => {
+    await handler.handleDisputeClosed(dispute('won'));
+
+    expect(creditMoves).toEqual([
+      {
+        adjustmentId: 'dispute:dp_1',
+        checkoutSessionId: 'cs_1',
+        move: 'restore',
+      },
+    ]);
+  });
+
+  it('leaves credits alone for an inquiry, opened or closed', async () => {
+    await handler.handleDisputeCreated(dispute('warning_needs_response'));
+    await handler.handleDisputeClosed(dispute('warning_closed'));
+
+    expect(creditMoves).toEqual([]);
+  });
+
+  it('leaves credits alone when a closed dispute has no known payment', async () => {
+    paymentReferences.clear();
+
+    await handler.handleDisputeClosed(dispute('lost'));
+
+    expect(creditMoves).toEqual([]);
   });
 
   it('leaves revenue alone when Stripe knows no checkout or invoice for the payment', async () => {
@@ -133,7 +211,7 @@ describe('StripePaymentWebhookHandler', () => {
     expect(adjustments).toEqual([]);
     expect(reversals).toEqual([]);
     expect(warnings).toEqual([
-      'Stripe dispute missing payment intent; no referral reward matched',
+      'Stripe dispute missing payment intent; no payment matched',
     ]);
   });
 

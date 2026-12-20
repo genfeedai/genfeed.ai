@@ -37,7 +37,8 @@ const PLAN_CREDIT_SOURCES: ReadonlySet<string> = new Set<string>([
 /** The key a reset writes on its ledger row, read back by the next reset. */
 const RETAINED_GRANTS_METADATA_KEY = 'retainedGrants';
 
-function readExpiresAt(metadata: unknown): string | undefined {
+/** The expiry a ledger row carries, as the ISO text it was written with. */
+export function readExpiresAt(metadata: unknown): string | undefined {
   if (!metadata || typeof metadata !== 'object') {
     return undefined;
   }
@@ -45,7 +46,7 @@ function readExpiresAt(metadata: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-function isUnexpired(grant: RetainedCreditGrant, now: Date): boolean {
+export function isUnexpired(grant: RetainedCreditGrant, now: Date): boolean {
   if (!grant.expiresAt) {
     return true;
   }
@@ -98,6 +99,29 @@ export function nonPlanGrant(
   return { amount: entry.amount, ...(expiresAt ? { expiresAt } : {}) };
 }
 
+/** Takes withdrawn credits out of the grants that share their expiry. */
+function subtractWithdrawals(
+  grants: readonly RetainedCreditGrant[],
+  withdrawals: readonly RetentionLedgerEntry[],
+): RetainedCreditGrant[] {
+  return withdrawals.reduce<RetainedCreditGrant[]>(
+    (left, withdrawal) => {
+      const expiresAt = readExpiresAt(withdrawal.metadata);
+      let remaining = withdrawal.amount;
+      return left.flatMap((grant) => {
+        if (grant.expiresAt !== expiresAt) {
+          return [grant];
+        }
+        const taken = Math.min(grant.amount, remaining);
+        remaining -= taken;
+        const amount = grant.amount - taken;
+        return amount > 0 ? [{ ...grant, amount }] : [];
+      });
+    },
+    [...grants],
+  );
+}
+
 /**
  * What a plan reset keeps besides the new allocation and earned credits.
  *
@@ -108,13 +132,16 @@ export function nonPlanGrant(
  * comes off the grants that expire first.
  *
  * `priorRetained` is what the previous reset carried; `grantsSinceReset` are
- * the ledger's credit grants after it.
+ * the ledger's credit grants after it. `withdrawnSinceReset` left the wallet
+ * since then because the payment behind it was reversed; a withdrawal carries
+ * the expiry of the grant it came from.
  */
 export function computeRetainedGrants(input: {
   grantsSinceReset: readonly RetentionLedgerEntry[];
   now: Date;
   priorRetained: readonly RetainedCreditGrant[];
   unearnedBalance: number;
+  withdrawnSinceReset?: readonly RetentionLedgerEntry[];
 }): RetainedCreditGrant[] {
   return unspentNonPlanGrants(input).filter((grant) =>
     isUnexpired(grant, input.now),
@@ -129,14 +156,16 @@ function unspentNonPlanGrants(input: {
   grantsSinceReset: readonly RetentionLedgerEntry[];
   priorRetained: readonly RetainedCreditGrant[];
   unearnedBalance: number;
+  withdrawnSinceReset?: readonly RetentionLedgerEntry[];
 }): RetainedCreditGrant[] {
-  const pool = [
+  const granted = [
     ...input.priorRetained,
     ...input.grantsSinceReset.flatMap((entry) => {
       const grant = nonPlanGrant(entry);
       return grant ? [grant] : [];
     }),
   ];
+  const pool = subtractWithdrawals(granted, input.withdrawnSinceReset ?? []);
 
   // Spent first: the grants that expire soonest, never-expiring ones last.
   const soonestFirst = [...pool].sort((a, b) => {
@@ -171,7 +200,8 @@ export function totalRetained(grants: readonly RetainedCreditGrant[]): number {
  * wallet's ledger counts, so a top-up bought by another organization on the
  * same billing account is kept too.
  * `total` is what the balance gains; `metadata` goes on the RESET ledger row so
- * the next reset carries the same grants forward with their expiry.
+ * the next reset carries the same grants forward with their expiry; `grants`
+ * is that same list.
  * `expiredTotal` is what it drops besides unspent plan credits.
  * `planCredits` is the allocation the last reset granted, or null before one.
  */
@@ -184,6 +214,7 @@ export const readResetRetention = traced(
     now: Date = new Date(),
   ): Promise<{
     expiredTotal: number;
+    grants: RetainedCreditGrant[];
     metadata: Record<string, RetainedCreditGrant[]>;
     planCredits: number | null;
     total: number;
@@ -196,22 +227,30 @@ export const readResetRetention = traced(
       where: { ...ledger, category: CreditTransactionCategory.RESET },
     });
     // tenant-scope-ignore: walletLedgerWhere carries isDeleted and the organization or its proven billing account on every branch
-    const grants = await client.creditTransaction.findMany({
-      select: { amount: true, metadata: true, source: true },
+    const entries = await client.creditTransaction.findMany({
+      select: { amount: true, category: true, metadata: true, source: true },
       where: {
         ...ledger,
-        category: CreditTransactionCategory.ADD,
+        category: {
+          in: [CreditTransactionCategory.ADD, CreditTransactionCategory.EXPIRE],
+        },
         ...(lastReset ? { createdAt: { gt: lastReset.createdAt } } : {}),
       },
     });
     const unspent = unspentNonPlanGrants({
-      grantsSinceReset: grants,
+      grantsSinceReset: entries.filter(
+        (entry) => entry.category === CreditTransactionCategory.ADD,
+      ),
       priorRetained: readRetainedGrants(lastReset?.metadata),
       unearnedBalance,
+      withdrawnSinceReset: entries.filter(
+        (entry) => entry.category === CreditTransactionCategory.EXPIRE,
+      ),
     });
     const retained = unspent.filter((grant) => isUnexpired(grant, now));
     return {
       expiredTotal: totalRetained(unspent) - totalRetained(retained),
+      grants: retained,
       metadata: { [RETAINED_GRANTS_METADATA_KEY]: retained },
       planCredits: lastReset?.amount ?? null,
       total: totalRetained(retained),
