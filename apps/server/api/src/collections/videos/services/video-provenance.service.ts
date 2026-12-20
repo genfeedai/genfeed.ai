@@ -3,6 +3,7 @@ import { MetadataService } from '@api/collections/metadata/services/metadata.ser
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ITenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.types';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { CategoryPrismaUtil } from '@api/helpers/utils/category-prisma/category-prisma.util';
 import {
   AssetScope,
@@ -82,6 +83,7 @@ export class VideoProvenanceService {
       id: videoId,
       isDeleted: false,
       ...(readScope ? { organizationId: readScope.organizationId } : {}),
+      ...brandRestrictionWhere(scope),
     };
 
     return this.buildPackageFromVideoQuery(videoId, where, readScope);

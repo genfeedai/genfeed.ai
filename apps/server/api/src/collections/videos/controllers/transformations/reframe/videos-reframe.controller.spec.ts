@@ -19,6 +19,7 @@ import { ModelsGuard } from '@api/helpers/guards/models/models.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
 import { CreditDeductionQueueService } from '@api/queues/credit-deduction/credit-deduction-queue.service';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { testId } from '@helpers/testing/test-id.helper';
 import { HttpException } from '@nestjs/common';
 
@@ -226,6 +227,25 @@ describe('VideosReframeController', () => {
     });
     expect(result).toBeDefined();
     expect(result).toHaveProperty('id', ingredientId);
+  });
+
+  it('keeps a key limited to some brands on videos of those brands', async () => {
+    mockServices.videosService.findOne.mockImplementation(
+      brandLimitedLookup({ ...mockVideo, brandId }),
+    );
+    const reframe = (allowedBrandIds: string[]) =>
+      controller.reframeVideo(
+        mockReq,
+        videoId,
+        { ...mockUser, allowedBrandIds },
+        { format: 'portrait' },
+      );
+
+    await expect(reframe(['other-brand'])).rejects.toThrow(HttpException);
+    await expect(reframe([brandId])).resolves.toHaveProperty(
+      'id',
+      ingredientId,
+    );
   });
 
   it('should throw NOT_FOUND when parent video does not exist', async () => {

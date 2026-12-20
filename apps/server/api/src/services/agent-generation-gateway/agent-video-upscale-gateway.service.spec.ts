@@ -156,6 +156,7 @@ describe('AgentVideoUpscaleGatewayService', () => {
     const { gateway, quoted } = createGateway();
 
     const quote = await gateway.quoteVideoUpscale({
+      allowedBrandIds: ['brand-1'],
       organizationId: ORGANIZATION_ID,
       targetFps: 30,
       targetResolution: '1080p',
@@ -165,7 +166,7 @@ describe('AgentVideoUpscaleGatewayService', () => {
     expect(quote).toEqual({ credits: 54, model: 'topazlabs/video-upscale' });
     expect(quoted).toEqual([
       [
-        ORGANIZATION_ID,
+        { allowedBrandIds: ['brand-1'], organizationId: ORGANIZATION_ID },
         'video-1',
         {
           model: 'topazlabs/video-upscale',

@@ -59,6 +59,7 @@ describe('ContentExecutionService', () => {
 
     mockReviewablePostsService = {
       create: vi.fn().mockResolvedValue(mockPost),
+      findByIdempotencyKey: vi.fn().mockResolvedValue(null),
       requireOwnedPost: vi.fn().mockResolvedValue(mockPost),
     };
 
@@ -394,6 +395,100 @@ describe('ContentExecutionService', () => {
       expect(
         mockContentPlansService.incrementExecutedCount,
       ).not.toHaveBeenCalled();
+    });
+
+    describe('when the item is run again', () => {
+      const itemId = 'item-1';
+      let savedPosts: Array<{ id: string; isDeleted: boolean; key: string }>;
+      let storedItem: Record<string, unknown>;
+      let isCompletionFailing: boolean;
+
+      beforeEach(() => {
+        isCompletionFailing = false;
+        savedPosts = [];
+        storedItem = makeItem({
+          id: itemId,
+          status: ContentPlanItemStatus.PENDING,
+        });
+        mockContentPlanItemsService.getByIdOrFail.mockImplementation(
+          async () => ({ ...storedItem }),
+        );
+        mockContentPlanItemsService.updateStatus.mockImplementation(
+          async (_org: string, _id: string, status: string, updates = {}) => {
+            if (
+              isCompletionFailing &&
+              status === ContentPlanItemStatus.COMPLETED
+            ) {
+              throw new Error('database unavailable');
+            }
+            storedItem = { ...storedItem, ...updates, status };
+          },
+        );
+        mockReviewablePostsService.findByIdempotencyKey.mockImplementation(
+          async (_org: string, _brand: string, key: string) =>
+            savedPosts.find((post) => post.key === key) ?? null,
+        );
+        mockReviewablePostsService.create.mockImplementation(
+          async ({ idempotencyKey }: { idempotencyKey: string }) => {
+            const post = {
+              id: `post-${savedPosts.length + 1}`,
+              isDeleted: false,
+              key: idempotencyKey,
+            };
+            savedPosts.push(post);
+            return post;
+          },
+        );
+        mockSkillExecutorService.execute.mockResolvedValue({
+          draft: { content: 'hi', mediaUrls: [], metadata: {}, type: 'text' },
+        });
+      });
+
+      const run = () =>
+        service.executeSingleItem(orgId, brandId, userId, itemId);
+
+      it('completes with the saved post instead of generating again', async () => {
+        isCompletionFailing = true;
+        expect((await run()).status).toBe(ContentPlanItemStatus.FAILED);
+
+        isCompletionFailing = false;
+        const retried = await run();
+
+        expect(retried).toEqual({
+          itemId,
+          postId: 'post-1',
+          status: ContentPlanItemStatus.COMPLETED,
+        });
+        expect(storedItem).toMatchObject({
+          postId: 'post-1',
+          status: ContentPlanItemStatus.COMPLETED,
+        });
+        expect(mockSkillExecutorService.execute).toHaveBeenCalledTimes(1);
+        expect(
+          mockContentPlansService.incrementExecutedCount,
+        ).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not count a completed item twice', async () => {
+        await run();
+        await run();
+
+        expect(mockSkillExecutorService.execute).toHaveBeenCalledTimes(1);
+        expect(
+          mockContentPlansService.incrementExecutedCount,
+        ).toHaveBeenCalledTimes(1);
+      });
+
+      it('refuses before generating when the saved post was deleted', async () => {
+        await run();
+        savedPosts[0].isDeleted = true;
+
+        const result = await run();
+
+        expect(result.status).toBe(ContentPlanItemStatus.FAILED);
+        expect(result.error).toContain('was deleted');
+        expect(mockSkillExecutorService.execute).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('should throw when item is not found', async () => {

@@ -24,6 +24,8 @@ import type {
 import type { HttpException } from '@nestjs/common';
 
 export interface AvatarVideoGenerationContext {
+  /** The brands a limited API key may use; unset for every other caller. */
+  allowedBrandIds?: readonly string[];
   organizationId: string;
   userId: string;
   brandId?: string;

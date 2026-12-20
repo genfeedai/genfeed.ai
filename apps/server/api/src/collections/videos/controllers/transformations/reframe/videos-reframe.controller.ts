@@ -23,6 +23,7 @@ import {
 } from '@api/helpers/guards/models/models.guard';
 import type { RequestWithSelectedModel } from '@api/helpers/guards/models/request-with-selected-model.interface';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
@@ -138,6 +139,7 @@ export class VideosReframeController {
         isDeleted: false,
         category: IngredientCategory.VIDEO,
         userId: user.userId ?? user.id,
+        ...brandRestrictionWhere(user),
       },
       [PopulatePatterns.metadataFull],
     );

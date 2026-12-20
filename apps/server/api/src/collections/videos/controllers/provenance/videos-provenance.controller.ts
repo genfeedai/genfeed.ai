@@ -41,6 +41,7 @@ export class VideosProvenanceController {
     const data = await this.videoProvenanceService.buildProvenance(
       videoId,
       {
+        allowedBrandIds: user.allowedBrandIds,
         organizationId: readScope.organizationId,
         userId: user.userId ?? user.id,
       },
@@ -63,6 +64,7 @@ export class VideosProvenanceController {
       await this.videoProvenanceService.buildWatermarkAttributionEvaluation(
         videoId,
         {
+          allowedBrandIds: user.allowedBrandIds,
           organizationId: readScope.organizationId,
           userId: user.userId ?? user.id,
         },

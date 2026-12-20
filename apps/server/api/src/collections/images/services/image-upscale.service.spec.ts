@@ -10,6 +10,7 @@ import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builde
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import {
   ActivityEntityModel,
   ActivityKey,
@@ -29,7 +30,7 @@ import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
-import { HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
 
 describe('ImageUpscaleService', () => {
@@ -322,6 +323,23 @@ describe('ImageUpscaleService', () => {
       }),
       user.organizationId,
     );
+  });
+
+  it('keeps a key limited to some brands on images of those brands', async () => {
+    imagesService.findOne.mockImplementation(brandLimitedLookup(parent));
+    const run = (allowedBrandIds: string[]) =>
+      service.upscaleImage(
+        request,
+        imageId,
+        { ...user, allowedBrandIds },
+        body,
+      );
+
+    await expect(run([user.brandId])).rejects.toBeInstanceOf(HttpException);
+    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+
+    await run([parent.brandId]);
+    expect(sharedService.createMediaDocuments).toHaveBeenCalledOnce();
   });
 
   it('uses the canonical session id fallback and preserves the exact 400 response', async () => {

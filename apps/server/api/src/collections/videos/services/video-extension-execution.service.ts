@@ -18,10 +18,12 @@ import {
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { RouterService } from '@api/services/router/router.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   IngredientCategory,
   IngredientOrigin,
@@ -293,15 +295,14 @@ export class VideoExtensionExecutionService {
   ) {
     const actorUserId = user.userId ?? user.id;
     const source = await this.prisma.ingredient.findFirst({
-      where: {
+      where: scopedWhere(user.organizationId, {
         id: sourceId,
-        organizationId: user.organizationId,
-        isDeleted: false,
+        ...brandRestrictionWhere(user),
         category: IngredientCategory.VIDEO,
         status: {
           in: [IngredientStatus.GENERATED, IngredientStatus.VALIDATED],
         },
-      },
+      }),
       select: { brandId: true, s3Key: true },
     });
     if (!source?.s3Key || !source.brandId)

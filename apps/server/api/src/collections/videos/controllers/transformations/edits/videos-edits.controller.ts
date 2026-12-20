@@ -12,6 +12,7 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   returnNotFound,
   serializeSingle,
@@ -22,6 +23,7 @@ import { FileQueueService } from '@api/services/files-microservice/queue/file-qu
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ApiKeyScope,
   FileInputType,
@@ -122,10 +124,13 @@ export class VideosEditsController {
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
-    const video = await this.videosService.findOne({
-      id: videoId,
-      userId: user.userId ?? user.id,
-    });
+    const video = await this.videosService.findOne(
+      scopedWhere(user.organizationId, {
+        id: videoId,
+        userId: user.userId ?? user.id,
+        ...brandRestrictionWhere(user),
+      }),
+    );
 
     if (!video) {
       return returnNotFound(this.constructorName, videoId);
@@ -249,10 +254,11 @@ export class VideosEditsController {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     const video = await this.videosService.findOne(
-      {
+      scopedWhere(user.organizationId, {
         id: videoId,
         userId: user.userId ?? user.id,
-      },
+        ...brandRestrictionWhere(user),
+      }),
       [{ path: 'prompt', select: ['fontFamily'] }],
     );
 

@@ -5,6 +5,10 @@ import {
   videoUpscalePricingInput,
 } from '@api/collections/videos/utils/video-upscale-options.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import {
+  type BrandRestrictedCaller,
+  brandRestrictionWhere,
+} from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { IngredientCategory } from '@genfeedai/contracts';
@@ -32,10 +36,11 @@ export class VideoUpscaleQuoteService {
   ) {}
 
   async quote(
-    organizationId: string,
+    caller: BrandRestrictedCaller & { organizationId: string },
     videoId: string,
     request: VideoUpscaleQuoteRequest,
   ): Promise<number> {
+    const { organizationId } = caller;
     const { model, targetFps, targetResolution } = request;
     assertSupportedVideoUpscaleOptions(model, targetResolution, targetFps);
 
@@ -44,6 +49,7 @@ export class VideoUpscaleQuoteService {
       where: scopedWhere(organizationId, {
         category: IngredientCategory.VIDEO,
         id: videoId,
+        ...brandRestrictionWhere(caller),
       }),
     });
     if (!video) {

@@ -1,3 +1,4 @@
+import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import type {
@@ -5,6 +6,7 @@ import type {
   AvatarVideoGenerationParams,
   ResolvedIdentity,
 } from '@api/collections/videos/services/avatar-video-generation.types';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   readSpeechWordTimings,
   SPEECH_WORD_TIMINGS_KEY,
@@ -90,6 +92,8 @@ export class AvatarVideoReferenceService {
           : null);
       if (
         !photo ||
+        (params.photoIngredientId === resolvedPhotoIngredientId &&
+          !(await this.isPhotoInBrandLimit(photo, context))) ||
         (!avatarIngredient &&
           ![
             IngredientStatus.UPLOADED,
@@ -136,15 +140,40 @@ export class AvatarVideoReferenceService {
     );
   }
 
+  /**
+   * A key limited to some brands may pick a photo from those brands, or one of
+   * a character shared with the brand it renders for.
+   */
+  private async isPhotoInBrandLimit(
+    photo: Pick<IngredientDocument, 'brandId' | 'id'>,
+    context: AvatarVideoGenerationContext,
+  ): Promise<boolean> {
+    if (
+      !context.allowedBrandIds ||
+      (photo.brandId && context.allowedBrandIds.includes(photo.brandId))
+    ) {
+      return true;
+    }
+    if (!context.brandId) return false;
+    const personaId = await this.admitCharacter(
+      photo.id,
+      context.brandId,
+      context.organizationId,
+    );
+    return personaId !== null;
+  }
+
   /** The saved narration's playable URL, with its word times when known. */
   async resolveAudioIngredient(
     ingredientId: string,
-    organizationId: string,
+    context: AvatarVideoGenerationContext,
   ): Promise<Pick<ResolvedIdentity, 'audioUrl' | 'wordTimings'>> {
+    const { organizationId } = context;
     const ingredient = await this.ingredientsService.findOne({
       id: ingredientId,
       organizationId,
       isDeleted: false,
+      ...brandRestrictionWhere(context),
     });
     if (
       !ingredient ||

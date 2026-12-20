@@ -8,6 +8,7 @@ import { MetadataService } from '@api/collections/metadata/services/metadata.ser
 import { PromptEntity } from '@api/collections/prompts/entities/prompt.entity';
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
 import type { RequestWithSelectedModel } from '@api/helpers/guards/models/request-with-selected-model.interface';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
@@ -98,6 +99,7 @@ export class ImageReframeService {
         isDeleted: false,
         category: IngredientCategory.IMAGE,
         userId: user.userId ?? user.id,
+        ...brandRestrictionWhere(user),
       },
       [PopulatePatterns.metadataFull],
     );

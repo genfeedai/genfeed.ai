@@ -151,7 +151,7 @@ describe('AvatarVideoController', () => {
       controller.readAvatarSpeech(mockRequest, mockUser, 'video-1'),
     ).resolves.toEqual({ id: 'video-1', words });
     expect(mockAvatarSpeechService.getWords).toHaveBeenCalledWith(
-      organizationId,
+      mockUser,
       'video-1',
     );
   });

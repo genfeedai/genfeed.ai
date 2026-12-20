@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { isRowInFilter } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -181,9 +182,7 @@ describe('VideosGifController', () => {
     } as unknown as SharedService;
     const videosService = {
       findOne: async (where: Row) =>
-        videos.find((row) =>
-          Object.entries(where).every(([key, value]) => row[key] === value),
-        ) ?? null,
+        videos.find((row) => isRowInFilter(row, where)) ?? null,
     } as unknown as VideosService;
     const authorizedUrls = {
       issueServerPublish: async (_organizationId: string, ids: string[]) =>
@@ -338,5 +337,23 @@ describe('VideosGifController', () => {
     );
     expect(jobs.size).toBe(0);
     expect(ingredients).toEqual([]);
+  });
+
+  it('keeps a key limited to some brands on videos of those brands', async () => {
+    await expect(
+      controller.createGif(
+        req,
+        { ...user, allowedBrandIds: ['brand-user'] },
+        'video-1',
+      ),
+    ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
+    expect(jobs.size).toBe(0);
+
+    await controller.createGif(
+      req,
+      { ...user, allowedBrandIds: ['brand-video'] },
+      'video-1',
+    );
+    expect(jobs.size).toBe(1);
   });
 });
