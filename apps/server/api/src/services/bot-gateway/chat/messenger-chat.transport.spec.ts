@@ -300,7 +300,10 @@ describe('MessengerChatTransport', () => {
       remoteUserId: ADA,
     };
 
-    await transport.acknowledgePress(press, { text: 'Working on it' });
+    await transport.acknowledgePress(press, {
+      isOnlyReply: false,
+      text: 'Working on it',
+    });
     await transport.acknowledgePress(press, {
       isOnlyReply: true,
       text: 'Already used.',

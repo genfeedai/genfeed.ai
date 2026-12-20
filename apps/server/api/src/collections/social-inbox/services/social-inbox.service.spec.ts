@@ -3142,8 +3142,7 @@ describe('SocialInboxService', () => {
     it("leaves the messages of Genfeed's own Page to the agent", async () => {
       const context = createContext();
       seedMessenger(context, HOUR_MS);
-      const [credential] = await context.prisma.credential.findMany();
-      context.settings.MESSENGER_PAGE_ID = credential.externalId;
+      context.settings.MESSENGER_PAGE_ID = 'page-1';
 
       await context.service.ingestFacebookInbox(scope, { limit: 25 });
 
