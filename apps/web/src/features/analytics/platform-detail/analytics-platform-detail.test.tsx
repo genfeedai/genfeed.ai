@@ -148,6 +148,12 @@ describe('AnalyticsPlatformDetail', () => {
     ).toBeInTheDocument();
   });
 
+  it('writes the platform name the way the platform does', () => {
+    render(<AnalyticsPlatformDetail brandId="brand-1" platform="tiktok" />);
+
+    expect(screen.getByText('TikTok Metrics')).toBeInTheDocument();
+  });
+
   it('links the post caption to the post page', async () => {
     render(<AnalyticsPlatformDetail brandId="brand-1" platform="twitter" />);
 

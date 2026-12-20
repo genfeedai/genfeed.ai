@@ -36,6 +36,7 @@
     "title": "New post"
   },
   "desk": {
+    "backToIssues": "Back to issues",
     "loadErrorDescription": "Something went wrong while loading it. Nothing was changed.",
     "loadErrorTitle": "Couldn't load this content",
     "missingDescription": "It may have been deleted, or it belongs to another organization or brand.",

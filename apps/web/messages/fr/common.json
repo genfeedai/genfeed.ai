@@ -764,7 +764,8 @@
       },
       "catalog": {
         "description": "Parcourez les compétences de contenu intégrées, importées et propres à l'organisation.",
-        "empty": "Aucune compétence ne correspond aux filtres actuels.",
+        "empty": "Aucune compétence pour l'instant. Créez-en ou importez-en une pour commencer.",
+        "emptyFiltered": "Aucune compétence ne correspond aux filtres actuels.",
         "enableSkill": "Activer {name}",
         "loading": "Chargement du catalogue des compétences…",
         "title": "Catalogue",
@@ -2730,7 +2731,7 @@
       "activityRunPosts": "{count, plural, one {# publication} other {# publications}} : {titles}{more, plural, =0 {} other { et # de plus}}",
       "activityWeeklyReport": "Rapport hebdomadaire",
       "attributed": "Attribué au contenu de cet agent.",
-      "backToHub": "Retour à l'Agent Hub",
+      "backToAgents": "Retour aux agents",
       "deactivate": "Désactiver",
       "factAutonomy": "Autonomie",
       "factBrand": "Marque",

@@ -45,7 +45,16 @@ function interpolateMessage(
     },
   );
 
-  return withPlurals.replace(/\{(\w+)\}/g, (token, name: string) =>
+  const withNumbers = withPlurals.replace(
+    /\{(\w+),\s*number\}/g,
+    (token, name: string) => {
+      const value = values?.[name];
+
+      return typeof value === 'number' ? value.toLocaleString('en') : token;
+    },
+  );
+
+  return withNumbers.replace(/\{(\w+)\}/g, (token, name: string) =>
     values?.[name] === undefined ? token : String(values[name]),
   );
 }
@@ -1159,6 +1168,7 @@ const UI_TEST_MESSAGES = {
     },
     library: {
       emptyOpenPlayground: 'Open Playground',
+      emptyTrash: 'Trash is empty',
       scrollTable: 'Scroll table horizontally',
       recovery: {
         actions: {

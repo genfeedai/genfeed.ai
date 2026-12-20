@@ -26,6 +26,7 @@ describe('PostDetailUnavailable', () => {
   it('takes its own wording when the page is not about a post', () => {
     render(
       <PostDetailUnavailable
+        backLabel="Back to issues"
         description="It may have been deleted."
         kind="not-found"
         postsListHref="/posts"
@@ -37,5 +38,6 @@ describe('PostDetailUnavailable', () => {
       screen.getByRole('heading', { name: 'Content not found' }),
     ).toBeVisible();
     expect(screen.getByText('It may have been deleted.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to issues' })).toBeVisible();
   });
 });

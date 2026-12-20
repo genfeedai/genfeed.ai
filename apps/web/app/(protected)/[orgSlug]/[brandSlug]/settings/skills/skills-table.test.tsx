@@ -39,6 +39,7 @@ describe('SkillsTable', () => {
     render(
       <SkillsTable
         enabledSlugs={['youtube-script-setup']}
+        isFiltered={false}
         isLoading={false}
         pendingSlugs={new Set()}
         onSkillSelect={vi.fn()}
@@ -55,10 +56,29 @@ describe('SkillsTable', () => {
     ).toBeChecked();
   });
 
+  it('only blames the filters for an empty table when one is on', () => {
+    const props = {
+      enabledSlugs: [],
+      isLoading: false,
+      onSkillSelect: vi.fn(),
+      onToggleSkill: vi.fn(),
+      pendingSlugs: new Set<string>(),
+      skills: [],
+    };
+    const { rerender } = render(<SkillsTable {...props} isFiltered={false} />);
+    expect(screen.getByText(/^No skills yet\./)).toBeVisible();
+
+    rerender(<SkillsTable {...props} isFiltered />);
+    expect(
+      screen.getByText('No skills match the current filters.'),
+    ).toBeVisible();
+  });
+
   it('marks a desktop skill Desktop and a skill without a value Web', () => {
     render(
       <SkillsTable
         enabledSlugs={[]}
+        isFiltered={false}
         isLoading={false}
         pendingSlugs={new Set()}
         onSkillSelect={vi.fn()}
@@ -86,6 +106,7 @@ describe('SkillsTable', () => {
     render(
       <SkillsTable
         enabledSlugs={[]}
+        isFiltered={false}
         isLoading={false}
         pendingSlugs={new Set()}
         onSkillSelect={onSkillSelect}
@@ -105,6 +126,7 @@ describe('SkillsTable', () => {
     render(
       <SkillsTable
         enabledSlugs={[]}
+        isFiltered={false}
         isLoading={false}
         pendingSlugs={new Set()}
         onSkillSelect={onSkillSelect}

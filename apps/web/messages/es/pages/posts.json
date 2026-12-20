@@ -36,6 +36,7 @@
     "title": "Publicación nueva"
   },
   "desk": {
+    "backToIssues": "Volver a las ediciones",
     "loadErrorDescription": "Algo salió mal al cargarlo. No se cambió nada.",
     "loadErrorTitle": "No se pudo cargar este contenido",
     "missingDescription": "Puede que se haya eliminado o que pertenezca a otra organización o marca.",

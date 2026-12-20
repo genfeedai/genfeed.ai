@@ -1,7 +1,14 @@
 'use client';
 
+import { ButtonVariant } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import Loading from '@ui/loading/default/Loading';
+import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
+import { Flag } from 'lucide-react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCampaign } from '@/features/campaigns/hooks/use-campaign';
@@ -43,6 +50,7 @@ function CampaignCompareColumn({ campaignId }: { campaignId: string }) {
 
 export default function CampaignComparePage() {
   const translate = useTranslations('pages.publishing.campaigns');
+  const { href } = useOrgUrl();
   const searchParams = useSearchParams();
   const ids = (searchParams.get('ids') ?? '')
     .split(',')
@@ -52,9 +60,17 @@ export default function CampaignComparePage() {
 
   if (ids.length < 2) {
     return (
-      <p className="p-5 text-sm text-foreground/70">
-        {translate('compareNeedTwo')}
-      </p>
+      <EmptyState
+        actions={
+          <Button asChild variant={ButtonVariant.SECONDARY}>
+            <Link href={href(APP_ROUTES.PUBLISHING.CAMPAIGNS)}>
+              {translate('backToCampaigns')}
+            </Link>
+          </Button>
+        }
+        icon={Flag}
+        title={translate('compareNeedTwo')}
+      />
     );
   }
 

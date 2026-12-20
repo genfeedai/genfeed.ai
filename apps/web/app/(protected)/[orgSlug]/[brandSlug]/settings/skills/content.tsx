@@ -941,6 +941,12 @@ export default function BrandSettingsSkillsPage() {
 
       <SkillsTable
         enabledSlugs={enabledSlugs}
+        isFiltered={
+          debouncedSearchQuery.trim() !== '' ||
+          [modalityFilter, runsOnFilter, sourceFilter, stageFilter].some(
+            (filter) => filter !== 'all',
+          )
+        }
         isLoading={isLoading || isPageLoading}
         pendingSlugs={pendingSlugs}
         onSkillSelect={handleSkillSelect}

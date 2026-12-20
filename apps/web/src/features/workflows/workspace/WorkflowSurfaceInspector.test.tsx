@@ -243,6 +243,7 @@ describe('WorkflowSurfaceInspector', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Waiting for approval')).toBeInTheDocument();
     expect(screen.queryByText('Running')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open run' })).toBeInTheDocument();
     expect(
       screen.getByText(metaLineText(/Enabled · Every day at 9:00 AM/)),
     ).toBeInTheDocument();

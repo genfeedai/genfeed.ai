@@ -51,6 +51,7 @@ export default function NewsletterEditorContent({
     return (
       <div className="container mx-auto flex flex-1 flex-col p-6">
         <PostDetailUnavailable
+          backLabel={translate('backToIssues')}
           description={translate('newsletterMissingDescription')}
           kind="not-found"
           postsListHref={href(APP_ROUTES.NEWSLETTER.ISSUES)}

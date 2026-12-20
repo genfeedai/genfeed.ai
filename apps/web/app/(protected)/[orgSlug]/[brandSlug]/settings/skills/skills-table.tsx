@@ -41,6 +41,7 @@ function getModalityBadgeVariant(
 
 export default function SkillsTable({
   enabledSlugs,
+  isFiltered,
   isLoading,
   pendingSlugs,
   onSkillSelect,
@@ -120,7 +121,9 @@ export default function SkillsTable({
           ),
         },
       ]}
-      emptyLabel={translate('catalog.empty')}
+      emptyLabel={translate(
+        isFiltered ? 'catalog.emptyFiltered' : 'catalog.empty',
+      )}
       getRowKey={(skill) => skill.id}
       isLoading={isLoading}
       items={skills}

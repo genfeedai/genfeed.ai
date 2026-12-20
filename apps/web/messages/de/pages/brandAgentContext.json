@@ -1,11 +1,11 @@
 {
   "budget": {
-    "droppedSection": "{header}: entfernt ({original} Zeichen)",
+    "droppedSection": "{header}: entfernt ({original, number} Zeichen)",
     "fits": "Alles passt ins Budget.",
     "title": "Kontextbudget",
-    "trimmedSection": "{header}: {kept} von {original} Zeichen behalten",
+    "trimmedSection": "{header}: {kept, number} von {original, number} Zeichen behalten",
     "trimmedTitle": "Zum Einpassen gekürzt",
-    "usage": "{used} von {cap} Zeichen"
+    "usage": "{used, number} von {cap, number} Zeichen"
   },
   "description": "Alles, was der Agent im Chat über diese Marke erhält: derselbe Kontext, dieselben Erinnerungen, Skills, dasselbe Modell und derselbe Prompt wie bei einem Chat-Zug.",
   "edit": {
@@ -99,7 +99,7 @@
     }
   },
   "model": {
-    "credits": "{credits} Credits pro Runde",
+    "credits": "{credits, plural, one {# Credit} other {# Credits}} pro Runde",
     "title": "Modell"
   },
   "origin": {

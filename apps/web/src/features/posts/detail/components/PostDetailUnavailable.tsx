@@ -15,6 +15,8 @@ export interface PostDetailUnavailableProps {
   /** Replaces the post wording when the page is not about a post (the content desk). */
   title?: string;
   description?: string;
+  /** Names the list `postsListHref` opens when it is not the posts list. */
+  backLabel?: string;
 }
 
 /**
@@ -27,6 +29,7 @@ export default function PostDetailUnavailable({
   onRetry,
   title,
   description,
+  backLabel,
 }: PostDetailUnavailableProps) {
   const translate = useTranslations('pages.posts.detail');
   const isError = kind === 'error';
@@ -52,7 +55,9 @@ export default function PostDetailUnavailable({
               size={ButtonSize.SM}
               variant={ButtonVariant.SECONDARY}
             >
-              <Link href={postsListHref}>{translate('backToPosts')}</Link>
+              <Link href={postsListHref}>
+                {backLabel ?? translate('backToPosts')}
+              </Link>
             </Button>
           </div>
         }
