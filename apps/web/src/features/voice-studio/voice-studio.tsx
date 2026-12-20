@@ -93,7 +93,7 @@ export default function VoiceStudio() {
 
   return (
     <Container icon={Mic} label={translate('title')}>
-      <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <div className="flex max-w-5xl flex-col gap-6">
         <p className="text-muted-foreground text-sm">{translate('subtitle')}</p>
         {renderBody()}
       </div>

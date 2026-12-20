@@ -27,6 +27,7 @@ import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { BLOCK_STACK_CLASS } from '@ui/styles/block-spacing';
 import { MessageCircleReply } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -331,7 +332,7 @@ export default function RepliesPage() {
 
   return (
     <Container
-      className="flex flex-col gap-6"
+      bodyClassName={BLOCK_STACK_CLASS}
       label={translateText('replies')}
       refresh={
         <ButtonRefresh

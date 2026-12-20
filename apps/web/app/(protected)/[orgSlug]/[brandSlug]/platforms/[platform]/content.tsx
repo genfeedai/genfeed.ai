@@ -111,31 +111,34 @@ export default function PlatformHomePage({
   if (!primaryConnection) {
     return (
       <Container label={translate('title', { platform: platformLabel })}>
-        <div className="mx-auto flex max-w-xl flex-col items-center gap-4">
-          <EmptyState
-            surface="card"
-            title={translate('empty.title', { platform: platformLabel })}
-            icon={Plug}
-            action={{
-              label: translate('empty.connect', { platform: platformLabel }),
-              onClick: () => {
-                if (!isConnecting) {
-                  void handleConnect();
-                }
-              },
-            }}
-          />
-          <Button
-            asChild
-            variant={ButtonVariant.SECONDARY}
-            size={ButtonSize.SM}
-            withWrapper={false}
-          >
-            <Link href={connectorsHref('socials')}>
-              {translate('empty.manage')}
-            </Link>
-          </Button>
-        </div>
+        <EmptyState
+          surface="card"
+          title={translate('empty.title', { platform: platformLabel })}
+          icon={Plug}
+          actions={
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <Button
+                isDisabled={isConnecting}
+                onClick={() => void handleConnect()}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.DEFAULT}
+                withWrapper={false}
+              >
+                {translate('empty.connect', { platform: platformLabel })}
+              </Button>
+              <Button
+                asChild
+                variant={ButtonVariant.SECONDARY}
+                size={ButtonSize.SM}
+                withWrapper={false}
+              >
+                <Link href={connectorsHref('socials')}>
+                  {translate('empty.manage')}
+                </Link>
+              </Button>
+            </div>
+          }
+        />
       </Container>
     );
   }

@@ -143,6 +143,12 @@ describe('MissionControl', () => {
     expect(table.getByText('Live render')).toBeInTheDocument();
     expect(table.getByText('Weekly recap')).toBeInTheDocument();
   });
+  it('names the run history under the statistics', () => {
+    render(<MissionControl controls={<div>Page controls</div>} />);
+    expect(
+      screen.getByRole('heading', { name: 'Recent runs' }),
+    ).toBeInTheDocument();
+  });
   it('distinguishes a filtered empty result and lets the user clear it', () => {
     render(<MissionControl controls={<div>Page controls</div>} />);
     fireEvent.change(screen.getByPlaceholderText('Search runs'), {

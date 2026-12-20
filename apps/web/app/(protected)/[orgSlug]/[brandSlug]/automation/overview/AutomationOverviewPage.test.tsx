@@ -148,6 +148,17 @@ describe('AutomationOverviewPage', () => {
     };
   });
 
+  it('names the recent runs once', () => {
+    render(<AutomationOverviewPage />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Recent activity' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Recent runs' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('renders a module dashboard instead of launch shortcuts', () => {
     render(<AutomationOverviewPage />);
 

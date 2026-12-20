@@ -141,7 +141,7 @@ export default function AutomationOverviewPage() {
             data-testid="automation-overview-recent"
             density="compact"
             description="Latest finished, failed, and cancelled executions"
-            flush
+            framed={false}
             title="Recent activity"
           >
             <RunHistoryList
