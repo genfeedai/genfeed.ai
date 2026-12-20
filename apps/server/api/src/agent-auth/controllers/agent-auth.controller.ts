@@ -6,6 +6,7 @@ import {
   RevokeAgentAuthCredentialDto,
 } from '@api/agent-auth/dto/agent-auth.dto';
 import { AgentAuthService } from '@api/agent-auth/services/agent-auth.service';
+import { AgentSignupService } from '@api/agent-auth/services/agent-signup.service';
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
@@ -22,6 +23,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req,
   UseFilters,
   UseGuards,
 } from '@nestjs/common';
@@ -31,22 +33,28 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
 
 @ApiTags('Agent Auth')
 @Controller('agent/auth')
 @UseFilters(OAuthExceptionFilter)
 export class AgentAuthController {
-  constructor(private readonly agentAuthService: AgentAuthService) {}
+  constructor(
+    private readonly agentAuthService: AgentAuthService,
+    private readonly agentSignupService: AgentSignupService,
+  ) {}
 
   @Post()
   @Public()
   @Header('Cache-Control', 'no-store')
   @Header('Pragma', 'no-cache')
   @RateLimit({ limit: 5, scope: 'ip', windowMs: 60_000 })
-  @ApiOperation({ summary: 'Begin Auth.md verified-email registration' })
+  @ApiOperation({ summary: 'Begin Auth.md registration' })
   @ApiResponse({ status: HttpStatus.CREATED })
-  register(@Body() dto: RegisterAgentAuthDto) {
-    return this.agentAuthService.register(dto);
+  register(@Body() dto: RegisterAgentAuthDto, @Req() request: Request) {
+    return dto.type === 'anonymous'
+      ? this.agentSignupService.register(dto, request.ip)
+      : this.agentAuthService.register(dto);
   }
 
   @Post('claim')

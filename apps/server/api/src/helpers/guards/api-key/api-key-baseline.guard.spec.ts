@@ -1,7 +1,9 @@
 import { AuthWhoamiController } from '@api/auth/controllers/auth-whoami.controller';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
+import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
 import { CredentialsController } from '@api/collections/credentials/controllers/credentials.controller';
+import { PostsController } from '@api/collections/posts/controllers/posts.controller';
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { Models3dController } from '@api/endpoints/v1/models3d/models3d.controller';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
@@ -14,6 +16,7 @@ import {
   ApiKeyScope,
 } from '@genfeedai/contracts';
 import {
+  AGENT_SIGNUP_API_KEY_KIND,
   API_KEY_SCOPE_PRESETS,
   MCP_CLAUDE_SCOPE_CEILING,
   OPERATOR_API_KEY_ACCESS_METADATA_KEY,
@@ -65,6 +68,11 @@ const MANAGED = [...MANAGED_API_KEY_SCOPES];
 const ADMIN = [ApiKeyScope.ADMIN];
 const ANALYTICS_ONLY = [ApiKeyScope.ANALYTICS_READ];
 const DRAFT_ONLY = [ApiKeyScope.POSTS_DRAFT];
+const AGENT_SIGNUP = [
+  ApiKeyScope.BRANDS_READ,
+  ApiKeyScope.POSTS_READ,
+  ApiKeyScope.POSTS_DRAFT,
+];
 const INFERENCE_ONLY = [ApiKeyScope.MANAGED_INFERENCE_EXECUTE];
 const NO_SCOPES: string[] = [];
 
@@ -416,6 +424,74 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
           routeContext('GET', UndecoratedController, undecorated),
         ),
       ).resolves.toBe(true);
+    });
+  });
+
+  describe('unclaimed agent keys', () => {
+    const agentKey = (scopes: string[] = AGENT_SIGNUP): ApiKeyDocument =>
+      keyWithScopes(scopes, { kind: AGENT_SIGNUP_API_KEY_KIND });
+
+    it.each([
+      ['GET', AuthWhoamiController, AuthWhoamiController.prototype.whoami],
+      ['GET', BrandsController, BrandsController.prototype.findOne],
+      ['GET', PostsController, PostsController.prototype.findAll],
+      ['GET', PostsController, PostsController.prototype.findOne],
+      ['POST', PostsController, PostsController.prototype.create],
+    ] as const)(
+      'opens %s of a route made for it %#',
+      async (method, controller, handler) => {
+        const context = routeContext(method, controller, handler);
+
+        await expect(buildGuard(agentKey()).canActivate(context)).resolves.toBe(
+          true,
+        );
+        expect(context.switchToHttp().getRequest().user).toMatchObject({
+          isUnclaimedAgent: true,
+        });
+      },
+    );
+
+    it.each([
+      ['GET', UndecoratedController, undecorated],
+      ['GET', BrandsController, BrandsController.prototype.findAll],
+      ['POST', UndecoratedController, readAccess],
+      ['POST', UndecoratedController, videosCreate],
+      ['PATCH', CredentialsController, credentialsPatch],
+    ] as const)(
+      'refuses %s of any other route, whatever its scopes %#',
+      async (method, controller, handler) => {
+        await expect(
+          buildGuard(agentKey(ADMIN)).canActivate(
+            routeContext(method, controller, handler),
+          ),
+        ).rejects.toThrow('until a person claims the workspace');
+      },
+    );
+
+    it('still needs the scope of a route made for it', async () => {
+      await expect(
+        buildGuard(agentKey([ApiKeyScope.BRANDS_READ])).canActivate(
+          routeContext(
+            'POST',
+            PostsController,
+            PostsController.prototype.create,
+          ),
+        ),
+      ).rejects.toThrow(new UnauthorizedException('Insufficient permissions'));
+    });
+
+    it('leaves other keys unmarked', async () => {
+      const context = routeContext(
+        'POST',
+        PostsController,
+        PostsController.prototype.create,
+      );
+
+      await buildGuard(keyWithScopes(DRAFT_ONLY)).canActivate(context);
+
+      expect(context.switchToHttp().getRequest().user).not.toHaveProperty(
+        'isUnclaimedAgent',
+      );
     });
   });
 
