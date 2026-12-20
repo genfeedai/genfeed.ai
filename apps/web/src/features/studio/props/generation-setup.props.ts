@@ -84,11 +84,6 @@ export interface GenerationSetupSystemPreset {
   label: string;
 }
 
-interface GenerationSetupAdvancedMode {
-  isEnabled: boolean;
-  onChange: (next: boolean) => void;
-}
-
 export interface GenerationSetupFieldIconProps {
   fieldKey: GenerationSetupFieldKey;
   reason?: string;
@@ -307,9 +302,8 @@ export interface GenerationSetupSavePresetRowProps {
   onSavePreset: (label: string) => void;
 }
 
-/** The Type chip (with its Edit toggle) and the Auto / Advanced button, inline in the bar. */
+/** The Type chip, with its Edit toggle, inline in the bar. */
 export interface GenerationSetupTypeBarProps {
-  advancedMode?: GenerationSetupAdvancedMode;
   /** Studio's explicit image editing override; other surfaces omit it. */
   imageEditing?: GenerationSetupImageEditingMode;
   isDisabled?: boolean;

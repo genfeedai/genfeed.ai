@@ -3,6 +3,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { turnOnModelPicker } from '../../utils/generation-setup';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
 // The Look menu lists Camera in Angle and Shot size sections, its nested lists
@@ -70,18 +71,12 @@ test('Camera is sectioned, opens upward, and a pick shows as a removable chip', 
 }) => {
   await page.setViewportSize({ height: 900, width: 1440 });
   await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+  await turnOnModelPicker(page);
   await mockLookElements(page);
   await page.goto(brandPath(APP_ROUTES.STUDIO.PLAYGROUND), {
     waitUntil: 'domcontentloaded',
   });
 
-  // Keyboard activation avoids a resting pointer opening a hover menu.
-  const auto = page.getByRole('button', {
-    exact: true,
-    name: 'Setup mode: Auto',
-  });
-  await auto.focus();
-  await auto.press('Enter');
   const chips = page.getByTestId('generation-setup-section-chips');
   await chips.getByRole('button', { name: 'Configure Look' }).press('Enter');
 

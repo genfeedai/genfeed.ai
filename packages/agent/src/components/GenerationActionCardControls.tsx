@@ -1,3 +1,4 @@
+import { useIsChoosingModels } from '@genfeedai/agent/hooks/use-is-choosing-models';
 import type { GenerationModel } from '@genfeedai/agent/services/agent-api.service';
 import {
   GENERATION_PROMPT_COMPACT_MAX_HEIGHT,
@@ -132,6 +133,7 @@ export function GenerationActionCardControls({
   variant = 'card',
 }: GenerationActionCardControlsProps): ReactElement {
   const translate = useTranslations('agent.generationActionCard');
+  const isChoosingModels = useIsChoosingModels();
   const { favoriteModelKeys, onFavoriteToggle } = useModelFavorites();
   const [isPromptPreviewOpen, setIsPromptPreviewOpen] = useState(false);
   // An empty catalog is indistinguishable from a failed fetch at the picker —
@@ -254,63 +256,78 @@ export function GenerationActionCardControls({
         data-testid="generation-controls-row"
       >
         <div className="flex min-w-0 flex-auto items-center gap-1.5">
-          <div className="min-w-0 shrink">
-            {modelsLoading ? (
-              <Select disabled value="loading-models">
-                <SelectTrigger
-                  className={cn('w-44 max-w-full', SHELL_CONTROL_HEIGHT_CLASS)}
+          {modelsLoading && !isChoosingModels ? null : (
+            <div className="min-w-0 shrink">
+              {modelsLoading ? (
+                <Select disabled value="loading-models">
+                  <SelectTrigger
+                    className={cn(
+                      'w-44 max-w-full',
+                      SHELL_CONTROL_HEIGHT_CLASS,
+                    )}
+                  >
+                    <SelectValue placeholder={translate('loadingModels')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="loading-models">
+                      {translate('loadingModels')}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : isAllowlistEmpty ? (
+                <Button
+                  ariaLabel={translate('noModelsEnabled')}
+                  variant={ButtonVariant.GHOST}
+                  size={ButtonSize.SM}
+                  isDisabled
+                  className={cn(
+                    'w-44 justify-start',
+                    SHELL_CONTROL_HEIGHT_CLASS,
+                  )}
+                  textTransform="none"
+                  title={translate('noModelsEnabledTitle')}
                 >
-                  <SelectValue placeholder={translate('loadingModels')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="loading-models">
-                    {translate('loadingModels')}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            ) : isAllowlistEmpty ? (
-              <Button
-                ariaLabel={translate('noModelsEnabled')}
-                variant={ButtonVariant.GHOST}
-                size={ButtonSize.SM}
-                isDisabled
-                className={cn('w-44 justify-start', SHELL_CONTROL_HEIGHT_CLASS)}
-                textTransform="none"
-                title={translate('noModelsEnabledTitle')}
-              >
-                <span className="truncate text-xs">
-                  {translate('noModelsEnabled')}
-                </span>
-              </Button>
-            ) : modelsError || hasNoSelectableModels ? (
-              <Button
-                variant={ButtonVariant.GHOST}
-                size={ButtonSize.SM}
-                onClick={onRetryLoadModels}
-                disabled={isDisabled}
-                className={cn('w-44 justify-start', SHELL_CONTROL_HEIGHT_CLASS)}
-                title={modelsError ?? 'No models available for this generation'}
-              >
-                <RefreshCw className="mr-2 size-3.5 shrink-0" />
-                <span className="truncate text-xs">
-                  {modelsError ? 'Models failed — retry' : 'No models — retry'}
-                </span>
-              </Button>
-            ) : (
-              <ModelChoicePicker
-                className="w-44 min-w-0 max-w-full border-0 bg-transparent shadow-none hover:bg-hover"
-                favoriteModelKeys={favoriteModelKeys}
-                hasImageInput={hasImageInput}
-                isConversationScoped
-                isDisabled={isDisabled}
-                models={filteredModels}
-                onChange={onModelChange}
-                onFavoriteToggle={onFavoriteToggle}
-                selection={modelSelection}
-                type={isImage ? 'image' : 'video'}
-              />
-            )}
-          </div>
+                  <span className="truncate text-xs">
+                    {translate('noModelsEnabled')}
+                  </span>
+                </Button>
+              ) : modelsError || hasNoSelectableModels ? (
+                <Button
+                  variant={ButtonVariant.GHOST}
+                  size={ButtonSize.SM}
+                  onClick={onRetryLoadModels}
+                  disabled={isDisabled}
+                  className={cn(
+                    'w-44 justify-start',
+                    SHELL_CONTROL_HEIGHT_CLASS,
+                  )}
+                  title={
+                    modelsError ?? 'No models available for this generation'
+                  }
+                >
+                  <RefreshCw className="mr-2 size-3.5 shrink-0" />
+                  <span className="truncate text-xs">
+                    {modelsError
+                      ? 'Models failed — retry'
+                      : 'No models — retry'}
+                  </span>
+                </Button>
+              ) : isChoosingModels ? (
+                <ModelChoicePicker
+                  className="w-44 min-w-0 max-w-full border-0 bg-transparent shadow-none hover:bg-hover"
+                  favoriteModelKeys={favoriteModelKeys}
+                  hasImageInput={hasImageInput}
+                  isConversationScoped
+                  isDisabled={isDisabled}
+                  models={filteredModels}
+                  onChange={onModelChange}
+                  onFavoriteToggle={onFavoriteToggle}
+                  selection={modelSelection}
+                  type={isImage ? 'image' : 'video'}
+                />
+              ) : null}
+            </div>
+          )}
           <div className="shrink-0">
             <AspectRatioDropdown
               name="aspectRatio"

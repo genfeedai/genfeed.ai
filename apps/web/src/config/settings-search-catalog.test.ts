@@ -67,6 +67,20 @@ describe('buildSettingsSearchCatalog', () => {
     ).toBe(APP_ROUTES.SETTINGS.PROGRESS);
   });
 
+  it.each(['model picker', 'advanced'])(
+    'finds the model picker switch when someone searches for "%s"',
+    (query) => {
+      const catalog = buildSettingsSearchCatalog({
+        isEnterprise: false,
+        scope: SettingsSurface.PERSONAL,
+      });
+
+      expect(
+        filterSettingsSearchCatalog(catalog, query).map((item) => item.href),
+      ).toContain(`${APP_ROUTES.SETTINGS.PERSONAL}#model-picker`);
+    },
+  );
+
   it('keeps organization search inside organization settings', () => {
     const catalog = buildSettingsSearchCatalog({
       isEnterprise: true,

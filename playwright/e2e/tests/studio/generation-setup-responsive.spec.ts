@@ -3,21 +3,15 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Locator, Page } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { turnOnModelPicker } from '../../utils/generation-setup';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
-// The setup lives in the prompt bar: a Type chip and an Auto / Advanced button,
-// and in Advanced a row of chips (Model, Output, Look, Brand, Presets) that
+// The setup lives in the prompt bar: a Type chip and, for people who choose
+// models themselves, a row of chips (Model, Output, Look, Brand, Presets) that
 // fold into a More setup menu when the bar is narrow. There is no popover, so
 // these specs check that the bar and the menus it opens stay reachable.
 function typeChip(page: Page): Locator {
   return page.getByRole('button', { name: /^Generation type: /, exact: false });
-}
-
-function modeButton(page: Page, mode: 'Advanced' | 'Auto'): Locator {
-  return page.getByRole('button', {
-    name: `Setup mode: ${mode}`,
-    exact: true,
-  });
 }
 
 // Model is the first chip on a wide bar and the first entry of More setup on a
@@ -28,11 +22,7 @@ function modelEntry(chips: Locator): Locator {
     .or(chips.getByRole('button', { name: 'More setup', exact: true }));
 }
 
-async function switchToAdvanced(page: Page): Promise<Locator> {
-  // Keyboard activation avoids a resting pointer opening a hover menu.
-  const auto = modeButton(page, 'Auto');
-  await auto.focus();
-  await auto.press('Enter');
+async function openSetup(page: Page): Promise<Locator> {
   const chips = page.getByTestId('generation-setup-section-chips');
   await expect(modelEntry(chips)).toBeVisible();
   return chips;
@@ -82,6 +72,7 @@ for (const viewport of [
         theme,
       );
       await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+      await turnOnModelPicker(page);
       await page.goto(brandPath(APP_ROUTES.STUDIO.PLAYGROUND), {
         waitUntil: 'domcontentloaded',
       });
@@ -92,10 +83,7 @@ for (const viewport of [
         theme === 'light' ? 'light' : 'dark',
       );
       await expect(typeChip(page)).toBeVisible();
-      await expect(modeButton(page, 'Auto')).toBeVisible();
-
-      const chips = await switchToAdvanced(page);
-      await expect(modeButton(page, 'Advanced')).toBeVisible();
+      const chips = await openSetup(page);
       await expectNoHorizontalPageScroll(page);
 
       // The Output menu opens inside the viewport.
@@ -134,11 +122,12 @@ test.describe('200% browser zoom layout', () => {
       await page.setViewportSize({ width: width / 2, height: 600 });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+      await turnOnModelPicker(page);
       await page.goto(brandPath(APP_ROUTES.STUDIO.PLAYGROUND), {
         waitUntil: 'domcontentloaded',
       });
       await expect(typeChip(page)).toBeInViewport();
-      const chips = await switchToAdvanced(page);
+      const chips = await openSetup(page);
       await expectNoHorizontalPageScroll(page);
       // Nothing in the bar scrolls: when the tools run out of room the chips
       // fold into More setup and then wrap, so the way to Model has to be
@@ -149,55 +138,4 @@ test.describe('200% browser zoom layout', () => {
       });
     });
   }
-});
-
-test.describe('touch generation setup', () => {
-  test.use({ hasTouch: true });
-  test('retains a real 44px hit target around the 32px mode button', async ({
-    authenticatedPage: page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
-    await page.goto(brandPath(APP_ROUTES.STUDIO.PLAYGROUND), {
-      waitUntil: 'domcontentloaded',
-    });
-    const advanced = modeButton(page, 'Auto');
-    await expect(advanced).toBeVisible();
-    // The prompt bar settles after first paint (editor and context row load),
-    // and a tap before hydration is lost, so measure and tap together and
-    // retry until Advanced is on.
-    await expect(async () => {
-      const target = await advanced.evaluate((element) => {
-        const b = element.getBoundingClientRect();
-        const pseudo = getComputedStyle(element, '::after');
-        const x = b.x + b.width / 2;
-        // Inside the 6px that `::after` extends above the 32px icon.
-        const y = b.y - 3;
-        const hit = document.elementFromPoint(x, y);
-        return {
-          width: b.width,
-          height: b.height,
-          hitWidth:
-            b.width - parseFloat(pseudo.left) - parseFloat(pseudo.right),
-          hitHeight:
-            b.height - parseFloat(pseudo.top) - parseFloat(pseudo.bottom),
-          isHitOnTrigger: hit !== null && element.contains(hit),
-          hitDescription: `hit ${hit?.tagName}.${String(hit?.className).slice(0, 80)} at ${Math.round(x)},${Math.round(y)}; trigger ${JSON.stringify(b)}`,
-          x,
-          y,
-        };
-      });
-      expect(target.width).toBeGreaterThanOrEqual(32);
-      expect(target.height).toBeGreaterThanOrEqual(32);
-      expect(target.hitWidth).toBeGreaterThanOrEqual(44);
-      expect(target.hitHeight).toBeGreaterThanOrEqual(44);
-      // An ancestor clipping the pseudo-element would hand the tap to
-      // whatever sits above the button instead.
-      expect(target.isHitOnTrigger, target.hitDescription).toBe(true);
-      await page.touchscreen.tap(target.x, target.y);
-      await expect(modeButton(page, 'Advanced')).toBeVisible({
-        timeout: 3000,
-      });
-    }).toPass({ timeout: 20_000 });
-  });
 });

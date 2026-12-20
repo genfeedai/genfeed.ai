@@ -117,7 +117,6 @@ vi.mock('next-intl', async () => {
 
 const advancedModeMocks = vi.hoisted(() => ({
   isAdvancedMode: true,
-  setAdvancedMode: vi.fn(),
 }));
 
 vi.mock(
@@ -126,7 +125,6 @@ vi.mock(
     useAdvancedModePreference: () => ({
       isAdvancedMode: advancedModeMocks.isAdvancedMode,
       isLoaded: true,
-      setAdvancedMode: advancedModeMocks.setAdvancedMode,
     }),
   }),
 );
@@ -484,13 +482,10 @@ describe('StudioPlaygroundComposer', () => {
       expect(screen.getByTestId('studio-generation-summary').textContent).toBe(
         '120',
       );
-      // Auto has no model chips: the bar is only the type, Auto and Advanced.
+      // Auto has no model chips: the bar is only the type.
       expect(
         screen.queryByTestId('generation-setup-section-chips'),
       ).not.toBeInTheDocument();
-      expect(setupBarMocks.props.advancedMode).toMatchObject({
-        isEnabled: false,
-      });
     });
 
     it.each([
@@ -543,7 +538,7 @@ describe('StudioPlaygroundComposer', () => {
       expect(baseProps.onResetSettings).toHaveBeenCalledOnce();
     });
 
-    it('keeps the Auto/Advanced picker and the same type tiles for Avatar', () => {
+    it('keeps the same type tiles for Avatar', () => {
       advancedModeMocks.isAdvancedMode = false;
       render(
         <StudioPlaygroundComposer
@@ -554,9 +549,6 @@ describe('StudioPlaygroundComposer', () => {
         />,
       );
 
-      expect(setupBarMocks.props.advancedMode).toMatchObject({
-        isEnabled: false,
-      });
       expect(setupBarMocks.props.imageEditing).toMatchObject({
         isEnabled: false,
       });
@@ -619,33 +611,6 @@ describe('StudioPlaygroundComposer', () => {
       expect(
         screen.queryByTestId('generation-setup-section-chips'),
       ).not.toBeInTheDocument();
-      expect(setupBarMocks.props.advancedMode).toMatchObject({
-        isEnabled: false,
-      });
-    });
-
-    it('turning Advanced off saves it and returns the model to Auto', () => {
-      const onSettingsChange = vi.fn();
-      render(
-        <StudioPlaygroundComposer
-          {...baseProps}
-          models={[{ key: 'banana', label: 'Nano Banana 2 Lite' } as IModel]}
-          onSettingsChange={onSettingsChange}
-          prompt="A green apple"
-          settings={{ ...settings, modelKey: 'banana' }}
-          type="image"
-        />,
-      );
-
-      const advancedMode = setupBarMocks.props.advancedMode as {
-        onChange: (next: boolean) => void;
-      };
-      act(() => advancedMode.onChange(false));
-
-      expect(advancedModeMocks.setAdvancedMode).toHaveBeenCalledWith(false);
-      expect(onSettingsChange).toHaveBeenCalledWith({
-        modelKey: AUTO_MODEL_OPTION_VALUE,
-      });
     });
   });
 

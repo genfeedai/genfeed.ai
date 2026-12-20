@@ -38,9 +38,6 @@ export class StudioPage {
   readonly qualitySelector: Locator;
 
   // Advanced options
-  readonly advancedToggle: Locator;
-  readonly advancedPanel: Locator;
-  readonly negativePromptInput: Locator;
   readonly seedInput: Locator;
 
   // Results/Output area
@@ -98,13 +95,6 @@ export class StudioPage {
     );
 
     // Advanced options
-    this.advancedToggle = page.locator(
-      '[data-testid="advanced-toggle"], button:has-text("Advanced")',
-    );
-    this.advancedPanel = page.locator('[data-testid="advanced-panel"]');
-    this.negativePromptInput = page.locator(
-      '[data-testid="negative-prompt"], textarea[placeholder*="negative" i]',
-    );
     this.seedInput = page.locator(
       '[data-testid="seed-input"], input[name="seed"]',
     );
@@ -347,21 +337,6 @@ export class StudioPage {
   async downloadResult(index = 0): Promise<void> {
     await this.clickResult(index);
     await this.downloadButton.click();
-  }
-
-  /**
-   * Toggle advanced options panel
-   */
-  async toggleAdvancedOptions(): Promise<void> {
-    await this.advancedToggle.click();
-  }
-
-  /**
-   * Enter a negative prompt
-   */
-  async enterNegativePrompt(prompt: string): Promise<void> {
-    await this.toggleAdvancedOptions();
-    await this.negativePromptInput.fill(prompt);
   }
 
   /**

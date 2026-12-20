@@ -107,7 +107,7 @@ function ContextSidebarHost({ children }: { readonly children: ReactNode }) {
 const mocks = vi.hoisted(() => ({
   emptyState: vi.fn(),
   advancedMode: {
-    value: { isAdvancedMode: true, isLoaded: true, setAdvancedMode: vi.fn() },
+    value: { isAdvancedMode: true, isLoaded: true },
   },
   failedRecoveryHook: vi.fn(),
   retryFailed: vi.fn(),
@@ -940,7 +940,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: true,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.findByIds.mockResolvedValue([]);
     mocks.findOne.mockReset().mockResolvedValue(null);
@@ -2709,7 +2708,6 @@ describe('StudioPlaygroundWorkspace', () => {
         mocks.advancedMode.value = {
           isAdvancedMode,
           isLoaded: true,
-          setAdvancedMode: vi.fn(),
         };
         start('image', AUTO_MODEL_OPTION_VALUE);
         render(<StudioPlaygroundWorkspace />);
@@ -2783,7 +2781,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: false,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.settings.mockReturnValue({
       resetSettings: vi.fn(),
@@ -2806,7 +2803,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: false,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.settings.mockReturnValue({
       resetSettings: vi.fn(),
@@ -2833,7 +2829,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: false,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.settings.mockReturnValue({
       resetSettings: vi.fn(),
@@ -2891,7 +2886,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: false,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.settings.mockReturnValue({
       resetSettings: vi.fn(),
@@ -2914,7 +2908,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: false,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.settings.mockReturnValue({
       resetSettings: vi.fn(),
@@ -2948,7 +2941,6 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.advancedMode.value = {
       isAdvancedMode: false,
       isLoaded: true,
-      setAdvancedMode: vi.fn(),
     };
     mocks.handoff.value = {
       isLoading: false,

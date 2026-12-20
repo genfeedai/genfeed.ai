@@ -109,6 +109,8 @@
       "defaultModels": {
         "title": "Standardmodelle",
         "description": "Nur für Sie. Jede Aufgabe startet in allen Marken mit dem hier gewählten Modell. Geplante Aufgaben behalten die Modelle der Marke.",
+        "picker": "Modelle selbst wählen",
+        "pickerDescription": "Zeigt die Modellauswahl und die Detaileinstellungen, wenn Sie etwas anfordern. Aus: Genfeed wählt das beste Modell.",
         "inherit": "Standard der Marke oder Organisation verwenden",
         "retired": "Eingestellt",
         "retiredHelp": "Dieses Modell ist nicht mehr verfügbar. Wählen Sie ein anderes.",

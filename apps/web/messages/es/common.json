@@ -109,6 +109,8 @@
       "defaultModels": {
         "title": "Modelos predeterminados",
         "description": "Solo para ti. Cada tarea empieza con el modelo que elijas aquí, en todas las marcas. El trabajo programado mantiene los modelos de la marca.",
+        "picker": "Elegir los modelos yo mismo",
+        "pickerDescription": "Muestra el selector de modelos y los ajustes detallados cuando pides algo. Desactivado: Genfeed elige el mejor modelo.",
         "inherit": "Usar el valor de la marca o la organización",
         "retired": "Retirado",
         "retiredHelp": "Este modelo ya no está disponible. Elige otro.",

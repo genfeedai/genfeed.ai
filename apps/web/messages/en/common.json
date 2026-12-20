@@ -1308,6 +1308,8 @@
       "defaultModels": {
         "title": "Default models",
         "description": "Only for you. Each task starts on the model you pick here, in every brand. Work that runs on a schedule keeps the brand’s models.",
+        "picker": "Choose models myself",
+        "pickerDescription": "Shows the model picker and detailed settings when you ask for something. Off: Genfeed picks the best model.",
         "inherit": "Use the brand or organization default",
         "retired": "Retired",
         "retiredHelp": "This model is no longer available. Pick another one.",

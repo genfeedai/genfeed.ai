@@ -77,6 +77,21 @@ describe('SettingsDefaultModelsCard', () => {
     mocks.textOptions = [{ label: 'Neon', value: 'text/neon' }];
   });
 
+  it('keeps the model picker off until this person turns it on', () => {
+    const view = renderCard({});
+    const picker = screen.getByRole('switch', { name: 'Choose models myself' });
+
+    expect(picker).not.toBeChecked();
+    fireEvent.click(picker);
+    expect(onChange).toHaveBeenCalledWith({ isAdvancedMode: true });
+
+    view.unmount();
+    renderCard({ isAdvancedMode: true });
+    expect(
+      screen.getByRole('switch', { name: 'Choose models myself' }),
+    ).toBeChecked();
+  });
+
   it('saves a model for one writing or media task', async () => {
     renderCard({});
 
