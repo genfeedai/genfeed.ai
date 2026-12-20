@@ -167,7 +167,9 @@ describe('FoldersSidebar navigation tree', () => {
 
     const input = await screen.findByLabelText('Folder name');
     expect(input).toHaveValue('PAdel');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    expect(save).toHaveClass('capitalize');
 
     await user.clear(input);
     await user.type(input, '  Padel  ');

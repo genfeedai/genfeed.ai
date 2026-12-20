@@ -161,9 +161,11 @@ describe('ClipperInputForm', () => {
   it('keeps the highlight review path available as a secondary action', () => {
     const { props } = renderForm();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /review highlights first/i }),
-    );
+    const reviewFirst = screen.getByRole('button', {
+      name: /review highlights first/i,
+    });
+    expect(reviewFirst).toHaveClass('capitalize');
+    fireEvent.click(reviewFirst);
 
     expect(props.onAnalyze).toHaveBeenCalledTimes(1);
     expect(props.onStartQuick).not.toHaveBeenCalled();
