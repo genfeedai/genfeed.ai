@@ -5,11 +5,14 @@ import { LLM_DEFAULTS } from './agent-chat-models.constant';
 import {
   type GenerationChoiceModel,
   isModelChoiceSelection,
+  isSavedChoice,
   type ModelChoiceType,
   readModelChoices,
+  readSavedChoice,
   resolveGenerationChoice,
   resolveGenerationChoices,
   resolveWritingChoiceModelKey,
+  toSavedChoice,
 } from './generation-choices.constant';
 
 const NO_INPUT = { hasImageInput: false };
@@ -247,6 +250,28 @@ describe('resolveWritingChoiceModelKey', () => {
       LLM_DEFAULTS.productTextFallback,
     );
     expect(resolveWritingChoiceModelKey('hd')).toBeUndefined();
+  });
+});
+
+describe('a result saved as a default', () => {
+  it('reads back as the same result', () => {
+    expect(readSavedChoice('image', toSavedChoice('portrait'))).toBe(
+      'portrait',
+    );
+  });
+
+  it('is never mistaken for a model, even when the result is unknown', () => {
+    expect(isSavedChoice(toSavedChoice('hd'))).toBe(true);
+    expect(isSavedChoice('choice:gone')).toBe(true);
+    expect(readSavedChoice('image', 'choice:gone')).toBeUndefined();
+    expect(readSavedChoice('video', 'choice:portrait')).toBeUndefined();
+  });
+
+  it('leaves an exact model, and nothing, alone', () => {
+    for (const value of ['google/nano-banana', 'hd', '', null, undefined]) {
+      expect(isSavedChoice(value)).toBe(false);
+      expect(readSavedChoice('image', value)).toBeUndefined();
+    }
   });
 });
 

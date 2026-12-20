@@ -3,6 +3,7 @@ import {
   findSavedGenerationModel,
   resolveGenerationModelStart,
 } from '@genfeedai/agent/utils/generation-model-choice.util';
+import { ModelLifecycle, QualityTier } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
 
 const models = ['brand-model', 'org-model', 'animate-model'].map(
@@ -93,6 +94,61 @@ describe('findSavedGenerationModel', () => {
         personal: null,
       })?.modelKey,
     ).toBe('not-loaded-yet');
+  });
+
+  describe('a saved result', () => {
+    const offered = (key: string, cost: number, isPremium: boolean) =>
+      ({
+        cost,
+        createdAt: '2026-06-01T00:00:00.000Z',
+        isActive: true,
+        isDefault: false,
+        key,
+        lifecycle: ModelLifecycle.RECOMMENDED,
+        qualityTier: isPremium ? QualityTier.HIGH : QualityTier.BASIC,
+      }) as GenerationModel;
+    const find = (
+      offeredModels: GenerationModel[] | undefined,
+      generationType: 'image' | 'music' = 'image',
+    ) =>
+      findSavedGenerationModel({
+        brand: { defaultImageModel: 'cheap', defaultMusicModel: 'cheap' },
+        generationType,
+        hasStartFrame: false,
+        models: offeredModels,
+        organization: null,
+        personal: {
+          defaultImageModel: 'choice:hd',
+          defaultMusicModel: 'choice:hd',
+        },
+      });
+    const cheap = offered('cheap', 1, false);
+
+    it('runs the model Genfeed recommends for it today', () => {
+      expect(find([cheap, offered('best', 9, true)])).toEqual({
+        modelKey: 'best',
+        source: 'personal',
+      });
+      expect(
+        find([
+          cheap,
+          offered('best', 9, true),
+          {
+            ...offered('newer-best', 9, true),
+            createdAt: '2026-09-01T00:00:00.000Z',
+          },
+        ])?.modelKey,
+      ).toBe('newer-best');
+    });
+
+    it('gives way to the next default when no offered model serves it', () => {
+      expect(find([cheap])).toEqual({ modelKey: 'cheap', source: 'brand' });
+      expect(find([cheap], 'music')?.source).toBe('brand');
+    });
+
+    it('names no model while the offered models are still loading', () => {
+      expect(find(undefined)).toBeUndefined();
+    });
   });
 });
 

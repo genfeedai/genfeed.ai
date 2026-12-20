@@ -85,7 +85,10 @@ async function resolveRouting(input: {
       },
       {
         provide: OrganizationSettingsService,
-        useValue: { findOne: async () => null },
+        useValue: {
+          findOne: async () => null,
+          resolveEnabledModelIds: async () => input.rows.map((row) => row.id),
+        },
       },
       {
         provide: PrismaService,
@@ -187,6 +190,21 @@ describe('VideoRecipeRoutingService', () => {
     const routing = await resolveRouting({
       brandVideoDefault: VEO,
       rows: [registryModel(VEO), registryModel(SEEDANCE, { isDefault: true })],
+    });
+
+    expect(step(routing, 'draft-video')).toMatchObject({
+      modelKey: VEO,
+      source: 'brand-default',
+    });
+  });
+
+  it('runs the model behind a brand default saved as a result', async () => {
+    const routing = await resolveRouting({
+      brandVideoDefault: 'choice:draft',
+      rows: [
+        registryModel(VEO, { cost: 100, qualityTier: 'standard' }),
+        registryModel(SEEDANCE, { isDefault: true }),
+      ],
     });
 
     expect(step(routing, 'draft-video')).toMatchObject({

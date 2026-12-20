@@ -1,10 +1,15 @@
+import { resolveWritingChoiceModelKey } from '@genfeedai/contracts/constants';
 import type { BrandDetailDefaultModelsCardProps } from '@props/pages/brand-detail.props';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BrandWritingModelsSection from '@/features/brands/components/sidebar/BrandWritingModelsSection';
 
-const mocks = vi.hoisted(() => ({ notifyError: vi.fn(), patch: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  notifyError: vi.fn(),
+  patch: vi.fn(),
+  textOptions: [] as { label: string; value: string }[],
+}));
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -22,10 +27,7 @@ vi.mock('@services/core/notifications.service', () => ({
 }));
 
 vi.mock('@/features/models/hooks/useEnabledTextModelOptions', () => ({
-  useEnabledTextModelOptions: () => [
-    { label: 'Neon', value: 'vendor/neon' },
-    { label: 'Astra', value: 'vendor/astra' },
-  ],
+  useEnabledTextModelOptions: () => mocks.textOptions,
 }));
 
 vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({
@@ -53,9 +55,12 @@ vi.mock('@ui/primitives/select', () => ({
     </select>
   ),
   SelectContent: ({ children }: { children: ReactNode }) => <>{children}</>,
+  SelectGroup: ({ children }: { children: ReactNode }) => <>{children}</>,
   SelectItem: ({ children, value }: { children: ReactNode; value: string }) => (
     <option value={value}>{children}</option>
   ),
+  SelectLabel: () => null,
+  SelectSeparator: () => null,
   SelectTrigger: () => null,
   SelectValue: () => null,
 }));
@@ -84,6 +89,10 @@ function pick(index: number, value: string) {
 describe('BrandWritingModelsSection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.textOptions = [
+      { label: 'Neon', value: 'vendor/neon' },
+      { label: 'Astra', value: 'vendor/astra' },
+    ];
     savedBrand = {
       defaultCopywritingModel: 'vendor/neon',
       id: 'brand-1',
@@ -116,6 +125,20 @@ describe('BrandWritingModelsSection', () => {
       defaultRewritingModel: 'vendor/astra',
       id: 'brand-1',
     });
+  });
+
+  it('saves a writing result instead of the model behind it', async () => {
+    mocks.textOptions = [
+      { label: 'Neon', value: resolveWritingChoiceModelKey('draft') ?? '' },
+    ];
+    render(<SavedBrandSection />);
+
+    pick(0, 'choice:draft');
+
+    await waitFor(() =>
+      expect(savedBrand.defaultCopywritingModel).toBe('choice:draft'),
+    );
+    expect(screen.getAllByRole('combobox')[0]).toHaveValue('choice:draft');
   });
 
   it('clears the brand model when inherit is picked', async () => {

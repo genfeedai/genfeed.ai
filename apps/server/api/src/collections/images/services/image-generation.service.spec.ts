@@ -859,6 +859,7 @@ describe('ImageGenerationService', () => {
       expect(routerService.resolveModelKey).toHaveBeenCalledWith({
         candidates: [FAL_MODEL, undefined, undefined],
         category: ModelCategory.IMAGE,
+        hasImageInput: false,
         organizationId: ORG,
       });
     });

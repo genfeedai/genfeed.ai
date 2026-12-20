@@ -153,6 +153,7 @@ import { NotificationsPublisherModule } from '@api/services/notifications/publis
 import { PaidCreativeResearchModule } from '@api/services/paid-creative-research/paid-creative-research.module';
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { ReplyBotModule } from '@api/services/reply-bot/reply-bot.module';
+import { RouterModule } from '@api/services/router/router.module';
 import { VideoStitchModule } from '@api/services/video-stitch/video-stitch.module';
 import { WhisperModule } from '@api/services/whisper/whisper.module';
 import { SharedModule } from '@api/shared/shared.module';
@@ -262,6 +263,7 @@ import { Module } from '@nestjs/common';
     ReplicateModule,
     ReplyBotConfigsModule,
     ReplyBotModule,
+    RouterModule,
     SocialInboxModule,
     SourcePostsModule,
     SharedModule,

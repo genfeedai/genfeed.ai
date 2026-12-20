@@ -78,6 +78,7 @@ export async function resolveImageGenerationModel(
       organizationSettings?.defaultImageModel as string | undefined,
     ],
     category: ModelCategory.IMAGE,
+    hasImageInput: Boolean(createImageDto.references?.length),
     organizationId,
   });
 

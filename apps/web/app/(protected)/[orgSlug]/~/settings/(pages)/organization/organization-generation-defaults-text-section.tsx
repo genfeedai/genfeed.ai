@@ -8,7 +8,8 @@ import {
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
-import TextModelSelectItems from '@/features/models/components/models/TextModelSelectItems';
+import DefaultModelSelectItems from '@/features/models/components/models/DefaultModelSelectItems';
+import { useDefaultModelChoices } from '@/features/models/hooks/useDefaultModelChoices';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import type { TextSectionProps } from '@/features/settings/props/organization-generation-defaults-text-section.props';
 
@@ -60,6 +61,7 @@ export default function OrganizationGenerationDefaultsTextSection({
     'pages.organizationSettings.generationDefaults',
   );
   const translateMultiOrg = useTranslations('common.settings.multiOrg');
+  const { getSavedLabel } = useDefaultModelChoices();
 
   return (
     <SettingsSection
@@ -96,13 +98,21 @@ export default function OrganizationGenerationDefaultsTextSection({
                         ? translateMultiOrg('mixed')
                         : translate(placeholderKey)
                     }
-                  />
+                  >
+                    {isMixed
+                      ? undefined
+                      : getSavedLabel(
+                          { field, options: textModelOptions },
+                          values[field],
+                        )}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">
                     {translate('useSystemDefault')}
                   </SelectItem>
-                  <TextModelSelectItems
+                  <DefaultModelSelectItems
+                    field={field}
                     options={textModelOptions}
                     savedKey={values[field]}
                   />

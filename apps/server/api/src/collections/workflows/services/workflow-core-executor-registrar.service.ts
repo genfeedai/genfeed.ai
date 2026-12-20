@@ -6,8 +6,10 @@ import { extractReviewMediaPreview } from '@api/collections/workflows/services/r
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowStepChargeService } from '@api/collections/workflows/services/workflow-step-charge.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
+import { RouterService } from '@api/services/router/router.service';
 import { SeoScorerService } from '@api/services/seo/seo-scorer.service';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
+import { isSavedChoice, LLM_DEFAULTS } from '@genfeedai/contracts/constants';
+import { ModelCategory } from '@genfeedai/contracts/enums';
 import type { IBrandAgentVoice } from '@genfeedai/contracts/interfaces';
 import type { AnalyticsFeedbackOutput } from '@genfeedai/workflows/engine';
 import {
@@ -24,6 +26,7 @@ import {
   type WorkflowEngine,
 } from '@genfeedai/workflows/engine';
 import { LoggerService } from '@libs/logger/logger.service';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 
 type WorkflowBrandContext = {
@@ -189,7 +192,10 @@ function resolveDelayMs(config: Record<string, unknown>, now: Date): number {
   return delayMs;
 }
 
-function toWorkflowBrandContext(brand: Brand): WorkflowBrandContext {
+function toWorkflowBrandContext(
+  brand: Brand,
+  models: WorkflowBrandContext['models'],
+): WorkflowBrandContext {
   const row = readObjectLikeOrEmpty(brand);
   const effectiveVoice = resolveEffectiveBrandAgentConfig({ brand }).voice;
 
@@ -202,12 +208,7 @@ function toWorkflowBrandContext(brand: Brand): WorkflowBrandContext {
     },
     fonts: optionalString(row.fontFamily),
     label: String(row.label ?? ''),
-    models: {
-      image: optionalString(row.defaultImageModel),
-      imageToVideo: optionalString(row.defaultImageToVideoModel),
-      music: optionalString(row.defaultMusicModel),
-      video: optionalString(row.defaultVideoModel),
-    },
+    models,
     slug: String(row.slug ?? ''),
     voice:
       optionalString(effectiveVoice?.style) ??
@@ -216,6 +217,7 @@ function toWorkflowBrandContext(brand: Brand): WorkflowBrandContext {
   };
 }
 
+@Traced()
 @Injectable()
 export class WorkflowCoreExecutorRegistrarService {
   constructor(
@@ -228,6 +230,7 @@ export class WorkflowCoreExecutorRegistrarService {
     @Optional() private readonly seoScorerService?: SeoScorerService,
     @Optional()
     private readonly stepCharge?: WorkflowStepChargeService,
+    @Optional() private readonly routerService?: RouterService,
   ) {}
 
   register(engine: WorkflowEngine): void {
@@ -269,6 +272,40 @@ export class WorkflowCoreExecutorRegistrarService {
     });
   }
 
+  /**
+   * The brand's models as keys a later step can run. A default saved as a
+   * result becomes the model behind it now, and is left out when the
+   * organization has none for it.
+   */
+  private async resolveBrandModels(
+    brand: Brand,
+    organizationId: string,
+  ): Promise<WorkflowBrandContext['models']> {
+    const row = readObjectLikeOrEmpty(brand);
+    const resolve = async (
+      value: unknown,
+      category: ModelCategory,
+      hasImageInput = false,
+    ): Promise<string | null> => {
+      const saved = optionalString(value);
+      if (!saved || !isSavedChoice(saved)) return saved;
+      const resolution = await this.routerService?.resolveModelKey({
+        candidates: [saved],
+        category,
+        hasImageInput,
+        organizationId,
+      });
+      return resolution?.candidate === saved ? resolution.key : null;
+    };
+    const [image, imageToVideo, music, video] = await Promise.all([
+      resolve(row.defaultImageModel, ModelCategory.IMAGE),
+      resolve(row.defaultImageToVideoModel, ModelCategory.VIDEO, true),
+      resolve(row.defaultMusicModel, ModelCategory.MUSIC),
+      resolve(row.defaultVideoModel, ModelCategory.VIDEO),
+    ]);
+    return { image, imageToVideo, music, video };
+  }
+
   private registerBrandExecutor(engine: WorkflowEngine): void {
     if (!this.brandsService) return;
     const brandsService = this.brandsService;
@@ -278,7 +315,10 @@ export class WorkflowCoreExecutorRegistrarService {
         organizationId,
       });
       if (!brand) return null;
-      const context = toWorkflowBrandContext(brand);
+      const context = toWorkflowBrandContext(
+        brand,
+        await this.resolveBrandModels(brand, organizationId),
+      );
       return {
         brandId: context.brandId,
         colors: context.colors,
@@ -378,7 +418,10 @@ export class WorkflowCoreExecutorRegistrarService {
           organizationId,
         });
         if (!brand) return null;
-        return toWorkflowBrandContext(brand);
+        return toWorkflowBrandContext(
+          brand,
+          await this.resolveBrandModels(brand, organizationId),
+        );
       },
     );
     engine.registerExecutor(

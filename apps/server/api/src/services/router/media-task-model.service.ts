@@ -40,6 +40,7 @@ export interface MediaTaskModelScope {
 interface MediaModelRequest {
   readonly autoSelectModel?: boolean;
   readonly model?: string;
+  readonly references?: readonly string[];
 }
 
 type ImageEditRequest = MediaModelRequest &
@@ -80,6 +81,10 @@ const CONVERSATION_CHOICE_TYPES: Partial<
   voice: 'voice',
 };
 
+function startsFromImage(task: MediaTask, hasImageInput = false): boolean {
+  return hasImageInput || task === 'image-to-video';
+}
+
 const DEFAULT_FIELDS = {
   defaultImageEditModel: true,
   defaultImageModel: true,
@@ -117,7 +122,7 @@ export class MediaTaskModelService {
     task: MediaTask,
     scope: MediaTaskModelScope,
   ): Promise<string | undefined> {
-    const { eligibleModelKeys, organizationId, userId } = scope;
+    const { organizationId, userId } = scope;
     const [picked, personal] = await Promise.all([
       this.conversationPick(task, scope),
       this.personalDefaultModel.find(MEDIA_TASKS[task].field, {
@@ -127,7 +132,7 @@ export class MediaTaskModelService {
     ]);
     const candidates = [picked, personal].flatMap((key) => key ?? []);
     return organizationId && candidates.length > 0
-      ? this.firstUsable(task, candidates, organizationId, eligibleModelKeys)
+      ? this.firstUsable(task, candidates, { ...scope, organizationId })
       : undefined;
   }
 
@@ -141,6 +146,7 @@ export class MediaTaskModelService {
     if (request.model || request.autoSelectModel) return request;
     const model = await this.personalDefault(task, {
       eligibleModelKeys,
+      hasImageInput: Boolean(request.references?.length),
       organizationId: user.organizationId,
       threadId: user.threadId,
       userId: user.userId ?? user.id,
@@ -167,7 +173,7 @@ export class MediaTaskModelService {
     task: MediaTask,
     scope: MediaTaskModelScope,
   ): Promise<string | undefined> {
-    const { brandId, eligibleModelKeys, organizationId, userId } = scope;
+    const { brandId, organizationId, userId } = scope;
     if (!organizationId) return undefined;
     const { field } = MEDIA_TASKS[task];
     const [picked, personal, brand, organization] = await Promise.all([
@@ -191,7 +197,7 @@ export class MediaTaskModelService {
       organization?.[field],
     ].flatMap((key) => key?.trim() || []);
     return candidates.length > 0
-      ? this.firstUsable(task, candidates, organizationId, eligibleModelKeys)
+      ? this.firstUsable(task, candidates, { ...scope, organizationId })
       : undefined;
   }
 
@@ -208,7 +214,7 @@ export class MediaTaskModelService {
     return type
       ? this.conversationModelChoice.find(type, {
           eligibleModelKeys,
-          hasImageInput: hasImageInput || task === 'image-to-video',
+          hasImageInput: startsFromImage(task, hasImageInput),
           organizationId,
           threadId,
         })
@@ -218,8 +224,11 @@ export class MediaTaskModelService {
   private async firstUsable(
     task: MediaTask,
     candidates: string[],
-    organizationId: string,
-    eligibleModelKeys?: readonly string[],
+    {
+      eligibleModelKeys,
+      hasImageInput,
+      organizationId,
+    }: MediaTaskModelScope & { organizationId: string },
   ): Promise<string | undefined> {
     try {
       const resolution = await this.routerService.resolveModelKey({
@@ -228,6 +237,7 @@ export class MediaTaskModelService {
         ...(eligibleModelKeys
           ? { eligibleModelKeys: [...eligibleModelKeys] }
           : {}),
+        hasImageInput: startsFromImage(task, hasImageInput),
         organizationId,
       });
       if (resolution.source === 'candidate') return resolution.key;

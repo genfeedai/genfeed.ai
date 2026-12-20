@@ -1,6 +1,7 @@
 'use client';
 
 import type { AgentChoiceModels } from '@genfeedai/agent/hooks/use-agent-choice-models';
+import { useAgentDefaultChoice } from '@genfeedai/agent/hooks/use-agent-default-choice';
 import {
   AUTO_SELECTION,
   useAgentModelChoiceLabel,
@@ -10,6 +11,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   GENERATION_CHOICE_TYPES,
   type GenerationChoiceType,
+  isWritingChoiceType,
   type ModelChoiceSelection,
 } from '@genfeedai/contracts/constants/generation-choices.constant';
 import ModelChoiceOptions from '@ui/dropdowns/model-selector/ModelChoiceOptions';
@@ -26,6 +28,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -78,6 +81,65 @@ function TypeRow({
         </span>
       </span>
     </Button>
+  );
+}
+
+interface DefaultChoiceProps {
+  choiceModels: AgentChoiceModels;
+  selection: ModelChoiceSelection;
+  type: GenerationChoiceType;
+}
+
+/** How far the pick reaches: this conversation, or every new one. */
+function DefaultChoice({
+  choiceModels,
+  selection,
+  type,
+}: DefaultChoiceProps): ReactElement {
+  const translate = useTranslations('ui.modelChoice');
+  const { canSave, hasError, isDefault, isSaving, onRemove, onSave, saved } =
+    useAgentDefaultChoice(type, selection);
+  const pick = useAgentModelChoiceLabel({ choiceModels, selection, type });
+  const savedPick = useAgentModelChoiceLabel({
+    choiceModels,
+    selection: saved,
+    type,
+  });
+  const isWriting = isWritingChoiceType(type);
+  const isOnDefault = isDefault || (pick.isAuto && !savedPick.isAuto);
+
+  const getStatus = (): string => {
+    if (isDefault) {
+      return translate(isWriting ? 'isDefaultWriting' : 'isDefault');
+    }
+    return isOnDefault
+      ? translate('autoUsesDefault', { choice: savedPick.label })
+      : translate('conversationScope');
+  };
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+      {hasError ? (
+        <InlineMessage className="min-w-0" size="xs" tone="error">
+          {translate('defaultFailed')}
+        </InlineMessage>
+      ) : (
+        <p className="min-w-0 text-xs text-muted-foreground">{getStatus()}</p>
+      )}
+      {isOnDefault || canSave ? (
+        <Button
+          isDisabled={isSaving}
+          onClick={isOnDefault ? onRemove : onSave}
+          size={ButtonSize.SM}
+          variant={ButtonVariant.GHOST}
+          withWrapper={false}
+        >
+          {isOnDefault
+            ? translate('removeDefault')
+            : translate(isWriting ? 'makeDefaultWriting' : 'makeDefault')}
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -183,9 +245,11 @@ export default function AgentModelChoicesDialog({
           )}
         </DialogBody>
         <DialogFooter className="flex-row items-center justify-between gap-3 border-t border-border p-3 pl-4 sm:justify-between md:col-span-2">
-          <p className="min-w-0 text-xs text-muted-foreground">
-            {translate('conversationScope')}
-          </p>
+          <DefaultChoice
+            choiceModels={getModels(type)}
+            selection={modelChoices[type] ?? AUTO_SELECTION}
+            type={type}
+          />
           <Button
             onClick={onClose}
             size={ButtonSize.SM}

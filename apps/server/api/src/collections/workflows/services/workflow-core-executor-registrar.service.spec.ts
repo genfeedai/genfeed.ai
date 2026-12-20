@@ -59,6 +59,59 @@ describe('WorkflowCoreExecutorRegistrarService', () => {
     expect(registered).not.toContain('brandContext');
   });
 
+  it('hands later steps real models when the brand saved results', async () => {
+    const brand = {
+      defaultImageModel: 'choice:hd',
+      defaultImageToVideoModel: 'choice:gone',
+      defaultMusicModel: 'x/music',
+      defaultVideoModel: 'x/video',
+      id: 'brand-1',
+      label: 'Brand',
+    };
+    const router = {
+      resolveModelKey: async ({ candidates }: { candidates: string[] }) =>
+        candidates[0] === 'choice:hd'
+          ? { candidate: 'choice:hd', key: 'x/hd', source: 'candidate' }
+          : { key: 'x/default', source: 'registry-default' },
+    };
+    const engine = new WorkflowEngine();
+    new WorkflowCoreExecutorRegistrarService(
+      new WorkflowEngineExecutorHelperService({} as never),
+      logger,
+      { findOne: async () => brand } as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      router as never,
+    ).register(engine);
+    const output = await engine.getExecutor('genfeedAction')?.(
+      createExecutableActionNode({
+        actionId: 'brandContext',
+        id: 'brand',
+        label: 'Brand',
+        parameters: { brandId: 'brand-1' },
+      }),
+      new Map(),
+      {
+        organizationId: 'org-1',
+        runId: 'run-1',
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: 'version-1',
+      },
+    );
+
+    expect(output).toMatchObject({
+      models: {
+        image: 'x/hd',
+        imageToVideo: null,
+        music: 'x/music',
+        video: 'x/video',
+      },
+    });
+  });
+
   it('registers executable conditional branch semantics', async () => {
     const engine = new WorkflowEngine();
     new WorkflowCoreExecutorRegistrarService(helper, logger).register(engine);

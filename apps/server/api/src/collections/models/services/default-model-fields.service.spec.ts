@@ -56,6 +56,28 @@ describe('DefaultModelFieldsService', () => {
     });
   });
 
+  it.each([
+    ['defaultImageModel', 'choice:hd'],
+    ['defaultImageToVideoModel', 'choice:cinematic'],
+    ['defaultVoiceModel', 'choice:draft'],
+    ['defaultCopywritingModel', 'choice:finished'],
+    ['defaultRewritingModel', 'choice:draft'],
+  ])('accepts a result for %s: %s', async (field, value) => {
+    await expect(validate({ [field]: value })).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['defaultImageModel', 'choice:cinematic'],
+    ['defaultImageModel', 'choice:'],
+    ['defaultImageEditModel', 'choice:hd'],
+    ['defaultMusicModel', 'choice:hd'],
+    ['defaultModel', 'choice:deep'],
+  ])('refuses a result %s cannot make: %s', async (field, value) => {
+    await expect(validate({ [field]: value })).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
   it("refuses another organization's model", async () => {
     const changes = { defaultImageModel: ownModel.key };
 

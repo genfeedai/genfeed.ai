@@ -1,10 +1,14 @@
 import '@testing-library/jest-dom/vitest';
+import { resolveWritingChoiceModelKey } from '@genfeedai/contracts/constants';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SettingsDefaultModelsCardProps } from '@/features/settings/props/settings-default-models-card.props';
 import SettingsDefaultModelsCard from './settings-default-models-card';
 
-const mocks = vi.hoisted(() => ({ retiredKey: '' }));
+const mocks = vi.hoisted(() => ({
+  retiredKey: '',
+  textOptions: [] as { label: string; value: string }[],
+}));
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -14,7 +18,7 @@ vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({
   useOrganization: () => ({ settings: {} }),
 }));
 vi.mock('@/features/models/hooks/useEnabledTextModelOptions', () => ({
-  useEnabledTextModelOptions: () => [{ label: 'Neon', value: 'text/neon' }],
+  useEnabledTextModelOptions: () => mocks.textOptions,
 }));
 vi.mock('@/features/models/hooks/useRetiredModels', () => ({
   useRetiredModels: () => ({
@@ -25,6 +29,26 @@ vi.mock('@/features/models/hooks/useRetiredModels', () => ({
 vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
   useWorkflowModelCatalog: () => ({
     models: [
+      {
+        category: 'image',
+        cost: 4,
+        createdAt: '2026-11-01',
+        isActive: true,
+        key: 'maker/small',
+        label: 'Small One',
+        lifecycle: 'RECOMMENDED',
+        qualityTier: 'standard',
+      },
+      {
+        category: 'image',
+        cost: 12,
+        createdAt: '2026-11-01',
+        isActive: true,
+        key: 'maker/large',
+        label: 'Large One',
+        lifecycle: 'RECOMMENDED',
+        qualityTier: 'high',
+      },
       { category: 'image-edit', key: 'new-edit', label: 'New Edit' },
       { category: 'voice', key: 'elevenlabs/eleven_v4', label: 'Speech' },
       { category: 'voice', key: 'heygen/avatar', label: 'Avatar' },
@@ -50,6 +74,7 @@ describe('SettingsDefaultModelsCard', () => {
   beforeEach(() => {
     onChange.mockReset();
     mocks.retiredKey = '';
+    mocks.textOptions = [{ label: 'Neon', value: 'text/neon' }];
   });
 
   it('saves a model for one writing or media task', async () => {
@@ -63,6 +88,49 @@ describe('SettingsDefaultModelsCard', () => {
     expect(onChange).toHaveBeenLastCalledWith({
       defaultImageEditModel: 'new-edit',
     });
+  });
+
+  it('saves a result instead of the model behind it', async () => {
+    renderCard({});
+
+    await pick('Image', 'HD, now Large One');
+    expect(onChange).toHaveBeenCalledWith({ defaultImageModel: 'choice:hd' });
+  });
+
+  it('offers only the writing results whose model this organization uses', () => {
+    mocks.textOptions = [
+      {
+        label: 'Finishing Model',
+        value: resolveWritingChoiceModelKey('finished') ?? '',
+      },
+    ];
+    renderCard({});
+    fireEvent.click(screen.getByRole('combobox', { name: 'Copywriting' }));
+
+    expect(
+      screen.getByRole('option', { name: /^Finished, now/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('option', { name: /^Draft/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('names a saved result no model serves here, never its stored key', () => {
+    renderCard({ defaultVoiceModel: 'choice:hd' });
+
+    expect(screen.getByRole('combobox', { name: 'Voice' })).toHaveTextContent(
+      /^HD$/,
+    );
+  });
+
+  it('keeps exact models only for image edits, which have no results', () => {
+    renderCard({});
+    fireEvent.click(screen.getByRole('combobox', { name: 'Image edits' }));
+
+    expect(screen.queryByText('Recommended')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('option', { name: 'New Edit' }),
+    ).toBeInTheDocument();
   });
 
   it('clears a saved model to follow the brand or organization again', async () => {
