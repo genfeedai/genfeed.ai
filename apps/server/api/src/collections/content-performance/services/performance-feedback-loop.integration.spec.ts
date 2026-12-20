@@ -251,6 +251,7 @@ function setup() {
         status: 'applied',
       }),
     } as never,
+    {} as never,
     logger as never,
   );
   const proactive = new AgentProactiveToolHandler(

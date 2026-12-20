@@ -52,7 +52,7 @@ describe('WorkflowStepChargeService', () => {
       ledger.stepCharge.run('iterativeSeoRefine', stepRun, async () => {
         hasRun = true;
       }),
-    ).rejects.toThrow('INSUFFICIENT_CREDITS');
+    ).rejects.toThrow('Insufficient credits: 15 required, 14 available');
     expect(hasRun).toBe(false);
   });
 

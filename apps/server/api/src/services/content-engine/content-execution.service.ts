@@ -2,6 +2,7 @@ import { type ContentPlanItemDocument } from '@api/collections/content-plan-item
 import { ContentPlanItemsService } from '@api/collections/content-plan-items/services/content-plan-items.service';
 import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
 import { ReviewablePostsService } from '@api/collections/posts/services/reviewable-posts.service';
+import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { buildBrandVoiceText } from '@api/services/agent-context-assembly/brand-context-prompt-sections.util';
 import { ContentOrchestrationService } from '@api/services/content-orchestration/content-orchestration.service';
@@ -24,6 +25,8 @@ export interface ExecutionResult {
   status: ContentPlanItemStatus;
   postId?: string;
   error?: string;
+  /** Set when the item was refused because the wallet cannot cover it. */
+  requiredCredits?: number;
 }
 
 @Traced()
@@ -84,31 +87,51 @@ export class ContentExecutionService {
     batch: unknown,
   ): Promise<{
     results: ExecutionResult[];
-    summary: { total: number; completed: number; failed: number };
+    summary: {
+      total: number;
+      completed: number;
+      failed: number;
+      paused: number;
+    };
   }> {
     const results = this.readBatchResults(batch);
     const completed = results.filter(
       (result) => result.status === ContentPlanItemStatus.COMPLETED,
     ).length;
-    const failed = results.length - completed;
-    await this.contentPlansService.updateStatus(
-      organizationId,
-      planId,
-      failed === results.length && results.length > 0
-        ? ContentPlanStatus.ACTIVE
-        : ContentPlanStatus.COMPLETED,
+    const refusedCredits = results.flatMap((result) =>
+      result.status === ContentPlanItemStatus.PENDING
+        ? [result.requiredCredits ?? 0]
+        : [],
     );
+    const paused = refusedCredits.length;
+    const failed = results.length - completed - paused;
+    if (paused > 0) {
+      await this.contentPlansService.pauseForUsage(
+        organizationId,
+        planId,
+        Math.min(...refusedCredits),
+      );
+    } else {
+      await this.contentPlansService.updateStatus(
+        organizationId,
+        planId,
+        failed === results.length && results.length > 0
+          ? ContentPlanStatus.ACTIVE
+          : ContentPlanStatus.COMPLETED,
+      );
+    }
     this.logger.log(`${this.constructorName}: Plan execution completed`, {
       brandId,
       completed,
       failed,
       organizationId,
+      paused,
       planId,
       total: results.length,
     });
     return {
       results,
-      summary: { completed, failed, total: results.length },
+      summary: { completed, failed, paused, total: results.length },
     };
   }
 
@@ -194,6 +217,26 @@ export class ContentExecutionService {
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown execution error';
+
+      if (error instanceof InsufficientCreditsException) {
+        // Nothing was generated or charged: the item waits for usage.
+        await this.contentPlanItemsService.updateStatus(
+          organizationId,
+          itemId,
+          ContentPlanItemStatus.PENDING,
+        );
+        this.logger.warn(`${this.constructorName}: Item waits for usage`, {
+          brandId,
+          itemId,
+          organizationId,
+        });
+        return {
+          error: errorMessage,
+          itemId,
+          requiredCredits: error.required,
+          status: ContentPlanItemStatus.PENDING,
+        };
+      }
 
       await this.contentPlanItemsService.updateStatus(
         organizationId,

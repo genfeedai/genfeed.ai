@@ -360,7 +360,7 @@ describe('TrendRemixHandler', () => {
 
       await expect(
         handler.execute(baseContext, { trendId: 'trend-id-1' }),
-      ).rejects.toThrow('INSUFFICIENT_CREDITS');
+      ).rejects.toThrow('Insufficient credits: 2 required, 0 available');
       expect(mockLlmDispatcherService.chatCompletion).not.toHaveBeenCalled();
     });
   });

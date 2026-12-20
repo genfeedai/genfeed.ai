@@ -18,6 +18,8 @@ export interface ContentPlanConfig {
   executedCount?: number;
   itemCount?: number;
   name?: string | null;
+  /** The smallest price a paused plan was refused for. */
+  pausedRequiredCredits?: number;
   periodEnd?: Date | string | null;
   periodStart?: Date | string | null;
   seeds?: ContentPlanSeedsRecord | null;

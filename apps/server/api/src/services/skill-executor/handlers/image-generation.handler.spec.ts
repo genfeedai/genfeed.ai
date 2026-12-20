@@ -1,5 +1,6 @@
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { ManagedInferenceClientService } from '@api/endpoints/v1/managed-inference/managed-inference-client.service';
+import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import { ByokProviderFactoryService } from '@api/services/byok/byok-provider-factory.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
@@ -428,9 +429,9 @@ describe('ImageGenerationHandler', () => {
     it('refuses before the provider call when the balance is too low', async () => {
       await createHandler({ balance: FLUX_DEV_CREDITS - 1 });
 
-      await expect(handler.execute(baseContext, request)).rejects.toThrow(
-        'INSUFFICIENT_CREDITS',
-      );
+      await expect(
+        handler.execute(baseContext, request),
+      ).rejects.toBeInstanceOf(InsufficientCreditsException);
       expect(mockFalService.generateImage).not.toHaveBeenCalled();
       expect(mockReplicateService.runModel).not.toHaveBeenCalled();
     });

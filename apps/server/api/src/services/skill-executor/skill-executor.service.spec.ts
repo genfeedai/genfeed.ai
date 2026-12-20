@@ -6,6 +6,7 @@ import type {
   SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
+import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import type { ContentGeoOptimizerHandler } from '@api/services/skill-executor/handlers/content-geo-optimizer.handler';
 import type { ContentWritingHandler } from '@api/services/skill-executor/handlers/content-writing.handler';
 import type { ImageGenerationHandler } from '@api/services/skill-executor/handlers/image-generation.handler';
@@ -61,6 +62,7 @@ describe('SkillWorkflowService', () => {
   let workloadIds: string[];
   let resolutions: { userId: string; versionIds: string[] }[];
   let service: SkillWorkflowService;
+  let handlerError: Error | undefined;
 
   /** Runs the registered action again with a run's stored input. */
   const replay = (run: Run, userId = run.userId ?? '') => {
@@ -86,6 +88,7 @@ describe('SkillWorkflowService', () => {
     published = { contentHash: 'hash-v1', skillVersionId: 'sv-1' };
     resolutions = [];
     workloadIds = [];
+    handlerError = undefined;
 
     // The system workflow engine: registered actions run registered workflows.
     const runner = {
@@ -99,7 +102,10 @@ describe('SkillWorkflowService', () => {
         runs.push(run);
         return {
           provenance: { executionId: `execution-${runs.length}` },
-          result: await replay(run),
+          result: await replay(run).catch((error: Error) => {
+            // The engine keeps only the text of a failed handler's error.
+            throw error === handlerError ? new Error(error.message) : error;
+          }),
         };
       },
     };
@@ -147,6 +153,7 @@ describe('SkillWorkflowService', () => {
         params: Record<string, unknown>,
       ) => {
         workloadIds.push(executed.workloadId);
+        if (handlerError) throw handlerError;
         // A brief lookup on the default packs records its notice on the context.
         if (params.usesDefaultPacks) {
           executed.brandRulesNotice = 'Written with the default style.';
@@ -292,6 +299,23 @@ describe('SkillWorkflowService', () => {
     );
 
     expect(resolutions).toEqual([]);
+  });
+
+  it('keeps the type of a refusal for lack of usage through the engine', async () => {
+    handlerError = new InsufficientCreditsException(8, 3);
+
+    await expect(
+      service.execute('content-writing', context, { topic: 'AI' }),
+    ).rejects.toBe(handlerError);
+
+    handlerError = new Error('provider down');
+    const failure = service.execute('content-writing', context, {
+      topic: 'AI',
+    });
+    await expect(failure).rejects.toThrow('provider down');
+    await expect(failure).rejects.not.toBeInstanceOf(
+      InsufficientCreditsException,
+    );
   });
 
   it('rejects a slug outside the reviewed action catalog', async () => {

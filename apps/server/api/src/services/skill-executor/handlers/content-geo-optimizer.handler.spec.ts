@@ -1,3 +1,4 @@
+import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
@@ -278,9 +279,9 @@ describe('ContentGeoOptimizerHandler', () => {
     it('refuses before the model call when the balance is too low', async () => {
       await createHandler({ balance: 0 });
 
-      await expect(handler.execute(baseContext, article)).rejects.toThrow(
-        'INSUFFICIENT_CREDITS',
-      );
+      await expect(
+        handler.execute(baseContext, article),
+      ).rejects.toBeInstanceOf(InsufficientCreditsException);
       expect(
         mockLlmDispatcherService.completeStructured,
       ).not.toHaveBeenCalled();

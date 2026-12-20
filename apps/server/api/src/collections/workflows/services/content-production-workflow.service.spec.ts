@@ -4,7 +4,7 @@ import {
 } from '@api/collections/workflows/services/automation-workflow-definitions';
 import { ContentProductionWorkflowService } from '@api/collections/workflows/services/content-production-workflow.service';
 import { getActionDefinition } from '@genfeedai/actions';
-import { PersonaContentFormat } from '@genfeedai/contracts';
+import { ContentPlanStatus, PersonaContentFormat } from '@genfeedai/contracts';
 import {
   buildActionExecutionInput,
   compileActionContract,
@@ -33,6 +33,7 @@ describe('ContentProductionWorkflowService.discoverContentPipelinePersonas', () 
       {} as never,
       {} as never,
       prisma as never,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,
@@ -110,6 +111,7 @@ describe('ContentProductionWorkflowService.discoverContentEngineBrands', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     const result = await service.discoverContentEngineBrands('org-1', {
@@ -130,6 +132,97 @@ describe('ContentProductionWorkflowService.discoverContentEngineBrands', () => {
     ).toEqual(['ended-plan', 'no-plan']);
     expect(result.skipped).toBe(3);
   });
+
+  describe('with a plan paused for usage', () => {
+    const discover = async (
+      balance: number,
+      others: Array<{ status: ContentPlanStatus }> = [],
+    ) => {
+      const periodEnd = new Date(Date.now() + 60_000).toISOString();
+      const generatePlan = vi.fn();
+      const service = new ContentProductionWorkflowService(
+        {
+          findForOrganization: vi.fn().mockResolvedValue([
+            {
+              agentConfig: optedIn,
+              isActive: true,
+              id: 'brand-1',
+              userId: 'user-1',
+            },
+          ]),
+        } as never,
+        { generatePlan } as never,
+        {} as never,
+        {
+          contentPlan: {
+            findMany: vi.fn().mockResolvedValue([
+              {
+                brandId: 'brand-1',
+                config: {
+                  pausedRequiredCredits: 8,
+                  periodEnd,
+                  status: ContentPlanStatus.PAUSED,
+                },
+                id: 'paused-plan',
+              },
+              ...others.map((config, index) => ({
+                brandId: 'brand-1',
+                config: { ...config, periodEnd },
+                id: `other-${index}`,
+              })),
+            ]),
+          },
+        } as never,
+        {} as never,
+        {} as never,
+        { getOrganizationCreditsBalance: async () => balance } as never,
+        {} as never,
+      );
+      const result = await service.discoverContentEngineBrands('org-1', {
+        state: { acquired: true },
+      });
+      return { generatePlan, result, service };
+    };
+
+    it('leaves the brand alone while the wallet cannot cover the next item', async () => {
+      const { result } = await discover(7);
+      expect(result.items).toEqual([]);
+    });
+
+    it('resumes the same plan, without planning again, once it can', async () => {
+      const { generatePlan, result, service } = await discover(8);
+      expect(result.items).toEqual([
+        expect.objectContaining({ id: 'brand-1', planId: 'paused-plan' }),
+      ]);
+
+      const definition = getActionDefinition(
+        'content.production.engine.discover-brands',
+      );
+      if (!definition) throw new Error('missing discover-brands contract');
+      expect(() =>
+        compileActionContract(definition.id, definition).validateOutput(
+          result,
+          { executionId: 'execution-1', nodeId: 'discover' } as never,
+        ),
+      ).not.toThrow();
+
+      const planned = await service.planContentEngineBrand('org-1', {
+        item: (result.items as unknown[])[0],
+      });
+      expect(planned).toMatchObject({
+        planId: 'paused-plan',
+        status: 'planned',
+      });
+      expect(generatePlan).not.toHaveBeenCalled();
+    });
+
+    it('does not resume it next to another plan that is still open', async () => {
+      const { result } = await discover(100, [
+        { status: ContentPlanStatus.COMPLETED },
+      ]);
+      expect(result.items).toEqual([]);
+    });
+  });
 });
 
 describe('ContentProductionWorkflowService atomic actions', () => {
@@ -138,7 +231,7 @@ describe('ContentProductionWorkflowService atomic actions', () => {
       executeSingleItem: vi.fn().mockResolvedValue({ status: 'COMPLETED' }),
       finalizePlanExecution: vi.fn().mockResolvedValue({
         results: [],
-        summary: { completed: 0, failed: 0, total: 0 },
+        summary: { completed: 0, failed: 0, paused: 0, total: 0 },
       }),
       preparePlanExecution: vi.fn().mockResolvedValue({
         baseInput: {},
@@ -166,6 +259,7 @@ describe('ContentProductionWorkflowService atomic actions', () => {
         { contentPerformance: { findMany: measurements } } as never,
         {} as never,
         enhancement as never,
+        {} as never,
         logger as never,
       ),
     };

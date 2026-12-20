@@ -2,9 +2,14 @@ import type { WorkCharge } from '@api/collections/credits/interfaces/work-charge
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { isPrismaUniqueConstraintError } from '@api/collections/shared/slug-allocation.util';
 import {
+  BusinessLogicException,
+  InsufficientCreditsException,
+} from '@api/exceptions/business-logic.exception';
+import {
   releaseTextCredits,
   reserveTextCredits,
   settleTextCredits,
+  type TextCreditHold,
 } from '@api/helpers/utils/credits/text-credit-hold.util';
 import { CreditReservationStatus } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -41,9 +46,9 @@ export class WorkChargeService {
     });
     if (previous?.status === CreditReservationStatus.SETTLED) return work();
 
-    const hold = await reserveTextCredits(this.credits, {
+    const hold = await this.hold({
       ...charge,
-      holdCredits: credits,
+      credits,
       workloadId,
       workloadType,
     });
@@ -85,5 +90,31 @@ export class WorkChargeService {
       );
     }
     return result;
+  }
+
+  /** A wallet that cannot cover the work is refused with what it needs. */
+  private async hold({
+    credits,
+    ...charge
+  }: WorkCharge): Promise<TextCreditHold> {
+    try {
+      return await reserveTextCredits(this.credits, {
+        ...charge,
+        holdCredits: credits,
+      });
+    } catch (error: unknown) {
+      if (
+        error instanceof BusinessLogicException &&
+        error.errorCode === 'INSUFFICIENT_CREDITS'
+      ) {
+        throw new InsufficientCreditsException(
+          credits,
+          await this.credits.getOrganizationCreditsBalance(
+            charge.organizationId,
+          ),
+        );
+      }
+      throw error;
+    }
   }
 }

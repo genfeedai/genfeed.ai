@@ -2,6 +2,7 @@ import type { CreditsUtilsService } from '@api/collections/credits/services/cred
 import type { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
 import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import { WorkflowStepChargeService } from '@api/collections/workflows/services/workflow-step-charge.service';
+import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { CreditReservationStatus } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 
@@ -27,10 +28,18 @@ export function createStepChargeLedger(
   }[] = [];
   const settlementKeys = new Set<string>();
 
-  const hold = (amount: number) => {
+  const available = () => {
     const held = [...holds.values(), ...outputs.values()];
-    if (balance - held.reduce((sum, credits) => sum + credits, 0) < amount) {
-      throw new Error('INSUFFICIENT_CREDITS');
+    return balance - held.reduce((sum, credits) => sum + credits, 0);
+  };
+
+  const hold = (amount: number) => {
+    if (available() < amount) {
+      throw new BusinessLogicException(
+        'Insufficient credits',
+        undefined,
+        'INSUFFICIENT_CREDITS',
+      );
     }
     holdCount += 1;
     const id = `hold-${holdCount}`;
@@ -58,6 +67,7 @@ export function createStepChargeLedger(
           : CreditReservationStatus.RESERVED,
       };
     },
+    getOrganizationCreditsBalance: async () => available(),
     releaseReservation: async (params: { reservationId: string }) => {
       holds.delete(params.reservationId);
     },

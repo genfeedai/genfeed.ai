@@ -1,4 +1,6 @@
+import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { ContentExecutionService } from '@api/services/content-engine/content-execution.service';
+import { getActionDefinition } from '@genfeedai/actions';
 import {
   ContentPlanItemStatus,
   ContentPlanItemType,
@@ -7,6 +9,7 @@ import {
   VideoTaskModel,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
 function makeItem(overrides: Record<string, unknown> = {}) {
@@ -42,6 +45,7 @@ describe('ContentExecutionService', () => {
 
   beforeEach(() => {
     mockContentPlansService = {
+      pauseForUsage: vi.fn(),
       getByIdOrFail: vi.fn().mockResolvedValue({ id: planId }),
       incrementExecutedCount: vi.fn().mockResolvedValue(undefined),
       updateStatus: vi.fn().mockResolvedValue(undefined),
@@ -155,7 +159,12 @@ describe('ContentExecutionService', () => {
       );
 
       expect(result.results).toEqual([]);
-      expect(result.summary).toEqual({ completed: 0, failed: 0, total: 0 });
+      expect(result.summary).toEqual({
+        completed: 0,
+        failed: 0,
+        paused: 0,
+        total: 0,
+      });
     });
 
     it('should set final status to COMPLETED when all items succeed', async () => {
@@ -230,6 +239,54 @@ describe('ContentExecutionService', () => {
       const updateStatusCalls = mockContentPlansService.updateStatus.mock.calls;
       const lastCall = updateStatusCalls[updateStatusCalls.length - 1];
       expect(lastCall[2]).toBe(ContentPlanStatus.COMPLETED);
+    });
+
+    it('pauses the plan for the cheapest item the wallet could not cover', async () => {
+      const items = [makeItem(), makeItem(), makeItem()];
+      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue(items);
+      mockSkillExecutorService.execute
+        .mockRejectedValueOnce(new InsufficientCreditsException(8, 1))
+        .mockRejectedValueOnce(new InsufficientCreditsException(2, 1))
+        .mockRejectedValueOnce(new Error('provider down'));
+
+      const result = await executePlanAtomically(
+        orgId,
+        brandId,
+        planId,
+        userId,
+      );
+
+      expect(result.summary).toEqual({
+        completed: 0,
+        failed: 1,
+        paused: 2,
+        total: 3,
+      });
+      expect(mockContentPlansService.pauseForUsage).toHaveBeenCalledWith(
+        orgId,
+        planId,
+        2,
+      );
+      // Nothing closes or restarts the plan after the pause.
+      expect(mockContentPlansService.updateStatus.mock.calls).toEqual([
+        [orgId, planId, ContentPlanStatus.EXECUTING],
+      ]);
+      // A refused item goes back in line instead of failing for good.
+      expect(mockContentPlanItemsService.updateStatus).toHaveBeenCalledWith(
+        orgId,
+        String(items[0]?.id),
+        ContentPlanItemStatus.PENDING,
+      );
+      const definition = getActionDefinition(
+        'content.production.engine.finalize-plan',
+      );
+      if (!definition) throw new Error('missing finalize-plan contract');
+      expect(() =>
+        compileActionContract(definition.id, definition).validateOutput(
+          { ...result, status: 'processed' },
+          { executionId: 'execution-1', nodeId: 'finalize' } as never,
+        ),
+      ).not.toThrow();
     });
 
     it('should increment executed count for each completed item', async () => {

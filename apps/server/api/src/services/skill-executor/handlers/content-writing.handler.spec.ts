@@ -1,4 +1,5 @@
 import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
+import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { ContentWritingHandler } from '@api/services/skill-executor/handlers/content-writing.handler';
@@ -291,8 +292,8 @@ describe('ContentWritingHandler', () => {
     it('refuses before any generation when the balance is too low', async () => {
       await createHandler({ balance: GENERATE_CONTENT_TEXT_CREDITS - 1 });
 
-      await expect(handler.execute(baseContext, post)).rejects.toThrow(
-        'INSUFFICIENT_CREDITS',
+      await expect(handler.execute(baseContext, post)).rejects.toBeInstanceOf(
+        InsufficientCreditsException,
       );
       expect(
         mockContentGeneratorService.generateContentWorkflow,
