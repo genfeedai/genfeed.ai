@@ -65,6 +65,11 @@ carries `suppressed_security_events`, the number dropped before it. Metric filte
 `infra/tofu/hosted-saas/security-logging.tf` count 401, 403, 429 and `security_event` lines for the
 alarms, so a counted burst is a lower bound.
 
+Security events are warnings, so they do not reach Sentry one by one. The request middleware counts
+signed webhook deliveries that are rejected (`wide-event.webhook-rejection.ts`): three on one route
+within 24 hours log one error, which opens one Sentry issue per route. A request that carries no
+signature or callback token is a probe and never counts.
+
 ## Tail sampling
 
 The decision is made after the work finished (`wide-event.sampling.ts`):

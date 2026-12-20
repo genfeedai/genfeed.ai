@@ -5,8 +5,8 @@ import {
   type TrustProxySetting,
 } from '@genfeedai/config/deployment';
 import { createWideEventMiddleware } from '@libs/logger/wide-event/wide-event.http';
-import type { WideEventSink } from '@libs/logger/wide-event/wide-event.lifecycle';
 import { resolveServiceIdentity } from '@libs/logger/wide-event/wide-event.trace';
+import type { WideEventHttpSink } from '@libs/logger/wide-event/wide-event.webhook-rejection';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import * as dotenv from 'dotenv';
 import type { Request, Response } from 'express';
@@ -41,7 +41,7 @@ export interface ServiceShellOptions {
    * Where each request's wide event is emitted (the service's `LoggerService`).
    * Every HTTP service passes it; the service name comes from `SERVICE_NAME`.
    */
-  wideEventSink?: WideEventSink;
+  wideEventSink?: WideEventHttpSink;
 }
 
 /**

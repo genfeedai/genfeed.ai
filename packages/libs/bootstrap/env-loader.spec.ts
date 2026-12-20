@@ -183,7 +183,7 @@ describe('setupServiceShell', () => {
     const app = buildApp(vi.fn());
 
     setupServiceShell(app as unknown as NestExpressApplication, {
-      wideEventSink: { wideEvent: vi.fn() },
+      wideEventSink: { error: vi.fn(), wideEvent: vi.fn() },
     });
 
     expect(app.use).toHaveBeenCalledOnce();

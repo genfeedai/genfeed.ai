@@ -33,7 +33,7 @@ async function withMcpServer(
   app.use(
     createWideEventMiddleware({
       identity: { service: 'mcp', version: 'test' },
-      sink: { wideEvent: (event) => events.push(event) },
+      sink: { error: () => {}, wideEvent: (event) => events.push(event) },
     }),
   );
   app.use(express.json());
