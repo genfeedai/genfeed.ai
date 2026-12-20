@@ -791,7 +791,7 @@
   "desktopRuntimeBar": {
     "defaultModel": "Standardmodell",
     "localModelAria": "Lokales Modell",
-    "zeroCredits": "0 $ Credits"
+    "noUsage": "Keine Genfeed-Nutzung"
   },
   "decisionInbox": {
     "ariaLabel": "Kreativer Entscheidungs-Posteingang",

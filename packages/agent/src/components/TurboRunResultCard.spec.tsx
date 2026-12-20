@@ -46,7 +46,7 @@ describe('TurboRunResultCard', () => {
     expect(
       screen.getByText(
         metaLineText(
-          '20 requested · 12 ready · 1 failed · 5 credits · Instagram · X · LinkedIn',
+          '20 requested · 12 ready · 1 failed · Instagram · X · LinkedIn',
         ),
       ),
     ).toBeInTheDocument();

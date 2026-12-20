@@ -4,6 +4,7 @@ import type { IAgentCampaignStatusResponse } from '@genfeedai/contracts/interfac
 import type { AgentCampaign } from '@services/automation/agent-campaigns.service';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import { useTranslations } from 'next-intl';
+import { getLimitPercentUsed } from '@/features/agents/limit-share.helper';
 
 type Props = {
   campaign: AgentCampaign;
@@ -16,7 +17,7 @@ export default function AgentCampaignDetailHeader({ campaign, status }: Props) {
   return (
     <KPISection
       title={translate('programOverview')}
-      gridCols={{ desktop: 4, mobile: 2 }}
+      gridCols={{ desktop: 3, mobile: 1 }}
       items={[
         {
           label: translate('agentsRunning'),
@@ -27,12 +28,8 @@ export default function AgentCampaignDetailHeader({ campaign, status }: Props) {
           value: status?.contentProduced ?? 0,
         },
         {
-          label: translate('creditsUsed'),
-          value: campaign.creditsUsed.toLocaleString(),
-        },
-        {
-          label: translate('creditsAllocated'),
-          value: campaign.creditsAllocated.toLocaleString(),
+          label: translate('budgetUsed'),
+          value: `${getLimitPercentUsed(campaign.creditsUsed, campaign.creditsAllocated)}%`,
         },
       ]}
     />

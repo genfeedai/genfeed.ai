@@ -468,11 +468,12 @@ describe('AgentHubPage', () => {
 
     const row = screen.getByTestId('agent-row-needsYou-agent-4');
     expect(
-      within(row).getByText(/Paused: not enough credits/),
+      within(row).getByText(/Paused: usage running low/),
     ).toBeInTheDocument();
-    expect(
-      within(row).getByRole('link', { name: 'Add credits' }),
-    ).toHaveAttribute('href', expect.stringContaining('/settings/credits'));
+    expect(within(row).getByRole('link', { name: 'Top up' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/settings/credits'),
+    );
   });
 
   it('shows exactly one visible action per row, resolving Needs you inline', () => {
@@ -515,7 +516,7 @@ describe('AgentHubPage', () => {
 
     const healthy = screen.getByTestId('agent-row-all-agent-1');
     expect(healthy).toHaveTextContent(
-      'Image Creator · Brand: Moonrise · Ran 1 minute ago · 12 / 50 credits today · Workflow: founder-editorial-illustration',
+      "Image Creator · Brand: Moonrise · Ran 1 minute ago · 24% of today's limit used · Workflow: founder-editorial-illustration",
     );
     expect(
       within(healthy).getByRole('link', { name: 'Image Producer' }),
@@ -529,7 +530,7 @@ describe('AgentHubPage', () => {
     const paused = screen.getByTestId('agent-row-all-agent-2');
     expect(within(paused).getByText('Paused')).toBeVisible();
     expect(
-      within(paused).getByText('custom_agent · 0 / 10 credits today'),
+      within(paused).getByText("custom_agent · 0% of today's limit used"),
     ).toBeVisible();
     expect(paused).not.toHaveTextContent('Never');
     expect(paused).not.toHaveTextContent('Workflow:');

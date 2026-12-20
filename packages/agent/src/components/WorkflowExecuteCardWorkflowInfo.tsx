@@ -1,5 +1,6 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
-import { DollarSign } from 'lucide-react';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import type { ReactElement } from 'react';
 
 type WorkflowExecuteCardWorkflowInfoProps = {
@@ -11,6 +12,8 @@ export function WorkflowExecuteCardWorkflowInfo({
   action,
   workflowName,
 }: WorkflowExecuteCardWorkflowInfoProps): ReactElement {
+  const creditsRemaining = useAgentChatStore((s) => s.creditsRemaining);
+
   return (
     <>
       <div className="border border-border p-2.5">
@@ -29,10 +32,10 @@ export function WorkflowExecuteCardWorkflowInfo({
       )}
 
       {action.creditEstimate != null && (
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <DollarSign className="size-3.5" />
-          <span>Estimated cost: {action.creditEstimate} credits</span>
-        </div>
+        <UsageCostNote
+          credits={action.creditEstimate}
+          remaining={creditsRemaining}
+        />
       )}
     </>
   );

@@ -124,7 +124,7 @@ describe('AgentDesktopRuntimeBar', () => {
     expect(screen.queryByText(/uses Genfeed credits/)).toBeNull();
   });
 
-  it('renders live ACP model and thinking-level selectors plus a $0 credits badge for local runtimes', async () => {
+  it('renders live ACP model and thinking-level selectors plus a no-usage badge for local runtimes', async () => {
     const user = userEvent.setup();
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
     const onRuntimeChange = vi.fn();
@@ -157,8 +157,8 @@ describe('AgentDesktopRuntimeBar', () => {
 
     render(<AgentDesktopRuntimeBar selection={selection} />);
 
-    expect(screen.getByTestId('acp-zero-credits-badge')).toHaveTextContent(
-      '$0 credits',
+    expect(screen.getByTestId('acp-no-usage-badge')).toHaveTextContent(
+      'No Genfeed usage',
     );
 
     await user.click(screen.getByTestId('acp-live-model-select'));

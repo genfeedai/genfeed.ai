@@ -458,7 +458,6 @@
       "capacityUnchecked": "No se han comprobado los créditos restantes ni los huecos de publicación para una estrategia.",
       "capacityHeld": "La capacidad está en espera. {reason}",
       "remainingSlots": "Huecos de publicación restantes: {value}",
-      "availableCredits": "Créditos disponibles de la organización: {value}",
       "snapshot": "Instantánea orientativa del {capturedAt}. Esta lectura no reserva créditos ni huecos de publicación.",
       "statusRead": "Estado leído: {readAt}",
       "states": {

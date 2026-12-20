@@ -53,7 +53,6 @@ export default function AgentLatestReport({ agentId }: AgentLatestReportProps) {
           ) : null}
           <p className="text-muted-foreground">
             {detail('counts', {
-              credits: report.creditsSpent,
               generated: report.generatedCount,
               published: report.publishedCount,
             })}

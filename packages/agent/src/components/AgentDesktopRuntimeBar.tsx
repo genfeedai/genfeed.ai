@@ -137,12 +137,12 @@ export function AgentDesktopRuntimeBar({
         {selectedRuntime.category === 'local' ? (
           <Badge
             casing="normal"
-            data-testid="acp-zero-credits-badge"
+            data-testid="acp-no-usage-badge"
             shape="pill"
             size="sm"
             variant="success"
           >
-            {translate('zeroCredits')}
+            {translate('noUsage')}
           </Badge>
         ) : null}
       </div>
