@@ -421,6 +421,42 @@ describe.skipIf(!connectionString)(
       });
     });
 
+    it('keeps the plan usage already spent when a top-up expires', async () => {
+      await seedWorkspace({ balance: 0 });
+      await renew(1000);
+      await topUp(500, aDayAgo());
+      await topUp(200);
+      await spend(500);
+      expect(await usage(1000)).toMatchObject({
+        extraUsageUsd: 2,
+        included: { percentUsed: 50 },
+      });
+
+      await spend(800);
+      expect(await usage(1000)).toMatchObject({
+        extraUsageUsd: 2,
+        included: { percentUsed: 100 },
+      });
+    });
+
+    it('reads the balance and its plan together while the plan changes', async () => {
+      await seedWorkspace({ balance: 0 });
+      await renew(1000);
+
+      const readWallet = credits.getWalletSnapshot.bind(credits);
+      const walletRead = vi
+        .spyOn(credits, 'getWalletSnapshot')
+        .mockImplementationOnce(async (organizationId, tx) => {
+          const before = await readWallet(organizationId, tx);
+          await changePlan(2000);
+          return before;
+        });
+      expect(await usage(1000)).toMatchObject({
+        included: { percentUsed: 0 },
+      });
+      walletRead.mockRestore();
+    });
+
     it('counts credits held by running generations as used', async () => {
       await seedWorkspace({ balance: 0, heldAmount: 400 });
       await renew(1000);

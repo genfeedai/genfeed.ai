@@ -12,6 +12,7 @@ const plan = (planCredits: number, retainedCredits = 0) => ({
   period: 'month' as const,
   planCredits,
   resetsAt,
+  expiredCredits: 0,
   retainedCredits,
 });
 

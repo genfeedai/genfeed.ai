@@ -116,13 +116,27 @@ export function computeRetainedGrants(input: {
   priorRetained: readonly RetainedCreditGrant[];
   unearnedBalance: number;
 }): RetainedCreditGrant[] {
+  return unspentNonPlanGrants(input).filter((grant) =>
+    isUnexpired(grant, input.now),
+  );
+}
+
+/**
+ * The non-plan credits still in the balance, expired ones included: those stay
+ * spendable until the next reset drops them, and must not read as plan credits.
+ */
+function unspentNonPlanGrants(input: {
+  grantsSinceReset: readonly RetentionLedgerEntry[];
+  priorRetained: readonly RetainedCreditGrant[];
+  unearnedBalance: number;
+}): RetainedCreditGrant[] {
   const pool = [
     ...input.priorRetained,
     ...input.grantsSinceReset.flatMap((entry) => {
       const grant = nonPlanGrant(entry);
       return grant ? [grant] : [];
     }),
-  ].filter((grant) => isUnexpired(grant, input.now));
+  ];
 
   // Spent first: the grants that expire soonest, never-expiring ones last.
   const soonestFirst = [...pool].sort((a, b) => {
@@ -158,6 +172,7 @@ export function totalRetained(grants: readonly RetainedCreditGrant[]): number {
  * same billing account is kept too.
  * `total` is what the balance gains; `metadata` goes on the RESET ledger row so
  * the next reset carries the same grants forward with their expiry.
+ * `expiredTotal` is what it drops besides unspent plan credits.
  * `planCredits` is the allocation the last reset granted, or null before one.
  */
 export const readResetRetention = traced(
@@ -168,6 +183,7 @@ export const readResetRetention = traced(
     unearnedBalance: number,
     now: Date = new Date(),
   ): Promise<{
+    expiredTotal: number;
     metadata: Record<string, RetainedCreditGrant[]>;
     planCredits: number | null;
     total: number;
@@ -188,13 +204,14 @@ export const readResetRetention = traced(
         ...(lastReset ? { createdAt: { gt: lastReset.createdAt } } : {}),
       },
     });
-    const retained = computeRetainedGrants({
+    const unspent = unspentNonPlanGrants({
       grantsSinceReset: grants,
-      now,
       priorRetained: readRetainedGrants(lastReset?.metadata),
       unearnedBalance,
     });
+    const retained = unspent.filter((grant) => isUnexpired(grant, now));
     return {
+      expiredTotal: totalRetained(unspent) - totalRetained(retained),
       metadata: { [RETAINED_GRANTS_METADATA_KEY]: retained },
       planCredits: lastReset?.amount ?? null,
       total: totalRetained(retained),
