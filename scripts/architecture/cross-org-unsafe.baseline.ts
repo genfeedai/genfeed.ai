@@ -358,7 +358,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // an organization.
     {
       file: 'apps/server/api/src/collections/tracked-links/services/tracked-links.service.ts',
-      line: 159,
+      line: 160,
     },
     // #6120: superadmin platform-wide announcement history.
     {
