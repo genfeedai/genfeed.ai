@@ -27,6 +27,7 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
   };
   let streamEffects: {
     publishStreamDoneOnly: ReturnType<typeof vi.fn>;
+    announceInputRequest: ReturnType<typeof vi.fn>;
     publishStreamInputRequestEvent: ReturnType<typeof vi.fn>;
   };
   let contextService: {
@@ -81,6 +82,7 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
     };
     streamEffects = {
       publishStreamDoneOnly: vi.fn(),
+      announceInputRequest: vi.fn(),
       publishStreamInputRequestEvent: vi.fn(),
     };
     contextService = {

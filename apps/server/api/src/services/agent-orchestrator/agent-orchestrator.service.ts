@@ -78,7 +78,12 @@ export class AgentOrchestratorService {
             ...(request.payload ? { payload: request.payload } : {}),
           },
         },
-        metadata: { threadId: request.threadId },
+        metadata: {
+          ...(request.clientRequestId
+            ? { clientRequestId: request.clientRequestId }
+            : {}),
+          threadId: request.threadId,
+        },
         organizationId: context.organizationId,
         source: 'AgentOrchestratorService.handleThreadUiAction',
         userId: context.userId,

@@ -216,6 +216,8 @@ export interface AgentChatResult {
 export interface AgentThreadUiActionRequest {
   action: string;
   brandId?: string | null;
+  /** Names the press that started the run, so its reply can find its way back. */
+  clientRequestId?: string;
   expectedContextVersion?: number;
   payload?: Record<string, unknown>;
   threadId: string;

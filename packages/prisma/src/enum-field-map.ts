@@ -1372,6 +1372,8 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
   },
   BotAccountLink: {
     allFields: [
+      'activeBrandId',
+      'activeThreadId',
       'createdAt',
       'id',
       'isDeleted',

@@ -3,6 +3,8 @@ import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bo
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
 import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service';
+import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service';
+import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
 import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import {
   BotInteractionType,
@@ -41,6 +43,8 @@ export class BotGatewayController {
     private readonly slackAdapter: SlackBotAdapter,
     private readonly telegramAdapter: TelegramBotAdapter,
     private readonly telegramGroupConnect: TelegramGroupConnectService,
+    private readonly telegramChat: TelegramChatTransport,
+    private readonly botChat: BotChatService,
   ) {}
 
   @HttpCode(200)
@@ -168,6 +172,18 @@ export class BotGatewayController {
       if (reply) {
         await this.replyToGroupStart(groupStart.chatId, reply);
       }
+      return { ok: true };
+    }
+
+    const press = this.telegramChat.readPress(body);
+    if (press) {
+      await this.botChat.handlePress(press);
+      return { ok: true };
+    }
+
+    const chatMessage = this.telegramChat.readMessage(body);
+    if (chatMessage) {
+      await this.botChat.handleMessage(chatMessage);
       return { ok: true };
     }
 

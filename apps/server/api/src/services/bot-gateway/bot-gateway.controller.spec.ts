@@ -4,6 +4,8 @@ import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.ad
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
 import { BotGatewayController } from '@api/services/bot-gateway/bot-gateway.controller';
 import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service';
+import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service';
+import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
 import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import {
   BotCommandType,
@@ -56,6 +58,14 @@ describe('BotGatewayController', () => {
     parseGroupStart: ReturnType<typeof vi.fn>;
   };
   let groupConnect: { connect: ReturnType<typeof vi.fn> };
+  let botChat: {
+    handleMessage: ReturnType<typeof vi.fn>;
+    handlePress: ReturnType<typeof vi.fn>;
+  };
+  let telegramChat: {
+    readMessage: ReturnType<typeof vi.fn>;
+    readPress: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     discordAdapter = createMockAdapter();
@@ -65,6 +75,11 @@ describe('BotGatewayController', () => {
       parseGroupStart: vi.fn().mockReturnValue(null),
     };
     groupConnect = { connect: vi.fn() };
+    botChat = { handleMessage: vi.fn(), handlePress: vi.fn() };
+    telegramChat = {
+      readMessage: vi.fn().mockReturnValue(null),
+      readPress: vi.fn().mockReturnValue(null),
+    };
 
     const mockService: MockBotGatewayService = {
       getAdapter: vi.fn(),
@@ -90,6 +105,8 @@ describe('BotGatewayController', () => {
         { provide: SlackBotAdapter, useValue: slackAdapter },
         { provide: TelegramBotAdapter, useValue: telegramAdapter },
         { provide: TelegramGroupConnectService, useValue: groupConnect },
+        { provide: TelegramChatTransport, useValue: telegramChat },
+        { provide: BotChatService, useValue: botChat },
       ],
     })
       .overrideGuard(RolesGuard)
@@ -335,6 +352,64 @@ describe('BotGatewayController', () => {
         'Connect',
         link,
       );
+    });
+  });
+
+  describe('talking to the agent in Telegram', () => {
+    const request = {
+      rawBody: Buffer.from('{}'),
+    } as unknown as import('@nestjs/common').RawBodyRequest<Request>;
+    const message = {
+      messageId: '7',
+      platform: CredentialPlatform.TELEGRAM,
+      remoteUserId: '42',
+      text: 'Make a post',
+    };
+    const press = {
+      data: 'token:0',
+      platform: CredentialPlatform.TELEGRAM,
+      pressId: 'press-1',
+      remoteUserId: '42',
+    };
+
+    it('hands a plain message to the agent, not to the commands', async () => {
+      telegramChat.readMessage.mockReturnValue(message);
+
+      expect(
+        await controller.handleTelegramEvent(request, {}, 'valid'),
+      ).toEqual({ ok: true });
+      expect(botChat.handleMessage).toHaveBeenCalledWith(message);
+      expect(botGatewayService.handleInteraction).not.toHaveBeenCalled();
+    });
+
+    it('hands a button press to the agent', async () => {
+      telegramChat.readPress.mockReturnValue(press);
+
+      expect(
+        await controller.handleTelegramEvent(request, {}, 'valid'),
+      ).toEqual({ ok: true });
+      expect(botChat.handlePress).toHaveBeenCalledWith(press);
+    });
+
+    it('fails the update when the message was not taken, so it comes again', async () => {
+      telegramChat.readMessage.mockReturnValue(message);
+      botChat.handleMessage.mockRejectedValue(new Error('database down'));
+
+      await expect(
+        controller.handleTelegramEvent(request, {}, 'valid'),
+      ).rejects.toThrow('database down');
+    });
+
+    it('reads nothing when the webhook secret is wrong', async () => {
+      telegramChat.readMessage.mockReturnValue(message);
+      telegramChat.readPress.mockReturnValue(press);
+      telegramAdapter.validateSignature.mockResolvedValue(false);
+
+      await expect(
+        controller.handleTelegramEvent(request, {}, 'wrong'),
+      ).rejects.toThrow(HttpException);
+      expect(botChat.handleMessage).not.toHaveBeenCalled();
+      expect(botChat.handlePress).not.toHaveBeenCalled();
     });
   });
 

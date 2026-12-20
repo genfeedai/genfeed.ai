@@ -20,7 +20,9 @@ vi.mock('@api/services/content-quality/content-quality-scorer.service', () => ({
   ContentQualityScorerService: class {},
 }));
 
+import { AGENT_RUN_REPLY_EVENT } from '@api/services/agent-orchestrator/constants/agent-run-reply-event.constant';
 import { AgentWorkObjectService } from '@api/services/agent-orchestrator/tools/agent-work-object.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 describe('AgentWorkObjectService review and scope boundary', () => {
   const scope = {
@@ -692,5 +694,106 @@ describe('AgentWorkObjectService review and scope boundary', () => {
       ),
     ).rejects.toThrow('priced approval card');
     expect(publisher.publishInputRequest).not.toHaveBeenCalled();
+  });
+
+  describe('questions announced outside the web app', () => {
+    const address = {
+      kind: 'asked',
+      organizationId: scope.organizationId,
+      runId: 'run-1',
+      threadId: scope.threadId,
+      userId: scope.userId,
+    };
+    const sourceIngest = { ingest: vi.fn() };
+    let heard: unknown[];
+    let announcing: AgentWorkObjectService;
+    beforeEach(() => {
+      heard = [];
+      const events = new EventEmitter2();
+      events.on(AGENT_RUN_REPLY_EVENT, (event) => heard.push(event));
+      announcing = new AgentWorkObjectService(
+        prisma as never,
+        publisher as never,
+        scorer as never,
+        executions as never,
+        sourceIngest as never,
+        brandContextAsks as never,
+        events,
+      );
+    });
+
+    const ask = (params: Record<string, unknown>) =>
+      announcing.requestInput(
+        { requestId: 'ask-1', title: 'Setup', ...params },
+        { ...context, runId: 'run-1' } as never,
+      );
+    const options = [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'B' },
+    ];
+
+    it.each([
+      { options, prompt: 'Which?' },
+      { questions: [{ id: 'one', options, prompt: 'Which?' }] },
+    ])('offers the options of a single question %j', async (params) => {
+      await ask(params);
+      expect(heard).toEqual([
+        {
+          ...address,
+          options,
+          prompt: 'Which?',
+          requestId: 'ask-1',
+          title: 'Setup',
+        },
+      ]);
+    });
+
+    it.each([
+      [undefined, 'First?\n- A\n- B\n\nSecond?\n- A\n- B'],
+      ['Two things', 'Two things\n\nFirst?\n- A\n- B\n\nSecond?\n- A\n- B'],
+    ])(
+      'asks several questions once each, answered in writing (summary %j)',
+      async (prompt, expected) => {
+        await ask({
+          prompt,
+          questions: [
+            { id: 'one', options, prompt: 'First?' },
+            { id: 'two', options, prompt: 'Second?' },
+          ],
+        });
+        expect(heard).toEqual([
+          {
+            ...address,
+            options: [],
+            prompt: expected,
+            requestId: 'ask-1',
+            title: 'Setup',
+          },
+        ]);
+      },
+    );
+
+    it('asks what to do with a source that could not be imported', async () => {
+      sourceIngest.ingest.mockRejectedValue(new Error('Video is private.'));
+      await announcing.ingest({ url: 'https://example.com/video' }, {
+        ...context,
+        runId: 'run-1',
+      } as never);
+      expect(heard).toEqual([
+        {
+          ...address,
+          options: [{ id: 'retry', label: 'Retry this source' }],
+          prompt: 'Video is private. Retry this source or paste another URL.',
+          requestId: 'source-retry:thread-1:run-1',
+          title: 'Source needs attention',
+        },
+      ]);
+    });
+
+    it('asks nothing when the card could not be shown', async () => {
+      publisher.publishInputRequest.mockRejectedValue(new Error('down'));
+      await expect(ask({ options, prompt: 'Which?' })).rejects.toThrow('down');
+      expect(heard).toEqual([]);
+    });
   });
 });

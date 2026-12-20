@@ -100,6 +100,23 @@ describe('AgentOrchestratorService.handleThreadUiAction', () => {
     ).toBeLessThan(recorder.recordUiActionQueued.mock.invocationCallOrder[0]);
   });
 
+  it('keeps the id of the request that asked for the run', async () => {
+    await service().handleThreadUiAction(
+      { ...request, clientRequestId: 'request-1' },
+      context,
+    );
+    await service().handleThreadUiAction(request, context);
+
+    const [withId, withoutId] = workflowRunner.enqueueWorkflow.mock.calls.map(
+      ([input]) => input.metadata,
+    );
+    expect(withId).toEqual({
+      clientRequestId: 'request-1',
+      threadId: 'thread-1',
+    });
+    expect(withoutId).toEqual({ threadId: 'thread-1' });
+  });
+
   it('still acks when the queued record fails; the worker records it again', async () => {
     recorder.recordUiActionQueued.mockRejectedValue(
       new Error('Thread not found'),

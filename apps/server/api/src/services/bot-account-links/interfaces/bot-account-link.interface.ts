@@ -17,7 +17,17 @@ export interface BotAccountOwner {
 /** The account one verified chat identity acts for */
 export interface ResolvedBotAccountLink extends BotAccountOwner {
   linkId: string;
+  /** The brand picked in the chat, else the one open in the person's Genfeed. */
   brandId: string;
+  /** The conversation the chat continues; none means the next message opens one. */
+  threadId?: string;
+}
+
+/** What a chat works on from now on */
+export interface BotChatConversation {
+  /** null leaves the current conversation; the next message opens a new one. */
+  threadId: string | null;
+  brandId?: string;
 }
 
 /** A brand the linked person may work in */

@@ -1,23 +1,43 @@
 export interface TelegramUpdate {
+  callback_query?: TelegramCallbackQuery;
   edited_message?: TelegramUpdateMessage;
   message?: TelegramUpdateMessage;
   update_id: number;
 }
 
+/** A press on a button under one of the bot's messages. */
+interface TelegramCallbackQuery {
+  data?: string;
+  from: { id: number | string };
+  id: string;
+  /** Absent or stripped to these fields when the message is too old. */
+  message?: {
+    chat?: { id: number | string; type?: string };
+    message_id?: number;
+  };
+}
+
 export interface TelegramUpdateMessage {
+  audio?: unknown;
   chat?: {
     id: number | string;
     title?: string;
     type?: string;
     username?: string;
   };
+  document?: unknown;
   from?: {
     first_name?: string;
     id: number | string;
     last_name?: string;
     username?: string;
   };
+  message_id?: number;
+  photo?: unknown;
   text?: string;
+  video?: unknown;
+  video_note?: unknown;
+  voice?: unknown;
 }
 
 /** One `/command@bot arguments` message, split into its parts. */
