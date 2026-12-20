@@ -1,14 +1,12 @@
 import '@testing-library/jest-dom/vitest';
+import adminMessages from '@app-i18n/page-scopes/admin';
 import { render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 import AnalyticsLayout from './layout';
 
 const pathname = vi.hoisted(() => ({ current: '' }));
 
-vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
-});
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname.current,
 }));
@@ -35,9 +33,11 @@ describe('AnalyticsLayout', () => {
     pathname.current = path;
 
     render(
-      <AnalyticsLayout>
-        <div />
-      </AnalyticsLayout>,
+      <NextIntlClientProvider locale="en" messages={{ pages: adminMessages }}>
+        <AnalyticsLayout>
+          <div />
+        </AnalyticsLayout>
+      </NextIntlClientProvider>,
     );
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(title);

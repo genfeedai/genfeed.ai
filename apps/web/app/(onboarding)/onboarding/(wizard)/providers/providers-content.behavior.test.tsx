@@ -88,35 +88,20 @@ vi.mock('@services/organization/users.service', () => ({
   },
 }));
 
-vi.mock('@ui/primitives/button', () => ({
-  Button: ({
-    children,
-    disabled,
-    label,
-    onClick,
-  }: {
-    children?: ReactNode;
-    disabled?: boolean;
-    label?: string;
-    onClick?: () => void;
-  }) => (
-    <button disabled={disabled} type="button" onClick={onClick}>
-      {label ?? children}
-    </button>
-  ),
-}));
-
 vi.mock('next/link', () => ({
   default: ({
     children,
+    className,
     href,
     onClick,
   }: {
     children: ReactNode;
+    className?: string;
     href: string;
     onClick?: (event: { preventDefault: () => void }) => void;
   }) => (
     <a
+      className={className}
       href={href}
       onClick={(event) => {
         onClick?.(event);
