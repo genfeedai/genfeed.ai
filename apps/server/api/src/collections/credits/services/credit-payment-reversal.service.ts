@@ -86,16 +86,21 @@ export class CreditPaymentReversalService {
     if (!(input.adjustedGrossMinor > 0) || !(input.originalGrossMinor > 0)) {
       return;
     }
-    await this.move(input, (grant, tx) => this.withdrawCore(input, grant, tx));
+    await this.move(input, 'credits.deduct', (grant, tx) =>
+      this.withdrawCore(input, grant, tx),
+    );
   }
 
   /** Gives back what a dispute took once it is decided for the business. */
   async restore(input: PaymentAdjustment): Promise<void> {
-    await this.move(input, (grant, tx) => this.restoreCore(input, grant, tx));
+    await this.move(input, 'credits.refund', (grant, tx) =>
+      this.restoreCore(input, grant, tx),
+    );
   }
 
   private async move(
     input: PaymentAdjustment,
+    operation: 'credits.deduct' | 'credits.refund',
     work: (
       grant: PurchaseGrant,
       tx: PrismaTransactionClient,
@@ -114,7 +119,7 @@ export class CreditPaymentReversalService {
       retryOnCreditConflict(() =>
         this.transactionUtil.runInTransaction((tx) => work(grant, tx), {
           ...BALANCE_TX_OPTIONS,
-          operation: 'credits.reversal',
+          operation,
         }),
       ),
     );
