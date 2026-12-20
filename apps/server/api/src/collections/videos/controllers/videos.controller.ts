@@ -19,9 +19,11 @@ import {
   DeferCreditsUntilModelResolution,
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyRoleGrant } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import {
   ModelsGuard,
@@ -127,6 +129,7 @@ export class VideosController {
   })
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @RequiredScopes(ApiKeyScope.VIDEOS_READ)
+  @UnclaimedAgentAccess()
   async findAll(
     @Req() request: ExpressRequest,
     @CurrentUser() user: User,
@@ -219,6 +222,7 @@ export class VideosController {
   })
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @RequiredScopes(ApiKeyScope.VIDEOS_READ)
+  @UnclaimedAgentAccess()
   async findOne(
     @Req() request: ExpressRequest,
     @Param('videoId') videoId: string,
@@ -449,6 +453,8 @@ export class VideosController {
   @RateLimit({ limit: 30, scope: 'organization', windowMs: 60 * 1000 })
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @RequiredScopes(ApiKeyScope.VIDEOS_CREATE)
+  @ApiKeyRoleGrant(ApiKeyScope.VIDEOS_CREATE)
+  @UnclaimedAgentAccess()
   async create(
     @Req() request: ExpressRequest,
     @Body() createVideoDto: CreateVideoDto,

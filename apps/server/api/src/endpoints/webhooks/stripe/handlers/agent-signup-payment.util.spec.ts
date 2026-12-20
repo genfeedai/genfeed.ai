@@ -3,6 +3,12 @@ import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const NOW = new Date('2026-12-20T12:00:00.000Z');
 const UNPAID_EXPIRY = new Date('2026-12-21T12:00:00.000Z');
+const UNPAID_SCOPES = [
+  'brands:read',
+  'posts:read',
+  'posts:draft',
+  'credits:read',
+];
 const paidSession = {
   metadata: { offer: 'agent-signup' },
   payment_status: 'paid',
@@ -16,13 +22,24 @@ function buildDeps() {
     paidAt: null as Date | null,
   };
   const keys = [
-    { agentSignupId: 'signup-1', expiresAt: UNPAID_EXPIRY, id: 'agent-key' },
-    { agentSignupId: null, expiresAt: UNPAID_EXPIRY, id: 'other-key' },
+    {
+      agentSignupId: 'signup-1',
+      expiresAt: UNPAID_EXPIRY,
+      id: 'agent-key',
+      scopes: UNPAID_SCOPES,
+    },
+    {
+      agentSignupId: null,
+      expiresAt: UNPAID_EXPIRY,
+      id: 'other-key',
+      scopes: UNPAID_SCOPES,
+    },
     {
       agentSignupId: 'signup-1',
       expiresAt: UNPAID_EXPIRY,
       id: 'revoked-key',
       isRevoked: true,
+      scopes: UNPAID_SCOPES,
     },
   ];
   const evicted: string[] = [];
@@ -49,7 +66,7 @@ function buildDeps() {
         data,
         where,
       }: {
-        data: { expiresAt: Date };
+        data: { expiresAt: Date; scopes: string[] };
         where: { isRevoked: boolean; metadata: { equals: string } };
       }) =>
         keys
@@ -102,6 +119,24 @@ describe('recordAgentSignupPayment', () => {
     expect(evicted).toEqual(['agent-key']);
   });
 
+  it('lets only the live key of its agent generate images and videos', async () => {
+    const { deps, keys } = buildDeps();
+
+    await recordAgentSignupPayment(paidSession, 'org-1', deps);
+
+    expect(keys.map(({ scopes }) => scopes)).toEqual([
+      [
+        ...UNPAID_SCOPES,
+        'images:read',
+        'images:create',
+        'videos:read',
+        'videos:create',
+      ],
+      UNPAID_SCOPES,
+      UNPAID_SCOPES,
+    ]);
+  });
+
   it('changes nothing when Stripe delivers the payment again', async () => {
     const { deps, keys, signup } = buildDeps();
     await recordAgentSignupPayment(paidSession, 'org-1', deps);
@@ -122,11 +157,12 @@ describe('recordAgentSignupPayment', () => {
     ],
     ['another organization', paidSession, 'org-2'],
   ])('ignores %s', async (_label, session, organizationId) => {
-    const { deps, evicted, signup } = buildDeps();
+    const { deps, evicted, keys, signup } = buildDeps();
 
     await recordAgentSignupPayment(session, organizationId, deps);
 
     expect(signup).toMatchObject({ expiresAt: UNPAID_EXPIRY, paidAt: null });
+    expect(keys[0]?.scopes).toEqual(UNPAID_SCOPES);
     expect(evicted).toEqual([]);
   });
 });
