@@ -33,6 +33,7 @@ export default function RunHistoryList({
   pageTotals,
   isLoading,
   isPaginated = false,
+  label,
   onClearFilter,
   onSortChange,
   sortDirection,
@@ -136,7 +137,7 @@ export default function RunHistoryList({
         })}
         isLoading={isLoading && executions.length === 0}
         items={executions}
-        label={translate('recentRuns')}
+        label={label}
         onSortChange={onSortChange}
         sortDirection={sortDirection}
         sortKey={sortKey}

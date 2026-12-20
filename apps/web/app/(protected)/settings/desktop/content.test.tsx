@@ -34,9 +34,10 @@ describe('Desktop settings page', () => {
     render(<DesktopContent />);
 
     expect(
-      screen.getByText(
-        'Workspace folders and editing tools are part of the Genfeed Desktop app.',
-      ),
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Workspace folders and editing tools are part of the Genfeed Desktop app.',
+      }),
     ).toBeVisible();
     expect(screen.queryByText('Workspace card')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();

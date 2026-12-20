@@ -425,9 +425,9 @@ describe('DiscoveryDesk', () => {
     expect(
       search.closest('[data-testid="section-topbar-leading"]'),
     ).not.toBeNull();
-    expect(
-      screen.getByTestId('container-header-actions').contains(search),
-    ).toBe(false);
+    expect(screen.getByTestId('section-topbar-actions').contains(search)).toBe(
+      false,
+    );
   });
 
   it('counts the signals in the page, not in the search row', () => {

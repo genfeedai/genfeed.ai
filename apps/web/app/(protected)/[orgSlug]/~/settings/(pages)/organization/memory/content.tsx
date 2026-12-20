@@ -362,13 +362,15 @@ export default function SettingsOrganizationMemoryPage() {
         }}
       />
       {entries && entries.length > 0 ? (
-        <AutoPagination
-          showTotal
-          totalLabel={translateTotal('memories', {
-            count: memoriesPage?.totals.totalDocs ?? 0,
-          })}
-          totals={memoriesPage?.totals ?? EMPTY_PAGE_TOTALS}
-        />
+        <div className="mt-4">
+          <AutoPagination
+            showTotal
+            totalLabel={translateTotal('memories', {
+              count: memoriesPage?.totals.totalDocs ?? 0,
+            })}
+            totals={memoriesPage?.totals ?? EMPTY_PAGE_TOTALS}
+          />
+        </div>
       ) : null}
     </div>
   );

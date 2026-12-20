@@ -218,16 +218,7 @@ export default function Container({
       icon={sectionIcon}
       titleVisibility={hasVisibleTitle ? 'visible' : 'sr-only'}
       leading={leading}
-      actions={
-        right ? (
-          <div
-            data-testid="container-header-actions"
-            className="flex min-w-0 flex-wrap items-center justify-end gap-2.5"
-          >
-            {right}
-          </div>
-        ) : undefined
-      }
+      actions={right}
       refresh={refresh}
       overflow={overflow}
       tabs={moduleTabsNode ?? undefined}

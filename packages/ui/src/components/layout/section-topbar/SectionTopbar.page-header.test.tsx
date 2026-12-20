@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { OutputPaneHeaderContext } from '@ui/layout/agent-output-layout/output-pane-header.context';
+import Container from '@ui/layout/container/Container';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { PageHeaderSlotContext } from '@ui/primitives/page-header-slot.context';
@@ -132,6 +133,32 @@ describe('SectionTopbar in the page header', () => {
     expect(
       within(slots.tools).queryByRole('button', { name: 'Add source' }),
     ).toBeNull();
+  });
+
+  it('leaves no box beside the search when every page button moved to the title row', () => {
+    renderInPageHeader(
+      <Container
+        label="Models"
+        leading={<input aria-label="Search models" />}
+        right={
+          <SubbarControls
+            primaryAction={<button type="button">Add model</button>}
+          />
+        }
+      >
+        content
+      </Container>,
+      slots,
+    );
+
+    expect(
+      within(slots.primary).getByRole('button', { name: 'Add model' }),
+    ).toBeInTheDocument();
+    // The box hides itself only while it is empty; a leftover wrapper keeps it
+    // visible and the search stops short of the content edge.
+    expect(
+      within(slots.tools).getByTestId('section-topbar-actions'),
+    ).toBeEmptyDOMElement();
   });
 
   it('moves tabs that do not fit beside the search to their own line', () => {

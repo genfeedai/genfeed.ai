@@ -363,18 +363,20 @@ export default function AgentFailuresPage() {
             rowSidebar={rowSidebar}
           />
         )}
-        <Button
-          label={translate('previous')}
-          variant={ButtonVariant.SECONDARY}
-          isDisabled={offset === 0 || isRefreshing}
-          onClick={() => setOffset((value) => Math.max(0, value - 20))}
-        />
-        <Button
-          label={translate('next')}
-          variant={ButtonVariant.SECONDARY}
-          isDisabled={state !== 'ready' || failures.length < 20}
-          onClick={() => setOffset((value) => value + 20)}
-        />
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            label={translate('previous')}
+            variant={ButtonVariant.SECONDARY}
+            isDisabled={offset === 0 || isRefreshing}
+            onClick={() => setOffset((value) => Math.max(0, value - 20))}
+          />
+          <Button
+            label={translate('next')}
+            variant={ButtonVariant.SECONDARY}
+            isDisabled={state !== 'ready' || failures.length < 20}
+            onClick={() => setOffset((value) => value + 20)}
+          />
+        </div>
       </WorkspaceSurface>
     </AdminPageShell>
   );

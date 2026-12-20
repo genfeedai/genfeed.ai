@@ -234,7 +234,6 @@ describe('Container', () => {
 
     const actions = screen.getByTestId('section-topbar-actions');
     const refresh = screen.getByRole('button', { name: 'Refresh' });
-    const headerActions = screen.getByTestId('container-header-actions');
     expect(
       refresh.compareDocumentPosition(
         screen.getByRole('button', { name: 'Filter' }),
@@ -245,10 +244,9 @@ describe('Container', () => {
     expect(screen.getByTestId('section-topbar-icon-actions')).toContainElement(
       refresh,
     );
-    expect(headerActions).toContainElement(
+    expect(actions).toContainElement(
       screen.getByRole('button', { name: 'Filter' }),
     );
-    expect(headerActions.className).not.toMatch(/\bflex-1\b/);
   });
 
   it('pins breadcrumb-only actions to the right via SectionTopbar module chrome', () => {

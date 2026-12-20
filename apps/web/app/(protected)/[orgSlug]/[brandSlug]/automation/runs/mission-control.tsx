@@ -104,6 +104,7 @@ export default function MissionControl({ controls }: RunsViewProps) {
               pageTotals={pageTotals}
               isLoading={isLoading}
               isPaginated
+              label={translate('recentRuns')}
               onClearFilter={searchQuery ? () => setSearchQuery('') : undefined}
               onSortChange={onSortChange}
               sortDirection={sortDirection}

@@ -10,6 +10,8 @@ export interface RunHistoryListProps {
   isLoading: boolean;
   /** Render URL-driven server pagination under the table. */
   isPaginated?: boolean;
+  /** Heading above the table. Leave it out when the section already has one. */
+  label?: string;
   onClearFilter?: () => void;
   /** Server-side sort (paginated lists): only status, duration and started sort. */
   onSortChange?: (key: string, direction: TableSortDirection) => void;

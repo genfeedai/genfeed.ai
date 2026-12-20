@@ -419,15 +419,22 @@ function BrandsListContent() {
         selectedIds={selectedIds}
       />
 
-      <AutoPagination
-        showTotal
-        totalLabel={translateTotal('brands', { count: brandsPage?.total ?? 0 })}
-        totals={
-          brandsPage
-            ? { totalDocs: brandsPage.total, totalPages: brandsPage.totalPages }
-            : EMPTY_PAGE_TOTALS
-        }
-      />
+      <div className="mt-4">
+        <AutoPagination
+          showTotal
+          totalLabel={translateTotal('brands', {
+            count: brandsPage?.total ?? 0,
+          })}
+          totals={
+            brandsPage
+              ? {
+                  totalDocs: brandsPage.total,
+                  totalPages: brandsPage.totalPages,
+                }
+              : EMPTY_PAGE_TOTALS
+          }
+        />
+      </div>
 
       {brandsToMove.length > 0 && organizationId ? (
         <BrandMoveDialog

@@ -226,6 +226,15 @@ describe('PlatformHomePage', () => {
     ).toHaveAttribute('href', '?connectors=socials');
   });
 
+  it('keeps both ways to connect together in the empty state', () => {
+    render(<PlatformHomePage platform={Platform.INSTAGRAM} />);
+
+    const connect = screen.getByRole('button', { name: 'Connect Instagram' });
+    const manage = screen.getByRole('link', { name: 'Open Social settings' });
+
+    expect(connect.parentElement).toBe(manage.parentElement);
+  });
+
   it('composes existing destination links when the platform is connected', () => {
     mocks.socialConnections = [connectedInstagram()];
 
