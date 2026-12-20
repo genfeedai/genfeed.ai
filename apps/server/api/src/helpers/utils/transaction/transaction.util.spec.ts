@@ -146,6 +146,38 @@ describe('TransactionUtil.runInTransaction', () => {
     ]);
   });
 
+  it.each([
+    ['reservation.reserve', 'warn'],
+    ['reservation.settle', 'error'],
+    ['credits.deduct', 'error'],
+  ] as const)(
+    'reports a wallet that cannot cover %s as %s',
+    async (operation, level) => {
+      await abortWith(new InsufficientCreditsException(8, 0), {
+        operation,
+        willRetry: () => undefined,
+      });
+
+      expect(entries).toMatchObject([
+        {
+          level,
+          message: `Transaction aborted: ${operation} (insufficient_credits)`,
+        },
+      ]);
+    },
+  );
+
+  it('still reports a hold that aborts for any other reason', async () => {
+    await abortWith(new Error('boom'), { operation: 'reservation.reserve' });
+
+    expect(entries).toMatchObject([
+      {
+        level: 'error',
+        message: 'Transaction aborted: reservation.reserve (unexpected)',
+      },
+    ]);
+  });
+
   it("lets the caller's retry policy choose the level", async () => {
     const conflict = Object.assign(new Error('conflict'), { code: 'P2034' });
 
