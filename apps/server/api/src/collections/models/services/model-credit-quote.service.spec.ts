@@ -294,4 +294,28 @@ describe('ModelCreditQuoteService', () => {
       },
     });
   });
+
+  it('prices a model the platform dispatches from its reviewed rate, even when the catalog has it off', async () => {
+    modelsService.findBillablePricingProfile.mockResolvedValue(
+      billableProfile({ isActive: false, key: 'fal-ai/flux/dev' }),
+    );
+    const size = { height: 1024, width: 1024 };
+
+    const quote = await service.quoteDispatchedModel('fal', 'fal-ai/flux/dev', {
+      ...size,
+      outputs: 1,
+      providerInput: { image_size: size, prompt: 'city' },
+      requests: 1,
+    });
+
+    expect(quote.credits).toBe(8);
+  });
+
+  it('refuses a dispatched model with no reviewed rate and no catalog price', async () => {
+    modelsService.findBillablePricingProfile.mockResolvedValue(null);
+
+    await expect(
+      service.quoteDispatchedModel('replicate', 'owner/unpriced'),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
 });

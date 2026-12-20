@@ -13,6 +13,13 @@ export interface SkillExecutionContext {
   userId?: string;
 }
 
+/** The context a handler runs with: who pays, and which run this is. */
+export interface SkillRunContext extends SkillExecutionContext {
+  userId: string;
+  /** The same when the same step runs again, so it is charged once. */
+  workloadId: string;
+}
+
 export interface GeneratedContent {
   type: string;
   content: string;
@@ -35,13 +42,12 @@ export interface GeneratedContentInput {
 export interface SkillExecutionResult {
   draft: GeneratedContent;
   duration: number;
-  creditsUsed: number;
   executionId: string;
 }
 
 export interface SkillHandler {
   execute(
-    context: SkillExecutionContext,
+    context: SkillRunContext,
     params: Record<string, unknown>,
   ): Promise<GeneratedContent>;
 }

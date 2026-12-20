@@ -50,6 +50,7 @@ interface ContentPlanConfigInput {
   executedCount?: number;
   itemCount?: number;
   name?: string;
+  pausedRequiredCredits?: number;
   periodEnd?: Date | string;
   periodStart?: Date | string;
   seeds?: ContentPlanSeedsRecord;
@@ -209,6 +210,35 @@ export class ContentPlansService extends BaseService<
     return this.toDocument(updated);
   }
 
+  /** Stop a plan that ran out of usage, with the price it waits for. */
+  async pauseForUsage(
+    organizationId: string,
+    planId: string,
+    pausedRequiredCredits: number,
+  ): Promise<ContentPlanDocument> {
+    const existing = (await this.delegate.findFirst({
+      where: scopedWhere(organizationId, { id: planId }),
+    })) as PrismaContentPlan | null;
+
+    if (!existing) {
+      throw new NotFoundException('ContentPlan', planId);
+    }
+
+    const updated = (await this.delegate.update({
+      data: {
+        config: toPrismaJson(
+          this.buildConfigPayload(
+            { pausedRequiredCredits, status: ContentPlanStatus.PAUSED },
+            existing.config,
+          ),
+        ),
+      },
+      where: scopedWhere(organizationId, { id: planId }),
+    })) as PrismaContentPlan;
+
+    return this.toDocument(updated);
+  }
+
   async updateStatus(
     organizationId: string,
     planId: string,
@@ -333,6 +363,10 @@ export class ContentPlansService extends BaseService<
 
     if (data.executedCount !== undefined) {
       payload.executedCount = data.executedCount;
+    }
+
+    if (data.pausedRequiredCredits !== undefined) {
+      payload.pausedRequiredCredits = data.pausedRequiredCredits;
     }
 
     if (data.seeds !== undefined) {

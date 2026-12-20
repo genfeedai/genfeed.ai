@@ -123,6 +123,7 @@ const CONTENT_ENGINE_BRAND = closedObjectSchema(
   {
     agentConfig: JSON_OBJECT,
     id: STRING_SCHEMA,
+    planId: STRING_SCHEMA,
     userId: STRING_SCHEMA,
   },
   ['agentConfig', 'id'],
@@ -176,6 +177,7 @@ const EXECUTION_RESULT = closedObjectSchema(
     error: STRING_SCHEMA,
     itemId: STRING_SCHEMA,
     postId: STRING_SCHEMA,
+    requiredCredits: COUNT,
     status: STRING_SCHEMA,
   },
   ['itemId', 'status'],
@@ -582,8 +584,8 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
         results: arraySchema(EXECUTION_RESULT),
         status: { const: 'processed', type: 'string' },
         summary: closedObjectSchema(
-          { completed: COUNT, failed: COUNT, total: COUNT },
-          ['completed', 'failed', 'total'],
+          { completed: COUNT, failed: COUNT, paused: COUNT, total: COUNT },
+          ['completed', 'failed', 'paused', 'total'],
         ),
       },
       ['results', 'status', 'summary'],

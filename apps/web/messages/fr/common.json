@@ -2985,6 +2985,7 @@
       "generateCta": "Générer un plan maintenant",
       "generateError": "Échec de la génération du plan",
       "generateSuccess": "Génération du plan lancée",
+      "pausedNoUsage": "En pause : votre utilisation est épuisée. Ajoutez-en ou attendez la réinitialisation.",
       "seedAdvertiserAdCount": "{name} · {platform} · {count, plural, one {# publicité} other {# publicités}}",
       "seedAdvertisersEmpty": "Aucun annonceur suivi pour l'instant",
       "seedAdvertisersEmptyCta": "Parcourir Découverte",

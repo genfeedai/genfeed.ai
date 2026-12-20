@@ -24,6 +24,7 @@ import { SignupGrantEligibilityService } from '@api/collections/credits/services
 import { StuckHoldAlertService } from '@api/collections/credits/services/stuck-hold-alert.service';
 import { TopbarBalancesService } from '@api/collections/credits/services/topbar-balances.service';
 import { VideoGenerationLineageService } from '@api/collections/credits/services/video-generation-lineage.service';
+import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
 import { OrganizationSettingsModule } from '@api/collections/organization-settings/organization-settings.module';
 import { CommonModule } from '@api/common/common.module';
@@ -57,6 +58,7 @@ import { Module } from '@nestjs/common';
     GenerationLineReservationService,
     RetryCreditBackService,
     VideoGenerationLineageService,
+    WorkChargeService,
     WorkflowGenerationBillingService,
   ],
   imports: [
@@ -89,6 +91,7 @@ import { Module } from '@nestjs/common';
     RetryCreditBackService,
     StuckHoldAlertService,
     VideoGenerationLineageService,
+    WorkChargeService,
     WorkflowGenerationBillingService,
     {
       provide: CreditsUtilsService,

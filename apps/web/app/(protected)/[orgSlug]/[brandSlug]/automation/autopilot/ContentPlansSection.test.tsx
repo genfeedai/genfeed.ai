@@ -579,6 +579,23 @@ describe('ContentPlansSection', () => {
       );
     });
   });
+  it('says why a plan is paused', () => {
+    mocks.useContentPlans.mockReturnValue({
+      isLoading: false,
+      pageTotals: EMPTY_PAGE_TOTALS,
+      plans: [makePlan({ status: ContentPlanStatus.PAUSED })],
+      refresh: mocks.refresh,
+    });
+
+    render(<ContentPlansSection />);
+
+    expect(
+      screen.getByText(
+        'Paused: no usage left. Add more or wait for your usage to reset.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('counts a single plan in the singular', () => {
     mocks.useContentPlans.mockReturnValue({
       plans: [makePlan()],

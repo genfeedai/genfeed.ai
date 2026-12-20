@@ -2484,6 +2484,7 @@
       "generateCta": "Generate plan now",
       "generateError": "Failed to generate plan",
       "generateSuccess": "Plan generation started",
+      "pausedNoUsage": "Paused: no usage left. Add more or wait for your usage to reset.",
       "seedAdvertiserAdCount": "{name} · {platform} · {count, plural, one {# ad} other {# ads}}",
       "seedAdvertisersEmpty": "No watched advertisers yet",
       "seedAdvertisersEmptyCta": "Browse Discovery",

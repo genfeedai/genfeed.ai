@@ -2985,6 +2985,7 @@
       "generateCta": "Plan jetzt generieren",
       "generateError": "Der Plan konnte nicht generiert werden",
       "generateSuccess": "Plangenerierung gestartet",
+      "pausedNoUsage": "Pausiert: keine Nutzung mehr übrig. Fügen Sie Nutzung hinzu oder warten Sie, bis sie zurückgesetzt wird.",
       "seedAdvertiserAdCount": "{name} · {platform} · {count, plural, one {# Anzeige} other {# Anzeigen}}",
       "seedAdvertisersEmpty": "Noch keine beobachteten Werbetreibenden",
       "seedAdvertisersEmptyCta": "Entdecken durchsuchen",

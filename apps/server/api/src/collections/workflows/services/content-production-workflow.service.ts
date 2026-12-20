@@ -1,4 +1,5 @@
 import { BrandsService } from '@api/collections/brands/services/brands.service';
+import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { isContentEngineOptedIn } from '@api/collections/workflows/autonomous-producers/content-engine-opt-in.util';
 import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/automation-workflow-definitions';
 import { parseFrequencyToMs } from '@api/helpers/utils/content-frequency/content-frequency.util';
@@ -10,6 +11,7 @@ import type { PipelineStep } from '@api/services/content-orchestration/pipeline.
 import { MediaPromptEnhancementService } from '@api/services/harness/media-prompt-enhancement.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  ContentPlanStatus,
   ImageTaskModel,
   PersonaContentFormat,
   PersonaStatus,
@@ -46,6 +48,8 @@ type PersonaConfig = {
 type ContentEngineBrandSnapshot = {
   agentConfig: Record<string, unknown>;
   id: string;
+  /** A paused plan to finish instead of planning a new week. */
+  planId?: string;
   userId?: string;
 };
 
@@ -81,6 +85,7 @@ export class ContentProductionWorkflowService {
     private readonly prisma: PrismaService,
     private readonly cacheService: CacheService,
     private readonly mediaPromptEnhancement: MediaPromptEnhancementService,
+    private readonly creditsUtilsService: CreditsUtilsService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -108,17 +113,20 @@ export class ContentProductionWorkflowService {
       (brand) =>
         brand.isActive === true && isContentEngineOptedIn(brand.agentConfig),
     );
-    const planned = await this.findBrandsWithOpenPlan(
+    const { busy, resumable } = await this.findOpenPlans(
       organizationId,
       optedIn.map((brand) => String(brand.id)),
     );
     const items = optedIn
-      .filter((brand) => !planned.has(String(brand.id)))
+      .filter((brand) => !busy.has(String(brand.id)))
       .slice(0, MAX_BRANDS_PER_CYCLE)
       .map(
         (brand): ContentEngineBrandSnapshot => ({
           agentConfig: this.readRecord(brand.agentConfig),
           id: String(brand.id),
+          ...(resumable.has(String(brand.id))
+            ? { planId: resumable.get(String(brand.id)) }
+            : {}),
           ...(this.optionalString(brand.userId)
             ? { userId: String(brand.userId) }
             : {}),
@@ -135,29 +143,44 @@ export class ContentProductionWorkflowService {
    * Brands whose current content plan period has not ended. The engine runs
    * every 30 minutes and each run plans a week, so a brand gets a new plan
    * only once its open one has run out instead of a new plan every cycle.
+   *
+   * A plan that paused for lack of usage keeps its brand busy until the wallet
+   * covers the price it was refused for. Then that same plan is resumed.
    */
-  private async findBrandsWithOpenPlan(
+  private async findOpenPlans(
     organizationId: string,
     brandIds: string[],
-  ): Promise<Set<string>> {
-    if (brandIds.length === 0) return new Set();
+  ): Promise<{ busy: Set<string>; resumable: Map<string, string> }> {
+    const busy = new Set<string>();
+    const resumable = new Map<string, string>();
+    if (brandIds.length === 0) return { busy, resumable };
     const now = Date.now();
     const plans = await this.prisma.contentPlan.findMany({
-      select: { brandId: true, config: true },
+      select: { brandId: true, config: true, id: true },
       where: scopedWhere(organizationId, {
         brandId: { in: brandIds },
         createdAt: { gte: new Date(now - CONTENT_PLAN_PERIOD_MS) },
       }),
     });
-    const open = new Set<string>();
+    let balance: number | undefined;
     for (const plan of plans) {
-      const periodEnd = Date.parse(
-        String(this.readRecord(plan.config).periodEnd ?? ''),
-      );
-      if (plan.brandId && Number.isFinite(periodEnd) && periodEnd > now)
-        open.add(plan.brandId);
+      const config = this.readRecord(plan.config);
+      const periodEnd = Date.parse(String(config.periodEnd ?? ''));
+      if (!plan.brandId || !Number.isFinite(periodEnd) || periodEnd <= now)
+        continue;
+      if (config.status === ContentPlanStatus.PAUSED) {
+        balance ??=
+          await this.creditsUtilsService.getOrganizationCreditsBalance(
+            organizationId,
+          );
+        if (balance >= Number(config.pausedRequiredCredits ?? 0)) {
+          resumable.set(plan.brandId, plan.id);
+          continue;
+        }
+      }
+      busy.add(plan.brandId);
     }
-    return open;
+    return { busy, resumable };
   }
 
   async planContentEngineBrand(
@@ -172,6 +195,15 @@ export class ContentProductionWorkflowService {
       const userId = this.optionalString(brand.userId);
       if (!userId)
         throw new Error(`Brand ${brandId} has no canonical user owner`);
+      if (brand.planId) {
+        return {
+          brandId,
+          organizationId,
+          planId: brand.planId,
+          status: 'planned',
+          userId,
+        };
+      }
       const strategy = this.readRecord(
         this.readRecord(brand.agentConfig).strategy,
       );

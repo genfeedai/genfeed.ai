@@ -1,3 +1,4 @@
+import { waitForReplicatePrediction } from '@api/collections/images/services/providers/replicate-prediction-waiter.util';
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { ManagedInferenceProvider } from '@api/endpoints/v1/managed-inference/dto/managed-inference-request.dto';
 import { ManagedInferenceClientService } from '@api/endpoints/v1/managed-inference/managed-inference-client.service';
@@ -7,11 +8,13 @@ import { FalService } from '@api/services/integrations/fal/services/fal.service'
 import { LeonardoAIService } from '@api/services/integrations/leonardoai/services/leonardoai.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
+import type { SkillImageRequest } from '@api/services/skill-executor/interfaces/skill-charge.interfaces';
 import type {
   GeneratedContent,
-  SkillExecutionContext,
   SkillHandler,
+  SkillRunContext,
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
+import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
 import { ByokProvider, ImageTaskModel } from '@genfeedai/contracts';
 import {
   isFlux2KleinAspectRatio,
@@ -21,6 +24,10 @@ import type { ByokResolutionResult } from '@genfeedai/contracts/interfaces';
 import { calculateAspectRatio } from '@genfeedai/helpers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
+
+const FAL_IMAGE_MODEL = 'fal-ai/flux/dev';
+
+const REPLICATE_IMAGE_TIMEOUT_MS = 180_000;
 
 /** Replicate model a fal.ai capacity failure falls back to: the cheapest current FLUX. */
 const REPLICATE_FALLBACK_IMAGE_MODEL =
@@ -39,6 +46,8 @@ function buildFallbackImageInput(
     isFlux2KleinAspectRatio(aspectRatio) ? aspectRatio : undefined,
   );
 }
+
+type ImageSize = Pick<SkillImageRequest, 'height' | 'width'>;
 
 const PROVIDER_CAPACITY_ERROR_PATTERN =
   /unavailable|high demand|capacity|rate limit|too many requests/i;
@@ -69,10 +78,11 @@ export class ImageGenerationHandler implements SkillHandler {
     private readonly byokProviderFactoryService: ByokProviderFactoryService,
     private readonly managedInferenceClientService: ManagedInferenceClientService,
     private readonly modelRegistrationService: ModelRegistrationService,
+    private readonly skillChargeService: SkillChargeService,
   ) {}
 
   async execute(
-    context: SkillExecutionContext,
+    context: SkillRunContext,
     params: Record<string, unknown>,
   ): Promise<GeneratedContent> {
     const prompt = typeof params.prompt === 'string' ? params.prompt : '';
@@ -99,34 +109,16 @@ export class ImageGenerationHandler implements SkillHandler {
         ? compiled.dispatch.prompt
         : prompt;
 
-    let imageUrl = '';
+    const size = { height, width };
+    let imageUrl: string | null;
     let fallbackUsed = false;
     let resolvedProvider = model;
 
     if (model === ImageTaskModel.LEONARDO) {
-      const provider = await this.byokProviderFactoryService.resolveProvider(
-        context.organizationId,
-        ByokProvider.LEONARDOAI,
+      imageUrl = await this.generateImage(
+        context,
+        this.leonardoImage(compiledPrompt, size),
       );
-
-      if (provider.source === 'managed') {
-        imageUrl = await this.generateManagedImage(provider, {
-          input: {
-            height,
-            prompt: compiledPrompt,
-            style: 'photorealistic',
-            width,
-          },
-          model: 'leonardo-image',
-          provider: ManagedInferenceProvider.LEONARDO,
-        });
-      } else {
-        imageUrl = await this.leonardoAIService.generateImage(
-          compiledPrompt,
-          { height, style: 'photorealistic', width },
-          provider.apiKey,
-        );
-      }
     } else if (
       model === ImageTaskModel.SDXL ||
       model === ImageTaskModel.REPLICATE ||
@@ -136,111 +128,44 @@ export class ImageGenerationHandler implements SkillHandler {
         model,
         context.organizationId,
       );
-      try {
-        const provider = await this.byokProviderFactoryService.resolveProvider(
-          context.organizationId,
-          ByokProvider.REPLICATE,
-        );
-
-        const input = {
+      imageUrl = await this.generateImage(
+        context,
+        this.replicateImage(modelId, size, {
           prompt: compiledPrompt,
           resolution: `${width}:${height}`,
-        };
-
-        imageUrl =
-          provider.source === 'managed'
-            ? await this.generateManagedImage(provider, {
-                input,
-                model: modelId,
-                provider: ManagedInferenceProvider.REPLICATE,
-              })
-            : await this.replicateService.runModel(
-                modelId,
-                input,
-                provider.apiKey,
-              );
-      } catch (error: unknown) {
-        if (!isProviderCapacityError(error)) throw error;
-
-        const falProvider =
-          await this.byokProviderFactoryService.resolveProvider(
-            context.organizationId,
-            ByokProvider.FAL,
-          );
-
-        const falModelId =
-          model === ImageTaskModel.IMAGEN4
-            ? 'fal-ai/flux-pro'
-            : 'fal-ai/flux/dev';
-
-        const input = { image_size: { height, width }, prompt: compiledPrompt };
-
-        if (falProvider.source === 'managed') {
-          imageUrl = await this.generateManagedImage(falProvider, {
-            input,
-            model: falModelId,
-            provider: ManagedInferenceProvider.FAL,
-          });
-        } else {
-          const result = await this.falService.generateImage(
-            falModelId,
-            input,
-            falProvider.apiKey,
-          );
-          imageUrl = result.url;
-        }
+        }),
+        isProviderCapacityError,
+      );
+      if (imageUrl === null) {
+        imageUrl = await this.generateImage(
+          context,
+          this.falImage(compiledPrompt, size),
+        );
         fallbackUsed = true;
         resolvedProvider = ImageTaskModel.FAL;
       }
     } else {
-      try {
-        const provider = await this.byokProviderFactoryService.resolveProvider(
-          context.organizationId,
-          ByokProvider.FAL,
+      imageUrl = await this.generateImage(
+        context,
+        this.falImage(compiledPrompt, size),
+        isProviderCapacityError,
+      );
+      if (imageUrl === null) {
+        imageUrl = await this.generateImage(
+          context,
+          this.replicateImage(
+            REPLICATE_FALLBACK_IMAGE_MODEL,
+            size,
+            buildFallbackImageInput(compiledPrompt, width, height),
+          ),
         );
-
-        const input = { image_size: { height, width }, prompt: compiledPrompt };
-
-        if (provider.source === 'managed') {
-          imageUrl = await this.generateManagedImage(provider, {
-            input,
-            model: 'fal-ai/flux/dev',
-            provider: ManagedInferenceProvider.FAL,
-          });
-        } else {
-          const result = await this.falService.generateImage(
-            'fal-ai/flux/dev',
-            input,
-            provider.apiKey,
-          );
-          imageUrl = result.url;
-        }
-      } catch (error: unknown) {
-        if (!isProviderCapacityError(error)) throw error;
-
-        const repProvider =
-          await this.byokProviderFactoryService.resolveProvider(
-            context.organizationId,
-            ByokProvider.REPLICATE,
-          );
-
-        const input = buildFallbackImageInput(compiledPrompt, width, height);
-
-        imageUrl =
-          repProvider.source === 'managed'
-            ? await this.generateManagedImage(repProvider, {
-                input,
-                model: REPLICATE_FALLBACK_IMAGE_MODEL,
-                provider: ManagedInferenceProvider.REPLICATE,
-              })
-            : await this.replicateService.runModel(
-                REPLICATE_FALLBACK_IMAGE_MODEL,
-                input,
-                repProvider.apiKey,
-              );
         fallbackUsed = true;
         resolvedProvider = ImageTaskModel.REPLICATE;
       }
+    }
+
+    if (!imageUrl) {
+      throw new Error('image-generation returned no image');
     }
 
     return {
@@ -283,13 +208,106 @@ export class ImageGenerationHandler implements SkillHandler {
     return modelId;
   }
 
+  private leonardoImage(prompt: string, size: ImageSize): SkillImageRequest {
+    const style = 'photorealistic';
+    return {
+      ...size,
+      byokProvider: ByokProvider.LEONARDOAI,
+      generate: async (apiKey) => {
+        const generationId = await this.leonardoAIService.generateImage(
+          prompt,
+          { ...size, style },
+          apiKey,
+        );
+        if (!generationId) {
+          throw new Error('Leonardo did not accept the image request');
+        }
+        return this.leonardoAIService.waitForImage(generationId, apiKey);
+      },
+      input: { ...size, prompt, style },
+      provider: ManagedInferenceProvider.LEONARDO,
+      model: 'leonardo-image',
+    };
+  }
+
+  private replicateImage(
+    model: string,
+    size: ImageSize,
+    input: Record<string, unknown>,
+  ): SkillImageRequest {
+    return {
+      ...size,
+      byokProvider: ByokProvider.REPLICATE,
+      generate: async (apiKey) => {
+        const predictionId = await this.replicateService.runModel(
+          model,
+          input,
+          apiKey,
+          undefined,
+          undefined,
+          false,
+        );
+        const [url] = await waitForReplicatePrediction(this.replicateService, {
+          apiKeyOverride: apiKey,
+          predictionId,
+          timeoutMs: REPLICATE_IMAGE_TIMEOUT_MS,
+        });
+        return url;
+      },
+      input,
+      provider: ManagedInferenceProvider.REPLICATE,
+      model,
+    };
+  }
+
+  private falImage(prompt: string, size: ImageSize): SkillImageRequest {
+    const input = { image_size: size, prompt };
+    return {
+      ...size,
+      byokProvider: ByokProvider.FAL,
+      generate: async (apiKey) =>
+        (await this.falService.generateImage(FAL_IMAGE_MODEL, input, apiKey))
+          .url,
+      input,
+      provider: ManagedInferenceProvider.FAL,
+      model: FAL_IMAGE_MODEL,
+    };
+  }
+
+  /**
+   * Makes one image and charges for it. Returns null, uncharged, when the
+   * provider failed in a way `canFallBack` accepts. Only the provider call can
+   * fall back: a missing price or an empty balance stops the run.
+   */
+  private async generateImage(
+    context: SkillRunContext,
+    image: SkillImageRequest,
+    canFallBack: (error: unknown) => boolean = () => false,
+  ): Promise<string | null> {
+    const resolution = await this.byokProviderFactoryService.resolveProvider(
+      context.organizationId,
+      image.byokProvider,
+    );
+    return this.skillChargeService.chargeImage<string | null>(
+      context,
+      { ...image, usesOwnKey: resolution.source === 'byok' },
+      async () => {
+        try {
+          return resolution.source === 'managed'
+            ? await this.generateManagedImage(resolution, image)
+            : await image.generate(resolution.apiKey);
+        } catch (error: unknown) {
+          if (canFallBack(error)) return null;
+          throw error;
+        }
+      },
+      Boolean,
+    );
+  }
+
   private async generateManagedImage(
     resolution: ByokResolutionResult,
-    params: {
-      input: Record<string, unknown>;
-      model: string;
-      provider: ManagedInferenceProvider;
-    },
+    image: SkillImageRequest,
   ): Promise<string> {
     if (!resolution.apiKey) {
       throw new Error('Managed inference API key is not configured');
@@ -298,9 +316,9 @@ export class ImageGenerationHandler implements SkillHandler {
     return await this.managedInferenceClientService.generateImage({
       apiKey: resolution.apiKey,
       endpointUrl: resolution.managedInferenceUrl,
-      input: params.input,
-      model: params.model,
-      provider: params.provider,
+      input: image.input,
+      model: image.model,
+      provider: image.provider,
     });
   }
 }

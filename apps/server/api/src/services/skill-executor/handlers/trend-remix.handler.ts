@@ -3,10 +3,12 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import {
   type GeneratedContent,
-  type SkillExecutionContext,
   type SkillHandler,
+  type SkillRunContext,
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { SkillBrandBriefService } from '@api/services/skill-executor/skill-brand-brief.service';
+import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
+import { ActivitySource } from '@genfeedai/contracts';
 import {
   describeCaptionLengthRule,
   getChannelCapability,
@@ -44,10 +46,11 @@ export class TrendRemixHandler implements SkillHandler {
     private readonly llmDispatcherService: LlmDispatcherService,
     private readonly loggerService: LoggerService,
     private readonly skillBrandBriefService: SkillBrandBriefService,
+    private readonly skillChargeService: SkillChargeService,
   ) {}
 
   async execute(
-    context: SkillExecutionContext,
+    context: SkillRunContext,
     params: Record<string, unknown>,
   ): Promise<GeneratedContent> {
     const platform =
@@ -106,33 +109,22 @@ export class TrendRemixHandler implements SkillHandler {
       .filter((line): line is string => line !== null)
       .join('\n');
 
-    let content: string | undefined;
-    try {
-      const response = await this.llmDispatcherService.chatCompletion(
-        {
-          messages: [
-            { content: systemPrompt, role: 'system' },
-            { content: userPrompt, role: 'user' },
-          ],
-          model: this.resolveModel(params.model),
-          temperature: 0.8,
-        },
-        context.organizationId,
-      );
-
-      content = response.choices[0]?.message?.content?.trim();
-    } catch (error: unknown) {
-      this.loggerService.warn('trend-remix LLM call failed', { error });
-      throw new ServiceUnavailableException(
-        'Trend remix generation failed. Retry the request.',
-      );
-    }
-
-    if (!content) {
-      throw new ServiceUnavailableException(
-        'Trend remix generation failed. Retry the request.',
-      );
-    }
+    const model = this.resolveModel(params.model);
+    const content = await this.skillChargeService.chargeText(
+      context,
+      {
+        description: `Trend remix: ${trend.topic}`,
+        models: [model],
+        source: ActivitySource.POST_GENERATION,
+      },
+      () =>
+        this.writeRemix(
+          context.organizationId,
+          model,
+          systemPrompt,
+          userPrompt,
+        ),
+    );
 
     return {
       confidence: 0.78,
@@ -153,8 +145,41 @@ export class TrendRemixHandler implements SkillHandler {
     };
   }
 
+  private async writeRemix(
+    organizationId: string,
+    model: string,
+    systemPrompt: string,
+    userPrompt: string,
+  ): Promise<string> {
+    let content: string | undefined;
+    try {
+      const response = await this.llmDispatcherService.chatCompletion(
+        {
+          messages: [
+            { content: systemPrompt, role: 'system' },
+            { content: userPrompt, role: 'user' },
+          ],
+          model,
+          temperature: 0.8,
+        },
+        organizationId,
+      );
+
+      content = response.choices[0]?.message?.content?.trim();
+    } catch (error: unknown) {
+      this.loggerService.warn('trend-remix LLM call failed', { error });
+    }
+
+    if (!content) {
+      throw new ServiceUnavailableException(
+        'Trend remix generation failed. Retry the request.',
+      );
+    }
+    return content;
+  }
+
   private async resolveTrend(
-    context: SkillExecutionContext,
+    context: SkillRunContext,
     params: Record<string, unknown>,
     platform: string | undefined,
   ) {
