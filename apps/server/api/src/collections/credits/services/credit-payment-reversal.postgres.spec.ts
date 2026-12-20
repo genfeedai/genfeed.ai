@@ -501,6 +501,9 @@ describe.skipIf(!connectionString)(
 
         await closeDispute('a', 'won');
         expect(await balanceNow()).toBe(1000);
+        // Its opening, delivered after the win, does not take them either.
+        await openDispute('a');
+        expect(await balanceNow()).toBe(1000);
       });
 
       it('leaves the credits during an inquiry, and takes them if that is lost', async () => {

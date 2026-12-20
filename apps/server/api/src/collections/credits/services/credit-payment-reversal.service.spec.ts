@@ -203,6 +203,15 @@ describe('CreditPaymentReversalService', () => {
     expect(wallet.balance).toBe(400);
   });
 
+  it('takes nothing for a dispute whose win is delivered before its opening', async () => {
+    await service.restore({
+      adjustmentId: 'adj_1',
+      checkoutSessionId: SESSION,
+    });
+    await refund(10_000);
+    expect(wallet.balance).toBe(1000);
+  });
+
   it('does nothing for a payment with no recorded revenue', async () => {
     await service.withdraw({
       adjustedGrossMinor: 10_000,

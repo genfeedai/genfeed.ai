@@ -65,7 +65,8 @@ type MovedCredits = { amount: number; available: number };
  * earned credits and credits held by running work are never touched, so the
  * wallet cannot go below zero. Each refund or dispute tracks what it already
  * took inside the same serializable transaction that moves the balance, so a
- * redelivered event changes nothing.
+ * redelivered event never takes more than the refunded share. It can take the
+ * rest of that share, if work has released credits of the pack since.
  */
 @Traced()
 @Injectable()
@@ -183,10 +184,10 @@ export class CreditPaymentReversalService {
     if (!wallet) {
       return null;
     }
-    const { returned, taken } = await this.movedSoFar(input, grant, tx);
-    if (returned > 0) {
-      // The dispute is settled in the business's favor; a late redelivery of
-      // its opening must not take the credits again.
+    const { isReturned, taken } = await this.movedSoFar(input, grant, tx);
+    if (isReturned) {
+      // The dispute is settled in the business's favor; its opening, when it
+      // is delivered late or again, must not take the credits.
       return null;
     }
 
@@ -223,11 +224,13 @@ export class CreditPaymentReversalService {
     if (!wallet) {
       return null;
     }
-    const { returned, taken } = await this.movedSoFar(input, grant, tx);
-    const amount = taken - returned;
-    if (!(amount > 0) || !isUnexpired(this.packOf(grant), new Date())) {
+    const { isReturned, taken } = await this.movedSoFar(input, grant, tx);
+    if (isReturned) {
       return null;
     }
+    // Recorded even when nothing comes back: Stripe does not deliver events in
+    // order, and this row is what stops an opening that arrives after the win.
+    const amount = isUnexpired(this.packOf(grant), new Date()) ? taken : 0;
     return this.applyMove(
       {
         amount,
@@ -308,12 +311,12 @@ export class CreditPaymentReversalService {
     return this.creditBalanceService.toSnapshot(balance);
   }
 
-  /** What this refund or dispute already took from the pack and gave back. */
+  /** What this refund or dispute already took, and whether its win was booked. */
   private async movedSoFar(
     input: PaymentAdjustment,
     grant: PurchaseGrant,
     tx: PrismaTransactionClient,
-  ): Promise<{ returned: number; taken: number }> {
+  ): Promise<{ isReturned: boolean; taken: number }> {
     const moves = await tx.creditTransaction.groupBy({
       by: ['referenceType'],
       _sum: { amount: true },
@@ -324,12 +327,11 @@ export class CreditPaymentReversalService {
         },
       }),
     });
-    const totalOf = (referenceType: string) =>
-      moves.find((move) => move.referenceType === referenceType)?._sum.amount ??
-      0;
+    const moveOf = (referenceType: string) =>
+      moves.find((move) => move.referenceType === referenceType);
     return {
-      returned: totalOf(RETURN_REFERENCE_TYPE),
-      taken: totalOf(WITHDRAWAL_REFERENCE_TYPE),
+      isReturned: moveOf(RETURN_REFERENCE_TYPE) !== undefined,
+      taken: moveOf(WITHDRAWAL_REFERENCE_TYPE)?._sum.amount ?? 0,
     };
   }
 
