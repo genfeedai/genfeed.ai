@@ -5,8 +5,8 @@ import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { KeyRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
 import AuthFormLayout from '@/components/layouts/auth/AuthFormLayout';
+import type { AgentAuthClaimFrameProps } from '@/features/auth/props/workspace-claim.props';
 
 /**
  * The claim page's own frame: logo, heading, card and footer. The loaded page
@@ -15,10 +15,9 @@ import AuthFormLayout from '@/components/layouts/auth/AuthFormLayout';
  */
 export default function AgentAuthClaimFrame({
   children,
-}: {
-  children?: ReactNode;
-}) {
-  const translate = useTranslations('common.agentAuth.claim');
+  variant = 'claim',
+}: AgentAuthClaimFrameProps) {
+  const translate = useTranslations(`common.agentAuth.${variant}`);
 
   return (
     <AuthFormLayout>

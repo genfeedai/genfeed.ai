@@ -1846,6 +1846,71 @@
       },
       "title": "Autoriser un agent",
       "unavailableTitle": "Autorisation indisponible"
+    },
+    "workspaceClaim": {
+      "cancelled": {
+        "description": "Rien n'a été payé. Le lien de paiement donné par votre agent fonctionne toujours.",
+        "title": "Paiement annulé"
+      },
+      "claimed": {
+        "action": "Ouvrir Genfeed",
+        "description": "Connectez-vous avec l'e-mail utilisé lors du paiement pour l'ouvrir.",
+        "title": "Cet espace de travail a déjà un propriétaire"
+      },
+      "confirm": {
+        "action": "Reprendre l'espace de travail",
+        "description": "Vous en devenez propriétaire. La première clé de votre agent cesse de fonctionner et il en récupère une nouvelle.",
+        "error": "Nous n'avons pas pu vous remettre l'espace de travail. Rien n'est perdu. Réessayez.",
+        "permissions": "Avec sa nouvelle clé, votre agent peut utiliser",
+        "signedInAs": "Connecté avec {email}",
+        "title": "Reprendre {name}",
+        "titleUnnamed": "Reprendre votre espace de travail"
+      },
+      "description": "Votre agent a créé un espace de travail Genfeed. Prenez-en possession.",
+      "done": {
+        "action": "Ouvrir l'espace de travail",
+        "description": "Retournez à votre agent et dites-lui que c'est fait. Il peut maintenant récupérer sa nouvelle clé.",
+        "descriptionWithBonus": "Nous avons ajouté 5 $ d'utilisation car vous avez confirmé votre e-mail. Retournez à votre agent et dites-lui que c'est fait. Il peut maintenant récupérer sa nouvelle clé.",
+        "title": "L'espace de travail est à vous"
+      },
+      "email": {
+        "action": "Envoyer le lien de connexion",
+        "description": "Nous enverrons un lien de connexion à {email}, l'adresse utilisée lors du paiement. Si ce n'est pas la vôtre, ne l'envoyez pas et contactez le support.",
+        "error": "Nous n'avons pas pu envoyer le lien. Patientez une minute et réessayez.",
+        "title": "Paiement reçu"
+      },
+      "footer": "Seule une personne ayant accès à l'e-mail utilisé lors du paiement peut reprendre cet espace de travail.",
+      "gone": {
+        "description": "Quelqu'un l'a peut-être déjà repris, ou le délai est dépassé. Contactez le support si cela vous semble anormal.",
+        "title": "Cet espace de travail ne peut plus être repris"
+      },
+      "invalid": {
+        "description": "Demandez un nouveau lien à votre agent.",
+        "title": "Ce lien ne fonctionne pas"
+      },
+      "loadError": {
+        "action": "Réessayer",
+        "description": "Votre paiement est en sécurité. Patientez une minute et réessayez.",
+        "title": "Nous n'avons pas pu charger cette page"
+      },
+      "mismatch": {
+        "description": "Utilisez l'adresse du paiement, {email}. Nous pouvons lui envoyer un lien de connexion.",
+        "title": "Connectez-vous avec l'e-mail du paiement"
+      },
+      "noEmail": {
+        "description": "Votre paiement est arrivé sans adresse e-mail, nous ne pouvons donc pas envoyer de lien de connexion. Contactez le support et nous réglerons cela.",
+        "title": "Paiement reçu"
+      },
+      "processing": {
+        "description": "Cela prend en général quelques secondes. La page se met à jour toute seule.",
+        "title": "Confirmation de votre paiement"
+      },
+      "sent": {
+        "description": "Nous avons envoyé un lien de connexion à {email}. Ouvrez-le pour terminer ici. S'il n'arrive pas, vérifiez vos spams ou rechargez cette page pour en envoyer un autre.",
+        "title": "Consultez vos e-mails"
+      },
+      "support": "Un problème ou une mauvaise adresse ? Envoyez votre reçu Stripe à",
+      "title": "L'espace de travail de votre agent"
     }
   },
   "desktopAuth": {

@@ -346,6 +346,71 @@
       },
       "title": "Authorize an agent",
       "unavailableTitle": "Claim unavailable"
+    },
+    "workspaceClaim": {
+      "cancelled": {
+        "description": "Nothing was paid. The payment link your agent gave you still works.",
+        "title": "Payment cancelled"
+      },
+      "claimed": {
+        "action": "Open Genfeed",
+        "description": "Sign in with the email used at checkout to open it.",
+        "title": "This workspace already has an owner"
+      },
+      "confirm": {
+        "action": "Take over workspace",
+        "description": "You become the owner. Your agent's first key stops working and it collects a new one.",
+        "error": "We could not hand over the workspace. Nothing was lost. Try again.",
+        "permissions": "With its new key, your agent can use",
+        "signedInAs": "Signed in as {email}",
+        "title": "Take over {name}",
+        "titleUnnamed": "Take over your workspace"
+      },
+      "description": "Your agent set up a Genfeed workspace. Make it yours.",
+      "done": {
+        "action": "Open workspace",
+        "description": "Go back to your agent and tell it you are done. It can now collect its new key.",
+        "descriptionWithBonus": "We added $5 of usage because you confirmed your email. Go back to your agent and tell it you are done. It can now collect its new key.",
+        "title": "The workspace is yours"
+      },
+      "email": {
+        "action": "Send sign-in link",
+        "description": "We will email a sign-in link to {email}, the address used at checkout. If that is not your address, don't send it. Contact support instead.",
+        "error": "We could not send the link. Wait a minute and try again.",
+        "title": "Payment received"
+      },
+      "footer": "Only someone who can open the email used at checkout can take over this workspace.",
+      "gone": {
+        "description": "Someone may have taken it over already, or the time to do so has passed. Contact support if this looks wrong.",
+        "title": "This workspace can no longer be taken over"
+      },
+      "invalid": {
+        "description": "Ask your agent for a new link.",
+        "title": "This link does not work"
+      },
+      "loadError": {
+        "action": "Try again",
+        "description": "Your payment is safe. Wait a minute and try again.",
+        "title": "We could not load this page"
+      },
+      "mismatch": {
+        "description": "Use the address from checkout, {email}. We can email it a sign-in link.",
+        "title": "Sign in with the checkout email"
+      },
+      "noEmail": {
+        "description": "Your payment came without an email address, so we cannot send a sign-in link. Contact support and we will sort it out.",
+        "title": "Payment received"
+      },
+      "processing": {
+        "description": "This usually takes a few seconds. The page updates by itself.",
+        "title": "Confirming your payment"
+      },
+      "sent": {
+        "description": "We sent a sign-in link to {email}. Open it to finish here. If it does not arrive, check your spam folder or reload this page to send another.",
+        "title": "Check your email"
+      },
+      "support": "Problem or wrong email? Send your Stripe receipt to",
+      "title": "Your agent's workspace"
     }
   },
   "desktopAuth": {
