@@ -59,6 +59,7 @@ function buildService(signupOverrides: Row = {}) {
     checkoutSessionId: 'cs_1',
     claimedAt: null,
     claimedByUserId: null,
+    claimLinkCount: 0,
     claimRequestedAt: null,
     expiresAt: new Date('2027-01-19T12:00:00.000Z'),
     id: 'signup-1',
@@ -296,6 +297,25 @@ describe('AgentSignupClaimService', () => {
       await service.sendLink(CLAIM);
 
       expect(sent).toHaveLength(1);
+    });
+
+    it('stops after five links, so a mistyped address is left alone', async () => {
+      const { faults, sent, service } = buildService();
+      faults.isEmailFailing = true;
+      await expect(service.sendLink(CLAIM)).rejects.toMatchObject({
+        status: 503,
+      });
+      faults.isEmailFailing = false;
+
+      for (let link = 0; link < 5; link += 1) {
+        await service.sendLink(CLAIM);
+        vi.advanceTimersByTime(2 * 60 * 1000);
+      }
+      await expect(service.sendLink(CLAIM)).rejects.toMatchObject({
+        response: expect.objectContaining({ error: 'invalid_request' }),
+      });
+
+      expect(sent).toHaveLength(5);
     });
 
     it.each([

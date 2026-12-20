@@ -377,6 +377,7 @@
         "action": "Send sign-in link",
         "description": "We will email a sign-in link to {email}, the address used at checkout. If that is not your address, don't send it. Contact support instead.",
         "error": "We could not send the link. Wait a minute and try again.",
+        "limit": "We already sent several links to this address. Use the latest one, or write to support with your Stripe receipt.",
         "title": "Payment received"
       },
       "footer": "Only someone who can open the email used at checkout can take over this workspace.",

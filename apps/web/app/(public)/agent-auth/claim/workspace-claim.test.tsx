@@ -136,6 +136,21 @@ describe('workspace claim page', () => {
     ).toBeEnabled();
   });
 
+  it('points to the latest link once no more can be sent', async () => {
+    answer({
+      email: () => json({ error: 'invalid_request' }, 400),
+      inspect: () => json(READY),
+    });
+    renderPage();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Send sign-in link' }),
+    );
+
+    expect(await screen.findByText(/Use the latest one/)).toBeVisible();
+    expect(screen.queryByText(/try again/)).not.toBeInTheDocument();
+  });
+
   it.each([
     { bonusCopy: true, hasLoginBonus: true },
     { bonusCopy: false, hasLoginBonus: false },

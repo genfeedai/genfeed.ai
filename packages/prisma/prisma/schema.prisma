@@ -2559,6 +2559,9 @@ model AgentSignup {
   payerEmail        String?
   /// When the last sign-in link was sent to the payer.
   claimRequestedAt  DateTime?
+  /// How many sign-in links went to the payer. Limited, because the address
+  /// may be mistyped and belong to someone else.
+  claimLinkCount    Int       @default(0)
   claimedAt         DateTime?
   claimedByUserId   String?
   /// When the agent collected its key for the claimed workspace.

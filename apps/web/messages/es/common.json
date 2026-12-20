@@ -1877,6 +1877,7 @@
         "action": "Enviar enlace de acceso",
         "description": "Enviaremos un enlace de acceso a {email}, la dirección usada en el pago. Si no es la tuya, no lo envíes y contacta con soporte.",
         "error": "No pudimos enviar el enlace. Espera un minuto e inténtalo de nuevo.",
+        "limit": "Ya hemos enviado varios enlaces a esta dirección. Usa el más reciente o escribe a soporte con tu recibo de Stripe.",
         "title": "Pago recibido"
       },
       "footer": "Solo quien pueda abrir el correo usado en el pago puede quedarse con este espacio de trabajo.",
