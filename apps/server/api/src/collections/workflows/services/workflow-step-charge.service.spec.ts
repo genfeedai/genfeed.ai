@@ -1,5 +1,5 @@
 import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
-import { ByokProvider } from '@genfeedai/contracts';
+import { ActivitySource, ByokProvider } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 const scope = {
@@ -113,6 +113,25 @@ describe('WorkflowStepChargeService', () => {
       await ledger.stepCharge.run('textToSpeech', target, async () => 'audio');
     }
     expect(ledger.charges).toEqual([3, 3, 3]);
+  });
+
+  it('is not free because other work with the same run key already paid', async () => {
+    const ledger = createStepChargeLedger();
+
+    await ledger.workCharge.run(
+      {
+        ...scope,
+        credits: 2,
+        description: 'Skill',
+        source: ActivitySource.SCRIPT,
+        workloadId: `${stepRun.executionId}:${stepRun.nodeId}`,
+        workloadType: 'skill:content-writing',
+      },
+      async () => 'post',
+    );
+    await ledger.stepCharge.run('textToSpeech', stepRun, async () => 'audio');
+
+    expect(ledger.charges).toEqual([2, 3]);
   });
 
   it('holds a reframe on its output until the provider answers', async () => {

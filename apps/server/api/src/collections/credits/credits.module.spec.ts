@@ -1,6 +1,7 @@
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { CreditPaymentReversalService } from '@api/collections/credits/services/credit-payment-reversal.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import { OssCreditsUtilsService } from '@api/common/credits/oss-credits-utils.service';
 import { isEEEnabled, usesMeteredCredits } from '@genfeedai/config';
 import {
@@ -26,6 +27,14 @@ describe('CreditsModule', () => {
     for (const key of [MODULE_METADATA.PROVIDERS, MODULE_METADATA.EXPORTS]) {
       expect(Reflect.getMetadata(key, CreditsModule)).toContain(
         CreditPaymentReversalService,
+      );
+    }
+  });
+
+  it('offers the one-time work charge to skills and workflow steps', () => {
+    for (const key of [MODULE_METADATA.PROVIDERS, MODULE_METADATA.EXPORTS]) {
+      expect(Reflect.getMetadata(key, CreditsModule)).toContain(
+        WorkChargeService,
       );
     }
   });

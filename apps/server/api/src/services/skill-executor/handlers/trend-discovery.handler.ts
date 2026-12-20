@@ -1,8 +1,8 @@
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import {
   type GeneratedContent,
+  type SkillExecutionContext,
   type SkillHandler,
-  type SkillRunContext,
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -13,7 +13,7 @@ export class TrendDiscoveryHandler implements SkillHandler {
   constructor(private readonly trendsService: TrendsService) {}
 
   async execute(
-    context: SkillRunContext,
+    context: SkillExecutionContext,
     params: Record<string, unknown>,
   ): Promise<GeneratedContent> {
     const platform =
