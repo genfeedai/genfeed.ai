@@ -18,6 +18,7 @@ import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   CURATED_MEDIA_MODELS,
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
+  getModelCatalogForDeployment,
   hasEndFrame,
   LOWEST_COST_AGENT_CHAT_MODEL_KEY,
   MODEL_KEYS,
@@ -202,6 +203,71 @@ describe('RouterService', () => {
             { speech: 'Hello there' },
           ),
         ).resolves.toBe('longest');
+      });
+
+      it.each([
+        [false, 'longest'],
+        [true, MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_2_I2V_FAST],
+        [undefined, MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_2_I2V_FAST],
+      ])(
+        'uses a model that needs an image unless there is none (image: %s)',
+        async (hasImageInput, expected) => {
+          await expect(
+            selectVideo(
+              [
+                {
+                  ...videoDefault,
+                  key: MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_2_I2V_FAST,
+                },
+                longest,
+              ],
+              { hasImageInput },
+            ),
+          ).resolves.toBe(expected);
+        },
+      );
+
+      it.each([
+        ['768p', 10, MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3],
+        ['1080p', 6, MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3],
+        ['1080p', 10, MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4],
+        // Neither offers it, so the resolution does not narrow the choice.
+        ['4320p', 10, MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3],
+      ])(
+        'picks a model that runs %s for %i seconds',
+        async (resolution, duration, expected) => {
+          await expect(
+            selectVideo(
+              [
+                {
+                  ...videoDefault,
+                  durations: [6, 10],
+                  key: MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3,
+                },
+                {
+                  ...shortOnly,
+                  key: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+                },
+              ],
+              { duration, resolution },
+            ),
+          ).resolves.toBe(expected);
+        },
+      );
+
+      it('edits a video with the recommended model that can, from the shipped catalog', async () => {
+        await expect(
+          selectVideo(
+            getModelCatalogForDeployment(true)
+              .filter(
+                (entry) =>
+                  entry.category === ModelCategory.VIDEO &&
+                  entry.lifecycle === ModelLifecycle.RECOMMENDED,
+              )
+              .map((entry) => ({ ...entry, id: defaultModelId })),
+            { requiresSourceVideoEdit: true, task: 'edit' },
+          ),
+        ).resolves.toBe(MODEL_KEYS.FAL_META_MUSE_VIDEO_2);
       });
     });
 

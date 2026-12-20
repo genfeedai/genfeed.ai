@@ -300,7 +300,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         sourceVideoId: {
           description:
-            'Video only. Owned Library video id to edit using Kling 4.0 or Kling 4.0 Flash on Replicate. Preserves source length and aspect ratio. Separate references supply face/outfit identity. Distinct from videoReferences, which borrow motion. Input plus output video is quoted before approval. Cannot combine with imageUrl, endFrame, audioUrl or a draft.',
+            'Video only. Owned Library video id to edit. Omit model to let the router choose one that edits video. Preserves source length and aspect ratio. Separate references supply face/outfit identity. Distinct from videoReferences, which borrow motion. Input plus output video is quoted before approval. Cannot combine with imageUrl, endFrame, audioUrl or a draft.',
           type: 'string',
           minLength: 1,
           maxLength: 255,

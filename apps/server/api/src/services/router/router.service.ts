@@ -16,7 +16,7 @@ import {
   type RankedModel,
   rankModels,
   readNumericCost,
-  restrictToDuration,
+  restrictToVideoSettings,
 } from '@api/services/router/model-score.util';
 import { resolveModelStrengths } from '@api/services/router/model-strengths.util';
 import { analyzePrompt } from '@api/services/router/prompt-analysis.util';
@@ -34,6 +34,7 @@ import {
 } from '@api/services/router/routing-signals.service';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
+  canRunWithImageInput,
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
   GENERATION_CHOICE_TYPES,
   type GenerationChoiceModel,
@@ -561,6 +562,8 @@ export class RouterService {
           (options.eligibleModelKeys === undefined ||
             options.eligibleModelKeys.includes(model.key)) &&
           !options.excludedModelKeys?.includes(model.key) &&
+          (options.hasImageInput === undefined ||
+            canRunWithImageInput(model, options.hasImageInput)) &&
           (!options.requiresEndFrame || hasEndFrame(model.key)) &&
           (!requiresEdit || hasSourceVideoEdit(model.key)) &&
           (!requiresNativeExtend || hasNativeExtend(model.key)) &&
@@ -579,7 +582,7 @@ export class RouterService {
       const nativeExtendModels = isExtendTask
         ? quotableModels.filter((model) => hasNativeExtend(model.key))
         : [];
-      const models = restrictToDuration(
+      const models = restrictToVideoSettings(
         nativeExtendModels.length > 0 ? nativeExtendModels : quotableModels,
         options,
       );

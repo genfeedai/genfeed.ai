@@ -136,16 +136,6 @@ function MotionProjectViewBody({
             )}
             {revision && (
               <>
-                <p className="text-sm text-muted-foreground">
-                  {t('cost', {
-                    consumed: revision.consumedCredits,
-                    maximum: revision.maximumCredits,
-                  })}{' '}
-                  {t('rendererProvenance', {
-                    model: revision.modelKey ?? '—',
-                    version: revision.rendererVersion,
-                  })}
-                </p>
                 {Array.from(new Set(revision.diagnostics ?? [])).map(
                   (message) => (
                     <p key={message} className="text-sm text-muted-foreground">

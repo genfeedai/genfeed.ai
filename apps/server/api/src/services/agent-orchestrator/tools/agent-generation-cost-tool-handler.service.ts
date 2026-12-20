@@ -5,7 +5,7 @@ import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
-import { VoiceProvider } from '@genfeedai/contracts';
+import { RouterPriority, VoiceProvider } from '@genfeedai/contracts';
 import {
   isFlux3ImageModel,
   resolveStudioGenerationDimensions,
@@ -94,7 +94,8 @@ export class AgentGenerationCostToolHandler {
       !aspectRatio.ok ||
       !resolution.ok ||
       !duration.ok ||
-      !outputs.ok
+      !outputs.ok ||
+      !readOptionalString(params.speech).ok
     ) {
       return this.result(balance, {
         credits: null,
@@ -239,6 +240,7 @@ export class AgentGenerationCostToolHandler {
     const duration = readOptionalNumber(params.duration);
     const resolution = readOptionalString(params.resolution);
     const outputs = readOptionalNumber(params.outputs);
+    const speech = readOptionalString(params.speech);
     try {
       const pick = await this.estimateService.estimate({
         // `modelKey` is absent or Auto here.
@@ -257,7 +259,15 @@ export class AgentGenerationCostToolHandler {
         ...(outputs.ok && outputs.value !== undefined && type !== 'video'
           ? { outputs: outputs.value }
           : {}),
+        ...(type === 'video' && speech.ok && speech.value
+          ? { speech: speech.value }
+          : {}),
+        ...(type === 'image-edit'
+          ? {}
+          : { hasImageInput: params.hasImageInput === true }),
         organizationId: ctx.organizationId,
+        // The priority `generate` routes with, so both land on one model.
+        prioritize: ctx.generationPriority || RouterPriority.QUALITY,
         ...(prompt ? { prompt } : {}),
         threadId: ctx.threadId,
         userId: interactiveUserId(ctx),

@@ -49,7 +49,6 @@
   },
   "liveRuns": "Laufende Läufe",
   "runCards": {
-    "credits": "{credits} Credits",
     "open": "Öffnen",
     "openLabel": "{label} öffnen",
     "progress": "{percent} % erledigt",

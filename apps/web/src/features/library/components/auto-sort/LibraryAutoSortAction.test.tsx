@@ -114,12 +114,13 @@ describe('LibraryAutoSortAction', () => {
     server.undoCalls = [];
   });
 
-  it('shows the suggested folders with the credits the click cost', async () => {
+  it('shows the suggested folders without a credit number', async () => {
     await openReview();
     expect(screen.getByDisplayValue('Products')).toBeTruthy();
     expect(screen.getByDisplayValue('People')).toBeTruthy();
     const text = screen.getByRole('dialog').textContent;
-    expect(text).toContain('3 credits used · 5 more images next time');
+    expect(text).toContain('5 more images next time');
+    expect(text).not.toContain('credits');
     expect(text).toContain('1 image stays unfiled');
   });
 

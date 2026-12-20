@@ -232,7 +232,7 @@
     "backToCurrent": "Retour à l’étape en cours",
     "interviewTitle": "Entretien : {brand}",
     "thisBrand": "cette marque",
-    "newInterviewCost": "Nouvel entretien : {credits} crédits. La reprise est gratuite.",
+    "newInterviewCost": "Un nouvel entretien est déduit de votre quota. La reprise est gratuite.",
     "brandContextUpdated": "Le contexte de marque est mis à jour. Complétude : {score} %."
   },
   "manualKit": {

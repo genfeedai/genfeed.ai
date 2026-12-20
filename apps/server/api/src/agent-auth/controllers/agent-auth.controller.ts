@@ -1,4 +1,5 @@
 import {
+  AgentSignupClaimDto,
   CompleteAgentAuthClaimDto,
   ExchangeAgentAuthClaimDto,
   InspectAgentAuthClaimDto,
@@ -7,6 +8,7 @@ import {
 } from '@api/agent-auth/dto/agent-auth.dto';
 import { AgentAuthService } from '@api/agent-auth/services/agent-auth.service';
 import { AgentSignupService } from '@api/agent-auth/services/agent-signup.service';
+import { AgentSignupClaimService } from '@api/agent-auth/services/agent-signup-claim.service';
 import { AgentSignupPaymentService } from '@api/agent-auth/services/agent-signup-payment.service';
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
@@ -49,6 +51,7 @@ export class AgentAuthController {
   constructor(
     private readonly agentAuthService: AgentAuthService,
     private readonly agentSignupService: AgentSignupService,
+    private readonly agentSignupClaimService: AgentSignupClaimService,
     private readonly agentSignupPaymentService: AgentSignupPaymentService,
   ) {}
 
@@ -120,6 +123,53 @@ export class AgentAuthController {
     @Body() dto: CompleteAgentAuthClaimDto,
   ) {
     return this.agentAuthService.completeClaim(user, dto);
+  }
+
+  @AnyMemberWrite()
+  @Post('signup/claim/inspect')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
+  @RateLimit({ limit: 12, scope: 'ip', windowMs: 60_000 })
+  @ApiOperation({
+    summary: 'Show the paid agent workspace a checkout session belongs to',
+  })
+  inspectSignup(@Body() dto: AgentSignupClaimDto) {
+    return this.agentSignupClaimService.inspect(dto);
+  }
+
+  @AnyMemberWrite()
+  @Post('signup/claim/email')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
+  @RateLimit({ limit: 12, scope: 'ip', windowMs: 60_000 })
+  @ApiOperation({
+    summary: 'Send the payer a sign-in link for their agent workspace',
+  })
+  sendSignupLink(@Body() dto: AgentSignupClaimDto) {
+    return this.agentSignupClaimService.sendLink(dto);
+  }
+
+  @AnyMemberWrite()
+  @Post('signup/claim/complete')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @ApiBearerAuth()
+  @UseGuards(BetterAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
+  @RateLimit({ limit: 8, scope: 'ip', windowMs: 60_000 })
+  @ApiOperation({
+    summary: 'Take over a paid agent workspace as the signed-in payer',
+  })
+  completeSignup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: AgentSignupClaimDto,
+  ) {
+    return this.agentSignupClaimService.complete(user, dto);
   }
 
   @Post('revoke')

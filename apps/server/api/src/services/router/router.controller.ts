@@ -195,6 +195,7 @@ export class RouterController {
       duration: body.duration,
       editSize: body.editSize,
       referenceUrls: body.referenceUrls,
+      hasImageInput: body.hasImageInput,
       height: body.height,
       isAudioEnabled: body.isAudioEnabled,
       modelKey: body.modelKey,
@@ -203,7 +204,9 @@ export class RouterController {
       prioritize: body.prioritize,
       prompt: body.prompt,
       quality: body.quality,
+      requiresEndFrame: body.requiresEndFrame,
       resolution: body.resolution,
+      speech: body.speech,
       userId: user.userId ?? user.id,
       width: body.width,
     });

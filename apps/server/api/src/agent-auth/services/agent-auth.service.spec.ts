@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
+import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -60,7 +61,35 @@ function makeUser(email = 'user@example.com'): AuthenticatedUser {
   } as AuthenticatedUser;
 }
 
-function buildService() {
+type SignupRecord = {
+  claimTokenHash: string;
+  claimedAt: Date | null;
+  claimedByUserId: string | null;
+  exchangedAt: Date | null;
+  expiresAt: Date;
+  id: string;
+  organizationId: string;
+};
+
+type SignupUpdate = {
+  data: { exchangedAt: Date | null };
+  where: { exchangedAt: Date | null };
+};
+
+function claimedSignup(overrides: Partial<SignupRecord> = {}): SignupRecord {
+  return {
+    claimedAt: new Date(),
+    claimedByUserId: 'person_1',
+    claimTokenHash: hash('agent-claim-token'),
+    exchangedAt: null,
+    expiresAt: new Date(Date.now() + 60_000),
+    id: 'signup_1',
+    organizationId: 'org_agent',
+    ...overrides,
+  };
+}
+
+function buildService(signup?: SignupRecord) {
   const records = new Map<string, RegistrationRecord>();
   const apiKeysService = {
     createWithKey: vi.fn().mockResolvedValue({
@@ -148,6 +177,17 @@ function buildService() {
           return { count: 1 };
         },
       ),
+    },
+    agentSignup: {
+      findUnique: async ({ where }: { where: { claimTokenHash: string } }) =>
+        signup?.claimTokenHash === where.claimTokenHash ? signup : null,
+      updateMany: async ({ data, where }: SignupUpdate) => {
+        if (!signup || signup.exchangedAt !== where.exchangedAt) {
+          return { count: 0 };
+        }
+        signup.exchangedAt = data.exchangedAt;
+        return { count: 1 };
+      },
     },
     apiKey: {
       count: vi.fn().mockResolvedValue(0),
@@ -384,5 +424,68 @@ describe('AgentAuthService', () => {
     await expect(
       service.revokeCredential({ token: 'gf_live_other_secret' }),
     ).resolves.toEqual({ revoked: false });
+  });
+
+  describe('a workspace the agent opened without an email', () => {
+    const exchange = { claim_token: 'agent-claim-token' };
+
+    it('waits until its person has claimed it', async () => {
+      const { apiKeysService, service } = buildService(
+        claimedSignup({ claimedAt: null, claimedByUserId: null }),
+      );
+
+      await expect(service.exchangeClaim(exchange)).rejects.toMatchObject({
+        response: expect.objectContaining({ error: 'authorization_pending' }),
+      });
+      expect(apiKeysService.createWithKey).not.toHaveBeenCalled();
+    });
+
+    it('issues one key that belongs to the person, then refuses the token', async () => {
+      const { apiKeysService, service } = buildService(claimedSignup());
+
+      const result = await service.exchangeClaim(exchange);
+
+      expect(result).toMatchObject({ credential: 'gf_live_agent_auth_secret' });
+      expect(apiKeysService.createWithKey).toHaveBeenCalledWith(
+        expect.objectContaining({
+          organizationId: 'org_agent',
+          scopes: [...API_KEY_SCOPE_PRESETS.mcp],
+          userId: 'person_1',
+        }),
+      );
+      await expect(service.exchangeClaim(exchange)).rejects.toMatchObject({
+        response: expect.objectContaining({ error: 'invalid_grant' }),
+      });
+    });
+
+    it('lets the agent ask again when issuing the key failed', async () => {
+      const signup = claimedSignup();
+      const { apiKeysService, service } = buildService(signup);
+      vi.mocked(apiKeysService.createWithKey).mockRejectedValueOnce(
+        new Error('database unavailable'),
+      );
+
+      await expect(service.exchangeClaim(exchange)).rejects.toThrow();
+
+      expect(signup.exchangedAt).toBeNull();
+      await expect(service.exchangeClaim(exchange)).resolves.toMatchObject({
+        credential: 'gf_live_agent_auth_secret',
+      });
+    });
+
+    it('refuses an expired registration and an unknown token', async () => {
+      const { service } = buildService(
+        claimedSignup({ expiresAt: new Date(Date.now() - 1) }),
+      );
+
+      await expect(service.exchangeClaim(exchange)).rejects.toMatchObject({
+        status: 410,
+      });
+      await expect(
+        service.exchangeClaim({ claim_token: 'someone-elses-token' }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ error: 'invalid_claim_token' }),
+      });
+    });
   });
 });

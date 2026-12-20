@@ -214,11 +214,6 @@ function renderReceipt(
             : 'replaceCharacterAssociationDetached',
         )}
       </p>
-      <p>
-        {translate('replaceCharacterCredits', {
-          chargedCredits: receipt.chargedCredits,
-        })}
-      </p>
       {errorCode ? (
         <p>
           {CHARACTER_REPLACEMENT_CODE_PATTERN.test(errorCode) &&

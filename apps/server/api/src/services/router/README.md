@@ -139,8 +139,11 @@ Balanced (default):
 
 ### Video Generation
 
-- **Length:** only models that can run the requested duration compete. When none
-  reaches it, the models with the longest duration do.
+- **Length and resolution:** only models that can run the requested duration at
+  the requested resolution compete. When none reaches the duration, the models
+  with the longest one do.
+- **Source image:** a model that needs an image never wins a request without one,
+  and a model that takes no image never wins a request that brings one.
 - **Speech:** a model without speech support never wins a request with narration.
 - **Balanced (default):** the category's default model, unless the prompt or the
   brand's results point to another one. A short prompt does not.

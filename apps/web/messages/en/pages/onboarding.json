@@ -125,7 +125,7 @@
     "firstSystem": {
       "title": "Your first content system",
       "description": "Genfeed drafts a week of content from your positioning and your corpus. Nothing publishes without your approval — approved items go to your review queue.",
-      "cost": "Generating uses {credits} credits.",
+      "cost": "Generating counts toward your usage.",
       "generate": "Generate my first system",
       "generating": "Drafting from your positioning and corpus…",
       "missingTitle": "A couple of things are still missing",
@@ -403,7 +403,7 @@
       "editBrandKit": "Edit Brand Kit",
       "notificationsLabel": "Notifications",
       "panelLabel": "Panel",
-      "creditsZero": "0 credits",
+      "creditsZero": "No usage yet",
       "creditsActive": "Credits active",
       "paymentPending": "Confirming payment…",
       "rewriteBusy": "Wait until the current draft finishes before requesting another rewrite.",

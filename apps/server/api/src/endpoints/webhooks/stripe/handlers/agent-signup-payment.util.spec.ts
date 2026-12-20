@@ -10,6 +10,8 @@ const UNPAID_SCOPES = [
   'credits:read',
 ];
 const paidSession = {
+  customer_details: { email: ' Payer@Example.com ' },
+  id: 'cs_paid',
   metadata: { offer: 'agent-signup' },
   payment_status: 'paid',
 };
@@ -117,6 +119,17 @@ describe('recordAgentSignupPayment', () => {
       UNPAID_EXPIRY,
     ]);
     expect(evicted).toEqual(['agent-key']);
+  });
+
+  it('keeps the address typed at checkout, and the session it came from', async () => {
+    const { deps, signup } = buildDeps();
+
+    await recordAgentSignupPayment(paidSession, 'org-1', deps);
+
+    expect(signup).toMatchObject({
+      checkoutSessionId: 'cs_paid',
+      payerEmail: 'payer@example.com',
+    });
   });
 
   it('lets only the live key of its agent generate images and videos', async () => {

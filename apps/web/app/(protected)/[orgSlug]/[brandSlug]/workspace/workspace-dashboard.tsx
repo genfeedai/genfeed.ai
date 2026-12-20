@@ -88,11 +88,6 @@ function WorkflowExecutionCard({
     isRunning && execution.progress > 0
       ? translate('progress', { percent: Math.round(execution.progress) })
       : null,
-    execution.creditsUsed
-      ? translate('credits', {
-          credits: execution.creditsUsed.toLocaleString('en-US'),
-        })
-      : null,
   ];
 
   return (
