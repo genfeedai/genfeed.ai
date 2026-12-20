@@ -3,6 +3,7 @@ import {
   mockLibraryData,
 } from '@e2e/fixtures/api-mocks.fixture';
 import { expect, test } from '@e2e/fixtures/auth.fixture';
+import { openMainMenu } from '@e2e/utils/app-chrome';
 import {
   delayServerRenders,
   isPrefetchRequest,
@@ -54,6 +55,7 @@ test('rail navigation paints without waiting for a server render', async ({
         page.getByRole('heading', { name: 'All assets', exact: true }),
       ).toBeVisible();
 
+      await openMainMenu(page);
       const target = page.getByTestId('app-sidebar-page-analytics');
       await expect(target).toBeVisible();
       const href = await target.getAttribute('href');
@@ -111,6 +113,7 @@ for (const testId of [
           ),
         );
 
+        await openMainMenu(page);
         // The id is on the link itself, or on the row around it (assistant).
         const target = page
           .getByTestId(testId)
@@ -162,6 +165,7 @@ test('a More menu destination paints without waiting for a server render', async
         page.getByRole('heading', { name: 'All assets', exact: true }),
       ).toBeVisible();
 
+      await openMainMenu(page);
       await expect
         .poll(() => isPrefetched(href), {
           message: 'More menu destination is prefetched before the menu opens',
@@ -198,6 +202,7 @@ test('an open shell popover closes on route change and stays closed on return', 
   );
   await page.goto(origin);
 
+  await openMainMenu(page);
   const trigger = page.getByTestId('brand-switcher-trigger').first();
   await expect(trigger).toBeVisible();
   await trigger.click();
@@ -246,6 +251,7 @@ test('a slow navigation shows progress until the destination commits', async ({
     page.getByRole('heading', { name: 'All assets', exact: true }),
   ).toBeVisible();
 
+  await openMainMenu(page);
   const target = page.getByTestId('app-sidebar-page-analytics');
   const href = await target.getAttribute('href');
   await target.click();
@@ -460,11 +466,13 @@ test('the first prefetches after the shell paints are for the shell, not the pag
       .evaluateAll((links) =>
         links.map((link) => (link.getAttribute('href') ?? '').split('?')[0]),
       );
+  const sectionHrefs = await hrefsWithin('[data-testid="app-sidebar"] a[href]');
+  await openMainMenu(page);
   await page.getByTestId('app-sidebar-more').click();
   const shellPaths = new Set([
+    ...sectionHrefs,
     ...(await hrefsWithin('[data-testid="app-sidebar"] a[href]')),
     ...(await hrefsWithin('[data-testid^="app-sidebar-more-item"][href]')),
-    ...(await hrefsWithin('[data-testid="sidebar-shell"] a[href]')),
   ]);
 
   expect(firstSecond.filter((pathname) => !shellPaths.has(pathname))).toEqual(

@@ -22,6 +22,8 @@ export interface ThreadListSectionProps {
   currentRow?: ReactNode;
   /** More items exist than are loaded: the count reads "50+". */
   hasMore?: boolean;
+  /** Puts the count and the chevron at the right edge, as on a full-width row. */
+  hasTrailingCount?: boolean;
   /** Starts folded, for sections the operator rarely needs (done, resolved). */
   isDefaultCollapsed?: boolean;
   itemCount: number;

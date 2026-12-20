@@ -178,7 +178,7 @@ export default function AppLayout({
                   : '[--shell-topbar-offset:0px]',
                 // Where the side panel sits: inside the shell's panel, under
                 // the top bar, clear of its 1px border and 8px gutter.
-                'md:[--shell-panel-bottom:9px] md:[--shell-panel-radius:11px] md:[--shell-panel-right:9px] md:[--shell-panel-top:calc(var(--shell-topbar-offset)+1px)]',
+                'md:[--shell-panel-bottom:9px] md:[--shell-panel-right:9px] md:[--shell-panel-top:calc(var(--shell-topbar-offset)+1px)]',
               ),
             lockViewportHeight ? 'h-dvh overflow-hidden' : 'min-h-screen',
           )}
@@ -324,10 +324,10 @@ export default function AppLayout({
                 className={cn(
                   'flex flex-1 flex-col bg-background',
                   lockViewportHeight && 'min-h-0',
-                  // Menu, page and side panel share one rounded panel; 1px
+                  // Menu, page and side panel share one square frame; 1px
                   // lines divide them.
                   hasChrome &&
-                    'md:min-h-0 md:flex-row md:overflow-hidden md:rounded-xl md:border md:border-border',
+                    'md:min-h-0 md:flex-row md:overflow-hidden md:border md:border-border',
                 )}
               >
                 {hasChrome ? desktopSidebar : null}

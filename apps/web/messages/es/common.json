@@ -1135,11 +1135,9 @@
     "newThread": "Nuevo hilo",
     "calendar": "Calendario",
     "more": "Más",
-    "keep": "Mantener",
-    "hide": "Ocultar",
-    "keepPage": "Mantener {page} en la barra lateral",
-    "hidePage": "Ocultar {page} de la barra lateral",
-    "backToThreads": "Volver a los hilos",
+    "pinPage": "Fijar {page} en la barra lateral",
+    "unpinPage": "Dejar de fijar {page} en la barra lateral",
+    "back": "Volver",
     "needYou": "{count, plural, one {# hilo te necesita} other {# hilos te necesitan}}"
   },
   "appRail": {

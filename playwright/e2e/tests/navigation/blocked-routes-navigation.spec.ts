@@ -3,6 +3,7 @@ import {
   mockLibraryData,
 } from '@e2e/fixtures/api-mocks.fixture';
 import { expect, test } from '@e2e/fixtures/auth.fixture';
+import { openMainMenu } from '@e2e/utils/app-chrome';
 import { expectCommitWithinBudget } from '@e2e/utils/navigation-budget';
 import { waitRealTime } from '@e2e/utils/real-time';
 import {
@@ -312,6 +313,7 @@ for (const appId of ['library', 'publishing'] as const) {
           createOrganizationAppRoute(ORG, APP_ROUTES.SETTINGS.GENERAL),
         );
 
+        await openMainMenu(page);
         const target = page.getByTestId(`app-sidebar-page-${appId}`);
         await expect(target).toBeVisible();
         const href = await target.getAttribute('href');

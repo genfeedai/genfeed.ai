@@ -1135,11 +1135,9 @@
     "newThread": "Neuer Thread",
     "calendar": "Kalender",
     "more": "Mehr",
-    "keep": "Behalten",
-    "hide": "Ausblenden",
-    "keepPage": "{page} in der Seitenleiste behalten",
-    "hidePage": "{page} aus der Seitenleiste ausblenden",
-    "backToThreads": "Zurück zu den Threads",
+    "pinPage": "{page} an die Seitenleiste anheften",
+    "unpinPage": "{page} von der Seitenleiste lösen",
+    "back": "Zurück",
     "needYou": "{count, plural, one {# Thread braucht dich} other {# Threads brauchen dich}}"
   },
   "appRail": {

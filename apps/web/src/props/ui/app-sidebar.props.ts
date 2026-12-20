@@ -35,9 +35,19 @@ interface AppSidebarAssistant {
   subtitle: string;
 }
 
+interface AppSidebarBack {
+  label: string;
+  onOpen: () => void;
+}
+
 export interface AppSidebarFrameProps {
   /** The assistant, pinned above everything. Left out where there is none. */
   assistant?: AppSidebarAssistant;
+  /**
+   * Set while the open page's own menu is shown. That menu then takes the place
+   * of the whole main menu, with this row on top.
+   */
+  back?: AppSidebarBack;
   /** What fills the rest of the height: the threads, or a page's own menu. */
   children?: ReactNode;
   footer?: ReactNode;
@@ -62,7 +72,7 @@ export interface AppSidebarMorePage extends AppSidebarPage {
 }
 
 export interface AppSidebarMoreProps {
-  /** Pages with no Keep or Hide, e.g. Admin. */
+  /** Pages with no pin, e.g. Admin. */
   extraPages?: readonly AppSidebarMoreLink[];
   onKeepChange: (pageId: string, isKept: boolean) => void;
   pages: readonly AppSidebarMorePage[];
@@ -78,7 +88,7 @@ export interface AppProtectedSidebarProps {
   /** Read by AppLayout: the width this column folds to. */
   collapsedSidebarWidth?: number;
   isAdminRoute: boolean;
-  /** The open page's own menu. It takes the place of the threads. */
+  /** The open page's own menu. It takes the place of the main menu. */
   moduleMenu?: ReactNode;
   /** Set by AppLayout in the phone drawer only. */
   onClose?: () => void;

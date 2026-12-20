@@ -25,6 +25,8 @@ export function useScrollToOpenThread(
         return;
       }
       if (handledIdRef.current === openThreadId) return;
+      // Another thread is open now, so a return to the last one scrolls again.
+      handledIdRef.current = null;
 
       const markHandled = () => {
         handledIdRef.current = openThreadId;

@@ -339,6 +339,20 @@ describe('ThreadListRow selection', () => {
   });
 });
 
+describe('ThreadListSection trailing count', () => {
+  it('puts the count after the name, with no separator', () => {
+    render(
+      <ThreadListSection hasTrailingCount itemCount={3} title="Resolved">
+        <li>First thread</li>
+      </ThreadListSection>,
+    );
+
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(
+      /^Resolved3$/,
+    );
+  });
+});
+
 describe('ThreadListSection select-all', () => {
   it('shows a select-all that is partly ticked while some rows are picked', async () => {
     const onToggle = vi.fn();

@@ -895,6 +895,7 @@ describe('UniversalWorkspaceShell', () => {
     ).toBe('400px');
     expect(aside).toHaveClass('bg-background', 'border-l', 'border-border');
     expect(aside).not.toHaveClass('rounded-lg', 'rounded-l-none');
+    expect(aside?.getAttribute('style')).not.toContain('radius');
     expect(aside).toHaveStyle({
       bottom: 'var(--shell-panel-bottom, 0px)',
       right: 'var(--shell-panel-right, 0px)',

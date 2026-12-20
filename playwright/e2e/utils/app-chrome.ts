@@ -70,6 +70,17 @@ export function sidebarLocator(page: Page): Locator {
     .first();
 }
 
+/**
+ * A section's own menu takes the place of the main menu. Goes back to the main
+ * menu (assistant, pages, More, threads) and returns the app sidebar.
+ */
+export async function openMainMenu(scope: Page | Locator): Promise<Locator> {
+  const sidebar = scope.getByTestId('app-sidebar');
+  await sidebar.getByTestId('app-sidebar-back').click();
+  await expect(sidebar.getByTestId('app-sidebar-pages')).toBeVisible();
+  return sidebar;
+}
+
 const PHONE_MAX_WIDTH = 768;
 
 function isPhoneViewport(page: Page): boolean {

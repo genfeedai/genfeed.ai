@@ -56,6 +56,7 @@ export function ThreadListSection({
   children,
   currentRow,
   hasMore = false,
+  hasTrailingCount = false,
   isDefaultCollapsed = false,
   itemCount,
   selection,
@@ -78,15 +79,22 @@ export function ThreadListSection({
         <Button
           aria-controls={listId}
           aria-expanded={isOpen}
-          className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
+          className={cn(
+            'flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground',
+            hasTrailingCount && 'text-sm',
+            hasTrailingCount && selection && 'pr-8',
+          )}
           onClick={() => setIsOpen((current) => !current)}
           variant={ButtonVariant.UNSTYLED}
           withWrapper={false}
         >
-          <span>{title}</span>
+          <span className={cn(hasTrailingCount && 'min-w-0 flex-1 truncate')}>
+            {title}
+          </span>
           {itemCount > 0 ? (
             <span className="tabular-nums text-muted-foreground/70">
-              · {itemCount}
+              {hasTrailingCount ? null : '· '}
+              {itemCount}
               {hasMore ? '+' : null}
             </span>
           ) : null}

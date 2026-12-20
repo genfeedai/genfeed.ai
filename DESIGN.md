@@ -985,9 +985,9 @@ the same overlay surface — never `bg-hover`, never the page canvas.
 
 ### Shell Layout
 
-One top bar runs across the window. Under it, one rounded panel holds the menu
+One top bar runs across the window. Under it, one square panel holds the menu
 (the sidebar), the page and the side panel, split by single 1px `border-border`
-lines. From `md` the panel has `rounded-xl`, a `border-border` outline and an 8px
+lines. From `md` the panel has square corners, a `border-border` outline and an 8px
 gutter on its left, right and bottom, on `bg-background`. Below `md` there is no
 panel: the page fills the screen.
 
@@ -1036,11 +1036,15 @@ The app's one navigation column (see Shell Layout). From the top:
 3. The pages the person keeps. Library, Calendar and Analytics come first and are
    kept by default; the rest follow the registry. A page that is not kept still
    shows while it is open.
-4. More, a popover that lists every available page with Keep or Hide beside it,
-   and Admin for superadmins.
-5. The body: the threads, or the open page's own menu with Back to threads on top.
+4. More, a popover that lists every available page with a pin beside it, filled
+   while the page is in the sidebar, and Admin for superadmins.
+5. The body: the threads. Snoozed and Resolved hold the bottom of it, each a
+   full-width row with its count and chevron, while the rest scrolls.
 6. The foot: Connectors, Settings and the account avatar, whose menu carries the
    name, email and account actions.
+
+A page with its own menu replaces 1 to 5: Back on top, then the section's name,
+its action and its items. Back returns to the main menu.
 
 Kept pages are stored per device. The pages scroll on a short screen, so the body
 and the foot stay in reach. In Admin the pages are Back to app and the admin

@@ -294,7 +294,7 @@ describe('AppLayout', () => {
       topbar,
     );
   });
-  it('puts the menu and page in one rounded panel under a full-width top bar', () => {
+  it('puts the menu and page in one square panel under a full-width top bar', () => {
     render(
       <AppLayout
         menuComponent={<MenuComponent />}
@@ -321,13 +321,9 @@ describe('AppLayout', () => {
       'md:h-dvh',
       'md:overflow-hidden',
     );
-    // One rounded, bordered panel holds the menu and the page.
-    expect(panel).toHaveClass(
-      'md:flex-row',
-      'md:overflow-hidden',
-      'md:rounded-xl',
-      'md:border',
-    );
+    // One square, bordered panel holds the menu and the page.
+    expect(panel).toHaveClass('md:flex-row', 'md:overflow-hidden', 'md:border');
+    expect(panel.className).not.toContain('rounded');
     expect(panel).toContainElement(sidebar);
     expect(panel).toContainElement(mainContent);
     expect(sidebar).toHaveClass('relative', 'bg-menu');

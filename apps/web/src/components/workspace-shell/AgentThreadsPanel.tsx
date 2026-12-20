@@ -57,15 +57,18 @@ const LazyAgentThreadShareActionDialog = dynamic(
 /** Open by default: what needs the operator, what runs, what just finished. */
 const OPEN_GROUPS = ['needsYou', 'working', 'readyForReview'] as const;
 
+/** What scrolls: the open groups, then idle threads, folded under Earlier. */
+const LIST_GROUPS = [...OPEN_GROUPS, 'recent'] as const;
+
 /**
- * Closed by default, at the bottom, each with its count: idle threads nobody
- * resolved, then what the operator put aside, then what is done.
+ * Rows held at the foot of the panel, closed by default: what the operator put
+ * aside, then what is done.
  */
-const FOLDED_GROUPS = ['recent', 'snoozed', 'resolved'] as const;
+const FOOT_GROUPS = ['snoozed', 'resolved'] as const;
 
 /** Thread ids in the order the panel lists them, for a Shift-click range. */
 function listedThreadIds(groups: ChildThreadGroups): string[] {
-  return [...OPEN_GROUPS, ...FOLDED_GROUPS].flatMap((key) =>
+  return [...LIST_GROUPS, ...FOOT_GROUPS].flatMap((key) =>
     groups[key].map((thread) => thread.id),
   );
 }
@@ -78,10 +81,11 @@ function countThreads(groups: ChildThreadGroups): number {
  * The one list of conversations, in the left column: the assistant pinned on
  * top, then every thread it (or the operator) started. What needs the operator,
  * what is running and what is ready for review is in sight; idle threads fold
- * under Earlier, above the Snoozed and Resolved folds, and a search reaches all
- * three. The brand is the topbar's, so the list takes it as `brandId` and has
- * no filter of its own. Picking a row opens that conversation in the page, so
- * what a thread offers besides its conversation lives in the row's menu.
+ * under Earlier. Snoozed and Resolved stay at the foot of the panel while the
+ * list scrolls, and a search reaches all three. The brand is the topbar's, so
+ * the list takes it as `brandId` and has no filter of its own. Picking a row
+ * opens that conversation in the page, so what a thread offers besides its
+ * conversation lives in the row's menu.
  */
 export default function AgentThreadsPanel({
   apiService,
@@ -203,9 +207,16 @@ export default function AgentThreadsPanel({
     : undefined;
   const visibleCount = countThreads(groups);
   const orderedIds = listedThreadIds(groups);
+  const isOpenThreadIn = (keys: readonly (keyof ChildThreadGroups)[]) =>
+    openThreadId !== null &&
+    keys.some((key) => groups[key].some(({ id }) => id === openThreadId));
   const listRef = useScrollToOpenThread(
     openThreadId,
-    openThreadId !== null && orderedIds.includes(openThreadId),
+    isOpenThreadIn(LIST_GROUPS),
+  );
+  const footRef = useScrollToOpenThread(
+    openThreadId,
+    isOpenThreadIn(FOOT_GROUPS),
   );
   const threadsById = new Map(allThreads.map((thread) => [thread.id, thread]));
   const selectedThreads = [...selectedIds]
@@ -444,6 +455,37 @@ export default function AgentThreadsPanel({
   // puts the groups back the way they start.
   const sectionKey = (key: string) => `${key}:${isSearching}`;
 
+  const renderFoldedGroup = (
+    key: 'recent' | (typeof FOOT_GROUPS)[number],
+    hasTrailingCount = false,
+  ) => {
+    const loadMoreRow = loadMoreRows[key];
+    const openThread = groups[key].find((thread) => thread.id === openThreadId);
+    return (
+      <ThreadListSection
+        currentRow={openThread ? renderRow(openThread) : undefined}
+        data-testid={`agent-threads-panel-group-${key}`}
+        hasMore={Boolean(loadMoreRow)}
+        hasTrailingCount={hasTrailingCount}
+        isDefaultCollapsed={!isSearching && !openThread}
+        itemCount={groups[key].length}
+        // Remounts when the open thread enters or leaves the group, so opening
+        // a thread unfolds it and the user can still fold.
+        key={`${sectionKey(key)}:${openThread ? 'open' : 'rest'}`}
+        selection={
+          isSelecting ? groupSelection(foldTitles[key], groups[key]) : undefined
+        }
+        title={foldTitles[key]}
+      >
+        {groups[key].map(renderRow)}
+        {loadMoreRow}
+      </ThreadListSection>
+    );
+  };
+  const hasFoot =
+    visibleCount > 0 &&
+    FOOT_GROUPS.some((key) => groups[key].length > 0 || loadMoreRows[key]);
+
   return (
     <div
       className="flex min-h-0 flex-1 flex-col"
@@ -607,36 +649,19 @@ export default function AgentThreadsPanel({
                 {groups[key].map(renderRow)}
               </ThreadListSection>
             ))}
-            {FOLDED_GROUPS.map((key) => {
-              const loadMoreRow = loadMoreRows[key];
-              const openThread = groups[key].find(
-                (thread) => thread.id === openThreadId,
-              );
-              return (
-                <ThreadListSection
-                  currentRow={openThread ? renderRow(openThread) : undefined}
-                  data-testid={`agent-threads-panel-group-${key}`}
-                  hasMore={Boolean(loadMoreRow)}
-                  isDefaultCollapsed={!isSearching && !openThread}
-                  itemCount={groups[key].length}
-                  // Remounts when the open thread enters or leaves the group,
-                  // so opening a thread unfolds it and the user can still fold.
-                  key={`${sectionKey(key)}:${openThread ? 'open' : 'rest'}`}
-                  selection={
-                    isSelecting
-                      ? groupSelection(foldTitles[key], groups[key])
-                      : undefined
-                  }
-                  title={foldTitles[key]}
-                >
-                  {groups[key].map(renderRow)}
-                  {loadMoreRow}
-                </ThreadListSection>
-              );
-            })}
+            {renderFoldedGroup('recent')}
           </>
         )}
       </div>
+      {hasFoot ? (
+        <div
+          className="max-h-[60%] shrink-0 overflow-y-auto border-t border-border px-1.5 py-1"
+          data-testid="agent-threads-panel-foot"
+          ref={footRef}
+        >
+          {FOOT_GROUPS.map((key) => renderFoldedGroup(key, true))}
+        </div>
+      ) : null}
       {dialogThread && dialog?.kind === 'share' ? (
         <LazyAgentThreadShareActionDialog
           apiService={apiService}

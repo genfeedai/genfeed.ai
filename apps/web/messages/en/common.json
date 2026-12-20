@@ -3751,11 +3751,9 @@
     "newThread": "New thread",
     "calendar": "Calendar",
     "more": "More",
-    "keep": "Keep",
-    "hide": "Hide",
-    "keepPage": "Keep {page} in the sidebar",
-    "hidePage": "Hide {page} from the sidebar",
-    "backToThreads": "Back to threads",
+    "pinPage": "Pin {page} to sidebar",
+    "unpinPage": "Unpin {page} from sidebar",
+    "back": "Back",
     "needYou": "{count, plural, one {# thread needs you} other {# threads need you}}"
   },
   "appRail": {

@@ -9,7 +9,7 @@ import {
   buildProtectedAppBootstrapPayload,
   generateMockOrganizationSettings,
 } from '../../utils/api-interceptor';
-import { brandPath, orgPath } from '../../utils/app-chrome';
+import { brandPath, openMainMenu, orgPath } from '../../utils/app-chrome';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
 /**
@@ -135,6 +135,7 @@ test.describe('Unreleased Storyboard', () => {
       waitUntil: 'domcontentloaded',
     });
 
+    await openMainMenu(page);
     await page.getByTestId('app-sidebar-more').click();
     await expect(
       page.getByTestId('app-sidebar-more-item-storyboard'),

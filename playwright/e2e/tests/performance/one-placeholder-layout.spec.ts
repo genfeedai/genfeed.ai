@@ -5,6 +5,7 @@ import {
   buildProtectedAppBootstrapPayload,
   generateMockOrganizationSettings,
 } from '../../utils/api-interceptor';
+import { openMainMenu } from '../../utils/app-chrome';
 import {
   BLOCK_SHIFT_BUDGET_PX,
   holdRequests,
@@ -204,11 +205,9 @@ test.describe('Workspace overview — one placeholder layout', () => {
           .getByRole('button', { name: 'Open navigation menu' })
           .click();
       }
-      const sidebar = viewport
-        ? page
-            .getByRole('dialog', { name: 'Navigation' })
-            .getByTestId('app-sidebar')
-        : page.getByTestId('app-sidebar');
+      const sidebar = await openMainMenu(
+        viewport ? page.getByRole('dialog', { name: 'Navigation' }) : page,
+      );
       await expect(sidebar.getByTestId('app-sidebar-more')).toBeVisible();
       await expect(pageLink(sidebar, 'Calendar')).toHaveCount(0);
       const before = await rowsBelow(sidebar);
@@ -243,7 +242,7 @@ test.describe('Workspace overview — one placeholder layout', () => {
       }),
     );
     const held = await openWithSettingsHeld(page);
-    const sidebar = page.getByTestId('app-sidebar');
+    const sidebar = await openMainMenu(page);
     await expect(pendingRows(sidebar)).toHaveCount(2);
 
     held.release();
@@ -263,7 +262,7 @@ test.describe('Workspace overview — one placeholder layout', () => {
       );
     }
     const held = await openWithSettingsHeld(page);
-    const sidebar = page.getByTestId('app-sidebar');
+    const sidebar = await openMainMenu(page);
     await expect(pendingRows(sidebar)).toHaveCount(2);
 
     held.release();
