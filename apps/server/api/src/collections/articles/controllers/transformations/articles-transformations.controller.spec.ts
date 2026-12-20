@@ -146,7 +146,17 @@ function setup({
     findOneSelect: async () => organizationDefaults,
   };
   const router = {
-    getDefaultModel: async (category: string) => `system-${category}`,
+    resolveModelKey: async (request: {
+      candidates: Array<string | undefined>;
+      category: string;
+    }) => {
+      const saved = request.candidates.find(Boolean);
+      return {
+        key:
+          saved?.replace('choice:', 'model-behind-') ??
+          `system-${request.category}`,
+      };
+    },
   };
   const silent = () => undefined;
   const controller = new ArticlesTransformationsController(
@@ -306,6 +316,12 @@ describe('ArticlesTransformationsController', () => {
         {},
         { defaultImageModel: 'brand-model' },
         'brand-model',
+      ],
+      [
+        'the model behind a brand default saved as a result',
+        {},
+        { defaultImageModel: 'choice:hd' },
+        'model-behind-hd',
       ],
       ['the system default', {}, {}, 'system-image'],
     ])('picks %s for an image', async (_name, body, brandDefaults, model) => {

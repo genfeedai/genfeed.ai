@@ -11,13 +11,14 @@ import {
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
-import TextModelSelectItems from '@/features/models/components/models/TextModelSelectItems';
+import DefaultModelSelectItems from '@/features/models/components/models/DefaultModelSelectItems';
 import {
   MEDIA_MODEL_CATEGORIES,
   MEDIA_MODEL_ROWS,
   modelsForDefaultRow,
   WRITING_MODEL_ROWS,
 } from '@/features/models/constants/default-model-rows';
+import { useDefaultModelChoices } from '@/features/models/hooks/useDefaultModelChoices';
 import { useEnabledTextModelOptions } from '@/features/models/hooks/useEnabledTextModelOptions';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
 import type { SettingsDefaultModelsCardProps } from '@/features/settings/props/settings-default-models-card.props';
@@ -42,22 +43,26 @@ export default function SettingsDefaultModelsCard({
   );
   const { models } = useWorkflowModelCatalog(MEDIA_MODEL_CATEGORIES);
   const { getRetiredModel } = useRetiredModels();
+  const { getSavedLabel } = useDefaultModelChoices();
 
   const rows = [
     ...WRITING_MODEL_ROWS.map((row) => ({
       description: translate(row.descriptionKey),
       field: row.field,
       label: translate(row.labelKey),
+      models: undefined,
       options: textOptions,
     })),
-    ...MEDIA_MODEL_ROWS.map((row) => ({
-      description: undefined,
-      field: row.field,
-      label: translate(row.labelKey),
-      options: modelsForDefaultRow(models, row.category).map(
-        ({ key, label }) => ({ label, value: key }),
-      ),
-    })),
+    ...MEDIA_MODEL_ROWS.map((row) => {
+      const rowModels = modelsForDefaultRow(models, row.category);
+      return {
+        description: undefined,
+        field: row.field,
+        label: translate(row.labelKey),
+        models: rowModels,
+        options: rowModels.map(({ key, label }) => ({ label, value: key })),
+      };
+    }),
   ];
 
   return (
@@ -65,7 +70,7 @@ export default function SettingsDefaultModelsCard({
       description={translate('description')}
       title={translate('title')}
     >
-      {rows.map(({ description, field, label, options }) => {
+      {rows.map(({ description, field, label, models: rowModels, options }) => {
         const id = `personal-${field}`;
         const savedKey = settings?.[field] ?? '';
         const isRetired = getRetiredModel(savedKey) !== null;
@@ -90,13 +95,23 @@ export default function SettingsDefaultModelsCard({
               value={savedKey || INHERIT_VALUE}
             >
               <SelectTrigger id={id} className="w-full">
-                <SelectValue />
+                <SelectValue>
+                  {getSavedLabel(
+                    { field, models: rowModels, options },
+                    savedKey,
+                  )}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={INHERIT_VALUE}>
                   {translate('inherit')}
                 </SelectItem>
-                <TextModelSelectItems options={options} savedKey={savedKey} />
+                <DefaultModelSelectItems
+                  field={field}
+                  models={rowModels}
+                  options={options}
+                  savedKey={savedKey}
+                />
               </SelectContent>
             </Select>
           </SettingsRow>

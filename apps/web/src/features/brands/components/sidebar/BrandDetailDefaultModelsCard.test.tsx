@@ -5,6 +5,7 @@ import BrandDetailDefaultModelsCard from '@/features/brands/components/sidebar/B
 
 const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
+  orgImageModel: 'org-image-model',
   retiredKeys: {} as Record<string, string>,
 }));
 
@@ -39,6 +40,26 @@ vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
     hasError: false,
     isLoading: false,
     models: [
+      {
+        category: 'image',
+        cost: 4,
+        createdAt: '2026-11-01',
+        isActive: true,
+        key: 'maker/small',
+        label: 'Small One',
+        lifecycle: 'RECOMMENDED',
+        qualityTier: 'standard',
+      },
+      {
+        category: 'image',
+        cost: 12,
+        createdAt: '2026-11-01',
+        isActive: true,
+        key: 'maker/large',
+        label: 'Large One',
+        lifecycle: 'RECOMMENDED',
+        qualityTier: 'high',
+      },
       { category: 'video', key: 'new-video', label: 'New Video' },
       { category: 'image-edit', key: 'new-edit', label: 'New Edit' },
       { category: 'voice', key: 'elevenlabs/eleven_v4', label: 'Speech' },
@@ -51,7 +72,7 @@ vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({
   useOrganization: vi.fn(() => ({
     refresh: vi.fn(),
     settings: {
-      defaultImageModel: 'org-image-model',
+      defaultImageModel: mocks.orgImageModel,
       defaultMusicModel: 'org-music-model',
     },
   })),
@@ -68,6 +89,7 @@ async function pickOption(row: string, option: string) {
 describe('BrandDetailDefaultModelsCard', () => {
   beforeEach(() => {
     mocks.retiredKeys = {};
+    mocks.orgImageModel = 'org-image-model';
     mocks.patch.mockReset();
   });
 
@@ -96,6 +118,27 @@ describe('BrandDetailDefaultModelsCard', () => {
     expect(mocks.patch).toHaveBeenLastCalledWith('brand-1', {
       defaultVideoModel: null,
     });
+  });
+
+  it('saves a result instead of the model behind it', async () => {
+    mocks.patch.mockResolvedValue({});
+    render(
+      <BrandDetailDefaultModelsCard brand={{ ...brand, id: 'brand-1' }} />,
+    );
+
+    await pickOption('Image', 'HD, now Large One');
+    expect(mocks.patch).toHaveBeenLastCalledWith('brand-1', {
+      defaultImageModel: 'choice:hd',
+    });
+  });
+
+  it('names the result a brand inherits, never its stored key', () => {
+    mocks.orgImageModel = 'choice:hd';
+    render(<BrandDetailDefaultModelsCard brand={brand} />);
+
+    expect(screen.getByRole('combobox', { name: 'Image' })).toHaveTextContent(
+      'Inherit (HD, now Large One)',
+    );
   });
 
   it('offers speech models only for voice', () => {

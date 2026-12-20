@@ -199,6 +199,46 @@ export function readModelChoices(value: unknown): ModelChoices {
   return choices;
 }
 
+/**
+ * The saved default-model fields that can hold a result, and what each makes.
+ * Image edits and music have no results to pick from; they keep exact models.
+ */
+export const DEFAULT_MODEL_CHOICE_TYPES = {
+  defaultCopywritingModel: 'post',
+  defaultImageModel: 'image',
+  defaultImageToVideoModel: 'video',
+  defaultRewritingModel: 'post',
+  defaultVideoModel: 'video',
+  defaultVoiceModel: 'voice',
+} as const satisfies Record<string, GenerationChoiceType>;
+
+const SAVED_CHOICE_PREFIX = 'choice:';
+
+/**
+ * A result written where an exact model key is otherwise saved, so one saved
+ * value is either the result, which follows Genfeed's updates, or one model.
+ */
+export function toSavedChoice(choiceId: GenerationChoiceId): string {
+  return `${SAVED_CHOICE_PREFIX}${choiceId}`;
+}
+
+/** Whether a saved value names a result, known or not, rather than a model. */
+export function isSavedChoice(value: string | null | undefined): boolean {
+  return value?.startsWith(SAVED_CHOICE_PREFIX) ?? false;
+}
+
+/** The result a saved value names for this type, or undefined for a model key. */
+export function readSavedChoice(
+  type: GenerationChoiceType,
+  value: string | null | undefined,
+): GenerationChoiceId | undefined {
+  if (!value || !isSavedChoice(value)) {
+    return undefined;
+  }
+  const choiceId = value.slice(SAVED_CHOICE_PREFIX.length);
+  return isGenerationChoiceId(type, choiceId) ? choiceId : undefined;
+}
+
 /** The model a writing choice runs today. */
 export function resolveWritingChoiceModelKey(
   choiceId: string,

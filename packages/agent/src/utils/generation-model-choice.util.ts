@@ -1,5 +1,12 @@
 import type { RouterPriority } from '@genfeedai/contracts';
-import type { ModelChoiceSelection } from '@genfeedai/contracts/constants/generation-choices.constant';
+import {
+  DEFAULT_MODEL_CHOICE_TYPES,
+  type GenerationChoiceModel,
+  isSavedChoice,
+  type ModelChoiceSelection,
+  readSavedChoice,
+  resolveGenerationChoice,
+} from '@genfeedai/contracts/constants/generation-choices.constant';
 import type { GenerationSetupValues } from '@genfeedai/contracts/interfaces/studio/generation-setup.interface';
 import { getGenerationSetup } from '@ui/dropdowns/generation-setup/generation-setup.store';
 
@@ -108,10 +115,34 @@ export function resolveGenerationModelStart({
   };
 }
 
+/** The offered model a saved value runs on, or undefined when none does. */
+function resolveSavedModelKey(
+  field: SavedMediaModelField,
+  savedValue: string,
+  models: readonly GenerationChoiceModel[],
+  hasImageInput: boolean,
+): string | undefined {
+  if (!isSavedChoice(savedValue)) {
+    return models.find((model) => model.key === savedValue)?.key;
+  }
+  if (field === 'defaultImageEditModel' || field === 'defaultMusicModel') {
+    return undefined;
+  }
+  const type = DEFAULT_MODEL_CHOICE_TYPES[field];
+  return resolveGenerationChoice(
+    type,
+    readSavedChoice(type, savedValue),
+    models,
+    { hasImageInput },
+  )?.key;
+}
+
 /**
  * The saved default that applies when nobody chose a model: the member's own,
- * then the brand's, then the organization's. A default outside the offered
- * models is skipped; leave `models` out while the offer is still unknown.
+ * then the brand's, then the organization's. A saved result (Draft, HD) is the
+ * model Genfeed recommends for it today. A default outside the offered models
+ * is skipped; leave `models` out while the offer is still unknown: an exact
+ * model is then taken at its word, and a result names no model yet.
  */
 export function findSavedGenerationModel({
   brand,
@@ -124,7 +155,7 @@ export function findSavedGenerationModel({
   brand: SavedMediaModels | null | undefined;
   generationType: keyof typeof SAVED_MODEL_FIELDS;
   hasStartFrame: boolean;
-  models: readonly { key: string }[] | undefined;
+  models: readonly GenerationChoiceModel[] | undefined;
   organization: SavedMediaModels | null | undefined;
   personal: SavedMediaModels | null | undefined;
 }): SavedGenerationModel | undefined {
@@ -134,11 +165,22 @@ export function findSavedGenerationModel({
       : SAVED_MODEL_FIELDS[generationType];
   const saved = { brand, organization, personal };
   for (const source of ['personal', 'brand', 'organization'] as const) {
-    const modelKey = saved[source]?.[field];
-    if (
-      modelKey &&
-      (!models || models.some((model) => model.key === modelKey))
-    ) {
+    const savedValue = saved[source]?.[field];
+    if (!savedValue) {
+      continue;
+    }
+    if (!models) {
+      return isSavedChoice(savedValue)
+        ? undefined
+        : { modelKey: savedValue, source };
+    }
+    const modelKey = resolveSavedModelKey(
+      field,
+      savedValue,
+      models,
+      hasStartFrame,
+    );
+    if (modelKey) {
       return { modelKey, source };
     }
   }

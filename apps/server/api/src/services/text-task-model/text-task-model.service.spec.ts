@@ -86,6 +86,37 @@ describe('TextTaskModelService', () => {
     },
   );
 
+  it('runs the model behind a saved result, for the brand, organization and member', async () => {
+    const draft = { defaultCopywritingModel: 'choice:draft' };
+    const finished = { defaultCopywritingModel: 'choice:finished' };
+
+    await expect(
+      setup({ brand: draft, organization: finished }).service.resolve(
+        'copywriting',
+        scope,
+      ),
+    ).resolves.toBe(LLM_DEFAULTS.productTextFallback);
+    await expect(
+      setup({ organization: draft }).service.resolve('copywriting', scope),
+    ).resolves.toBe(LLM_DEFAULTS.productTextFallback);
+    await expect(
+      setup({ organization: finished, personal: draft }).service.resolve(
+        'copywriting',
+        { ...scope, userId: 'user-1' },
+      ),
+    ).resolves.toBe(LLM_DEFAULTS.productTextFallback);
+  });
+
+  it('passes over a saved result that no longer exists', async () => {
+    const { service } = setup({
+      brand: { defaultCopywritingModel: 'choice:gone' },
+      organization,
+    });
+    await expect(service.resolve('copywriting', scope)).resolves.toBe(
+      'x/org-copy',
+    );
+  });
+
   it('lets the brand platform override win for copywriting only', async () => {
     const { service } = setup({ brand, organization });
     const onPlatform = { ...scope, platform: 'twitter' };

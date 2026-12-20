@@ -235,4 +235,61 @@ test.describe('Results picked for a conversation', () => {
     await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(choicesButton(page)).toContainText('2 set');
   });
+
+  test('a result made default is what new conversations and settings start on', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockAgent(page);
+    let settings: Record<string, string | null> = {};
+    await page.route('**/v1/auth/bootstrap**', (route) => {
+      const bootstrap = buildProtectedAppBootstrapPayload();
+      return route.fulfill({
+        json: {
+          ...bootstrap,
+          currentUser: { ...bootstrap.currentUser, settings },
+          settings: {
+            ...bootstrap.settings,
+            enabledModelIds: MODELS.map((model) => model.key),
+          },
+        },
+      });
+    });
+    await page.route('**/users/*/settings', (route) => {
+      if (route.request().method() !== 'PATCH') {
+        return route.fallback();
+      }
+      const { data } = route.request().postDataJSON() as {
+        data: { attributes: typeof settings };
+      };
+      settings = { ...settings, ...data.attributes };
+      return route.fulfill({
+        json: { data: resource('settings', 'mock-settings', settings) },
+      });
+    });
+
+    await new AgentPage(page).goto();
+    await openChoices(page, 'Video');
+    const dialog = page.getByRole('dialog', {
+      name: 'What do you want to make?',
+    });
+    await dialog.getByRole('radio', { name: /^Draft/ }).click();
+    await dialog.getByRole('button', { name: 'Make default' }).click();
+    await expect(
+      dialog.getByText('This is your default in every conversation.'),
+    ).toBeVisible();
+    expect(settings).toEqual({
+      defaultImageToVideoModel: 'choice:draft',
+      defaultVideoModel: 'choice:draft',
+    });
+
+    await page.goto(APP_ROUTES.SETTINGS.PERSONAL, {
+      waitUntil: 'domcontentloaded',
+    });
+    const video = page.getByRole('combobox', { name: 'Video', exact: true });
+    await expect(video).toHaveText('Draft, now MiniMax H3 Highspeed');
+    await video.click();
+    await page.getByRole('option', { name: 'HD, now MiniMax H3' }).click();
+    await expect.poll(() => settings.defaultVideoModel).toBe('choice:hd');
+    expect(settings.defaultImageToVideoModel).toBe('choice:draft');
+  });
 });

@@ -6,6 +6,7 @@ import {
   ModelLifecycle,
   QualityTier,
 } from '@genfeedai/contracts';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   GenerationChoiceType,
   ModelChoiceSelection,
@@ -25,6 +26,31 @@ const brandState = vi.hoisted(() => ({
   settingsLoading: false,
 }));
 
+const account = vi.hoisted(() => ({
+  patchSettings: vi.fn(),
+  settings: {} as Record<string, string | null>,
+}));
+
+vi.mock('@genfeedai/contexts/user/user-context/user-context', async () => {
+  const { useState } = await import('react');
+  return {
+    useOptionalUser: () => {
+      const [currentUser, mutateUser] = useState<{
+        id: string;
+        settings: typeof account.settings;
+      }>(() => ({ id: 'user-1', settings: account.settings }));
+      return { currentUser, mutateUser };
+    },
+  };
+});
+vi.mock('@genfeedai/hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: () => async () => ({
+    patchSettings: account.patchSettings,
+  }),
+}));
+vi.mock('@genfeedai/services/core/logger.service', () => ({
+  logger: { error: vi.fn() },
+}));
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
   useBrand: () => brandState,
 }));
@@ -122,6 +148,8 @@ describe('AgentModelChoices', () => {
 
   beforeEach(() => {
     brandState.settings = { enabledModelIds: [draftImage.key, hdImage.key] };
+    account.settings = {};
+    account.patchSettings.mockReset().mockResolvedValue({});
   });
 
   it('lists every type on Auto without reading any model', async () => {
@@ -231,5 +259,115 @@ describe('AgentModelChoices', () => {
     await dialog.findByRole('radio', { name: /^Draft/ });
 
     expect(dialog.queryByText('Large One')).toBeNull();
+  });
+
+  async function openType(
+    name: RegExp,
+    {
+      initial = {},
+      models = [draftImage, hdImage],
+    }: { initial?: ModelChoices; models?: IModel[] } = {},
+  ) {
+    brandState.settings = { enabledModelIds: models.map(({ key }) => key) };
+    const { user } = renderChoices(vi.fn().mockResolvedValue(models), initial);
+    await user.click(trigger());
+    await user.click(await screen.findByRole('menuitem', { name }));
+    return { dialog: within(await screen.findByRole('dialog')), user };
+  }
+
+  it('makes the picked result the default, and removes it again', async () => {
+    const { dialog, user } = await openType(/^Image/, {
+      initial: { image: { choiceId: 'hd', modelKey: '' } },
+    });
+
+    await user.click(dialog.getByRole('button', { name: 'Make default' }));
+    expect(account.patchSettings).toHaveBeenLastCalledWith('user-1', {
+      defaultImageModel: 'choice:hd',
+    });
+    expect(
+      await dialog.findByText('This is your default in every conversation.'),
+    ).toBeInTheDocument();
+
+    await user.click(dialog.getByRole('button', { name: 'Remove default' }));
+    expect(account.patchSettings).toHaveBeenLastCalledWith('user-1', {
+      defaultImageModel: null,
+    });
+    expect(
+      await dialog.findByRole('button', { name: 'Make default' }),
+    ).toBeInTheDocument();
+  });
+
+  it('saves a video result for videos with and without a first picture', async () => {
+    const { dialog, user } = await openType(/^Video/, {
+      initial: { video: { choiceId: 'hd', modelKey: '' } },
+      models: [],
+    });
+
+    await user.click(dialog.getByRole('button', { name: 'Make default' }));
+    expect(account.patchSettings).toHaveBeenCalledWith('user-1', {
+      defaultImageToVideoModel: 'choice:hd',
+      defaultVideoModel: 'choice:hd',
+    });
+  });
+
+  it('saves an exact video model only where that model can start', async () => {
+    const { dialog, user } = await openType(/^Video/, {
+      initial: {
+        video: {
+          choiceId: '',
+          modelKey: MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_7_T2V,
+        },
+      },
+      models: [],
+    });
+
+    await user.click(dialog.getByRole('button', { name: 'Make default' }));
+    expect(account.patchSettings).toHaveBeenCalledWith('user-1', {
+      defaultVideoModel: MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_7_T2V,
+    });
+  });
+
+  it('says what Auto starts on when a default is saved', async () => {
+    account.settings = { defaultImageModel: 'choice:hd' };
+    const { dialog } = await openType(/^Image/);
+
+    expect(
+      await dialog.findByText('Auto uses your default, HD.'),
+    ).toBeInTheDocument();
+    expect(
+      dialog.getByRole('button', { name: 'Remove default' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the pick and says so when the default cannot be saved', async () => {
+    account.patchSettings.mockRejectedValue(new Error('offline'));
+    const { dialog, user } = await openType(/^Articles/, {
+      initial: { article: { choiceId: 'finished', modelKey: '' } },
+    });
+
+    await user.click(
+      dialog.getByRole('button', {
+        name: 'Make default for articles and posts',
+      }),
+    );
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'Could not save your default. Try again.',
+    );
+    expect(
+      dialog.getByRole('button', {
+        name: 'Make default for articles and posts',
+      }),
+    ).toBeEnabled();
+  });
+
+  it('offers no default for a type that has nowhere to save one', async () => {
+    const { dialog } = await openType(/^Talking videos/, {
+      initial: { avatar: { choiceId: 'hd', modelKey: '' } },
+      models: [],
+    });
+
+    expect(
+      dialog.queryByRole('button', { name: /default/i }),
+    ).not.toBeInTheDocument();
   });
 });

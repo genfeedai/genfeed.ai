@@ -1703,6 +1703,93 @@ describe('RouterService', () => {
     });
   });
 
+  describe('a default saved as a result', () => {
+    const draft = createMockModel({
+      cost: 5,
+      createdAt: new Date('2026-01-01'),
+      id: testId('draft'),
+      key: 'draft-model',
+      qualityTier: 'basic',
+    });
+    const hd = createMockModel({
+      ...draft,
+      cost: 40,
+      id: testId('hd'),
+      isDefault: true,
+      key: 'hd-model',
+      qualityTier: 'high',
+    });
+    const newerDraft = createMockModel({
+      ...draft,
+      createdAt: new Date('2026-06-01'),
+      id: testId('newer'),
+      key: 'newer-draft',
+    });
+
+    beforeEach(() => {
+      orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+        testId('draft'),
+        testId('hd'),
+        testId('newer'),
+      ]);
+    });
+
+    const resolveSaved = (
+      candidates: Array<string | null>,
+      organizationId = 'org-1',
+      category = ModelCategory.IMAGE,
+    ) => service.resolveModelKey({ candidates, category, organizationId });
+
+    it.each([ModelCategory.IMAGE, ModelCategory.VIDEO, ModelCategory.VOICE])(
+      'runs the %s model behind it',
+      async (category) => {
+        modelsService.findAllActive.mockResolvedValue([
+          { ...draft, category },
+          { ...hd, category },
+        ]);
+
+        await expect(
+          resolveSaved(['choice:draft'], 'org-1', category),
+        ).resolves.toEqual({
+          candidate: 'choice:draft',
+          key: 'draft-model',
+          source: 'candidate',
+        });
+      },
+    );
+
+    it('follows a newer recommended model, while an exact model stays put', async () => {
+      modelsService.findAllActive.mockResolvedValue([draft, newerDraft, hd]);
+
+      await expect(resolveSaved(['choice:draft'])).resolves.toMatchObject({
+        key: 'newer-draft',
+      });
+      await expect(resolveSaved(['draft-model'])).resolves.toMatchObject({
+        key: 'draft-model',
+      });
+    });
+
+    it('passes to the next saved default when the organization has no model for it', async () => {
+      modelsService.findAllActive.mockResolvedValue([hd]);
+
+      await expect(
+        resolveSaved(['choice:product', 'hd-model']),
+      ).resolves.toMatchObject({ candidate: 'hd-model', key: 'hd-model' });
+    });
+
+    it('never sends the saved text to a provider as a model', async () => {
+      modelsService.findAllActive.mockResolvedValue([draft, hd]);
+
+      await expect(resolveSaved(['choice:gone'])).resolves.toEqual({
+        key: 'hd-model',
+        source: 'registry-default',
+      });
+      await expect(
+        resolveSaved(['choice:draft'], 'org-1', ModelCategory.MUSIC),
+      ).resolves.not.toMatchObject({ source: 'candidate' });
+    });
+  });
+
   describe('resolveModelKey', () => {
     it('restricts candidate and default selection to the supplied eligible keys', async () => {
       modelsService.findAllActive.mockResolvedValue([
@@ -1755,7 +1842,11 @@ describe('RouterService', () => {
         category: ModelCategory.IMAGE,
       });
 
-      expect(result).toEqual({ key: 'brand-default', source: 'candidate' });
+      expect(result).toEqual({
+        candidate: 'brand-default',
+        key: 'brand-default',
+        source: 'candidate',
+      });
     });
 
     it('should skip a candidate the registry no longer carries', async () => {
@@ -1943,7 +2034,11 @@ describe('RouterService', () => {
         organizationId: 'org-mine',
       });
 
-      expect(result).toEqual({ key: 'my-training', source: 'candidate' });
+      expect(result).toEqual({
+        candidate: 'my-training',
+        key: 'my-training',
+        source: 'candidate',
+      });
     });
 
     it('should reject a candidate owned by another organization', async () => {

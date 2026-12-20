@@ -30,7 +30,6 @@ import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
-import { resolveGenerationDefaultModel } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
 import {
   returnNotFound,
   serializeSingle,
@@ -286,14 +285,18 @@ export class ArticlesTransformationsController {
         { organizationId: user.organizationId },
         { defaultImageModel: true },
       );
-    const model = resolveGenerationDefaultModel<string>({
-      brandDefault: brand?.defaultImageModel,
-      explicit: body.model,
-      organizationDefault: organizationSettings?.defaultImageModel,
-      systemDefault: await this.routerService.getDefaultModel(
-        ModelCategory.IMAGE,
-      ),
-    });
+    const model =
+      body.model ||
+      (
+        await this.routerService.resolveModelKey({
+          candidates: [
+            brand?.defaultImageModel,
+            organizationSettings?.defaultImageModel,
+          ],
+          category: ModelCategory.IMAGE,
+          organizationId: user.organizationId,
+        })
+      ).key;
 
     // Return prompt and configuration for frontend to use
     return {
@@ -340,14 +343,18 @@ export class ArticlesTransformationsController {
         { organizationId: user.organizationId },
         { defaultVideoModel: true },
       );
-    const model = resolveGenerationDefaultModel<string>({
-      brandDefault: brand?.defaultVideoModel,
-      explicit: body.model,
-      organizationDefault: organizationSettings?.defaultVideoModel,
-      systemDefault: await this.routerService.getDefaultModel(
-        ModelCategory.VIDEO,
-      ),
-    });
+    const model =
+      body.model ||
+      (
+        await this.routerService.resolveModelKey({
+          candidates: [
+            brand?.defaultVideoModel,
+            organizationSettings?.defaultVideoModel,
+          ],
+          category: ModelCategory.VIDEO,
+          organizationId: user.organizationId,
+        })
+      ).key;
 
     // Return prompt and configuration for frontend to use
     return {

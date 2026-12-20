@@ -80,9 +80,12 @@ export interface ModelResolutionRequest {
   /**
    * Preferred keys in precedence order — typically the explicit request, then
    * the brand default, then the organization default. Each is honoured only if
-   * the registry carries it as an active, non-legacy row for the category.
+   * the registry carries it as an active, non-legacy row for the category. A
+   * saved result such as HD counts as the model Genfeed recommends for it today.
    */
   candidates?: Array<string | null | undefined>;
+  /** The request starts from an image, which not every model takes. */
+  hasImageInput?: boolean;
   /** Same scoping rule as `ModelSelectionOptions.organizationId`. */
   organizationId?: string;
 }
@@ -92,10 +95,12 @@ export interface GenerationChoiceRequest {
   eligibleModelKeys?: readonly string[];
   /** The request starts from an image, which not every model takes. */
   hasImageInput?: boolean;
-  organizationId: string;
+  organizationId?: string;
 }
 
 export interface ModelResolution {
+  /** The preferred value that won, as it was saved. Set for a `candidate`. */
+  candidate?: string;
   key: string;
   source: ModelResolutionSource;
 }

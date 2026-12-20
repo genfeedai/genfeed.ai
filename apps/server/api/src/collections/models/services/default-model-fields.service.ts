@@ -1,6 +1,11 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { ModelCategory } from '@genfeedai/contracts';
-import { isVoiceSpeechModel } from '@genfeedai/contracts/constants';
+import {
+  DEFAULT_MODEL_CHOICE_TYPES,
+  type GenerationChoiceType,
+  isVoiceSpeechModel,
+  readSavedChoice,
+} from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -26,9 +31,22 @@ const DEFAULT_MODEL_FIELDS = Object.keys(
   DEFAULT_MODEL_FIELD_CATEGORIES,
 ) as DefaultModelField[];
 
+const CHOICE_TYPES: Partial<Record<DefaultModelField, GenerationChoiceType>> =
+  DEFAULT_MODEL_CHOICE_TYPES;
+
+/** Whether a value names a result the field can hold, such as HD for images. */
+function isFieldChoice(field: DefaultModelField, value: unknown): boolean {
+  const type = CHOICE_TYPES[field];
+  return (
+    type !== undefined &&
+    typeof value === 'string' &&
+    readSavedChoice(type, value) !== undefined
+  );
+}
+
 /**
  * Refuses a saved default that no generation could run: a key that names no
- * available model, or a model of another type.
+ * available model, or a model or result of another type.
  */
 @Traced()
 @Injectable()
@@ -49,7 +67,8 @@ export class DefaultModelFieldsService {
     const fields = DEFAULT_MODEL_FIELDS.filter(
       (field) =>
         Boolean(params.changes[field]) &&
-        params.changes[field] !== params.stored?.[field],
+        params.changes[field] !== params.stored?.[field] &&
+        !isFieldChoice(field, params.changes[field]),
     );
     if (fields.length === 0) {
       return;

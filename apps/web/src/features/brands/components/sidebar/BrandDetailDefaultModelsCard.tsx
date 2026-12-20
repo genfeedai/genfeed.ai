@@ -23,12 +23,13 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { ModelBrowserModal } from '@/components/models/ModelBrowserModal';
 import RetiredModelAlert from '@/components/models/RetiredModelAlert';
-import TextModelSelectItems from '@/features/models/components/models/TextModelSelectItems';
+import DefaultModelSelectItems from '@/features/models/components/models/DefaultModelSelectItems';
 import {
   MEDIA_MODEL_CATEGORIES,
   MEDIA_MODEL_ROWS,
   modelsForDefaultRow,
 } from '@/features/models/constants/default-model-rows';
+import { useDefaultModelChoices } from '@/features/models/hooks/useDefaultModelChoices';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
 import { useWorkflowModelCatalog } from '@/features/workflows/hooks/useWorkflowModelCatalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -56,6 +57,7 @@ export default function BrandDetailDefaultModelsCard({
   const { organizationId } = useBrand();
   const { refresh, settings } = useOrganization();
   const { getRetiredModel } = useRetiredModels();
+  const { getSavedLabel } = useDefaultModelChoices();
   const [pick, setPick] = useState<RetiredPick | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const catalog = useWorkflowModelCatalog(MEDIA_MODEL_CATEGORIES);
@@ -134,13 +136,15 @@ export default function BrandDetailDefaultModelsCard({
         const brandValue = brand[field];
         const orgValue = settings?.[field];
         const retired = getRetiredModel(brandValue || orgValue);
-        const options = modelsFor(category).map(({ key, label }) => ({
+        const models = modelsFor(category);
+        const options = models.map(({ key, label }) => ({
           label,
           value: key,
         }));
-        const inheritedLabel =
-          options.find((option) => option.value === orgValue)?.label ??
-          orgValue;
+        const scope = { field, models, options };
+        const inheritedLabel = orgValue
+          ? (getSavedLabel(scope, orgValue) ?? orgValue)
+          : undefined;
         const sourceKey = brandValue
           ? 'fromBrand'
           : orgValue
@@ -166,7 +170,9 @@ export default function BrandDetailDefaultModelsCard({
                 value={brandValue || INHERIT_VALUE}
               >
                 <SelectTrigger id={id} className="w-full">
-                  <SelectValue />
+                  <SelectValue>
+                    {brandValue ? getSavedLabel(scope, brandValue) : undefined}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={INHERIT_VALUE}>
@@ -174,8 +180,8 @@ export default function BrandDetailDefaultModelsCard({
                       ? `${translateText('inherit')} (${inheritedLabel})`
                       : translateText('inherit')}
                   </SelectItem>
-                  <TextModelSelectItems
-                    options={options}
+                  <DefaultModelSelectItems
+                    {...scope}
                     savedKey={brandValue ?? ''}
                   />
                 </SelectContent>

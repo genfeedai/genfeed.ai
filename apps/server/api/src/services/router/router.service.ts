@@ -34,12 +34,16 @@ import {
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
+  GENERATION_CHOICE_TYPES,
   type GenerationChoiceModel,
   getModelMaxReferences,
   hasEndFrame,
   hasNativeExtend,
   hasSourceVideoEdit,
+  isModelChoiceType,
+  isSavedChoice,
   type ModelChoiceType,
+  readSavedChoice,
   resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
 import { describeAutoModelChoice } from '@genfeedai/contracts/interfaces';
@@ -63,6 +67,12 @@ const MODEL_CHOICE_CATEGORIES = {
   video: ModelCategory.VIDEO,
   voice: ModelCategory.VOICE,
 } as const satisfies Record<ModelChoiceType, ModelCategory>;
+
+function findChoiceType(category: ModelCategory): ModelChoiceType | undefined {
+  return GENERATION_CHOICE_TYPES.filter(isModelChoiceType).find(
+    (type) => MODEL_CHOICE_CATEGORIES[type] === category,
+  );
+}
 
 /** The registry facts a choice is resolved from, as clients receive them. */
 function toChoiceModel(model: ModelDocument): GenerationChoiceModel {
@@ -233,14 +243,15 @@ export class RouterService {
   }
 
   private async resolveExplicitCandidate(
-    candidates: Array<string | null | undefined> | undefined,
-    category: ModelCategory,
-    organizationId?: string,
-    recommendedModels: ModelDocument[] = [],
-    eligibleModelKeys?: readonly string[],
-  ): Promise<string | undefined> {
-    for (const candidate of candidates ?? []) {
-      const key = this.readString(candidate);
+    request: ModelResolutionRequest,
+    recommendedModels: ModelDocument[],
+  ): Promise<Pick<ModelResolution, 'candidate' | 'key'> | undefined> {
+    const { candidates, category, eligibleModelKeys, organizationId } = request;
+    for (const value of candidates ?? []) {
+      const candidate = this.readString(value);
+      const key = isSavedChoice(candidate)
+        ? await this.resolveSavedChoice(candidate, request)
+        : candidate;
       if (!key) continue;
 
       const model =
@@ -263,10 +274,22 @@ export class RouterService {
       if (eligibleModelKeys && !eligibleModelKeys.includes(key)) continue;
 
       if (model?.isActive && model.category === category) {
-        return String(model.key);
+        return { candidate, key: String(model.key) };
       }
     }
     return undefined;
+  }
+
+  /** A choice with no model here is passed over for the next saved default. */
+  private async resolveSavedChoice(
+    candidate: string | undefined,
+    { category, ...request }: ModelResolutionRequest,
+  ): Promise<string | undefined> {
+    const type = findChoiceType(category);
+    const choiceId = type ? readSavedChoice(type, candidate) : undefined;
+    return type && choiceId
+      ? this.resolveGenerationChoice(type, choiceId, request)
+      : undefined;
   }
 
   private async findVisibleModel(
@@ -411,15 +434,9 @@ export class RouterService {
         )
       : usable;
 
-    const candidate = await this.resolveExplicitCandidate(
-      request.candidates,
-      request.category,
-      request.organizationId,
-      models,
-      request.eligibleModelKeys,
-    );
-    if (candidate) {
-      return { key: candidate, source: 'candidate' };
+    const preferred = await this.resolveExplicitCandidate(request, models);
+    if (preferred) {
+      return { ...preferred, source: 'candidate' };
     }
 
     const registryDefault = models.find(
