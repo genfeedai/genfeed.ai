@@ -6,6 +6,7 @@ import type {
 import { resolveModelStrengths } from '@api/services/router/model-strengths.util';
 import type { OutcomeAdjustments } from '@api/services/router/routing-signals.service';
 import { ModelCategory } from '@genfeedai/contracts';
+import { getModelDurations, hasSpeech } from '@genfeedai/contracts/constants';
 import type {
   AutoModelReason,
   GenerationAutoModelChoice,
@@ -162,11 +163,7 @@ function scoreComplexity(
       return 10;
     }
   }
-  if (analysis.complexity === 'simple') {
-    if (model.speedTier === 'fast') {
-      return 10;
-    }
-  }
+  // A short prompt is not a request for a faster, weaker model.
   return 0;
 }
 
@@ -226,29 +223,14 @@ function scoreDimensions(
   return score;
 }
 
-function scoreFeatures(
+function scoreSpeech(
   model: ModelDocument,
   options: ModelSelectionOptions,
 ): number {
-  let score = 0;
-  const supports = model.supportsFeatures || [];
-
-  // Speech requirement (critical)
-  if (options.speech) {
-    score += supports.includes('speech') ? 100 : -1000;
+  if (!options.speech) {
+    return 0;
   }
-
-  // Duration matching for video
-  if (options.duration) {
-    if (options.duration > 30 && supports.includes('long-duration')) {
-      score += 20;
-    }
-    if (options.duration < 15 && supports.includes('short-duration')) {
-      score += 15;
-    }
-  }
-
-  return score;
+  return (model.hasSpeech ?? hasSpeech(model.key)) ? 100 : -1000;
 }
 
 function scoreModelFlags(model: ModelDocument): number {
@@ -291,9 +273,35 @@ function scoreParts(
     prompt_style:
       scoreAnalysisMatch(model, analysis) + scoreComplexity(model, analysis),
     quality_tier: scoreQualityTier(model, prioritize),
-    request_fit:
-      scoreDimensions(model, options) + scoreFeatures(model, options),
+    request_fit: scoreDimensions(model, options) + scoreSpeech(model, options),
   };
+}
+
+function getLongestDuration(model: ModelDocument): number | null {
+  const durations = model.durations?.length
+    ? model.durations
+    : getModelDurations(model.key);
+  return durations.length > 0 ? Math.max(...durations) : null;
+}
+
+/**
+ * The video models that can run the requested length. When none reaches it,
+ * the ones that get closest, so a long request never lands on a short model.
+ */
+export function restrictToDuration(
+  models: ModelDocument[],
+  options: ModelSelectionOptions,
+): ModelDocument[] {
+  const { category, duration } = options;
+  if (category !== ModelCategory.VIDEO || !duration) {
+    return models;
+  }
+
+  const longest = models.map(
+    (model) => getLongestDuration(model) ?? Number.POSITIVE_INFINITY,
+  );
+  const required = Math.min(duration, Math.max(...longest));
+  return models.filter((_, index) => longest[index] >= required);
 }
 
 /** Every eligible model with its score, best first. */
