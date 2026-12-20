@@ -1,3 +1,7 @@
+import {
+  RETURN_REFERENCE_TYPE,
+  WITHDRAWAL_REFERENCE_TYPE,
+} from '@api/collections/credits/services/credit-payment-reversal.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import { SignupGrantEligibilityService } from '@api/collections/credits/services/signup-grant-eligibility.service';
@@ -49,6 +53,7 @@ describe('OnboardingCreditGrantsService', () => {
       return { currentBalance, newBalance: state.balance, wasApplied };
     },
   );
+  let reversalMoves: { referenceId: string; referenceType: string }[] = [];
   const transaction = vi.fn(
     async (operation: (tx: PrismaTransactionClient) => Promise<unknown>) => {
       const startRevision = revision;
@@ -59,7 +64,11 @@ describe('OnboardingCreditGrantsService', () => {
       };
       const tx = Object.assign(state, {
         organization: { findFirst: findOrganization },
-        creditTransaction: { findFirst: historicalGift, count: countGrants },
+        creditTransaction: {
+          findFirst: historicalGift,
+          findMany: async () => reversalMoves,
+          count: countGrants,
+        },
         user: { findFirst: userFindFirst },
         session: { findFirst: sessionFindFirst },
         organizationSetting: {
@@ -369,6 +378,68 @@ describe('OnboardingCreditGrantsService', () => {
       undefined,
       { evaluate } as unknown as SignupGrantEligibilityService,
     );
+
+    describe('grantAgentSignupClaimBonus', () => {
+      const withdrawal = {
+        referenceId: 'cs_1',
+        referenceType: WITHDRAWAL_REFERENCE_TYPE,
+      };
+      const claim = () => guarded.grantAgentSignupClaimBonus('org', 'user');
+
+      beforeEach(() => {
+        reversalMoves = [];
+        evaluate.mockResolvedValue({
+          cardKey: null,
+          emailKey: 'mailbox-key',
+          ipKey: null,
+          isEligible: true,
+        });
+      });
+
+      it('adds the bonus once per person', async () => {
+        await expect(claim()).resolves.toBe(true);
+        expect(balance).toBe(500);
+
+        await claim();
+        expect(balance).toBe(500);
+
+        // Their next workspace gets nothing more.
+        await expect(
+          guarded.grantAgentSignupClaimBonus('second-org', 'user'),
+        ).resolves.toBe(false);
+        expect(balance).toBe(500);
+      });
+
+      it('answers the same for a workspace that already has the bonus', async () => {
+        historicalGift.mockResolvedValueOnce({ id: 'granted' });
+
+        await expect(claim()).resolves.toBe(true);
+        expect(balance).toBe(0);
+      });
+
+      it('gives nothing to a person who may not collect free credits', async () => {
+        evaluate.mockResolvedValue({
+          isEligible: false,
+          reason: 'email-unverified',
+        });
+
+        await expect(claim()).resolves.toBe(false);
+        expect(balance).toBe(0);
+      });
+
+      it('waits while the payment is taken back, and pays once it is returned', async () => {
+        reversalMoves = [withdrawal];
+        await expect(claim()).resolves.toBe(false);
+        expect(balance).toBe(0);
+
+        reversalMoves = [
+          withdrawal,
+          { referenceId: 'cs_1', referenceType: RETURN_REFERENCE_TYPE },
+        ];
+        await expect(claim()).resolves.toBe(true);
+        expect(balance).toBe(500);
+      });
+    });
 
     describe('completeMissions', () => {
       it('pays no journey reward to an ineligible owner and pays it once they qualify', async () => {

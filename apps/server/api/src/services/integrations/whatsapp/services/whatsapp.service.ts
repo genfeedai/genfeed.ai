@@ -1,6 +1,7 @@
 import type {
   IWhatsappMessageResponse,
   IWhatsappMessageStatusResponse,
+  IWhatsappQuickReplyTemplateParams,
   IWhatsappSendMessageParams,
   IWhatsappSendTemplateParams,
 } from '@genfeedai/contracts/interfaces';
@@ -42,97 +43,125 @@ export class WhatsappService {
   public async sendTextMessage(
     params: IWhatsappSendMessageParams,
   ): Promise<IWhatsappMessageResponse> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    try {
-      const formData = new URLSearchParams({
-        Body: params.body,
-        From: this.getFromNumber(),
-        To: `whatsapp:${params.to}`,
-      });
-
-      const response = await firstValueFrom(
-        this.httpService.post<IWhatsappMessageResponse>(
-          `${this.getBaseUrl()}/Messages.json`,
-          formData.toString(),
-          {
-            headers: {
-              Authorization: this.getAuthHeader(),
-              'Content-Type': 'application/x-www-form-urlencoded',
-            },
-          },
-        ),
-      );
-
-      this.loggerService.log(`${url} success`, {
-        messageSid: response.data.sid,
-        to: params.to,
-      });
-      return response.data;
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
+    return await this.sendMessage(
+      params.to,
+      { Body: params.body },
+      `${this.constructorName} ${CallerUtil.getCallerName()}`,
+    );
   }
 
   public async sendMediaMessage(
     params: IWhatsappSendMessageParams,
   ): Promise<IWhatsappMessageResponse> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    try {
-      const formData = new URLSearchParams({
+    return await this.sendMessage(
+      params.to,
+      {
         Body: params.body,
-        From: this.getFromNumber(),
-        To: `whatsapp:${params.to}`,
-      });
+        ...(params.mediaUrl ? { MediaUrl: params.mediaUrl } : {}),
+      },
+      `${this.constructorName} ${CallerUtil.getCallerName()}`,
+      { hasMedia: !!params.mediaUrl },
+    );
+  }
 
-      if (params.mediaUrl) {
-        formData.append('MediaUrl', params.mediaUrl);
-      }
+  public async sendTemplateMessage(
+    params: IWhatsappSendTemplateParams,
+  ): Promise<IWhatsappMessageResponse> {
+    return await this.sendMessage(
+      params.to,
+      {
+        ContentSid: params.templateSid,
+        ...(params.variables
+          ? { ContentVariables: JSON.stringify(params.variables) }
+          : {}),
+      },
+      `${this.constructorName} ${CallerUtil.getCallerName()}`,
+      { templateSid: params.templateSid },
+    );
+  }
 
+  /**
+   * Store a message with reply buttons, which WhatsApp can only send from a
+   * stored one. Variables `1` and `2` are the first button's title and id,
+   * `3` and `4` the second's, and so on.
+   */
+  public async createQuickReplyTemplate(
+    params: IWhatsappQuickReplyTemplateParams,
+  ): Promise<string> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    const positions = Array.from({ length: params.buttonCount }, (_, i) => i);
+    try {
       const response = await firstValueFrom(
-        this.httpService.post<IWhatsappMessageResponse>(
-          `${this.getBaseUrl()}/Messages.json`,
-          formData.toString(),
+        this.httpService.post<{ sid: string }>(
+          'https://content.twilio.com/v1/Content',
+          {
+            friendly_name: params.name,
+            language: 'en',
+            types: {
+              'twilio/quick-reply': {
+                actions: positions.map((i) => ({
+                  id: `{{${i * 2 + 2}}}`,
+                  title: `{{${i * 2 + 1}}}`,
+                })),
+                body: params.body,
+              },
+            },
+            variables: Object.fromEntries(
+              positions.flatMap((i) => [
+                [String(i * 2 + 1), `Option ${i + 1}`],
+                [String(i * 2 + 2), `option-${i + 1}`],
+              ]),
+            ),
+          },
           {
             headers: {
               Authorization: this.getAuthHeader(),
-              'Content-Type': 'application/x-www-form-urlencoded',
+              'Content-Type': 'application/json',
             },
           },
         ),
       );
-
       this.loggerService.log(`${url} success`, {
-        hasMedia: !!params.mediaUrl,
-        messageSid: response.data.sid,
-        to: params.to,
+        templateSid: response.data.sid,
       });
-      return response.data;
+      return response.data.sid;
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;
     }
   }
 
-  public async sendTemplateMessage(
-    params: IWhatsappSendTemplateParams,
+  /** Show "typing" until the reply arrives, at most 25 seconds. */
+  public async sendTyping(inboundMessageSid: string): Promise<void> {
+    await firstValueFrom(
+      this.httpService.post(
+        'https://messaging.twilio.com/v3/Indicators/Typing.json',
+        { channel: 'whatsapp', messageId: inboundMessageSid },
+        {
+          headers: {
+            Authorization: this.getAuthHeader(),
+            'Content-Type': 'application/json',
+          },
+        },
+      ),
+    );
+  }
+
+  private async sendMessage(
+    to: string,
+    content: Record<string, string>,
+    caller: string,
+    details: Record<string, unknown> = {},
   ): Promise<IWhatsappMessageResponse> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     try {
-      const formData = new URLSearchParams({
-        ContentSid: params.templateSid,
-        From: this.getFromNumber(),
-        To: `whatsapp:${params.to}`,
-      });
-
-      if (params.variables) {
-        formData.append('ContentVariables', JSON.stringify(params.variables));
-      }
-
       const response = await firstValueFrom(
         this.httpService.post<IWhatsappMessageResponse>(
           `${this.getBaseUrl()}/Messages.json`,
-          formData.toString(),
+          new URLSearchParams({
+            ...content,
+            From: this.getFromNumber(),
+            To: `whatsapp:${to}`,
+          }).toString(),
           {
             headers: {
               Authorization: this.getAuthHeader(),
@@ -141,15 +170,13 @@ export class WhatsappService {
           },
         ),
       );
-
-      this.loggerService.log(`${url} success`, {
+      this.loggerService.log(`${caller} success`, {
+        ...details,
         messageSid: response.data.sid,
-        templateSid: params.templateSid,
-        to: params.to,
       });
       return response.data;
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
+      this.loggerService.error(`${caller} failed`, error);
       throw error;
     }
   }

@@ -2,10 +2,12 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bot.adapter';
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
+import { WhatsappBotAdapter } from '@api/services/bot-gateway/adapters/whatsapp-bot.adapter';
 import { BotGatewayController } from '@api/services/bot-gateway/bot-gateway.controller';
 import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service';
 import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service';
 import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
+import { WhatsappChatTransport } from '@api/services/bot-gateway/chat/whatsapp-chat.transport';
 import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import {
   BotCommandType,
@@ -107,6 +109,8 @@ describe('BotGatewayController', () => {
         { provide: TelegramGroupConnectService, useValue: groupConnect },
         { provide: TelegramChatTransport, useValue: telegramChat },
         { provide: BotChatService, useValue: botChat },
+        { provide: WhatsappBotAdapter, useValue: {} },
+        { provide: WhatsappChatTransport, useValue: {} },
       ],
     })
       .overrideGuard(RolesGuard)

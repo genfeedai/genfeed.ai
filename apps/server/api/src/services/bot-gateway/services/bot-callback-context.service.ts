@@ -10,6 +10,7 @@ const BOT_PLATFORMS = new Set<string>([
   CredentialPlatform.DISCORD,
   CredentialPlatform.SLACK,
   CredentialPlatform.TELEGRAM,
+  CredentialPlatform.WHATSAPP,
 ]);
 
 /**

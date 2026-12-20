@@ -40,14 +40,6 @@ export interface TelegramUpdateMessage {
   voice?: unknown;
 }
 
-/** One `/command@bot arguments` message, split into its parts. */
-export interface TelegramCommand {
-  args: string;
-  /** The bot named after the `@`, when the sender named one. */
-  botUsername?: string;
-  name: string;
-}
-
 /** The `/start <code>` Telegram sends when a person adds the bot to a group. */
 export interface TelegramGroupStart {
   chatId: string;

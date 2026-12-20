@@ -186,7 +186,10 @@ describe('TelegramChatTransport', () => {
         remoteUserId: '42',
       };
 
-      await transport.acknowledgePress(press, 'a'.repeat(300));
+      await transport.acknowledgePress(press, {
+        isOnlyReply: false,
+        text: 'a'.repeat(300),
+      });
       await transport.removeButtons(press);
       await transport.removeButtons({ ...press, messageId: undefined });
 

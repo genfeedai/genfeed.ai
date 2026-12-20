@@ -187,7 +187,7 @@
         "connectXDescription": "Menciona a @GenfeedAI en una publicación o respuesta en X para iniciar un hilo privado en {organization}. Puede hacerlo cualquiera que publique desde esta cuenta.",
         "connect": "Conectar",
         "newCode": "Obtener otro código",
-        "scanDescription": "Escanea el código con tu teléfono o abre {platform} en este dispositivo y pulsa Iniciar en el chat.",
+        "scanDescription": "Escanea el código con tu teléfono o abre {platform} en este dispositivo y pulsa Iniciar en el chat o envía el mensaje que ya aparece escrito.",
         "qr": "Código QR que abre Genfeed en {platform}",
         "open": "Abrir {platform}",
         "waiting": "Esperando a {platform}. El código funciona hasta las {time}.",
@@ -1846,6 +1846,71 @@
       },
       "title": "Autorizar un agente",
       "unavailableTitle": "Reclamación no disponible"
+    },
+    "workspaceClaim": {
+      "cancelled": {
+        "description": "No se ha cobrado nada. El enlace de pago que te dio tu agente sigue funcionando.",
+        "title": "Pago cancelado"
+      },
+      "claimed": {
+        "action": "Abrir Genfeed",
+        "description": "Inicia sesión con el correo usado en el pago para abrirlo.",
+        "title": "Este espacio de trabajo ya tiene propietario"
+      },
+      "confirm": {
+        "action": "Quedarme con el espacio",
+        "description": "Pasas a ser el propietario. La primera clave de tu agente deja de funcionar y el agente recoge una nueva.",
+        "error": "No pudimos entregarte el espacio de trabajo. No se ha perdido nada. Inténtalo de nuevo.",
+        "permissions": "Con su nueva clave, tu agente puede usar",
+        "signedInAs": "Sesión iniciada como {email}",
+        "title": "Quédate con {name}",
+        "titleUnnamed": "Quédate con tu espacio de trabajo"
+      },
+      "description": "Tu agente creó un espacio de trabajo en Genfeed. Hazlo tuyo.",
+      "done": {
+        "action": "Abrir el espacio de trabajo",
+        "description": "Vuelve a tu agente y dile que ya está. Ahora puede recoger su nueva clave.",
+        "descriptionWithBonus": "Hemos añadido 5 $ de uso por confirmar tu correo. Vuelve a tu agente y dile que ya está. Ahora puede recoger su nueva clave.",
+        "title": "El espacio de trabajo es tuyo"
+      },
+      "email": {
+        "action": "Enviar enlace de acceso",
+        "description": "Enviaremos un enlace de acceso a {email}, la dirección usada en el pago. Si no es la tuya, no lo envíes y contacta con soporte.",
+        "error": "No pudimos enviar el enlace. Espera un minuto e inténtalo de nuevo.",
+        "title": "Pago recibido"
+      },
+      "footer": "Solo quien pueda abrir el correo usado en el pago puede quedarse con este espacio de trabajo.",
+      "gone": {
+        "description": "Puede que otra persona ya se lo haya quedado o que haya pasado el plazo. Contacta con soporte si crees que es un error.",
+        "title": "Ya no es posible quedarse con este espacio de trabajo"
+      },
+      "invalid": {
+        "description": "Pide un enlace nuevo a tu agente.",
+        "title": "Este enlace no funciona"
+      },
+      "loadError": {
+        "action": "Reintentar",
+        "description": "Tu pago está a salvo. Espera un minuto e inténtalo de nuevo.",
+        "title": "No pudimos cargar esta página"
+      },
+      "mismatch": {
+        "description": "Usa la dirección del pago, {email}. Podemos enviarle un enlace de acceso.",
+        "title": "Inicia sesión con el correo del pago"
+      },
+      "noEmail": {
+        "description": "Tu pago llegó sin dirección de correo, así que no podemos enviarte un enlace de acceso. Contacta con soporte y lo resolveremos.",
+        "title": "Pago recibido"
+      },
+      "processing": {
+        "description": "Suele tardar unos segundos. La página se actualiza sola.",
+        "title": "Confirmando tu pago"
+      },
+      "sent": {
+        "description": "Enviamos un enlace de acceso a {email}. Ábrelo para terminar aquí. Si no llega, revisa la carpeta de spam o recarga esta página para enviar otro.",
+        "title": "Revisa tu correo"
+      },
+      "support": "¿Algún problema o correo equivocado? Envía tu recibo de Stripe a",
+      "title": "El espacio de trabajo de tu agente"
     }
   },
   "desktopAuth": {
