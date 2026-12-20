@@ -1136,6 +1136,10 @@ export const KNOWN_EXCLUDED_MODELS: readonly string[] = [
   // brandId is usage attribution, not brand-owned content.
   'CreditReservation',
   'CreditTransaction',
+  // A person's chat account, like Member.currentBrandId: the brand and thread on
+  // it are what the chat works on now. Moving the row would hand the person's
+  // link to another organization; a brand that left is skipped when it is read.
+  'BotAccountLink',
   // Retained security history blocks relocation, including indirect and deleted audits.
   'AgentPublishAudit',
   'AgentUntrustedContentAudit',
@@ -1213,6 +1217,7 @@ export const AUDITOR_IGNORED_TABLES: readonly string[] = [
   'crun_generation_tasks',
   'credit_reservations',
   'credit_transactions',
+  'bot_account_links',
   'agent_publish_audits',
   'agent_untrusted_content_audits',
   'agent_thread_shares',
