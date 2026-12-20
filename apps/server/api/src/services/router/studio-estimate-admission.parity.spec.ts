@@ -329,6 +329,7 @@ describe('Studio estimate parity with admission', () => {
       estimateService,
       { estimateSpeech: vi.fn() } as never,
       testMediaTaskModel(),
+      { refusal: async () => null } as never,
     ).execute(
       { aspectRatio: '1:1', modelKey, resolution: '2K', type: 'image' },
       ctx,
@@ -364,6 +365,7 @@ describe('Studio estimate parity with admission', () => {
       autoService,
       { estimateSpeech: vi.fn() } as never,
       testMediaTaskModel(),
+      { refusal: async () => null } as never,
     ).execute(
       { duration: 8, prompt: 'A drone shot over a bay', type: 'video' },
       ctx,

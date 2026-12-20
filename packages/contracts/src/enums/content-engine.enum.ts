@@ -2,6 +2,7 @@ export enum ContentPlanStatus {
   DRAFT = 'draft',
   ACTIVE = 'active',
   EXECUTING = 'executing',
+  PAUSED = 'paused',
   COMPLETED = 'completed',
   CANCELLED = 'cancelled',
 }

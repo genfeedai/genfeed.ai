@@ -3,6 +3,10 @@ import { ModelsService } from '@api/collections/models/services/models.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
+import {
+  getAutoVideoDefault,
+  resolveAutoVideoResolution,
+} from '@api/services/router/auto-video-default.util';
 import type {
   GenerationChoiceRequest,
   ModelRecommendation,
@@ -32,6 +36,7 @@ import {
   NO_OUTCOMES,
   RoutingSignalsService,
 } from '@api/services/router/routing-signals.service';
+import { VideoLengthUnavailableException } from '@api/services/router/video-length-unavailable.exception';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   canRunWithImageInput,
@@ -582,10 +587,13 @@ export class RouterService {
       const nativeExtendModels = isExtendTask
         ? quotableModels.filter((model) => hasNativeExtend(model.key))
         : [];
-      const models = restrictToVideoSettings(
-        nativeExtendModels.length > 0 ? nativeExtendModels : quotableModels,
-        options,
-      );
+      const candidates =
+        nativeExtendModels.length > 0 ? nativeExtendModels : quotableModels;
+      const autoResolution = resolveAutoVideoResolution(candidates, options);
+      const models = restrictToVideoSettings(candidates, {
+        ...options,
+        resolution: options.resolution ?? autoResolution,
+      });
       const eligibleModels = baseEligibleModels;
 
       if (eligibleModels.length > 0 && models.length === 0) {
@@ -605,7 +613,13 @@ export class RouterService {
         );
       }
 
-      const ranked = rankModels(models, analysis, options, outcomes);
+      const ranked = rankModels(
+        models,
+        analysis,
+        options,
+        outcomes,
+        getAutoVideoDefault(options)?.modelKey,
+      );
       const [chosen, ...runnersUp] = ranked;
       this.logger.debug('Model scoring results', {
         category: options.category,
@@ -644,6 +658,7 @@ export class RouterService {
           provider: this.requireString(selectedModel.provider, 'provider'),
         },
         reason: describeAutoModelChoice(autoModel),
+        ...(autoResolution ? { resolution: autoResolution } : {}),
         selectedModel: selectedModelKey,
       };
 
@@ -656,6 +671,8 @@ export class RouterService {
 
       return recommendation;
     } catch (error: unknown) {
+      // The request asked for more than any model makes; nothing is broken.
+      if (error instanceof VideoLengthUnavailableException) throw error;
       this.logger.error(`${url} error`, {
         context: {
           category: options.category,

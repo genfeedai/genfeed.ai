@@ -1,4 +1,5 @@
 import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ContentPlanStatus } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -90,6 +91,41 @@ describe('ContentPlansService.incrementExecutedCount', () => {
         organizationId: 'org-1',
       },
     });
+  });
+});
+
+describe('ContentPlansService.pauseForUsage', () => {
+  const findFirst = vi.fn();
+  const update = vi.fn(({ data }) =>
+    Promise.resolve({ ...data, id: 'plan-1', organizationId: 'org-1' }),
+  );
+  const service = new ContentPlansService(
+    asPrismaService({ contentPlan: { findFirst, update } }),
+    createMockLogger(),
+  );
+
+  it('keeps the plan and records the price it waits for', async () => {
+    findFirst.mockResolvedValue({
+      config: { itemCount: 7, status: ContentPlanStatus.EXECUTING },
+      id: 'plan-1',
+      organizationId: 'org-1',
+    });
+
+    await expect(
+      service.pauseForUsage('org-1', 'plan-1', 8),
+    ).resolves.toMatchObject({
+      config: { pausedRequiredCredits: 8 },
+      itemCount: 7,
+      status: ContentPlanStatus.PAUSED,
+    });
+  });
+
+  it('does not pause a plan of another organization', async () => {
+    findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.pauseForUsage('org-2', 'plan-1', 8),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 

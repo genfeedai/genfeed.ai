@@ -30,7 +30,11 @@ import {
   buildRemainingVideoCapabilityProfile,
   type RemainingVideoCapabilityProfile,
 } from '@genfeedai/contracts/api-types/contracts/video-generation-capability-profile-remaining.contract';
-import { ASPECT_RATIOS, MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  ASPECT_RATIOS,
+  getModelDurations,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import { getDefaultVideoResolution } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 
 interface RemainingVideoFamilyDispatchSpec {
@@ -73,6 +77,12 @@ export interface RemainingVideoGenerationBriefFamily {
   spec: RemainingVideoFamilyDispatchSpec;
 }
 
+/** The catalog's longest clip, so a listed length is never cut on dispatch. */
+function getLongestListedSeconds(modelKey: string): number | undefined {
+  const durations = getModelDurations(modelKey);
+  return durations.length > 0 ? Math.max(...durations) : undefined;
+}
+
 function profile(
   id: string,
   modelKey: string,
@@ -106,7 +116,7 @@ function profile(
     maxCharacters: extras?.maxCharacters,
     maxReferences: extras?.maxReferences ?? 1,
     maxVideoReferences: extras?.maxVideoReferences,
-    maxSeconds: extras?.maxSeconds,
+    maxSeconds: extras?.maxSeconds ?? getLongestListedSeconds(modelKey),
     minSeconds: extras?.minSeconds,
     modelKey,
     nativeFields: extras?.nativeFields,

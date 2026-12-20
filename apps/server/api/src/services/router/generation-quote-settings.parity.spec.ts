@@ -3,6 +3,7 @@ import { McpApprovalPricingService } from '@api/collections/mcp-approvals/servic
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { AgentGenerationCostToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-cost-tool-handler.service';
+import { readApprovedVideoResolution } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { runVideoGenerationBrief } from '@api/services/generation-brief';
 import { ReplicatePromptBuilder } from '@api/services/prompt-builder/builders/replicate-prompt.builder';
@@ -10,7 +11,11 @@ import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builde
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ModelCategory } from '@genfeedai/contracts';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  DEFAULT_AGENT_VIDEO_ASPECT_RATIO,
+  MODEL_KEYS,
+  resolveAgentGenerationDimensions,
+} from '@genfeedai/contracts/constants';
 import {
   AgentGenerationQuoteUnavailableReason,
   type AgentToolResult,
@@ -37,8 +42,9 @@ describe('generation quote settings (#8010)', () => {
   let row: Record<string, unknown>;
   const models = { findOne: vi.fn(async () => row) };
   const quote = testModelCreditQuote(models as never);
+  const selectModel = vi.fn();
   const estimate = new AgentGenerationEstimateService(
-    {} as never,
+    { selectModel } as never,
     { validateModelForOrg: vi.fn(async () => row) } as never,
     logger as never,
     quote,
@@ -60,8 +66,8 @@ describe('generation quote settings (#8010)', () => {
     estimate,
     { estimateSpeech: vi.fn() } as never,
     testMediaTaskModel(),
+    { refusal: async () => null } as never,
   );
-  const selectModel = vi.fn();
   const storedVideo = {
     findOne: vi.fn().mockResolvedValue({
       id: 'source',
@@ -79,6 +85,7 @@ describe('generation quote settings (#8010)', () => {
     estimate,
     storedVideo as never,
     { selectModel } as never,
+    { refusal: async () => null } as never,
   );
   const ctx = {
     brandId: 'brand-1',
@@ -368,6 +375,71 @@ describe('generation quote settings (#8010)', () => {
           ctx,
         ),
       ).rejects.toThrow(/Video with reference media/);
+    });
+  });
+  it('approves and holds Auto video at the resolution Auto chose', async () => {
+    const model = MODEL_KEYS.REPLICATE_ALIBABA_WAN_3;
+    row = { ...sheetRow(model), category: ModelCategory.VIDEO };
+    selectModel.mockImplementation(async (input: { resolution?: string }) => ({
+      modelDetails: { key: model },
+      resolution: input.resolution ? undefined : '720p',
+    }));
+    const args = { type: 'video', prompt: 'A long walk', duration: 30 };
+    const prepare = (resolution?: string) =>
+      pricing.prepare('generate', { ...args, resolution }, ctx);
+
+    const auto = await prepare();
+    if (auto?.version !== 1) throw new Error('Missing consent');
+    expect(auto.pricingHash).toBe((await prepare('720p'))?.pricingHash);
+    expect((await prepare('1080p'))?.credits).toBe(auto.credits * 2);
+
+    const approvedGenerationQuote = {
+      model,
+      provider: 'replicate',
+      unitCredits: auto.snapshot.credits,
+      billingMode: auto.billingMode,
+      maximumCredits: auto.credits,
+      pricingHash: auto.pricingHash,
+      quantities: auto.snapshot.quantities,
+    };
+    const size = {
+      duration: args.duration,
+      ...resolveAgentGenerationDimensions(
+        undefined,
+        DEFAULT_AGENT_VIDEO_ASPECT_RATIO,
+      ),
+      resolution: readApprovedVideoResolution({
+        ...ctx,
+        approvedGenerationQuote,
+      }),
+    };
+    const request = {
+      creditsConfig: { deferred: true, approvedGenerationQuote },
+    };
+    await new VideoGenerationCreditsService(
+      {
+        checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
+      } as never,
+      models as never,
+      { resolveApiKey: vi.fn().mockResolvedValue(undefined) } as never,
+      quote,
+    ).ensureDeferredCredits(
+      size,
+      model,
+      ctx.organizationId,
+      request as never,
+      runVideoGenerationBrief({
+        ...size,
+        durationSeconds: args.duration,
+        model,
+        objective: args.prompt,
+        references: [],
+        surface: 'studio',
+      }).dispatch,
+    );
+    expect(request.creditsConfig).toMatchObject({
+      amount: auto.credits,
+      deferred: false,
     });
   });
   describe('owned source-video edit consent', () => {

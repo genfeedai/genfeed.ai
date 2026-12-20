@@ -17,6 +17,7 @@ const ctx = {
 function createHandler(
   getRecentMessages?: ReturnType<typeof vi.fn>,
   isCodedMotionAvailable = true,
+  lengthRefusal: unknown = null,
 ): AgentPrepareToolHandler {
   const messagesService = {
     getRecentMessages: getRecentMessages ?? vi.fn().mockResolvedValue([]),
@@ -27,6 +28,7 @@ function createHandler(
     {} as PrepareHandlerCtor[1],
     {} as PrepareHandlerCtor[2],
     { isAvailable: async () => isCodedMotionAvailable } as never,
+    { refusal: async () => lengthRefusal } as never,
     undefined,
     undefined,
     undefined,
@@ -35,6 +37,21 @@ function createHandler(
 }
 
 describe('AgentPrepareToolHandler.prepareGeneration', () => {
+  it('refuses a clip longer than any model makes instead of showing a card', async () => {
+    const tooLong = { creditsUsed: 0, error: 'too long', success: false };
+
+    const result = await createHandler(
+      undefined,
+      true,
+      tooLong,
+    ).prepareGeneration(
+      { duration: 60, generationType: 'video', prompt: 'A film' },
+      ctx,
+    );
+
+    expect(result).toBe(tooLong);
+  });
+
   it('marks a generation review card pending without a generation charge', async () => {
     const result = await createHandler().prepareGeneration(
       { generationType: 'video', prompt: 'A synthetic blue cube' },

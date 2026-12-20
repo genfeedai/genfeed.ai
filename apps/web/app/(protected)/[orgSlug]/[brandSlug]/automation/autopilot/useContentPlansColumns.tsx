@@ -1,3 +1,4 @@
+import { ContentPlanStatus } from '@genfeedai/contracts';
 import type { IContentPlan } from '@genfeedai/contracts/interfaces';
 import { parsePlanSeedSummary } from '@helpers/content/content-plan-seed.helper';
 import type { TableColumn } from '@props/ui/display/table.props';
@@ -107,7 +108,16 @@ export function useContentPlansColumns() {
       {
         header: translate('columnStatus'),
         key: 'status',
-        render: (plan) => <Badge status={plan.status} />,
+        render: (plan) => (
+          <div className="flex flex-col gap-1">
+            <Badge status={plan.status} />
+            {plan.status === ContentPlanStatus.PAUSED ? (
+              <span className="text-xs text-foreground/50">
+                {translate('pausedNoUsage')}
+              </span>
+            ) : null}
+          </div>
+        ),
       },
     ],
     [translate],

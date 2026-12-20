@@ -1,8 +1,12 @@
+import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
 import { ContentGeoOptimizerHandler } from '@api/services/skill-executor/handlers/content-geo-optimizer.handler';
 import { SkillBrandBriefService } from '@api/services/skill-executor/skill-brand-brief.service';
+import { createSkillChargeLedger } from '@api/services/skill-executor/skill-charge.fixture';
+import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
+import { GENERATE_CONTENT_TEXT_CREDITS } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -33,14 +37,16 @@ describe('ContentGeoOptimizerHandler', () => {
     brandVoice: 'Evidence-led and plainspoken',
     organizationId: 'org-id',
     platforms: ['blog'],
+    userId: 'owner-id',
+    workloadId: 'run-1:step-1',
   };
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    mockSkillBrandBriefService.resolve.mockResolvedValue(
-      'Brand brief: evidence-led and plainspoken. Guardrails: no hype claims.',
-    );
+  let ledger: ReturnType<typeof createSkillChargeLedger>;
 
+  async function createHandler(
+    options: Parameters<typeof createSkillChargeLedger>[0] = {},
+  ) {
+    ledger = createSkillChargeLedger(options);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ContentGeoOptimizerHandler,
@@ -54,10 +60,19 @@ describe('ContentGeoOptimizerHandler', () => {
           provide: SkillBrandBriefService,
           useValue: mockSkillBrandBriefService,
         },
+        { provide: SkillChargeService, useValue: ledger.skillCharge },
       ],
     }).compile();
 
     handler = module.get(ContentGeoOptimizerHandler);
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mockSkillBrandBriefService.resolve.mockResolvedValue(
+      'Brand brief: evidence-led and plainspoken. Guardrails: no hype claims.',
+    );
+    await createHandler();
   });
 
   it('returns a GEO scorecard and FAQ JSON-LD with LLM rewrite output', async () => {
@@ -233,5 +248,43 @@ describe('ContentGeoOptimizerHandler', () => {
     await expect(handler.execute(baseContext, {})).rejects.toThrow(
       'content-geo-optimizer requires content',
     );
+  });
+
+  describe('charge', () => {
+    const article = { content: 'Some GEO content.' };
+
+    it('charges one text price for a rewrite', async () => {
+      mockLlmDispatcherService.completeStructured.mockResolvedValue({
+        rewrittenContent: 'Clear answer first.',
+      });
+
+      await handler.execute(baseContext, article);
+
+      expect(ledger.charges).toEqual([GENERATE_CONTENT_TEXT_CREDITS]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
+
+    it('does not charge the fallback used when the model fails', async () => {
+      mockLlmDispatcherService.completeStructured.mockRejectedValue(
+        new Error('provider down'),
+      );
+
+      const result = await handler.execute(baseContext, article);
+
+      expect(result.metadata.llmApplied).toBe(false);
+      expect(ledger.charges).toEqual([]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
+
+    it('refuses before the model call when the balance is too low', async () => {
+      await createHandler({ balance: 0 });
+
+      await expect(
+        handler.execute(baseContext, article),
+      ).rejects.toBeInstanceOf(InsufficientCreditsException);
+      expect(
+        mockLlmDispatcherService.completeStructured,
+      ).not.toHaveBeenCalled();
+    });
   });
 });

@@ -1,6 +1,5 @@
-import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
-import { isPrismaUniqueConstraintError } from '@api/collections/shared/slug-allocation.util';
+import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import {
   type FixedPriceStepId,
   fixedStepCredits,
@@ -10,16 +9,7 @@ import type {
   WorkflowStepOutputFunding,
   WorkflowStepRunScope,
 } from '@api/collections/workflows/workflow-step-charge.interface';
-import {
-  releaseTextCredits,
-  reserveTextCredits,
-  settleTextCredits,
-} from '@api/helpers/utils/credits/text-credit-hold.util';
-import {
-  ActivitySource,
-  ByokProvider,
-  CreditReservationStatus,
-} from '@genfeedai/contracts';
+import { ActivitySource, ByokProvider } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -47,77 +37,29 @@ const STEP_CHARGES = {
 @Injectable()
 export class WorkflowStepChargeService {
   constructor(
-    private readonly credits: CreditsUtilsService,
     private readonly generationBilling: GenerationBillingService,
+    private readonly workCharge: WorkChargeService,
     private readonly loggerService: LoggerService,
   ) {}
 
-  /**
-   * Holds the step's price, runs it, then charges the hold. A step that fails
-   * gives the hold back, so a retry starts from a fresh one. A worker that
-   * dies after the charge makes the same step run again: that run is free.
-   */
+  /** Charges a finished step once; a failed or repeated one costs nothing. */
   async run<T>(
     actionId: keyof typeof STEP_CHARGES,
     scope: WorkflowStepRunScope,
     work: () => Promise<T>,
   ): Promise<T> {
-    const credits = fixedStepCredits(actionId);
-    const charge = {
-      ...STEP_CHARGES[actionId],
-      brandId: scope.brandId,
-      organizationId: scope.organizationId,
-      userId: scope.userId,
-    };
-    const workload = {
-      workloadId: `${scope.executionId}:${scope.nodeId}`,
-      workloadType: `workflow-step:${actionId}`,
-    };
-    const previous = await this.credits.findReservationForWorkload({
-      organizationId: scope.organizationId,
-      ...workload,
-    });
-    if (previous?.status === CreditReservationStatus.SETTLED) return work();
-
-    const hold = await reserveTextCredits(this.credits, {
-      ...charge,
-      ...workload,
-      holdCredits: credits,
-    });
-
-    let result: T;
-    try {
-      result = await work();
-    } catch (error: unknown) {
-      await releaseTextCredits(this.credits, hold, scope.organizationId);
-      throw error;
-    }
-
-    try {
-      await settleTextCredits(this.credits, hold, {
-        ...charge,
-        actualCredits: credits,
-        settlementIdempotencyKey: `${workload.workloadType}:${workload.workloadId}:settled`,
-      });
-    } catch (error: unknown) {
-      if (isPrismaUniqueConstraintError(error)) {
-        // Another worker finished this step first and paid for it.
-        await releaseTextCredits(this.credits, hold, scope.organizationId);
-        return result;
-      }
-      // The output exists. Failing the step here would make the engine retry
-      // it and call the provider a second time.
-      this.loggerService.error(
-        'WorkflowStepChargeService could not settle a finished step',
-        error,
-        {
-          actionId,
-          organizationId: scope.organizationId,
-          reservationId: hold.reservationId,
-        },
-      );
-    }
-    return result;
+    return this.workCharge.run(
+      {
+        ...STEP_CHARGES[actionId],
+        brandId: scope.brandId,
+        credits: fixedStepCredits(actionId),
+        organizationId: scope.organizationId,
+        userId: scope.userId,
+        workloadId: `${scope.executionId}:${scope.nodeId}`,
+        workloadType: `workflow-step:${actionId}`,
+      },
+      work,
+    );
   }
 
   /** Holds a reframe's price; the provider callback settles the output. */

@@ -49,6 +49,7 @@ function setup() {
     {} as never,
     {} as never,
     {} as never,
+    { refusal: async () => null } as never,
   );
   const cost = {
     readBalance: wallet.readBalance.bind(wallet),
@@ -359,6 +360,7 @@ describe('AgentGenerationOptionsToolHandler', () => {
         estimate,
         { estimateSpeech: vi.fn() } as never,
         testMediaTaskModel(),
+        { refusal: async () => null } as never,
       ),
       { listCallableGenerationModels: vi.fn(async () => []) } as never,
       { summarize: vi.fn() } as never,

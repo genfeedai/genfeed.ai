@@ -84,6 +84,23 @@ export class LlmDispatcherService {
   }
 
   /**
+   * Whether this model's calls run on the organization's own provider key. A
+   * dedicated instance is billed, so it is not. A key that cannot be read
+   * throws: guessing would charge for a call the organization already pays for.
+   */
+  async usesOwnKey(model: string, organizationId: string): Promise<boolean> {
+    if (
+      await this.dedicatedTextRouteService.isDedicatedModel(
+        organizationId,
+        model,
+      )
+    ) {
+      return false;
+    }
+    return (await this.resolveHostedRoute(model, organizationId)).route.isByok;
+  }
+
+  /**
    * Pick provider + BYOK override. `openai/*` / `anthropic/*` use the native
    * client only when a platform or BYOK key exists; otherwise fall back to
    * OpenRouter (same model id — OpenRouter serves those catalogs).
@@ -170,6 +187,10 @@ export class LlmDispatcherService {
     ) {
       throw new Error('route_unavailable');
     }
+    return this.resolveHostedRoute(modelKey, organizationId);
+  }
+
+  private async resolveHostedRoute(modelKey: string, organizationId: string) {
     const preferred = this.preferredProviderForModel(modelKey);
     let provider = preferred;
     let key = await this.byokService.lookupApiKey(

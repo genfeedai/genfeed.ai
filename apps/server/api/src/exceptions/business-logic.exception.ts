@@ -60,7 +60,10 @@ export class BusinessLogicException extends HttpException {
 }
 
 export class InsufficientCreditsException extends BusinessLogicException {
-  constructor(required: number, available: number) {
+  constructor(
+    public readonly required: number,
+    public readonly available: number,
+  ) {
     super(
       `Insufficient credits: ${required} required, ${available} available`,
       { available, required },

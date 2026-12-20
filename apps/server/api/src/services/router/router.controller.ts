@@ -102,6 +102,12 @@ export class RouterController {
           example: 'best fit for highest quality; strong at photorealistic',
           type: 'string',
         },
+        resolution: {
+          description:
+            'The resolution Auto chose for a video that named none. Absent when the model default applies',
+          example: '720p',
+          type: 'string',
+        },
         selectedModel: {
           description: 'The recommended model key',
           example: 'google/imagen-4',

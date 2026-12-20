@@ -5,8 +5,10 @@ import type {
 } from '@api/services/router/interfaces/router.interfaces';
 import { resolveModelStrengths } from '@api/services/router/model-strengths.util';
 import type { OutcomeAdjustments } from '@api/services/router/routing-signals.service';
+import { VideoLengthUnavailableException } from '@api/services/router/video-length-unavailable.exception';
 import { ModelCategory } from '@genfeedai/contracts';
 import {
+  DEFAULT_AGENT_VIDEO_DURATION_SECONDS,
   getModelDurationLimits,
   getModelDurations,
   hasSpeech,
@@ -229,6 +231,10 @@ function scoreDimensions(
   return score;
 }
 
+export function canSpeak(model: ModelDocument): boolean {
+  return model.hasSpeech ?? hasSpeech(model.key);
+}
+
 function scoreSpeech(
   model: ModelDocument,
   options: ModelSelectionOptions,
@@ -236,12 +242,15 @@ function scoreSpeech(
   if (!options.speech) {
     return 0;
   }
-  return (model.hasSpeech ?? hasSpeech(model.key)) ? 100 : -1000;
+  return canSpeak(model) ? 100 : -1000;
 }
 
-function scoreModelFlags(model: ModelDocument): number {
+function scoreModelFlags(
+  model: ModelDocument,
+  defaultModelKey: string | undefined,
+): number {
   let score = 0;
-  if (model.isDefault) {
+  if (defaultModelKey ? model.key === defaultModelKey : model.isDefault) {
     score += 5;
   }
   if (model.isHighlighted) {
@@ -255,6 +264,7 @@ function scoreParts(
   analysis: PromptAnalysis,
   options: ModelSelectionOptions,
   outcomes: OutcomeAdjustments,
+  defaultModelKey: string | undefined,
 ): ModelScore['parts'] {
   const { prioritize = 'balanced' } = options;
   const priority = scorePriority(model, prioritize);
@@ -272,7 +282,8 @@ function scoreParts(
     // Default/highlighted badges must not override Lowest Cost — those flags
     // currently mark quality-biased platform defaults (e.g. nano-banana), not
     // the cheapest row.
-    default: prioritize === 'cost' ? 0 : scoreModelFlags(model),
+    default:
+      prioritize === 'cost' ? 0 : scoreModelFlags(model, defaultModelKey),
     past_results: outcomes.get(String(model.key)) ?? 0,
     priority,
     prompt_strength: scoreKeywordMatch(model, analysis),
@@ -283,18 +294,17 @@ function scoreParts(
   };
 }
 
-/** A model with no resolution table takes whatever it is asked for. */
-function hasResolution(model: ModelDocument, resolution: string): boolean {
-  const offered = getVideoResolutionsByModel(model.key);
-  return (
-    offered.length === 0 ||
-    offered.some(
-      ({ value }) => value.toLowerCase() === resolution.toLowerCase(),
-    )
+/** A model with no resolution table renders one size and takes no choice. */
+export function hasResolution(
+  model: ModelDocument,
+  resolution: string,
+): boolean {
+  return getVideoResolutionsByModel(model.key).some(
+    ({ value }) => value.toLowerCase() === resolution.toLowerCase(),
   );
 }
 
-function getLongestDuration(
+export function getLongestDuration(
   model: ModelDocument,
   resolution: string | undefined,
 ): number | null {
@@ -308,16 +318,19 @@ function getLongestDuration(
 
 /**
  * The video models that can run the requested resolution and length together.
- * A resolution no model offers is ignored here and refused at pricing. When
- * none reaches the length, the ones that get closest, so a long request never
- * lands on a short model.
+ * A resolution no model offers is ignored here and refused at pricing.
+ *
+ * A length none of them reaches is refused, so nobody pays for a clip shorter
+ * than they asked for. Up to the length the agent fills in when nobody named
+ * one, the models that get closest are offered instead: a request that left the
+ * length open must still run in a workspace that only has short models.
  */
 export function restrictToVideoSettings(
   models: ModelDocument[],
   options: ModelSelectionOptions,
 ): ModelDocument[] {
   const { category, duration, resolution } = options;
-  if (category !== ModelCategory.VIDEO) return models;
+  if (category !== ModelCategory.VIDEO || models.length === 0) return models;
 
   const matching = resolution
     ? models.filter((model) => hasResolution(model, resolution))
@@ -329,20 +342,37 @@ export function restrictToVideoSettings(
     (model) =>
       getLongestDuration(model, resolution) ?? Number.POSITIVE_INFINITY,
   );
-  const required = Math.min(duration, Math.max(...longest));
+  const reachable = Math.max(...longest);
+  if (duration > reachable && duration > DEFAULT_AGENT_VIDEO_DURATION_SECONDS) {
+    throw new VideoLengthUnavailableException(duration, reachable);
+  }
+  const required = Math.min(duration, reachable);
   return offered.filter((_, index) => longest[index] >= required);
 }
 
-/** Every eligible model with its score, best first. */
+/**
+ * Every eligible model with its score, best first. `preferredDefaultKey` takes
+ * the place of the catalogue's default when it is one of the models.
+ */
 export function rankModels(
   models: readonly ModelDocument[],
   analysis: PromptAnalysis,
   options: ModelSelectionOptions,
   outcomes: OutcomeAdjustments,
+  preferredDefaultKey?: string,
 ): RankedModel[] {
+  const defaultModelKey = models.find(
+    ({ key }) => key === preferredDefaultKey,
+  )?.key;
   return models
     .map((model) => {
-      const parts = scoreParts(model, analysis, options, outcomes);
+      const parts = scoreParts(
+        model,
+        analysis,
+        options,
+        outcomes,
+        defaultModelKey,
+      );
       const total = Object.values(parts).reduce((sum, part) => sum + part, 0);
       return { model, score: { parts, total } };
     })

@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, ContentPlanStatus } from '@genfeedai/contracts';
 import type { IContentPlan } from '@genfeedai/contracts/interfaces';
 import { formatDate } from '@helpers/formatting/date/date.helper';
 import Card from '@ui/card/Card';
@@ -42,6 +42,15 @@ export default function ContentPlansSection() {
         label: translate('columnItems'),
         value: `${plan.executedCount} / ${plan.itemCount}`,
       },
+      ...(plan.status === ContentPlanStatus.PAUSED
+        ? [
+            {
+              id: 'status',
+              label: translate('columnStatus'),
+              value: translate('pausedNoUsage'),
+            },
+          ]
+        : []),
     ],
     getId: (plan) => plan.id,
     getTitle: (plan) => plan.name,

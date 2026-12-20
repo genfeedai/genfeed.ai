@@ -15,6 +15,8 @@ describe('TrendDiscoveryHandler', () => {
     brandVoice: 'Witty and informative',
     organizationId: 'test-object-id',
     platforms: ['instagram'],
+    userId: 'owner-id',
+    workloadId: 'run-1:step-1',
   };
 
   beforeEach(async () => {

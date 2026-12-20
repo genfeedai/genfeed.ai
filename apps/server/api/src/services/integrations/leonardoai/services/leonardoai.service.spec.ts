@@ -1,3 +1,4 @@
+import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 
@@ -22,7 +23,7 @@ function createSdk() {
     }),
     currentAuth: () => apiKey,
     getGenerationById: vi.fn().mockResolvedValue({
-      generations_by_pk: { generated_images: [{ id: 'img-42' }] },
+      data: { generations_by_pk: { generated_images: [{ id: 'img-42' }] } },
     }),
   };
 }
@@ -65,7 +66,11 @@ function createHarness(
   return {
     configService,
     loggerService,
-    service: new LeonardoAIService(configService, loggerService),
+    service: new LeonardoAIService(
+      configService,
+      loggerService,
+      new PollUntilService(loggerService),
+    ),
   };
 }
 
@@ -88,7 +93,7 @@ describe('LeonardoAIService', () => {
       data: { sdGenerationJob: { generationId: 'rework-1' } },
     });
     sdk.getGenerationById.mockResolvedValue({
-      generations_by_pk: { generated_images: [{ id: 'img-42' }] },
+      data: { generations_by_pk: { generated_images: [{ id: 'img-42' }] } },
     });
   });
 
@@ -120,6 +125,48 @@ describe('LeonardoAIService', () => {
 
     expect(sdk.auth).toHaveBeenCalledExactlyOnceWith(undefined);
     expect(overrideSdk.auth).toHaveBeenCalledExactlyOnceWith('byok-key');
+  });
+
+  describe('waitForImage', () => {
+    const generation = (status: string, urls: string[] = []) => ({
+      data: {
+        generations_by_pk: {
+          generated_images: urls.map((url) => ({ url })),
+          status,
+        },
+      },
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('returns the image URL once the generation is finished', async () => {
+      vi.useFakeTimers();
+      const { service } = createHarness();
+      sdk.getGenerationById
+        .mockResolvedValueOnce(generation('PENDING'))
+        .mockResolvedValueOnce(
+          generation('COMPLETE', ['https://img.test/1.jpg']),
+        );
+
+      const image = service.waitForImage('gen-1');
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      await expect(image).resolves.toBe('https://img.test/1.jpg');
+    });
+
+    it.each(['FAILED', 'COMPLETE'])(
+      'throws when a %s generation has no image',
+      async (status) => {
+        const { service } = createHarness();
+        sdk.getGenerationById.mockResolvedValue(generation(status));
+
+        await expect(service.waitForImage('gen-1')).rejects.toThrow(
+          'made no image',
+        );
+      },
+    );
   });
 
   describe('generateImage', () => {
@@ -457,7 +504,7 @@ describe('LeonardoAIService', () => {
       const imageSdk = createSdk();
       queuedSdks.push(videoSdk, imageSdk);
       const lookup = deferred<{
-        generations_by_pk: { generated_images: { id: string }[] };
+        data: { generations_by_pk: { generated_images: { id: string }[] } };
       }>();
       const followupKeys: unknown[] = [];
       for (const client of [sdk, videoSdk]) {
@@ -475,7 +522,7 @@ describe('LeonardoAIService', () => {
         service.generateImage('second', undefined, 'org-b-key'),
       ).resolves.toBe('gen-1');
       lookup.resolve({
-        generations_by_pk: { generated_images: [{ id: 'img-42' }] },
+        data: { generations_by_pk: { generated_images: [{ id: 'img-42' }] } },
       });
       await expect(video).resolves.toBe('vid-overlap');
 

@@ -4,6 +4,7 @@ import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { EstimateGenerationCreditsDto } from '@api/services/router/dto/estimate-generation-credits.dto';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
+import { VideoLengthUnavailableException } from '@api/services/router/video-length-unavailable.exception';
 import { ModelCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
@@ -61,6 +62,22 @@ describe('AgentGenerationEstimateService', () => {
       modelDetails: { key: model.key, cost: 999 },
     });
     validateModelForOrg.mockResolvedValue(model);
+  });
+  it('names the longest clip when no model reaches the length', async () => {
+    selectModel.mockRejectedValue(new VideoLengthUnavailableException(60, 45));
+
+    const quote = await service.estimate({
+      ...input,
+      category: ModelCategory.VIDEO,
+      duration: 60,
+    });
+
+    expect(quote).toMatchObject({
+      credits: null,
+      isAvailable: false,
+      unavailableReason: AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+    });
+    expect(quote.unavailableDetail).toContain('45 seconds');
   });
   it('prices Auto and explicit model from the same validated organization row', async () => {
     const auto = await service.estimate({

@@ -1,3 +1,4 @@
+import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -6,6 +7,8 @@ import { Injectable } from '@nestjs/common';
 import type apiFactory from 'api';
 
 const LEONARDO_SPEC = '@leonardoai/v1.0#4ulvmzgnmb4k0che';
+
+const IMAGE_TIMEOUT_MS = 180_000;
 
 @Traced()
 @Injectable()
@@ -32,6 +35,7 @@ export class LeonardoAIService {
   constructor(
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
+    private readonly pollUntilService: PollUntilService,
   ) {}
 
   private async getSdkForRequest(apiKeyOverride?: string) {
@@ -60,7 +64,30 @@ export class LeonardoAIService {
     this.loggerService.log(`${url} started`);
 
     const res = await sdk.getGenerationById({ id: generationId });
-    return res.generations_by_pk.generated_images[0].id;
+    return res.data.generations_by_pk.generated_images[0].id;
+  }
+
+  /** The URL of a submitted image once it is finished. Throws when none comes. */
+  public async waitForImage(
+    generationId: string,
+    apiKeyOverride?: string,
+  ): Promise<string> {
+    const sdk = await this.getSdkForRequest(apiKeyOverride);
+    const { value: generation } = await this.pollUntilService.poll(
+      async () => {
+        const res = await sdk.getGenerationById({ id: generationId });
+        return res.data.generations_by_pk;
+      },
+      (current) =>
+        current?.status === 'COMPLETE' || current?.status === 'FAILED',
+      { timeoutMs: IMAGE_TIMEOUT_MS },
+    );
+
+    const imageUrl = generation.generated_images?.[0]?.url;
+    if (generation.status === 'FAILED' || !imageUrl) {
+      throw new Error(`Leonardo generation ${generationId} made no image`);
+    }
+    return imageUrl;
   }
 
   public async generateImage(

@@ -187,10 +187,20 @@ describe('RouterService', () => {
         },
       );
 
-      it('falls back to the longest model when none reaches the length', async () => {
+      it('refuses a length no model reaches and names the longest', async () => {
         await expect(
           selectVideo([shortOnly, videoDefault, longest], { duration: 60 }),
-        ).resolves.toBe('longest');
+        ).rejects.toThrow(
+          'The longest single clip available is 45 seconds, and 60 seconds were requested.',
+        );
+        // Asking for too much is not a fault to alert on.
+        expect(loggerService.error).not.toHaveBeenCalled();
+      });
+
+      it('still rounds an ordinary length when only shorter models exist', async () => {
+        await expect(
+          selectVideo([{ ...shortOnly, durations: [4, 8] }], { duration: 10 }),
+        ).resolves.toBe('short-only');
       });
 
       it('picks a model with sound when the request has speech', async () => {
