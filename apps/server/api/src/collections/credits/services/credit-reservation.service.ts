@@ -1,9 +1,15 @@
 import { isLiveStoryboardHold } from '@api/collections/content-runs/services/storyboard-live-hold.util';
+import type { RecordOwedSettlementInput } from '@api/collections/credits/interfaces/owed-settlement.interface';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { withEarnedAmount } from '@api/collections/credits/services/credit-earned-amount.util';
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { assertGenerationFailureCapNotReached } from '@api/collections/credits/services/generation-failure-cap.util';
+import {
+  keepOwedSettlement,
+  readOwedSettlement,
+  settleOwedHold,
+} from '@api/collections/credits/services/owed-settlement.util';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
 import {
   admitStrategyBudgetReservation,
@@ -620,6 +626,16 @@ export class CreditReservationService {
     return snapshot;
   }
 
+  /** Keeps an owed charge on its open hold: see keepOwedSettlement. */
+  async recordOwedSettlement(
+    input: RecordOwedSettlementInput,
+    now = new Date(),
+  ): Promise<boolean> {
+    return this.runSerializable('reservation.owe', (tx) =>
+      keepOwedSettlement(tx, input, now),
+    );
+  }
+
   async expireDue(now = new Date()): Promise<number> {
     // Enumerate organization identities at the system boundary, including archived
     // organizations that may still have held funds. Every wallet query below is scoped.
@@ -690,6 +706,7 @@ export class CreditReservationService {
       actorUserId: string | null;
       amount: number;
       id: string;
+      metadata: unknown;
       organizationId: string;
       workloadId: string | null;
       workloadType: string | null;
@@ -715,6 +732,10 @@ export class CreditReservationService {
           if (!(await this.reconcileInterpolation(reservation, now))) continue;
         } else if (reservation.workloadType === LIVE_SESSION_WORKLOAD_TYPE) {
           await this.settleLiveSessionCeiling(reservation, now);
+        } else if (
+          readOwedSettlement(reservation.metadata, reservation.amount)
+        ) {
+          await settleOwedHold(this, reservation);
         } else {
           await this.release({
             organizationId: reservation.organizationId,

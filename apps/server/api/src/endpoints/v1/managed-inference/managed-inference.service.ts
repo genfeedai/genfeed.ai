@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { WorkCharge } from '@api/collections/credits/interfaces/work-charge.interface';
+import type {
+  WorkCharge,
+  WorkChargeReceipt,
+} from '@api/collections/credits/interfaces/work-charge.interface';
 import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import { waitForReplicatePrediction } from '@api/collections/images/services/providers/replicate-prediction-waiter.util';
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
@@ -74,9 +77,10 @@ export class ManagedInferenceService {
 
     const credits = await this.quote(dto, organizationId);
     const run = () => this.executeProvider(dto, organizationId);
-    const output =
+    // The response reports what was taken, never a charge that did not happen.
+    const { chargedCredits, result: output } =
       credits === 0
-        ? await run()
+        ? { chargedCredits: 0, result: await run() }
         : await this.charge(
             {
               brandId: request.user?.brandId,
@@ -92,7 +96,7 @@ export class ManagedInferenceService {
           );
 
     return {
-      creditsDebited: credits,
+      creditsDebited: chargedCredits,
       model: dto.model,
       operation: dto.operation,
       output,
@@ -123,9 +127,9 @@ export class ManagedInferenceService {
   private async charge(
     charge: WorkCharge,
     work: () => Promise<unknown>,
-  ): Promise<unknown> {
+  ): Promise<WorkChargeReceipt<unknown>> {
     try {
-      return await this.workChargeService.run(charge, work);
+      return await this.workChargeService.runCharged(charge, work);
     } catch (error: unknown) {
       if (!(error instanceof InsufficientCreditsException)) throw error;
       throw new HttpException(

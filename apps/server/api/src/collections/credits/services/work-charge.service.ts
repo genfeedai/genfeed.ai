@@ -1,4 +1,9 @@
-import type { WorkCharge } from '@api/collections/credits/interfaces/work-charge.interface';
+import type { RecordOwedSettlementInput } from '@api/collections/credits/interfaces/owed-settlement.interface';
+import type {
+  WorkCharge,
+  WorkChargeReceipt,
+} from '@api/collections/credits/interfaces/work-charge.interface';
+import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { isPrismaUniqueConstraintError } from '@api/collections/shared/slug-allocation.util';
 import {
@@ -22,6 +27,7 @@ import { Injectable } from '@nestjs/common';
 export class WorkChargeService {
   constructor(
     private readonly credits: CreditsUtilsService,
+    private readonly reservations: CreditReservationService,
     private readonly loggerService: LoggerService,
   ) {}
 
@@ -38,7 +44,16 @@ export class WorkChargeService {
     work: () => Promise<T>,
     isBillable: (result: T) => boolean = () => true,
   ): Promise<T> {
-    return this.runPriced(charge, work, (result) =>
+    return (await this.runCharged(charge, work, isBillable)).result;
+  }
+
+  /** The same, for a caller that reports what the run was charged. */
+  runCharged<T>(
+    charge: WorkCharge,
+    work: () => Promise<T>,
+    isBillable: (result: T) => boolean = () => true,
+  ): Promise<WorkChargeReceipt<T>> {
+    return this.charge(charge, work, (result) =>
       isBillable(result) ? charge.credits : 0,
     );
   }
@@ -49,17 +64,26 @@ export class WorkChargeService {
    * nothing gives the whole hold back.
    */
   async runPriced<T>(
-    { credits, workloadId, workloadType, ...charge }: WorkCharge,
+    charge: WorkCharge,
     work: () => Promise<T>,
     price: (result: T) => number,
   ): Promise<T> {
+    return (await this.charge(charge, work, price)).result;
+  }
+
+  private async charge<T>(
+    { credits, workloadId, workloadType, ...charge }: WorkCharge,
+    work: () => Promise<T>,
+    price: (result: T) => number,
+  ): Promise<WorkChargeReceipt<T>> {
     const { organizationId } = charge;
     const previous = await this.credits.findReservationForWorkload({
       organizationId,
       workloadId,
       workloadType,
     });
-    if (previous?.status === CreditReservationStatus.SETTLED) return work();
+    if (previous?.status === CreditReservationStatus.SETTLED)
+      return { chargedCredits: 0, result: await work() };
 
     const hold = await this.hold({
       ...charge,
@@ -78,34 +102,75 @@ export class WorkChargeService {
     const actualCredits = Math.min(price(result), credits);
     if (actualCredits <= 0) {
       await releaseTextCredits(this.credits, hold, organizationId);
-      return result;
+      return { chargedCredits: 0, result };
     }
 
+    const settlementIdempotencyKey = `${workloadType}:${workloadId}:settled`;
     try {
       await settleTextCredits(this.credits, hold, {
         ...charge,
         actualCredits,
-        settlementIdempotencyKey: `${workloadType}:${workloadId}:settled`,
+        settlementIdempotencyKey,
       });
     } catch (error: unknown) {
       if (isPrismaUniqueConstraintError(error)) {
         // Another worker finished this work first and paid for it.
         await releaseTextCredits(this.credits, hold, organizationId);
-        return result;
+        return { chargedCredits: 0, result };
       }
       // The output exists. Failing here would make the caller retry the work
-      // and call the provider a second time.
-      this.loggerService.error(
-        'WorkChargeService could not settle finished work',
-        error,
+      // and call the provider a second time. The hold keeps what is owed, so
+      // the expiry sweep charges it once instead of giving it back.
+      await this.recordOwed(
         {
           organizationId,
+          owed: {
+            actualCredits,
+            actorUserId: charge.userId,
+            ...(charge.brandId ? { brandId: charge.brandId } : {}),
+            description: charge.description,
+            settlementIdempotencyKey,
+            source: charge.source,
+          },
           reservationId: hold.reservationId,
-          workloadType,
         },
+        workloadType,
+        error,
       );
+      return { chargedCredits: 0, result };
     }
-    return result;
+    return { chargedCredits: actualCredits, result };
+  }
+
+  private async recordOwed(
+    input: RecordOwedSettlementInput,
+    workloadType: string,
+    error: unknown,
+  ): Promise<void> {
+    const context = {
+      organizationId: input.organizationId,
+      reservationId: input.reservationId,
+      workloadType,
+    };
+    this.loggerService.error(
+      'WorkChargeService could not settle finished work',
+      error,
+      context,
+    );
+    let isKept = false;
+    let recordError: unknown;
+    try {
+      isKept = await this.reservations.recordOwedSettlement(input);
+    } catch (caught: unknown) {
+      recordError = caught;
+    }
+    // Without the owed charge the sweep gives this hold back: the work is free.
+    if (!isKept)
+      this.loggerService.error(
+        'WorkChargeService could not keep the owed charge',
+        recordError,
+        context,
+      );
   }
 
   /** A wallet that cannot cover the work is refused with what it needs. */

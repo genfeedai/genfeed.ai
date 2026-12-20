@@ -1,7 +1,9 @@
 import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { ContentExecutionService } from '@api/services/content-engine/content-execution.service';
+import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
 import { getActionDefinition } from '@genfeedai/actions';
 import {
+  ActivitySource,
   ContentPlanItemStatus,
   ContentPlanItemType,
   ContentPlanStatus,
@@ -469,6 +471,68 @@ describe('ContentExecutionService', () => {
         ).toHaveBeenCalledTimes(1);
       });
 
+      describe('after the post could not be saved', () => {
+        let ledger: ReturnType<typeof createStepChargeLedger>;
+
+        beforeEach(() => {
+          ledger = createStepChargeLedger({ balance: 20 });
+          // The skill charges its work against the charge scope it is given.
+          mockSkillExecutorService.execute.mockImplementation(
+            async (
+              _slug: string,
+              _context: unknown,
+              _params: unknown,
+              _userId: string,
+              options: { chargeScope?: string } = {},
+            ) => {
+              await ledger.workCharge.run(
+                {
+                  credits: 8,
+                  description: 'Post',
+                  organizationId: orgId,
+                  source: ActivitySource.POST,
+                  userId,
+                  workloadId: `${options.chargeScope ?? `run-${ledger.charges.length}`}:skill`,
+                  workloadType: 'skill',
+                },
+                async () => undefined,
+              );
+              return {
+                draft: {
+                  content: 'hi',
+                  mediaUrls: [],
+                  metadata: {},
+                  type: 'text',
+                },
+              };
+            },
+          );
+          mockReviewablePostsService.create.mockRejectedValueOnce(
+            new Error('database unavailable'),
+          );
+        });
+
+        it('does not charge the generated item again on retry', async () => {
+          expect((await run()).status).toBe(ContentPlanItemStatus.FAILED);
+          expect(ledger.charges).toEqual([8]);
+
+          const retried = await run();
+
+          expect(retried.status).toBe(ContentPlanItemStatus.COMPLETED);
+          expect(ledger.charges).toEqual([8]);
+          expect(ledger.balance()).toBe(12);
+        });
+
+        it('charges again once the item was edited', async () => {
+          await run();
+          storedItem = { ...storedItem, prompt: 'Write about dogs' };
+
+          await run();
+
+          expect(ledger.charges).toEqual([8, 8]);
+        });
+      });
+
       it('does not count a completed item twice', async () => {
         await run();
         await run();
@@ -553,6 +617,7 @@ describe('ContentExecutionService', () => {
         expect.anything(),
         expect.anything(),
         userId,
+        { chargeScope: expect.any(String) },
       );
     });
 
@@ -589,6 +654,7 @@ describe('ContentExecutionService', () => {
         expect.objectContaining({ brandVoice: '## Brand Voice\n- Tone: warm' }),
         expect.anything(),
         userId,
+        { chargeScope: expect.any(String) },
       );
     });
 
@@ -615,6 +681,7 @@ describe('ContentExecutionService', () => {
         expect.objectContaining({ brandVoice: '' }),
         expect.anything(),
         userId,
+        { chargeScope: expect.any(String) },
       );
     });
 
@@ -732,6 +799,7 @@ describe('ContentExecutionService', () => {
           platforms: pipelineItem.platforms,
           publishMode: 'none',
         }),
+        { chargeScope: expect.any(String) },
       );
       expect(
         mockContentOrchestrationService.generateAndPublish.mock.calls[0][0],
