@@ -171,6 +171,126 @@ describe('AgentGenerationCostToolHandler', () => {
     );
   });
 
+  describe('#13592: video resolution the model cannot run', () => {
+    const KLING_4_5 = MODEL_KEYS.FAL_KLING_V4_5_PREVIEW;
+    const KLING_4 = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4;
+    const USD_PER_SECOND = { '480p': 0.1, '720p': 0.2, '1080p': 0.4 };
+    const videoRow = (key: string) =>
+      configuredProviderRow({
+        category: ModelCategory.VIDEO,
+        key,
+        providerCostUsd: null,
+        rateVersion: 'test-v1',
+        reviewedPricing: {
+          currency: 'USD',
+          rates: Object.entries(USD_PER_SECOND).map(
+            ([resolution, unitPriceUsd]) => ({
+              component: 'generation',
+              isPerOutput: true,
+              unit: 'second',
+              unitPriceUsd,
+              when: { resolution },
+            }),
+          ),
+          reviewStatus: 'approved',
+          sourceUrl: 'https://example.test/fictional',
+          verifiedAt: new Date().toISOString(),
+          version: 'test-v1',
+        },
+      });
+    const quote = (modelKey: string, resolution: string) =>
+      setup({ row: videoRow(modelKey) }).handler.execute(
+        { duration: 5, modelKey, resolution, type: 'video' },
+        ctx,
+      );
+
+    it('refuses 720p on Kling 4.5 and lists what it supports', async () => {
+      expect((await quote(KLING_4_5, '720p')).data?.estimate).toEqual({
+        credits: null,
+        status: 'unavailable',
+        unavailableDetail:
+          'This model does not support the requested resolution; use one of 480p, 1080p.',
+        unavailableReason:
+          AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+      });
+    });
+
+    it.each([
+      [KLING_4_5, '1080p', USD_PER_SECOND['1080p']],
+      [KLING_4_5, '1080P', USD_PER_SECOND['1080p']],
+      [KLING_4_5, '480p', USD_PER_SECOND['480p']],
+      [KLING_4, '720p', USD_PER_SECOND['720p']],
+    ])('quotes %s at %s', async (modelKey, resolution, usdPerSecond) => {
+      expect((await quote(modelKey, resolution)).data?.estimate).toEqual({
+        credits: applyMargin(usdPerSecond * 5, 1),
+        status: 'estimated',
+      });
+    });
+
+    it('moves Auto on to a model that runs the resolution', async () => {
+      expect(await quoteAuto([KLING_4_5, KLING_4])).toEqual({
+        credits: applyMargin(USD_PER_SECOND['720p'] * 5, 1),
+        isAutoPick: true,
+        modelKey: KLING_4,
+        status: 'estimated',
+      });
+    });
+
+    it('explains the first pick when no Auto candidate runs the resolution', async () => {
+      expect(await quoteAuto([KLING_4_5])).toEqual({
+        credits: null,
+        modelKey: KLING_4_5,
+        status: 'unavailable',
+        unavailableDetail: expect.stringContaining('480p, 1080p'),
+        unavailableReason:
+          AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+      });
+    });
+
+    /** A 720p Auto quote over `ranked`, best first, as the router excludes. */
+    async function quoteAuto(ranked: string[]) {
+      const estimateService = new AgentGenerationEstimateService(
+        {
+          selectModel: async ({
+            excludedModelKeys,
+          }: {
+            excludedModelKeys: readonly string[];
+          }) => {
+            const key = ranked.find(
+              (item) => !excludedModelKeys.includes(item),
+            );
+            if (!key) throw new BadRequestException('No model left');
+            return { modelDetails: { key } };
+          },
+        } as never,
+        { validateModelForOrg: async (key: string) => videoRow(key) } as never,
+        { error: vi.fn(), warn: vi.fn() } as never,
+        testModelCreditQuote({
+          findOne: async ({ key }: { key: string }) => videoRow(key),
+        } as never),
+        { buildPrompt: vi.fn() } as never,
+        testMediaTaskModel(),
+      );
+      const handler = new AgentGenerationCostToolHandler(
+        { getOrganizationCreditsBalance: async () => 42 } as never,
+        estimateService,
+        {} as never,
+        testMediaTaskModel(),
+      );
+      const result = await handler.execute(
+        {
+          duration: 5,
+          modelKey: 'auto',
+          prompt: 'Launch video',
+          resolution: '720p',
+          type: 'video',
+        },
+        ctx,
+      );
+      return result.data?.estimate;
+    }
+  });
+
   it('keeps a numeric zero balance', async () => {
     const { handler } = setup({ balance: 0 });
     const result = await handler.execute(
