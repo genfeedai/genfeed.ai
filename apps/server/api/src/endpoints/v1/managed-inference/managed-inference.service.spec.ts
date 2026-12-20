@@ -25,10 +25,11 @@ import type { ModelsService } from '@api/collections/models/services/models.serv
 import {
   ManagedInferenceOperation,
   ManagedInferenceProvider,
-  type ManagedInferenceRequestDto,
+  ManagedInferenceRequestDto,
 } from '@api/endpoints/v1/managed-inference/dto/managed-inference-request.dto';
 import type { ManagedInferenceAuthenticatedRequest } from '@api/endpoints/v1/managed-inference/interfaces/managed-inference.interfaces';
 import { ManagedInferenceService } from '@api/endpoints/v1/managed-inference/managed-inference.service';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import type { FalService } from '@api/services/integrations/fal/services/fal.service';
 import type { LeonardoAIService } from '@api/services/integrations/leonardoai/services/leonardoai.service';
 import type { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
@@ -212,7 +213,12 @@ describe('ManagedInferenceService', () => {
 
   it('charges the model price, whatever amount the caller sends', async () => {
     const { ledger, service } = setup();
-    const dto = { ...falImage, credits: 1 };
+    const dto: ManagedInferenceRequestDto =
+      await new ValidationPipe().transform(
+        { ...falImage, credits: 1 },
+        { metatype: ManagedInferenceRequestDto, type: 'body' },
+      );
+    expect(dto).not.toHaveProperty('credits');
 
     const { creditsDebited } = await service.execute(dto, request);
 
