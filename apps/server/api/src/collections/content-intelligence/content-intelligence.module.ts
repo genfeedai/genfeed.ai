@@ -15,12 +15,14 @@ import { PatternsController } from '@api/collections/content-intelligence/contro
 import { PlaybooksController } from '@api/collections/content-intelligence/controllers/playbooks.controller';
 import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
 import { ContentIntelligenceService } from '@api/collections/content-intelligence/services/content-intelligence.service';
+import { ContentTextChargeService } from '@api/collections/content-intelligence/services/content-text-charge.service';
 import { CreatorScraperService } from '@api/collections/content-intelligence/services/creator-scraper.service';
 import { PatternAnalyzerService } from '@api/collections/content-intelligence/services/pattern-analyzer.service';
 import { PatternStoreService } from '@api/collections/content-intelligence/services/pattern-store.service';
 import { PlaybookBuilderService } from '@api/collections/content-intelligence/services/playbook-builder.service';
 import { TopPerformerPromptContextService } from '@api/collections/content-intelligence/services/top-performer-prompt-context.service';
 import { ContentPerformanceModule } from '@api/collections/content-performance/content-performance.module';
+import { CreditsModule } from '@api/collections/credits/credits.module';
 import { MembersModule } from '@api/collections/members/members.module';
 import { PersonasCoreModule } from '@api/collections/personas/personas-core.module';
 import { AgentContextAssemblyModule } from '@api/services/agent-context-assembly/agent-context-assembly.module';
@@ -43,6 +45,7 @@ import { Module } from '@nestjs/common';
   exports: [
     ContentGeneratorService,
     ContentIntelligenceService,
+    ContentTextChargeService,
     CreatorScraperService,
     PatternAnalyzerService,
     PatternStoreService,
@@ -59,6 +62,7 @@ import { Module } from '@nestjs/common';
     ConfigModule,
     ContentPerformanceModule,
     ContentHarnessModule,
+    CreditsModule,
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     LlmDispatcherModule,
     MembersModule,
@@ -69,6 +73,7 @@ import { Module } from '@nestjs/common';
   providers: [
     ContentGeneratorService,
     ContentIntelligenceService,
+    ContentTextChargeService,
     CreatorScraperService,
     PatternAnalyzerService,
     PatternStoreService,

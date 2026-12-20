@@ -1,4 +1,7 @@
-import { GenerateContentDto } from '@api/collections/content-intelligence/dto/generate-content.dto';
+import {
+  DEFAULT_CONTENT_VARIATIONS,
+  GenerateContentDto,
+} from '@api/collections/content-intelligence/dto/generate-content.dto';
 import { type ContentPatternDocument } from '@api/collections/content-intelligence/schemas/content-pattern.schema';
 import { PatternStoreService } from '@api/collections/content-intelligence/services/pattern-store.service';
 import { PlaybookBuilderService } from '@api/collections/content-intelligence/services/playbook-builder.service';
@@ -544,7 +547,7 @@ export class ContentGeneratorService implements OnModuleInit {
     hasPatterns: boolean;
     items: ContentGenerationItem[];
   } {
-    const count = context.dto.variationsCount ?? 3;
+    const count = context.dto.variationsCount ?? DEFAULT_CONTENT_VARIATIONS;
     if (patterns.length === 0) {
       return { hasPatterns: false, items: [] };
     }
@@ -590,7 +593,7 @@ export class ContentGeneratorService implements OnModuleInit {
   ): Promise<GeneratedContent[]> {
     const results = await this.generateWithoutPatterns(
       state.dto,
-      state.dto.variationsCount ?? 3,
+      state.dto.variationsCount ?? DEFAULT_CONTENT_VARIATIONS,
       state.organizationId,
       state.systemPrompt,
     );

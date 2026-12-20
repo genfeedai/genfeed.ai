@@ -34,9 +34,24 @@ export class WorkChargeService {
    * that is not (a free fallback was used) gives the hold back too.
    */
   async run<T>(
-    { credits, workloadId, workloadType, ...charge }: WorkCharge,
+    charge: WorkCharge,
     work: () => Promise<T>,
     isBillable: (result: T) => boolean = () => true,
+  ): Promise<T> {
+    return this.runPriced(charge, work, (result) =>
+      isBillable(result) ? charge.credits : 0,
+    );
+  }
+
+  /**
+   * The same for work whose price depends on what came out: `credits` is the
+   * most it can cost, `price` what this result costs. A result priced at
+   * nothing gives the whole hold back.
+   */
+  async runPriced<T>(
+    { credits, workloadId, workloadType, ...charge }: WorkCharge,
+    work: () => Promise<T>,
+    price: (result: T) => number,
   ): Promise<T> {
     const { organizationId } = charge;
     const previous = await this.credits.findReservationForWorkload({
@@ -60,7 +75,8 @@ export class WorkChargeService {
       await releaseTextCredits(this.credits, hold, organizationId);
       throw error;
     }
-    if (!isBillable(result)) {
+    const actualCredits = Math.min(price(result), credits);
+    if (actualCredits <= 0) {
       await releaseTextCredits(this.credits, hold, organizationId);
       return result;
     }
@@ -68,7 +84,7 @@ export class WorkChargeService {
     try {
       await settleTextCredits(this.credits, hold, {
         ...charge,
-        actualCredits: credits,
+        actualCredits,
         settlementIdempotencyKey: `${workloadType}:${workloadId}:settled`,
       });
     } catch (error: unknown) {

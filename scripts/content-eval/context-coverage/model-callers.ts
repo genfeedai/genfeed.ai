@@ -68,6 +68,7 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
         'services/integrations/xai/services/xai.service.ts',
         'services/harness/media-prompt-enhancement.service.ts',
         'services/prompt-enhancement/prompt-enhancement.service.ts',
+        'collections/content-intelligence/services/content-text-charge.service.ts',
         'services/skill-executor/skill-charge.service.ts',
       ],
     ),

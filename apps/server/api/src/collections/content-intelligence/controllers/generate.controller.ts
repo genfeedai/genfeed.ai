@@ -1,9 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { resolveGenerationBrandIdForCaller } from '@api/collections/api-keys/utils/resolve-generation-brand-for-caller.util';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
-import { GenerateContentDto } from '@api/collections/content-intelligence/dto/generate-content.dto';
+import {
+  DEFAULT_CONTENT_VARIATIONS,
+  GenerateContentDto,
+} from '@api/collections/content-intelligence/dto/generate-content.dto';
 import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
+import { ContentTextChargeService } from '@api/collections/content-intelligence/services/content-text-charge.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -11,7 +16,8 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ActivitySource, ApiKeyScope } from '@genfeedai/contracts';
+import { sourcePostVariationCredits } from '@genfeedai/contracts/constants';
 import type { JsonApiCollectionResponse } from '@genfeedai/contracts/interfaces';
 import { GeneratedContentSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -24,6 +30,7 @@ import type { Request } from 'express';
 export class GenerateController {
   constructor(
     private readonly contentGeneratorService: ContentGeneratorService,
+    private readonly contentTextCharge: ContentTextChargeService,
     private readonly apiKeysService: ApiKeysService,
     private readonly brandsService: BrandsService,
     private readonly membersService: MembersService,
@@ -42,15 +49,37 @@ export class GenerateController {
     const organizationId = user.organizationId;
     const brandId = await this.resolveBrandId(dto, user);
 
-    const model = await this.textTaskModel.personalDefault('copywriting', {
-      organizationId,
-      userId: user.userId ?? user.id,
-    });
+    const userId = user.userId ?? user.id;
+    const variationsCount = dto.variationsCount ?? DEFAULT_CONTENT_VARIATIONS;
+    const personalModel = await this.textTaskModel.personalDefault(
+      'copywriting',
+      { organizationId, userId },
+    );
 
-    const results = await this.contentGeneratorService.generateContentWorkflow(
-      user.userId ?? user.id,
-      organizationId,
-      { ...dto, brandId, model },
+    const results = await this.contentTextCharge.run(
+      {
+        brandId,
+        credits: sourcePostVariationCredits(variationsCount),
+        description: 'Content generation',
+        model: personalModel,
+        organizationId,
+        platform: dto.platform,
+        source: ActivitySource.POST_GENERATION,
+        userId,
+        workloadId: randomUUID(),
+        workloadType: 'content-intelligence-generate',
+      },
+      (model) =>
+        this.contentGeneratorService.generateContentWorkflow(
+          userId,
+          organizationId,
+          { ...dto, brandId, model, variationsCount },
+        ),
+      // A filled-in pattern used no model, so it costs nothing.
+      (written) =>
+        sourcePostVariationCredits(
+          written.filter(({ isTemplate }) => !isTemplate).length,
+        ),
     );
 
     return GeneratedContentSerializer.serializeCollection(results);

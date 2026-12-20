@@ -19,6 +19,9 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+/** How many variations a request gets when it names no number. */
+export const DEFAULT_CONTENT_VARIATIONS = 3;
+
 export class GenerateContentDto {
   @IsEnum(ContentIntelligencePlatform)
   @ApiProperty({
@@ -89,7 +92,7 @@ export class GenerateContentDto {
   @Min(1)
   @Max(10)
   @ApiProperty({
-    default: 3,
+    default: DEFAULT_CONTENT_VARIATIONS,
     description: 'Number of content variations to generate',
     maximum: 10,
     minimum: 1,
