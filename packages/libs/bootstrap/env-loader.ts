@@ -5,8 +5,8 @@ import {
   type TrustProxySetting,
 } from '@genfeedai/config/deployment';
 import { createWideEventMiddleware } from '@libs/logger/wide-event/wide-event.http';
-import type { WideEventHttpSink } from '@libs/logger/wide-event/wide-event.lifecycle';
 import { resolveServiceIdentity } from '@libs/logger/wide-event/wide-event.trace';
+import type { WideEventHttpSink } from '@libs/logger/wide-event/wide-event.webhook-rejection';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import * as dotenv from 'dotenv';
 import type { Request, Response } from 'express';

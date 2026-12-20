@@ -1,18 +1,17 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { runWithWideEvent } from './wide-event.context';
 import type { WideEventServiceIdentity } from './wide-event.interface';
-import {
-  finishWideEvent,
-  startWideEvent,
-  type WideEventHttpSink,
-} from './wide-event.lifecycle';
+import { finishWideEvent, startWideEvent } from './wide-event.lifecycle';
 import { deriveSecurityEvent } from './wide-event.security';
 import {
   readHeader,
   resolveRequestId,
   resolveTraceContext,
 } from './wide-event.trace';
-import { createWebhookRejectionMonitor } from './wide-event.webhook-rejection';
+import {
+  createWebhookRejectionMonitor,
+  type WideEventHttpSink,
+} from './wide-event.webhook-rejection';
 
 /** Health probes fire every few seconds and carry no business context. */
 const HEALTH_PATH_PATTERN = /^\/(?:v\d+\/)?health(?:\/|$)/;

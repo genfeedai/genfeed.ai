@@ -15,11 +15,6 @@ export interface WideEventSink {
   wideEvent(event: WideEventRecord): void;
 }
 
-/** A request sink also takes the errors that only show across many requests. */
-export interface WideEventHttpSink extends WideEventSink {
-  error(message: string): void;
-}
-
 export interface StartedWideEvent {
   event: WideEventRecord;
   startedAt: number;

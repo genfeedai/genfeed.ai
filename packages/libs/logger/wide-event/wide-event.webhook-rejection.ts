@@ -1,5 +1,10 @@
 import type { Request } from 'express';
-import type { WideEventHttpSink } from './wide-event.lifecycle';
+import type { WideEventSink } from './wide-event.lifecycle';
+
+/** A request sink also takes the errors that only show across many requests. */
+export interface WideEventHttpSink extends WideEventSink {
+  error(message: string): void;
+}
 
 export const WEBHOOK_REJECTION_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const WEBHOOK_REJECTION_THRESHOLD = 3;
