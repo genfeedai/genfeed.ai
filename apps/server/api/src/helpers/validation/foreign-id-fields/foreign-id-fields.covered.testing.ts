@@ -282,6 +282,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       fields: ['CreateArticleDeliveryDto.brandId'],
       spec: 'collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
     },
+    {
+      // The connection is looked up among those the caller signed in to inside
+      // their own organization: one of another organization or another person
+      // is not found and no link is stored.
+      fields: ['ConnectXAccountDto.credentialId'],
+      spec: 'services/bot-account-links/bot-account-links.service.spec.ts',
+    },
   ];
 
 export const COVERED_FOREIGN_ID_FIELDS: readonly string[] =
