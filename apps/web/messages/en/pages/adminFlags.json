@@ -5,6 +5,10 @@
       "label": "Agent",
       "description": "The full-page agent conversation, its threads, runs and memories."
     },
+    "x_mentions": {
+      "label": "X mentions",
+      "description": "Start an agent thread by mentioning Genfeed on X. X bills each mention, and mentions stop for the month at the spending limit."
+    },
     "studio": {
       "label": "Studio",
       "description": "Generate (Playground), where a prompt becomes an image or video. Each other app has its own switch."

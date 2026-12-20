@@ -1,4 +1,5 @@
 import { AdminRecapService } from '@api/services/admin-recap/admin-recap.service';
+import { XMentionSubscriptionService } from '@api/services/reply-bot/x-mention-subscription.service';
 import { Injectable } from '@nestjs/common';
 import { CronCredentialsService } from '@workers/crons/credentials/cron.credentials.service';
 import { CronCreditsService } from '@workers/crons/credits/cron.credits.service';
@@ -16,7 +17,7 @@ import {
 import { PlatformSearchSchedulesService } from '@workers/scheduling/platform-search-schedules.service';
 import { DailyBriefScheduleService } from './daily-brief-schedule.service';
 
-/** Billing, credential, email, admin recap, social listening, notification-retention and queue-metrics tasks. */
+/** Billing, credential, email, admin recap, social listening, X mention subscription, notification-retention and queue-metrics tasks. */
 @Injectable()
 export class PlatformAccountTaskHandlers {
   constructor(
@@ -32,6 +33,7 @@ export class PlatformAccountTaskHandlers {
     private readonly search: PlatformSearchSchedulesService,
     private readonly history: ChannelHistoryService,
     private readonly listeningTopics: CronListeningTopicsService,
+    private readonly xMentions: XMentionSubscriptionService,
   ) {}
 
   createHandlers() {
@@ -63,6 +65,8 @@ export class PlatformAccountTaskHandlers {
         this.queueMetrics.publishQueueMetrics(),
       [PLATFORM_SCHEDULED_TASKS.REFERRAL_REWARD_SETTLEMENT]: () =>
         this.credits.settleReferralRewards(),
+      [PLATFORM_SCHEDULED_TASKS.X_MENTION_SUBSCRIPTION]: () =>
+        this.xMentions.reconcile(),
     } satisfies Partial<
       Record<
         (typeof PLATFORM_SCHEDULED_TASKS)[keyof typeof PLATFORM_SCHEDULED_TASKS],
