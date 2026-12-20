@@ -5,7 +5,11 @@ import { isAnalyticsCollectionAuthorizationFailure } from '@api/analytics/analyt
 import { AnalyticsSocialCollectionService } from '@api/analytics/services/analytics-social-collection.service';
 import { AnalyticsTwitterCollectionService } from '@api/analytics/services/analytics-twitter-collection.service';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
-import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
+import {
+  ContentGeneratorService,
+  type GeneratedContent,
+} from '@api/collections/content-intelligence/services/content-generator.service';
+import { ContentTextChargeService } from '@api/collections/content-intelligence/services/content-text-charge.service';
 import { OutliersService } from '@api/collections/outliers/services/outliers.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { filterSourcePostVariations } from '@api/collections/posts/services/source-post-variation-output.util';
@@ -26,11 +30,15 @@ import { ContentQualityScorerService } from '@api/services/content-quality/conte
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
+  ActivitySource,
   ContentIntelligencePlatform,
   CredentialPlatform,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { isPublishApprovalRequired } from '@genfeedai/contracts/constants';
+import {
+  GENERATE_CONTENT_TEXT_CREDITS,
+  isPublishApprovalRequired,
+} from '@genfeedai/contracts/constants';
 import type { IBrandAgentAutoPublish } from '@genfeedai/contracts/interfaces';
 import {
   CredentialPlatform as PrismaCredentialPlatform,
@@ -601,17 +609,47 @@ export class DailyPublishingService implements OnModuleInit {
     });
     if (post.description.trim()) return state;
     if (!state.source) throw new Error('Daily content source is missing');
-    const generated = await this.moduleRef
+    const { source } = state;
+    const platform =
+      state.platform === 'twitter'
+        ? ContentIntelligencePlatform.TWITTER
+        : ContentIntelligencePlatform.LINKEDIN;
+    // Writing, checking and saving are one paid piece of work: text that is
+    // rejected or never saved costs nothing.
+    await this.moduleRef.get(ContentTextChargeService, { strict: false }).run(
+      {
+        brandId: state.request.brandId,
+        credits: GENERATE_CONTENT_TEXT_CREDITS,
+        description: 'Daily publishing post',
+        organizationId: action.context.organizationId,
+        platform,
+        source: ActivitySource.POST_GENERATION,
+        userId: action.context.userId,
+        workloadId: state.postId as string,
+        workloadType: 'daily-publishing-post',
+      },
+      (model) => this.writePost(action, { ...state, source }, platform, model),
+      ({ isTemplate }) => (isTemplate ? 0 : GENERATE_CONTENT_TEXT_CREDITS),
+    );
+    return state;
+  }
+
+  /** Writes the post, refuses text that repeats other content, and saves it. */
+  private async writePost(
+    action: SystemWorkflowActionRequest,
+    state: DailyState & { source: DailySource },
+    platform: ContentIntelligencePlatform,
+    model: string,
+  ): Promise<GeneratedContent> {
+    const [generated] = await this.moduleRef
       .get(ContentGeneratorService, { strict: false })
       .generateContentWorkflow(
         action.context.userId,
         action.context.organizationId,
         {
           brandId: state.request.brandId,
-          platform:
-            state.platform === 'twitter'
-              ? ContentIntelligencePlatform.TWITTER
-              : ContentIntelligencePlatform.LINKEDIN,
+          model,
+          platform,
           topic: state.source.text.slice(0, 2000),
           variationsCount: 1,
           additionalContext: [
@@ -625,7 +663,7 @@ export class DailyPublishingService implements OnModuleInit {
           ],
         },
       );
-    const text = generated[0]?.content?.trim();
+    const text = generated?.content?.trim();
     if (
       !text ||
       !filterSourcePostVariations([text], state.source.text, state.platform)
@@ -680,7 +718,7 @@ export class DailyPublishingService implements OnModuleInit {
         data: { description: text },
       });
     });
-    return state;
+    return generated;
   }
   private async evaluate(
     action: SystemWorkflowActionRequest,

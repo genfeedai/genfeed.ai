@@ -3,7 +3,10 @@ import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.serv
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { GenerateController } from '@api/collections/content-intelligence/controllers/generate.controller';
 import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
+import { createContentTextLedger } from '@api/collections/content-intelligence/services/content-text-charge.fixture';
+import { ContentTextChargeService } from '@api/collections/content-intelligence/services/content-text-charge.service';
 import { MembersService } from '@api/collections/members/services/members.service';
+import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -40,6 +43,7 @@ describe('GenerateController', () => {
 
   describe('generate', () => {
     let controller: GenerateController;
+    let ledger: ReturnType<typeof createContentTextLedger>;
     let contentGeneratorService: {
       generateContentWorkflow: ReturnType<typeof vi.fn>;
     };
@@ -104,10 +108,16 @@ describe('GenerateController', () => {
         findOne: vi.fn().mockResolvedValue(null),
       };
 
+      ledger = createContentTextLedger({ balance: 10 });
+
       const module = await Test.createTestingModule({
         controllers: [GenerateController],
         providers: [
           { provide: TextTaskModelService, useValue: testTextTaskModel() },
+          {
+            provide: ContentTextChargeService,
+            useValue: ledger.contentTextCharge,
+          },
           {
             provide: ContentGeneratorService,
             useValue: contentGeneratorService,
@@ -171,6 +181,58 @@ describe('GenerateController', () => {
         expect.any(String),
         expect.any(Object),
       );
+    });
+
+    describe('charge', () => {
+      const generate = (variationsCount?: number) => {
+        stubValidBrands(['b1']);
+        return controller.generate({} as Request, mockUser, {
+          brandId: 'b1',
+          variationsCount,
+        } as never);
+      };
+
+      it('charges one credit for each variation the model wrote', async () => {
+        contentGeneratorService.generateContentWorkflow.mockResolvedValue([
+          { content: 'One' },
+          { content: 'Two' },
+          { content: 'Filled-in pattern', isTemplate: true },
+        ]);
+
+        await generate();
+
+        expect(ledger.balance()).toBe(8);
+        expect(ledger.heldCredits()).toBe(0);
+      });
+
+      it('charges each request, also when two are the same', async () => {
+        await generate(1);
+        await generate(1);
+
+        expect(ledger.balance()).toBe(8);
+      });
+
+      it('refuses a request the balance cannot cover before writing', async () => {
+        await expect(generate(11)).rejects.toBeInstanceOf(
+          InsufficientCreditsException,
+        );
+
+        expect(
+          contentGeneratorService.generateContentWorkflow,
+        ).not.toHaveBeenCalled();
+        expect(ledger.balance()).toBe(10);
+      });
+
+      it('costs nothing when generation fails', async () => {
+        contentGeneratorService.generateContentWorkflow.mockRejectedValue(
+          new Error('Provider unavailable'),
+        );
+
+        await expect(generate()).rejects.toThrow('Provider unavailable');
+
+        expect(ledger.balance()).toBe(10);
+        expect(ledger.heldCredits()).toBe(0);
+      });
     });
 
     describe('brand resolution (#5219/#5292 — generation always has an explicit brand)', () => {

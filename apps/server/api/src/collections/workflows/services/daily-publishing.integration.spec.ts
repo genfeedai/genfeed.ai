@@ -1,6 +1,8 @@
 import { AnalyticsSocialCollectionService } from '@api/analytics/services/analytics-social-collection.service';
 import { AnalyticsTwitterCollectionService } from '@api/analytics/services/analytics-twitter-collection.service';
 import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
+import { createContentTextLedger } from '@api/collections/content-intelligence/services/content-text-charge.fixture';
+import { ContentTextChargeService } from '@api/collections/content-intelligence/services/content-text-charge.service';
 import { OutliersService } from '@api/collections/outliers/services/outliers.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
@@ -56,7 +58,8 @@ function matches(row: Row, where: Record<string, unknown>): boolean {
   });
 }
 
-function harness() {
+function harness({ balance = 100 }: { balance?: number } = {}) {
+  const credits = createContentTextLedger({ balance });
   const rows: Row[] = [];
   const accounts: Row[] = [
     {
@@ -219,6 +222,7 @@ function harness() {
     [SystemWorkflowRunnerService, runner],
     [OutliersService, outliers],
     [ContentGeneratorService, generator],
+    [ContentTextChargeService, credits.contentTextCharge],
     [TrendsService, trends],
     [ContentQualityScorerService, scorer],
     [PostsService, posts],
@@ -313,6 +317,7 @@ function harness() {
     return engine.execute(executable, { executionId, maxRetries: 0 });
   };
   return {
+    credits,
     ledger,
     generatedCount: () => generatedCount,
     rows,
@@ -502,5 +507,51 @@ describe('daily publishing executable graph', () => {
       fixture.rows.filter((row) => row.targetExecutionState === 'scheduled'),
     ).toHaveLength(1);
     expect(fixture.rows.some((row) => row.targetError)).toBe(true);
+  });
+
+  it('charges two credits for each post it writes, once a day', async () => {
+    const fixture = harness();
+    expectCompleted(await fixture.run('first'));
+    expectCompleted(await fixture.run('same-day-rerun'));
+
+    expect(fixture.generatedCount()).toBe(2);
+    expect(fixture.credits.charges).toEqual([2, 2]);
+    expect(fixture.credits.heldCredits()).toBe(0);
+  });
+
+  it('does not charge for a post that repeats an earlier one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-06T08:00:00Z'));
+    const fixture = harness();
+    fixture.generator.generateContentWorkflow.mockResolvedValue([
+      { content: 'The same words every day, for every account we publish to.' },
+    ]);
+    expectCompleted(await fixture.run('first'));
+    expect(fixture.credits.charges).toEqual([2, 2]);
+
+    vi.setSystemTime(new Date('2026-09-07T08:00:00Z'));
+    expectCompleted(await fixture.run('tomorrow'));
+
+    expect(fixture.rows).toHaveLength(4);
+    expect(fixture.credits.charges).toEqual([2, 2]);
+    expect(fixture.credits.heldCredits()).toBe(0);
+  });
+
+  it('writes nothing without usage left and records why on the post', async () => {
+    const fixture = harness({ balance: 0 });
+    expectCompleted(await fixture.run('no-usage'));
+
+    expect(fixture.generatedCount()).toBe(0);
+    expect(fixture.ledger.scheduledBatches).toEqual([]);
+    expect(fixture.rows.map((row) => row.targetError)).toEqual([
+      {
+        message: 'Insufficient credits: 2 required, 0 available',
+        node: 'generate',
+      },
+      {
+        message: 'Insufficient credits: 2 required, 0 available',
+        node: 'generate',
+      },
+    ]);
   });
 });
