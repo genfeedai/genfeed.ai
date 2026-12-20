@@ -603,4 +603,38 @@ describe.skipIf(!connectionString)('activity folding on PostgreSQL', () => {
       'video-tx': 'video-row',
     });
   });
+
+  it('hands the rows over when the one standing for them changes group', async () => {
+    const service = new ActivitiesService(prisma, createMockLogger());
+    await asset('elsewhere');
+    await video('video');
+    await activity('video-rerun', idOf('video'), ActivityKey.VIDEO_COMPLETED, {
+      createdAt: at(5),
+    });
+    await charge('video-tx', { metadata: { assetId: idOf('video') } });
+    await postEvent('post-1', 1);
+    await postEvent('post-2', 2);
+    await postEvent('post-3', 3);
+    await foldAll();
+
+    await runWithTenantContext({ organizationId: orgId }, async () => {
+      await service.patch(idOf('video-rerun'), { entityId: idOf('elsewhere') });
+      await service.patch(idOf('post-3'), { key: ActivityKey.POST_FAILED });
+      await service.patch(idOf('post-1'), { key: ActivityKey.POST_FAILED });
+    });
+
+    expect(await marks()).toEqual({ 'video-tx': 'video-row' });
+  });
+
+  it("refuses a mark that names another organization's row", async () => {
+    await postEvent('post-1', 1);
+    await postEvent('post-foreign', 2, { organizationId: otherOrgId });
+
+    await expect(
+      database().activity.update({
+        data: { foldedIntoId: idOf('post-foreign') },
+        where: { id: idOf('post-1') },
+      }),
+    ).rejects.toThrow(/foreign key/i);
+  });
 });
