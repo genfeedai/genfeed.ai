@@ -6,12 +6,12 @@ describe('legacy runtime configuration import', () => {
     expect(
       legacyRuntimeSettings({
         MAX_TOKENS: '8000',
-        TRAINING_CUSTOM_MODEL_CREDITS_COST: '0',
+        TRAINING_TRAINING_CREDITS_COST: '0',
         RESEND_FROM_EMAIL: 'Genfeed <notifications@example.com>',
       }),
     ).toEqual({
       generationMaxTokens: 8000,
-      customModelCreditsCost: 0,
+      trainingCreditsCost: 0,
       emailFromAddress: 'Genfeed <notifications@example.com>',
     });
   });

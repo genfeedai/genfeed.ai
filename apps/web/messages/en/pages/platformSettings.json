@@ -101,7 +101,6 @@
       "generationMaxTokens": "Max output tokens",
       "typedDecisionTimeoutMs": "Timeout (ms)",
       "trainingCreditsCost": "Training (per 1,000 steps)",
-      "customModelCreditsCost": "Custom model",
       "replicateModelHardware": "Hardware",
       "replicateModelVisibility": "Visibility",
       "replicateTrainerModel": "Trainer model",

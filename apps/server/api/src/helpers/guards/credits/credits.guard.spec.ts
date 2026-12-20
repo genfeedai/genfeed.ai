@@ -198,7 +198,6 @@ describe('CreditsGuard', () => {
         ? {
             amount: 1,
             description: 'Prompt enhancement',
-            isBodyModelIgnored: true,
             skipWhenBodyAttribute: 'isSkipEnhancement',
           }
         : undefined,
@@ -434,11 +433,14 @@ describe('CreditsGuard', () => {
       [
         'training-model',
         { cost: 99, key: 'training-model', label: 'Training model' },
-        5,
+        99,
       ],
       [MODEL_KEYS.REPLICATE_FAST_FLUX_TRAINER, null, 500],
-      ['genfeedai/custom/model', null, 5],
-      ['fal-ai/unknown-model', null, 5],
+      [
+        'genfeedai/custom/model',
+        { cost: 12, key: 'genfeedai/custom/model' },
+        12,
+      ],
     ])('prices %s consistently', async (model, record, expectedCredits) => {
       vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(
         source === 'decorator' ? { modelKey: model } : {},
@@ -457,34 +459,84 @@ describe('CreditsGuard', () => {
       });
     });
 
-    it('rejects missing non-provider models', async () => {
+    it.each([
+      'missing-model',
+      'genfeedai/custom/model',
+      'fal-ai/unknown-model',
+      'some-owner/unknown-model',
+    ])('refuses %s, which has no price, without a hold', async (model) => {
       vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(
-        source === 'decorator' ? { modelKey: 'missing-model' } : {},
+        source === 'decorator' ? { modelKey: model } : {},
       );
       modelsService.findOne.mockResolvedValue(null);
 
       await expect(
-        guard.canActivate(
-          createContext(source === 'body' ? { model: 'missing-model' } : {}),
-        ),
+        guard.canActivate(createContext(source === 'body' ? { model } : {})),
       ).rejects.toThrow();
+      expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
     });
   });
 
-  it('keeps the body model ahead of the decorator default', async () => {
-    vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue({
-      modelKey: 'default-model',
+  describe('a route that declares its own price', () => {
+    const prices: Record<string, number> = {
+      'body-model': 3,
+      'default-model': 40,
+    };
+
+    beforeEach(() => {
+      modelsService.findOne.mockImplementation(({ key }: { key: string }) =>
+        Promise.resolve(key in prices ? { cost: prices[key], key } : null),
+      );
     });
-    modelsService.findOne.mockResolvedValue({ cost: 7, key: 'body-model' });
 
-    await guard.canActivate(createContext({ model: 'body-model' }));
+    it.each([
+      ['a model', { modelKey: 'default-model' }, 40],
+      ['an amount', { amount: 200 }, 200],
+      [
+        'the trainer',
+        { modelKey: MODEL_KEYS.REPLICATE_FAST_FLUX_TRAINER },
+        500,
+      ],
+    ])(
+      'keeps the price of %s whatever the body asks for',
+      async (_label, config, credits) => {
+        vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(config);
 
-    expect(modelsService.findOne).toHaveBeenCalledWith({ key: 'body-model' });
-    expect(
-      modelsService.findOne.mock.calls.every(
-        ([input]) => input.key === 'body-model',
-      ),
-    ).toBe(true);
+        for (const body of [
+          {},
+          { model: 'body-model' },
+          { modelKey: 'body-model' },
+          { data: { attributes: { model: 'body-model' } } },
+          { autoSelectModel: true },
+        ]) {
+          const context = createContext(body);
+          await expect(guard.canActivate(context)).resolves.toBe(true);
+          expect(creditsUtilsService.reserveCredits).toHaveBeenLastCalledWith(
+            expect.objectContaining({ amount: credits }),
+          );
+          expect(
+            context.switchToHttp().getRequest().creditsConfig,
+          ).toMatchObject({ amount: credits });
+        }
+      },
+    );
+
+    it('prices the requested model when the route runs it', async () => {
+      vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue({
+        isBodyModelPriced: true,
+        modelKey: 'default-model',
+      });
+
+      await guard.canActivate(createContext({ model: 'body-model' }));
+      expect(creditsUtilsService.reserveCredits).toHaveBeenLastCalledWith(
+        expect.objectContaining({ amount: 3 }),
+      );
+
+      await guard.canActivate(createContext());
+      expect(creditsUtilsService.reserveCredits).toHaveBeenLastCalledWith(
+        expect.objectContaining({ amount: 40 }),
+      );
+    });
   });
 
   it('bills from providerCostUsd × applyMargin so admin margin applies live', async () => {
@@ -912,7 +964,6 @@ describe('CreditsGuard', () => {
       vi.spyOn(reflector, 'getAllAndOverride').mockImplementation((key) =>
         key === CREDITS_KEY
           ? {
-              isBodyModelIgnored: true,
               modelKey: MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE,
             }
           : undefined,
@@ -1074,19 +1125,6 @@ describe('CreditsGuard', () => {
     expect(
       (req.creditsConfig as Record<string, unknown>)?.deferred,
     ).toBeUndefined();
-  });
-
-  it('applies fallback pricing for dynamic fal destinations', async () => {
-    vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue({});
-    const ctx = createContext({ model: 'fal-ai/flux-2-pro' });
-    const result = await guard.canActivate(ctx);
-    expect(result).toBe(true);
-    expect(modelsService.findOne).toHaveBeenCalledWith({
-      key: 'fal-ai/flux-2-pro',
-    });
-    expect(
-      creditsUtilsService.checkOrganizationCreditsAvailable,
-    ).toHaveBeenCalled();
   });
 
   it('throws when user has no organization', async () => {

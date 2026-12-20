@@ -229,11 +229,6 @@ export default function PlatformFeatureSettingsFields({
           translate('runtime.trainingCreditsCost'),
           { isInteger: false, max: 1000000, min: 0 },
         )}
-        {numberField(
-          'customModelCreditsCost',
-          translate('runtime.customModelCreditsCost'),
-          { isInteger: false, max: 1000000, min: 0 },
-        )}
       </PlatformSettingsGroup>
     );
   }

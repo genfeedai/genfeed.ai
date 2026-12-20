@@ -25,7 +25,6 @@ The importer never changes the recording window, clears delivery history, or rep
 | `MAX_TOKENS` | Maximum text generation tokens (`generationMaxTokens`) |
 | `TYPED_DECISION_TIMEOUT_MS` | Typed decision timeout (ms) (`typedDecisionTimeoutMs`) |
 | `TRAINING_TRAINING_CREDITS_COST` | Training credits per 1,000 steps (`trainingCreditsCost`) |
-| `TRAINING_CUSTOM_MODEL_CREDITS_COST` | Custom model credits (`customModelCreditsCost`) |
 | `REPLICATE_MODEL_HARDWARE` | Training model hardware (`replicateModelHardware`) |
 | `REPLICATE_MODEL_VISIBILITY` | Training model visibility (`replicateModelVisibility`) |
 | `REPLICATE_MODELS_TRAINER` | Replicate trainer model (`replicateTrainerModel`) |

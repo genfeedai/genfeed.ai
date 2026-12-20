@@ -8,7 +8,6 @@ import {
   isReplicateDestination,
   isReplicateVersionId,
   isTrainerKey,
-  isTrainingKey,
 } from '@api/collections/models/utils/model-key.util';
 import { ModelProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
@@ -317,45 +316,6 @@ describe('model-key.util', () => {
     it('rejects non-string and empty inputs', () => {
       expect(isReplicateVersionId(undefined)).toBe(false);
       expect(isReplicateVersionId('')).toBe(false);
-    });
-  });
-
-  describe('isTrainingKey', () => {
-    it('returns true for the new genfeed-ai/owner/model format', () => {
-      expect(isTrainingKey('genfeed-ai/663a1b/6721cf')).toBe(true);
-    });
-
-    it('returns true for the legacy genfeedai/owner/model format', () => {
-      expect(isTrainingKey('genfeedai/663a1b/6721cf')).toBe(true);
-    });
-
-    it('is case-insensitive on the namespace prefix', () => {
-      expect(isTrainingKey('GENFEED-AI/663a1b/6721cf')).toBe(true);
-      expect(isTrainingKey('GenfeedAI/663a1b/6721cf')).toBe(true);
-    });
-
-    it('returns false for a base genfeed-ai model with only 2 segments', () => {
-      expect(isTrainingKey('genfeed-ai/flux-dev')).toBe(false);
-    });
-
-    it('returns false when there are more than 3 segments', () => {
-      expect(isTrainingKey('genfeed-ai/663a1b/6721cf/extra')).toBe(false);
-    });
-
-    it('returns false for non-genfeed model keys', () => {
-      expect(isTrainingKey('google/imagen-4')).toBe(false);
-      expect(isTrainingKey('fal-ai/flux/dev')).toBe(false);
-    });
-
-    it('returns false for null, undefined, and empty string', () => {
-      expect(isTrainingKey(null)).toBe(false);
-      expect(isTrainingKey(undefined)).toBe(false);
-      expect(isTrainingKey('')).toBe(false);
-    });
-
-    it('returns false for non-string inputs', () => {
-      expect(isTrainingKey(42)).toBe(false);
-      expect(isTrainingKey({})).toBe(false);
     });
   });
 

@@ -277,7 +277,6 @@ describe('VideosReframeController', () => {
     ).toEqual({
       description: 'Video reframe',
       settlement: 'completion',
-      isBodyModelIgnored: true,
       modelKey: MODEL_KEYS.REPLICATE_LUMA_REFRAME_VIDEO,
       source: ActivitySource.VIDEO_REFRAME,
     });

@@ -47,7 +47,6 @@ export class HookRemixCreditsGuard implements CanActivate {
     const result = await this.creditsGuard.admit(admission, {
       amount: HOOK_REMIX_CREDITS_PER_VIDEO,
       description: 'Hook remix',
-      isBodyModelIgnored: true,
     });
     request.creditsConfig = admission.creditsConfig;
     return result;
