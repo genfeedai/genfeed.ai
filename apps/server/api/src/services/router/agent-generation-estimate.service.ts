@@ -39,7 +39,10 @@ import {
   AgentGenerationQuoteUnavailableReason,
   type ModelBillableQuoteSnapshot,
 } from '@genfeedai/contracts/interfaces';
-import { getDefaultVideoResolution } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
+import {
+  getDefaultVideoResolution,
+  getVideoResolutionsByModel,
+} from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 import { isAutoStudioModelKey } from '@genfeedai/pricing';
 import type { Model } from '@genfeedai/prisma';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
@@ -116,6 +119,22 @@ function unavailableQuote(
     ...(unavailableDetail ? { unavailableDetail } : {}),
     unavailableReason,
   };
+}
+
+/**
+ * The requested resolution in the catalogue's spelling, matched in any case as
+ * dispatch does; undefined when the model does not offer it. A model without a
+ * resolution table keeps the request as sent.
+ */
+function matchVideoResolution(
+  modelKey: string,
+  requested: string,
+): string | undefined {
+  const options = getVideoResolutionsByModel(modelKey);
+  if (options.length === 0) return requested;
+  return options.find(
+    ({ value }) => value.toLowerCase() === requested.toLowerCase(),
+  )?.value;
 }
 
 function isPricingUnresolved(error: unknown): boolean {
@@ -215,12 +234,13 @@ export class AgentGenerationEstimateService {
     const maxAttempts = Number.isFinite(maxCredits)
       ? MAX_AUTO_BUDGET_ATTEMPTS
       : MAX_AUTO_PRICING_ATTEMPTS;
-    const unpriced: string[] = [];
+    let firstRefused: PreparedAgentGenerationQuote | undefined;
     const skipped: string[] = [];
     let cheapest: PreparedAgentGenerationQuote | undefined;
     // Auto must land on a model that quotes: one the router ranks first but
-    // the exact tariff cannot price is skipped for the next, never reported
-    // as the answer while a priced model exists.
+    // the exact tariff cannot price, or a video model without the requested
+    // resolution, is skipped for the next, never reported as the answer while
+    // a priced model exists.
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       let modelKey: string;
       try {
@@ -253,23 +273,22 @@ export class AgentGenerationEstimateService {
         skipped.push(modelKey);
         continue;
       }
-      if (
-        !isAuto ||
-        quote.isAvailable ||
-        quote.unavailableReason !==
-          AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED
-      ) {
-        return quote;
-      }
-      unpriced.push(modelKey);
+      const canTryNextModel =
+        quote.unavailableReason ===
+          AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED ||
+        (input.category === 'video' &&
+          quote.unavailableReason ===
+            AgentGenerationQuoteUnavailableReason.MISSING_SETTING);
+      if (!isAuto || quote.isAvailable || !canTryNextModel) return quote;
+      firstRefused ??= { ...quote, modelKey };
       skipped.push(modelKey);
     }
     if (cheapest) return cheapest;
-    // Every candidate Auto tried was unpriceable: name the first, the one the
+    // Every candidate Auto tried was refused: report the first, the one the
     // user would have been sent to.
-    return unavailableQuote(
-      AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED,
-      unpriced[0],
+    return (
+      firstRefused ??
+      unavailableQuote(AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED)
     );
   }
 
@@ -292,7 +311,26 @@ export class AgentGenerationEstimateService {
           modelKey.startsWith('crun/') ? modelKey : null,
         );
       }
-      return await this.quoteModelWithAutoVideoDefaults(input, modelKey, model);
+      // A prepared video already carries the resolution its provider takes.
+      const resolution =
+        input.category === 'video' && input.resolution && !input.preparedVideo
+          ? matchVideoResolution(modelKey, input.resolution)
+          : input.resolution;
+      if (input.resolution && !resolution) {
+        const supported = getVideoResolutionsByModel(modelKey)
+          .map(({ value }) => value)
+          .join(', ');
+        return unavailableQuote(
+          AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+          modelKey,
+          `This model does not support the requested resolution; use one of ${supported}.`,
+        );
+      }
+      return await this.quoteModelWithAutoVideoDefaults(
+        { ...input, resolution },
+        modelKey,
+        model,
+      );
     } catch (error: unknown) {
       return this.unavailableFromError(error, input, modelKey);
     }
