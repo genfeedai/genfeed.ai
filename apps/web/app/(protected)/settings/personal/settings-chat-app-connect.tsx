@@ -6,6 +6,7 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { BotAccountLinksService } from '@services/organization/bot-account-links.service';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import SettingsRow from '@ui/settings/SettingsRow';
 import { getErrorStatus } from '@utils/error/json-api-status.util';
 import { useLocale, useTranslations } from 'next-intl';
@@ -148,14 +149,14 @@ export default function SettingsChatAppConnect({
           title={translate('qr', { platform: label })}
           value={link.url}
         />
-        <p className="text-sm text-muted-foreground" role="status">
+        <InlineMessage tone="muted">
           {translate('waiting', {
             platform: label,
             time: new Date(link.expiresAt).toLocaleTimeString(locale, {
               timeStyle: 'short',
             }),
           })}
-        </p>
+        </InlineMessage>
         <div className="flex items-center gap-2">
           <Button asChild variant={ButtonVariant.SECONDARY} withWrapper={false}>
             <a href={link.url} rel="noopener noreferrer" target="_blank">

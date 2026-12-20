@@ -1,9 +1,9 @@
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 
 interface LinkRow {
@@ -139,7 +139,7 @@ function setup() {
   };
 
   const service = new BotAccountLinksService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     {
       predicate: async () => {
         if (reachable.ids?.length === 0) {
@@ -173,7 +173,7 @@ function setup() {
         return true;
       },
     } as unknown as CacheService,
-    { get: (key: string) => settings[key] } as unknown as ConfigService,
+    asConfigService({ get: (key: string) => settings[key] }),
   );
 
   const connect = async (owner = ADA, identity = TELEGRAM_42) => {
