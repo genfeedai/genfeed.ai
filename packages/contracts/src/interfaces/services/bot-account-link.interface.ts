@@ -10,7 +10,17 @@ export interface IBotAccountLink {
   verifiedAt: string;
 }
 
+/** An account the person already signed in to here and may connect as theirs */
+export interface IBotAccountLinkCandidate {
+  id: string;
+  platform: CredentialPlatform;
+  remoteLabel: string | null;
+  /** The workspace connecting it would let it act in */
+  organizationLabel: string;
+}
+
 export interface IBotAccountLinkOverview {
+  connectableAccounts: IBotAccountLinkCandidate[];
   links: IBotAccountLink[];
   /** Chat apps a person can connect by scanning a code from settings */
   startablePlatforms: CredentialPlatform[];

@@ -183,6 +183,8 @@
         "loadError": "Vos comptes de chat n’ont pas été chargés.",
         "tryAgain": "Réessayer",
         "connectDescription": "Scannez un code avec votre téléphone ou ouvrez le chat sur cet appareil.",
+        "connectAccount": "Connecter {account}",
+        "connectXDescription": "Mentionnez @GenfeedAI dans un post ou une réponse sur X pour lancer un fil privé dans {organization}. Toute personne qui peut publier depuis ce compte peut le faire.",
         "connect": "Connecter",
         "newCode": "Obtenir un nouveau code",
         "scanDescription": "Scannez le code avec votre téléphone ou ouvrez {platform} sur cet appareil, puis appuyez sur Démarrer dans le chat.",
@@ -199,6 +201,7 @@
         "startError": "Le code n’a pas pu être créé. Réessayez.",
         "expired": "Ce code a expiré.",
         "taken": "Ce compte de chat est connecté à un autre compte ou espace de travail Genfeed. Envoyez d’abord /unlink dans le chat.",
+        "takenX": "Ce compte X est connecté à un autre compte ou espace de travail Genfeed. Déconnectez-le d’abord de là.",
         "confirmError": "Le compte n’a pas été connecté. Réessayez."
       }
     },

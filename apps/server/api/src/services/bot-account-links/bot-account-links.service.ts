@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { hashToken } from '@api/auth/shared/pkce.util';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type {
   BotAccountOwner,
@@ -17,7 +18,9 @@ import {
   fromPrismaCredentialPlatform,
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
+import { X_MENTIONS_FEATURE_FLAG } from '@genfeedai/contracts/constants';
 import type {
+  IBotAccountLinkCandidate,
   IBotAccountLinkChallenge,
   IBotAccountLinkOverview,
   IBotAccountLinkStart,
@@ -39,6 +42,8 @@ const TRAILING_SLASHES_PATTERN = /\/+$/;
 
 const CONNECTED_ELSEWHERE_MESSAGE =
   'This chat account is already connected to another Genfeed account or workspace. Send /unlink in the chat first.';
+const X_CONNECTED_ELSEWHERE_MESSAGE =
+  'This X account is already connected to another Genfeed account or workspace. Disconnect it there first.';
 
 function challengeKey(code: string): string {
   return `bot-account-link:challenge:${hashToken(code)}`;
@@ -86,6 +91,7 @@ export class BotAccountLinksService {
     private readonly brandAccess: BrandAccessService,
     private readonly cacheService: CacheService,
     private readonly configService: ConfigService,
+    private readonly platformSettings: PlatformSettingsService,
   ) {}
 
   /**
@@ -234,6 +240,25 @@ export class BotAccountLinksService {
     );
   }
 
+  /**
+   * Connects an X account the person already signed in to for this workspace.
+   * That sign-in is the proof: X itself named the account, and only the person
+   * who started a connection can finish it. The browser names a connection,
+   * never an X account.
+   */
+  async connectXAccount(
+    credentialId: string,
+    owner: BotAccountOwner,
+  ): Promise<void> {
+    const account = (await this.findOwnXAccounts(owner)).find(
+      ({ id }) => id === credentialId,
+    );
+    if (!account) {
+      throw new NotFoundException('Credential', credentialId);
+    }
+    await this.replaceLink(account.identity, owner);
+  }
+
   /** The chat accounts that act for the person in this workspace. */
   async list(owner: BotAccountOwner): Promise<IBotAccountLinkOverview> {
     // sql-risk-audit: ignore unbounded-read -- One person's live links in one workspace, each confirmed by hand; a cap would hide a link they need to disconnect.
@@ -244,6 +269,7 @@ export class BotAccountLinksService {
         organization: { select: { label: true } },
         platform: true,
         remoteLabel: true,
+        remoteUserId: true,
         verifiedAt: true,
       },
       where: {
@@ -254,6 +280,7 @@ export class BotAccountLinksService {
       },
     });
     return {
+      connectableAccounts: await this.connectableAccounts(owner, links),
       links: links.flatMap((link) => {
         const platform = fromPrismaCredentialPlatform(link.platform);
         return platform
@@ -298,6 +325,81 @@ export class BotAccountLinksService {
       },
       this.prisma,
     );
+  }
+
+  private async connectableAccounts(
+    owner: BotAccountOwner,
+    links: { platform: string; remoteUserId: string }[],
+  ): Promise<IBotAccountLinkCandidate[]> {
+    const linkedXAccounts = new Set(
+      links
+        .filter(
+          ({ platform }) =>
+            fromPrismaCredentialPlatform(platform) ===
+            CredentialPlatform.TWITTER,
+        )
+        .map(({ remoteUserId }) => remoteUserId),
+    );
+    const accounts = (await this.findOwnXAccounts(owner)).filter(
+      ({ identity }) => !linkedXAccounts.has(identity.remoteUserId),
+    );
+    if (accounts.length === 0) {
+      return [];
+    }
+    const organizationLabel = await this.organizationLabel(
+      owner.organizationId,
+    );
+    return accounts.map(({ id, identity }) => ({
+      id,
+      organizationLabel,
+      platform: identity.platform,
+      remoteLabel: identity.remoteLabel ?? null,
+    }));
+  }
+
+  /**
+   * The X accounts this person signed in to for this workspace, each once even
+   * when several brands use it. None while X mentions are switched off.
+   */
+  private async findOwnXAccounts(
+    owner: BotAccountOwner,
+  ): Promise<{ id: string; identity: BotChatIdentity }[]> {
+    const { settings } = await this.platformSettings.getFeatureSettingsState();
+    if (!settings.flags[X_MENTIONS_FEATURE_FLAG]) {
+      return [];
+    }
+    // sql-risk-audit: ignore unbounded-read -- One person's own live X connections in one workspace, each signed in to by hand; a cap would hide an account they may connect.
+    const credentials = await this.prisma.credential.findMany({
+      orderBy: { createdAt: 'asc' },
+      select: { externalHandle: true, externalId: true, id: true },
+      where: {
+        externalId: { not: null },
+        isConnected: true,
+        isDeleted: false,
+        organizationId: owner.organizationId,
+        platform: prismaPlatform(CredentialPlatform.TWITTER),
+        userId: owner.userId,
+      },
+    });
+    const accounts = new Map<
+      string,
+      { id: string; identity: BotChatIdentity }
+    >();
+    for (const { externalHandle, externalId, id } of credentials) {
+      if (!externalId || accounts.has(externalId)) continue;
+      const handle = externalHandle
+        ?.trim()
+        .replace(LEADING_AT_SIGN_PATTERN, '');
+      accounts.set(externalId, {
+        id,
+        identity: {
+          platform: CredentialPlatform.TWITTER,
+          remoteLabel: handle ? `@${handle}` : undefined,
+          remoteUserId: externalId,
+        },
+      });
+    }
+    return [...accounts.values()];
   }
 
   private startablePlatforms(): CredentialPlatform[] {
@@ -399,7 +501,11 @@ export class BotAccountLinksService {
     } catch (error: unknown) {
       // One live link per chat account: someone, or another workspace, has it.
       if ((error as { code?: unknown } | null)?.code === 'P2002') {
-        throw new ConflictException(CONNECTED_ELSEWHERE_MESSAGE);
+        throw new ConflictException(
+          identity.platform === CredentialPlatform.TWITTER
+            ? X_CONNECTED_ELSEWHERE_MESSAGE
+            : CONNECTED_ELSEWHERE_MESSAGE,
+        );
       }
       throw error;
     }

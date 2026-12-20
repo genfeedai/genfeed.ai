@@ -1,6 +1,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   IBotAccountLink,
+  IBotAccountLinkCandidate,
   IBotAccountLinkChallenge,
 } from '@genfeedai/contracts/interfaces';
 import type { Page } from '@playwright/test';
@@ -22,10 +23,20 @@ const LINK: IBotAccountLink = {
   remoteLabel: '@sample_person',
   verifiedAt: '2026-12-20T10:00:00.000Z',
 };
+const X_ACCOUNT: IBotAccountLinkCandidate = {
+  id: 'credential-x',
+  organizationLabel: 'Acme Studio',
+  platform: 'twitter' as IBotAccountLinkCandidate['platform'],
+  remoteLabel: '@sample_brand',
+};
 
 /** Answer like the API: an account appears only after its code is confirmed. */
 async function mockBotAccountLinks(page: Page) {
-  const state = { hasChatAnswered: false, links: [] as IBotAccountLink[] };
+  const state = {
+    connectableAccounts: [] as IBotAccountLinkCandidate[],
+    hasChatAnswered: false,
+    links: [] as IBotAccountLink[],
+  };
   const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
 
   await page.route(
@@ -62,12 +73,31 @@ async function mockBotAccountLinks(page: Page) {
       } else if (path.endsWith('/confirm')) {
         state.links = [LINK];
         await route.fulfill({ status: 204 });
+      } else if (path.endsWith('/x-accounts')) {
+        const { credentialId } = request.postDataJSON();
+        const account = state.connectableAccounts.find(
+          ({ id }) => id === credentialId,
+        );
+        if (!account) {
+          await route.fulfill({
+            json: { errors: [{ code: '404', status: '404' }] },
+            status: 404,
+          });
+          return;
+        }
+        state.connectableAccounts = [];
+        state.links = [{ ...LINK, ...account, id: 'link-x' }];
+        await route.fulfill({ status: 204 });
       } else if (request.method() === 'DELETE') {
         state.links = [];
         await route.fulfill({ status: 204 });
       } else {
         await route.fulfill({
-          json: { links: state.links, startablePlatforms: ['telegram'] },
+          json: {
+            connectableAccounts: state.connectableAccounts,
+            links: state.links,
+            startablePlatforms: ['telegram'],
+          },
         });
       }
     },
@@ -110,6 +140,31 @@ test.describe('Chat apps', () => {
     await expect(
       page.getByRole('button', { exact: true, name: 'Connect' }),
     ).toBeVisible();
+  });
+
+  test('connects an X account the person signed in to, only on request', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockActiveSubscription(page);
+    const state = await mockBotAccountLinks(page);
+    state.connectableAccounts = [X_ACCOUNT];
+    await new SettingsPage(page).goto();
+
+    const connect = page.getByRole('button', {
+      exact: true,
+      name: 'Connect @sample_brand',
+    });
+    await expect(connect).toBeVisible();
+    await expect(
+      page.getByText(/start a private thread in Acme Studio/),
+    ).toBeVisible();
+    expect(state.links).toEqual([]);
+    await connect.click();
+
+    await expect(
+      page.getByRole('button', { name: 'Disconnect @sample_brand' }),
+    ).toBeVisible();
+    await expect(connect).toBeHidden();
   });
 
   test('connects the chat account named by a link from the chat', async ({

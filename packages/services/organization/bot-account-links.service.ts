@@ -63,6 +63,15 @@ export class BotAccountLinksService extends HTTPBaseService {
     await this.instance.post('confirm', { code }, SURFACE_HANDLED_ERRORS);
   }
 
+  /** Names the person's own X connection; the server knows the X account. */
+  async connectXAccount(credentialId: string): Promise<void> {
+    await this.instance.post(
+      'x-accounts',
+      { credentialId },
+      SURFACE_HANDLED_ERRORS,
+    );
+  }
+
   async unlink(id: string): Promise<void> {
     await this.instance.delete(encodeURIComponent(id), SURFACE_HANDLED_ERRORS);
   }
