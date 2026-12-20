@@ -7,8 +7,9 @@ import { readRecord } from '@genfeedai/utils/data/extract.util';
  * The authenticated identity an agent turn or tool call acts for. It is the only
  * identity a workflow schedule saved by an agent tool may be bound to: it is
  * captured where the request is authenticated (the agent-tools, chat and thread
- * UI-action controllers) and carried through the durable turn record, never
- * derived from a workflow, brand or strategy owner.
+ * UI-action controllers, or a signed chat-app webhook whose sender a signed-in
+ * user linked to their account) and carried through the durable turn record,
+ * never derived from a workflow, brand or strategy owner.
  *
  * A turn that did not start from an authenticated request (a proactive,
  * campaign or cadence run) carries none. What it schedules is bound only to the

@@ -4,6 +4,7 @@ import type {
   LinkedAccountBrand,
   ResolvedBotAccountLink,
 } from '@api/services/bot-account-links/interfaces/bot-account-link.interface';
+import { buildBotConnectResponse } from '@api/services/bot-gateway/bot-connect-response.util';
 import { BotGenerationService } from '@api/services/bot-gateway/services/bot-generation.service';
 import { BotPlatformAdapterRegistryService } from '@api/services/bot-gateway/services/bot-platform-adapter-registry.service';
 import {
@@ -104,6 +105,9 @@ export class BotGatewayService {
       case BotCommandType.LINK:
         return this.handleLinkCommand(message);
 
+      case BotCommandType.NEW_CONVERSATION:
+        return this.handleNewConversationCommand(message);
+
       case BotCommandType.UNLINK:
         return this.handleUnlinkCommand(message);
 
@@ -152,6 +156,18 @@ export class BotGatewayService {
       );
     }
     return this.connectResponse(message);
+  }
+
+  /** The next message opens a new thread; the earlier one stays in Genfeed. */
+  private async handleNewConversationCommand(
+    message: IBotMessage,
+  ): Promise<IBotResponse> {
+    const account = await this.resolveSender(message);
+    if (!account) {
+      return this.connectResponse(message);
+    }
+    await this.accountLinks.setConversation(account, { threadId: null });
+    return this.privateText('New conversation started. What should we make?');
   }
 
   private async handleUnlinkCommand(
@@ -265,8 +281,13 @@ export class BotGatewayService {
       return this.brandNotFoundResponse(message.brandName, brands);
     }
 
+    // A thread keeps the brand it started with, so a new brand needs a new one.
+    await this.accountLinks.setConversation(account, {
+      brandId: brand.id,
+      threadId: null,
+    });
     return {
-      message: `Active brand set to: ${brand.label}\nFuture generations will use this brand's settings.`,
+      message: `Active brand set to: ${brand.label}\nYour next message starts a new conversation for this brand.`,
       type: 'text',
     };
   }
@@ -316,7 +337,6 @@ export class BotGatewayService {
     };
   }
 
-  /** Whoever opens the link may connect this chat account: show no one else. */
   private async connectResponse(message: IBotMessage): Promise<IBotResponse> {
     if (message.isSharedChat) {
       return this.privateChatResponse();
@@ -324,12 +344,7 @@ export class BotGatewayService {
     const { url } = await this.accountLinks.startFromChat(
       this.identityOf(message),
     );
-    return {
-      ...this.privateText(
-        `Connect your ${this.getPlatformLabel(message.platform)} account to Genfeed to continue. The link works once, for 10 minutes. Do not share it.`,
-      ),
-      link: { label: 'Connect to Genfeed', url },
-    };
+    return buildBotConnectResponse(message.platform, url);
   }
 
   private privateChatResponse(): IBotResponse {
@@ -359,19 +374,6 @@ export class BotGatewayService {
       message: `Brand "${name}" not found. Available brands:\n${brandList}`,
       type: 'text',
     };
-  }
-
-  private getPlatformLabel(platform: CredentialPlatform): string {
-    switch (platform) {
-      case CredentialPlatform.DISCORD:
-        return 'Discord';
-      case CredentialPlatform.SLACK:
-        return 'Slack';
-      case CredentialPlatform.TELEGRAM:
-        return 'Telegram';
-      default:
-        return 'platform';
-    }
   }
 
   private insufficientCreditsMessage(error: unknown): string | undefined {

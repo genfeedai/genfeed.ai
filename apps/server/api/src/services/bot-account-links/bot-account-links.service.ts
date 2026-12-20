@@ -4,6 +4,7 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type {
   BotAccountOwner,
+  BotChatConversation,
   BotChatIdentity,
   BotLinkChallenge,
   BotLinkClaimResult,
@@ -106,8 +107,44 @@ export class BotAccountLinksService {
     if (!member) {
       return null;
     }
-    const brandId = await this.findActingBrand(owner, member.currentBrandId);
-    return brandId ? { ...owner, brandId, linkId: link.id } : null;
+    const brandId = await this.findActingBrand(owner, [
+      link.activeBrandId,
+      member.currentBrandId,
+    ]);
+    return brandId
+      ? {
+          ...owner,
+          brandId,
+          linkId: link.id,
+          threadId: link.activeThreadId ?? undefined,
+        }
+      : null;
+  }
+
+  /**
+   * What the chat works on from now on: the conversation it continues, and the
+   * brand picked in it. A conversation belongs to one brand, so picking a brand
+   * always leaves the current one.
+   */
+  async setConversation(
+    link: Pick<ResolvedBotAccountLink, 'linkId' | 'organizationId' | 'userId'>,
+    conversation: BotChatConversation,
+  ): Promise<void> {
+    await this.prisma.botAccountLink.updateMany({
+      data: {
+        activeThreadId: conversation.threadId,
+        ...(conversation.brandId
+          ? { activeBrandId: conversation.brandId }
+          : {}),
+      },
+      where: {
+        id: link.linkId,
+        isDeleted: false,
+        organizationId: link.organizationId,
+        revokedAt: null,
+        userId: link.userId,
+      },
+    });
   }
 
   /** The brands a linked person may work in, oldest first. */
@@ -429,7 +466,13 @@ export class BotAccountLinksService {
   ) {
     // tenant-scope-ignore: the verified chat identity is what names the organization; at most one live link exists per identity
     return this.prisma.botAccountLink.findFirst({
-      select: { id: true, organizationId: true, userId: true },
+      select: {
+        activeBrandId: true,
+        activeThreadId: true,
+        id: true,
+        organizationId: true,
+        userId: true,
+      },
       where: {
         isDeleted: false,
         platform: prismaPlatform(identity.platform),
@@ -456,10 +499,10 @@ export class BotAccountLinksService {
     });
   }
 
-  /** The brand open in the person's Genfeed, else the first one they can reach. */
+  /** The first preferred brand the person can reach, else any they can reach. */
   private async findActingBrand(
     owner: BotAccountOwner,
-    currentBrandId: string,
+    preferredBrandIds: readonly (string | null)[],
   ): Promise<string | null> {
     let reachable: Prisma.BrandWhereInput;
     try {
@@ -480,9 +523,13 @@ export class BotAccountLinksService {
           organizationId: owner.organizationId,
         },
       });
-    const brand =
-      (await findBrand({ id: currentBrandId })) ?? (await findBrand({}));
-    return brand?.id ?? null;
+    for (const id of preferredBrandIds) {
+      const preferred = id ? await findBrand({ id }) : null;
+      if (preferred) {
+        return preferred.id;
+      }
+    }
+    return (await findBrand({}))?.id ?? null;
   }
 
   private async revoke(

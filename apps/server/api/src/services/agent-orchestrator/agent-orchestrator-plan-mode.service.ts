@@ -606,6 +606,14 @@ export class AgentOrchestratorPlanModeService {
       title: question.title,
       userId: params.context.userId,
     });
+    this.streamEffects.announceInputRequest({
+      context: params.context,
+      inputRequestId,
+      options: question.options,
+      prompt: question.prompt,
+      threadId: params.threadId,
+      title: question.title,
+    });
 
     const creditsRemaining =
       await this.creditsUtilsService.getOrganizationCreditsBalance(

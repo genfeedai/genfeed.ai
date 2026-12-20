@@ -9,6 +9,8 @@ import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { ForbiddenException } from '@nestjs/common';
 
 interface LinkRow {
+  activeBrandId?: string | null;
+  activeThreadId?: string | null;
   id: string;
   isDeleted: boolean;
   organizationId: string;
@@ -113,13 +115,12 @@ function setup() {
         data,
         where,
       }: {
-        data: { isDeleted: boolean; revokedAt: Date };
+        data: Record<string, unknown>;
         where: Record<string, unknown>;
       }) => {
         const rows = links.filter((row) => matches(row, where));
         for (const row of rows) {
-          row.isDeleted = data.isDeleted;
-          row.revokedAt = data.revokedAt;
+          Object.assign(row, data);
         }
         return { count: rows.length };
       },
@@ -544,6 +545,40 @@ describe('BotAccountLinksService', () => {
 
       reachable.ids = [];
       expect(await resolveTelegram42()).toBeNull();
+    });
+  });
+
+  describe('what a chat works on', () => {
+    it('keeps the conversation and the brand picked in the chat', async () => {
+      const { connect, reachable, resolveTelegram42, service } = setup();
+      await connect();
+      const link = { ...ADA, linkId: 'link-1' };
+
+      await service.setConversation(link, {
+        brandId: 'brand-1',
+        threadId: null,
+      });
+      await service.setConversation(link, { threadId: 'thread-1' });
+
+      expect(await resolveTelegram42()).toMatchObject({
+        brandId: 'brand-1',
+        threadId: 'thread-1',
+      });
+
+      reachable.ids = ['brand-2'];
+      expect((await resolveTelegram42())?.brandId).toBe('brand-2');
+    });
+
+    it('ignores a change made for somebody else', async () => {
+      const { connect, resolveTelegram42, service } = setup();
+      await connect();
+
+      await service.setConversation(
+        { ...BOB, linkId: 'link-1' },
+        { threadId: 'thread-b' },
+      );
+
+      expect((await resolveTelegram42())?.threadId).toBeUndefined();
     });
   });
 

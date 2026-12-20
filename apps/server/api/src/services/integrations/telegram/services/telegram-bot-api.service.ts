@@ -39,6 +39,25 @@ export interface TelegramEditInput {
   text: string;
 }
 
+/** One button under a message: it either answers the bot or opens a page. */
+export type TelegramChatButton =
+  | { callbackData: string; label: string }
+  | { label: string; url: string };
+
+export interface TelegramChatTextInput {
+  /** One button per row, so long labels stay readable on a phone. */
+  buttons?: TelegramChatButton[];
+  chatId: string;
+  text: string;
+}
+
+export interface TelegramChatMediaInput {
+  caption?: string;
+  chatId: string;
+  kind: 'photo' | 'video';
+  mediaUrl: string;
+}
+
 /**
  * What a failed Bot API call means, read from the HTTP status the API
  * returned and its `parameters.retry_after`, never from the description text
@@ -92,9 +111,22 @@ function classifyFailure(
   return 'rejected';
 }
 
+function toKeyboard(
+  buttons: TelegramChatButton[],
+): Array<Array<Record<string, string>>> {
+  return buttons.map(
+    (button): Array<Record<string, string>> => [
+      'url' in button
+        ? { text: button.label, url: button.url }
+        : { callback_data: button.callbackData, text: button.label },
+    ],
+  );
+}
+
 /**
  * The one place that talks to the Telegram Bot API. The post pipeline
- * publisher and the one-off distribution path both send through it.
+ * publisher, the one-off distribution path and the chats with a person all
+ * send through it.
  */
 @Traced()
 @Injectable()
@@ -139,6 +171,71 @@ export class TelegramBotApiService {
     return this.call<TelegramChatMember>(botToken, 'getChatMember', {
       chat_id: input.chatId,
       user_id: Number(input.userId),
+    });
+  }
+
+  /**
+   * Plain text in a conversation. No parse mode: what a person or a model
+   * wrote is shown as it is, and can never break the message's markup.
+   */
+  async sendChatText(
+    botToken: string,
+    input: TelegramChatTextInput,
+  ): Promise<void> {
+    await this.call<TelegramMessage>(botToken, 'sendMessage', {
+      chat_id: input.chatId,
+      link_preview_options: { is_disabled: true },
+      text: input.text,
+      ...(input.buttons?.length
+        ? { reply_markup: { inline_keyboard: toKeyboard(input.buttons) } }
+        : {}),
+    });
+  }
+
+  /** A photo or video Telegram downloads itself from `mediaUrl`. */
+  async sendChatMedia(
+    botToken: string,
+    input: TelegramChatMediaInput,
+  ): Promise<void> {
+    await this.call<TelegramMessage>(
+      botToken,
+      input.kind === 'photo' ? 'sendPhoto' : 'sendVideo',
+      {
+        caption: input.caption,
+        chat_id: input.chatId,
+        [input.kind]: input.mediaUrl,
+      },
+    );
+  }
+
+  /** "typing…" under the bot's name, for about five seconds. */
+  async sendTyping(botToken: string, chatId: string): Promise<void> {
+    await this.call<boolean>(botToken, 'sendChatAction', {
+      action: 'typing',
+      chat_id: chatId,
+    });
+  }
+
+  /** Stop the spinner on a pressed button, with an optional short notice. */
+  async answerCallbackQuery(
+    botToken: string,
+    input: { callbackQueryId: string; text?: string },
+  ): Promise<void> {
+    await this.call<boolean>(botToken, 'answerCallbackQuery', {
+      callback_query_id: input.callbackQueryId,
+      text: input.text,
+    });
+  }
+
+  /** Take the buttons off a message, so they cannot be pressed again. */
+  async removeButtons(
+    botToken: string,
+    input: { chatId: string; messageId: string },
+  ): Promise<void> {
+    await this.call<TelegramMessage>(botToken, 'editMessageReplyMarkup', {
+      chat_id: input.chatId,
+      message_id: Number(input.messageId),
+      reply_markup: { inline_keyboard: [] },
     });
   }
 

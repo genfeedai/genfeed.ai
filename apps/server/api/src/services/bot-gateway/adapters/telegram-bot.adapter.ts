@@ -1,4 +1,5 @@
 import { isMatchingSecret } from '@api/helpers/utils/secret-compare/secret-compare.util';
+import { telegramSenderLabel } from '@api/services/bot-gateway/telegram-sender-label.util';
 import type {
   TelegramCommand,
   TelegramGroupStart,
@@ -30,6 +31,7 @@ const LEADING_AT_SIGN_PATTERN = /^@/;
 
 const COMMANDS: ReadonlyMap<string, BotCommandType> = new Map([
   ['link', BotCommandType.LINK],
+  ['new', BotCommandType.NEW_CONVERSATION],
   ['prompt_image', BotCommandType.PROMPT_IMAGE],
   ['prompt_video', BotCommandType.PROMPT_VIDEO],
   ['prompt-image', BotCommandType.PROMPT_IMAGE],
@@ -171,7 +173,7 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
         command === BotCommandType.LINK && argsText ? argsText : undefined,
       platform: this.platform,
       platformUserId: String(message.from.id),
-      platformUserLabel: this.senderLabel(message.from),
+      platformUserLabel: telegramSenderLabel(message.from),
       prompt:
         (command === BotCommandType.PROMPT_IMAGE ||
           command === BotCommandType.PROMPT_VIDEO) &&
@@ -289,17 +291,6 @@ export class TelegramBotAdapter implements IBotPlatformAdapter {
       command.name !== 'start' &&
       COMMANDS.has(command.name) &&
       this.isAddressedToBot(command)
-    );
-  }
-
-  private senderLabel(
-    from: NonNullable<TelegramUpdateMessage['from']>,
-  ): string | undefined {
-    if (from.username) {
-      return `@${from.username}`;
-    }
-    return (
-      [from.first_name, from.last_name].filter(Boolean).join(' ') || undefined
     );
   }
 

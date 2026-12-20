@@ -49,6 +49,7 @@ const createAccountLinks = () => ({
     { id: 'b-2', label: 'Second_Brand' },
   ]),
   resolve: vi.fn().mockResolvedValue(null),
+  setConversation: vi.fn(),
   startFromChat: vi.fn().mockResolvedValue({ url: CONNECT_URL }),
   unlinkFromChat: vi.fn(),
 });
@@ -397,6 +398,47 @@ describe('BotGatewayService', () => {
 
       expect(result.message).toContain('First');
       expect(result.message).not.toContain('not found');
+    });
+
+    it('keeps the chosen brand and starts a new conversation for it', async () => {
+      accountLinks.resolve.mockResolvedValue(ACCOUNT);
+
+      const result = await send({
+        brandName: 'second_brand',
+        command: BotCommandType.SET_BRAND,
+      });
+
+      expect(result.message).toContain('Second_Brand');
+      expect(accountLinks.setConversation).toHaveBeenCalledWith(ACCOUNT, {
+        brandId: 'b-2',
+        threadId: null,
+      });
+    });
+
+    it('keeps no brand the person cannot use', async () => {
+      accountLinks.resolve.mockResolvedValue(ACCOUNT);
+
+      await send({ brandName: 'other', command: BotCommandType.SET_BRAND });
+
+      expect(accountLinks.setConversation).not.toHaveBeenCalled();
+    });
+
+    it('leaves the conversation on /new and keeps the brand', async () => {
+      accountLinks.resolve.mockResolvedValue(ACCOUNT);
+
+      const result = await send({ command: BotCommandType.NEW_CONVERSATION });
+
+      expect(result.message).toContain('New conversation started');
+      expect(accountLinks.setConversation).toHaveBeenCalledWith(ACCOUNT, {
+        threadId: null,
+      });
+    });
+
+    it('asks an unknown sender of /new to connect', async () => {
+      const result = await send({ command: BotCommandType.NEW_CONVERSATION });
+
+      expect(result.link?.url).toBe(CONNECT_URL);
+      expect(accountLinks.setConversation).not.toHaveBeenCalled();
     });
 
     it('reports credits and marks the active brand', async () => {

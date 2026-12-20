@@ -4,6 +4,7 @@ export enum BotCommandType {
   SET_BRAND = 'set-brand',
   STATUS = 'status',
   LINK = 'link',
+  NEW_CONVERSATION = 'new',
   UNLINK = 'unlink',
 }
 

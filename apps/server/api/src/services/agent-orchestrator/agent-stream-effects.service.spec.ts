@@ -1,5 +1,7 @@
+import { AGENT_RUN_REPLY_EVENT } from '@api/services/agent-orchestrator/constants/agent-run-reply-event.constant';
 import type { AgentChatResult } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { ActivityKey } from '@genfeedai/contracts';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AgentStreamEffectsService } from './agent-stream-effects.service';
 
 describe('durable failure publication', () => {
@@ -166,5 +168,119 @@ describe('ui-action run settlement', () => {
     const [{ data }] = publisher.publishRecordedRunSettled.mock.calls[0];
     expect(data.runStatus).toBe('completed');
     expect(data).not.toHaveProperty('error');
+  });
+});
+
+describe('run replies announced outside the web app', () => {
+  function setup() {
+    const redisDown = vi.fn().mockRejectedValue(new Error('Redis unavailable'));
+    const events = new EventEmitter2();
+    const heard: unknown[] = [];
+    events.on(AGENT_RUN_REPLY_EVENT, (event) => heard.push(event));
+    const service = new AgentStreamEffectsService(
+      {
+        publishDone: redisDown,
+        publishError: redisDown,
+        publishInputRequest: redisDown,
+        publishWorkEvent: redisDown,
+      } as never,
+      { warn: vi.fn() } as never,
+      { record: vi.fn() } as never,
+      events,
+    );
+    return { events, heard, service };
+  }
+  const context = {
+    executionId: 'run-1',
+    organizationId: 'org-1',
+    userId: 'user-1',
+  };
+  const address = {
+    organizationId: 'org-1',
+    runId: 'run-1',
+    threadId: 'thread-1',
+    userId: 'user-1',
+  };
+  const completion = {
+    completionMetadata: { uiActions: [{ id: 'card-1' }] },
+    content: 'Here is your post.',
+    context,
+    creditsRemaining: 10,
+    creditsUsed: 1,
+    threadId: 'thread-1',
+    toolCalls: [],
+  };
+
+  it('announces an answer with its cards even when Redis is down', async () => {
+    const { heard, service } = setup();
+
+    await service.publishStreamCompletion(completion);
+
+    expect(heard).toEqual([
+      {
+        ...address,
+        content: 'Here is your post.',
+        kind: 'answered',
+        uiActions: [{ id: 'card-1' }],
+      },
+    ]);
+  });
+
+  it('announces a question with the options a person can pick', async () => {
+    const { heard, service } = setup();
+
+    await service.publishStreamInputRequest({
+      context,
+      inputRequestId: 'ask-1',
+      options: [{ id: 'square', label: 'Square' }],
+      prompt: 'Which format?',
+      threadId: 'thread-1',
+      title: 'Format',
+    });
+
+    expect(heard).toEqual([
+      {
+        ...address,
+        kind: 'asked',
+        options: [{ id: 'square', label: 'Square' }],
+        prompt: 'Which format?',
+        requestId: 'ask-1',
+        title: 'Format',
+      },
+    ]);
+  });
+
+  it('announces a failed run', async () => {
+    const { heard, service } = setup();
+
+    await service.publishStreamFailure({
+      context,
+      error: 'HTTP 429',
+      threadId: 'thread-1',
+    });
+
+    expect(heard).toEqual([{ ...address, error: 'HTTP 429', kind: 'failed' }]);
+  });
+
+  it('stays silent for a turn that has no run', async () => {
+    const { heard, service } = setup();
+
+    await service.publishStreamCompletion({
+      ...completion,
+      context: { organizationId: 'org-1', userId: 'user-1' },
+    });
+
+    expect(heard).toEqual([]);
+  });
+
+  it('finishes the run when a listener throws', async () => {
+    const { events, service } = setup();
+    events.on(AGENT_RUN_REPLY_EVENT, () => {
+      throw new Error('Listener broke');
+    });
+
+    await expect(
+      service.publishStreamCompletion(completion),
+    ).resolves.toBeUndefined();
   });
 });

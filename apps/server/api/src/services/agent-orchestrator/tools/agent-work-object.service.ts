@@ -2,6 +2,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AgentStreamPublisherService } from '@api/services/agent-orchestrator/agent-stream-publisher.service';
+import {
+  AGENT_RUN_REPLY_EVENT,
+  type AgentRunAskedEvent,
+  type AgentRunReplyEvent,
+} from '@api/services/agent-orchestrator/constants/agent-run-reply-event.constant';
 import { AgentBrandContextAskService } from '@api/services/agent-orchestrator/tools/agent-brand-context-ask.service';
 import { validateRequestInputParams } from '@api/services/agent-orchestrator/tools/agent-input-request-validation.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
@@ -34,7 +39,38 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Optional,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+
+/**
+ * One question keeps its options to pick from. Several are answered together
+ * in writing, so each lists its options instead.
+ */
+function describeQuestions({
+  options,
+  prompt,
+  questions = [],
+}: ReturnType<typeof validateRequestInputParams>): Pick<
+  AgentRunAskedEvent,
+  'options' | 'prompt'
+> {
+  const isBatch = questions.length > 1;
+  const asked = questions.map((question) =>
+    [
+      question.prompt,
+      ...(isBatch ? (question.options ?? []) : []).map(
+        ({ label }) => `- ${label}`,
+      ),
+    ].join('\n'),
+  );
+  // Without its own summary a batch repeats its first question as the prompt.
+  const summary = prompt === questions[0]?.prompt ? [] : [prompt];
+  return {
+    options: isBatch ? [] : options,
+    prompt: [...summary, ...asked].join('\n\n'),
+  };
+}
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -57,7 +93,28 @@ export class AgentWorkObjectService {
     private readonly executions: WorkflowExecutionsService,
     private readonly sourceIngest: AgentSourceIngestService,
     private readonly brandContextAsks: AgentBrandContextAskService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
+
+  /** Tells listeners outside the web app that the run waits on an answer. */
+  private announceQuestion(
+    scope: AgentWorkObjectScope,
+    runId: string | undefined,
+    question: Pick<
+      AgentRunAskedEvent,
+      'options' | 'prompt' | 'requestId' | 'title'
+    >,
+  ): void {
+    if (!runId) return;
+    this.events?.emit(AGENT_RUN_REPLY_EVENT, {
+      ...question,
+      kind: 'asked',
+      organizationId: scope.organizationId,
+      runId,
+      threadId: scope.threadId,
+      userId: scope.userId,
+    } satisfies AgentRunReplyEvent);
+  }
 
   private async thread(scope: AgentWorkObjectScope) {
     const thread = await this.prisma.agentThread.findFirst({
@@ -359,6 +416,11 @@ export class AgentWorkObjectService {
         contextVersion: context.validatedScope?.contextVersion,
       },
     });
+    this.announceQuestion(scope, context.runId, {
+      ...describeQuestions(validated),
+      requestId: validated.inputRequestId,
+      title: validated.title,
+    });
     return {
       creditsUsed: 0,
       success: true,
@@ -399,17 +461,22 @@ export class AgentWorkObjectService {
         error instanceof Error
           ? error.message
           : 'The source could not be imported.';
+      const question = {
+        options: [{ id: 'retry', label: 'Retry this source' }],
+        prompt: `${detail} Retry this source or paste another URL.`,
+        title: 'Source needs attention',
+      };
+      const requestId = `source-retry:${scope.threadId}:${context.runId ?? randomUUID()}`;
       await this.publisher.publishInputRequest({
-        inputRequestId: `source-retry:${scope.threadId}:${context.runId ?? randomUUID()}`,
+        ...question,
+        inputRequestId: requestId,
         threadId: scope.threadId,
         userId: scope.userId,
         runId: context.runId,
-        title: 'Source needs attention',
-        prompt: `${detail} Retry this source or paste another URL.`,
         allowFreeText: true,
-        options: [{ id: 'retry', label: 'Retry this source' }],
         metadata: { kind: 'ingest', brandId: scope.brandId, error: detail },
       });
+      this.announceQuestion(scope, context.runId, { ...question, requestId });
       return {
         success: false,
         creditsUsed: 0,

@@ -11193,6 +11193,12 @@ model BotAccountLink {
   remoteUserId String
   /// The name the chat app showed when the person confirmed. Display only.
   remoteLabel String?
+  /// The conversation this chat continues, and the brand picked in the chat.
+  /// No foreign keys: moving a brand to another organization would cascade into
+  /// this row and move the person's link with it. Both are read back inside the
+  /// link's organization, so one that moved or was deleted is simply not used.
+  activeThreadId String?
+  activeBrandId String?
   revision Int @default(1)
   verifiedAt DateTime @default(now())
   revokedAt DateTime?
