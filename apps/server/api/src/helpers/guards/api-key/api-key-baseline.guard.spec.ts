@@ -437,16 +437,19 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
       ['GET', PostsController, PostsController.prototype.findAll],
       ['GET', PostsController, PostsController.prototype.findOne],
       ['POST', PostsController, PostsController.prototype.create],
-    ] as const)('opens %s of a route made for it %#', async (...route) => {
-      const context = routeContext(...route);
+    ] as const)(
+      'opens %s of a route made for it %#',
+      async (method, controller, handler) => {
+        const context = routeContext(method, controller, handler);
 
-      await expect(buildGuard(agentKey()).canActivate(context)).resolves.toBe(
-        true,
-      );
-      expect(context.switchToHttp().getRequest().user).toMatchObject({
-        isUnclaimedAgent: true,
-      });
-    });
+        await expect(buildGuard(agentKey()).canActivate(context)).resolves.toBe(
+          true,
+        );
+        expect(context.switchToHttp().getRequest().user).toMatchObject({
+          isUnclaimedAgent: true,
+        });
+      },
+    );
 
     it.each([
       ['GET', UndecoratedController, undecorated],
@@ -456,9 +459,11 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
       ['PATCH', CredentialsController, credentialsPatch],
     ] as const)(
       'refuses %s of any other route, whatever its scopes %#',
-      async (...route) => {
+      async (method, controller, handler) => {
         await expect(
-          buildGuard(agentKey(ADMIN)).canActivate(routeContext(...route)),
+          buildGuard(agentKey(ADMIN)).canActivate(
+            routeContext(method, controller, handler),
+          ),
         ).rejects.toThrow('until a person claims the workspace');
       },
     );
