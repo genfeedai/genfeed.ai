@@ -1,10 +1,15 @@
 import type { IReviewInboxItem } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReviewInboxApprovalsState } from '@/props/publishing/review-inbox-approvals.props';
 import ReviewInboxApprovalsSection from './ReviewInboxApprovalsSection';
 
 const confirmMocks = vi.hoisted(() => ({ openConfirm: vi.fn() }));
+const wallet = vi.hoisted(() => ({ genfeedBalance: 1000 }));
+
+vi.mock('@/hooks/data/billing/use-topbar-balances/use-topbar-balances', () => ({
+  useTopbarBalances: () => wallet,
+}));
 
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
@@ -78,7 +83,20 @@ function state(
 }
 
 describe('ReviewInboxApprovalsSection', () => {
-  it('shows what will happen, for which brand, at what cost and who asked', () => {
+  beforeEach(() => {
+    wallet.genfeedBalance = 1000;
+  });
+
+  it('warns on a request that takes a large share of what is left', () => {
+    wallet.genfeedBalance = 8;
+    render(<ReviewInboxApprovalsSection approvals={state()} />);
+
+    expect(
+      screen.getByText('Uses about 50% of your remaining usage'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows what will happen, for which brand and who asked, without a price', () => {
     render(<ReviewInboxApprovalsSection approvals={state()} />);
 
     expect(screen.queryByText('Waiting on you')).not.toBeInTheDocument();
@@ -91,7 +109,7 @@ describe('ReviewInboxApprovalsSection', () => {
     expect(screen.getByText('Platform: instagram')).toBeInTheDocument();
     expect(screen.getByText('By Vincent')).toBeInTheDocument();
     expect(screen.getByText('Hello world')).toBeInTheDocument();
-    expect(screen.getByText('4 credits')).toBeInTheDocument();
+    expect(screen.queryByText(/credits|usage/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
   });
@@ -209,7 +227,7 @@ describe('ReviewInboxApprovalsSection', () => {
     expect(approvals.onDecide).toHaveBeenNthCalledWith(2, approval, 'reject');
   });
 
-  it('shows a request with no quoted cost and no requester plainly', () => {
+  it('shows a request with no brand, no quoted cost and no requester plainly', () => {
     render(
       <ReviewInboxApprovalsSection
         approvals={state({
@@ -227,7 +245,6 @@ describe('ReviewInboxApprovalsSection', () => {
     );
 
     expect(screen.getByText('All brands')).toBeInTheDocument();
-    expect(screen.getByText('No charge quoted')).toBeInTheDocument();
     expect(screen.queryByText(/^By /)).not.toBeInTheDocument();
   });
 
@@ -419,21 +436,33 @@ describe('ReviewInboxApprovalsSection', () => {
       );
     });
 
-    it('states the total credits before approving a selection', async () => {
-      confirmMocks.openConfirm.mockClear();
-      render(
-        <ReviewInboxApprovalsSection
-          approvals={state({ items: [approval, second] })}
-        />,
-      );
+    it.each([
+      [1000, 'These requests run as asked and count toward your usage.'],
+      [
+        20,
+        'These requests run as asked and count toward your usage. Uses about 50% of your remaining usage.',
+      ],
+      [
+        5,
+        'These requests run as asked and count toward your usage. Not enough usage left.',
+      ],
+    ])(
+      'says what approving a selection uses with %i left',
+      async (balance, message) => {
+        wallet.genfeedBalance = balance;
+        confirmMocks.openConfirm.mockClear();
+        render(
+          <ReviewInboxApprovalsSection
+            approvals={state({ items: [approval, second] })}
+          />,
+        );
 
-      fireEvent.click((await screen.findAllByRole('checkbox'))[0]);
-      fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[0]);
+        fireEvent.click((await screen.findAllByRole('checkbox'))[0]);
+        fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[0]);
 
-      expect(confirmMocks.openConfirm.mock.calls[0][0].message).toContain(
-        '10 credits',
-      );
-    });
+        expect(confirmMocks.openConfirm.mock.calls[0][0].message).toBe(message);
+      },
+    );
 
     it('never selects a request nobody can decide', async () => {
       const locked: IReviewInboxItem = {

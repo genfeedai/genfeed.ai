@@ -173,10 +173,7 @@
     "previous": "Imagen anterior",
     "resultAlt": "Resultado generado {index}"
   },
-  "status": {
-    "creditEstimate": "{credits} créditos",
-    "estimatedCost": "Coste estimado del flujo de trabajo en créditos"
-  },
+  "status": {},
   "videoQa": {
     "connectVideo": "Conecta un vídeo para inspeccionarlo",
     "contactSheet": "Generar la hoja de contactos",

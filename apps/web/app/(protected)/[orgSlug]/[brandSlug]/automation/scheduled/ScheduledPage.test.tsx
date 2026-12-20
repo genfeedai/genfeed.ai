@@ -45,6 +45,7 @@ vi.mock(
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({
     getCreditsEstimate: async () => ({
+      availableCredits: 40,
       hasInsufficientCredits: false,
       totalCredits: 12,
     }),
@@ -281,7 +282,7 @@ describe('ScheduledPage', () => {
     expect(mocks.onRunNow).toHaveBeenCalledWith(AGENT);
   });
 
-  it('states the estimated price before a scheduled workflow runs', async () => {
+  it('says what share of the usage left it takes before a scheduled workflow runs', async () => {
     renderPage();
 
     fireEvent.click(
@@ -289,7 +290,9 @@ describe('ScheduledPage', () => {
     );
 
     await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
-    expect(mocks.openConfirm.mock.calls[0]?.[0].message).toContain('12');
+    expect(mocks.openConfirm.mock.calls[0]?.[0].message).toBe(
+      'Running Clip to Reel uses about 30% of your remaining usage.',
+    );
   });
 
   it('shows only the schedules matching the status filter in the URL', () => {

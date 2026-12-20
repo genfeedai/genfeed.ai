@@ -25,9 +25,13 @@ vi.mock('next-intl', async () => {
 });
 
 const price = (totalCredits: number | null) => ({
+  availableCredits: 40,
   hasInsufficientCredits: false,
   totalCredits,
 });
+
+const LARGE_30 = 'Uses about 30% of your remaining usage';
+const LARGE_75 = 'Uses about 75% of your remaining usage';
 
 const renderBadge = () =>
   render(<CloudCreditsIndicator />, {
@@ -51,11 +55,22 @@ describe('CloudCreditsIndicator', () => {
     });
   });
 
-  it('shows the price the server gives for the saved workflow', async () => {
+  it('names the share of what is left for the saved workflow', async () => {
     mocks.service.getCreditsEstimate.mockResolvedValue(price(12));
     renderBadge();
 
-    expect(await screen.findByText('12 credits')).toBeInTheDocument();
+    expect(await screen.findByText(LARGE_30)).toBeInTheDocument();
+  });
+
+  it('shows nothing for an ordinary price', async () => {
+    mocks.service.getCreditsEstimate.mockResolvedValue(price(2));
+    const { container } = renderBadge();
+
+    await waitFor(() =>
+      expect(mocks.service.getCreditsEstimate).toHaveBeenCalled(),
+    );
+    await act(async () => {});
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('shows nothing when the price is not known', async () => {
@@ -72,10 +87,10 @@ describe('CloudCreditsIndicator', () => {
   it('hides the price on a change and shows only the new one after a save', async () => {
     mocks.service.getCreditsEstimate.mockResolvedValue(price(12));
     renderBadge();
-    await screen.findByText('12 credits');
+    await screen.findByText(LARGE_30);
 
     act(() => useWorkflowStore.setState({ isDirty: true }));
-    expect(screen.queryByText('12 credits')).not.toBeInTheDocument();
+    expect(screen.queryByText(LARGE_30)).not.toBeInTheDocument();
 
     let resolvePrice = (_value: ReturnType<typeof price>) => {};
     mocks.service.getCreditsEstimate.mockReturnValue(
@@ -84,13 +99,13 @@ describe('CloudCreditsIndicator', () => {
       }),
     );
     act(() => useWorkflowStore.setState({ isDirty: false }));
-    expect(screen.queryByText('12 credits')).not.toBeInTheDocument();
+    expect(screen.queryByText(LARGE_30)).not.toBeInTheDocument();
 
     await waitFor(() =>
       expect(mocks.service.getCreditsEstimate).toHaveBeenCalledTimes(2),
     );
     await act(async () => resolvePrice(price(30)));
-    expect(await screen.findByText('30 credits')).toBeInTheDocument();
+    expect(await screen.findByText(LARGE_75)).toBeInTheDocument();
   });
 
   it('cancels a price still loading when the workflow changes', async () => {
@@ -126,7 +141,7 @@ describe('CloudCreditsIndicator', () => {
     act(() => useWorkflowStore.setState({ isDirty: false }));
     await act(async () => resolveOldPrice(price(12)));
 
-    expect(await screen.findByText('30 credits')).toBeInTheDocument();
-    expect(screen.queryByText('12 credits')).not.toBeInTheDocument();
+    expect(await screen.findByText(LARGE_75)).toBeInTheDocument();
+    expect(screen.queryByText(LARGE_30)).not.toBeInTheDocument();
   });
 });

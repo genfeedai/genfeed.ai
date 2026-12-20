@@ -3055,11 +3055,9 @@
     },
     "workflowExecutions": {
       "cancel": "Annuler",
-      "columnCredits": "Crédits",
       "columnDuration": "Durée",
       "columnStarted": "Démarrée",
       "columnStatus": "Statut",
-      "creditsSuffix": "crédits",
       "empty": "Aucune exécution de workflow pour l'instant.",
       "unavailableWorkflow": "Workflow indisponible",
       "recentRuns": "Exécutions récentes",
@@ -3083,9 +3081,7 @@
       "statsCompleted": "Terminées",
       "statsCancelled": "Annulées",
       "statsFailed": "Échouées",
-      "statsCredits": "Crédits",
       "statsDegraded": "Les statistiques peuvent être obsolètes ; nouvelle tentative en cours.",
-      "creditsEstimated": "Crédits estimés ; l'exécution n'a pas encore été rapprochée.",
       "paginationLabel": "exécutions"
     },
     "workflowRun": {
@@ -3241,8 +3237,6 @@
         "duration": "Durée",
         "trigger": "Déclencheur",
         "creditsUsed": "Crédits utilisés",
-        "creditsEstimated": "Crédits estimés",
-        "creditAmount": "{value} crédits",
         "currentStep": "Étape en cours",
         "timeLeft": "Temps restant",
         "stepDetails": "Détails",
@@ -3271,10 +3265,11 @@
       },
       "runConfirm": {
         "title": "Exécuter maintenant ?",
-        "priced": "Exécuter {name} utilise environ {credits} crédits.",
-        "unpriced": "Exécuter {name} peut utiliser des crédits.",
-        "insufficient": "Exécuter {name} nécessite environ {credits} crédits et votre solde est inférieur.",
-        "confirm": "Exécuter"
+        "insufficient": "Quota restant insuffisant pour exécuter {name}.",
+        "confirm": "Exécuter",
+        "ordinary": "L’exécution de {name} est déduite de votre quota.",
+        "large": "L’exécution de {name} utilise environ {percent} % de votre quota restant.",
+        "free": "L’exécution de {name} est gratuite."
       },
       "creation": {
         "allWorkflows": "Tous les workflows",

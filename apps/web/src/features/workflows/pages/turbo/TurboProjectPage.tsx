@@ -15,6 +15,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { IngredientsService } from '@services/content/ingredients.service';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import CollectionSection from '@ui/collection/CollectionSection';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
@@ -29,6 +30,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { useTopbarBalances } from '@/hooks/data/billing/use-topbar-balances/use-topbar-balances';
 import { useFeatureFlag } from '@/hooks/feature-flags/use-feature-flag';
 import TurboIdeasEditor from './TurboIdeasEditor';
 import TurboProjectItemCard from './TurboProjectItemCard';
@@ -43,6 +45,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
   const t = useTranslations('pages.turboProjects');
   const locale = useLocale();
   const { brandId, selectedBrand, credentials } = useBrand();
+  const { genfeedBalance } = useTopbarBalances();
   const { href } = useOrgUrl();
   const router = useRouter();
   const isIdeasEnabled = useFeatureFlag('turbo_ideas');
@@ -314,12 +317,8 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
         )}
         {quote && !quote.acceptedAt && (
           <CollectionSection title={t('quote')}>
-            <p>
-              {t('quoteTotal', {
-                credits: quote.total,
-                count: quote.items.length,
-              })}
-            </p>
+            <p>{t('quoteTotal', { count: quote.items.length })}</p>
+            <UsageCostNote credits={quote.total} remaining={genfeedBalance} />
             <ul>
               {quote.items.map((line) => (
                 <li key={line.key}>
@@ -327,11 +326,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
                     isInline
                     items={[
                       line.format,
-                      line.model,
-                      <>
-                        {line.credits} {t('credits')}{' '}
-                        {line.billingMode === 'byok' ? t('byok') : ''}
-                      </>,
+                      line.billingMode === 'byok' ? t('byok') : null,
                     ]}
                   />
                 </li>

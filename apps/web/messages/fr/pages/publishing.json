@@ -504,7 +504,6 @@
         "brand": "Marque",
         "request": "Ce qui va se passer",
         "preview": "Aperçu",
-        "cost": "Coût",
         "requested": "Demandé"
       },
       "sources": {
@@ -515,8 +514,6 @@
       "emptyFilteredTitle": "Rien de ces sources",
       "emptyFilteredDescription": "Aucune demande des sources sélectionnées n’attend de décision. Essayez Toutes les sources.",
       "organizationWide": "Toutes les marques",
-      "credits": "{count, plural, one {# crédit} other {# crédits}}",
-      "costUnknown": "Aucun tarif indiqué",
       "requestedBy": "Par {name}",
       "notResolvable": "Seul un administrateur peut en décider",
       "approve": "Approuver",
@@ -530,7 +527,8 @@
       "clearSelection": "Effacer",
       "bulkApproveTitle": "{count, plural, one {Approuver # demande ?} other {Approuver # demandes ?}}",
       "bulkRejectTitle": "{count, plural, one {Rejeter # demande ?} other {Rejeter # demandes ?}}",
-      "bulkApproveMessage": "{credits, plural, =0 {Ces demandes s’exécutent comme demandé la prochaine fois que leur client ou workflow reprend.} other {Ces demandes s’exécutent comme demandé. Elles utilisent environ # crédits au total.}}",
+      "bulkApproveMessage": "Ces demandes s’exécutent comme demandé la prochaine fois que leur client ou workflow reprend.",
+      "bulkApproveUsageMessage": "Ces demandes s’exécutent comme demandé et sont déduites de votre quota.",
       "bulkRejectMessage": "{count, plural, one {Cette demande est rejetée et ne sera pas exécutée.} other {Ces demandes sont rejetées et ne seront pas exécutées.}}",
       "bulkApproved": "{count, plural, one {# demande approuvée} other {# demandes approuvées}}",
       "bulkRejected": "{count, plural, one {# demande rejetée} other {# demandes rejetées}}",

@@ -12,6 +12,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import type { BadgeProps } from '@ui/primitives/badge';
 import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
@@ -20,6 +21,7 @@ import { ArrowRight, Check, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
+import { useTopbarBalances } from '@/hooks/data/billing/use-topbar-balances/use-topbar-balances';
 import type { ReviewInboxApprovalsTableProps } from '@/props/publishing/review-inbox-approvals.props';
 import ReviewInboxPreview from './ReviewInboxPreview';
 import ReviewInboxQuestionAnswer from './ReviewInboxQuestionAnswer';
@@ -36,8 +38,8 @@ const SOURCE_BADGE_VARIANTS: Record<
 
 /**
  * One row per workflow review gate or MCP approval waiting on a human. Each row
- * says in full what will happen, for which brand, at what cost, who asked and
- * when. Approve and Reject are the row's actions: revealed on hover or keyboard
+ * says in full what will happen, for which brand, who asked and when, and warns
+ * when the request takes a large share of what is left. Approve and Reject are the row's actions: revealed on hover or keyboard
  * focus, always visible where the pointer cannot hover.
  */
 export default function ReviewInboxApprovalsTable({
@@ -51,6 +53,7 @@ export default function ReviewInboxApprovalsTable({
   onDecide,
 }: ReviewInboxApprovalsTableProps) {
   const translate = useTranslations('pages.publishing.review.inbox');
+  const { genfeedBalance } = useTopbarBalances();
   const { push } = useRouter();
   const { href } = useOrgUrl();
   const isDeciding = decidingItemId !== null || isBulkDeciding;
@@ -93,6 +96,10 @@ export default function ReviewInboxApprovalsTable({
                 {item.actionDetails}
               </span>
             ) : null}
+            <UsageCostNote
+              credits={item.estimatedCredits}
+              remaining={genfeedBalance}
+            />
             {item.kind === 'agent_input_request' ? (
               <ReviewInboxQuestionAnswer
                 isDisabled={isDeciding}
@@ -126,21 +133,6 @@ export default function ReviewInboxApprovalsTable({
         render: (item) => <ReviewInboxPreview preview={item.preview} />,
       },
       {
-        className: 'w-24',
-        header: translate('columns.cost'),
-        key: 'estimatedCredits',
-        render: (item) =>
-          item.estimatedCredits !== null ? (
-            <Badge variant="outline">
-              {translate('credits', { count: item.estimatedCredits })}
-            </Badge>
-          ) : (
-            <span className="text-xs text-muted-foreground">
-              {translate('costUnknown')}
-            </span>
-          ),
-      },
-      {
         className: 'w-44',
         header: translate('columns.requested'),
         key: 'requestedAt',
@@ -159,7 +151,7 @@ export default function ReviewInboxApprovalsTable({
         ),
       },
     ],
-    [isDeciding, onAnswer, translate],
+    [genfeedBalance, isDeciding, onAnswer, translate],
   );
 
   const actions = useMemo<TableAction<IReviewInboxItem>[]>(

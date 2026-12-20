@@ -3055,11 +3055,9 @@
     },
     "workflowExecutions": {
       "cancel": "Cancelar",
-      "columnCredits": "Créditos",
       "columnDuration": "Duración",
       "columnStarted": "Iniciada",
       "columnStatus": "Estado",
-      "creditsSuffix": "créditos",
       "empty": "Aún no hay ejecuciones de flujos de trabajo.",
       "unavailableWorkflow": "Flujo de trabajo no disponible",
       "recentRuns": "Ejecuciones recientes",
@@ -3083,9 +3081,7 @@
       "statsCompleted": "Completadas",
       "statsCancelled": "Canceladas",
       "statsFailed": "Fallidas",
-      "statsCredits": "Créditos",
       "statsDegraded": "Las estadísticas pueden estar desactualizadas; reintentando.",
-      "creditsEstimated": "Créditos estimados; la ejecución aún no se ha conciliado.",
       "paginationLabel": "ejecuciones"
     },
     "workflowRun": {
@@ -3241,8 +3237,6 @@
         "duration": "Duración",
         "trigger": "Activador",
         "creditsUsed": "Créditos usados",
-        "creditsEstimated": "Créditos estimados",
-        "creditAmount": "{value} créditos",
         "currentStep": "Paso actual",
         "timeLeft": "Tiempo restante",
         "stepDetails": "Detalles",
@@ -3271,10 +3265,11 @@
       },
       "runConfirm": {
         "title": "¿Ejecutar ahora?",
-        "priced": "Ejecutar {name} usa unos {credits} créditos.",
-        "unpriced": "Ejecutar {name} puede usar créditos.",
-        "insufficient": "Ejecutar {name} necesita unos {credits} créditos y tu saldo es inferior.",
-        "confirm": "Ejecutar"
+        "insufficient": "No te queda uso suficiente para ejecutar {name}.",
+        "confirm": "Ejecutar",
+        "ordinary": "Ejecutar {name} cuenta para tu uso.",
+        "large": "Ejecutar {name} usa cerca del {percent} % de tu uso restante.",
+        "free": "Ejecutar {name} es gratis."
       },
       "creation": {
         "allWorkflows": "Todos los flujos de trabajo",

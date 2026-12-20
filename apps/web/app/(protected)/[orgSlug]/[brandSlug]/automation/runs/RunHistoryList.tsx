@@ -9,14 +9,12 @@ import type { TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
 import type { RunHistoryListProps } from '@/features/automation/props/run-history-list.props';
 import {
   formatExecutionDuration,
   formatExecutionRelativeTime,
-  getExecutionCredits,
   getExecutionDurationMs,
 } from '@/features/automation/utils/workflow-execution.helpers';
 import { failureMessageKey } from '@/features/home/workflow-run-presentation';
@@ -83,23 +81,6 @@ export default function RunHistoryList({
             status={execution.status}
           />
         ),
-      },
-      {
-        className: 'w-24 text-right',
-        header: translate('columnCredits'),
-        key: 'credits',
-        render: (execution) => {
-          const credits = getExecutionCredits(execution);
-          if (credits.value <= 0) return '—';
-          const formatted = credits.value.toLocaleString('en-US');
-          return credits.isEstimate ? (
-            <SimpleTooltip label={translate('creditsEstimated')}>
-              <span>~{formatted}</span>
-            </SimpleTooltip>
-          ) : (
-            formatted
-          );
-        },
       },
       {
         className: 'w-24 text-right',

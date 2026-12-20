@@ -504,7 +504,6 @@
         "brand": "Marca",
         "request": "Qué va a pasar",
         "preview": "Vista previa",
-        "cost": "Coste",
         "requested": "Solicitado"
       },
       "sources": {
@@ -515,8 +514,6 @@
       "emptyFilteredTitle": "Nada de estas fuentes",
       "emptyFilteredDescription": "Ninguna solicitud de las fuentes seleccionadas necesita una decisión. Prueba con Todas las fuentes.",
       "organizationWide": "Todas las marcas",
-      "credits": "{count, plural, one {# crédito} other {# créditos}}",
-      "costUnknown": "Sin cargo indicado",
       "requestedBy": "Por {name}",
       "notResolvable": "Solo un administrador puede decidir esto",
       "approve": "Aprobar",
@@ -530,7 +527,8 @@
       "clearSelection": "Quitar",
       "bulkApproveTitle": "{count, plural, one {¿Aprobar # solicitud?} other {¿Aprobar # solicitudes?}}",
       "bulkRejectTitle": "{count, plural, one {¿Rechazar # solicitud?} other {¿Rechazar # solicitudes?}}",
-      "bulkApproveMessage": "{credits, plural, =0 {Estas solicitudes se ejecutan tal como se pidió la próxima vez que su cliente o flujo de trabajo continúe.} other {Estas solicitudes se ejecutan tal como se pidió. Usan unos # créditos en total.}}",
+      "bulkApproveMessage": "Estas solicitudes se ejecutan tal como se pidió la próxima vez que su cliente o flujo de trabajo continúe.",
+      "bulkApproveUsageMessage": "Estas solicitudes se ejecutan tal como se pidió y cuentan para tu uso.",
       "bulkRejectMessage": "{count, plural, one {Esta solicitud se rechaza y no se ejecutará.} other {Estas solicitudes se rechazan y no se ejecutarán.}}",
       "bulkApproved": "{count, plural, one {# solicitud aprobada} other {# solicitudes aprobadas}}",
       "bulkRejected": "{count, plural, one {# solicitud rechazada} other {# solicitudes rechazadas}}",
