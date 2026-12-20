@@ -1,6 +1,6 @@
 'use client';
 
-import { dropUnclaimedSignedOutMessage } from '@genfeedai/agent/stores/signed-out-message.store';
+import { resetSignedOutMessageClaim } from '@genfeedai/agent/stores/signed-out-message.store';
 import { signIn, signUp } from '@genfeedai/auth-client';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
@@ -113,7 +113,7 @@ export default function SignUpBetterAuth({
 
   // use-effect-audit: ignore writes to browser storage
   useEffect(() => {
-    dropUnclaimedSignedOutMessage(
+    resetSignedOutMessageClaim(
       getAuthCallbackURL(new URLSearchParams(window.location.search)),
     );
     persistOnboardingHandoffParams(window.location.search);

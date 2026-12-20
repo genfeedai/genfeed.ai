@@ -6,6 +6,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { readRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 
 const STORAGE_KEY = 'genfeed:signed-out-message';
+const CLAIM_STORAGE_KEY = 'genfeed:signed-out-message-claim';
 const CLAIM_PARAM = 'kept';
 
 interface SignedOutMessageRecord {
@@ -29,9 +30,37 @@ function getStorage(): Storage | null {
 }
 
 /**
+ * The claim belongs to one tab: another tab that signs in on the same browser
+ * must not receive the message.
+ */
+function getClaimStorage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+function clearClaim(): void {
+  try {
+    getClaimStorage()?.removeItem(CLAIM_STORAGE_KEY);
+  } catch {
+    // Storage can be blocked; there is nothing to clear in it.
+  }
+}
+
+function readClaim(): string | null {
+  try {
+    return getClaimStorage()?.getItem(CLAIM_STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Keeps what a visitor typed before they had an account. The returned id goes
  * into the visitor's own sign-in link (`getSignedOutMessageContinuation`), so
- * `dropUnclaimedSignedOutMessage` can tell their sign-in from someone else's.
+ * only the tab that follows that link can claim the message.
  */
 export function keepSignedOutMessage(text: string): string | null {
   const message = text.trim();
@@ -60,6 +89,7 @@ export function getSignedOutMessageContinuation(id: string): string {
 }
 
 export function clearSignedOutMessage(): void {
+  clearClaim();
   try {
     getStorage()?.removeItem(STORAGE_KEY);
   } catch {
@@ -96,20 +126,37 @@ export function readSignedOutMessage(): string | null {
 }
 
 /**
- * Called when sign-in or sign-up opens. A continuation without the message's
- * id means someone else may be signing in on this browser, so it is dropped.
+ * Called where a signed-in visitor lands. The id in the address is remembered
+ * for this tab, because onboarding replaces the address before the composer
+ * opens. A magic link lands in a new tab, so the sign-in page cannot do it.
  */
-export function dropUnclaimedSignedOutMessage(continuation: string): void {
-  const record = readKeptMessage();
-  const params = new URLSearchParams(continuation.split('?')[1]);
-  if (record && params.get(CLAIM_PARAM) !== record.id) {
-    clearSignedOutMessage();
+export function claimSignedOutMessage(href: string): void {
+  const id = new URLSearchParams(href.split('?')[1]).get(CLAIM_PARAM);
+  if (!id) {
+    return;
+  }
+
+  try {
+    getClaimStorage()?.setItem(CLAIM_STORAGE_KEY, id);
+  } catch {
+    // Best effort: without a claim the composer opens empty.
   }
 }
 
 /**
- * Moves the kept message into the draft of a new conversation, once. It only
- * fills an empty composer of a known organization and never sends anything.
+ * Called when sign-in or sign-up opens. A continuation without an id means
+ * someone else may be signing in here, so an older claim of this tab ends. The
+ * message itself stays for the tab that can still claim it.
+ */
+export function resetSignedOutMessageClaim(continuation: string): void {
+  clearClaim();
+  claimSignedOutMessage(continuation);
+}
+
+/**
+ * Moves the message this tab claimed into the draft of a new conversation,
+ * once. It only fills an empty composer of a known organization and never sends
+ * anything.
  */
 export function moveSignedOutMessageToDraft(scopeKey: string | null): void {
   const [orgSlug, threadId] = scopeKey?.split(':') ?? [];
@@ -117,10 +164,16 @@ export function moveSignedOutMessageToDraft(scopeKey: string | null): void {
     return;
   }
 
-  const message = readSignedOutMessage();
-  if (!message || readConversationComposerDraft(scopeKey).plainText.trim()) {
+  const record = readKeptMessage();
+  if (
+    !record ||
+    record.id !== readClaim() ||
+    readConversationComposerDraft(scopeKey).plainText.trim()
+  ) {
     return;
   }
+
+  const message = record.text;
 
   writeConversationComposerDocument(
     scopeKey,
