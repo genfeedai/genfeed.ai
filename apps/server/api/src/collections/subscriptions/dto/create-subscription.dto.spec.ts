@@ -63,3 +63,27 @@ describe('CreateCheckoutSessionDto — quantity validation', () => {
     expect(instance.quantity).toBe(1500);
   });
 });
+
+describe('CreateCheckoutSessionDto — organization the payer was shown', () => {
+  async function organizationErrors(organizationId: unknown) {
+    const errors = await validate(
+      plainToInstance(CreateCheckoutSessionDto, {
+        organizationId,
+        stripePriceId: 'price_abc123',
+      }),
+      { forbidNonWhitelisted: true, whitelist: true },
+    );
+    return errors.filter((error) => error.property === 'organizationId');
+  }
+
+  it.each([undefined, 'cmorganization00000000001'])(
+    'accepts %s',
+    async (organizationId) => {
+      expect(await organizationErrors(organizationId)).toEqual([]);
+    },
+  );
+
+  it.each([null, '', 'acme', 42])('rejects %j', async (organizationId) => {
+    expect(await organizationErrors(organizationId)).toHaveLength(1);
+  });
+});
