@@ -2,7 +2,10 @@
 
 import { isSaaS } from '@genfeedai/config/deployment';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import ConsentBanner, { type ConsentBannerCopy } from './ConsentBanner';
+import ConsentBanner, {
+  type ConsentBannerCopy,
+  type ConsentBannerPlacement,
+} from './ConsentBanner';
 import {
   CONSENT_CHANGE_EVENT,
   CONSENT_REOPEN_EVENT,
@@ -22,7 +25,9 @@ const getServerSnapshot = () => false;
  * store ad cookies, once, on Genfeed Cloud only. Everyone else is never shown
  * it. The footer link dispatches `CONSENT_REOPEN_EVENT` to change the answer.
  */
-export default function ConsentManager(copy: ConsentBannerCopy) {
+export default function ConsentManager(
+  bannerProps: ConsentBannerCopy & ConsentBannerPlacement,
+) {
   const isCloud = useSyncExternalStore(subscribe, isSaaS, getServerSnapshot);
   const [isVisible, setIsVisible] = useState(false);
 
@@ -69,7 +74,7 @@ export default function ConsentManager(copy: ConsentBannerCopy) {
 
   return (
     <ConsentBanner
-      {...copy}
+      {...bannerProps}
       onAccept={() => choose('granted')}
       onDecline={() => choose('denied')}
     />

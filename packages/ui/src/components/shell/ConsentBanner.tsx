@@ -1,4 +1,5 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 
@@ -11,7 +12,14 @@ export interface ConsentBannerCopy {
   declineLabel: string;
 }
 
-export interface ConsentBannerProps extends ConsentBannerCopy {
+export interface ConsentBannerPlacement {
+  /** Moves the card where a page keeps controls in the bottom left corner. */
+  className?: string;
+}
+
+export interface ConsentBannerProps
+  extends ConsentBannerCopy,
+    ConsentBannerPlacement {
   onAccept: () => void;
   onDecline: () => void;
 }
@@ -22,6 +30,7 @@ export interface ConsentBannerProps extends ConsentBannerCopy {
  * site (no intl provider) and the app (next-intl catalog) share one component.
  */
 export default function ConsentBanner({
+  className,
   title,
   description,
   privacyHref,
@@ -34,7 +43,10 @@ export default function ConsentBanner({
   return (
     <section
       aria-labelledby="consent-banner-title"
-      className="fixed inset-x-3 bottom-3 z-50 rounded-lg border border-border bg-card p-4 text-card-foreground shadow-lg sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-96"
+      className={cn(
+        'fixed inset-x-3 bottom-3 z-50 rounded-lg border border-border bg-card p-4 text-card-foreground shadow-lg sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-96',
+        className,
+      )}
     >
       <h2 id="consent-banner-title" className="text-sm font-semibold">
         {title}

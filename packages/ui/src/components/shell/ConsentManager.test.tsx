@@ -102,6 +102,13 @@ describe('ConsentManager', () => {
     expect(screen.queryByText('Your privacy choice')).not.toBeInTheDocument();
   });
 
+  it('lets a page move the card off the controls in its corner', async () => {
+    stubRegion(true);
+    render(<ConsentManager {...COPY} className="sm:bottom-40" />);
+
+    expect(await screen.findByRole('region')).toHaveClass('sm:bottom-40');
+  });
+
   it('shows the banner again when the footer asks to reopen it', async () => {
     document.cookie = 'genfeed_consent=granted; Path=/';
     render(<ConsentManager {...COPY} />);
