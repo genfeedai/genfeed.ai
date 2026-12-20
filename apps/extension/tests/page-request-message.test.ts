@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const handleAskGenfeedMessage = vi.hoisted(() => vi.fn());
 const handleOutlierBaselineMessage = vi.hoisted(() => vi.fn());
 const handlePageLibraryMessage = vi.hoisted(() => vi.fn());
 
+vi.mock('~services/ask-genfeed-message', () => ({
+  handleAskGenfeedMessage,
+}));
 vi.mock('~services/outlier-baseline-message', () => ({
   handleOutlierBaselineMessage,
 }));
@@ -21,8 +25,9 @@ describe('page requests', () => {
     vi.clearAllMocks();
   });
 
-  it('answers library and outlier events, and nothing else', () => {
+  it('answers ask, library and outlier events, and nothing else', () => {
     expect([...PAGE_REQUEST_EVENTS].sort()).toEqual([
+      'askGenfeed',
       'outlierBaselines',
       'pageLibraryList',
     ]);
@@ -35,6 +40,17 @@ describe('page requests', () => {
 
     expect(handleOutlierBaselineMessage).toHaveBeenCalledOnce();
     expect(handlePageLibraryMessage).not.toHaveBeenCalled();
+  });
+
+  it('sends an ask request to the ask handler only', () => {
+    const request = { event: 'askGenfeed', prompt: 'Make a carousel' };
+    const respond = vi.fn();
+
+    handlePageRequestMessage(request, respond, vi.fn());
+
+    expect(handleAskGenfeedMessage).toHaveBeenCalledWith(request, respond);
+    expect(handlePageLibraryMessage).not.toHaveBeenCalled();
+    expect(handleOutlierBaselineMessage).not.toHaveBeenCalled();
   });
 
   it('sends a library request to the library handler only', () => {
