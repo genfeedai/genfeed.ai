@@ -33,6 +33,14 @@ export interface AgentChatAttachment {
   name?: string;
 }
 
+/** A social post the person picked in their browser (untrusted; quoted as data). */
+interface AgentSourcePost {
+  author?: string;
+  platform?: string;
+  text?: string;
+  url?: string;
+}
+
 export interface AgentPageContext {
   authorizedSocialContext?: SocialInboxAgentContextRecord[];
   analyticsQuery?: AnalyticsQueryReference;
@@ -52,6 +60,7 @@ export interface AgentPageContext {
   route?: string;
   selectedText?: string;
   socialReferences?: SocialInboxReference[];
+  sourcePost?: AgentSourcePost;
   /** Viewer's IANA timezone (untrusted); validated before it reaches the prompt. */
   timezone?: string;
   url?: string;

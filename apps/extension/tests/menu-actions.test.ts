@@ -64,7 +64,13 @@ describe('buildMenuGroups', () => {
     ).toEqual([
       [
         'Write',
-        ['Generate reply', 'Remix post', 'Proofread', 'Rewrite in my voice'],
+        [
+          'Generate reply',
+          'Remix post',
+          'Ask Genfeed',
+          'Proofread',
+          'Rewrite in my voice',
+        ],
       ],
       ['Generate', ['Image', 'Video', 'GIF']],
       [undefined, ['Attach from Library']],

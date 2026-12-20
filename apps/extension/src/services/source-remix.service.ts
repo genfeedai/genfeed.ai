@@ -30,9 +30,10 @@ import {
   requireWorkspace,
   scopedWorkspaceRequest,
 } from '~services/workspace.service';
+import { readApiMessage } from '~utils/api-message.util';
+import { SLUG_PATTERN } from '~utils/slug.util';
 
 const REQUEST_TIMEOUT_MS = 30_000;
-const SLUG_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9-]*$/;
 const MODEL_LIMIT = 100;
 const storage = new Storage({ area: 'local' });
 
@@ -41,22 +42,6 @@ export class SourceRemixError extends Error {
     super(message);
     this.name = 'SourceRemixError';
   }
-}
-
-function readMessage(body: unknown, fallback: string): string {
-  if (!isObjectLike(body)) return fallback;
-  for (const key of ['detail', 'message', 'title'] as const) {
-    const value = body[key];
-    if (typeof value === 'string' && value.trim()) return value.trim();
-    if (Array.isArray(value)) {
-      const first = value.find(
-        (item): item is string =>
-          typeof item === 'string' && item.trim() !== '',
-      );
-      if (first) return first.trim();
-    }
-  }
-  return fallback;
 }
 
 async function scoped(brandId?: string): Promise<ExtensionWorkspaceSnapshot> {
@@ -107,7 +92,7 @@ async function request(
     );
   }
   if (!response.ok) {
-    throw new SourceRemixError(readMessage(payload, fallback));
+    throw new SourceRemixError(readApiMessage(payload, fallback));
   }
   return payload;
 }

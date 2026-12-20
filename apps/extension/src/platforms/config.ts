@@ -1,5 +1,13 @@
 import { Platform } from '@genfeedai/contracts';
 import { SocialUrlHelper } from '@genfeedai/helpers';
+import {
+  readFacebookPostUrl,
+  readInstagramPostUrl,
+  readLinkedInPostUrl,
+  readRedditPostUrl,
+  readThreadsPostUrl,
+  readXPostUrl,
+} from '~platforms/post-permalink';
 
 const TWITTER_STATUS_PATH_PATTERN = /^\/([^/]+)\/status\/(\d+)(?:\/|$)/;
 const POSTS_PATH_ID_PATTERN = /\/posts\/([^/]+)/;
@@ -53,6 +61,11 @@ export interface PlatformConfig {
   };
   // Author of the post inside `root`, for sites whose author name has no stable selector
   readPostAuthor?: (root: ParentNode) => string;
+  /**
+   * The link to one post, read from its container. Set only where that
+   * container is a post in a feed (on TikTok and YouTube it is a comment).
+   */
+  readPostUrl?: (post: Element) => string | null;
   // Visible text of the submit button, for sites that give it no stable selector
   submitButtonLabels?: string[];
   /**
@@ -131,6 +144,7 @@ export const platforms: Record<string, PlatformConfig> = {
     hostnames: ['facebook.com', 'www.facebook.com'],
     name: 'Facebook',
     platform: Platform.FACEBOOK,
+    readPostUrl: readFacebookPostUrl,
     selectors: {
       actionsContainer: 'div[aria-label*="actions"]',
       postContainer: 'div[role="article"]',
@@ -219,6 +233,7 @@ export const platforms: Record<string, PlatformConfig> = {
     hostnames: ['instagram.com', 'www.instagram.com'],
     name: 'Instagram',
     platform: Platform.INSTAGRAM,
+    readPostUrl: readInstagramPostUrl,
     selectors: {
       actionsContainer: 'section[class*="x78zum5"]',
       postContainer: 'article[role="presentation"]',
@@ -261,6 +276,7 @@ export const platforms: Record<string, PlatformConfig> = {
     hostnames: ['linkedin.com', 'www.linkedin.com'],
     name: 'LinkedIn',
     platform: Platform.LINKEDIN,
+    readPostUrl: readLinkedInPostUrl,
     // LinkedIn's feed has no stable class names or post ids in its markup.
     // Its comment box always shows an icon row (emoji, GIF, photo) while its
     // Comment button only appears once something is typed, so the group joins
@@ -334,6 +350,7 @@ export const platforms: Record<string, PlatformConfig> = {
     hostnames: ['reddit.com', 'www.reddit.com', 'old.reddit.com'],
     name: 'Reddit',
     platform: Platform.REDDIT,
+    readPostUrl: readRedditPostUrl,
     selectors: {
       actionsContainer:
         'div[slot="comment-actions"], div[data-testid="post-container"] button',
@@ -420,6 +437,7 @@ export const platforms: Record<string, PlatformConfig> = {
     },
     name: 'Threads',
     platform: Platform.THREADS,
+    readPostUrl: readThreadsPostUrl,
     selectors: {
       actionsContainer: '[role="group"]',
       postAuthor: ['a[href^="/@"]'],
@@ -470,6 +488,7 @@ export const platforms: Record<string, PlatformConfig> = {
     hostnames: ['twitter.com', 'x.com'],
     name: 'Twitter/X',
     platform: Platform.TWITTER,
+    readPostUrl: readXPostUrl,
     scopeToComposer: true,
     selectors: {
       actionsContainer: '[role="group"]',

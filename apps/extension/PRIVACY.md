@@ -15,6 +15,7 @@ The extension reads a page when you use a feature. The one exception is the opti
 | When you | We read and send to Genfeed |
 | --- | --- |
 | Generate a reply, or reply with an image, video or GIF | The text and author of the post you are on, the platform, the post URL, and your brand voice |
+| Press Ask Genfeed on a post and send a request | What you typed, plus the post's text, author, platform and URL. It starts an agent thread in your Genfeed workspace |
 | Proofread or rewrite | The text in the reply box |
 | Generate an image | The post text and URL and your brand voice |
 | Remix, save a source or add to Knowledge | The page or post URL and title, plus the selection, link or media URL you chose. For a social post, also its text, author and media links |

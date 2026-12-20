@@ -1,6 +1,10 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  formatPlatformLabel,
+} from '@genfeedai/contracts';
 import type { SocialPlatform } from '@genfeedai/contracts/interfaces';
 import type { SocialReplyCampaignModel } from '@genfeedai/models/social/social-reply-campaign.model';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
@@ -24,7 +28,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import type {
   ReplyCampaignDraft,
@@ -61,20 +65,14 @@ const MESSAGE_TYPE_OPTIONS: Array<{
   { labelKey: 'directMessage', value: 'dm' },
 ];
 
-const MESSAGE_TIME = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
-
-function formatRunTime(value?: string | null): string {
-  if (!value) {
-    return 'No activity';
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return 'No activity';
-  }
-  return MESSAGE_TIME.format(date);
+function formatRunTime(
+  value: string | null | undefined,
+  locale: string,
+): string | null {
+  const date = new Date(value ?? '');
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 function getAvailableTransitions(
@@ -91,13 +89,6 @@ function getAvailableTransitions(
       return [];
   }
 }
-
-const TRANSITION_LABELS: Record<SocialReplyCampaignTransition, string> = {
-  cancel: 'Cancel',
-  pause: 'Pause',
-  resume: 'Resume',
-  start: 'Start',
-};
 
 function parsePositiveInt(value: string, fallback: number): number {
   const parsed = Number.parseInt(value, 10);
@@ -126,6 +117,8 @@ function CampaignRow({
 }) {
   const translate = useTranslations('pages.replyDrip');
 
+  const locale = useLocale();
+  const nextRunTime = formatRunTime(campaign.nextRunAt, locale);
   const transitions = getAvailableTransitions(campaign.status);
   const isBusy = busyCampaignId === campaign.id;
 
@@ -142,7 +135,7 @@ function CampaignRow({
           </p>
         </div>
         <Badge variant={STATUS_VARIANTS[campaign.status] ?? 'default'}>
-          {campaign.status}
+          {translate(`status.${campaign.status}`)}
         </Badge>
       </div>
 
@@ -157,10 +150,8 @@ function CampaignRow({
             total: campaign.totalRecipients,
           })}
         </span>
-        {campaign.nextRunAt ? (
-          <span>
-            {translate('nextTick', { time: formatRunTime(campaign.nextRunAt) })}
-          </span>
+        {nextRunTime ? (
+          <span>{translate('nextTick', { time: nextRunTime })}</span>
         ) : null}
       </div>
 
@@ -183,7 +174,7 @@ function CampaignRow({
               size={ButtonSize.SM}
               variant={ButtonVariant.GHOST}
             >
-              {TRANSITION_LABELS[transition]}
+              {translate(`transition.${transition}`)}
             </Button>
           ))}
         </div>
@@ -254,6 +245,10 @@ function ReplyCampaignsContent({
     setDraft(EMPTY_DRAFT);
   }
 
+  const platformLabel = selectedPlatform
+    ? (formatPlatformLabel(selectedPlatform) ?? selectedPlatform)
+    : null;
+
   return (
     <div className="space-y-6">
       {error ? (
@@ -315,7 +310,7 @@ function ReplyCampaignsContent({
               <SelectContent>
                 {platformOptions.map((option) => (
                   <SelectItem key={option} value={option}>
-                    {option}
+                    {formatPlatformLabel(option) ?? option}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -394,8 +389,10 @@ function ReplyCampaignsContent({
         >
           {translate('rosterSummary', {
             count: enrolledIds.length,
-            // ui-guard-allow:meta-line-separator -- part of one interpolated translation sentence
-            platform: selectedPlatform ? ` · ${selectedPlatform}` : '',
+            platform: platformLabel
+              ? // ui-guard-allow:meta-line-separator -- part of one interpolated translation sentence
+                ` · ${platformLabel}`
+              : '',
             scope: translate(
               pageScope === 'org' ? 'scopeOrganization' : 'scopeBrand',
             ),
