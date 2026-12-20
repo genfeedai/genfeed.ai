@@ -3,6 +3,10 @@ import {
   withAvatarSpeech,
 } from '@api/collections/videos/utils/avatar-speech-data.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import {
+  type BrandRestrictedCaller,
+  brandRestrictionWhere,
+} from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { MediaVendorCostLedgerService } from '@api/services/media-vendor-cost/media-vendor-cost-ledger.service';
 import { alignScriptWords } from '@api/services/whisper/speech-words.util';
 import { WhisperService } from '@api/services/whisper/whisper.service';
@@ -35,12 +39,14 @@ export class AvatarSpeechService {
   ) {}
 
   async getWords(
-    organizationId: string,
+    caller: BrandRestrictedCaller & { organizationId: string },
     videoId: string,
   ): Promise<SpeechWord[]> {
+    const { organizationId } = caller;
     const where = scopedWhere(organizationId, {
       category: IngredientCategory.AVATAR,
       id: videoId,
+      ...brandRestrictionWhere(caller),
     });
     const video = await this.prisma.ingredient.findFirst({
       select: {

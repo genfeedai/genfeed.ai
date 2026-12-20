@@ -6,6 +6,7 @@ import { ImagesService } from '@api/collections/images/services/images.service';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import type { RequestWithSelectedModel } from '@api/helpers/guards/models/request-with-selected-model.interface';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
@@ -106,6 +107,7 @@ export class ImageUpscaleService {
           { organizationId: user.organizationId },
         ],
         category: IngredientCategory.IMAGE,
+        ...brandRestrictionWhere(user),
       },
       [PopulatePatterns.metadataFull],
     );

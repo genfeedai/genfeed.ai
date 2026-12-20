@@ -18,6 +18,7 @@ import {
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { RouterService } from '@api/services/router/router.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -297,6 +298,7 @@ export class VideoExtensionExecutionService {
         id: sourceId,
         organizationId: user.organizationId,
         isDeleted: false,
+        ...brandRestrictionWhere(user),
         category: IngredientCategory.VIDEO,
         status: {
           in: [IngredientStatus.GENERATED, IngredientStatus.VALIDATED],

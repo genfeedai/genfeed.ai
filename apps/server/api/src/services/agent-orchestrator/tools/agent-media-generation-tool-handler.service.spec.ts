@@ -2267,6 +2267,22 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
   });
 });
 
+describe('AgentMediaGenerationToolHandler API key brand limit', () => {
+  it('reaches the image gateway with the limit of the calling key', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.reframeImage.mockResolvedValue({ data: { id: 'image-2' } });
+
+    await handler.transformMedia(
+      { aspectRatio: '9:16', imageId: 'image-1', operation: 'reframe' },
+      { ...context, apiKeyContext: { allowedBrandIds: ['brand-2'] } } as never,
+    );
+
+    expect(gateway.reframeImage.mock.calls[0]?.[0].principal).toMatchObject({
+      allowedBrandIds: ['brand-2'],
+    });
+  });
+});
+
 describe('AgentMediaGenerationToolHandler direct asset families', () => {
   it.each([
     {

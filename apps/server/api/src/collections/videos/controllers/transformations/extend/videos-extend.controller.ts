@@ -12,6 +12,7 @@ import {
   ModelsGuard,
   ValidateModel,
 } from '@api/helpers/guards/models/models.guard';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   returnNotFound,
   serializeSingle,
@@ -59,6 +60,7 @@ export class VideosExtendController {
       organizationId: user.organizationId,
       isDeleted: false,
       category: IngredientCategory.VIDEO,
+      ...brandRestrictionWhere(user),
     });
     if (!source) return returnNotFound(VideosExtendController.name, videoId);
     // The existing workflow funding compiler owns the hold and terminal settlement.

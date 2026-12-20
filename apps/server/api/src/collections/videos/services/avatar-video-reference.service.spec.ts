@@ -1,3 +1,4 @@
+import { isRowInFilter } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { describe, expect, it, vi } from 'vitest';
 import { AvatarVideoReferenceService } from './avatar-video-reference.service';
 
@@ -71,5 +72,58 @@ describe('Library portrait admission', () => {
   });
   it('never invents an avatar URL when a Library image has no media', async () => {
     await expect(setup(portrait, false)()).rejects.toThrow();
+  });
+
+  describe('brand limit of the calling key', () => {
+    const avatarOf = (brandId: string, sharedPersonaId?: string) => {
+      const avatar = { ...portrait, brandId };
+      return new AvatarVideoReferenceService(
+        { isAuthorizedMediaDeliveryEnabled: true } as never,
+        {
+          findAvatarImageById: async () => avatar,
+          findOne: async (where: Record<string, unknown>) =>
+            isRowInFilter(avatar, where)
+              ? { ...avatar, cdnUrl: 'https://cdn.test/voice.mp3' }
+              : null,
+        } as never,
+        {
+          issueServerPublish: async () =>
+            new Map([[portrait.id, 'https://signed.test/portrait']]),
+        } as never,
+        {
+          resolveCharacterReferences: async () => ({
+            personaId: sharedPersonaId ?? null,
+          }),
+        } as never,
+      );
+    };
+    const limited = { ...actor, allowedBrandIds: ['brand'] };
+    const pick = (service: AvatarVideoReferenceService) =>
+      service.resolvePhotoUrl(
+        { photoIngredientId: portrait.id, text: 'test' },
+        limited,
+        portrait.id,
+      );
+
+    it('accepts an avatar of an allowed brand and refuses another', async () => {
+      await expect(pick(avatarOf('brand'))).resolves.toBe(
+        'https://signed.test/portrait',
+      );
+      await expect(pick(avatarOf('other'))).rejects.toMatchObject({
+        status: 400,
+      });
+    });
+
+    it('accepts an avatar whose character is shared with the brand', async () => {
+      await expect(pick(avatarOf('other', 'persona'))).resolves.toBe(
+        'https://signed.test/portrait',
+      );
+    });
+
+    it('refuses saved narration of another brand', async () => {
+      await expect(
+        avatarOf('other').resolveAudioIngredient(portrait.id, limited),
+      ).rejects.toThrow();
+    });
   });
 });

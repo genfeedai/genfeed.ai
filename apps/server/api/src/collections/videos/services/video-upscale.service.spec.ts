@@ -61,6 +61,7 @@ import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builde
 import { RouterService } from '@api/services/router/router.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import {
   IngredientCategory,
   IngredientStatus,
@@ -408,6 +409,30 @@ describe('VideoUpscaleService', () => {
         model: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
       },
     ]);
+  });
+
+  it('keeps a key limited to some brands on videos of those brands', async () => {
+    mockServices.videosService.findOne.mockImplementation(
+      brandLimitedLookup(mockVideo),
+    );
+    mockServices.sharedService.createMediaDocuments.mockClear();
+    const upscale = (allowedBrandIds: string[]) =>
+      service.upscaleVideo(
+        mockReq,
+        { ...mockUser, allowedBrandIds },
+        videoId,
+        {},
+      );
+
+    await expect(upscale([testId('brand', 2)])).rejects.toBeDefined();
+    expect(
+      mockServices.sharedService.createMediaDocuments,
+    ).not.toHaveBeenCalled();
+
+    await upscale([videoBrandId]);
+    expect(
+      mockServices.sharedService.createMediaDocuments,
+    ).toHaveBeenCalledOnce();
   });
 
   it('should throw when video does not exist for upscale', async () => {

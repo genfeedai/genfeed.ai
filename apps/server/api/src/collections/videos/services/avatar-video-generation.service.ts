@@ -635,7 +635,7 @@ export class AvatarVideoGenerationService {
         identity,
         await this.referenceService.resolveAudioIngredient(
           params.audioIngredientId,
-          context.organizationId,
+          context,
         ),
       );
     if (

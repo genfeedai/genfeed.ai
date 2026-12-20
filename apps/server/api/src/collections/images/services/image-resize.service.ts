@@ -3,6 +3,7 @@ import { ImagesService } from '@api/collections/images/services/images.service';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { returnNotFound } from '@api/helpers/utils/response/response.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
@@ -66,6 +67,7 @@ export class ImageResizeService {
       organizationId: user.organizationId,
       isDeleted: false,
       userId: user.userId ?? user.id,
+      ...brandRestrictionWhere(user),
     });
 
     if (!image) {
