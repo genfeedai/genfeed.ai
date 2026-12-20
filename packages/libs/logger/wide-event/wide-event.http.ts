@@ -35,6 +35,15 @@ export interface WideEventMiddlewareOptions {
     request: Request,
     statusCode: number,
   ) => string | undefined;
+  /**
+   * Sees every security event, before the log budget can drop it. `route` is
+   * the matched pattern, absent when the request was refused before routing.
+   */
+  onSecurityEvent?: (
+    request: Request,
+    securityEvent: string,
+    route: string | undefined,
+  ) => void;
 }
 
 function readRoute(request: Request): string | undefined {
@@ -58,6 +67,7 @@ export function createWideEventMiddleware(
     describeRequest,
     redactPath = (path) => path,
     classifySecurityEvent,
+    onSecurityEvent,
   } = options;
 
   return (request: Request, response: Response, next: NextFunction): void => {
@@ -107,11 +117,20 @@ export function createWideEventMiddleware(
           securityEvent = deriveSecurityEvent(statusCode);
         }
       }
+      const route = readRoute(request) ?? started.event.route;
+      const finalSecurityEvent = started.event.security_event ?? securityEvent;
+      if (typeof finalSecurityEvent === 'string') {
+        try {
+          onSecurityEvent?.(request, finalSecurityEvent, route);
+        } catch {
+          // An observer must not stop the event from being emitted.
+        }
+      }
       finishWideEvent(sink, started, {
         ...context,
         security_event: securityEvent,
         client_aborted: isAborted ? true : undefined,
-        route: readRoute(request) ?? started.event.route,
+        route,
         status_code: statusCode,
       });
     };

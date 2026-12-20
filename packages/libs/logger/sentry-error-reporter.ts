@@ -1,4 +1,7 @@
-import { readString } from '@genfeedai/contracts/constants/type-guards.constant';
+import {
+  isObjectLike,
+  readString,
+} from '@genfeedai/contracts/constants/type-guards.constant';
 
 const UUID_PATTERN =
   /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
@@ -70,27 +73,75 @@ function readHttpExceptionStatus(value: unknown): number | null {
  */
 const HANDLED_UPSTREAM_STATUSES = new Set([400, 403, 404, 410, 422, 429]);
 
-function readUpstreamResponseStatus(value: unknown): number | null {
-  if (!value || typeof value !== 'object') return null;
-  const candidate = value as {
-    isAxiosError?: unknown;
-    response?: { status?: unknown };
-  };
-  if (candidate.isAxiosError !== true) return null;
-  const status = candidate.response?.status;
-  return typeof status === 'number' ? status : null;
+/**
+ * The answers that blame the request's shape: a field, parameter or path the
+ * provider does not have, or a body or query it cannot parse. No customer
+ * account can cause these, so they are our bug even though they arrive as a
+ * 400 or 422. Anything less certain stays a condition of the account.
+ */
+const MALFORMED_REQUEST_STATUSES = new Set([400, 422]);
+const MALFORMED_REQUEST_PATTERN =
+  /nonexisting field|unknown (?:name "|path components|(?:request |query )?(?:argument|field|parameter))|unrecognized (?:request )?(?:argument|field|parameter)|query parameter \[[^\]]+\] is not one of|invalid json payload|\bsyntax error\b/i;
+
+interface UpstreamFailure {
+  host: string | null;
+  message: string | null;
+  status: number;
 }
 
-function readHandledUpstreamStatus(trace: unknown): number | null {
-  const direct = readUpstreamResponseStatus(trace);
-  const status =
-    direct ??
-    (trace && typeof trace === 'object' && 'error' in trace
-      ? readUpstreamResponseStatus((trace as { error: unknown }).error)
-      : null);
-  return status !== null && HANDLED_UPSTREAM_STATUSES.has(status)
-    ? status
+/** Reads only the provider's own message, never text it echoes elsewhere. */
+function readUpstreamMessage(data: unknown): string | null {
+  if (!isObjectLike(data)) return readString(data) ?? null;
+  const firstError = Array.isArray(data.errors) ? data.errors[0] : undefined;
+  for (const holder of [data.error, firstError, data]) {
+    const message = isObjectLike(holder)
+      ? (readString(holder.message) ?? readString(holder.detail))
+      : readString(holder);
+    if (message) return message;
+  }
+  return null;
+}
+
+function readUrlHost(url: unknown): string | null {
+  return typeof url === 'string' && URL.canParse(url)
+    ? new URL(url).hostname
     : null;
+}
+
+function readUpstreamFailure(value: unknown): UpstreamFailure | null {
+  if (!isObjectLike(value) || value.isAxiosError !== true) return null;
+  const { config, response } = value;
+  if (!isObjectLike(response) || typeof response.status !== 'number')
+    return null;
+  return {
+    host: isObjectLike(config) ? readUrlHost(config.url) : null,
+    message: readUpstreamMessage(response.data),
+    status: response.status,
+  };
+}
+
+function findUpstreamFailure(trace: unknown): UpstreamFailure | null {
+  return (
+    readUpstreamFailure(trace) ??
+    (isObjectLike(trace) ? readUpstreamFailure(trace.error) : null)
+  );
+}
+
+/** One issue per provider and complaint, whichever call sites logged it. */
+function readMalformedRequestFingerprint(
+  failure: UpstreamFailure | null,
+): string[] | null {
+  if (
+    !failure?.message ||
+    !MALFORMED_REQUEST_STATUSES.has(failure.status) ||
+    !MALFORMED_REQUEST_PATTERN.test(failure.message)
+  )
+    return null;
+  return [
+    'provider-request-malformed',
+    failure.host ?? 'unknown-host',
+    normalizeErrorMessageForFingerprint(failure.message),
+  ];
 }
 
 /**
@@ -141,7 +192,8 @@ function findProviderBalanceFailure(
 /**
  * Decides whether a `LoggerService.error` call is a server fault worth a Sentry
  * event and shapes it. Expected client errors (HTTP 4xx) and errors Nest's
- * exception handler already hands to Sentry are not reported.
+ * exception handler already hands to Sentry are not reported. A provider 4xx
+ * is reported only when it says our request itself is malformed.
  */
 export function buildLoggedErrorReport(
   input: LoggedErrorReportInput,
@@ -151,7 +203,14 @@ export function buildLoggedErrorReport(
 
   const status = readHttpStatus(input.trace);
   if (status !== null && status < 500) return null;
-  if (readHandledUpstreamStatus(input.trace) !== null) return null;
+  const upstream = findUpstreamFailure(input.trace);
+  const malformedRequest = readMalformedRequestFingerprint(upstream);
+  if (
+    upstream &&
+    !malformedRequest &&
+    HANDLED_UPSTREAM_STATUSES.has(upstream.status)
+  )
+    return null;
 
   const error =
     input.trace instanceof Error ? input.trace : new Error(input.message);
@@ -165,6 +224,11 @@ export function buildLoggedErrorReport(
     tags.providerBalance = balance.failure;
   }
 
+  if (malformedRequest) {
+    tags.providerRequest = 'malformed';
+    if (upstream?.host) tags.providerHost = upstream.host;
+  }
+
   return {
     error,
     extra: {
@@ -174,7 +238,10 @@ export function buildLoggedErrorReport(
     },
     fingerprint: balance
       ? ['provider-balance', balance.provider]
-      : ['logger.error', normalizeErrorMessageForFingerprint(input.message)],
+      : (malformedRequest ?? [
+          'logger.error',
+          normalizeErrorMessageForFingerprint(input.message),
+        ]),
     tags,
   };
 }

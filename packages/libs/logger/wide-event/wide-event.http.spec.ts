@@ -14,6 +14,7 @@ describe('createWideEventMiddleware', () => {
   let server: Server;
   let baseUrl: string;
   let events: WideEventRecord[];
+  let securityEvents: unknown[][];
   let isSlowReaderEntered = false;
 
   /** Resolves once the response has been sent and the event had its chance to emit. */
@@ -32,6 +33,7 @@ describe('createWideEventMiddleware', () => {
     // Pin the baseline sample so ordinary successes are kept.
     vi.spyOn(Math, 'random').mockReturnValue(0);
     events = [];
+    securityEvents = [];
     isSlowReaderEntered = false;
     const app = express();
     app.use(
@@ -40,6 +42,10 @@ describe('createWideEventMiddleware', () => {
           user: { id: req.header('x-test-user') },
         }),
         identity: { service: 'api', version: '1.2.3' },
+        onSecurityEvent: (req, name, route) => {
+          securityEvents.push([req.method, name, route]);
+          throw new Error('observer failed');
+        },
         redactPath: (path) =>
           path.replace(/\/click\/[^/]+/, '/click/[redacted]'),
         sink: { wideEvent: (event) => events.push(event) },
@@ -135,6 +141,26 @@ describe('createWideEventMiddleware', () => {
       security_event: 'outbound_destination_blocked',
       status_code: 400,
     });
+  });
+
+  it('hands every security event to the observer, past the log budget and whatever it throws', async () => {
+    for (let i = 0; i < 40; i += 1) await request('/v1/unauthorized');
+    await request('/v1/blocked');
+    await request('/v1/posts/p-1');
+
+    expect(securityEvents).toHaveLength(41);
+    expect(securityEvents[0]).toEqual([
+      'GET',
+      'auth_failed',
+      '/v1/unauthorized',
+    ]);
+    expect(securityEvents[40]).toEqual([
+      'GET',
+      'outbound_destination_blocked',
+      '/v1/blocked',
+    ]);
+    expect(events.length).toBeLessThan(41);
+    expect(events.length).toBeGreaterThan(0);
   });
 
   it('never records query strings, which can carry tokens', async () => {
