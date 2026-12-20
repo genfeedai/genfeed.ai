@@ -271,16 +271,16 @@ describe('SettingsIntegrationsPage', () => {
     expect(screen.queryByTestId('provider-key-form')).not.toBeInTheDocument();
   });
 
-  it('shows the Scale upgrade prompt and blocks new keys on the free tier', async () => {
+  it('shows the Pro upgrade prompt and blocks new keys on the free tier', async () => {
     mocks.subscriptionTier = 'free';
 
     render(<SettingsIntegrationsPage />);
 
     await screen.findByText('OpenAI');
     expect(
-      screen.getByText('Bring your own keys is included with Scale'),
+      screen.getByText('Bring your own keys is included from Pro'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Get Scale' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Get Pro' })).toHaveAttribute(
       'href',
       '/acme/~/settings/subscription',
     );
@@ -298,6 +298,20 @@ describe('SettingsIntegrationsPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('lets the plan the upgrade prompt names add keys', async () => {
+    mocks.subscriptionTier = 'pro';
+
+    render(<SettingsIntegrationsPage />);
+
+    await screen.findByText('OpenAI');
+    expect(
+      screen.queryByText('Bring your own keys is included from Pro'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add OpenAI key' }),
+    ).toBeInTheDocument();
+  });
+
   it('never gates BYOK on deployments without organization billing', async () => {
     mocks.isBillingEnabled = false;
     mocks.subscriptionTier = 'free';
@@ -306,7 +320,7 @@ describe('SettingsIntegrationsPage', () => {
 
     await screen.findByText('OpenAI');
     expect(
-      screen.queryByText('Bring your own keys is included with Scale'),
+      screen.queryByText('Bring your own keys is included from Pro'),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Add OpenAI key' }),

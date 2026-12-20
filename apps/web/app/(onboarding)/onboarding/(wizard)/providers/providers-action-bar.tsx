@@ -29,7 +29,7 @@ export default function ProvidersActionBar({
 }: ProvidersActionBarProps) {
   const guidance =
     surface === 'saas'
-      ? 'Use Genfeed Cloud for hosted generation, or add your own provider keys with a Scale plan.'
+      ? 'Use Genfeed Cloud for hosted generation, or add your own provider keys with a Pro plan or higher.'
       : 'Keep the default server access, open Organization API Keys if you want BYOK, or switch to Genfeed Cloud now if you want a managed setup with brand handoff.';
 
   return (

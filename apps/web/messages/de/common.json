@@ -609,9 +609,9 @@
     },
     "integrations": {
       "byokUpgrade": {
-        "action": "Scale holen",
-        "description": "Wechseln Sie zu Scale, um Generierungen mit Ihren eigenen Anbieter-Schlüsseln auszuführen, ohne Credit-Kosten und ohne Nutzungsgebühr.",
-        "title": "Eigene Schlüssel sind in Scale enthalten"
+        "action": "Pro holen",
+        "description": "Wechseln Sie zu Pro, um Generierungen mit Ihren eigenen Anbieter-Schlüsseln auszuführen, ohne Credit-Kosten und ohne Nutzungsgebühr.",
+        "title": "Eigene Schlüssel sind ab Pro enthalten"
       }
     },
     "memory": {

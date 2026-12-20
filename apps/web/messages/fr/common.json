@@ -609,9 +609,9 @@
     },
     "integrations": {
       "byokUpgrade": {
-        "action": "Passer à Scale",
-        "description": "Passez à Scale pour lancer des générations avec vos propres clés de fournisseur, sans frais de crédits ni frais d'utilisation.",
-        "title": "Vos propres clés sont incluses dans Scale"
+        "action": "Passer à Pro",
+        "description": "Passez à Pro pour lancer des générations avec vos propres clés de fournisseur, sans frais de crédits ni frais d'utilisation.",
+        "title": "Vos propres clés sont incluses à partir de Pro"
       }
     },
     "memory": {
