@@ -1,8 +1,9 @@
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import type { ModelsService } from '@api/collections/models/services/models.service';
-import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
 import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
+
+type TextModelKeys = ConstructorParameters<typeof SkillChargeService>[0];
 
 /**
  * The real skill charge over an in-memory balance and the reviewed rates. The
@@ -19,7 +20,7 @@ export function createSkillChargeLedger({
   const ledger = createStepChargeLedger({ balance });
   const dispatcher = {
     usesOwnKey: async (model: string) => ownKeyModels.includes(model),
-  } as unknown as LlmDispatcherService;
+  } as unknown as TextModelKeys;
   const models = {
     findBillablePricingProfile: async () => null,
   } as unknown as ModelsService;
