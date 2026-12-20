@@ -291,11 +291,10 @@ export class StripeCheckoutWebhookHandler {
       });
     }
 
-    await recordAgentSignupPayment(
-      { apiKeys: this.apiKeysService, prisma: this.prisma },
-      session,
-      subscription.organizationId,
-    );
+    await recordAgentSignupPayment(session, subscription.organizationId, {
+      apiKeys: this.apiKeysService,
+      prisma: this.prisma,
+    });
 
     const amountTax = session.total_details?.amount_tax ?? 0;
     const amountDiscount = session.total_details?.amount_discount ?? 0;

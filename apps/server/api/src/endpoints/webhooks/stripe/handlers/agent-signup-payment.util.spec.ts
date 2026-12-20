@@ -88,7 +88,7 @@ describe('recordAgentSignupPayment', () => {
   it('keeps the paid workspace and extends only the live key of its agent', async () => {
     const { deps, evicted, keys, signup } = buildDeps();
 
-    await recordAgentSignupPayment(deps, paidSession, 'org-1');
+    await recordAgentSignupPayment(paidSession, 'org-1', deps);
 
     expect(signup).toMatchObject({
       expiresAt: new Date('2027-12-20T12:00:00.000Z'),
@@ -104,10 +104,10 @@ describe('recordAgentSignupPayment', () => {
 
   it('changes nothing when Stripe delivers the payment again', async () => {
     const { deps, keys, signup } = buildDeps();
-    await recordAgentSignupPayment(deps, paidSession, 'org-1');
+    await recordAgentSignupPayment(paidSession, 'org-1', deps);
     vi.setSystemTime(new Date('2026-12-25T12:00:00.000Z'));
 
-    await recordAgentSignupPayment(deps, paidSession, 'org-1');
+    await recordAgentSignupPayment(paidSession, 'org-1', deps);
 
     expect(signup.paidAt).toEqual(NOW);
     expect(keys[0]?.expiresAt).toEqual(new Date('2027-01-19T12:00:00.000Z'));
@@ -124,7 +124,7 @@ describe('recordAgentSignupPayment', () => {
   ])('ignores %s', async (_label, session, organizationId) => {
     const { deps, evicted, signup } = buildDeps();
 
-    await recordAgentSignupPayment(deps, session, organizationId);
+    await recordAgentSignupPayment(session, organizationId, deps);
 
     expect(signup).toMatchObject({ expiresAt: UNPAID_EXPIRY, paidAt: null });
     expect(evicted).toEqual([]);

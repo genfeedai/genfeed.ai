@@ -2,7 +2,7 @@ import { AgentSignupPaymentService } from '@api/agent-auth/services/agent-signup
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
 import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type Signup = {
@@ -90,10 +90,10 @@ function buildService({
         return 'cus_1';
       },
     } as unknown as CheckoutCustomerService,
-    {
+    asConfigService({
       get: (key: string) =>
         key === 'GENFEEDAI_APP_URL' ? appUrl : 'price_payg',
-    } as unknown as ConfigService,
+    }),
     prisma,
     {
       createPaymentSession: async (...args: PaymentSessionArgs) => {

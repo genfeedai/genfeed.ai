@@ -25,9 +25,9 @@ type AgentSignupCheckoutSession = {
 export const recordAgentSignupPayment = traced(
   'recordAgentSignupPayment',
   async (
-    { apiKeys, prisma }: AgentSignupPaymentDeps,
     session: AgentSignupCheckoutSession,
     organizationId: string,
+    { apiKeys, prisma }: AgentSignupPaymentDeps,
   ): Promise<void> => {
     if (
       session.metadata?.offer !== AGENT_SIGNUP_OFFER ||

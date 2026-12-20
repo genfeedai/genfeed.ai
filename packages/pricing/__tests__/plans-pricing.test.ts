@@ -3,6 +3,11 @@ import type { CreditPackTier } from '@genfeedai/contracts/interfaces';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   AGENT_SIGNUP_OFFER,
+  ONBOARDING_STARTER_OFFER,
+  ONBOARDING_STARTER_PACK,
+  resolvePaygCreditPack,
+} from '../src/checkout-offers';
+import {
   AVATAR_CREDIT_COSTS,
   applyMargin,
   avatarClipCreditRange,
@@ -28,14 +33,11 @@ import {
   IMAGE_CREDIT_COSTS,
   type LaunchPromotionProps,
   MAX_MARGIN_MULTIPLIER,
-  ONBOARDING_STARTER_OFFER,
-  ONBOARDING_STARTER_PACK,
   PAYG_CREDIT_PACKS,
   PAYG_CREDITS_PER_USD,
   PLAN_COPY,
   PLAN_LABELS,
   PRO_LAUNCH_PROMOTION,
-  resolvePaygCreditPack,
   SUBSCRIPTION_PRICE_CONTRACTS,
   setRuntimeMarginMultiplier,
   TIER_INCLUDED_MONTHLY_CREDITS,

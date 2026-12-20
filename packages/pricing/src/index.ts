@@ -7,6 +7,7 @@
  * To change a price, edit the files in this package:
  *   - provider-pricing.ts  — AI provider costs, model types, node-type sets, UI option arrays
  *   - plans-pricing.ts     — credit value, credit costs, website plans, credit packs
+ *   - checkout-offers.ts   — first-payment offers and the pack a checkout sells
  *
  * Propagation is verified by:
  *   packages/pricing/src/provider-pricing.spec.ts
@@ -14,6 +15,7 @@
  */
 
 export * from './agent-chat-margin';
+export * from './checkout-offers';
 export * from './crun-provider-credits';
 export * from './generation-credit-calculator';
 export * from './lifetime-deal';

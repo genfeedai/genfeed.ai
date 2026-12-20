@@ -10,13 +10,18 @@ import { AgentSignupService } from '@api/agent-auth/services/agent-signup.servic
 import { AgentSignupPaymentService } from '@api/agent-auth/services/agent-signup-payment.service';
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
-import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import {
+  AnyMemberWrite,
+  ApiKeyRoleGrant,
+  RolesDecorator,
+} from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { OAuthExceptionFilter } from '@api/oauth/filters/oauth-exception.filter';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { Public } from '@libs/decorators/public.decorator';
 import {
   Body,
@@ -62,6 +67,9 @@ export class AgentAuthController {
 
   @Post('payment')
   @UnclaimedAgentAccess()
+  @UseGuards(RolesGuard)
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
+  @ApiKeyRoleGrant(ApiKeyScope.CREDITS_READ)
   @RequiredScopes(ApiKeyScope.CREDITS_READ)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
