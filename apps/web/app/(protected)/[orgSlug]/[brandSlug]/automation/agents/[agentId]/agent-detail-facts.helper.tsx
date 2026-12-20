@@ -1,6 +1,7 @@
 import type { RecordFact } from '@genfeedai/props/ui/record-detail/record-fact-line.props';
 import type { AgentStrategy } from '@services/automation/agent-strategies.service';
 import DateText from '@ui/time/DateText';
+import { getLimitPercentUsed } from '@/features/agents/limit-share.helper';
 import type {
   AgentDetailFactLabels,
   AgentDetailFactValues,
@@ -24,9 +25,9 @@ export function buildAgentDetailFacts(
     { id: 'brand', label: labels.brand, value: strategy.brand?.label },
     { id: 'autonomy', label: labels.autonomy, value: values.autonomy },
     {
-      id: 'creditsToday',
-      label: labels.creditsToday,
-      value: `${strategy.creditsUsedToday} / ${strategy.dailyCreditBudget}`,
+      id: 'dailyLimit',
+      label: labels.dailyLimit,
+      value: `${getLimitPercentUsed(strategy.creditsUsedToday, strategy.dailyCreditBudget)}%`,
     },
     {
       id: 'nextRun',

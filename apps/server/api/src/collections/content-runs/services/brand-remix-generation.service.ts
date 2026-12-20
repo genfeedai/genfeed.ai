@@ -23,6 +23,8 @@ import type { RequestWithContext as Request } from '@api/common/middleware/reque
 import type { DeferredCreditsRequest } from '@api/helpers/utils/credits/generation-credit-cost.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { scopedWhere } from '@api/index';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
+import { RouterService } from '@api/services/router/router.service';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -40,7 +42,10 @@ import {
   type BrandRemixRunConfig,
   brandRemixRunConfigSchema,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
-import { sourcePostVariationCredits } from '@genfeedai/contracts/constants';
+import {
+  getModelMaxReferences,
+  sourcePostVariationCredits,
+} from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 
@@ -57,6 +62,8 @@ export class BrandRemixGenerationService {
     private readonly models: ModelRegistrationService,
     private readonly prisma: PrismaService,
     private readonly textTaskModel: TextTaskModelService,
+    private readonly mediaTaskModel: MediaTaskModelService,
+    private readonly router: RouterService,
     @Inject(BRAND_REMIX_RUNTIME) private readonly runtime: BrandRemixRuntime,
   ) {}
 
@@ -283,21 +290,19 @@ export class BrandRemixGenerationService {
     const dimensions =
       output.kind === 'image' ? remixDimensions(output.aspectRatio) : undefined;
     if (output.kind === 'image') {
-      if (!requestedModel)
-        throw new ConflictException(
-          'Select an explicit registered image model before quoting.',
-        );
-      // crun dispatch rejects approved remix quotes, so never accept one here.
-      if (requestedModel.startsWith('crun/'))
+      model =
+        requestedModel ??
+        (await this.chooseImageModel(organizationId, brandId, config));
+      if (isUnquotableImageModel(model))
         throw new ConflictException(
           'The selected image model does not support remix quotes. Select another registered image model.',
         );
       const registered = await this.models.validateModelForOrg(
-        requestedModel,
+        model,
         organizationId,
       );
       if (
-        registered.key !== requestedModel ||
+        registered.key !== model ||
         !registered.isActive ||
         registered.isDeleted ||
         registered.category !== ModelCategory.IMAGE
@@ -305,7 +310,6 @@ export class BrandRemixGenerationService {
         throw new ConflictException(
           'The selected image model changed or is unavailable.',
         );
-      model = requestedModel;
       price = await this.imageCredits.quoteCredits(
         { ...dimensions, outputs: 1, model } as CreateImageDto,
         model,
@@ -357,6 +361,54 @@ export class BrandRemixGenerationService {
     return { inputHash, model, price };
   }
 
+  /**
+   * The model for an image remix that names none: the saved default, then the
+   * router's pick. The quote stores the key, so the model the person approved
+   * is the one that runs.
+   */
+  private async chooseImageModel(
+    organizationId: string,
+    brandId: string,
+    { draft }: BrandRemixRunConfig,
+  ): Promise<string> {
+    const referenceCount = draft.references.length;
+    const enabled = await this.models.listCallableGenerationModels(
+      organizationId,
+      ModelCategory.IMAGE,
+    );
+    const eligibleModelKeys = enabled
+      .map(({ key }) => key)
+      .filter(
+        (key) =>
+          !isUnquotableImageModel(key) &&
+          getModelMaxReferences(key) >= referenceCount,
+      );
+    if (eligibleModelKeys.length === 0)
+      throw new ConflictException(
+        referenceCount > 0
+          ? 'No enabled image model accepts this many reference images. Remove some and try again.'
+          : 'No enabled image model can make this remix.',
+      );
+    const saved = await this.mediaTaskModel.savedDefault('image', {
+      brandId,
+      eligibleModelKeys,
+      hasImageInput: referenceCount > 0,
+      organizationId,
+    });
+    if (saved) return saved;
+    const { selectedModel } = await this.router.selectModel({
+      category: ModelCategory.IMAGE,
+      eligibleModelKeys,
+      organizationId,
+      outputs: draft.output.count,
+      prioritize: 'balanced',
+      prompt: [draft.intent.objective, draft.intent.visualDirection]
+        .filter(Boolean)
+        .join('. '),
+    });
+    return selectedModel;
+  }
+
   private async referenceSnapshot(
     organizationId: string,
     brandId: string,
@@ -402,6 +454,11 @@ export class BrandRemixGenerationService {
       throw new ConflictException('A selected remix reference is unavailable.');
     return records;
   }
+}
+
+/** crun dispatch rejects approved remix quotes, so a quote never names one. */
+function isUnquotableImageModel(modelKey: string): boolean {
+  return modelKey.startsWith('crun/');
 }
 
 /** Operational timestamps do not change the creative material. */

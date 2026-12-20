@@ -50,6 +50,17 @@ describe('BotAccountLinksService', () => {
     }
   });
 
+  it('names the connection, not an X account, when connecting X', async () => {
+    const { sent, service } = createService(undefined);
+
+    await service.connectXAccount('credential-x');
+
+    expect(sent[0]?.url).toBe('x-accounts');
+    expect(JSON.parse(String(sent[0]?.data))).toEqual({
+      credentialId: 'credential-x',
+    });
+  });
+
   it('addresses the link being disconnected', async () => {
     const { sent, service } = createService(undefined);
 

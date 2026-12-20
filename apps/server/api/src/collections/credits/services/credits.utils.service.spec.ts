@@ -926,6 +926,7 @@ describe('CreditsUtilsService', () => {
       const topUp = {
         amount: 60,
         billingAccountId: 'ba_1',
+        category: CreditTransactionCategory.ADD,
         metadata: {},
         organizationId: 'org_2',
         source: ActivitySource.PAY_AS_YOU_GO,

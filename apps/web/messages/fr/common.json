@@ -183,6 +183,8 @@
         "loadError": "Vos comptes de chat n’ont pas été chargés.",
         "tryAgain": "Réessayer",
         "connectDescription": "Scannez un code avec votre téléphone ou ouvrez le chat sur cet appareil.",
+        "connectAccount": "Connecter {account}",
+        "connectXDescription": "Mentionnez @GenfeedAI dans un post ou une réponse sur X pour lancer un fil privé dans {organization}. Toute personne qui peut publier depuis ce compte peut le faire.",
         "connect": "Connecter",
         "newCode": "Obtenir un nouveau code",
         "scanDescription": "Scannez le code avec votre téléphone ou ouvrez {platform} sur cet appareil, puis appuyez sur Démarrer dans le chat.",
@@ -199,6 +201,7 @@
         "startError": "Le code n’a pas pu être créé. Réessayez.",
         "expired": "Ce code a expiré.",
         "taken": "Ce compte de chat est connecté à un autre compte ou espace de travail Genfeed. Envoyez d’abord /unlink dans le chat.",
+        "takenX": "Ce compte X est connecté à un autre compte ou espace de travail Genfeed. Déconnectez-le d’abord de là.",
         "confirmError": "Le compte n’a pas été connecté. Réessayez."
       }
     },
@@ -2239,12 +2242,11 @@
     "collection": {
       "agents": "{count, plural, one {# agent} other {# agents}}",
       "all": "Tous les programmes",
-      "credits": "{used} / {allocated} crédits",
-      "creditsProgress": "{percent} % des crédits utilisés",
+      "budgetProgress": "{percent} % du budget utilisé",
       "lastRun": "Dernière exécution {time}",
       "loadError": "Impossible de charger les programmes.",
       "needsYou": "Besoin de vous",
-      "needsYouDescription": "En pause, ou à court de crédits alloués.",
+      "needsYouDescription": "En pause, ou budget épuisé.",
       "open": "Ouvrir",
       "openLabel": "Ouvrir {label}",
       "retry": "Réessayer",
@@ -2649,7 +2651,7 @@
       "edit": "Modifier l'agent",
       "card": {
         "brand": "Marque : {brand}",
-        "creditsToday": "{used} / {budget} crédits aujourd'hui",
+        "dailyLimit": "{percent} % de la limite du jour utilisée",
         "lastRun": "Exécuté {time}",
         "workflow": "Workflow : {workflow}"
       },
@@ -2666,9 +2668,9 @@
         "lastRunFailed": "Dernière exécution échouée",
         "paused": "En pause",
         "pausedAfterFailures": "En pause après {count, plural, one {# exécution échouée} other {# exécutions échouées}}",
-        "pausedLowCredits": "En pause : crédits insuffisants ({threshold} requis)"
+        "pausedLowCredits": "En pause : utilisation bientôt épuisée"
       },
-      "topUp": "Ajouter des crédits"
+      "topUp": "Recharger"
     },
     "scheduled": {
       "title": "Planifié",
@@ -2793,7 +2795,7 @@
       "activityRunBudgetExhausted": "Exécution arrêtée — budget épuisé",
       "activityRunCompleted": "Exécution terminée",
       "activityRunFailed": "Exécution échouée",
-      "activityRunGenerated": "{count} générés · {credits} crédits",
+      "activityRunGenerated": "{count} générés",
       "activityRunPosts": "{count, plural, one {# publication} other {# publications}} : {titles}{more, plural, =0 {} other { et # de plus}}",
       "activityWeeklyReport": "Rapport hebdomadaire",
       "attributed": "Attribué au contenu de cet agent.",
@@ -2801,7 +2803,6 @@
       "deactivate": "Désactiver",
       "factAutonomy": "Autonomie",
       "factBrand": "Marque",
-      "factCreditsToday": "Crédits aujourd'hui",
       "factLastRun": "Dernière exécution",
       "factNextRun": "Prochaine exécution",
       "factStatus": "Statut",
@@ -2809,9 +2810,9 @@
       "contentError": "Impossible de charger le contenu de l'agent.",
       "contentLabel": "Contenu de l'agent",
       "contentTitle": "Contenu",
-      "counts": "{generated} générés · {published} publiés · {credits} crédits",
-      "creditsThisWeek": "Crédits cette semaine",
-      "creditsToday": "Crédits aujourd'hui",
+      "counts": "{generated} générés · {published} publiés",
+      "weeklyLimitUsed": "Limite hebdomadaire utilisée",
+      "dailyLimitUsed": "Limite quotidienne utilisée",
       "engagement": "{impressions} impressions · {clicks} clics · {visits} visites",
       "execution": "Exécution {id}",
       "executionsError": "Impossible de charger les exécutions de l'agent.",
@@ -2821,11 +2822,11 @@
       "loadingContent": "Chargement du contenu de l'agent…",
       "loadingReport": "Chargement du dernier rapport…",
       "needsYouFailures": "{count, plural, one {# exécution consécutive a échoué} other {# exécutions consécutives ont échoué}}.",
-      "needsYouLowCredits": "En pause jusqu'à ce que votre organisation ait au moins {threshold} crédits. L'agent reprend seul à sa prochaine exécution après l'ajout de crédits.",
-      "pausedLowCredits": "En pause : crédits insuffisants",
+      "needsYouLowCredits": "En pause, car votre utilisation est bientôt épuisée. L'agent reprend seul à sa prochaine exécution après une recharge.",
+      "pausedLowCredits": "En pause : utilisation bientôt épuisée",
       "statusActive": "Actif",
       "statusInactive": "Inactif",
-      "topUp": "Ajouter des crédits",
+      "topUp": "Recharger",
       "needsYouPendingReview": "{count, plural, one {# publication attend} other {# publications attendent}} une relecture.",
       "needsYouTitle": "Besoin de vous",
       "noRecommendations": "Aucune recommandation d'allocation pour l'instant.",

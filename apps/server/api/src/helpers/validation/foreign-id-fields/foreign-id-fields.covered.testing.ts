@@ -283,6 +283,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
     },
     {
+      // The connection is looked up among those the caller signed in to inside
+      // their own organization: one of another organization or another person
+      // is not found and no link is stored.
+      fields: ['ConnectXAccountDto.credentialId'],
+      spec: 'services/bot-account-links/bot-account-links.service.spec.ts',
+    },
+    {
       // Compared with the organization the session is on: any other id is
       // refused with 403 before Stripe or the database is touched.
       fields: ['CreateCheckoutSessionDto.organizationId'],

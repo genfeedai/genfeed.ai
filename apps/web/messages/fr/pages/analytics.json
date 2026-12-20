@@ -458,7 +458,6 @@
       "capacityUnchecked": "Les crédits restants et les créneaux de publication n’ont pas été vérifiés pour une stratégie.",
       "capacityHeld": "La capacité est suspendue. {reason}",
       "remainingSlots": "Créneaux de publication restants : {value}",
-      "availableCredits": "Crédits disponibles de l’organisation : {value}",
       "snapshot": "Instantané indicatif du {capturedAt}. Cette lecture ne réserve aucun crédit ni créneau de publication.",
       "statusRead": "Statut lu : {readAt}",
       "states": {

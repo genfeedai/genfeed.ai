@@ -348,17 +348,3 @@ export function reconcileTurboRunCredits(
     settledCredits,
   };
 }
-
-/**
- * Human-readable breakdown for UI.
- */
-export function formatTurboRunPricingHint(
-  options: TurboRunPricingOptions = {},
-): string {
-  const mult = turboRunCaptionModelMultiplier(
-    options.qualityTier,
-    options.chatModelRoundCredits,
-  );
-  const caption = Math.ceil(TURBO_RUN_CAPTION_BASE_CREDITS * mult);
-  return `Caption ~${caption} + media (image ${TURBO_RUN_FORMAT_MEDIA_CREDITS.image}, reel ${TURBO_RUN_FORMAT_MEDIA_CREDITS.reel}, video ${TURBO_RUN_FORMAT_MEDIA_CREDITS.video})`;
-}

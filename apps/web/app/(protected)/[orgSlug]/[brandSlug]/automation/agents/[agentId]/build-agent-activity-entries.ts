@@ -131,7 +131,6 @@ export function buildRunActivityEntries(
     description: joinDescription(
       translate('activityRunGenerated', {
         count: run.contentGenerated,
-        credits: run.creditsUsed,
       }),
       describeRunPosts(run.executionId, posts, translate),
     ),

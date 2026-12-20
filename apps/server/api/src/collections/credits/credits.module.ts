@@ -9,6 +9,7 @@ import { BillingAccountsModule } from '@api/collections/billing-accounts/billing
 import { CreditsController } from '@api/collections/credits/controllers/credits.controller';
 import { RetryCreditBackController } from '@api/collections/credits/controllers/retry-credit-back.controller';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
+import { CreditPaymentReversalService } from '@api/collections/credits/services/credit-payment-reversal.service';
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditTransfersService } from '@api/collections/credits/services/credit-transfers.service';
@@ -45,6 +46,7 @@ import { Module } from '@nestjs/common';
     OnboardingCreditGrantsService,
     CreditBalanceService,
     CreditDeductionModule,
+    CreditPaymentReversalService,
     CreditReservationService,
     CreditTransactionsService,
     CreditTransfersService,
@@ -76,6 +78,7 @@ import { Module } from '@nestjs/common';
     OnboardingCreditGrantsService,
     SignupGrantEligibilityService,
     CreditBalanceService,
+    CreditPaymentReversalService,
     CreditReservationService,
     CreditTransactionsService,
     CreditTransfersService,

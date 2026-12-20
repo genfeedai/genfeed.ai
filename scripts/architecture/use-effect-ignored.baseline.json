@@ -9,7 +9,7 @@
     "apps/extension/src/components/pages/ImportedSourcesPage.tsx": 6,
     "apps/extension/src/components/pages/KnowledgeCapturePage.tsx": 4,
     "apps/extension/src/components/pages/ReplyPage.tsx": 1,
-    "apps/extension/src/components/pages/SourceRemixPanel.tsx": 4,
+    "apps/extension/src/components/pages/SourceRemixPanel.tsx": 3,
     "apps/extension/src/components/settings/ConnectedAccounts.tsx": 1,
     "apps/extension/src/components/settings/LocalFallbackSettings.tsx": 1,
     "apps/extension/src/components/settings/PublicationRecordingSettings.tsx": 1,

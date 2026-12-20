@@ -20,6 +20,6 @@
   "buyCredits": "Comprar créditos",
   "failed": "La propina no se envió. Inténtalo de nuevo.",
   "sentTitle": "Propina enviada",
-  "sentDescription": "{amount, plural, one {# crédito enviado} other {# créditos enviados}} a {creator}. Tu saldo es ahora {balance}.",
+  "sentDescription": "{amount, plural, one {# crédito enviado} other {# créditos enviados}} a {creator}.",
   "backToProfile": "Volver a @{handle}"
 }

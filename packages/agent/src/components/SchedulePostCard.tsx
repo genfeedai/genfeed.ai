@@ -4,6 +4,7 @@ import type {
   AgentUiActionHandler,
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import {
   ButtonSize,
   ButtonVariant,
@@ -22,6 +23,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import AccountPicker from '@ui/display/connected-account/AccountPicker';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -37,7 +39,7 @@ import {
 import PostingSetPicker from '@ui/publisher/PostingSetPicker';
 import PostingSignaturePicker from '@ui/publisher/PostingSignaturePicker';
 import { Text } from '@ui/typography/text';
-import { Calendar, Clock, DollarSign } from 'lucide-react';
+import { Calendar, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
@@ -84,6 +86,7 @@ export function SchedulePostCard({
   onSchedule,
   onUiAction,
 }: SchedulePostCardProps): ReactElement {
+  const creditsRemaining = useAgentChatStore((s) => s.creditsRemaining);
   const translate = useTranslations('agent.schedulePostCard');
   const translateResult = useTranslations('agent.resultModal');
   const openResult = useOpenAgentResult();
@@ -607,10 +610,11 @@ export function SchedulePostCard({
       )}
 
       {action.creditEstimate != null ? (
-        <div className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <DollarSign className="size-3.5" />
-          <span>Estimated cost: {action.creditEstimate} credits</span>
-        </div>
+        <UsageCostNote
+          className="mb-3"
+          credits={action.creditEstimate}
+          remaining={creditsRemaining}
+        />
       ) : null}
 
       {validationError ? (

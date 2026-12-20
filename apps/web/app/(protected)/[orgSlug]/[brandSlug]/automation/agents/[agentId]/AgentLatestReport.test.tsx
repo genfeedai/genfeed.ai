@@ -24,7 +24,7 @@ vi.mock('next-intl', () => ({
     ({
       activityDailyReport: 'Daily report',
       activityWeeklyReport: 'Weekly report',
-      counts: `${values?.generated} generated · ${values?.published} published · ${values?.credits} credits`,
+      counts: `${values?.generated} generated · ${values?.published} published`,
       latestReport: 'Latest report',
       loadingReport: 'Loading the latest report…',
       noRecommendations: 'No allocation recommendations yet.',
@@ -86,9 +86,7 @@ describe('AgentLatestReport', () => {
     expect(
       screen.getByText('3 posts created; 1 published; 2 waiting for review.'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('3 generated · 1 published · 4 credits'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('3 generated · 1 published')).toBeInTheDocument();
     expect(screen.getByText('Top topics: pricing, launch')).toBeInTheDocument();
     expect(
       screen.getByText('Bias next runs toward linkedin/post.'),
