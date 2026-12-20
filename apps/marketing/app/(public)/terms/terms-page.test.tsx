@@ -45,4 +45,14 @@ describe('TermsPage opening section', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it('says plan usage resets at renewal and bought credits last 12 months', () => {
+    render(<TermsPage />);
+
+    expect(
+      screen.getByText(
+        /Usage included in a subscription resets at each renewal and does not carry over\..*Credits you buy separately are non-refundable but valid for 12 months/,
+      ),
+    ).toBeInTheDocument();
+  });
 });

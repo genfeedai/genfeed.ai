@@ -1662,7 +1662,7 @@
     "customTileRange": "{min} a {max}",
     "customTileTitle": "Personalizado",
     "decreaseAmount": "Reducir el importe en {amount}",
-    "description": "Los créditos llegan en unos minutos. Duran hasta un año y terminan cuando se renueva tu plan.",
+    "description": "Los créditos llegan en unos minutos. Duran hasta un año.",
     "enterAmountPrompt": "Introduce un importe para continuar.",
     "forAmount": "por {amount}",
     "increaseAmount": "Aumentar el importe en {amount}",

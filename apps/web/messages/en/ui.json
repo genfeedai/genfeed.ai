@@ -1662,7 +1662,7 @@
     "customTileRange": "{min} to {max}",
     "customTileTitle": "Custom",
     "decreaseAmount": "Decrease amount by {amount}",
-    "description": "Credits land within a few minutes. They last up to one year and end when your plan renews.",
+    "description": "Credits land within a few minutes. They last up to one year.",
     "enterAmountPrompt": "Enter an amount to continue.",
     "forAmount": "for {amount}",
     "increaseAmount": "Increase amount by {amount}",

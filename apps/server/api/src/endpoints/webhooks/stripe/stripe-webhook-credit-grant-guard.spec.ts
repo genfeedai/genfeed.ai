@@ -119,7 +119,17 @@ describe('Stripe webhook credit grant guard (relink between persist and reconcil
     findOne: vi.fn(),
     findOneSelect: delegateFindOneSelect(),
   };
-  const txClient = {} as PrismaTransactionClient;
+  // Nothing in the wallet's ledger but a leftover from the last plan grant.
+  const txClient = {
+    billingAccount: { findFirst: async () => ({ id: 'ba_1' }) },
+    creditTransaction: {
+      findFirst: async () => null,
+      findMany: async () => [],
+    },
+    organization: {
+      findFirst: async () => ({ billingAccountId: 'ba_1', id: 'org_1' }),
+    },
+  } as unknown as PrismaTransactionClient;
   const transactionUtil = {
     runInTransaction: vi.fn(
       async (fn: (tx: PrismaTransactionClient) => Promise<unknown>) =>
@@ -206,6 +216,7 @@ describe('Stripe webhook credit grant guard (relink between persist and reconcil
       }) => ({
         available: row.balance - row.heldAmount,
         billingAccountId: row.billingAccountId,
+        earned: 0,
         held: row.heldAmount,
         id: row.id,
         organizationId: row.organizationId,
@@ -301,14 +312,14 @@ describe('Stripe webhook credit grant guard (relink between persist and reconcil
     },
   );
 
-  it('grants onto the referenced account when no relink happens', async () => {
+  it('replaces the leftover on the referenced account when no relink happens', async () => {
     await handler.handleInvoicePaid(invoiceWith('subscription_cycle'), 'test');
 
-    expect([...balances]).toEqual([['ba_1', 6_000]]);
+    expect([...balances]).toEqual([['ba_1', 5_900]]);
     expect(ledger).toEqual([
       {
         amount: 5_900,
-        balanceAfter: 6_000,
+        balanceAfter: 5_900,
         balanceBefore: 100,
         organizationId: 'org_1',
       },

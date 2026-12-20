@@ -101,13 +101,10 @@ describe('subscription.created credit grant (#4824)', () => {
         {
           provide: CreditsUtilsService,
           useValue: {
-            addOrganizationCreditsWithExpiration: async (
-              ...args: unknown[]
-            ) => {
+            getOrganizationCreditsBalance: async () => 5_900,
+            resetOrganizationCredits: async (...args: unknown[]) => {
               grants.push(args);
             },
-            getOrganizationCreditsBalance: async () => 5_900,
-            resetOrganizationCredits: noop,
           },
         },
         {
@@ -170,7 +167,6 @@ describe('subscription.created credit grant (#4824)', () => {
           5_900,
           SubscriptionPlan.MONTHLY,
           expect.any(String),
-          expect.any(Date),
           expect.objectContaining({
             billingAccountId: 'ba_1',
             referenceId: 'stripe-subscription:sub_stripe_1',

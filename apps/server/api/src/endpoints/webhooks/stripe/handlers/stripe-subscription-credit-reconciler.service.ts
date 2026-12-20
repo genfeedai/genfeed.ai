@@ -6,7 +6,6 @@ import { CreditGrantBillingAccountMismatchException } from '@api/exceptions/busi
 import {
   ActivityKey,
   ActivitySource,
-  SubscriptionPlan,
   SubscriptionStatus,
   subscriptionStatusFromStripe,
 } from '@genfeedai/contracts';
@@ -342,16 +341,21 @@ export class StripeSubscriptionCreditReconcilerService {
     };
   }
 
+  /**
+   * The first payment and every renewal, monthly or yearly, replace the plan's
+   * included credits. Credits that did not come from the plan stay on top.
+   */
   private async applyCreditTransaction(
     context: SubscriptionCreditReconciliationContext,
   ): Promise<void> {
-    const transactionOptions = this.buildTransactionOptions(context);
-    if (context.subscription.plan === SubscriptionPlan.MONTHLY) {
-      await this.addMonthlyCredits(context, transactionOptions);
-      return;
-    }
-
-    await this.resetYearlyCredits(context, transactionOptions);
+    const source = context.subscription.plan ?? ActivitySource.SUBSCRIPTION;
+    await this.creditsUtilsService.resetOrganizationCredits(
+      context.organizationId,
+      context.creditsToAdd,
+      source,
+      `${source} subscription billing period reset`,
+      this.buildTransactionOptions(context),
+    );
   }
 
   private buildTransactionOptions(
@@ -392,33 +396,6 @@ export class StripeSubscriptionCreditReconcilerService {
     }
   }
 
-  private async addMonthlyCredits(
-    context: SubscriptionCreditReconciliationContext,
-    transactionOptions: CreditTransactionOptions,
-  ): Promise<void> {
-    await this.creditsUtilsService.addOrganizationCreditsWithExpiration(
-      context.organizationId,
-      context.creditsToAdd,
-      SubscriptionPlan.MONTHLY,
-      `${SubscriptionPlan.MONTHLY} subscription billing period`,
-      new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
-      transactionOptions,
-    );
-  }
-
-  private async resetYearlyCredits(
-    context: SubscriptionCreditReconciliationContext,
-    transactionOptions: CreditTransactionOptions,
-  ): Promise<void> {
-    await this.creditsUtilsService.resetOrganizationCredits(
-      context.organizationId,
-      context.creditsToAdd,
-      SubscriptionPlan.YEARLY,
-      `${SubscriptionPlan.YEARLY} subscription billing period reset`,
-      transactionOptions,
-    );
-  }
-
   private async recordSuccessfulReconciliation(
     context: SubscriptionCreditReconciliationContext,
   ): Promise<void> {
@@ -439,10 +416,7 @@ export class StripeSubscriptionCreditReconcilerService {
   ): Promise<void> {
     // Subscription credits belong to the organization, not a brand.
     await this.supportService.recordCreditsActivity({
-      key:
-        context.subscription.plan === SubscriptionPlan.MONTHLY
-          ? ActivityKey.CREDITS_ADD
-          : ActivityKey.CREDITS_RESET,
+      key: ActivityKey.CREDITS_RESET,
       organizationId: context.organizationId,
       source: ActivitySource.SUBSCRIPTION,
       ...(context.subscription.userId
@@ -463,10 +437,6 @@ export class StripeSubscriptionCreditReconcilerService {
       invoiceId: context.invoiceId,
       organizationId: context.organizationId,
       outcome: 'allocated',
-      policy:
-        context.subscription.plan === SubscriptionPlan.MONTHLY
-          ? '3-month rollover'
-          : 'reset only',
       referenceId: context.creditReference.referenceId,
       referenceType: context.creditReference.referenceType,
       stripeSubscriptionId: context.stripeSubscriptionId,

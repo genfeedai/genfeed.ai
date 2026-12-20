@@ -85,12 +85,6 @@ export interface IAddCreditsOptions {
   /** Brand a refund is attributed to, so it nets against that brand's usage. */
   brandId?: string | null;
   idempotencyKey?: string;
-  /**
-   * Reset only: keep the unspent, unexpired credits that did not come from the
-   * plan (top-ups, promotions, referral rewards) on top of the new amount. A
-   * plan change sets it; a renewal does not, and drops every unused credit.
-   */
-  keepTopUps?: boolean;
   metadata?: Record<string, unknown>;
   referenceId?: string;
   referenceType?: string;
@@ -160,14 +154,14 @@ export interface ICreditsUtilsService {
   ): Promise<void>;
 
   /**
-   * Reset the organization balance to a new absolute amount.
-   * Used by billing cycle resets.
+   * Replace the plan's included credits with `newCreditAmount`: unspent plan
+   * credits drop, while earned credits and the unspent, unexpired credits that
+   * did not come from the plan (top-ups, promotions, referral rewards) stay on
+   * top. Used by the first subscription payment, renewals and plan changes.
    *
    * `options.referenceId`/`referenceType` let callers persist a dedup
-   * reference on the reset transaction row itself, symmetric to
-   * {@link addOrganizationCreditsWithExpiration} — required so a resettable
-   * (e.g. yearly) billing cycle grant can be idempotency-checked the same
-   * way an additive (e.g. monthly) grant is (see #1398).
+   * reference on the reset transaction row itself, so a redelivered billing
+   * event cannot reset twice (see #1398).
    *
    * OSS no-op is a no-op.
    */

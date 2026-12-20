@@ -58,6 +58,10 @@ describe('CreditsUtilsService', () => {
   const txCreditTransactionFindFirst = vi.fn();
   const txCreditTransactionFindMany = vi.fn();
   const txClient = {
+    billingAccount: { findFirst: async () => ({ id: 'ba_1' }) },
+    organization: {
+      findFirst: async () => ({ billingAccountId: 'ba_1', id: 'org_1' }),
+    },
     creditTransaction: {
       findFirst: txCreditTransactionFindFirst,
       findMany: txCreditTransactionFindMany,
@@ -913,6 +917,42 @@ describe('CreditsUtilsService', () => {
       );
     });
 
+    it('keeps a top-up that another organization bought for the same wallet', async () => {
+      const service = buildService();
+      const topUp = {
+        amount: 60,
+        billingAccountId: 'ba_1',
+        metadata: {},
+        organizationId: 'org_2',
+        source: ActivitySource.PAY_AS_YOU_GO,
+      };
+      // Answers like the ledger: the row is visible to a read of the billing
+      // account, not to a read of the resetting organization's own rows.
+      txCreditTransactionFindMany.mockImplementation(
+        async ({
+          where,
+        }: {
+          where: { OR?: { billingAccountId?: string }[] };
+        }) =>
+          where.OR?.some(
+            (branch) => branch.billingAccountId === topUp.billingAccountId,
+          )
+            ? [topUp]
+            : [],
+      );
+
+      await service.resetOrganizationCredits('org_1', 500, 'system', 'reset');
+
+      // 100 on the wallet: 60 bought and 40 left of the old plan allocation.
+      expect(creditBalanceService.updateBalance).toHaveBeenCalledWith(
+        'org_1',
+        560,
+        'ba_1',
+        txClient,
+        { maxOverdraftCredits: 0 },
+      );
+    });
+
     it('aborts the reset when the wallet resolves to a different billing account', async () => {
       const service = buildService();
       billingAccountsService.resolveForOrganization.mockResolvedValue({
@@ -940,7 +980,7 @@ describe('CreditsUtilsService', () => {
       expect(websocketService.emit).not.toHaveBeenCalled();
     });
 
-    // #1398: the yearly subscription reset path relies on this reference
+    // #1398: the subscription reset path relies on this reference
     // being persisted on the transaction row — otherwise
     // StripeWebhookSupportService#hasSubscriptionCreditGrant can
     // never find a match and a replayed invoice.paid double-resets credits.

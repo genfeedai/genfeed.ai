@@ -9,7 +9,7 @@ import type { AccessBootstrapCacheService } from '@api/common/services/access-bo
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import { ActivitySource } from '@genfeedai/contracts';
+import { ActivitySource, SubscriptionPlan } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -39,7 +39,7 @@ type Workspace = {
 };
 
 describe.skipIf(!connectionString)(
-  'a plan reset keeps credits bought as top-ups (PostgreSQL)',
+  'a plan reset replaces the included credits only (PostgreSQL)',
   () => {
     const prisma = connectionString
       ? new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
@@ -51,6 +51,8 @@ describe.skipIf(!connectionString)(
     const logger = createMockLogger();
     let suffix: string;
     let owner: Workspace;
+    /** A second organization that can share the owner's billing account. */
+    let sibling: Workspace;
     let credits: CreditsUtilsService;
 
     function workspace(role: string): Workspace {
@@ -95,6 +97,22 @@ describe.skipIf(!connectionString)(
       });
     }
 
+    async function linkSibling(): Promise<void> {
+      const db = database();
+      await db.organization.create({
+        data: {
+          billingAccountId: sibling.billingAccountId,
+          id: sibling.organizationId,
+          label: sibling.organizationId,
+          slug: sibling.organizationId,
+          userId: sibling.userId,
+        },
+      });
+      await db.organizationSetting.create({
+        data: { organizationId: sibling.organizationId },
+      });
+    }
+
     const wallet = () =>
       database().creditBalance.findFirstOrThrow({
         select: { balance: true, earnedBalance: true, heldAmount: true },
@@ -105,6 +123,11 @@ describe.skipIf(!connectionString)(
       vi.stubEnv('GENFEED_CLOUD', '1');
       suffix = randomUUID();
       owner = workspace('owner');
+      sibling = {
+        ...workspace('sibling'),
+        billingAccountId: owner.billingAccountId,
+        userId: owner.userId,
+      };
       const prismaService = asPrismaService(database());
       const transaction = new TransactionUtil(prismaService, logger);
       const balance = new CreditBalanceService(prismaService, logger);
@@ -154,7 +177,7 @@ describe.skipIf(!connectionString)(
     afterEach(async () => {
       vi.unstubAllEnvs();
       const db = database();
-      const organizationIds = [owner.organizationId];
+      const organizationIds = [owner.organizationId, sibling.organizationId];
       await db.activity.deleteMany({
         where: { organizationId: { in: organizationIds } },
       });
@@ -190,9 +213,13 @@ describe.skipIf(!connectionString)(
     const inAYear = () => new Date(Date.now() + 365 * 24 * 3_600_000);
     const aDayAgo = () => new Date(Date.now() - 24 * 3_600_000);
 
-    const topUp = (amount: number, expiresAt = inAYear()) =>
+    const topUp = (
+      amount: number,
+      expiresAt = inAYear(),
+      organizationId = owner.organizationId,
+    ) =>
       credits.addOrganizationCreditsWithExpiration(
-        owner.organizationId,
+        organizationId,
         amount,
         ActivitySource.PAY_AS_YOU_GO,
         'Credit top-up',
@@ -208,12 +235,20 @@ describe.skipIf(!connectionString)(
         ActivitySource.SCRIPT,
       );
 
-    const renew = (amount: number) =>
+    const renew = (
+      amount: number,
+      invoiceId: string = randomUUID(),
+      plan: SubscriptionPlan = SubscriptionPlan.YEARLY,
+    ) =>
       credits.resetOrganizationCredits(
         owner.organizationId,
         amount,
-        'yearly',
-        'Yearly renewal',
+        plan,
+        'Subscription renewal',
+        {
+          referenceId: `stripe-invoice:${invoiceId}`,
+          referenceType: 'stripe-invoice:subscription-grant',
+        },
       );
 
     const changePlan = (amount: number) =>
@@ -222,10 +257,9 @@ describe.skipIf(!connectionString)(
         amount,
         'change_to_yearly',
         'Plan change',
-        { keepTopUps: true },
       );
 
-    it('keeps the unspent top-up through a plan change and drops it at the renewal', async () => {
+    it('keeps the unspent top-up through plan changes and the renewal', async () => {
       await seedWorkspace({ balance: 0 });
       await renew(1000);
       await topUp(5000);
@@ -239,17 +273,85 @@ describe.skipIf(!connectionString)(
       expect((await wallet()).balance).toBe(5500);
 
       await renew(1000);
-      expect((await wallet()).balance).toBe(1000);
+      expect((await wallet()).balance).toBe(5000);
     });
 
-    it('does not bring a dropped top-up back at a later plan change', async () => {
+    it('keeps a top-up exactly once across renewals and drops unspent plan credits', async () => {
       await seedWorkspace({ balance: 0 });
       await renew(1000);
       await topUp(500);
 
       await renew(1000);
-      await changePlan(2000);
-      expect((await wallet()).balance).toBe(2000);
+      expect((await wallet()).balance).toBe(1500);
+
+      await renew(1000);
+      expect((await wallet()).balance).toBe(1500);
+
+      await spend(1200);
+      await renew(1000);
+      expect((await wallet()).balance).toBe(1300);
+    });
+
+    it('keeps credits bought before the first subscription payment', async () => {
+      await seedWorkspace({ balance: 0 });
+      await topUp(500);
+      await credits.addOrganizationCreditsWithExpiration(
+        owner.organizationId,
+        500,
+        'starter-bonus',
+        'First payment bonus',
+        inAYear(),
+      );
+      await spend(100);
+
+      await renew(1900, 'first-payment', SubscriptionPlan.MONTHLY);
+      expect((await wallet()).balance).toBe(2800);
+    });
+
+    it('does not reset twice when the same invoice is delivered again', async () => {
+      const invoiceId = `replayed-${suffix}`;
+      await seedWorkspace({ balance: 0 });
+      await topUp(500);
+      await renew(1000, invoiceId);
+      await spend(300);
+
+      await expect(renew(1000, invoiceId)).rejects.toMatchObject({
+        code: 'P2002',
+      });
+      expect((await wallet()).balance).toBe(1200);
+    });
+
+    it('resets a monthly plan and carries only bought credits into a yearly one', async () => {
+      await seedWorkspace({ balance: 0 });
+      // A monthly grant written before monthly renewals reset the plan.
+      await credits.addOrganizationCreditsWithExpiration(
+        owner.organizationId,
+        1900,
+        SubscriptionPlan.MONTHLY,
+        'Monthly subscription billing period',
+        inAYear(),
+      );
+      await topUp(700);
+
+      await renew(1900, randomUUID(), SubscriptionPlan.MONTHLY);
+      expect((await wallet()).balance).toBe(2600);
+
+      await changePlan(22_800);
+      expect((await wallet()).balance).toBe(23_500);
+
+      await renew(22_800);
+      expect((await wallet()).balance).toBe(23_500);
+    });
+
+    it('keeps a top-up bought by another organization on the same wallet', async () => {
+      await seedWorkspace({ balance: 0 });
+      await linkSibling();
+      await renew(1000);
+      await topUp(600, inAYear(), sibling.organizationId);
+      expect((await wallet()).balance).toBe(1600);
+
+      await renew(1000);
+      expect((await wallet()).balance).toBe(1600);
     });
 
     it('spends plan credits before top-up credits', async () => {
@@ -272,7 +374,7 @@ describe.skipIf(!connectionString)(
       expect((await wallet()).balance).toBe(1250);
     });
 
-    it('keeps earned credits at a plan change and at the renewal', async () => {
+    it('keeps earned and bought credits at a plan change and at the renewal', async () => {
       await seedWorkspace({ balance: 6, earnedBalance: 6 });
       await renew(100);
       await topUp(40);
@@ -281,7 +383,7 @@ describe.skipIf(!connectionString)(
       expect(await wallet()).toMatchObject({ balance: 146, earnedBalance: 6 });
 
       await renew(100);
-      expect(await wallet()).toMatchObject({ balance: 106, earnedBalance: 6 });
+      expect(await wallet()).toMatchObject({ balance: 146, earnedBalance: 6 });
     });
 
     it('resets while generations hold more credits than the new plan holds', async () => {

@@ -156,14 +156,6 @@ describe('StripeInvoiceWebhookHandler', () => {
       },
     });
     const credits = {
-      addOrganizationCreditsWithExpiration: async (
-        organizationId: string,
-        amount: number,
-        plan: string,
-        _description: string,
-        _expiresAt: Date,
-        options: GrantOptions,
-      ) => grant(organizationId, amount, plan, options),
       getOrganizationCreditsBalance: async () =>
         grants.reduce((sum, row) => sum + row.amount, 0),
       resetOrganizationCredits: async (
@@ -270,18 +262,14 @@ describe('StripeInvoiceWebhookHandler', () => {
 
   describe('handleInvoicePaid', () => {
     it.each([
-      [
-        'a monthly plan as a rolling grant',
-        {},
-        { amount: 5_900, plan: 'monthly' },
-      ],
+      ['a monthly plan', {}, { amount: 5_900, plan: 'monthly' }],
       [
         'a monthly Scale plan at its own allocation',
         { stripePriceId: 'price_scale' },
         { amount: 60_000, plan: 'monthly' },
       ],
       [
-        'a yearly plan as a reset',
+        'a yearly plan',
         { plan: SubscriptionPlan.YEARLY, stripePriceId: 'price_scale_yearly' },
         { amount: 70_800, plan: 'yearly' },
       ],
@@ -323,7 +311,7 @@ describe('StripeInvoiceWebhookHandler', () => {
 
       expect(activities).toEqual([
         expect.objectContaining({
-          key: ActivityKey.CREDITS_ADD,
+          key: ActivityKey.CREDITS_RESET,
           organizationId: 'org_1',
           userId: 'user_1',
           value: '5900',
