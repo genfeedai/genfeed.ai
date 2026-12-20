@@ -77,6 +77,8 @@ type AnalyticsDiscovery = {
     id: string;
     /** Stamped only from the validated hidden root; the child re-validates it from its own record. */
     initiatingActor?: WorkflowInitiatingActor;
+    /** An Instagram thread child, whose `externalId` is a comment. */
+    isComment?: boolean;
     isVideo?: boolean;
     organizationId: string;
     platform: CredentialPlatform;
@@ -322,6 +324,9 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
               PostCategory.STORY,
             ].includes(post.category)
               ? { isVideo: true }
+              : {}),
+            ...(post.platform === CredentialPlatform.INSTAGRAM && post.parentId
+              ? { isComment: true }
               : {}),
             organizationId,
             platform: post.platform,
@@ -799,6 +804,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
         : {}),
       externalId: this.requiredString(item.externalId, 'externalId'),
       id: this.requiredString(item.id, 'id'),
+      ...(item.isComment === true ? { isComment: true } : {}),
       ...(item.isVideo === true ? { isVideo: true } : {}),
       organizationId: this.requiredString(
         item.organizationId,
@@ -819,6 +825,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
           ...(post.credentialId ? { credentialId: post.credentialId } : {}),
           externalId: post.externalId,
           id: post.id,
+          ...(post.isComment ? { isComment: true } : {}),
           ...(post.isVideo ? { isVideo: true } : {}),
           organizationId: post.organizationId,
           platform: post.platform,

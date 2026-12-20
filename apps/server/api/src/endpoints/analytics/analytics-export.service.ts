@@ -252,6 +252,7 @@ export class AnalyticsExportService {
                 post.brandId,
                 post.externalId,
                 post.credential.id,
+                Boolean(post.parentId),
               );
               statsMap.set(post.id, stats);
             } catch (error) {
@@ -279,12 +280,13 @@ export class AnalyticsExportService {
   /**
    * Fetch stats for a single post from the appropriate platform service
    */
-  private fetchPlatformStats(
+  private async fetchPlatformStats(
     platform: CredentialPlatform,
     organizationId: string,
     brandId: string,
     externalId: string,
     credentialId: string,
+    isThreadChild: boolean,
   ): Promise<PlatformStats> {
     switch (platform) {
       case CredentialPlatform.YOUTUBE:
@@ -302,6 +304,17 @@ export class AnalyticsExportService {
           credentialId,
         );
       case CredentialPlatform.INSTAGRAM:
+        if (isThreadChild) {
+          // Instagram thread children are comments, which have no view count.
+          const { comments, likes } =
+            await this.instagramService.getCommentAnalytics(
+              organizationId,
+              brandId,
+              externalId,
+              credentialId,
+            );
+          return { comments, likes, views: 0 };
+        }
         return this.instagramService.getMediaAnalytics(
           organizationId,
           brandId,
@@ -318,7 +331,7 @@ export class AnalyticsExportService {
           credentialId,
         );
       default:
-        return Promise.resolve({ comments: 0, likes: 0, views: 0 });
+        return { comments: 0, likes: 0, views: 0 };
     }
   }
 

@@ -49,6 +49,7 @@ import { firstValueFrom } from 'rxjs';
 import { InstagramAccountsService } from './instagram-accounts.service';
 import {
   InstagramAnalyticsService,
+  type InstagramCommentAnalytics,
   type InstagramMediaAnalytics,
 } from './instagram-analytics.service';
 import { InstagramPublishingService } from './instagram-publishing.service';
@@ -735,11 +736,9 @@ export class InstagramService {
    * @param brandId The brand ID
    * @param mediaId The Instagram media ID to comment on
    * @param text The comment text
-   * @returns The comment ID
-   */
-  /**
    * @param credentialId - the account that owns the media being replied to. A
    *   comment posted as a sibling account is a different account's comment.
+   * @returns The comment ID
    */
   public async postComment(
     organizationId: string,
@@ -776,13 +775,7 @@ export class InstagramService {
     );
   }
 
-  /**
-   * Get analytics for any Instagram media (posts, images, videos, reels, carousels)
-   * @param userId The user ID
-   * @param brandId The brand ID
-   * @param mediaId The Instagram media ID
-   * @returns Analytics data including views, likes, comments, saves, shares, and reach
-   */
+  /** Analytics for any Instagram media (posts, images, videos, reels, carousels). */
   public async getMediaAnalytics(
     organizationId: string,
     brandId: string,
@@ -793,6 +786,21 @@ export class InstagramService {
       organizationId,
       brandId,
       mediaId,
+      credentialId,
+    );
+  }
+
+  /** Likes and replies of a comment, which is how thread children are posted. */
+  public async getCommentAnalytics(
+    organizationId: string,
+    brandId: string,
+    commentId: string,
+    credentialId: string,
+  ): Promise<InstagramCommentAnalytics> {
+    return this.analyticsService.getCommentAnalytics(
+      organizationId,
+      brandId,
+      commentId,
       credentialId,
     );
   }

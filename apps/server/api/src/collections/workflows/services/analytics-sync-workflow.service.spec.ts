@@ -121,6 +121,41 @@ describe('AnalyticsSyncWorkflowService', () => {
     );
   });
 
+  it.each([
+    [CredentialPlatform.INSTAGRAM, 'instagram', 'post-parent', true],
+    [CredentialPlatform.INSTAGRAM, 'instagram', null, undefined],
+    [CredentialPlatform.THREADS, 'threads', 'post-parent', undefined],
+  ])(
+    'tells the collector that a %s post is a comment only for an Instagram thread child (%s, parent %s)',
+    async (platform, name, parentId, isComment) => {
+      posts.findAll.mockResolvedValue({
+        docs: [
+          {
+            brandId: 'brand-1',
+            externalId: 'external-1',
+            id: 'post-child',
+            organizationId: 'org-1',
+            parentId,
+            platform,
+          },
+        ],
+      });
+      const { posts: items } = await service.discoverPosts(
+        'org-1',
+        { platforms: [name] },
+        context,
+      );
+      expect(items[0]?.isComment).toBe(isComment);
+
+      if (platform !== CredentialPlatform.INSTAGRAM) return;
+      social.collect.mockResolvedValue(account);
+      await service.collectSocial({ item: items[0] }, context);
+      expect(social.collect.mock.calls[0]?.[0].posts[0]?.isComment).toBe(
+        isComment,
+      );
+    },
+  );
+
   it.each([undefined, 'captured-post'])(
     'adds the capture fence before pagination while preserving the published-state predicate (postId %s)',
     async (postId) => {
