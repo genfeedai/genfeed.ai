@@ -31,18 +31,6 @@ export function isProtectedConversationRoute(pathname: string): boolean {
   return AGENT_PATH_PATTERN.test(pathname);
 }
 
-/**
- * Pages that fill the screen and scroll inside themselves: the conversation and
- * the Playground keep their prompt bar at the bottom of the screen, whatever
- * header or banner sits above them.
- */
-export function isProtectedFullHeightRoute(pathname: string): boolean {
-  return (
-    isProtectedConversationRoute(pathname) ||
-    pathname === APP_ROUTES.STUDIO.PLAYGROUND
-  );
-}
-
 /** Apps take the full width: there is nothing to navigate between. Reads the raw path. */
 export function isProtectedAppsRoute(rawPathname: string): boolean {
   return APPS_SEGMENT_PATTERN.test(rawPathname);
