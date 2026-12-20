@@ -541,7 +541,6 @@ export default function GeometryEditorDialog({
                   icon={<Undo2 className="size-4" />}
                   onClick={undo}
                   size={ButtonSize.SM}
-                  textTransform="none"
                   tooltip={translate('undoTooltip')}
                   variant={ButtonVariant.GHOST}
                   withWrapper={false}
@@ -554,7 +553,6 @@ export default function GeometryEditorDialog({
                   icon={<Trash2 className="size-4" />}
                   onClick={clear}
                   size={ButtonSize.SM}
-                  textTransform="none"
                   variant={ButtonVariant.GHOST}
                   withWrapper={false}
                 >
@@ -683,13 +681,12 @@ export default function GeometryEditorDialog({
         <DialogFooter className="border-t border-border px-5 py-3">
           <Button
             onClick={() => onOpenChange(false)}
-            textTransform="none"
             variant={ButtonVariant.GHOST}
             withWrapper={false}
           >
             {translate('cancel')}
           </Button>
-          <Button onClick={save} textTransform="none" withWrapper={false}>
+          <Button onClick={save} withWrapper={false}>
             {translate(isTrajectory ? 'saveTrajectory' : 'saveAnnotations')}
           </Button>
         </DialogFooter>

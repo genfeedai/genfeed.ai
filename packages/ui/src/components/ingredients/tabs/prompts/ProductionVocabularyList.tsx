@@ -79,7 +79,6 @@ export default function ProductionVocabularyList({
           aria-expanded={isExpanded}
           onClick={() => setIsExpanded((expanded) => !expanded)}
           size={ButtonSize.INLINE}
-          textTransform="none"
           variant={ButtonVariant.GHOST}
           withWrapper={false}
         >

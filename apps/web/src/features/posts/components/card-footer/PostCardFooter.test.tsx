@@ -96,7 +96,9 @@ describe('PostCardFooter', () => {
     rerender(<PostCardFooter isDirty onSave={onSave} />);
 
     expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toHaveClass('capitalize');
+    fireEvent.click(save);
     expect(onSave).toHaveBeenCalledOnce();
   });
 

@@ -159,7 +159,9 @@ describe('ModalUpgradePrompt', () => {
   it('sends the user to the subscription page from the upgrade action', () => {
     render(<ModalUpgradePrompt lockedQualityTier={QualityTier.ULTRA} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Get Pro/ }));
+    const upgrade = screen.getByRole('button', { name: /Get Pro/ });
+    expect(upgrade).toHaveClass('capitalize');
+    fireEvent.click(upgrade);
     expect(window.location.href).toBe(
       'https://app.test/acme/~/settings/subscription',
     );
