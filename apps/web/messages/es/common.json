@@ -3518,6 +3518,25 @@
       "unlockPriceInvalid": "Introduce un número entero de créditos dentro del rango, o déjalo vacío.",
       "save": "Guardar",
       "saving": "Guardando…"
+    },
+    "toast": {
+      "saved": "Artículo guardado",
+      "created": "Artículo creado",
+      "saveFailed": "No se pudo guardar el artículo",
+      "published": "Artículo publicado",
+      "publishFailed": "No se pudo publicar el artículo",
+      "liveLinkSaved": "Enlace público guardado",
+      "liveLinkRemoved": "Enlace público eliminado",
+      "liveLinkFailed": "No se pudo guardar el enlace público",
+      "accessPaid": "Los lectores ahora pagan por el artículo completo",
+      "accessPublic": "Todo el mundo puede leer el artículo completo",
+      "accessFailed": "No se pudo guardar quién puede leer el artículo",
+      "archived": "Artículo archivado",
+      "archiveFailed": "No se pudo archivar el artículo",
+      "deleted": "Artículo eliminado",
+      "deleteFailed": "No se pudo eliminar el artículo",
+      "seoScored": "Puntuación SEO actualizada",
+      "seoFailed": "No se pudo calcular la puntuación SEO"
     }
   },
   "newsletterEditor": {
