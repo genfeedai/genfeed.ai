@@ -10,6 +10,9 @@ import {
   hiddenExecutionRow,
   tenantExecutionRow,
 } from '@api/authorization/brand-access/hidden-execution-chain.fixture';
+import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
+import { createContentTextLedger } from '@api/collections/content-intelligence/services/content-text-charge.fixture';
+import { ContentTextChargeService } from '@api/collections/content-intelligence/services/content-text-charge.service';
 import { OutliersService } from '@api/collections/outliers/services/outliers.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { DailyPublishingService } from '@api/collections/workflows/services/daily-publishing.service';
@@ -66,6 +69,7 @@ function dailyChain(
 function setup() {
   const actions = new Map<string, SystemWorkflowActionExecutor>();
   const prisma = {
+    $transaction: vi.fn(),
     agentStrategy: { findFirst: vi.fn() },
     brand: { findFirst: vi.fn().mockResolvedValue(null) },
     credential: { findFirst: vi.fn().mockResolvedValue({ id: 'account' }) },
@@ -84,6 +88,12 @@ function setup() {
       upsert: vi.fn(),
     },
   };
+  prisma.$transaction.mockImplementation(
+    async (save: (transaction: object) => Promise<unknown>) =>
+      save({ $queryRaw: vi.fn().mockResolvedValue([]), post: prisma.post }),
+  );
+  const credits = createContentTextLedger({ balance: 10 });
+  const generator = { generateContentWorkflow: vi.fn() };
   const posts = { batchSchedule: vi.fn() };
   const twitter = { collect: vi.fn() };
   const social = { collect: vi.fn() };
@@ -112,7 +122,11 @@ function setup() {
                   ? social
                   : token === ContentQualityScorerService
                     ? quality
-                    : undefined,
+                    : token === ContentGeneratorService
+                      ? generator
+                      : token === ContentTextChargeService
+                        ? credits.contentTextCharge
+                        : undefined,
   };
   new DailyPublishingService(
     asPrismaService(prisma),
@@ -146,7 +160,18 @@ function setup() {
         workflowLabel: 'Daily',
       },
     } satisfies SystemWorkflowActionRequest);
-  return { prisma, posts, state, invoke, twitter, social, quality, outliers };
+  return {
+    credits,
+    generator,
+    prisma,
+    posts,
+    state,
+    invoke,
+    twitter,
+    social,
+    quality,
+    outliers,
+  };
 }
 describe('daily account publishing', () => {
   it('leaves passing content as a review draft by default', async () => {
@@ -598,6 +623,61 @@ describe('daily account publishing', () => {
       select: { id: true },
     });
     expect(prisma.post.findFirst).not.toHaveBeenCalled();
+  });
+  describe('charge for a written post', () => {
+    const source = { id: 'topic', text: 'Content research' };
+    const body =
+      'Start with the customer question your team keeps answering today.';
+
+    function generateSetup(written: object[], description = '') {
+      const fixture = setup();
+      fixture.prisma.post.findFirstOrThrow.mockResolvedValue({ description });
+      fixture.generator.generateContentWorkflow.mockResolvedValue(written);
+      return {
+        ...fixture,
+        generate: async () =>
+          fixture.invoke('daily-publishing.generate', {
+            state: { ...fixture.state, source },
+          }),
+      };
+    }
+
+    it('charges two credits once the post is saved', async () => {
+      const { credits, generate } = generateSetup([{ content: body }]);
+
+      await generate();
+
+      expect(credits.balance()).toBe(8);
+      expect(credits.heldCredits()).toBe(0);
+    });
+
+    it('is free when a pattern was filled in without a model', async () => {
+      const { credits, generate } = generateSetup([
+        { content: body, isTemplate: true },
+      ]);
+
+      await generate();
+
+      expect(credits.balance()).toBe(10);
+      expect(credits.heldCredits()).toBe(0);
+    });
+
+    it('is free when the text is refused', async () => {
+      const { credits, generate } = generateSetup([{ content: source.text }]);
+
+      await expect(generate()).rejects.toThrow('reproduces its source');
+
+      expect(credits.balance()).toBe(10);
+      expect(credits.heldCredits()).toBe(0);
+    });
+
+    it('is free when the post is already written', async () => {
+      const { credits, generate } = generateSetup([{ content: body }], body);
+
+      await generate();
+
+      expect(credits.balance()).toBe(10);
+    });
   });
   it('exposes distinct source, generation, quality and scheduling steps', () => {
     expect(DAILY_PUBLISHING_TEMPLATE.isScheduleEnabled).toBe(false);

@@ -1,10 +1,10 @@
-import type { ContentTextCharge } from '@api/collections/content-intelligence/interfaces/content-text-charge.interface';
 import { createContentTextLedger } from '@api/collections/content-intelligence/services/content-text-charge.fixture';
+import type { TextWorkCharge } from '@api/collections/credits/interfaces/work-charge.interface';
 import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { ActivitySource } from '@genfeedai/contracts';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 
-const CHARGE: ContentTextCharge = {
+const CHARGE: TextWorkCharge = {
   brandId: 'brand',
   credits: 3,
   description: 'Content generation',

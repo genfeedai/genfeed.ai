@@ -1,4 +1,4 @@
-import type { ContentTextCharge } from '@api/collections/content-intelligence/interfaces/content-text-charge.interface';
+import type { TextWorkCharge } from '@api/collections/credits/interfaces/work-charge.interface';
 import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
@@ -23,7 +23,7 @@ export class ContentTextChargeService {
    * says what the finished result costs, never more than what was held.
    */
   async run<T>(
-    { model: explicit, platform, ...charge }: ContentTextCharge,
+    { model: explicit, platform, ...charge }: TextWorkCharge,
     work: (model: string) => Promise<T>,
     price: (result: T) => number,
   ): Promise<T> {
