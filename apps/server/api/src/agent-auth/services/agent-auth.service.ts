@@ -286,7 +286,13 @@ export class AgentAuthService {
       release: async (exchangedAt) => {
         await this.prisma.agentAuthRegistration.updateMany({
           data: { exchangedAt: null },
-          where: { exchangedAt, id, organizationId, revokedAt: null, userId },
+          where: {
+            exchangedAt,
+            id,
+            organizationId: registration.organizationId,
+            revokedAt: null,
+            userId,
+          },
         });
       },
       reserve: (exchangedAt) =>
@@ -297,7 +303,7 @@ export class AgentAuthService {
             exchangedAt: null,
             expiresAt: { gt: new Date() },
             id,
-            organizationId,
+            organizationId: registration.organizationId,
             revokedAt: null,
             userId,
           },
