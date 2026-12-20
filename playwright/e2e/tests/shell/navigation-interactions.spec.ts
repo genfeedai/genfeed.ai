@@ -485,6 +485,9 @@ test.describe('Shell — navigation interactions', () => {
     // A tap on the scrim, right of the 85vw panel, dismisses it too.
     await toggle.click();
     await expect(drawer).toBeVisible();
+    // The dialog starts listening for outside taps just after it mounts, so let
+    // it come to rest before tapping at a bare coordinate.
+    await drawer.click({ trial: true });
     await authenticatedPage.mouse.click(372, 500);
     await expect(drawer).toBeHidden();
     await expect(toggle).toBeFocused();
