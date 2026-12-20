@@ -39,7 +39,6 @@ import type { WorkflowStore } from './types';
 const storeCreator = ((...args: Parameters<StateCreator<WorkflowStore>>) => ({
   edgeStyle: getEdgeStylePreference(),
   edges: [],
-  globalImageHistory: [],
   groups: [],
   isDirty: false,
   isLoading: false,

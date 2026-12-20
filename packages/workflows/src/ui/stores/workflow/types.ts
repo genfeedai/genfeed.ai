@@ -17,14 +17,6 @@ import type {
 } from '@xyflow/react';
 import type { ChatSlice, SnapshotSlice } from './slices/types';
 
-export interface ImageHistoryItem {
-  id: string;
-  image: string;
-  prompt?: string;
-  model?: string;
-  timestamp: number;
-}
-
 export interface WorkflowData {
   id: string;
   label: string;
@@ -99,7 +91,6 @@ export interface WorkflowState {
   selectedNodeIds: string[];
   viewedCommentIds: Set<string>;
   navigationTargetId: string | null;
-  globalImageHistory: ImageHistoryItem[];
 }
 
 export interface NodeActions {
@@ -203,11 +194,6 @@ export interface CommentNavigationActions {
   getUnviewedCommentCount: () => number;
 }
 
-export interface ImageHistoryActions {
-  addToGlobalHistory: (item: Omit<ImageHistoryItem, 'id'>) => void;
-  clearGlobalHistory: () => void;
-}
-
 export interface WorkflowStore
   extends WorkflowState,
     NodeActions,
@@ -220,6 +206,5 @@ export interface WorkflowStore
     ApiActions,
     HelperActions,
     CommentNavigationActions,
-    ImageHistoryActions,
     SnapshotSlice,
     ChatSlice {}
