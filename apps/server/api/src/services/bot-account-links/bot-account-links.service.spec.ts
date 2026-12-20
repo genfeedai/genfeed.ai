@@ -490,6 +490,29 @@ describe('BotAccountLinksService', () => {
         signedIn(ADA).startFromWeb(CredentialPlatform.TELEGRAM),
       ).rejects.toMatchObject({ status: 503 });
     });
+
+    it('opens WhatsApp with the code written, once WhatsApp is set up', async () => {
+      const { settings, signedIn } = setup();
+      await expect(
+        signedIn(ADA).startFromWeb(CredentialPlatform.WHATSAPP),
+      ).rejects.toMatchObject({ status: 503 });
+
+      Object.assign(settings, {
+        GENFEEDAI_WEBHOOKS_URL: 'https://api.example.com',
+        WHATSAPP_TWILIO_ACCOUNT_SID: 'AC1',
+        WHATSAPP_TWILIO_AUTH_TOKEN: 'token',
+        WHATSAPP_TWILIO_PHONE_NUMBER: '+1 415 523 8886',
+      });
+
+      expect((await signedIn(ADA).list()).startablePlatforms).toEqual([
+        CredentialPlatform.TELEGRAM,
+        CredentialPlatform.WHATSAPP,
+      ]);
+      const { code, url } = await signedIn(ADA).startFromWeb(
+        CredentialPlatform.WHATSAPP,
+      );
+      expect(url).toBe(`https://wa.me/14155238886?text=%2Flink%20${code}`);
+    });
   });
 
   describe('a chat account that is already connected', () => {

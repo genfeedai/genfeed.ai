@@ -125,7 +125,7 @@
     "firstSystem": {
       "title": "Votre premier système de contenu",
       "description": "Genfeed rédige une semaine de contenu à partir de votre positionnement et de votre corpus. Rien n’est publié sans votre approbation : les éléments approuvés vont dans votre file de relecture.",
-      "cost": "La génération utilise {credits} crédits.",
+      "cost": "La génération est déduite de votre quota.",
       "generate": "Générer mon premier système",
       "generating": "Rédaction à partir de votre positionnement et de votre corpus…",
       "missingTitle": "Il manque encore quelques éléments",
@@ -403,7 +403,7 @@
       "editBrandKit": "Modifier le Brand Kit",
       "notificationsLabel": "Notifications",
       "panelLabel": "Panneau",
-      "creditsZero": "0 crédits",
+      "creditsZero": "Aucune utilisation",
       "creditsActive": "Crédits actifs",
       "paymentPending": "Confirmation du paiement…",
       "rewriteBusy": "Attendez la fin du brouillon en cours avant de demander une autre réécriture.",

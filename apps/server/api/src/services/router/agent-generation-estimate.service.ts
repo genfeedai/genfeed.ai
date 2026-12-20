@@ -436,10 +436,16 @@ export class AgentGenerationEstimateService {
         category,
         duration: input.duration,
         excludedModelKeys,
+        hasImageInput:
+          input.hasImageInput ??
+          (input.referenceUrls ? input.referenceUrls.length > 0 : undefined),
         organizationId: input.organizationId,
         outputs: input.outputs,
         prioritize: input.prioritize,
         prompt: input.prompt ?? '',
+        requiresEndFrame: input.requiresEndFrame,
+        resolution: input.category === 'video' ? input.resolution : undefined,
+        speech: input.speech,
       })
     ).modelDetails.key;
   }

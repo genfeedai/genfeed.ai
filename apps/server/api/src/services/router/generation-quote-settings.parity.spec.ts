@@ -61,6 +61,7 @@ describe('generation quote settings (#8010)', () => {
     { estimateSpeech: vi.fn() } as never,
     testMediaTaskModel(),
   );
+  const selectModel = vi.fn();
   const storedVideo = {
     findOne: vi.fn().mockResolvedValue({
       id: 'source',
@@ -74,7 +75,11 @@ describe('generation quote settings (#8010)', () => {
       },
     }),
   };
-  const pricing = new McpApprovalPricingService(estimate, storedVideo as never);
+  const pricing = new McpApprovalPricingService(
+    estimate,
+    storedVideo as never,
+    { selectModel } as never,
+  );
   const ctx = {
     brandId: 'brand-1',
     organizationId: 'org-1',
@@ -450,6 +455,34 @@ describe('generation quote settings (#8010)', () => {
           amount: consent.credits,
           deferred: false,
         });
+      },
+    );
+    it.each([undefined, 'auto'])(
+      'quotes the edit on the model the router picks when the model is %s',
+      async (requested) => {
+        const picked = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+        row = capturedRow(picked, ModelCategory.VIDEO);
+        selectModel.mockResolvedValue({ selectedModel: picked });
+        const args = {
+          type: 'video',
+          sourceVideoId: 'source',
+          prompt: 'Make it night',
+        };
+        const named = await pricing.prepare(
+          'generate',
+          { ...args, model: picked },
+          ctx,
+        );
+        expect(named?.credits).toBeGreaterThan(0);
+        await expect(
+          pricing.prepare('generate', { ...args, model: requested }, ctx),
+        ).resolves.toMatchObject({
+          credits: named?.credits,
+          pricingHash: named?.pricingHash,
+        });
+        expect(selectModel).toHaveBeenCalledWith(
+          expect.objectContaining({ requiresSourceVideoEdit: true }),
+        );
       },
     );
     it('prices all video inputs, including references longer than the output', async () => {

@@ -16,6 +16,8 @@ export interface AgentGenerationQuoteRequest {
   brandId?: string;
   category: 'image' | 'image-edit' | 'music' | 'video';
   duration?: number;
+  /** The request starts from an image, which Auto picks a model for; the quote is not priced on it. */
+  hasImageInput?: boolean;
   /** Video audio toggle; admission prices it as the `audio` selector. */
   isAudioEnabled?: boolean;
   /** Executed pixel height; pair with `width` to quote exact dimensions. */
@@ -29,7 +31,11 @@ export interface AgentGenerationQuoteRequest {
   /** Source URLs already selected by the caller; quoting never fetches them. */
   referenceUrls?: string[];
   editSize?: ImageEditSize;
+  /** The clip has an end frame, so Auto picks a model that takes one. */
+  requiresEndFrame?: boolean;
   resolution?: string;
+  /** Words spoken in the clip, so Auto picks a model with sound. */
+  speech?: string;
   /** Executed pixel width; pair with `height` to quote exact dimensions. */
   width?: number;
 }
@@ -47,8 +53,6 @@ export interface AgentGenerationQuoteInput extends AgentGenerationQuoteRequest {
    * when the request names no model.
    */
   threadId?: string;
-  /** The request brings an image the quote itself is not priced on. */
-  hasImageInput?: boolean;
   /** Authorized compiled edit input, supplied only by server-side consent preparation. */
   preparedVideo?: {
     providerInput: Record<string, unknown>;

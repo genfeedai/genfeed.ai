@@ -6,11 +6,17 @@ import type {
 import { resolveModelStrengths } from '@api/services/router/model-strengths.util';
 import type { OutcomeAdjustments } from '@api/services/router/routing-signals.service';
 import { ModelCategory } from '@genfeedai/contracts';
-import { getModelDurations, hasSpeech } from '@genfeedai/contracts/constants';
+import {
+  getModelDurationLimits,
+  getModelDurations,
+  hasSpeech,
+  narrowDurationsByResolution,
+} from '@genfeedai/contracts/constants';
 import type {
   AutoModelReason,
   GenerationAutoModelChoice,
 } from '@genfeedai/contracts/interfaces';
+import { getVideoResolutionsByModel } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 
 /** The reasons that carry points; the rest describe how the ranking ended. */
 type ScoredReason = Exclude<AutoModelReason, 'only_available' | 'tie'>;
@@ -277,31 +283,54 @@ function scoreParts(
   };
 }
 
-function getLongestDuration(model: ModelDocument): number | null {
-  const durations = model.durations?.length
-    ? model.durations
-    : getModelDurations(model.key);
+/** A model with no resolution table takes whatever it is asked for. */
+function hasResolution(model: ModelDocument, resolution: string): boolean {
+  const offered = getVideoResolutionsByModel(model.key);
+  return (
+    offered.length === 0 ||
+    offered.some(
+      ({ value }) => value.toLowerCase() === resolution.toLowerCase(),
+    )
+  );
+}
+
+function getLongestDuration(
+  model: ModelDocument,
+  resolution: string | undefined,
+): number | null {
+  const durations = narrowDurationsByResolution(
+    model.durations?.length ? model.durations : getModelDurations(model.key),
+    getModelDurationLimits(model.key),
+    resolution,
+  );
   return durations.length > 0 ? Math.max(...durations) : null;
 }
 
 /**
- * The video models that can run the requested length. When none reaches it,
- * the ones that get closest, so a long request never lands on a short model.
+ * The video models that can run the requested resolution and length together.
+ * A resolution no model offers is ignored here and refused at pricing. When
+ * none reaches the length, the ones that get closest, so a long request never
+ * lands on a short model.
  */
-export function restrictToDuration(
+export function restrictToVideoSettings(
   models: ModelDocument[],
   options: ModelSelectionOptions,
 ): ModelDocument[] {
-  const { category, duration } = options;
-  if (category !== ModelCategory.VIDEO || !duration) {
-    return models;
-  }
+  const { category, duration, resolution } = options;
+  if (category !== ModelCategory.VIDEO) return models;
 
-  const longest = models.map(
-    (model) => getLongestDuration(model) ?? Number.POSITIVE_INFINITY,
+  const matching = resolution
+    ? models.filter((model) => hasResolution(model, resolution))
+    : models;
+  const offered = matching.length > 0 ? matching : models;
+  if (!duration) return offered;
+
+  const longest = offered.map(
+    (model) =>
+      getLongestDuration(model, resolution) ?? Number.POSITIVE_INFINITY,
   );
   const required = Math.min(duration, Math.max(...longest));
-  return models.filter((_, index) => longest[index] >= required);
+  return offered.filter((_, index) => longest[index] >= required);
 }
 
 /** Every eligible model with its score, best first. */

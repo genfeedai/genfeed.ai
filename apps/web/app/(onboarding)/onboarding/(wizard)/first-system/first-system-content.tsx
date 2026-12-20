@@ -220,7 +220,7 @@ export default function FirstSystemContent() {
       {readiness?.isReady && !hasPlan ? (
         <div className="max-w-2xl space-y-3">
           <p className="text-sm text-muted-foreground">
-            {translate('firstSystem.cost', { credits: readiness.creditCost })}
+            {translate('firstSystem.cost')}
           </p>
           <Button
             variant={ButtonVariant.DEFAULT}

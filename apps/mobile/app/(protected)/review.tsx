@@ -106,11 +106,6 @@ function ReviewCard(props: ReviewCardProps) {
           {reason.message}
         </Text>
       ))}
-      {item.estimatedCredits ? (
-        <Text style={styles.meta}>
-          Uses about {item.estimatedCredits} credits
-        </Text>
-      ) : null}
       {item.expiresAt ? (
         <Text style={styles.meta}>Expires {formatMoment(item.expiresAt)}</Text>
       ) : null}

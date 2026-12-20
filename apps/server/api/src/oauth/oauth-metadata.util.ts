@@ -115,8 +115,10 @@ export function resolveAdvertisedMcpResource(
     : undefined;
 }
 
+/** `isAgentSignupOpen` adds registration without an email to the document. */
 export function buildOAuthAuthorizationServerMetadata(
   configService: Pick<ConfigService, 'get'>,
+  isAgentSignupOpen = false,
 ) {
   const issuer = resolveOAuthIssuerUrl(configService);
   // Policies and docs belong to the operator serving this issuer.
@@ -144,7 +146,11 @@ export function buildOAuthAuthorizationServerMetadata(
       claim_endpoint: agentAuthClaimUrl,
       claim_uri: agentAuthClaimUrl,
       identity_endpoint: agentAuthRegistrationUrl,
-      identity_types_supported: ['identity_assertion', 'service_auth'],
+      identity_types_supported: [
+        ...(isAgentSignupOpen ? ['anonymous'] : []),
+        'identity_assertion',
+        'service_auth',
+      ],
       identity_assertion: {
         assertion_types_supported: ['verified_email'],
         credential_types_supported: ['api_key'],

@@ -211,6 +211,8 @@ export const AUTH_MARKDOWN = `# Genfeed auth.md
 
 Genfeed supports verified-email agent registration that issues a scoped, 30-day \`gf_\` API key after the user signs in and confirms a six-digit code. No credential is issued before that confirmation.
 
+When \`identity_types_supported\` in the authorization-server metadata lists \`anonymous\`, an agent can also open a workspace before the user signs up. See [Start before the user signs up](#start-before-the-user-signs-up).
+
 ## 1. Discover
 
 1. Read the [Genfeed protected resource metadata](${WEBSITE_ORIGIN}/.well-known/oauth-protected-resource).
@@ -271,6 +273,40 @@ Content-Type: application/json
 \`\`\`
 
 On expiry, revocation, or a 401 from a previously working credential, discard it and restart discovery. The revocation endpoint refuses to revoke keys that were not issued through this registration flow.
+
+## Start before the user signs up
+
+Use this only for a user who has no Genfeed account yet, and only while \`agent_auth.identity_types_supported\` lists \`anonymous\`. Otherwise Genfeed answers \`anonymous_not_enabled\`: register with a verified email or use OAuth instead.
+
+1. Ask the user for their brand's name and what it does, then open the workspace:
+
+\`\`\`http
+POST https://api.genfeed.ai/v1/agent/auth
+Content-Type: application/json
+
+{
+  "type": "anonymous",
+  "requested_credential_type": "api_key",
+  "brand_name": "Example Coffee",
+  "brand_description": "Roasts single-origin coffee and ships it across Europe."
+}
+\`\`\`
+
+   The response contains \`brand_id\`, a \`credential\` (a \`gf_\` API key) and a \`claim_token\`. Store both secrets outside the conversation; you need the claim token again in step 5. The workspace is deleted at \`claim_token_expires\` if nobody has paid by then.
+
+2. Write the first posts yourself and save them as drafts with the credential. Publishing, scheduling and connecting channels stay closed until the user claims the workspace.
+
+\`\`\`http
+POST https://api.genfeed.ai/v1/posts
+Authorization: Bearer <gf_...>
+Content-Type: application/json
+
+{"brandId": "<brand_id>", "label": "Launch post", "description": "The text of the post", "ingredients": []}
+\`\`\`
+
+3. Show the user the drafts. When they want images or videos, send \`POST https://api.genfeed.ai/v1/agent/auth/payment\` with the credential. It returns \`checkout_url\`, the link for the user's first $5 payment. Only the user pays; never enter payment details for them.
+4. Call the same endpoint again after the payment. Once \`payment_status\` is \`paid\`, the credential can also create images and videos, and the response contains \`claim_url\`. Send that link to the user: they sign in with the email they used at checkout, and the workspace becomes theirs.
+5. The claim ends the first credential. Exchange the \`claim_token\` as in section 4 to collect the one that replaces it. \`authorization_pending\` means the user has not claimed the workspace yet.
 
 ## OAuth fallback
 

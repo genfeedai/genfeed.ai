@@ -5,6 +5,7 @@ const PLATFORM_LABELS: Partial<Record<CredentialPlatform, string>> = {
   [CredentialPlatform.DISCORD]: 'Discord',
   [CredentialPlatform.SLACK]: 'Slack',
   [CredentialPlatform.TELEGRAM]: 'Telegram',
+  [CredentialPlatform.WHATSAPP]: 'WhatsApp',
 };
 
 /** Whoever opens the link may connect this chat account: show no one else. */

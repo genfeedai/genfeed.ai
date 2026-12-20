@@ -554,7 +554,7 @@ describe('FirstDraftsOnboarding', () => {
     expect(screen.getByTestId('onboarding-topbar')).toBeInTheDocument();
     expect(screen.getByText('Agent')).toBeInTheDocument();
     expect(screen.getByTestId('onboarding-credits-pill')).toHaveTextContent(
-      '0 credits',
+      'No usage yet',
     );
     expect(
       screen.queryByRole('button', { name: 'Your first posts' }),

@@ -232,7 +232,7 @@
     "backToCurrent": "Volver al paso actual",
     "interviewTitle": "Entrevista: {brand}",
     "thisBrand": "esta marca",
-    "newInterviewCost": "Nueva entrevista: {credits} créditos. Reanudar es gratis.",
+    "newInterviewCost": "Una entrevista nueva cuenta para tu uso. Reanudar es gratis.",
     "brandContextUpdated": "El contexto de marca está actualizado. Integridad: {score} %."
   },
   "manualKit": {

@@ -108,7 +108,7 @@ test('Motion reviews exact output cost and retains source on a revision conflict
   ).toBeVisible();
   await page
     .getByRole('checkbox', {
-      name: 'I approve up to 3 credits for this request.',
+      name: 'I approve the cost of this request.',
     })
     .check();
   await page.getByRole('button', { name: 'Start' }).click();

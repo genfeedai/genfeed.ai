@@ -19,6 +19,7 @@ import {
   storyboardPlanSchema,
 } from '@genfeedai/contracts/api-types/contracts/storyboard-plan.contract';
 import type { StoryboardShotRenderStage } from '@genfeedai/contracts/api-types/contracts/storyboard-shot-render.contract';
+import type { StoryboardStillQuote } from '@genfeedai/contracts/api-types/contracts/storyboard-still.contract';
 import { NotificationsService } from '@services/core/notifications.service';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
@@ -75,6 +76,7 @@ import {
   snapStoryboardDuration,
   storyboardRuntimeRanges,
 } from '@/features/studio/storyboard/utils/storyboard-runtime';
+import { useUsageCostText } from '@/hooks/data/billing/use-usage-cost-text/use-usage-cost-text';
 
 const MAX_SHOTS = 12;
 
@@ -121,6 +123,7 @@ export default function StoryboardPlanEditor({
   const translateRenders = useTranslations('pages.studioStoryboard.renders');
   const translateAssets = useTranslations('pages.studioStoryboard.assets');
   const { openConfirm } = useConfirmModal();
+  const costText = useUsageCostText();
   const { openGallery } = useGalleryModal();
   const {
     voices,
@@ -365,24 +368,25 @@ export default function StoryboardPlanEditor({
     reversePlan,
     undo: () => autosave.undo(),
   });
-  /** Prices the stills, says what they cost in a toast, then starts them. */
+  /** Adds the cost sentence to a message when Genfeed bills an unusually large job. */
+  function withCost(
+    message: string,
+    quote: Pick<StoryboardStillQuote, 'billingMode' | 'total'>,
+  ) {
+    const cost = quote.billingMode === 'byok' ? null : costText(quote.total);
+    return cost ? `${message} ${cost}` : message;
+  }
+  /** Prices the stills, says in a toast what starts, then starts them. */
   function requestStills(shotIds?: readonly string[]) {
     if (!quoteStills || !generateStills) return;
     void perform(async (revision) => {
       const quote = await quoteStills(revision, shotIds);
       const count = quote.items.length;
-      NotificationsService.getInstance().info(
-        isSlideshow
-          ? quote.billingMode === 'byok'
-            ? translateSlideshow('quoteByok', { count })
-            : translateSlideshow('quoteCredits', {
-                count,
-                credits: quote.total,
-              })
-          : quote.billingMode === 'byok'
-            ? translate('stillQuoteByok', { count })
-            : translate('stillQuoteMessage', { count, credits: quote.total }),
-      );
+      const isByok = quote.billingMode === 'byok';
+      const message = isSlideshow
+        ? translateSlideshow(isByok ? 'quoteByok' : 'quoteCredits', { count })
+        : translate(isByok ? 'stillQuoteByok' : 'stillQuoteMessage', { count });
+      NotificationsService.getInstance().info(withCost(message, quote));
       await generateStills(quote);
     });
   }
@@ -398,10 +402,6 @@ export default function StoryboardPlanEditor({
     void perform(async (revision) => {
       const quote = await renders.quote(revision, stage, shotIds);
       const count = quote.items.length;
-      const model =
-        currentCapabilities?.eligibleModels.find(
-          (candidate) => candidate.key === quote.modelKey,
-        )?.label ?? quote.modelKey;
       const isPromotion = quote.items.some(
         (item) => item.promotedFromOperationId,
       );
@@ -411,13 +411,13 @@ export default function StoryboardPlanEditor({
           stage === 'draft' ? 'confirmDraft' : 'confirmFinal',
         ),
         message: [
-          quote.billingMode === 'byok'
-            ? translateRenders('quoteByok', { count, model })
-            : translateRenders('quoteMessage', {
-                count,
-                model,
-                credits: quote.total,
-              }),
+          withCost(
+            translateRenders(
+              quote.billingMode === 'byok' ? 'quoteByok' : 'quoteMessage',
+              { count },
+            ),
+            quote,
+          ),
           isPromotion ? translateRenders('promoteNote') : '',
         ]
           .filter(Boolean)
@@ -436,14 +436,13 @@ export default function StoryboardPlanEditor({
       openConfirm({
         isOpen: true,
         label: translateAssets('confirmTitle'),
-        message:
-          quote.billingMode === 'byok'
-            ? translateAssets('quoteByok', { count, model: quote.modelKey })
-            : translateAssets('quoteMessage', {
-                count,
-                model: quote.modelKey,
-                credits: quote.total,
-              }),
+        message: withCost(
+          translateAssets(
+            quote.billingMode === 'byok' ? 'quoteByok' : 'quoteMessage',
+            { count },
+          ),
+          quote,
+        ),
         confirmLabel: translateAssets('confirm'),
         onConfirm: () => perform(() => assetActions.start(request, quote)),
       });

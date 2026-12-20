@@ -33,9 +33,9 @@ import { Injectable } from '@nestjs/common';
 /** Every credit pack grant is keyed by the Checkout session that paid for it. */
 const PURCHASE_REFERENCE_PREFIX = 'stripe-checkout-session:';
 /** Credits taken back; `referenceId` is the refund or dispute. */
-const WITHDRAWAL_REFERENCE_TYPE = 'payment-reversal';
+export const WITHDRAWAL_REFERENCE_TYPE = 'payment-reversal';
 /** Credits returned after the dispute was won; same `referenceId`. */
-const RETURN_REFERENCE_TYPE = 'payment-reversal-return';
+export const RETURN_REFERENCE_TYPE = 'payment-reversal-return';
 
 type PaymentAdjustment = {
   /** Stable id of the refund or dispute, the same on every redelivery. */

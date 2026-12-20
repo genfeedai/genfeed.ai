@@ -38,7 +38,28 @@ import {
 
 const CHALLENGE_TTL_SECONDS = 10 * 60;
 const REMOTE_LABEL_MAX_LENGTH = 120;
+/** What each chat app needs before a person can be sent to it. */
+const START_SETTINGS = new Map([
+  [
+    CredentialPlatform.TELEGRAM,
+    [
+      'TELEGRAM_BOT_TOKEN',
+      'TELEGRAM_BOT_USERNAME',
+      'TELEGRAM_WEBHOOK_SECRET',
+    ] as const,
+  ],
+  [
+    CredentialPlatform.WHATSAPP,
+    [
+      'GENFEEDAI_WEBHOOKS_URL',
+      'WHATSAPP_TWILIO_ACCOUNT_SID',
+      'WHATSAPP_TWILIO_AUTH_TOKEN',
+      'WHATSAPP_TWILIO_PHONE_NUMBER',
+    ] as const,
+  ],
+]);
 const LEADING_AT_SIGN_PATTERN = /^@/;
+const NON_DIGITS_PATTERN = /\D/g;
 const TRAILING_SLASHES_PATTERN = /\/+$/;
 
 const CONNECTED_ELSEWHERE_MESSAGE =
@@ -178,10 +199,21 @@ export class BotAccountLinksService {
       );
     }
     const { code, expiresAt } = await this.issue({ issuer, platform });
+    return { code, expiresAt, url: this.chatUrl(platform, code) };
+  }
+
+  /** Opens the chat app with the code ready to send. */
+  private chatUrl(platform: CredentialPlatform, code: string): string {
+    if (platform === CredentialPlatform.WHATSAPP) {
+      const number = String(
+        this.configService.get('WHATSAPP_TWILIO_PHONE_NUMBER'),
+      ).replace(NON_DIGITS_PATTERN, '');
+      return `https://wa.me/${number}?text=${encodeURIComponent(`/link ${code}`)}`;
+    }
     const username = String(
       this.configService.get('TELEGRAM_BOT_USERNAME'),
     ).replace(LEADING_AT_SIGN_PATTERN, '');
-    return { code, expiresAt, url: `https://t.me/${username}?start=${code}` };
+    return `https://t.me/${username}?start=${code}`;
   }
 
   /** A link for the chat to show its sender, who confirms it signed in. */
@@ -440,12 +472,11 @@ export class BotAccountLinksService {
   }
 
   private startablePlatforms(): CredentialPlatform[] {
-    const isTelegramReady = [
-      'TELEGRAM_BOT_TOKEN',
-      'TELEGRAM_BOT_USERNAME',
-      'TELEGRAM_WEBHOOK_SECRET',
-    ].every((key) => Boolean(this.configService.get(key)));
-    return isTelegramReady ? [CredentialPlatform.TELEGRAM] : [];
+    return [...START_SETTINGS]
+      .filter(([, keys]) =>
+        keys.every((key) => Boolean(this.configService.get(key))),
+      )
+      .map(([platform]) => platform);
   }
 
   private async issue(

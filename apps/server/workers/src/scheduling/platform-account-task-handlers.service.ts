@@ -1,6 +1,7 @@
 import { AdminRecapService } from '@api/services/admin-recap/admin-recap.service';
 import { XMentionSubscriptionService } from '@api/services/reply-bot/x-mention-subscription.service';
 import { Injectable } from '@nestjs/common';
+import { CronAgentSignupCleanupService } from '@workers/crons/agent-signup-cleanup/cron.agent-signup-cleanup.service';
 import { CronCredentialsService } from '@workers/crons/credentials/cron.credentials.service';
 import { CronCreditsService } from '@workers/crons/credits/cron.credits.service';
 import { CronLifecycleEmailsService } from '@workers/crons/lifecycle-emails/cron.lifecycle-emails.service';
@@ -21,6 +22,7 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
 @Injectable()
 export class PlatformAccountTaskHandlers {
   constructor(
+    private readonly agentSignupCleanup: CronAgentSignupCleanupService,
     private readonly brief: DailyBriefScheduleService,
     private readonly credits: CronCreditsService,
     private readonly credentials: CronCredentialsService,
@@ -38,6 +40,8 @@ export class PlatformAccountTaskHandlers {
 
   createHandlers() {
     return {
+      [PLATFORM_SCHEDULED_TASKS.AGENT_SIGNUP_CLEANUP]: () =>
+        this.agentSignupCleanup.deleteUnpaidWorkspaces(),
       [PLATFORM_SCHEDULED_TASKS.ANALYTICS_DAILY_BRIEF]: () =>
         this.brief.sweep(),
       [PLATFORM_SCHEDULED_TASKS.ADMIN_WEEKLY_RECAP]: () =>

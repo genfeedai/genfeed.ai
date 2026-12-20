@@ -1002,6 +1002,35 @@ describe('ImageGenerationService', () => {
       );
       expect(routerService.resolveModelKey).not.toHaveBeenCalled();
     });
+
+    it('lets Auto pick a model that takes the attached picture', async () => {
+      const { ingredientsService, routerService, service, sharedService } =
+        createService();
+      const pictureId = testId('picture');
+      mockTenantIngredients(ingredientsService, [
+        { id: pictureId, organizationId: ORG },
+      ]);
+      routerService.selectModel.mockImplementation(
+        async ({ hasImageInput }: { hasImageInput?: boolean }) => ({
+          reason: 'best match',
+          selectedModel: hasImageInput ? FAL_MODEL : NON_BATCH_REPLICATE_MODEL,
+        }),
+      );
+
+      for (const references of [[pictureId], undefined]) {
+        await service.generateImage(
+          buildUser(),
+          baseDto({ autoSelectModel: true, references }),
+          buildRequest(),
+        );
+      }
+
+      expect(
+        sharedService.createMediaDocuments.mock.calls.map(
+          ([, input]) => input.model,
+        ),
+      ).toEqual([FAL_MODEL, NON_BATCH_REPLICATE_MODEL]);
+    });
   });
 
   describe('deferred credit authorization (multi-output, F1)', () => {

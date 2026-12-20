@@ -293,6 +293,13 @@ export const PLATFORM_SCHEDULE_HANDLER_ALLOWLIST: CronBoundaryEntry[] = [
       'Platform schedule handler for the #10384 daily delete of notification inbox items, deliveries and events past their retention window.',
   },
   {
+    file: 'apps/server/workers/src/crons/agent-signup-cleanup/cron.agent-signup-cleanup.service.ts',
+    id: 'agent-signup-cleanup',
+    methodName: 'deleteUnpaidWorkspaces',
+    reason:
+      'Platform schedule handler for the #6760 hourly delete of agent-registered workspaces nobody paid for in time.',
+  },
+  {
     file: 'apps/server/workers/src/crons/oauth-client-cleanup/cron.oauth-client-cleanup.service.ts',
     id: 'oauth-client-cleanup',
     methodName: 'deleteAbandonedClients',

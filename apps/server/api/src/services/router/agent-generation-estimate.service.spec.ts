@@ -81,6 +81,32 @@ describe('AgentGenerationEstimateService', () => {
     expect(selectModel).toHaveBeenCalledTimes(1);
     expect(validateModelForOrg).toHaveBeenCalledWith(model.key, 'org-1');
   });
+  it('routes on everything the request decides a model by', async () => {
+    const video = {
+      category: ModelCategory.VIDEO as const,
+      organizationId: 'org-1',
+      prompt: 'A founder talks to the camera',
+    };
+    await service.estimate({
+      ...video,
+      hasImageInput: true,
+      requiresEndFrame: true,
+      resolution: '1080p',
+      speech: 'We built this in a week',
+    });
+    expect(selectModel).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        hasImageInput: true,
+        requiresEndFrame: true,
+        resolution: '1080p',
+        speech: 'We built this in a week',
+      }),
+    );
+    await service.estimate({ ...video, referenceUrls: [] });
+    expect(selectModel).toHaveBeenLastCalledWith(
+      expect.objectContaining({ hasImageInput: false }),
+    );
+  });
   it('quotes a platform-chosen model without the organization list only when asked to', async () => {
     const quote = await service.estimate(
       { ...input, modelKey: model.key, outputs: 2 },

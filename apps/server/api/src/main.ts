@@ -17,6 +17,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { isAgentSignupOpen } from '@api/agent-auth/utils/agent-signup-switch.util';
 import { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
 import { pinBetterAuthClientIp } from '@api/auth/better-auth/better-auth-client-ip.util';
 import { attachBetterAuthRequestLog } from '@api/auth/better-auth/better-auth-request-log.util';
@@ -26,6 +27,7 @@ import {
 } from '@api/auth/better-auth/better-auth-route-bypass.util';
 import { createLazyBullBoardRouter } from '@api/bull-board/lazy-bull-board-router';
 import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor';
+import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { createLegacyUnsubscribeLinkRewrite } from '@api/common/middleware/legacy-unsubscribe-link.middleware';
 import { createShortLinkHostRewrite } from '@api/common/middleware/short-link-host.middleware';
 import { BULL_BOARD_QUEUE_NAMES } from '@api/config/bull-board-queue-names';
@@ -440,9 +442,12 @@ async function main() {
       res.type('text/plain').send('User-agent: *\nDisallow: /\n');
     });
 
+    const platformSettingsService = app.get(PlatformSettingsService, {
+      strict: false,
+    });
     expressApp.get(
       '/.well-known/oauth-authorization-server',
-      (_req: Request, res: Response) => {
+      async (_req: Request, res: Response) => {
         // Public discovery document fetched cross-origin by browser-based MCP
         // clients before they hold any credential, so it answers with a
         // wildcard origin like the MCP server-card routes (#4553 defect 4).
@@ -450,7 +455,12 @@ async function main() {
           .set('Access-Control-Allow-Origin', '*')
           .set('Cache-Control', 'public, max-age=300')
           .status(200)
-          .json(buildOAuthAuthorizationServerMetadata(configService));
+          .json(
+            buildOAuthAuthorizationServerMetadata(
+              configService,
+              await isAgentSignupOpen(platformSettingsService),
+            ),
+          );
       },
     );
 

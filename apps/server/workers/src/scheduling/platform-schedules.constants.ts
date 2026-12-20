@@ -1,4 +1,5 @@
 import { PROVIDER_PRICE_SYNC_TASKS } from '@genfeedai/contracts/queue';
+import { AGENT_SIGNUP_CLEANUP_SCHEDULE } from '@workers/crons/agent-signup-cleanup/agent-signup-cleanup.constants';
 import { AVATAR_TWIN_TRACKING_SCHEDULE } from '@workers/crons/avatar-twins/cron.avatar-twins.service';
 import { BRANDED_DISPATCH_RECOVERY_SCHEDULE } from '@workers/crons/branded-dispatch-recovery/branded-dispatch-recovery.constants';
 import { CREATOR_SUBSCRIPTION_RENEWAL_SCHEDULE } from '@workers/crons/credits/creator-subscription-renewal.constants';
@@ -28,6 +29,7 @@ import type { Job } from 'bullmq';
  */
 export const PLATFORM_SCHEDULED_TASKS = {
   EDITOR_RENDER_BACKLOG_PUBLISH: 'editor-render-backlog-publish',
+  AGENT_SIGNUP_CLEANUP: 'agent-signup-cleanup',
   ADMIN_WEEKLY_RECAP: 'admin-weekly-recap',
   CONTEXT_EMBEDDING_SWEEP: 'context-embedding-sweep',
   KNOWLEDGE_CONFLICT_SWEEP: 'knowledge-conflict-sweep',
@@ -293,6 +295,11 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   },
   [PLATFORM_SCHEDULED_TASKS.BRANDED_DISPATCH_RECOVERY]: {
     pattern: BRANDED_DISPATCH_RECOVERY_SCHEDULE,
+    timezone: 'UTC',
+  },
+  // Deletes agent-registered workspaces nobody paid for in time (#6760).
+  [PLATFORM_SCHEDULED_TASKS.AGENT_SIGNUP_CLEANUP]: {
+    pattern: AGENT_SIGNUP_CLEANUP_SCHEDULE,
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.OAUTH_CLIENT_CLEANUP]: {

@@ -3,6 +3,7 @@ import {
   AGENT_SIGNUP_SCOPES,
   AGENT_SIGNUP_TTL_MS,
   HOUR_MS,
+  MAX_OPEN_AGENT_SIGNUPS,
 } from '@api/agent-auth/agent-signup.constants';
 import { isAgentSignupOpen } from '@api/agent-auth/utils/agent-signup-switch.util';
 import { resolveClientNetwork } from '@api/agent-auth/utils/client-network.util';
@@ -25,7 +26,6 @@ import {
 } from '@nestjs/common';
 import type { RegisterAgentAuthDto } from '../dto/agent-auth.dto';
 
-const MAX_OPEN_AGENT_SIGNUPS = 100;
 const MAX_AGENT_SIGNUPS_PER_NETWORK_PER_HOUR = 5;
 const AGENT_SIGNUP_KEY_RATE_LIMIT = 120;
 
