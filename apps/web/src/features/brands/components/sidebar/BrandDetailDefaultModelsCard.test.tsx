@@ -193,7 +193,7 @@ describe('BrandDetailDefaultModelsCard', () => {
 
     expect(screen.getByText('Old Video was retired')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pick a new model' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick new model' }));
     fireEvent.click(screen.getByRole('radio', { name: /New Video/ }));
 
     await waitFor(() =>
@@ -208,7 +208,7 @@ describe('BrandDetailDefaultModelsCard', () => {
     render(<BrandDetailDefaultModelsCard brand={brand} />);
 
     expect(
-      screen.queryByRole('button', { name: 'Pick a new model' }),
+      screen.queryByRole('button', { name: 'Pick new model' }),
     ).not.toBeInTheDocument();
   });
 });
