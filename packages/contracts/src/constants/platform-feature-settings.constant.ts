@@ -104,6 +104,7 @@ export const DEFAULT_PLATFORM_FEATURE_SETTINGS: Readonly<IPlatformFeatureSetting
     // and a key whose row is missing or unpriced leaves the analysis unavailable.
     brandVisionDetectModelKey: BRAND_VISION_DETECT_MODEL_KEY,
     brandVisionOcrModelKey: BRAND_VISION_OCR_MODEL_KEY,
+    xMentionCredentialId: null,
     isBrandVisualAnalysisEnabled: false,
     isEmailVerificationRequired: false,
     isMediaPerceptionEnabled: true,
@@ -467,6 +468,8 @@ export function parsePlatformFeatureSettings(
       row.brandVisionOcrModelKey,
       defaults.brandVisionOcrModelKey,
     ),
+    xMentionCredentialId:
+      pickRuntimeString(row.xMentionCredentialId, '') || null,
     isBrandVisualAnalysisEnabled: pickBoolean(
       row.isBrandVisualAnalysisEnabled,
       defaults.isBrandVisualAnalysisEnabled,

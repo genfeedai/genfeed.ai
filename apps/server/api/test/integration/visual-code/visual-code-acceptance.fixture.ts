@@ -28,6 +28,7 @@ import { AssetGateService } from '@api/collections/organization-settings/service
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { BrandVisionModelCatalogService } from '@api/collections/platform-settings/services/brand-vision-model-catalog.service';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import { XMentionAccountsService } from '@api/collections/platform-settings/services/x-mention-accounts.service';
 import { ScheduledConversationRunnerService } from '@api/collections/scheduled-conversations/services/scheduled-conversation-runner.service';
 import { VisualProjectsController } from '@api/collections/visual-projects/controllers/visual-projects.controller';
 import { VisualProjectAssetsService } from '@api/collections/visual-projects/services/visual-project-assets.service';
@@ -1198,6 +1199,7 @@ export async function createVisualCodeAcceptanceFixture(
         OrganizationPaidAccessService,
         PlatformSettingsService,
         BrandVisionModelCatalogService,
+        XMentionAccountsService,
         IngredientsService,
         MembersService,
         OrganizationSettingsService,

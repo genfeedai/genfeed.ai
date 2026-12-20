@@ -3,6 +3,8 @@ import type {
   IBrandVisionModelOptions,
   IPlatformSetting,
   IUpdatePlatformSettingPayload,
+  IXMentionAccountOption,
+  IXMentionAccountOptions,
 } from '@genfeedai/contracts/interfaces';
 import { EnvironmentService } from '@services/core/environment.service';
 import { HTTPBaseService } from '@services/core/interceptor.service';
@@ -26,6 +28,16 @@ function isBrandVisionModelOption(
 /** A response without a well-formed option list yields no choices instead of crashing the page. */
 function toBrandVisionModelOptions(value: unknown): IBrandVisionModelOption[] {
   return Array.isArray(value) ? value.filter(isBrandVisionModelOption) : [];
+}
+
+function isXMentionAccountOption(
+  value: unknown,
+): value is IXMentionAccountOption {
+  if (!value || typeof value !== 'object') return false;
+  const option = value as Record<string, unknown>;
+  return (
+    typeof option.credentialId === 'string' && typeof option.label === 'string'
+  );
 }
 
 export class AdminPlatformSettingsService extends HTTPBaseService {
@@ -62,6 +74,25 @@ export class AdminPlatformSettingsService extends HTTPBaseService {
       detect: toBrandVisionModelOptions(options.detect),
       id: options.id ?? 'brand-vision-models',
       ocr: toBrandVisionModelOptions(options.ocr),
+    };
+  }
+
+  /** The connected X accounts of the current organization that can receive mentions. */
+  async getXMentionAccounts(
+    signal?: AbortSignal,
+  ): Promise<IXMentionAccountOptions> {
+    const response = await this.instance.get<JsonApiResponseDocument>(
+      'x-mention-accounts',
+      { signal },
+    );
+    const options = deserializeResource<Partial<IXMentionAccountOptions>>(
+      response.data,
+    );
+    return {
+      accounts: Array.isArray(options.accounts)
+        ? options.accounts.filter(isXMentionAccountOption)
+        : [],
+      id: options.id ?? 'x-mention-accounts',
     };
   }
 

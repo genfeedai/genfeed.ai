@@ -185,3 +185,21 @@ describe('parseModerationThresholdOverrides', () => {
     expect(parseModerationThresholdOverrides(null)).toEqual({});
   });
 });
+
+describe('the X account that receives mentions', () => {
+  it('is unset until an operator picks one', () => {
+    expect(DEFAULT_PLATFORM_FEATURE_SETTINGS.xMentionCredentialId).toBeNull();
+    expect(parsePlatformFeatureSettings({}).xMentionCredentialId).toBeNull();
+    expect(
+      parsePlatformFeatureSettings({ xMentionCredentialId: 7 })
+        .xMentionCredentialId,
+    ).toBeNull();
+  });
+
+  it('keeps the stored account', () => {
+    expect(
+      parsePlatformFeatureSettings({ xMentionCredentialId: 'credential-x' })
+        .xMentionCredentialId,
+    ).toBe('credential-x');
+  });
+});

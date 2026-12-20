@@ -2,6 +2,7 @@ import type { MarginInputMode } from '@genfeedai/contracts';
 import type {
   IBrandVisionModelOptions,
   IPlatformFeatureSettings,
+  IXMentionAccountOption,
   TypedDecisionMode,
   TypedDecisionProviderName,
 } from '@genfeedai/contracts/interfaces';
@@ -63,6 +64,8 @@ export interface PlatformFeatureSettingsFieldsProps {
   onValidityChange: (fieldId: string, isValid: boolean) => void;
   section: PlatformSettingsTab;
   settings: IPlatformFeatureSettings;
+  /** Connected X accounts an operator can pick to receive mentions. */
+  xMentionAccounts: readonly IXMentionAccountOption[];
 }
 
 /**
@@ -131,6 +134,7 @@ export interface PlatformSettingsContextValue {
   onTypedDecisionProviderChange: (provider: TypedDecisionProviderName) => void;
   refresh: () => Promise<void>;
   typedDecisionProvider: TypedDecisionProviderName;
+  xMentionAccounts: readonly IXMentionAccountOption[];
 }
 
 /** Translated validation messages for an operator-entered percent. */

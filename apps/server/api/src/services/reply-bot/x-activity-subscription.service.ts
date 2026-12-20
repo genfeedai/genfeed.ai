@@ -9,8 +9,6 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
-const TRAILING_SLASH_PATTERN = /\/$/;
-
 export type XActivitySubscribeResult = {
   mode: 'live' | 'skipped';
   message: string;
@@ -33,27 +31,9 @@ export class XActivitySubscriptionService {
     return flag === 'true' || flag === '1';
   }
 
-  /**
-   * Public base URL for the X webhook endpoint (no trailing slash).
-   * e.g. https://api.genfeed.ai/v1/webhooks/x-activity
-   */
-  getWebhookUrl(): string | undefined {
-    const explicit = this.readConfigString('X_ACTIVITY_WEBHOOK_URL');
-    if (explicit) {
-      return explicit.replace(TRAILING_SLASH_PATTERN, '');
-    }
-    const apiBase =
-      this.readConfigString('API_PUBLIC_URL') ||
-      this.readConfigString('PORTLESS_URL') ||
-      this.readConfigString('APP_URL');
-    if (!apiBase) {
-      return undefined;
-    }
-    const base = apiBase.replace(TRAILING_SLASH_PATTERN, '');
-    if (base.includes('/v1/webhooks/x-activity')) {
-      return base;
-    }
-    return `${base}/v1/webhooks/x-activity`;
+  /** e.g. https://api.genfeed.ai/v1/webhooks/x-activity */
+  getWebhookUrl(): string {
+    return `${this.configService.apiUrl}/v1/webhooks/x-activity`;
   }
 
   getBearerToken(): string | undefined {
@@ -110,18 +90,19 @@ export class XActivitySubscriptionService {
       };
     }
 
-    const webhookUrl = this.getWebhookUrl();
     const bearer = this.getBearerToken();
-    if (!webhookUrl || !bearer) {
+    if (!bearer) {
       return {
-        message:
-          'Missing X_ACTIVITY_WEBHOOK_URL/API_PUBLIC_URL or TWITTER_BEARER_TOKEN — connect later',
+        message: 'Missing TWITTER_BEARER_TOKEN — connect later',
         mode: 'skipped',
       };
     }
 
     try {
-      const webhookId = await this.ensureWebhookRegistered(webhookUrl, bearer);
+      const webhookId = await this.ensureWebhookRegistered(
+        this.getWebhookUrl(),
+        bearer,
+      );
       if (!webhookId) {
         return {
           message: 'Could not register or list webhook id',

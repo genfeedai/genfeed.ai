@@ -43,6 +43,7 @@ import { OrganizationSettingsService } from '@api/collections/organization-setti
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { BrandVisionModelCatalogService } from '@api/collections/platform-settings/services/brand-vision-model-catalog.service';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import { XMentionAccountsService } from '@api/collections/platform-settings/services/x-mention-accounts.service';
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { RolesService } from '@api/collections/roles/services/roles.service';
@@ -193,7 +194,11 @@ describe('E2E fixture contracts', () => {
 
   it('compiles the real PlatformSettingsService with awaitable Redis pub/sub', async () => {
     const moduleConfig = await E2ETestModule.forRoot({
-      providers: [PlatformSettingsService, BrandVisionModelCatalogService],
+      providers: [
+        PlatformSettingsService,
+        BrandVisionModelCatalogService,
+        XMentionAccountsService,
+      ],
     });
     const moduleRef = await Test.createTestingModule({
       imports: [moduleConfig],

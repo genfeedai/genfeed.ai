@@ -43,6 +43,9 @@ const MODERATION_CATEGORIES = Object.values(ModerationCategory);
 /** Select value for "no model"; a Select item cannot carry an empty value. */
 const NO_BRAND_VISION_MODEL = '__none__';
 
+/** Select value while no X account was picked; never saved. */
+const NO_X_MENTION_ACCOUNT = '__none__';
+
 type BrandVisionModelSettingKey =
   | 'brandVisionDetectModelKey'
   | 'brandVisionOcrModelKey';
@@ -60,6 +63,7 @@ export default function PlatformFeatureSettingsFields({
   onValidityChange,
   section,
   settings,
+  xMentionAccounts,
 }: PlatformFeatureSettingsFieldsProps) {
   const translate = useTranslations('pages.platformSettings.features');
   const format = useFormatter();
@@ -649,6 +653,64 @@ export default function PlatformFeatureSettingsFields({
     );
   }
 
+  /**
+   * The X account that receives mentions. A stored account that is not among
+   * this organization's connected ones stays visible. "None" shows only while
+   * nothing is picked: the `x_mentions` flag is what turns mentions off.
+   */
+  function xMentionAccountField() {
+    const selectedId = settings.xMentionCredentialId;
+    const isKnown = xMentionAccounts.some(
+      (account) => account.credentialId === selectedId,
+    );
+
+    return (
+      <Field
+        label={translate('platform.xMentionAccountLabel')}
+        htmlFor="platform-xMentionCredentialId"
+        helpText={translate('platform.xMentionAccountHelp')}
+      >
+        <Select
+          value={selectedId ?? NO_X_MENTION_ACCOUNT}
+          onValueChange={(next) => update('xMentionCredentialId', next)}
+          disabled={isDisabled}
+        >
+          <SelectTrigger
+            className="normal-case"
+            id="platform-xMentionCredentialId"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {selectedId === null ? (
+              <SelectItem
+                className="normal-case"
+                disabled
+                value={NO_X_MENTION_ACCOUNT}
+              >
+                {translate('platform.xMentionAccountNone')}
+              </SelectItem>
+            ) : null}
+            {selectedId && !isKnown ? (
+              <SelectItem className="normal-case" value={selectedId}>
+                {translate('platform.xMentionAccountUnavailable')}
+              </SelectItem>
+            ) : null}
+            {xMentionAccounts.map((account) => (
+              <SelectItem
+                className="normal-case"
+                key={account.credentialId}
+                value={account.credentialId}
+              >
+                {account.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+    );
+  }
+
   function renderAccounts(): ReactNode {
     return (
       <>
@@ -714,6 +776,9 @@ export default function PlatformFeatureSettingsFields({
             'adminRecapRecipientEmail',
             translate('runtime.adminRecapRecipientEmail'),
           )}
+        </PlatformSettingsGroup>
+        <PlatformSettingsGroup title={translate('platform.xMentionsHeading')}>
+          {xMentionAccountField()}
         </PlatformSettingsGroup>
       </>
     );

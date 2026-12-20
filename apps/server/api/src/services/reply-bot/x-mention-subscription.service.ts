@@ -124,8 +124,9 @@ export class XMentionSubscriptionService {
 
   private connection(): XConnection | null {
     const bearerToken = this.xActivity.getBearerToken();
-    const webhookUrl = this.xActivity.getWebhookUrl();
-    return bearerToken && webhookUrl ? { bearerToken, webhookUrl } : null;
+    return bearerToken
+      ? { bearerToken, webhookUrl: this.xActivity.getWebhookUrl() }
+      : null;
   }
 
   private async mentionAccount(): Promise<{
