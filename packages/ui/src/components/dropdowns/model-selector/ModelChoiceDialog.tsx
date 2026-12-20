@@ -6,7 +6,7 @@ import {
   ModelLifecycle,
 } from '@genfeedai/contracts';
 import {
-  isGenerationChoiceType,
+  isModelChoiceType,
   resolveGenerationChoices,
 } from '@genfeedai/contracts/constants';
 import type { ModelChoiceDialogProps } from '@genfeedai/props/ui/model-selector/model-selector.props';
@@ -56,7 +56,7 @@ export default function ModelChoiceDialog({
   type,
 }: ModelChoiceDialogProps) {
   const translate = useTranslations('ui.modelChoice');
-  const choiceType = isGenerationChoiceType(type) ? type : undefined;
+  const choiceType = isModelChoiceType(type) ? type : undefined;
   const choices = choiceType
     ? resolveGenerationChoices(choiceType, models, { hasImageInput })
     : [];

@@ -95,6 +95,7 @@ export class BrandedTextRunnerService {
     const { actor, gate } = spec;
     const model = await this.textTaskModel.resolve(spec.task, {
       brandId: spec.brandId,
+      explicit: spec.pickedModel,
       organizationId: actor.organizationId,
       platform: spec.platform,
       userId: spec.defaultsUserId,

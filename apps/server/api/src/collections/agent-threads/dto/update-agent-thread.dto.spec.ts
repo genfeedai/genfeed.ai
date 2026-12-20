@@ -44,8 +44,35 @@ describe('agent thread update bodies', () => {
     expect(body).not.toHaveProperty('kind');
   });
 
+  it('accepts what a conversation makes each type with', async () => {
+    const modelChoices = {
+      conversation: { choiceId: 'deep', modelKey: '' },
+      image: { choiceId: '', modelKey: 'openai/gpt-image-3' },
+    };
+
+    await expect(
+      run(UpdateAgentThreadDto, { modelChoices }),
+    ).resolves.toMatchObject({ modelChoices });
+    await expect(
+      run(UpdateAgentThreadDto, { modelChoices: {} }),
+    ).resolves.toMatchObject({ modelChoices: {} });
+  });
+
   it.each([
     ['a status that is not a thread status', { status: 'deleted' }],
+    [
+      'a choice its type does not offer',
+      { modelChoices: { video: { choiceId: 'portrait', modelKey: '' } } },
+    ],
+    [
+      'a choice together with an exact model',
+      { modelChoices: { image: { choiceId: 'hd', modelKey: 'a/b' } } },
+    ],
+    [
+      'a pick for an unknown type',
+      { modelChoices: { music: { choiceId: 'hd', modelKey: '' } } },
+    ],
+    ['model choices that are not a map', { modelChoices: ['hd'] }],
     ['a pinned flag that is not a boolean', { isPinned: 'yes' }],
     ['a memory id that is not an entity id', { memoryEntryIds: ['x'] }],
     [

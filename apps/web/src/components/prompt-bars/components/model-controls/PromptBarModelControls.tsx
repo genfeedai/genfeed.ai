@@ -6,7 +6,8 @@ import {
   RouterPriority,
 } from '@genfeedai/contracts';
 import {
-  isGenerationChoiceType,
+  isModelChoiceType,
+  type ModelChoiceSelection,
   resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
 import { isAspectRatioSupported } from '@genfeedai/helpers/aspect-ratio.helper';
@@ -15,7 +16,6 @@ import {
   getAspectRatioForFormat,
 } from '@genfeedai/helpers/generation-controls.helper';
 import type { PromptBarModelControlsProps } from '@genfeedai/props/studio/prompt-bar.props';
-import type { ModelChoiceSelection } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import ModelChoicePicker from '@ui/dropdowns/model-selector/ModelChoicePicker';
 import { toModelChoiceSelection } from '@ui/dropdowns/model-selector/model-selector.utils';
 import { useModelFavorites } from '@ui/dropdowns/model-selector/useModelFavorites';
@@ -65,7 +65,7 @@ const PromptBarModelControls = memo(function PromptBarModelControls({
   }
 
   function resolveChoiceKey(id: string): string | undefined {
-    return isGenerationChoiceType(type)
+    return isModelChoiceType(type)
       ? resolveGenerationChoice(type, id, visibleModels, { hasImageInput })?.key
       : undefined;
   }

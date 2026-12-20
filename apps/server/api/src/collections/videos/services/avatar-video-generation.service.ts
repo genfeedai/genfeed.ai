@@ -162,6 +162,7 @@ export class AvatarVideoGenerationService {
       params,
       identity,
       context.organizationId,
+      context.threadId,
     );
   }
 

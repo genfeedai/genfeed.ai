@@ -10,13 +10,13 @@ import {
   formatCreditBalanceExact,
   formatCreditCost,
   getBrandConfig,
-  isGenerationChoiceType,
+  isModelChoiceType,
+  type ModelChoiceSelection,
   resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { getModelBrandIcon } from '@genfeedai/helpers/ui/icons/model-brand-icon';
 import type {
-  ModelChoiceSelection,
   ModelChoiceSelectionInput,
   ModelSelectorCapability,
   ModelSelectorOption,
@@ -413,7 +413,7 @@ export function toModelChoiceSelection({
   type,
 }: ModelChoiceSelectionInput): ModelChoiceSelection {
   const isChoiceServed =
-    isGenerationChoiceType(type) &&
+    isModelChoiceType(type) &&
     (models.length === 0 ||
       resolveGenerationChoice(type, choiceId, models, { hasImageInput }) !==
         undefined);

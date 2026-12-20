@@ -1,6 +1,6 @@
 import { findSavedGenerationModel } from '@genfeedai/agent/utils/generation-model-choice.util';
 import {
-  isGenerationChoiceType,
+  isModelChoiceType,
   resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
 import type { IModel } from '@genfeedai/contracts/interfaces';
@@ -94,7 +94,7 @@ export function resolveStudioSavedModel(params: StudioSavedModelParams) {
   const savedModel = findStudioSavedModel(params);
   // Simple mode hides the choice, so it must not keep applying unseen.
   const choiceModel =
-    isAdvancedMode && modelChoice && isGenerationChoiceType(type)
+    isAdvancedMode && modelChoice && isModelChoiceType(type)
       ? resolveGenerationChoice(type, modelChoice, models, { hasImageInput })
       : undefined;
   if (choiceModel) {

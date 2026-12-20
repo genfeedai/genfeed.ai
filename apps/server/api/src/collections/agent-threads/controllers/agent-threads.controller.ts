@@ -11,7 +11,7 @@ import {
   buildAgentThreadActor,
   resolveAgentThreadReadOrganizationId,
 } from '@api/collections/agent-threads/utils/agent-thread-actor.util';
-import { withAgentThreadExternalRuntime } from '@api/collections/agent-threads/utils/agent-thread-external-runtime.util';
+import { withAgentThreadConfigFields } from '@api/collections/agent-threads/utils/agent-thread-config-fields.util';
 import {
   resolveAgentThreadDatabaseUserId,
   resolveAgentThreadOrganizationId,
@@ -281,7 +281,7 @@ export class AgentThreadsController {
       });
       if (!thread) throw new NotFoundException('Thread', threadId);
       return serializeSingle(req, AgentThreadSerializer, {
-        ...withAgentThreadExternalRuntime(thread),
+        ...withAgentThreadConfigFields(thread),
         accessLevel: access.accessLevel,
         canManageShares: access.canManageShares,
       });
@@ -323,7 +323,7 @@ export class AgentThreadsController {
       return serializeSingle(
         req,
         AgentThreadSerializer,
-        withAgentThreadExternalRuntime(thread),
+        withAgentThreadConfigFields(thread),
       );
     } catch (error: unknown) {
       return ErrorResponse.handle(error, this.loggerService, 'createThread');
@@ -353,7 +353,11 @@ export class AgentThreadsController {
         scopes: user.scopes,
       });
 
-      return serializeSingle(req, AgentThreadSerializer, updated);
+      return serializeSingle(
+        req,
+        AgentThreadSerializer,
+        withAgentThreadConfigFields(updated),
+      );
     } catch (error: unknown) {
       return ErrorResponse.handle(
         error,
@@ -438,7 +442,11 @@ export class AgentThreadsController {
                 organizationId,
                 pickAgentThreadMetadata(body),
               );
-      return serializeSingle(req, AgentThreadSerializer, updated);
+      return serializeSingle(
+        req,
+        AgentThreadSerializer,
+        withAgentThreadConfigFields(updated),
+      );
     } catch (error: unknown) {
       return ErrorResponse.handle(error, this.loggerService, 'updateThread');
     }

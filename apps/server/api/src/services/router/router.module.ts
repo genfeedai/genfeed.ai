@@ -2,6 +2,7 @@ import { ModelsModule } from '@api/collections/models/models.module';
 import { OrganizationSettingsModule } from '@api/collections/organization-settings/organization-settings.module';
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
+import { ConversationModelChoiceService } from '@api/services/router/conversation-model-choice.service';
 import { DefaultGenerationAffordabilityService } from '@api/services/router/default-generation-affordability.service';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { ModelOutcomeFeedbackService } from '@api/services/router/model-outcome-feedback.service';
@@ -18,6 +19,7 @@ import { Module } from '@nestjs/common';
   controllers: [RouterController],
   exports: [
     AgentGenerationEstimateService,
+    ConversationModelChoiceService,
     DefaultGenerationAffordabilityService,
     MediaTaskModelService,
     RouterService,
@@ -32,6 +34,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     AgentGenerationEstimateService,
+    ConversationModelChoiceService,
     DefaultGenerationAffordabilityService,
     MediaTaskModelService,
     ModelOutcomeFeedbackService,

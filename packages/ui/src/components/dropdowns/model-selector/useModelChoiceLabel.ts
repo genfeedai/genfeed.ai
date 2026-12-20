@@ -1,6 +1,6 @@
 import {
   isGenerationChoiceId,
-  isGenerationChoiceType,
+  isModelChoiceType,
   resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
 import type { IModel } from '@genfeedai/contracts/interfaces';
@@ -21,7 +21,7 @@ export function useModelChoiceLabel({
   const translate = useTranslations('ui.modelChoice');
   const { choiceId, modelKey } = selection;
 
-  if (isGenerationChoiceType(type) && isGenerationChoiceId(type, choiceId)) {
+  if (isModelChoiceType(type) && isGenerationChoiceId(type, choiceId)) {
     return {
       costModel: resolveGenerationChoice(type, choiceId, models, {
         hasImageInput,

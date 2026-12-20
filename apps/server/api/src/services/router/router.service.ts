@@ -4,6 +4,7 @@ import { OrganizationSettingsService } from '@api/collections/organization-setti
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import type {
+  GenerationChoiceRequest,
   ModelRecommendation,
   ModelResolution,
   ModelResolutionRequest,
@@ -33,10 +34,13 @@ import {
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
+  type GenerationChoiceModel,
   getModelMaxReferences,
   hasEndFrame,
   hasNativeExtend,
   hasSourceVideoEdit,
+  type ModelChoiceType,
+  resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
 import { describeAutoModelChoice } from '@genfeedai/contracts/interfaces';
 import {
@@ -51,6 +55,34 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+
+const MODEL_CHOICE_CATEGORIES = {
+  avatar: ModelCategory.AVATAR,
+  conversation: ModelCategory.TEXT,
+  image: ModelCategory.IMAGE,
+  video: ModelCategory.VIDEO,
+  voice: ModelCategory.VOICE,
+} as const satisfies Record<ModelChoiceType, ModelCategory>;
+
+/** The registry facts a choice is resolved from, as clients receive them. */
+function toChoiceModel(model: ModelDocument): GenerationChoiceModel {
+  return {
+    cost: model.cost,
+    createdAt: new Date(model.createdAt).toISOString(),
+    isActive: model.isActive,
+    isDefault: model.isDefault,
+    isDiscovered: model.isDiscovered,
+    isFree: model.isFree,
+    isHighlighted: model.isHighlighted,
+    isReferencesMandatory: model.isReferencesMandatory ?? undefined,
+    key: model.key,
+    lifecycle: model.lifecycle as GenerationChoiceModel['lifecycle'],
+    qualityTier: model.qualityTier as GenerationChoiceModel['qualityTier'],
+    recommendedFor: model.recommendedFor,
+    reviewStatus: model.reviewStatus as GenerationChoiceModel['reviewStatus'],
+    trainingId: model.trainingId ?? undefined,
+  };
+}
 
 type BillablePricingProfileResult = Awaited<
   ReturnType<ModelsService['findBillablePricingProfile']>
@@ -405,6 +437,36 @@ export class RouterService {
     throw new NotFoundException(
       `No Recommended models available for category ${request.category}`,
     );
+  }
+
+  /**
+   * The model a choice such as Draft or HD runs today. It reads the same rule
+   * and the same models as the picker, so the model shown is the one that runs.
+   * Undefined when the organization has no recommended model for the choice.
+   */
+  public async resolveGenerationChoice(
+    type: ModelChoiceType,
+    choiceId: string,
+    request: GenerationChoiceRequest,
+  ): Promise<string | undefined> {
+    const models = await this.restrictToEnabledModels(
+      await this.getUsableModels(
+        MODEL_CHOICE_CATEGORIES[type],
+        request.organizationId,
+      ),
+      request.organizationId,
+    );
+    return resolveGenerationChoice(
+      type,
+      choiceId,
+      models
+        .filter(
+          (model) =>
+            request.eligibleModelKeys?.includes(String(model.key)) ?? true,
+        )
+        .map(toChoiceModel),
+      { hasImageInput: request.hasImageInput ?? false },
+    )?.key;
   }
 
   private getAlternatives(

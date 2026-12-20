@@ -52,6 +52,7 @@ import {
   hasVideoReferences,
   isFlux3ImageModel,
   MODEL_KEYS,
+  type ModelChoiceSelection,
   requiresFirstFrame,
   resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
@@ -60,7 +61,6 @@ import {
   getDefaultVideoResolution,
   getVideoResolutionsByModel,
 } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
-import type { ModelChoiceSelection } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import { resolveGenerationModelControls } from '@helpers/generation-controls.helper';
 import {
   resolveOrgAllowlistedModels,

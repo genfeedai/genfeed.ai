@@ -3,6 +3,7 @@ import type {
   AvatarModelSelection,
   AvatarVideoGenerationParams,
 } from '@api/collections/videos/services/avatar-video-generation.types';
+import { ConversationModelChoiceService } from '@api/services/router/conversation-model-choice.service';
 import { RouterService } from '@api/services/router/router.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import {
@@ -20,7 +21,10 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 
 /**
  * Chooses the avatar engine row for a render. A trained look routes among the
- * engines it can render (Auto) or takes an explicit engine it supports. Photos default to the flat Avatar IV rate unless an Avatar 6 engine is selected.
+ * engines it can render (Auto) or takes an explicit engine it supports. Photos
+ * default to the flat Avatar IV rate unless an Avatar 6 engine is selected. A
+ * request that names no engine takes the one picked in its conversation, when
+ * the look can render it.
  */
 @Traced()
 @Injectable()
@@ -28,6 +32,7 @@ export class AvatarVideoModelService {
   constructor(
     private readonly routerService: RouterService,
     private readonly modelRegistration: ModelRegistrationService,
+    private readonly conversationModelChoice: ConversationModelChoiceService,
   ) {}
 
   async resolve(
@@ -42,8 +47,9 @@ export class AvatarVideoModelService {
     >,
     avatarRef: HeyGenAvatarRef | undefined,
     organizationId: string,
+    threadId?: string,
   ): Promise<AvatarModelSelection> {
-    const explicit =
+    const requested =
       params.autoSelectModel ||
       isAutoStudioModelKey(params.model) ||
       // The legacy flat key is not an engine choice; treat it as Auto.
@@ -60,14 +66,6 @@ export class AvatarVideoModelService {
           ? 'motion controls'
           : undefined;
 
-    if (!avatarRef && (!explicit || explicit === MODEL_KEYS.HEYGEN_AVATAR_IV)) {
-      if (avatar6Feature)
-        throw new BadRequestException(
-          `Select Avatar 6 or Avatar 6 Turbo for ${avatar6Feature} on a photo.`,
-        );
-      return { modelKey: MODEL_KEYS.HEYGEN_AVATAR };
-    }
-
     const eligibleModelKeys = (
       avatarRef
         ? getEligibleHeyGenAvatarModelKeys(avatarRef)
@@ -76,6 +74,24 @@ export class AvatarVideoModelService {
       (key) =>
         !avatar6Feature || isHeyGenAvatar6Engine(getHeyGenAvatarEngine(key)),
     );
+    const explicit =
+      requested ??
+      (params.model || params.autoSelectModel
+        ? undefined
+        : await this.conversationModelChoice.find('avatar', {
+            eligibleModelKeys,
+            organizationId,
+            threadId,
+          }));
+
+    if (!avatarRef && (!explicit || explicit === MODEL_KEYS.HEYGEN_AVATAR_IV)) {
+      if (avatar6Feature)
+        throw new BadRequestException(
+          `Select Avatar 6 or Avatar 6 Turbo for ${avatar6Feature} on a photo.`,
+        );
+      return { modelKey: MODEL_KEYS.HEYGEN_AVATAR };
+    }
+
     if (avatar6Feature && eligibleModelKeys.length === 0)
       throw new BadRequestException(
         `This look does not support Avatar 6, which is required for ${avatar6Feature}.`,

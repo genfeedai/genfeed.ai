@@ -1,5 +1,6 @@
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
@@ -26,11 +27,13 @@ function setup({
   inactive = [],
   organization = null,
   personal = null,
+  picks = {},
 }: {
   brand?: Record<string, unknown> | null;
   inactive?: string[];
   organization?: Record<string, unknown> | null;
   personal?: Record<string, string> | null;
+  picks?: Parameters<typeof testConversationModelChoice>[0];
 } = {}) {
   const prisma = {
     brand: { findFirst: vi.fn().mockResolvedValue(brand) },
@@ -68,6 +71,7 @@ function setup({
       prisma as never,
       logger as never,
       personalDefaultModel as never,
+      testConversationModelChoice(picks),
     ),
   };
 }
@@ -184,6 +188,68 @@ describe('MediaTaskModelService', () => {
     ).resolves.toBeUndefined();
     expect(prisma.brand.findFirst).not.toHaveBeenCalled();
     expect(prisma.organizationSetting.findFirst).not.toHaveBeenCalled();
+  });
+
+  describe('the model picked in the conversation', () => {
+    const saved = {
+      brand: rows('brand'),
+      organization: rows('org'),
+      personal: rows('mine'),
+      picks: {
+        image: 'picked/image',
+        video: 'picked/video',
+        voice: 'picked/voice',
+      },
+    };
+    const inThread = { ...scope, threadId: 'thread-1', userId: 'user-1' };
+
+    it.each([
+      ['image', 'picked/image'],
+      ['video', 'picked/video'],
+      ['image-to-video', 'picked/video'],
+      ['voice', 'picked/voice'],
+    ] as const)('runs %s ahead of every saved default', async (task, model) => {
+      const { service } = setup(saved);
+      await expect(service.savedDefault(task, inThread)).resolves.toBe(model);
+      await expect(service.personalDefault(task, inThread)).resolves.toBe(
+        model,
+      );
+    });
+
+    it('also runs for work the agent starts in the conversation', async () => {
+      const { service } = setup(saved);
+      await expect(
+        service.savedDefault('image', { ...scope, threadId: 'thread-1' }),
+      ).resolves.toBe('picked/image');
+    });
+
+    it.each(['image-edit', 'music'] as const)(
+      'leaves %s on its saved default',
+      async (task) => {
+        const { service } = setup(saved);
+        await expect(service.savedDefault(task, inThread)).resolves.toBe(
+          `mine/${task}`,
+        );
+      },
+    );
+
+    it('keeps a model or Auto named by the request', async () => {
+      const { service } = setup(saved);
+      const user = {
+        organizationId: 'org-1',
+        threadId: 'thread-1',
+        userId: 'user-1',
+      };
+      await expect(
+        service.withPersonalDefault('image', user, { model: 'named/image' }),
+      ).resolves.toEqual({ model: 'named/image' });
+      await expect(
+        service.withPersonalDefault('image', user, { autoSelectModel: true }),
+      ).resolves.toEqual({ autoSelectModel: true });
+      await expect(
+        service.withPersonalDefault('image', user, {}),
+      ).resolves.toEqual({ model: 'picked/image' });
+    });
   });
 
   describe("a member's own default", () => {

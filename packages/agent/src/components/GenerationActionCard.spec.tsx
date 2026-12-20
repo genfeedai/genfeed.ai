@@ -11,10 +11,7 @@ import {
   QualityTier,
 } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
-import type {
-  ModelChoicePickerProps,
-  ModelChoiceSelection,
-} from '@genfeedai/props/ui/model-selector/model-selector.props';
+import type { ModelChoicePickerProps } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -321,7 +318,10 @@ vi.mock('@genfeedai/agent/stores/agent-chat.store', () => ({
 }));
 
 import { buildDefaultAgentGenerationSetupValues } from '@genfeedai/agent/utils/agent-generation-setup.util';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  MODEL_KEYS,
+  type ModelChoiceSelection,
+} from '@genfeedai/contracts/constants';
 import {
   buildAgentGenerationSetupScope,
   setGenerationSetupField,

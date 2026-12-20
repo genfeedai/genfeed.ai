@@ -1,5 +1,6 @@
 import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-text-generation.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -9,7 +10,12 @@ const headless = {
   userId: 'user-1',
 } as ToolExecutionContext;
 
-function createService(options: { hasCredits?: boolean } = {}) {
+function createService(
+  options: {
+    hasCredits?: boolean;
+    picks?: Parameters<typeof testConversationModelChoice>[0];
+  } = {},
+) {
   const brandedContentActions = {
     generateSocial: vi.fn().mockResolvedValue({
       hasNewDispatch: true,
@@ -114,6 +120,7 @@ function createService(options: { hasCredits?: boolean } = {}) {
     scriptGeneration as never,
     textReceipt as never,
     testTextTaskModel(),
+    testConversationModelChoice(options.picks),
     turboRunService as never,
     logger as never,
   );
@@ -476,6 +483,64 @@ describe('AgentMediaTextGenerationService billing and brand scope', () => {
         principal: expect.objectContaining({ brandId: 'brand-1' }),
       }),
     );
+  });
+
+  describe('the writing model picked in the conversation', () => {
+    const inThread = { ...headless, threadId: 'thread-1' };
+    const picks = { article: 'picked/article', post: 'picked/post' };
+
+    it('writes articles with it, unless the run names a model', async () => {
+      const { generationGateway, service } = createService({ picks });
+      const article = { brandId: 'brand-1', topic: 'Launch', type: 'article' };
+      await service.generateContent(article, inThread);
+      await service.generateContent(article, {
+        ...inThread,
+        generationModelOverride: 'run/model',
+      });
+      await service.generateContent(article, headless);
+      const models = generationGateway.generateArticle.mock.calls.map(
+        (call) => JSON.stringify(call).match(/picked\/article|run\/model/)?.[0],
+      );
+      expect(models).toEqual(['picked/article', 'run/model', undefined]);
+    });
+
+    it('writes posts, replies and rewrites with the post model', async () => {
+      const { brandedContentActions, brandedTextActions, service } =
+        createService({ picks });
+      const requestKey = '6f1c1b1e-1a0b-4e0f-9a3e-0c3d2f4b5a6c';
+      await service.generateContent(
+        { brandId: 'brand-1', platform: 'linkedin', topic: 'x', type: 'post' },
+        inThread,
+      );
+      await service.generateReplyVariants(
+        {
+          brandId: 'brand-1',
+          platform: 'twitter',
+          postContent: 'We launched.',
+          requestKey,
+          tone: 'agree',
+        },
+        inThread,
+      );
+      await service.refineText(
+        {
+          brandId: 'brand-1',
+          mode: 'rewrite',
+          platform: 'twitter',
+          requestKey,
+          text: 'Draft to rewrite',
+        },
+        inThread,
+      );
+      const picked = { pickedModel: 'picked/post' };
+      expect(
+        JSON.stringify(brandedContentActions.generateSocial.mock.calls[0]),
+      ).toContain('"pickedModel":"picked/post"');
+      expect(
+        brandedTextActions.draftReplyVariants.mock.calls[0]?.[0],
+      ).toMatchObject(picked);
+      expect(brandedTextActions.run.mock.calls[0]?.[0]).toMatchObject(picked);
+    });
   });
 
   it('rejects a headless article when no brand resolves', async () => {

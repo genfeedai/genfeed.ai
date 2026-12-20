@@ -42,6 +42,13 @@ export interface AgentGenerationQuoteInput extends AgentGenerationQuoteRequest {
    * scheduled and shared quotes, which follow the brand.
    */
   userId?: string;
+  /**
+   * The conversation the request belongs to. What was picked there applies
+   * when the request names no model.
+   */
+  threadId?: string;
+  /** The request brings an image the quote itself is not priced on. */
+  hasImageInput?: boolean;
   /** Authorized compiled edit input, supplied only by server-side consent preparation. */
   preparedVideo?: {
     providerInput: Record<string, unknown>;

@@ -24,6 +24,7 @@ export const agentThreadAttributes = createEntityAttributes([
   'kind',
   'parentThreadId',
   'mode',
+  'modelChoices',
   'requestedModel',
   'runtimeKey',
   'shareCount',

@@ -46,6 +46,7 @@ import {
   type TextGenerationReceipt,
   TextGenerationReceiptService,
 } from '@api/services/harness/text-generation-receipt.service';
+import { ConversationModelChoiceService } from '@api/services/router/conversation-model-choice.service';
 import { ScriptGenerationService } from '@api/services/script-generation/script-generation.service';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
@@ -240,16 +241,28 @@ export class AgentMediaTextGenerationService {
     private readonly scriptGeneration: ScriptGenerationService,
     private readonly textReceipt: TextGenerationReceiptService,
     private readonly textTaskModel: TextTaskModelService,
+    private readonly conversationModelChoice: ConversationModelChoiceService,
     @Optional() private readonly turboRunService?: TurboRunService,
     @Optional() private readonly logger?: LoggerService,
   ) {}
 
-  /** The model picked for this run, else the member's own writing default. */
+  /** The model picked in this conversation for posts and other short copy. */
+  private pickedPostModel(
+    ctx: ToolExecutionContext,
+  ): Promise<string | undefined> {
+    return this.conversationModelChoice.find('post', ctx);
+  }
+
+  /**
+   * The model for long-form writing: the one picked for this run, else the one
+   * picked in the conversation, else the member's own writing default.
+   */
   private async pickedModel(
     ctx: ToolExecutionContext,
   ): Promise<string | undefined> {
     return (
       ctx.generationModelOverride ??
+      (await this.conversationModelChoice.find('article', ctx)) ??
       (await this.textTaskModel.personalDefault('copywriting', {
         organizationId: ctx.organizationId,
         userId: interactiveUserId(ctx),
@@ -402,11 +415,12 @@ export class AgentMediaTextGenerationService {
       ctx,
       missingBrandError: 'A brand is required to edit text.',
       params,
-      run: (brandId, actor) =>
+      run: async (brandId, actor) =>
         this.brandedTextActions.run({
           actor,
           brandId,
           defaultsUserId: interactiveUserId(ctx),
+          pickedModel: await this.pickedPostModel(ctx),
           mode: parsed.value.mode,
           platform: parsed.value.platform,
           requestKey: parsed.value.requestKey,
@@ -429,11 +443,12 @@ export class AgentMediaTextGenerationService {
       ctx,
       missingBrandError: 'A brand is required to write replies.',
       params,
-      run: (brandId, actor) =>
+      run: async (brandId, actor) =>
         this.brandedTextActions.draftReplyVariants({
           actor,
           brandId,
           defaultsUserId: interactiveUserId(ctx),
+          pickedModel: await this.pickedPostModel(ctx),
           platform: parsed.value.platform,
           postAuthor: parsed.value.postAuthor,
           postContent: parsed.value.postContent,
@@ -862,6 +877,7 @@ export class AgentMediaTextGenerationService {
         ],
         brandId,
         defaultsUserId: interactiveUserId(ctx),
+        pickedModel: await this.pickedPostModel(ctx),
         isThread,
         knowledgeSourceIds,
         knowledgeSpaceIds: knowledge?.purposes?.length

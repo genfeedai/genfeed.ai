@@ -7,7 +7,7 @@ import { AgentThreadAccessService } from '@api/collections/agent-threads/service
 import { AgentThreadMentionsService } from '@api/collections/agent-threads/services/agent-thread-mentions.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { buildAgentThreadActor } from '@api/collections/agent-threads/utils/agent-thread-actor.util';
-import { withAgentThreadExternalRuntime } from '@api/collections/agent-threads/utils/agent-thread-external-runtime.util';
+import { withAgentThreadConfigFields } from '@api/collections/agent-threads/utils/agent-thread-config-fields.util';
 import {
   resolveAgentThreadDatabaseUserId,
   resolveAgentThreadOrganizationId,
@@ -170,7 +170,7 @@ export class AgentThreadTurnsController {
       return serializeSingle(
         req,
         AgentThreadSerializer,
-        withAgentThreadExternalRuntime(thread),
+        withAgentThreadConfigFields(thread),
       );
     } catch (error: unknown) {
       return ErrorResponse.handle(

@@ -205,6 +205,7 @@ export class AgentMediaAssetGenerationService {
       'image',
       ctx,
       readRequestedMediaModel(ctx, params),
+      Boolean(imageUrl || params.references || params.characterHandles),
     );
     const resolvedReferences = await resolveGenerationReferences({
       attachmentFallback: imageUrl,
@@ -678,6 +679,7 @@ export class AgentMediaAssetGenerationService {
           'voice',
           {
             organizationId: ctx.organizationId,
+            threadId: ctx.threadId,
             userId: interactiveUserId(ctx),
           },
           {
@@ -751,6 +753,7 @@ export class AgentMediaAssetGenerationService {
       await this.generationGateway.generateAvatarVideo({
         body: buildIdentityAvatarVideoBody(text, params, scopedCtx),
         principal: this.toPrincipal(scopedCtx),
+        threadId: scopedCtx.threadId,
       }),
     );
     const id = readMediaResponseString(response, 'id');

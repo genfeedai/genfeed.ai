@@ -3,6 +3,7 @@ import type {
   ModelLifecycle,
   QualityTier,
 } from '@genfeedai/contracts';
+import type { ModelChoiceSelection } from '@genfeedai/contracts/constants/generation-choices.constant';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import type { IconType } from '@genfeedai/contracts/interfaces/ui/icon.interface';
 import type { RefObject } from 'react';
@@ -68,15 +69,6 @@ export interface ModelSelectorCostBadgeProps {
 
 export interface ModelSelectorQualityBarProps {
   qualityTier?: QualityTier;
-}
-
-/**
- * What a person picked: a result, one exact model, or Auto when both are empty.
- * Never both, because an exact model does not follow the choice's updates.
- */
-export interface ModelChoiceSelection {
-  choiceId: string;
-  modelKey: string;
 }
 
 export interface ModelChoiceSelectionInput {

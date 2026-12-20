@@ -10,33 +10,43 @@ type PersonalRequest = { autoSelectModel?: boolean; model?: string };
 
 /**
  * A resolver with these saved models; every other task has none. `personal`
- * holds the caller's own defaults, which need a user to apply.
+ * holds the caller's own defaults, which need a user to apply; `picked` holds
+ * the models picked in a conversation, which need a thread to apply.
  */
 export function testMediaTaskModel(
   saved: SavedMediaModels = {},
   personal: SavedMediaModels = {},
+  picked: SavedMediaModels = {},
 ) {
   const savedDefault = vi.fn(
     async (
       task: MediaTask,
-      { userId }: MediaTaskModelScope,
+      { threadId, userId }: MediaTaskModelScope,
     ): Promise<string | undefined> =>
-      (userId ? personal[task] : undefined) ?? saved[task],
+      (threadId ? picked[task] : undefined) ??
+      (userId ? personal[task] : undefined) ??
+      saved[task],
   );
   const withPersonal = <T extends PersonalRequest>(
     task: MediaTask,
+    { threadId }: { threadId?: string | null },
     request: T,
-  ): T =>
-    request.model || request.autoSelectModel || !personal[task]
+  ): T => {
+    const model = (threadId ? picked[task] : undefined) ?? personal[task];
+    return request.model || request.autoSelectModel || !model
       ? request
-      : { ...request, model: personal[task] };
+      : { ...request, model };
+  };
   const withPersonalDefault = vi.fn(
-    async (task: MediaTask, _user: unknown, request: PersonalRequest) =>
-      withPersonal(task, request),
+    async (
+      task: MediaTask,
+      scope: { threadId?: string | null },
+      request: PersonalRequest,
+    ) => withPersonal(task, scope, request),
   );
   const withPersonalEditDefault = vi.fn(
     async (_user: unknown, request: PersonalRequest) =>
-      withPersonal('image-edit', request),
+      withPersonal('image-edit', {}, request),
   );
   return {
     savedDefault,

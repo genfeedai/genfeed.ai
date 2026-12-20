@@ -45,6 +45,7 @@ function setup(options?: {
   balance?: number | Error;
   estimateSpeech?: ReturnType<typeof vi.fn>;
   personal?: Parameters<typeof testMediaTaskModel>[1];
+  picked?: Parameters<typeof testMediaTaskModel>[2];
   resolveModelKey?: ReturnType<typeof vi.fn>;
   row?: unknown;
   selectModel?: ReturnType<typeof vi.fn>;
@@ -69,7 +70,7 @@ function setup(options?: {
     logger as never,
     testModelCreditQuote({ findOne: async () => row } as never),
     { buildPrompt: vi.fn() } as never,
-    testMediaTaskModel(),
+    testMediaTaskModel({}, {}, options?.picked),
   );
   return {
     creditsUtilsService,
@@ -78,7 +79,7 @@ function setup(options?: {
       creditsUtilsService as never,
       estimateService,
       { estimateSpeech } as never,
-      testMediaTaskModel({}, options?.personal),
+      testMediaTaskModel({}, options?.personal, options?.picked),
     ),
     estimateSpeech,
     logger,
@@ -376,6 +377,25 @@ describe('AgentGenerationCostToolHandler', () => {
           text: 'Hello there',
           voiceId: 'v-1',
         },
+      );
+    });
+
+    it('prices the voice model picked in the conversation', async () => {
+      const estimateSpeech = vi.fn(async () => ({
+        billingMode: 'platform',
+        characters: 11,
+        credits: 2,
+        modelKey: 'elevenlabs/eleven_v4_turbo',
+      }));
+      const { handler } = setup({
+        estimateSpeech,
+        personal: { voice: 'elevenlabs/eleven_v4' },
+        picked: { voice: 'elevenlabs/eleven_v4_turbo' },
+      });
+      await handler.execute(voiceParams, { ...ctx, threadId: 'thread-1' });
+      expect(estimateSpeech).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ model: 'elevenlabs/eleven_v4_turbo' }),
       );
     });
 

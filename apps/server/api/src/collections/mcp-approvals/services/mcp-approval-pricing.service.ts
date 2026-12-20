@@ -133,6 +133,7 @@ export class McpApprovalPricingService {
         organizationId: context.organizationId,
         userId: context.userId,
         brandId: this.string(args.brandId) ?? context.brandId,
+        threadId: context.threadId,
       },
     );
     const scriptCredits = topic ? GENERATE_CONTENT_TEXT_CREDITS : 0;
@@ -220,6 +221,13 @@ export class McpApprovalPricingService {
       brandId: this.string(args.brandId) ?? context.brandId,
       organizationId: context.organizationId,
       userId: interactiveUserId(context),
+      threadId: context.threadId,
+      hasImageInput: Boolean(
+        args.imageUrl ||
+          args.references ||
+          args.characterHandles ||
+          context.attachmentUrls?.length,
+      ),
       category: args.type,
       ...(isRouted
         ? {
