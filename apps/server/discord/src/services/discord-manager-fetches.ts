@@ -8,7 +8,7 @@ type DiscordReviewInteraction = {
 
 const AGENT_REVIEW_PATTERN = /^agent-review:([a-f0-9]{32}):(approve|reject)$/;
 const REVIEW_FAILURE =
-  'This review could not be completed. It may have expired or you may not be authorized. Please review the content in the app.';
+  'This review could not be completed. It may have expired, or this chat account may not be connected to your Genfeed account. Please review the content in the app.';
 
 export async function handleDiscordAgentReview(
   client: {

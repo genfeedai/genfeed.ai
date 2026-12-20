@@ -1,10 +1,13 @@
 import { z } from 'zod';
 
+/**
+ * Where one person's reports for a brand go. It names no chat account: who may
+ * press the buttons comes from the account link that person confirmed.
+ */
 const agentReportBindingSchema = z.object({
   enabled: z.literal(true),
   brandId: z.string().min(1),
   userId: z.string().min(1),
-  remoteUserId: z.string().min(1),
   channelId: z.string().min(1),
 });
 export type AgentReportBinding = z.infer<typeof agentReportBindingSchema>;
