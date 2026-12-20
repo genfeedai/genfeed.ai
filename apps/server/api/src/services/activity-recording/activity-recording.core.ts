@@ -5,6 +5,10 @@ import {
   buildActivityMutation,
   normalizeActivityDocument,
 } from '@api/collections/activities/utils/activity-document.util';
+import {
+  foldActivities,
+  refoldActivity,
+} from '@api/services/activity-recording/activity-folding';
 import type {
   ActivityAlertOptions,
   ActivityRef,
@@ -29,7 +33,8 @@ import {
   defaultPushNotificationPreference,
   getActivityAlertPolicy,
 } from '@genfeedai/contracts/interfaces';
-import type { Prisma } from '@genfeedai/prisma';
+import type { Activity, Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 /**
  * Transaction-scoped core of the recording API (#5197). Every write here runs
@@ -41,7 +46,10 @@ import type { Prisma } from '@genfeedai/prisma';
 /** The delegates recording touches, so any transaction client satisfies it. */
 export type RecordingClient = Pick<
   Prisma.TransactionClient,
+  | '$executeRaw'
   | 'activity'
+  | 'creditTransaction'
+  | 'ingredient'
   | 'member'
   | 'notificationDelivery'
   | 'notificationEvent'
@@ -67,9 +75,7 @@ function emptyCommit(activities: ActivityDocument[] = []): RecordingCommit {
   return { activities, inbox: [], pendingDeliveryIds: [] };
 }
 
-export function mergeCommits(
-  commits: readonly RecordingCommit[],
-): RecordingCommit {
+function mergeCommits(commits: readonly RecordingCommit[]): RecordingCommit {
   const inbox = new Map<string, Set<string>>();
   for (const commit of commits) {
     for (const entry of commit.inbox) {
@@ -114,16 +120,12 @@ async function findActivity(
   return row ? normalizeActivityDocument(row as ActivityDocument) : null;
 }
 
-/**
- * Record an activity inside the caller's transaction and raise the alert the
- * policy map assigns to its key. Pass the returned `commit` to
- * `ActivityRecorderService.afterCommit` once the transaction commits.
- */
-export async function recordActivityInTransaction(
+/** Writes the row and its alert; the caller folds the new row. */
+async function writeActivity(
   transaction: RecordingClient,
   input: RecordActivityInput,
   logger?: RecordingLogger,
-): Promise<RecordedActivity> {
+): Promise<RecordedActivity & { row?: Activity }> {
   const policy = getActivityAlertPolicy(input.key);
   if (input.id) {
     // A deterministic id is the producer's idempotency key.
@@ -169,7 +171,7 @@ export async function recordActivityInTransaction(
   const activity = normalizeActivityDocument(row as ActivityDocument);
   const commit = emptyCommit([activity]);
   if (!policy) {
-    return { activity, commit };
+    return { activity, commit, row };
   }
   const alert = await raiseAlert(
     transaction,
@@ -179,8 +181,50 @@ export async function recordActivityInTransaction(
     input.alert,
     logger,
   );
-  return { activity, commit: mergeCommits([commit, alert]) };
+  return { activity, commit: mergeCommits([commit, alert]), row };
 }
+
+/**
+ * Record an activity inside the caller's transaction and raise the alert the
+ * policy map assigns to its key. Pass the returned `commit` to
+ * `ActivityRecorderService.afterCommit` once the transaction commits.
+ */
+export async function recordActivityInTransaction(
+  transaction: RecordingClient,
+  input: RecordActivityInput,
+  logger?: RecordingLogger,
+): Promise<RecordedActivity> {
+  const { activity, commit, row } = await writeActivity(
+    transaction,
+    input,
+    logger,
+  );
+  if (row) await foldActivities(transaction, [row]);
+  return { activity, commit };
+}
+
+/**
+ * Record several activities inside the caller's transaction. They are folded
+ * together at the end, so all their locks are taken in one order.
+ */
+export const recordActivitiesInTransaction = traced(
+  'recordActivitiesInTransaction',
+  async (
+    transaction: RecordingClient,
+    inputs: readonly RecordActivityInput[],
+    logger?: RecordingLogger,
+  ): Promise<RecordingCommit> => {
+    const commits: RecordingCommit[] = [];
+    const rows: Activity[] = [];
+    for (const input of inputs) {
+      const { commit, row } = await writeActivity(transaction, input, logger);
+      commits.push(commit);
+      if (row) rows.push(row);
+    }
+    await foldActivities(transaction, rows);
+    return mergeCommits(commits);
+  },
+);
 
 /**
  * Update an activity (for example processing → failed). When the key changes
@@ -236,6 +280,12 @@ export async function updateActivityInTransaction(
         },
       }),
   );
+  if (
+    row.action !== existing.action ||
+    row.entityId !== existing.entityId ||
+    row.entityModel !== existing.entityModel
+  )
+    await refoldActivity(transaction, existing, row);
   const activity = normalizeActivityDocument(row as ActivityDocument);
   const policy =
     input.key && input.key !== existing.action

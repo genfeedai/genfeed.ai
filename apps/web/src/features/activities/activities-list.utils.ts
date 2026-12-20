@@ -416,11 +416,19 @@ export function getActivityLifecycleText(
   return parts.length ? parts.join(' · ') : undefined;
 }
 
-/** Credits a generation was charged, stamped on its activity when it settled. */
+/**
+ * Credits a generation was charged, stamped on its activity when it settled.
+ * A row that stands for its charges shows them in any state: the charges have
+ * no row of their own.
+ */
 export function getGenerationCreditAmount(
-  activity: Pick<IActivity, 'key' | 'value'>,
+  activity: Pick<IActivity, 'foldedActivityIds' | 'key' | 'value'>,
 ): number | null {
-  if (!isCompletedMediaGenerationKey(activity.key)) return null;
+  if (
+    !isCompletedMediaGenerationKey(activity.key) &&
+    !activity.foldedActivityIds?.length
+  )
+    return null;
   const credits = parseActivityValue(activity.value ?? '')?.credits;
   return typeof credits === 'number' && Number.isFinite(credits) && credits > 0
     ? credits

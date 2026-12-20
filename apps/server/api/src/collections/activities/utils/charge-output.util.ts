@@ -4,7 +4,6 @@ import {
   type GenerationIngredient,
 } from '@api/collections/activities/utils/generation-ingredient.select';
 import { readGeneratedAssetId } from '@api/collections/credits/utils/generated-asset-id.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   ChargeOutputState,
@@ -19,9 +18,15 @@ import type { Prisma } from '@genfeedai/prisma';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { traced } from '@libs/tracing/traced';
 
-export interface ChargeOutput {
+/** The reads a charge is resolved with; a transaction client has them too. */
+export type ChargeReader = Pick<
+  Prisma.TransactionClient,
+  'creditTransaction' | 'ingredient'
+>;
+
+export interface ChargeOutput<T = GenerationIngredient> {
   state: ChargeOutputState;
-  ingredient?: GenerationIngredient;
+  ingredient?: T;
 }
 
 /** What a row needs for its charge to be resolved. */
@@ -149,12 +154,12 @@ function isMediaCharge(charge: Charge): boolean {
   );
 }
 
-function resolveOutput(
+function resolveOutput<T extends { brandId: string | null }>(
   activity: ChargeActivity,
   assetIds: readonly string[],
-  live: readonly GenerationIngredient[],
+  live: readonly T[],
   deleted: readonly { brandId: string | null }[],
-): ChargeOutput {
+): ChargeOutput<T> {
   if (assetIds.length > 1) return { state: ChargeOutputState.MULTIPLE };
   // A charge filed under a brand never shows another brand's asset.
   const isInBrand = ({ brandId }: { brandId: string | null }) =>
@@ -170,20 +175,45 @@ function resolveOutput(
   };
 }
 
+interface AssetKeys {
+  brandId: string | null;
+  id: string;
+  organizationId: string | null;
+  sourceActionId: string | null;
+}
+
+interface AssetIndex<T> {
+  byAction: Map<string, T[]>;
+  byId: Map<string, T>;
+}
+
+function indexAssets<T extends AssetKeys>(assets: readonly T[]): AssetIndex<T> {
+  const byAction = new Map<string, T[]>();
+  for (const asset of assets) {
+    if (!asset.sourceActionId) continue;
+    const siblings = byAction.get(asset.sourceActionId) ?? [];
+    siblings.push(asset);
+    byAction.set(asset.sourceActionId, siblings);
+  }
+  return { byAction, byId: new Map(assets.map((asset) => [asset.id, asset])) };
+}
+
 /**
- * The media each credit charge on the page paid for, keyed by activity id.
+ * The asset each credit charge paid for, keyed by activity id.
  *
  * A charge row points at its ledger transaction. The asset comes from what the
  * transaction recorded or, for charges written before they recorded it, from
  * the hold they settled: its artifacts, or the action id the hold shares with
  * the asset. Charges that are not for media (text, agent chat) get no entry.
+ * The caller reads the assets, so it picks the columns it needs.
  */
-export const loadChargeOutputs = traced(
-  'loadChargeOutputs',
-  async (
-    prisma: PrismaService,
+export const resolveChargeOutputs = traced(
+  'resolveChargeOutputs',
+  async <T extends AssetKeys>(
+    prisma: ChargeReader,
     activities: ChargeActivity[],
-  ): Promise<Map<string, ChargeOutput>> => {
+    loadAssets: (where: Prisma.IngredientWhereInput) => Promise<T[]>,
+  ): Promise<Map<string, ChargeOutput<T>>> => {
     const rows = activities.filter(
       (
         activity,
@@ -228,16 +258,12 @@ export const loadChargeOutputs = traced(
     const [live, deleted] =
       wantedAssetIds.length || wantedActionIds.length
         ? await Promise.all([
-            // sql-risk-audit: ignore unbounded-read -- Only the outputs of the charges on one activity page: named asset ids, or the assets of one generation action per charge. A take could drop an output and misreport its charge.
-            prisma.ingredient.findMany({
-              select: { ...GENERATION_INGREDIENT_SELECT, sourceActionId: true },
-              where: {
-                isDeleted: false,
-                OR: matchesCharge,
-                organizationId: { in: organizationIds },
-              },
+            loadAssets({
+              isDeleted: false,
+              OR: matchesCharge,
+              organizationId: { in: organizationIds },
             }),
-            // sql-risk-audit: ignore unbounded-read -- Same ids as the live read above, for the assets since deleted.
+            // sql-risk-audit: ignore unbounded-read -- Same ids as the live read, for the assets since deleted.
             prisma.ingredient.findMany({
               select: DELETED_ASSET_SELECT,
               where: {
@@ -249,8 +275,10 @@ export const loadChargeOutputs = traced(
           ])
         : [[], []];
 
+    const liveBy = indexAssets(live);
+    const deletedBy = indexAssets(deleted);
     const chargeById = new Map(charges.map((charge) => [charge.id, charge]));
-    const outputs = new Map<string, ChargeOutput>();
+    const outputs = new Map<string, ChargeOutput<T>>();
     for (const activity of rows) {
       const charge = chargeById.get(activity.entityId);
       // Never show a charge or an asset that belongs to another organization.
@@ -258,16 +286,19 @@ export const loadChargeOutputs = traced(
         continue;
       const ids = assetIds.get(charge.id) ?? [];
       const actionId = actionIds.get(charge.id);
-      const isOutput = (asset: {
-        id: string;
-        organizationId: string | null;
-        sourceActionId: string | null;
-      }) =>
-        asset.organizationId === activity.organizationId &&
-        (ids.includes(asset.id) ||
-          (actionId !== undefined && asset.sourceActionId === actionId));
-      const found = live.filter(isOutput);
-      const gone = deleted.filter(isOutput);
+      const outputsIn = <T extends AssetKeys>(index: AssetIndex<T>): T[] =>
+        [
+          ...new Set([
+            ...ids.flatMap((assetId) => index.byId.get(assetId) ?? []),
+            ...(actionId === undefined
+              ? []
+              : (index.byAction.get(actionId) ?? [])),
+          ]),
+        ].filter(
+          ({ organizationId }) => organizationId === activity.organizationId,
+        );
+      const found = outputsIn(liveBy);
+      const gone = outputsIn(deletedBy);
       if (
         !ids.length &&
         !found.length &&
@@ -279,4 +310,21 @@ export const loadChargeOutputs = traced(
     }
     return outputs;
   },
+);
+
+/** The media each credit charge on the page paid for, keyed by activity id. */
+export const loadChargeOutputs = traced(
+  'loadChargeOutputs',
+  (
+    prisma: ChargeReader,
+    activities: ChargeActivity[],
+  ): Promise<Map<string, ChargeOutput>> =>
+    resolveChargeOutputs(prisma, activities, (where) =>
+      // sql-risk-audit: ignore unbounded-read -- Only the outputs of the charges on one activity page: named asset ids, or the assets of one generation action per charge. A take could drop an output and misreport its charge.
+      // tenant-scope-ignore: resolveChargeOutputs builds `where` with the charges' own organization ids
+      prisma.ingredient.findMany({
+        select: { ...GENERATION_INGREDIENT_SELECT, sourceActionId: true },
+        where,
+      }),
+    ),
 );

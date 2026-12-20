@@ -76,6 +76,16 @@ describe.skipIf(!connectionString)(
   () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
+      log: [{ emit: 'event', level: 'query' }],
+    });
+    /** Tables this spec's own client wrote to, in order. */
+    const writtenTables: string[] = [];
+    prisma.$on('query', ({ query }) => {
+      const table =
+        /\b(?:INSERT INTO|UPDATE|DELETE FROM)\s+(?:"\w+"\.)?"(\w+)"/i.exec(
+          query,
+        )?.[1];
+      if (table) writtenTables.push(table);
     });
     const email = `buyer-${randomUUID()}@example.com`;
 
@@ -1057,19 +1067,19 @@ describe.skipIf(!connectionString)(
     });
 
     it('charges no credits for a guest order, whether it succeeds or fails', async () => {
-      const ledger = () =>
-        Promise.all([
-          prisma.creditTransaction.count(),
-          prisma.creditBalance.count(),
-        ]);
-      const before = await ledger();
+      // Other specs write credits to this database at the same time, so look at
+      // what this order writes rather than at how many rows the tables hold.
+      writtenTables.length = 0;
       const succeeded = await payFor([LOOK_A]);
       await settle(succeeded.orderId);
       refuseEveryPhoto();
       const refused = await payFor([LOOK_A]);
       await settle(refused.orderId);
 
-      expect(await ledger()).toEqual(before);
+      expect(writtenTables).toContain('event_orders');
+      expect(
+        writtenTables.filter((table) => table.startsWith('credit_')),
+      ).toEqual([]);
     });
 
     it('lets the buyer retry a failed photo for free, up to twice, and never when the picture itself was refused', async () => {
