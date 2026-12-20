@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -330,7 +330,7 @@ export default function WorkspaceClaim({ sessionId }: WorkspaceClaimProps) {
         {translate('support')}{' '}
         <Button
           asChild
-          className="h-auto p-0 text-xs"
+          size={ButtonSize.INLINE}
           textTransform="none"
           variant={ButtonVariant.LINK}
           withWrapper={false}
