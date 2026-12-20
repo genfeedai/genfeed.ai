@@ -488,6 +488,7 @@
     "packages/workflows/src/ui/canvas/GroupOverlay.tsx": 3,
     "packages/workflows/src/ui/canvas/NodeSearch.tsx": 1,
     "packages/workflows/src/ui/canvas/WorkflowCanvas.tsx": 2,
+    "packages/workflows/src/ui/components/GlobalImageHistory.tsx": 4,
     "packages/workflows/src/ui/components/SmallGraphViewportGuard.tsx": 1,
     "packages/workflows/src/ui/hooks/useCanvasKeyboardShortcuts.ts": 1,
     "packages/workflows/src/ui/nodes/BaseNode.tsx": 2,

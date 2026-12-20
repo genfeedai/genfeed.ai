@@ -9,6 +9,7 @@ export {
   ShortcutHelpModal,
   WorkflowCanvas,
 } from './canvas';
+export { GlobalImageHistory } from './components/GlobalImageHistory';
 // Components
 export { SmallGraphViewportGuard } from './components/SmallGraphViewportGuard';
 export type { WorkflowEditorShellProps } from './components/WorkflowEditorShell';
@@ -90,6 +91,7 @@ export type {
   EditOperation,
 } from './stores/workflow/slices/types';
 export type {
+  ImageHistoryItem,
   WorkflowPersistenceService,
   WorkflowSaveInput,
   WorkflowSummary,

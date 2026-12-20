@@ -284,6 +284,7 @@
     "packages/workflows/src/ui/components/context-menu/menus/nodeMenu.tsx": 8,
     "packages/workflows/src/ui/components/context-menu/menus/paneMenu.tsx": 4,
     "packages/workflows/src/ui/components/context-menu/menus/selectionMenu.tsx": 5,
+    "packages/workflows/src/ui/components/GlobalImageHistory.tsx": 6,
     "packages/workflows/src/ui/components/MultiSelectToolbar.tsx": 6,
     "packages/workflows/src/ui/lib/CubicBezierEditor.tsx": 2,
     "packages/workflows/src/ui/nodes/ai/LipSyncNode.tsx": 4,

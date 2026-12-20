@@ -15,7 +15,7 @@ import {
   getNodeOutput,
   hasStateChanged,
 } from '../helpers/propagation';
-import type { WorkflowStore } from '../types';
+import type { ImageHistoryItem, WorkflowStore } from '../types';
 
 export interface NodeSlice {
   /** Registered workflow node type. Product operations use genfeedAction. */
@@ -31,6 +31,8 @@ export interface NodeSlice {
     sourceNodeId: string,
     outputValue?: string,
   ) => void;
+  addToGlobalHistory: (item: Omit<ImageHistoryItem, 'id'>) => void;
+  clearGlobalHistory: () => void;
 }
 
 export const createNodeSlice: StateCreator<WorkflowStore, [], [], NodeSlice> = (
@@ -84,6 +86,20 @@ export const createNodeSlice: StateCreator<WorkflowStore, [], [], NodeSlice> = (
     for (const sourceId of sourceNodeIds) {
       propagateOutputsDownstream(sourceId);
     }
+  },
+
+  addToGlobalHistory: (item) => {
+    const id = `history-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    set((state) => ({
+      globalImageHistory: [{ ...item, id }, ...state.globalImageHistory].slice(
+        0,
+        100,
+      ),
+    }));
+  },
+
+  clearGlobalHistory: () => {
+    set({ globalImageHistory: [] });
   },
 
   duplicateNode: (nodeId) => {
