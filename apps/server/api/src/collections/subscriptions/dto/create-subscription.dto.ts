@@ -1,9 +1,6 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { IsOmittable } from '@api/helpers/validation/is-omittable.validator';
-import {
-  type CheckoutOffer,
-  ONBOARDING_STARTER_OFFER,
-} from '@genfeedai/pricing';
+import { ONBOARDING_STARTER_OFFER } from '@genfeedai/pricing';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -90,7 +87,7 @@ export class CreateCheckoutSessionDto {
     enum: [ONBOARDING_STARTER_OFFER],
     required: false,
   })
-  readonly offer?: CheckoutOffer;
+  readonly offer?: typeof ONBOARDING_STARTER_OFFER;
 }
 
 export class CreateSubscriptionDto {

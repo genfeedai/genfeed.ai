@@ -20,10 +20,15 @@ type Signup = {
   id: string;
   ipHash: string;
   organizationId?: string;
+  paidAt?: Date | null;
   userId: string;
 };
 type CreatedKey = Parameters<ApiKeysService['createWithKey']>[0];
-type SignupWhere = { createdAt?: { gt: Date }; ipHash?: string };
+type SignupWhere = {
+  createdAt?: { gt: Date };
+  ipHash?: string;
+  paidAt?: null;
+};
 
 const NOW = new Date('2026-12-20T12:00:00.000Z');
 const IP = '203.0.113.7';
@@ -51,6 +56,7 @@ function buildService({ isOpen = true, isResolved = true } = {}) {
         signups.filter(
           (row) =>
             (!where.ipHash || row.ipHash === where.ipHash) &&
+            (where.paidAt !== null || !row.paidAt) &&
             (!where.createdAt || row.createdAt > where.createdAt.gt),
         ).length,
       create: async ({ data }: { data: Omit<Signup, 'createdAt' | 'id'> }) => {
@@ -177,7 +183,7 @@ describe('AgentSignupService', () => {
         expiresAt: '2026-12-23T12:00:00.000Z',
         metadata: { agentSignupId: 'signup-1', kind: 'agent-signup' },
         organizationId: 'org-of-user-1',
-        scopes: ['brands:read', 'posts:read', 'posts:draft'],
+        scopes: ['brands:read', 'posts:read', 'posts:draft', 'credits:read'],
         userId: 'user-1',
       }),
     ]);
@@ -186,7 +192,7 @@ describe('AgentSignupService', () => {
       credential_expires: '2026-12-23T12:00:00.000Z',
       registration_id: 'signup-1',
       registration_type: 'anonymous',
-      scopes: ['brands:read', 'posts:read', 'posts:draft'],
+      scopes: ['brands:read', 'posts:read', 'posts:draft', 'credits:read'],
     });
   });
 
@@ -234,6 +240,10 @@ describe('AgentSignupService', () => {
     expect((await refusal(service.register(dto, IP))).status).toBe(429);
     expect(signups).toHaveLength(100);
     expect(users).toHaveLength(100);
+
+    signups[0].paidAt = NOW;
+    await service.register(dto, IP);
+    expect(signups).toHaveLength(101);
   });
 
   it.each([

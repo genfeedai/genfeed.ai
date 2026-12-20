@@ -2542,16 +2542,19 @@ model AgentAuthRegistration {
 
 /// A workspace an AI agent registered without an email. The row holds the
 /// proof the person later claims the workspace with, and counts towards the
-/// limits on open agent signups until it is cleaned up.
+/// limits on open agent signups until it is paid for or cleaned up.
 model AgentSignup {
-  id             String   @id @default(cuid())
-  userId         String   @unique
-  organizationId String?
-  claimTokenHash String   @unique
-  ipHash         String
-  expiresAt      DateTime
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  organizationId    String?
+  claimTokenHash    String    @unique
+  ipHash            String
+  expiresAt         DateTime
+  /// The one Stripe Checkout session the workspace may be paid through.
+  checkoutSessionId String?
+  paidAt            DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   @@index([ipHash, createdAt])
   @@index([expiresAt])

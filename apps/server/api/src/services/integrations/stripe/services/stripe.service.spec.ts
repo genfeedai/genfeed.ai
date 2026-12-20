@@ -161,6 +161,29 @@ describe('StripeService', () => {
       );
     });
 
+    it('sells the agent workspace start at its price, with no bonus, until the given time', async () => {
+      const createSpy = vi
+        .spyOn(service.stripe.checkout.sessions, 'create')
+        .mockResolvedValue(checkoutSessionResponse('sess'));
+
+      await service.createPaymentSession(
+        'cust',
+        'payg_id',
+        'http://origin',
+        undefined,
+        undefined,
+        { organizationId: 'org-1' },
+        'agent-signup',
+        new Date('2026-12-21T11:00:00.000Z'),
+      );
+
+      expect(createSpy.mock.calls[0]?.[0]).toMatchObject({
+        expires_at: Date.parse('2026-12-21T11:00:00.000Z') / 1000,
+        line_items: [{ price: 'payg_id', quantity: 500 }],
+        metadata: { credits: '500', offer: 'agent-signup' },
+      });
+    });
+
     it('stamps trusted organization identity on the session and subscription', async () => {
       const createSpy = vi
         .spyOn(service.stripe.checkout.sessions, 'create')

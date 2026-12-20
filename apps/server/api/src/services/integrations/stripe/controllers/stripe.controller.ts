@@ -1,7 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
-import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { CreateCheckoutSessionDto } from '@api/collections/subscriptions/dto/create-subscription.dto';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -21,6 +20,7 @@ import {
 } from '@api/helpers/utils/response/response.util';
 import { BillingPortalQueryDto } from '@api/services/integrations/stripe/dto/billing-portal-query.dto';
 import { CreateCreditsCheckoutDto } from '@api/services/integrations/stripe/dto/create-credits-checkout.dto';
+import { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
 import {
   BillingAccountResolutionError,
   OrganizationBillingAccountService,
@@ -83,7 +83,7 @@ export class StripeController {
     private readonly subscriptionsService: ISubscriptionsService,
     private readonly usersService: UsersService,
     private readonly loggerService: LoggerService,
-    private readonly organizationsService: OrganizationsService,
+    private readonly checkoutCustomerService: CheckoutCustomerService,
     private readonly lifecycleEmailService: LifecycleEmailService,
     private readonly billingAccountService: OrganizationBillingAccountService,
     private readonly billingAccountsService: BillingAccountsService,
@@ -188,70 +188,18 @@ export class StripeController {
         return returnNotFound('User', user.id);
       }
 
-      const [fetchedSubscription, organization] = await Promise.all([
-        this.subscriptionsService.findByOrganizationId(user.organizationId),
-        this.organizationsService.findOne({
-          id: user.organizationId,
-          isDeleted: false,
-        }),
-      ]);
-      let subscription = fetchedSubscription;
-      if (!organization) {
-        return returnNotFound('Organization', user.organizationId);
-      }
+      const userId = dbUser.id.toString();
 
-      await this.billingAccountsService.ensureForOrganization({
-        label: organization.label,
-        organizationId: user.organizationId,
-        userId: dbUser.id.toString(),
-      });
-      const domainAccount =
-        await this.billingAccountsService.resolveForOrganization(
-          user.organizationId,
-        );
-      await this.billingAccountsService.requireRole(
-        domainAccount.id,
-        dbUser.id.toString(),
-        BillingAccountMemberRole.ADMINISTRATOR,
-      );
-
-      const billingAccount =
-        await this.billingAccountService.resolveOrProvision({
-          billingAccountId: domainAccount.id,
+      const stripeCustomerId =
+        await this.checkoutCustomerService.resolveStripeCustomerId({
           billingEmail: email,
           organizationId: user.organizationId,
-          organizationLabel: organization.label,
-          stripeCustomerId: subscription?.stripeCustomerId,
-          userId: dbUser.id.toString(),
+          userId,
         });
-
-      if (!subscription) {
-        subscription = await this.subscriptionsService.createForOrganization(
-          organization,
-          email,
-          dbUser.id.toString(),
-        );
-      }
-
       const redirectUrls = resolveCheckoutRedirects(
         createCheckoutSessionDto,
         getCheckoutRedirectBaseUrls(this.configService),
       );
-
-      const stripeCustomerId = billingAccount.stripeCustomerId;
-
-      if (subscription.customerId !== billingAccount.customerId) {
-        await this.subscriptionsService.patch(subscription.id, {
-          customerId: billingAccount.customerId,
-        });
-      }
-
-      if (!stripeCustomerId) {
-        return returnBadRequest({
-          message: 'Subscription is missing stripeCustomerId',
-          success: false,
-        });
-      }
 
       const result = await this.stripeService.createPaymentSession(
         stripeCustomerId,
@@ -268,7 +216,7 @@ export class StripeController {
         checkoutUrl: result.url,
         organizationId: user.organizationId,
         source: 'organization-checkout',
-        userId: dbUser.id.toString(),
+        userId,
       });
 
       return serializeSingle(request, StripeUrlSerializer, result);
