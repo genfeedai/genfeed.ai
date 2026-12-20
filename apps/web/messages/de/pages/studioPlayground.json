@@ -17,9 +17,6 @@
     "remove": "Audio verwerfen",
     "player": "Sprachaufnahme",
     "approved": "Dein Video verwendet genau diese Aufnahme.",
-    "price": "{credits, plural, one {# Credit} other {# Credits}}",
-    "ownKey": "Nutzt deinen eigenen Sprachschlüssel, keine Credits",
-    "priceLoading": "Preis wird geprüft…",
     "priceUnavailable": "Preis nicht verfügbar",
     "failed": "Die Sprachaufnahme konnte nicht erstellt werden. Versuche es erneut."
   },
@@ -127,31 +124,24 @@
     "noMatch": "Keine passenden Generierungen: {type}",
     "resultCount": "{count, plural, one {# Generierung} other {# Generierungen}}"
   },
-  "estimatedCredits": "Geschätzt {credits} Credits",
-  "estimatedCreditsForSeconds": "Geschätzt {credits} Credits für einen Clip von ca. {seconds} s",
   "summary": {
     "setup": "Zusammenfassung der Generierungseinrichtung",
     "modelLoading": "Modell wird geladen…",
     "modelUnavailable": "Modell nicht verfügbar",
     "outputs": "{count, plural, one {# Ausgabe} other {# Ausgaben}}",
-    "availableCredits": "{credits} verfügbar",
-    "balanceLoading": "Guthaben wird geladen…",
-    "balanceUnavailable": "Guthaben nicht verfügbar",
     "savedModel": {
       "brand": "{model} · Von deiner Marke festgelegt",
       "organization": "{model} · Von deiner Organisation festgelegt",
       "personal": "{model} · Deine eigene Wahl"
     },
-    "estimateAfterSelection": "Schätzung nach der Modellauswahl verfügbar",
-    "estimateLoading": "Schätzung wird geladen…",
     "estimateUnavailable": "Schätzung nicht verfügbar",
     "estimatedSeconds": "~{seconds} s",
-    "retryCreditBack": "Wiederholung: 25 % zurück (~{credits} Credits)",
-    "byokEstimate": "Ihr API-Schlüssel · 0 Credits",
-    "avatarEstimateNeedsInput": "Schreiben Sie ein Skript und wählen Sie einen Avatar und eine Stimme, um einen Preis zu sehen.",
+    "retryCreditBack": "Wiederholung: 25 % zurück",
+    "byokEstimate": "Ihr API-Schlüssel",
+    "avatarEstimateNeedsInput": "Schreiben Sie ein Skript und wählen Sie einen Avatar und eine Stimme.",
     "estimateReasons": {
       "ERROR": "Die Preisprüfung ist fehlgeschlagen. Versuchen Sie es erneut.",
-      "INSUFFICIENT_INPUT": "Fügen Sie einen Prompt hinzu oder wählen Sie ein Modell, um einen Preis zu sehen.",
+      "INSUFFICIENT_INPUT": "Fügen Sie einen Prompt hinzu oder wählen Sie ein Modell.",
       "MISSING_SETTING": "Eine Einstellung, von der der Preis dieses Modells abhängt, fehlt oder wird nicht unterstützt.",
       "MODEL_UNAVAILABLE": "Dieses Modell ist für Ihren Workspace nicht verfügbar.",
       "PRICING_UNRESOLVED": "Für dieses Modell gibt es noch keinen bestätigten Preis."
@@ -172,7 +162,6 @@
     }
   },
   "spend": {
-    "autoChose": "Auto hat {model} gewählt. Diese Generierung kostet {credits, plural, one {# Credit} other {# Credits}}.",
     "sourceAspectNote": "Dieses Modell bestimmt die Videogröße anhand Ihres Quellbilds, daher folgt das Ergebnis diesem Bild statt dem gewählten Seitenverhältnis.",
     "confirmedModelUnavailable": "Das bestätigte Modell ist nicht mehr verfügbar. Holen Sie ein neues Angebot ein und bestätigen Sie, bevor Sie erneut generieren.",
     "unavailable": "Der Preis konnte nicht bestätigt werden, daher wurde nichts generiert. {reason}",
@@ -234,8 +223,6 @@
       "aspect": "Seitenverhältnis",
       "brand": "Marke",
       "created": "Erstellt",
-      "credits": "Credits",
-      "creditsReserved": "{count} (laufend)",
       "duration": "Dauer",
       "model": "Modell",
       "type": "Typ"
@@ -334,7 +321,6 @@
     "quoteUnavailable": "Bildpreis nicht verfügbar",
     "quoteStale": "Die Bildeinstellungen haben sich geändert. Preis wird aktualisiert…",
     "byok": "Ihr API-Schlüssel",
-    "credits": "{credits} Credits",
     "reasons": {
       "CRUN_MODEL_UNAVAILABLE": "Dieses Bildmodell ist nicht verfügbar.",
       "CRUN_CREDENTIALS_UNAVAILABLE": "Verbinden Sie einen API-Schlüssel eines Bildanbieters, um fortzufahren.",

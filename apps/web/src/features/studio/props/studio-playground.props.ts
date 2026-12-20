@@ -400,12 +400,12 @@ export interface StudioGenerationSummaryProps {
   label: string;
   crunQuote?: UseCrunGenerationQuoteReturn;
   estimate: StudioGenerationCostEstimate;
-  /** Auto mode: the routed model is unknown, so only the balance is shown. */
+  /** Auto mode: the routed model is unknown, so there is no cost to judge. */
   isEstimateHidden?: boolean;
   model?: IModel;
   /** The quote opened: the owner can refresh what depends on the user's latest attempts. */
   onOpen?: () => void;
-  /** Credits a retry of this exact brief earns back; 0 or absent shows nothing. */
+  /** Above 0, a retry of this exact brief earns credits back and says so. */
   retryCreditBackCredits?: number;
   /** Names the model and says whose saved default set it. */
   savedModelSource?: SavedGenerationModel['source'];
