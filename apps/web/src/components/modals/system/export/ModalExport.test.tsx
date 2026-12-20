@@ -21,7 +21,7 @@ vi.mock('next-intl', async () => {
           cancel: 'Cancel',
           clearAll: 'Clear all',
           csvHint: 'Opens anywhere',
-          exportAs: 'Export as {format}',
+          exportAs: 'Export {format}',
           fields: {
             title: 'Title',
             videoLabel: 'Video Label',
@@ -111,11 +111,11 @@ describe('ModalExport', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
     expect(screen.getByText('Fields · 23 of 23')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    const clear = screen.getByRole('button', { name: 'Clear all' });
+    expect(clear).toHaveClass('capitalize');
+    fireEvent.click(clear);
     expect(screen.getByText('Fields · 0 of 23')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Export as CSV' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
   });
 
   it('exports the chosen format and fields, then closes', () => {
@@ -123,7 +123,7 @@ describe('ModalExport', () => {
     render(<ModalExport onExport={onExport} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Title' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Export as CSV' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
 
     expect(onExport).toHaveBeenCalledWith('csv', [
       'videoLabel',

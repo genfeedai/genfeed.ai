@@ -165,7 +165,6 @@ function CloudImageInputNodeComponent(props: NodeProps): React.JSX.Element {
               <Button
                 className="w-full"
                 size={ButtonSize.SM}
-                textTransform="none"
                 variant={ButtonVariant.SECONDARY}
                 withWrapper={false}
                 onClick={handleLoadUrl}
@@ -176,7 +175,6 @@ function CloudImageInputNodeComponent(props: NodeProps): React.JSX.Element {
               {mediaConfig.resolvedUrl && (
                 <Button
                   size={ButtonSize.SM}
-                  textTransform="none"
                   variant={ButtonVariant.GHOST}
                   withWrapper={false}
                   onClick={handleClear}
@@ -191,7 +189,6 @@ function CloudImageInputNodeComponent(props: NodeProps): React.JSX.Element {
             <Button
               className="w-full"
               size={ButtonSize.SM}
-              textTransform="none"
               variant={ButtonVariant.SECONDARY}
               withWrapper={false}
               onClick={handleSelectMedia}
@@ -201,7 +198,6 @@ function CloudImageInputNodeComponent(props: NodeProps): React.JSX.Element {
             {mediaConfig.resolvedUrl && (
               <Button
                 size={ButtonSize.SM}
-                textTransform="none"
                 variant={ButtonVariant.GHOST}
                 withWrapper={false}
                 onClick={handleClear}

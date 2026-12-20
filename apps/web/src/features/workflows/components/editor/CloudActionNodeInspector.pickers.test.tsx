@@ -140,7 +140,7 @@ describe('CloudActionNodeInspector pickers', () => {
 
     expect(screen.getByText('Old Flux was retired')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pick a new model' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick new model' }));
     fireEvent.click(screen.getByRole('radio', { name: /Flux 2 Pro/ }));
 
     expect(mocks.updateNodeData).toHaveBeenCalledWith('node-1', {
@@ -153,9 +153,7 @@ describe('CloudActionNodeInspector pickers', () => {
     mocks.parameters = { model: 'black-forest-labs/flux-2-pro' };
     renderInspector();
 
-    expect(
-      screen.queryByRole('button', { name: 'Pick a new model' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pick new model' })).toBeNull();
   });
 
   it('writes a recent prompt into the prompt field', () => {

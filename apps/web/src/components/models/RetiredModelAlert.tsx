@@ -35,7 +35,6 @@ export default function RetiredModelAlert({
             label={translate('pickAction')}
             onClick={onPick}
             size={ButtonSize.SM}
-            textTransform="none"
             variant={ButtonVariant.SECONDARY}
           />
         </AlertActions>

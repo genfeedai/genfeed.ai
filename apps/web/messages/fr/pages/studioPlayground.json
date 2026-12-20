@@ -425,6 +425,6 @@
     "searchPlaceholder": "Rechercher",
     "title": "Galerie de prompts",
     "use": "Utiliser",
-    "useInPromptBar": "Utiliser dans la barre de prompts"
+    "useInPromptBar": "Utiliser le prompt"
   }
 }
