@@ -12,6 +12,29 @@ export interface ICreditEntry {
   createdAt?: string;
 }
 
+/** How often the usage included in a plan resets. */
+export type UsagePeriod = 'week' | 'month' | 'year';
+
+/** The usage a subscription includes, as customers see it: never a total. */
+export interface IIncludedUsage {
+  period: UsagePeriod;
+  /** 0 to 100. Plan usage only: bought and earned balances do not move it. */
+  percentUsed: number;
+  /** ISO timestamp. */
+  resetsAt: string;
+}
+
+export interface ICreditUsage {
+  /** Null without an active monthly or yearly subscription. */
+  included: IIncludedUsage | null;
+  /**
+   * Balance in dollars that is spent once the included usage runs out:
+   * top-ups, promotions, referral rewards and earned credits. Without included
+   * usage it is everything the wallet can spend.
+   */
+  extraUsageUsd: number;
+}
+
 export interface ICreditsBreakdown {
   total: number;
   planLimit: number;
@@ -22,6 +45,7 @@ export interface ICreditsBreakdown {
   cycleEndAt?: string;
   held?: number;
   available?: number;
+  usage?: ICreditUsage;
   credits: ICreditEntry[];
 }
 

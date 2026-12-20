@@ -6,10 +6,12 @@ import type {
   IBindCreditReservationOutputInput,
   ICreditReservation,
   ICreditsUtilsService,
+  ICreditUsage,
   ICreditWalletSnapshot,
   ICycleRemainingMetrics,
   IDeductCreditsOptions,
   IOrganizationCreditsWithExpiration,
+  IPlanUsagePeriod,
   IReleaseCreditReservationInput,
   IReserveCreditsInput,
   ISettleCreditReservationInput,
@@ -94,6 +96,13 @@ export class OssCreditsUtilsService implements ICreditsUtilsService {
       cycleUsed: 0,
       remainingPercent: 100,
     };
+  }
+
+  async getCreditUsage(
+    _organizationId: string,
+    _planPeriod: IPlanUsagePeriod | null,
+  ): Promise<ICreditUsage> {
+    return { extraUsageUsd: Number.POSITIVE_INFINITY, included: null };
   }
 
   async getWalletSnapshot(

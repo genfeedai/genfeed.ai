@@ -63,6 +63,7 @@ describe('SubscriptionsController — failure paths and plan/cycle mapping', () 
     previewSubscriptionChange: MockFn;
   };
   let creditsUtilsService: {
+    getCreditUsage: MockFn;
     getCycleRemainingMetrics: MockFn;
     getOrganizationCreditsBalance: MockFn;
     getOrganizationCreditsWithExpiration: MockFn;
@@ -89,6 +90,9 @@ describe('SubscriptionsController — failure paths and plan/cycle mapping', () 
       previewSubscriptionChange: vi.fn(),
     };
     creditsUtilsService = {
+      getCreditUsage: vi
+        .fn()
+        .mockResolvedValue({ extraUsageUsd: 0, included: null }),
       getCycleRemainingMetrics: vi
         .fn()
         .mockResolvedValue({ cycleTotal: 0, remainingPercent: 0 }),
