@@ -5,8 +5,8 @@ import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { KeyRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
 import AuthFormLayout from '@/components/layouts/auth/AuthFormLayout';
+import type { AgentAuthClaimFrameProps } from '@/features/auth/props/workspace-claim.props';
 
 /**
  * The claim page's own frame: logo, heading, card and footer. The loaded page
@@ -15,10 +15,9 @@ import AuthFormLayout from '@/components/layouts/auth/AuthFormLayout';
  */
 export default function AgentAuthClaimFrame({
   children,
-}: {
-  children?: ReactNode;
-}) {
-  const translate = useTranslations('common.agentAuth.claim');
+  variant = 'claim',
+}: AgentAuthClaimFrameProps) {
+  const translate = useTranslations('common.agentAuth');
 
   return (
     <AuthFormLayout>
@@ -37,10 +36,10 @@ export default function AgentAuthClaimFrame({
             }
           />
           <h1 className="mb-1.5 text-xl font-semibold tracking-tight text-balance">
-            {translate('title')}
+            {translate(`${variant}.title`)}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {translate('description')}
+            {translate(`${variant}.description`)}
           </p>
         </div>
 
@@ -49,7 +48,7 @@ export default function AgentAuthClaimFrame({
         </Card>
 
         <p className="mt-5 text-center text-2xs leading-relaxed text-muted-foreground/50">
-          {translate('footer')}
+          {translate(`${variant}.footer`)}
         </p>
       </div>
     </AuthFormLayout>
