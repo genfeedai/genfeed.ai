@@ -367,9 +367,12 @@ describe('ProvidersContent behavior', () => {
     });
 
     expect(screen.getByText('Current')).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Add my own API keys' }),
-    ).not.toHaveClass('rounded-full');
+    const apiKeysLink = screen.getByRole('link', {
+      name: 'Add my own API keys',
+    });
+    expect(apiKeysLink).not.toHaveClass('rounded-full');
+    // The button fills the row on a phone, so the badge sits above it.
+    expect(apiKeysLink.parentElement).toHaveClass('w-full');
   });
 
   it('flags a missing OpenRouter key and explains that provider keys are validated', async () => {

@@ -372,9 +372,12 @@ describe('SummaryContent behavior', () => {
 
     render(<SummaryContent />, { wrapper: queryClientWrapper() });
 
-    expect(
-      await screen.findByRole('link', { name: 'Add my own API keys' }),
-    ).not.toHaveClass('rounded-full');
+    const apiKeysLink = await screen.findByRole('link', {
+      name: 'Add my own API keys',
+    });
+    expect(apiKeysLink).not.toHaveClass('rounded-full');
+    // The button fills the row on a phone, like the choice next to it.
+    expect(apiKeysLink.parentElement).toHaveClass('w-full');
   });
 
   it('says the plan is unavailable when billing cannot be read', async () => {

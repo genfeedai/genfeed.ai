@@ -330,6 +330,7 @@ export default function SummaryContent() {
                 className={`w-full md:w-auto ${readiness.access.selectedMode === 'byok' ? CURRENT_RING : ''}`}
                 size={ButtonSize.SM}
                 variant={ButtonVariant.SECONDARY}
+                wrapperClassName="w-full md:w-auto"
               >
                 <Link
                   href={getConnectorsLandingPath('api-keys')}

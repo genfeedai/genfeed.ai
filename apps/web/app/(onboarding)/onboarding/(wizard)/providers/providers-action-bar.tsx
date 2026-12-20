@@ -49,6 +49,7 @@ export default function ProvidersActionBar({
               className={`w-full md:w-auto ${selectedMode === 'byok' ? CURRENT_RING : ''}`}
               size={ButtonSize.SM}
               variant={ButtonVariant.SECONDARY}
+              wrapperClassName="w-full md:w-auto"
             >
               <Link
                 href={getConnectorsLandingPath('api-keys')}
