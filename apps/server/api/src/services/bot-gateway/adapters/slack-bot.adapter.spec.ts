@@ -153,8 +153,23 @@ describe('SlackBotAdapter', () => {
       expect(result).toMatchObject({
         command: BotCommandType.STATUS,
         platform: CredentialPlatform.SLACK,
-        platformUserId: 'U123',
+        platformUserId: 'T123:U123',
+        platformUserLabel: 'alice',
       });
+    });
+
+    it('keeps the same user id in two workspaces apart', () => {
+      const other = adapter.parseMessage({ ...baseCommand, team_id: 'T999' });
+      expect(other?.platformUserId).toBe('T999:U123');
+    });
+
+    it('parses /link and /unlink', () => {
+      expect(
+        adapter.parseMessage({ ...baseCommand, command: '/link' })?.command,
+      ).toBe(BotCommandType.LINK);
+      expect(
+        adapter.parseMessage({ ...baseCommand, command: '/unlink' })?.command,
+      ).toBe(BotCommandType.UNLINK);
     });
 
     it('parses /prompt-image command and sets prompt', () => {
@@ -220,6 +235,30 @@ describe('SlackBotAdapter', () => {
         response_type: 'in_channel',
         text: 'Hello!',
       });
+    });
+
+    it('shows a connect link only to the person who asked', () => {
+      const result = adapter.buildImmediateResponse(
+        BotResponseType.CHANNEL_MESSAGE,
+        'Connect',
+        {
+          isPrivate: true,
+          link: { label: 'Open', url: 'https://app.example.com/x?code=abc' },
+        },
+      );
+      expect(result).toMatchObject({ response_type: 'ephemeral' });
+      expect(JSON.stringify(result)).toContain(
+        '<https://app.example.com/x?code=abc|Open>',
+      );
+    });
+
+    it('does not let a brand name ping the channel', () => {
+      const result = adapter.buildImmediateResponse(
+        BotResponseType.CHANNEL_MESSAGE,
+        'Brand "<!channel>" not found',
+      );
+      expect(JSON.stringify(result)).not.toContain('<!channel>');
+      expect(JSON.stringify(result)).toContain('&lt;!channel&gt;');
     });
   });
 

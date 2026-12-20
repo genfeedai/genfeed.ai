@@ -4,7 +4,12 @@ import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.ad
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
 import { BotGatewayController } from '@api/services/bot-gateway/bot-gateway.controller';
 import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service';
-import { BotInteractionType, BotResponseType } from '@genfeedai/contracts';
+import {
+  BotCommandType,
+  BotInteractionType,
+  BotResponseType,
+  CredentialPlatform,
+} from '@genfeedai/contracts';
 import type {
   IBotPlatformAdapter,
   IBotResponse,
@@ -202,6 +207,7 @@ describe('BotGatewayController', () => {
       expect(discordAdapter.buildImmediateResponse).toHaveBeenCalledWith(
         BotResponseType.CHANNEL_MESSAGE,
         'Hello',
+        textResponse,
       );
       expect(result).toEqual({ data: { content: 'Hello' }, type: 4 });
     });
@@ -287,6 +293,39 @@ describe('BotGatewayController', () => {
 
       expect(result).toEqual({ ok: true });
       expect(botGatewayService.handleInteraction).not.toHaveBeenCalled();
+    });
+
+    it('passes the connect link on to the chat', async () => {
+      const link = { label: 'Open', url: 'https://app.example.com/x' };
+      telegramAdapter.validateSignature.mockResolvedValue(true);
+      telegramAdapter.getInteractionType.mockReturnValue(
+        BotInteractionType.APPLICATION_COMMAND,
+      );
+      telegramAdapter.parseMessage.mockReturnValue({
+        chatId: 'chat-123',
+        command: BotCommandType.LINK,
+        platform: CredentialPlatform.TELEGRAM,
+        platformUserId: '42',
+      });
+      botGatewayService.handleInteraction.mockResolvedValue({
+        isPrivate: true,
+        link,
+        message: 'Connect',
+        type: 'text',
+      });
+
+      await controller.handleTelegramEvent(
+        makeReq(Buffer.from('{}')),
+        {},
+        'valid-token',
+      );
+
+      expect(telegramAdapter.sendFollowupMessage).toHaveBeenCalledWith(
+        '',
+        'chat-123',
+        'Connect',
+        link,
+      );
     });
   });
 
