@@ -293,8 +293,7 @@ export interface IEnvConfig {
   DISCORD_REDIRECT_URI?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_BOT_USERNAME?: string;
-  TELEGRAM_BOT_MODE?: string;
-  TELEGRAM_ALLOWED_USER_IDS?: string;
+  TELEGRAM_WEBHOOK_SECRET?: string;
   RESEND_API_KEY?: string;
   /** Explicit dev opt-out: hosted-mode API may enforce email verification without a mailer. */
   ALLOW_EMAIL_VERIFICATION_WITHOUT_MAILER?: string;
@@ -317,11 +316,6 @@ export interface IEnvConfig {
   STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY?: string;
   STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY?: string;
   STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY?: string;
-
-  // Telegram
-  TELEGRAM_BOT_DEFAULT_ORGANIZATION_ID?: string;
-  TELEGRAM_BOT_DEFAULT_USER_ID?: string;
-  TELEGRAM_WEBHOOK_SECRET?: string;
 
   // Threads
   THREADS_API_VERSION?: string;

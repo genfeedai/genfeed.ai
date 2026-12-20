@@ -4,6 +4,7 @@ import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.ad
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
 import { BotGatewayController } from '@api/services/bot-gateway/bot-gateway.controller';
 import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service';
+import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import {
   BotCommandType,
   BotInteractionType,
@@ -51,12 +52,19 @@ describe('BotGatewayController', () => {
   let botGatewayService: MockBotGatewayService;
   let discordAdapter: MockAdapter;
   let slackAdapter: MockAdapter;
-  let telegramAdapter: MockAdapter;
+  let telegramAdapter: MockAdapter & {
+    parseGroupStart: ReturnType<typeof vi.fn>;
+  };
+  let groupConnect: { connect: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     discordAdapter = createMockAdapter();
     slackAdapter = createMockAdapter();
-    telegramAdapter = createMockAdapter();
+    telegramAdapter = {
+      ...createMockAdapter(),
+      parseGroupStart: vi.fn().mockReturnValue(null),
+    };
+    groupConnect = { connect: vi.fn() };
 
     const mockService: MockBotGatewayService = {
       getAdapter: vi.fn(),
@@ -81,6 +89,7 @@ describe('BotGatewayController', () => {
         { provide: DiscordBotAdapter, useValue: discordAdapter },
         { provide: SlackBotAdapter, useValue: slackAdapter },
         { provide: TelegramBotAdapter, useValue: telegramAdapter },
+        { provide: TelegramGroupConnectService, useValue: groupConnect },
       ],
     })
       .overrideGuard(RolesGuard)
@@ -326,6 +335,58 @@ describe('BotGatewayController', () => {
         'Connect',
         link,
       );
+    });
+  });
+
+  describe('connecting a Telegram group', () => {
+    const request = {
+      rawBody: Buffer.from('{}'),
+    } as unknown as import('@nestjs/common').RawBodyRequest<Request>;
+    const start = { chatId: '-100123', code: 'code', senderId: '99' };
+
+    beforeEach(() => {
+      telegramAdapter.parseGroupStart.mockReturnValue(start);
+    });
+
+    it('answers in the group and never reads it as an account link', async () => {
+      groupConnect.connect.mockResolvedValue('Connected.');
+
+      expect(
+        await controller.handleTelegramEvent(request, {}, 'valid'),
+      ).toEqual({ ok: true });
+      expect(telegramAdapter.sendFollowupMessage).toHaveBeenCalledWith(
+        '',
+        '-100123',
+        'Connected.',
+      );
+      expect(botGatewayService.handleInteraction).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when there is nothing to answer', async () => {
+      groupConnect.connect.mockResolvedValue(null);
+
+      expect(
+        await controller.handleTelegramEvent(request, {}, 'valid'),
+      ).toEqual({ ok: true });
+      expect(telegramAdapter.sendFollowupMessage).not.toHaveBeenCalled();
+    });
+
+    it('accepts the update when only the reply fails', async () => {
+      groupConnect.connect.mockResolvedValue('Connected.');
+      telegramAdapter.sendFollowupMessage.mockRejectedValue(new Error('down'));
+
+      expect(
+        await controller.handleTelegramEvent(request, {}, 'valid'),
+      ).toEqual({ ok: true });
+    });
+
+    it('connects nothing when the webhook secret is wrong', async () => {
+      telegramAdapter.validateSignature.mockResolvedValue(false);
+
+      await expect(
+        controller.handleTelegramEvent(request, {}, 'wrong'),
+      ).rejects.toThrow(HttpException);
+      expect(groupConnect.connect).not.toHaveBeenCalled();
     });
   });
 

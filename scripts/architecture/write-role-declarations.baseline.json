@@ -298,7 +298,6 @@
   "apps/server/api/src/services/integrations/youtube/controllers/youtube.controller.ts": 3,
   "apps/server/api/src/services/media-urls/media-delivery.controller.ts": 1,
   "apps/server/api/src/services/sync/sync.controller.ts": 2,
-  "apps/server/api/src/services/telegram-bot/telegram-bot.controller.ts": 1,
   "apps/server/api/src/services/turbo-content/turbo-content.controller.ts": 1,
   "apps/server/api/src/services/turbo-run/turbo-run.controller.ts": 9,
   "apps/server/api/src/services/twitter-pipeline/twitter-pipeline.controller.ts": 3,

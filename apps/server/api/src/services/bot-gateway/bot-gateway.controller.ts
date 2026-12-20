@@ -3,6 +3,7 @@ import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bo
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
 import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service';
+import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import {
   BotInteractionType,
   BotResponseType,
@@ -39,6 +40,7 @@ export class BotGatewayController {
     private readonly discordAdapter: DiscordBotAdapter,
     private readonly slackAdapter: SlackBotAdapter,
     private readonly telegramAdapter: TelegramBotAdapter,
+    private readonly telegramGroupConnect: TelegramGroupConnectService,
   ) {}
 
   @HttpCode(200)
@@ -160,6 +162,15 @@ export class BotGatewayController {
       );
     }
 
+    const groupStart = this.telegramAdapter.parseGroupStart(body);
+    if (groupStart) {
+      const reply = await this.telegramGroupConnect.connect(groupStart);
+      if (reply) {
+        await this.replyToGroupStart(groupStart.chatId, reply);
+      }
+      return { ok: true };
+    }
+
     const interactionType = this.telegramAdapter.getInteractionType(body);
     if (interactionType !== BotInteractionType.APPLICATION_COMMAND) {
       return { ok: true };
@@ -195,6 +206,23 @@ export class BotGatewayController {
     );
 
     return { ok: true };
+  }
+
+  /**
+   * The code is spent by now, so a reply that fails must not make Telegram send
+   * the message again: the group would read "expired" though it is connected.
+   */
+  private async replyToGroupStart(
+    chatId: string,
+    reply: string,
+  ): Promise<void> {
+    try {
+      await this.telegramAdapter.sendFollowupMessage('', chatId, reply);
+    } catch (error: unknown) {
+      this.loggerService.warn('Telegram group connect reply was not sent', {
+        reason: error instanceof Error ? error.name : 'unknown',
+      });
+    }
   }
 
   @HttpCode(200)

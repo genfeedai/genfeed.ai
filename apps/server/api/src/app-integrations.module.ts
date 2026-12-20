@@ -44,7 +44,6 @@ import { MicroservicesModule } from '@api/services/microservices/microservices.m
 import { NotificationsModule } from '@api/services/notifications/notifications.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
 import { RouterModule as ModelRouterModule } from '@api/services/router/router.module';
-import { TelegramBotModule } from '@api/services/telegram-bot/telegram-bot.module';
 import { VideoRecipesModule } from '@api/services/video-recipes/video-recipes.module';
 import { Module } from '@nestjs/common';
 
@@ -86,7 +85,6 @@ import { Module } from '@nestjs/common';
     SnapchatModule,
     SolanaModule,
     TelegramModule,
-    TelegramBotModule,
     ThreadsModule,
     TiktokModule,
     TwitterModule,

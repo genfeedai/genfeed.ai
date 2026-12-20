@@ -270,8 +270,6 @@ export const TRACED_DEFINITIONS_BASELINE: Readonly<Record<string, number>> = {
   'apps/server/api/src/services/notifications/workflow-notifications/workflow-outcome-activity.ts': 1,
   'apps/server/api/src/services/reply-bot/author-reply-inbox.util.ts': 1,
   'apps/server/api/src/services/system-events/system-event-delivery.service.ts': 1,
-  'apps/server/api/src/services/telegram-bot/telegram-media-download.util.ts': 1,
-  'apps/server/api/src/services/telegram-bot/telegram-workflow-loader.ts': 1,
   'apps/server/api/src/services/turbo-run/turbo-rewrite-job.util.ts': 1,
   'apps/server/api/src/services/turbo-run/turbo-run-destination-posts.ts': 3,
   'apps/server/api/src/services/turbo-run/turbo-run-item-rows.ts': 3,

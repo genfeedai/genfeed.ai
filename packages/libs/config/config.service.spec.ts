@@ -332,38 +332,32 @@ describe('ConfigService', () => {
     it('treats every flag as enabled outside development', () => {
       expect(configService.isDevOptionalInitEnabled).toBe(true);
       expect(configService.isDevSchedulersEnabled).toBe(true);
-      expect(configService.isDevTelegramPollingEnabled).toBe(true);
     });
 
     it('requires explicit opt-in during development', () => {
       env.NODE_ENV = 'development';
       delete env.GF_DEV_ENABLE_OPTIONAL_INIT;
       delete env.GF_DEV_ENABLE_SCHEDULERS;
-      delete env.GF_DEV_ENABLE_TELEGRAM_POLLING;
 
       const service = new ConfigService();
 
       expect(service.isDevelopment).toBe(true);
       expect(service.isDevOptionalInitEnabled).toBe(false);
       expect(service.isDevSchedulersEnabled).toBe(false);
-      expect(service.isDevTelegramPollingEnabled).toBe(false);
     });
 
     it('enables flags that are explicitly turned on in development', () => {
       env.NODE_ENV = 'development';
       env.GF_DEV_ENABLE_OPTIONAL_INIT = 'true';
       env.GF_DEV_ENABLE_SCHEDULERS = 'true';
-      env.GF_DEV_ENABLE_TELEGRAM_POLLING = 'true';
 
       const service = new ConfigService();
 
       expect(service.isDevOptionalInitEnabled).toBe(true);
       expect(service.isDevSchedulersEnabled).toBe(true);
-      expect(service.isDevTelegramPollingEnabled).toBe(true);
 
       delete env.GF_DEV_ENABLE_OPTIONAL_INIT;
       delete env.GF_DEV_ENABLE_SCHEDULERS;
-      delete env.GF_DEV_ENABLE_TELEGRAM_POLLING;
     });
   });
 });

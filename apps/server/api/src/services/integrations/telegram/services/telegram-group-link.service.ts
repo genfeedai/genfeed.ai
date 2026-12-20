@@ -21,7 +21,7 @@ interface PendingGroupLink {
 }
 
 interface TelegramChatToLink {
-  id: number;
+  id: string;
   title?: string;
   username?: string;
 }
@@ -120,8 +120,8 @@ export class TelegramGroupLinkService {
       brand.organizationId,
       {
         handle: chat.username ?? null,
-        id: String(chat.id),
-        name: chat.title ?? chat.username ?? String(chat.id),
+        id: chat.id,
+        name: chat.title ?? chat.username ?? chat.id,
       },
     );
 
