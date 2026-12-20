@@ -244,6 +244,16 @@ describe('ContentOrchestrationService', () => {
       expect(mockStepExecutorService.execute).toHaveBeenCalledTimes(2);
     });
 
+    it('gives each step its own stable charge id within the run', async () => {
+      await service.generateAndPublish(baseConfig);
+
+      expect(
+        mockStepExecutorService.execute.mock.calls.map(
+          ([, context]) => context.workloadId,
+        ),
+      ).toEqual(['execution-1:0', 'execution-1:1']);
+    });
+
     it('resolves semantic references once and threads the same set through every step', async () => {
       await service.generateAndPublish(baseConfig);
 

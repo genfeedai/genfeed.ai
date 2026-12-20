@@ -1,9 +1,11 @@
+import type { ActivitySource, ModelProvider } from '@genfeedai/contracts';
 import {
   ImageTaskModel,
   MusicTaskModel,
   VideoTaskModel,
 } from '@genfeedai/contracts';
 import type { GenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
+import type { GenerationExecutionDimensions } from '@genfeedai/contracts/interfaces';
 
 // Step discriminated unions
 
@@ -81,6 +83,46 @@ export interface PipelineConfigV2 {
 export interface StepResult {
   url: string;
   contentType: string; // e.g. 'image/png', 'video/mp4', 'audio/mpeg'
+}
+
+/** Who a step runs for, and what it can fall back on. */
+export interface StepExecutionContext {
+  organizationId: string;
+  /** Caller the step runs for; scopes the late media authorization. */
+  userId: string;
+  /** Names this step of this run, so a retry of it is charged once. */
+  workloadId: string;
+  /** Brand whose saved defaults apply to steps without an explicit model. */
+  brandId?: string;
+  previousResult?: StepResult;
+  globalPrompt?: string;
+  runReferences?: readonly GenerationBriefReference[];
+}
+
+// Step charges
+
+interface PipelineChargeLabel {
+  description: string;
+  source: ActivitySource;
+}
+
+export interface PipelineStepPrice extends PipelineChargeLabel {
+  credits: number;
+}
+
+export interface PipelineModelCharge extends PipelineChargeLabel {
+  model: string;
+  provider: ModelProvider;
+  /** Output size, for a model priced by it. */
+  size?: GenerationExecutionDimensions;
+  usesOwnKey: boolean;
+}
+
+export interface PipelineMusicCharge {
+  duration: number;
+  model: string;
+  provider: string;
+  usesOwnKey: boolean;
 }
 
 // Pipeline result

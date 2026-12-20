@@ -6,11 +6,13 @@ import { ByokService } from '@api/services/byok/byok.service';
 import type {
   ImageToVideoStep,
   PipelineStep,
+  StepExecutionContext,
   StepResult,
   TextToImageStep,
   TextToMusicStep,
   TextToSpeechStep,
 } from '@api/services/content-orchestration/pipeline.interfaces';
+import { PipelineChargeService } from '@api/services/content-orchestration/pipeline-charge.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
@@ -19,30 +21,23 @@ import { ReplicateService } from '@api/services/integrations/replicate/services/
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { authorizeProviderMediaInput } from '@api/services/media-urls/provider-media-input.util';
 import {
+  ActivitySource,
   ByokProvider,
   ImageTaskModel,
   ModelCategory,
+  ModelProvider,
   MusicTaskModel,
   VideoTaskModel,
 } from '@genfeedai/contracts';
-import type { GenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  MODEL_KEYS,
+  resolveAgentGenerationDimensions,
+} from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 import { SentryTraced } from '@sentry/nestjs';
-
-export interface StepExecutionContext {
-  organizationId: string;
-  /** Caller the step runs for; scopes the late media authorization. */
-  userId?: string;
-  /** Brand whose saved defaults apply to steps without an explicit model. */
-  brandId?: string;
-  previousResult?: StepResult;
-  globalPrompt?: string;
-  runReferences?: readonly GenerationBriefReference[];
-}
 
 /** Music providers whose calls can run on the organization's own key. */
 const MUSIC_BYOK_PROVIDERS: Partial<
@@ -52,6 +47,8 @@ const MUSIC_BYOK_PROVIDERS: Partial<
   replicate: ByokProvider.REPLICATE,
 };
 
+const IMAGE_STEP_MODEL = 'fal-ai/flux/dev';
+const VIDEO_STEP_MODEL = 'fal-ai/minimax/video-01-live';
 const DEFAULT_MUSIC_STEP_DURATION_SECONDS = 10;
 
 interface ReplicatePredictionOutput {
@@ -73,6 +70,7 @@ export class StepExecutorService {
     private readonly musicProviderRegistry: MusicGenerationProviderRegistryService,
     private readonly replicateService: ReplicateService,
     private readonly configService: ConfigService,
+    private readonly pipelineChargeService: PipelineChargeService,
     @Optional() private readonly mediaIssuer?: AuthorizedMediaUrlService,
   ) {}
 
@@ -136,10 +134,25 @@ export class StepExecutorService {
 
     switch (step.model) {
       case ImageTaskModel.FAL: {
-        const result = await this.falService.generateImage('fal-ai/flux/dev', {
-          image_size: step.aspectRatio ?? '1024x1024',
-          prompt,
-        });
+        const { height, width } = resolveAgentGenerationDimensions(
+          step.aspectRatio,
+        );
+        const result = await this.pipelineChargeService.chargeModel(
+          context,
+          {
+            description: 'Image generation',
+            model: IMAGE_STEP_MODEL,
+            provider: ModelProvider.FAL,
+            size: { height, width },
+            source: ActivitySource.IMAGE_GENERATION,
+            usesOwnKey: false,
+          },
+          () =>
+            this.falService.generateImage(IMAGE_STEP_MODEL, {
+              image_size: { height, width },
+              prompt,
+            }),
+        );
         return { contentType: 'image/png', url: result.url };
       }
 
@@ -170,26 +183,51 @@ export class StepExecutorService {
       case VideoTaskModel.HIGGSFIELD: {
         // DoP sizes the clip from the source image, so the step's
         // `aspectRatio` / `duration` have no input to map onto.
-        const result = await this.higgsFieldService.generateImageToVideo({
-          imageUrl,
-          modelKey: MODEL_KEYS.HIGGSFIELD_DOP_TURBO,
-          organizationId: context.organizationId,
-          prompt,
-        });
-        const { videoUrl } =
-          await this.higgsFieldService.waitForVideoCompletion(
-            result.requestId,
-            {
-              organizationId: context.organizationId,
-            },
-          );
+        const { organizationId } = context;
+        const ownKey = await this.byokService.resolveApiKey(
+          organizationId,
+          ByokProvider.HIGGSFIELD,
+        );
+        const { videoUrl } = await this.pipelineChargeService.chargeModel(
+          context,
+          {
+            description: 'Video generation',
+            model: MODEL_KEYS.HIGGSFIELD_DOP_TURBO,
+            provider: ModelProvider.HIGGSFIELD,
+            source: ActivitySource.VIDEO_GENERATION,
+            usesOwnKey: Boolean(ownKey?.apiKey),
+          },
+          async () => {
+            const { requestId } =
+              await this.higgsFieldService.generateImageToVideo({
+                imageUrl,
+                modelKey: MODEL_KEYS.HIGGSFIELD_DOP_TURBO,
+                organizationId,
+                prompt,
+              });
+            return this.higgsFieldService.waitForVideoCompletion(requestId, {
+              organizationId,
+            });
+          },
+        );
         return { contentType: 'video/mp4', url: videoUrl };
       }
 
       case VideoTaskModel.FAL: {
-        const result = await this.falService.generateVideo(
-          'fal-ai/minimax/video-01-live',
-          { image_url: imageUrl, prompt },
+        const result = await this.pipelineChargeService.chargeModel(
+          context,
+          {
+            description: 'Video generation',
+            model: VIDEO_STEP_MODEL,
+            provider: ModelProvider.FAL,
+            source: ActivitySource.VIDEO_GENERATION,
+            usesOwnKey: false,
+          },
+          () =>
+            this.falService.generateVideo(VIDEO_STEP_MODEL, {
+              image_url: imageUrl,
+              prompt,
+            }),
         );
         return { contentType: 'video/mp4', url: result.url };
       }
@@ -227,10 +265,14 @@ export class StepExecutorService {
 
     switch (step.model) {
       case MusicTaskModel.ELEVENLABS: {
-        const { audioBase64 } = await this.elevenLabsService.textToSpeech(
-          step.voiceId,
-          text,
-          context.organizationId,
+        const { audioBase64 } = await this.pipelineChargeService.chargeSpeech(
+          context,
+          () =>
+            this.elevenLabsService.textToSpeech(
+              step.voiceId,
+              text,
+              context.organizationId,
+            ),
         );
         return {
           contentType: 'audio/mpeg',
@@ -277,31 +319,45 @@ export class StepExecutorService {
       context.organizationId,
     );
     const duration = step.duration ?? DEFAULT_MUSIC_STEP_DURATION_SECONDS;
-    const result = await this.musicProviderRegistry.generate({
-      apiKeyOverride,
-      createMusicDto: Object.assign(new CreateMusicDto(), {
+    return this.pipelineChargeService.chargeMusic(
+      context,
+      {
         duration,
-        text: prompt,
-      }),
-      duration,
-      model,
-      modelCategory: ModelCategory.MUSIC,
-      modelEndpoint: String(modelDocument.endpoint),
-      modelProvider: modelDocument.provider,
-      outputs: 1,
-      prompt,
-      seed: -1,
-    });
+        model,
+        provider: modelDocument.provider,
+        usesOwnKey: Boolean(apiKeyOverride),
+      },
+      async () => {
+        const result = await this.musicProviderRegistry.generate({
+          apiKeyOverride,
+          createMusicDto: Object.assign(new CreateMusicDto(), {
+            duration,
+            text: prompt,
+          }),
+          duration,
+          model,
+          modelCategory: ModelCategory.MUSIC,
+          modelEndpoint: String(modelDocument.endpoint),
+          modelProvider: modelDocument.provider,
+          outputs: 1,
+          prompt,
+          seed: -1,
+        });
 
-    if (result.outputUrl) {
-      return { contentType: 'audio/mpeg', url: result.outputUrl };
-    }
-    if (provider !== 'replicate') {
-      throw new Error(
-        `Music model ${model} returned no output URL from ${provider ?? 'an unknown provider'}`,
-      );
-    }
-    return this.pollReplicateMusicPrediction(result.externalId, apiKeyOverride);
+        if (result.outputUrl) {
+          return { contentType: 'audio/mpeg', url: result.outputUrl };
+        }
+        if (provider !== 'replicate') {
+          throw new Error(
+            `Music model ${model} returned no output URL from ${provider ?? 'an unknown provider'}`,
+          );
+        }
+        return this.pollReplicateMusicPrediction(
+          result.externalId,
+          apiKeyOverride,
+        );
+      },
+    );
   }
 
   private async resolveMusicApiKey(
