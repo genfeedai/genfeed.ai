@@ -11,6 +11,7 @@ import { MembersModule } from '@api/collections/members/members.module';
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
 import { RolesModule } from '@api/collections/roles/roles.module';
 import { UserSetupModule } from '@api/collections/users/user-setup.module';
+import { CommonModule } from '@api/common/common.module';
 import { StripeModule } from '@api/services/integrations/stripe/stripe.module';
 import { Module } from '@nestjs/common';
 
@@ -20,6 +21,7 @@ import { Module } from '@nestjs/common';
     ApiKeysModule,
     BetterAuthModule,
     BrandsModule,
+    CommonModule,
     CreditsModule,
     MembersModule,
     PlatformSettingsModule,
