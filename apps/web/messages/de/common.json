@@ -1846,6 +1846,71 @@
       },
       "title": "Einen Agenten autorisieren",
       "unavailableTitle": "Claim nicht verfügbar"
+    },
+    "workspaceClaim": {
+      "cancelled": {
+        "description": "Es wurde nichts bezahlt. Der Zahlungslink von Ihrem Agenten funktioniert weiterhin.",
+        "title": "Zahlung abgebrochen"
+      },
+      "claimed": {
+        "action": "Genfeed öffnen",
+        "description": "Melden Sie sich mit der E-Mail-Adresse aus der Zahlung an, um ihn zu öffnen.",
+        "title": "Dieser Arbeitsbereich hat bereits einen Inhaber"
+      },
+      "confirm": {
+        "action": "Arbeitsbereich übernehmen",
+        "description": "Sie werden Inhaber. Der erste Schlüssel Ihres Agenten wird ungültig und er holt sich einen neuen.",
+        "error": "Wir konnten den Arbeitsbereich nicht übergeben. Es ging nichts verloren. Versuchen Sie es erneut.",
+        "permissions": "Mit dem neuen Schlüssel kann Ihr Agent Folgendes nutzen",
+        "signedInAs": "Angemeldet als {email}",
+        "title": "{name} übernehmen",
+        "titleUnnamed": "Ihren Arbeitsbereich übernehmen"
+      },
+      "description": "Ihr Agent hat einen Genfeed-Arbeitsbereich eingerichtet. Übernehmen Sie ihn.",
+      "done": {
+        "action": "Arbeitsbereich öffnen",
+        "description": "Kehren Sie zu Ihrem Agenten zurück und sagen Sie ihm, dass Sie fertig sind. Er kann jetzt seinen neuen Schlüssel abholen.",
+        "descriptionWithBonus": "Wir haben 5 $ Nutzung gutgeschrieben, weil Sie Ihre E-Mail-Adresse bestätigt haben. Kehren Sie zu Ihrem Agenten zurück und sagen Sie ihm, dass Sie fertig sind. Er kann jetzt seinen neuen Schlüssel abholen.",
+        "title": "Der Arbeitsbereich gehört Ihnen"
+      },
+      "email": {
+        "action": "Anmeldelink senden",
+        "description": "Wir senden einen Anmeldelink an {email}, die Adresse aus der Zahlung. Wenn das nicht Ihre Adresse ist, senden Sie ihn nicht und wenden Sie sich an den Support.",
+        "error": "Wir konnten den Link nicht senden. Warten Sie eine Minute und versuchen Sie es erneut.",
+        "title": "Zahlung erhalten"
+      },
+      "footer": "Nur wer Zugriff auf die E-Mail-Adresse aus der Zahlung hat, kann diesen Arbeitsbereich übernehmen.",
+      "gone": {
+        "description": "Möglicherweise wurde er bereits übernommen oder die Frist ist abgelaufen. Wenden Sie sich an den Support, wenn das nicht stimmt.",
+        "title": "Dieser Arbeitsbereich kann nicht mehr übernommen werden"
+      },
+      "invalid": {
+        "description": "Bitten Sie Ihren Agenten um einen neuen Link.",
+        "title": "Dieser Link funktioniert nicht"
+      },
+      "loadError": {
+        "action": "Erneut versuchen",
+        "description": "Ihre Zahlung ist sicher. Warten Sie eine Minute und versuchen Sie es erneut.",
+        "title": "Wir konnten diese Seite nicht laden"
+      },
+      "mismatch": {
+        "description": "Verwenden Sie die Adresse aus der Zahlung, {email}. Wir können ihr einen Anmeldelink senden.",
+        "title": "Mit der E-Mail-Adresse aus der Zahlung anmelden"
+      },
+      "noEmail": {
+        "description": "Ihre Zahlung kam ohne E-Mail-Adresse an, daher können wir keinen Anmeldelink senden. Wenden Sie sich an den Support, wir kümmern uns darum.",
+        "title": "Zahlung erhalten"
+      },
+      "processing": {
+        "description": "Das dauert meist nur wenige Sekunden. Die Seite aktualisiert sich von selbst.",
+        "title": "Ihre Zahlung wird bestätigt"
+      },
+      "sent": {
+        "description": "Wir haben einen Anmeldelink an {email} gesendet. Öffnen Sie ihn, um hier fortzufahren. Falls er nicht ankommt, sehen Sie im Spam-Ordner nach oder laden Sie diese Seite neu, um einen weiteren zu senden.",
+        "title": "Prüfen Sie Ihre E-Mails"
+      },
+      "support": "Problem oder falsche E-Mail-Adresse? Senden Sie Ihren Stripe-Beleg an",
+      "title": "Der Arbeitsbereich Ihres Agenten"
     }
   },
   "desktopAuth": {
