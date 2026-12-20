@@ -1,5 +1,6 @@
 import type { BotChatTransport } from '@api/services/bot-gateway/chat/bot-chat.types';
 import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
+import { WhatsappChatTransport } from '@api/services/bot-gateway/chat/whatsapp-chat.transport';
 import type { CredentialPlatform } from '@genfeedai/contracts';
 import { Injectable } from '@nestjs/common';
 
@@ -11,8 +12,14 @@ export class BotChatTransportsService {
     BotChatTransport
   >;
 
-  constructor(telegram: TelegramChatTransport) {
-    this.transports = new Map([[telegram.platform, telegram]]);
+  constructor(
+    telegram: TelegramChatTransport,
+    whatsapp: WhatsappChatTransport,
+  ) {
+    this.transports = new Map<CredentialPlatform, BotChatTransport>([
+      [telegram.platform, telegram],
+      [whatsapp.platform, whatsapp],
+    ]);
   }
 
   get(platform: CredentialPlatform): BotChatTransport | undefined {

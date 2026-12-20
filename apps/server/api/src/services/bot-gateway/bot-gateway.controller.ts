@@ -2,10 +2,13 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bot.adapter';
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
+import { WhatsappBotAdapter } from '@api/services/bot-gateway/adapters/whatsapp-bot.adapter';
 import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service';
 import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service';
 import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
+import { WhatsappChatTransport } from '@api/services/bot-gateway/chat/whatsapp-chat.transport';
 import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
+import { readWhatsappSender } from '@api/services/bot-gateway/whatsapp-inbound.util';
 import {
   BotInteractionType,
   BotResponseType,
@@ -19,6 +22,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Header,
   Headers,
   HttpCode,
   HttpException,
@@ -28,6 +32,8 @@ import {
   Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
+
+const EMPTY_TWIML = '<Response/>';
 
 @AutoSwagger()
 @Public()
@@ -45,6 +51,8 @@ export class BotGatewayController {
     private readonly telegramGroupConnect: TelegramGroupConnectService,
     private readonly telegramChat: TelegramChatTransport,
     private readonly botChat: BotChatService,
+    private readonly whatsappAdapter: WhatsappBotAdapter,
+    private readonly whatsappChat: WhatsappChatTransport,
   ) {}
 
   @HttpCode(200)
@@ -239,6 +247,66 @@ export class BotGatewayController {
         reason: error instanceof Error ? error.name : 'unknown',
       });
     }
+  }
+
+  /** Every reply goes out as its own message, so Twilio gets an empty answer. */
+  @HttpCode(200)
+  @Header('Content-Type', 'text/xml')
+  @Post('whatsapp')
+  async handleWhatsappMessage(
+    @Body() body: Record<string, string>, // body-validation-audit: ignore - Twilio's signature over every field is verified before the body is read
+    @Headers('x-twilio-signature') signature: string,
+  ): Promise<string> {
+    const form = new URLSearchParams(body).toString();
+    if (!this.whatsappAdapter.validateSignature(form, signature)) {
+      this.loggerService.warn('Invalid WhatsApp webhook signature');
+      throw new HttpException(
+        { detail: 'Invalid signature', title: 'Unauthorized' },
+        HttpStatus.UNAUTHORIZED,
+      );
+    }
+
+    const press = this.whatsappChat.readPress(body);
+    const chatMessage = this.whatsappChat.readMessage(body);
+    if (press) {
+      await this.botChat.handlePress(press);
+    } else if (chatMessage) {
+      await this.botChat.handleMessage(chatMessage);
+    } else {
+      await this.handleWhatsappCommand(body);
+    }
+    return EMPTY_TWIML;
+  }
+
+  private async handleWhatsappCommand(body: unknown): Promise<void> {
+    const sender = readWhatsappSender(body);
+    if (
+      !sender ||
+      this.whatsappAdapter.getInteractionType(body) !==
+        BotInteractionType.APPLICATION_COMMAND
+    ) {
+      return;
+    }
+    const response = await this.botGatewayService.handleInteraction(
+      CredentialPlatform.WHATSAPP,
+      body,
+    );
+    if (response.type === 'media' && response.mediaUrl && response.mediaType) {
+      await this.whatsappAdapter.sendFollowupMedia(
+        '',
+        sender.remoteUserId,
+        response.mediaUrl,
+        response.mediaType,
+        response.message,
+      );
+      return;
+    }
+    await this.whatsappAdapter.sendFollowupMessage(
+      '',
+      sender.remoteUserId,
+      response.message || 'Command processed',
+      response.link,
+    );
   }
 
   @HttpCode(200)

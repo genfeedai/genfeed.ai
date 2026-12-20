@@ -342,6 +342,64 @@ describe('WhatsappService', () => {
     });
   });
 
+  describe('createQuickReplyTemplate', () => {
+    it('stores a message whose buttons are filled in when it is sent', async () => {
+      const bodies: unknown[] = [];
+      httpService.post.mockImplementation((_url, body) => {
+        bodies.push(body);
+        return of({ data: { sid: 'HX1' } } as never);
+      });
+
+      expect(
+        await service.createQuickReplyTemplate({
+          body: 'Choose an answer:',
+          buttonCount: 2,
+          name: 'genfeed_choice_2',
+        }),
+      ).toBe('HX1');
+      expect(bodies).toEqual([
+        {
+          friendly_name: 'genfeed_choice_2',
+          language: 'en',
+          types: {
+            'twilio/quick-reply': {
+              actions: [
+                { id: '{{2}}', title: '{{1}}' },
+                { id: '{{4}}', title: '{{3}}' },
+              ],
+              body: 'Choose an answer:',
+            },
+          },
+          variables: {
+            1: 'Option 1',
+            2: 'option-1',
+            3: 'Option 2',
+            4: 'option-2',
+          },
+        },
+      ]);
+    });
+  });
+
+  describe('sendTyping', () => {
+    it('names the message that is being answered', async () => {
+      const requests: unknown[] = [];
+      httpService.post.mockImplementation((url, body) => {
+        requests.push({ body, url });
+        return of({ data: {} } as never);
+      });
+
+      await service.sendTyping('SM7');
+
+      expect(requests).toEqual([
+        {
+          body: { channel: 'whatsapp', messageId: 'SM7' },
+          url: 'https://messaging.twilio.com/v3/Indicators/Typing.json',
+        },
+      ]);
+    });
+  });
+
   describe('getMessageStatus', () => {
     it('should return message status successfully', async () => {
       const mockStatusResponse: IWhatsappMessageStatusResponse = {

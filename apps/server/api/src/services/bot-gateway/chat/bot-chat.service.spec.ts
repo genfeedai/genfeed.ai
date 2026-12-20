@@ -5,6 +5,7 @@ import type { ResolvedBotAccountLink } from '@api/services/bot-account-links/int
 import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service';
 import type {
   BotChatMessage,
+  BotChatNotice,
   BotChatPendingCard,
   BotChatPress,
 } from '@api/services/bot-gateway/chat/bot-chat.types';
@@ -131,8 +132,8 @@ describe('BotChatService', () => {
       },
     );
     transport.acknowledgePress.mockImplementation(
-      async (_press: BotChatPress, notice: string) => {
-        notices.push(notice);
+      async (_press: BotChatPress, notice: BotChatNotice) => {
+        notices.push(notice.text);
       },
     );
     transport.removeButtons.mockImplementation(async (done: BotChatPress) => {

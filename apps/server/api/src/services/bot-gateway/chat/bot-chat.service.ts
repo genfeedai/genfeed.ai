@@ -11,6 +11,7 @@ import { buildBotConnectResponse } from '@api/services/bot-gateway/bot-connect-r
 import type {
   BotChatCardAction,
   BotChatMessage,
+  BotChatNotice,
   BotChatPendingCard,
   BotChatPress,
   BotChatTransport,
@@ -28,8 +29,14 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 
 const OPENING_LOCK_SECONDS = 30;
 const TEXT_ONLY = 'I can only read text messages here for now.';
-const DEAD_BUTTON = 'This button no longer works. Write to me to go on.';
-const PRESS_FAILED = 'Something went wrong. Please press the button again.';
+const DEAD_BUTTON: BotChatNotice = {
+  isOnlyReply: true,
+  text: 'This button no longer works. Write to me to go on.',
+};
+const PRESS_FAILED: BotChatNotice = {
+  isOnlyReply: true,
+  text: 'Something went wrong. Please press the button again.',
+};
 
 /**
  * A person talking to the Genfeed agent from a chat app. The turn runs like one
@@ -92,7 +99,9 @@ export class BotChatService {
       await transport.sendText(message.remoteUserId, reason);
       return;
     }
-    await this.bestEffort(() => transport.showTyping(message.remoteUserId));
+    await this.bestEffort(() =>
+      transport.showTyping(message.remoteUserId, message.messageId),
+    );
   }
 
   /** Never throws: a press that is delivered again would find its card gone. */
@@ -125,7 +134,10 @@ export class BotChatService {
       return;
     }
     if (card.validUntil && !(new Date(card.validUntil) > new Date())) {
-      await this.closeCard(transport, press, 'This has expired.');
+      await this.closeCard(transport, press, {
+        isOnlyReply: false,
+        text: 'This has expired.',
+      });
       await transport.sendText(
         press.remoteUserId,
         'This has expired. Ask me again and I will prepare a new one.',
@@ -148,8 +160,13 @@ export class BotChatService {
       );
       throw error;
     }
-    await this.closeCard(transport, press, action.label);
-    await this.bestEffort(() => transport.showTyping(press.remoteUserId));
+    await this.closeCard(transport, press, {
+      isOnlyReply: false,
+      text: action.label,
+    });
+    await this.bestEffort(() =>
+      transport.showTyping(press.remoteUserId, press.pressId),
+    );
   }
 
   /** The account may have been disconnected or linked anew since the send. */
@@ -302,7 +319,7 @@ export class BotChatService {
   private async closeCard(
     transport: BotChatTransport,
     press: BotChatPress,
-    notice?: string,
+    notice?: BotChatNotice,
   ): Promise<void> {
     await this.bestEffort(() => transport.acknowledgePress(press, notice));
     await this.bestEffort(() => transport.removeButtons(press));

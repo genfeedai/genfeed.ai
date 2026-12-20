@@ -1,6 +1,7 @@
 import { truncateByCodePoint } from '@api/helpers/utils/provider-text/provider-text.util';
 import type {
   BotChatMessage,
+  BotChatNotice,
   BotChatPress,
   BotChatTextOptions,
   BotChatTransport,
@@ -130,10 +131,15 @@ export class TelegramChatTransport implements BotChatTransport {
     await this.telegramApi.sendTyping(this.botToken(), remoteUserId);
   }
 
-  async acknowledgePress(press: BotChatPress, text?: string): Promise<void> {
+  async acknowledgePress(
+    press: BotChatPress,
+    notice?: BotChatNotice,
+  ): Promise<void> {
     await this.telegramApi.answerCallbackQuery(this.botToken(), {
       callbackQueryId: press.pressId,
-      ...(text ? { text: truncateByCodePoint(text, MAX_NOTICE_LENGTH) } : {}),
+      ...(notice
+        ? { text: truncateByCodePoint(notice.text, MAX_NOTICE_LENGTH) }
+        : {}),
     });
   }
 

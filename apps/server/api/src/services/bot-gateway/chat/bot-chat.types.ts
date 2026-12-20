@@ -36,10 +36,19 @@ export interface BotChatTextOptions {
   link?: IBotReplyLink;
 }
 
+export interface BotChatNotice {
+  /**
+   * Nothing else tells the person this. An app that cannot show a notice on the
+   * button itself writes it as a message then, and leaves every other one out.
+   */
+  isOnlyReply: boolean;
+  text: string;
+}
+
 /** One chat app, as far as the agent conversation needs it */
 export interface BotChatTransport {
   readonly platform: CredentialPlatform;
-  acknowledgePress(press: BotChatPress, text?: string): Promise<void>;
+  acknowledgePress(press: BotChatPress, notice?: BotChatNotice): Promise<void>;
   removeButtons(press: BotChatPress): Promise<void>;
   sendMedia(
     remoteUserId: string,
@@ -50,7 +59,8 @@ export interface BotChatTransport {
     text: string,
     options?: BotChatTextOptions,
   ): Promise<void>;
-  showTyping(remoteUserId: string): Promise<void>;
+  /** `inboundId` is the message or press being answered. */
+  showTyping(remoteUserId: string, inboundId: string): Promise<void>;
 }
 
 /** What one button does, kept on the server: the chat only carries a token */

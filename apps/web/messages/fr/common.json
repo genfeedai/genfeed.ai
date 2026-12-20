@@ -187,7 +187,7 @@
         "connectXDescription": "Mentionnez @GenfeedAI dans un post ou une réponse sur X pour lancer un fil privé dans {organization}. Toute personne qui peut publier depuis ce compte peut le faire.",
         "connect": "Connecter",
         "newCode": "Obtenir un nouveau code",
-        "scanDescription": "Scannez le code avec votre téléphone ou ouvrez {platform} sur cet appareil, puis appuyez sur Démarrer dans le chat.",
+        "scanDescription": "Scannez le code avec votre téléphone ou ouvrez {platform} sur cet appareil, puis appuyez sur Démarrer dans le chat ou envoyez le message déjà rédigé.",
         "qr": "Code QR qui ouvre Genfeed dans {platform}",
         "open": "Ouvrir {platform}",
         "waiting": "En attente de {platform}. Le code fonctionne jusqu’à {time}.",
