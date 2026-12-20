@@ -53,6 +53,7 @@ import { BillingAccountsService } from '@api/collections/billing-accounts/servic
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { planEndMetadata } from '@api/collections/credits/services/plan-credit-share.util';
 import { SeatRetentionService } from '@api/collections/members/services/seat-retention.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
@@ -212,33 +213,53 @@ const buildSubscriptionsServiceStub = (
   ),
 });
 
+const resolveScaleGrantCredits = (
+  plan: string | null | undefined,
+  stripePriceId?: string | null,
+): number | null => {
+  if (
+    plan === SubscriptionPlan.MONTHLY &&
+    stripePriceId === SCALE_MONTHLY_PRICE_ID
+  ) {
+    return TIER_INCLUDED_MONTHLY_CREDITS.scale;
+  }
+  if (
+    plan === SubscriptionPlan.YEARLY &&
+    stripePriceId === SCALE_YEARLY_PRICE_ID
+  ) {
+    return TIER_INCLUDED_MONTHLY_CREDITS.scale * 12;
+  }
+  return null;
+};
+
+// The weekly usage limit is off here, so a grant is the whole paid period,
+// stamped with the period's end like the real service.
 const buildCreditGrantServiceStub = () =>
   ({
     logUnresolvedGrant: vi.fn(),
-    resolveTierFromPriceId: vi.fn(() => null),
-    resolvePlanCredits: vi.fn(
-      async (
-        plan: string | null | undefined,
-        stripePriceId?: string | null,
-      ): Promise<number | null> => {
-        if (
-          plan === SubscriptionPlan.MONTHLY &&
-          stripePriceId === SCALE_MONTHLY_PRICE_ID
-        ) {
-          return TIER_INCLUDED_MONTHLY_CREDITS.scale;
+    resolvePlanGrant: vi.fn(
+      async ({
+        period,
+        plan,
+        stripePriceId,
+      }: Parameters<SubscriptionCreditGrantService['resolvePlanGrant']>[0]) => {
+        const credits = resolveScaleGrantCredits(plan, stripePriceId);
+        if (!credits) {
+          return null;
         }
-        if (
-          plan === SubscriptionPlan.YEARLY &&
-          stripePriceId === SCALE_YEARLY_PRICE_ID
-        ) {
-          return TIER_INCLUDED_MONTHLY_CREDITS.scale * 12;
-        }
-        return null;
+        return {
+          credits,
+          metadata:
+            period && period.end > period.start
+              ? planEndMetadata(period.end)
+              : {},
+        };
       },
     ),
+    resolveTierFromPriceId: vi.fn(() => null),
   }) satisfies Pick<
     SubscriptionCreditGrantService,
-    'logUnresolvedGrant' | 'resolvePlanCredits' | 'resolveTierFromPriceId'
+    'logUnresolvedGrant' | 'resolvePlanGrant' | 'resolveTierFromPriceId'
   >;
 
 const buildInvoicePaidEventPayload = (params: {
