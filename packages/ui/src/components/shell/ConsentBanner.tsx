@@ -10,16 +10,11 @@ export interface ConsentBannerCopy {
   privacyLabel: string;
   acceptLabel: string;
   declineLabel: string;
-}
-
-export interface ConsentBannerPlacement {
   /** Moves the card where a page keeps controls in the bottom left corner. */
   className?: string;
 }
 
-export interface ConsentBannerProps
-  extends ConsentBannerCopy,
-    ConsentBannerPlacement {
+export interface ConsentBannerProps extends ConsentBannerCopy {
   onAccept: () => void;
   onDecline: () => void;
 }
