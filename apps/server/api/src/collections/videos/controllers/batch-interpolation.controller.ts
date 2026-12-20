@@ -306,14 +306,7 @@ export class BatchInterpolationController {
         },
         context.user.organizationId,
       );
-      const amount = this.billing.quote(
-        context.model,
-        context.duration,
-        context.width,
-        context.height,
-        builtPrompt.input,
-        context.apiKey,
-      );
+      const amount = this.billing.quote(context, builtPrompt.input);
       const promptData = await this.promptsService.create(
         new PromptEntity({
           brandId: context.user.brandId,
