@@ -464,6 +464,10 @@ describe('ProvidersContent behavior', () => {
     expect(
       screen.getByRole('link', { name: 'Add my own API keys' }),
     ).toBeVisible();
+    // The intro and the action bar both name the plan own keys start at.
+    expect(
+      screen.getAllByText(/own provider keys with a Pro plan or higher/),
+    ).toHaveLength(2);
   });
 
   it('persists cloud mode and redirects to cloud signup with brand context', async () => {

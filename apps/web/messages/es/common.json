@@ -609,9 +609,9 @@
     },
     "integrations": {
       "byokUpgrade": {
-        "action": "Obtener Scale",
-        "description": "Pasa a Scale para ejecutar generaciones con tus propias claves de proveedor, sin cargo de créditos ni cuota de uso.",
-        "title": "Trae tus propias claves, incluido en Scale"
+        "action": "Obtener Pro",
+        "description": "Pasa a Pro para ejecutar generaciones con tus propias claves de proveedor, sin cargo de créditos ni cuota de uso.",
+        "title": "Trae tus propias claves, incluido desde Pro"
       }
     },
     "memory": {
