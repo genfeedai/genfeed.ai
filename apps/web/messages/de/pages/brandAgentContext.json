@@ -1,6 +1,6 @@
 {
   "budget": {
-    "droppedSection": "{header}: entfernt ({original, number} Zeichen)",
+    "droppedSection": "{header}: entfernt ({original, plural, one {# Zeichen} other {# Zeichen}})",
     "fits": "Alles passt ins Budget.",
     "title": "Kontextbudget",
     "trimmedSection": "{header}: {kept, number} von {original, number} Zeichen behalten",
