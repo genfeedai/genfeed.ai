@@ -16,6 +16,7 @@ function createHandler(): AgentPrepareToolHandler {
     {} as PrepareHandlerCtor[1],
     {} as PrepareHandlerCtor[2],
     { isAvailable: async () => true } as never,
+    { refusal: async () => null } as never,
   );
 }
 

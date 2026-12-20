@@ -121,6 +121,7 @@ function createHandler(scope?: AgentGenerationScopeService) {
       refusal: vi.fn().mockResolvedValue(null),
       record: vi.fn().mockResolvedValue(undefined),
     } as never,
+    { refusal: async () => null } as never,
     { isAvailable: async () => true } as never,
   );
 
@@ -284,6 +285,7 @@ describe('AgentMediaGenerationToolHandler ownership', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => true } as never,
     );
     const params = { prompt: 'A launch visual' };
@@ -351,6 +353,7 @@ describe('AgentMediaGenerationToolHandler generateAsIdentity script', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => true } as never,
     );
     return { assetGeneration, handler, textGeneration };
@@ -611,6 +614,7 @@ describe('AgentMediaGenerationToolHandler generate', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => isCodedMotionAvailable } as never,
     );
     return { assetGeneration, handler, result };
@@ -2424,6 +2428,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => true } as never,
     );
 
@@ -2699,6 +2704,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => true } as never,
     );
 
@@ -2755,6 +2761,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { refusal: async () => null } as never,
       { isAvailable: async () => true } as never,
     );
 
@@ -3075,7 +3082,7 @@ describe('AgentMediaGenerationToolHandler video piece gate', () => {
     userId: 'user-1',
   } as never;
 
-  function buildGated(refusal: unknown) {
+  function buildGated(refusal: unknown, lengthRefusal: unknown = null) {
     const generateVideo = vi
       .fn()
       .mockResolvedValue({ creditsUsed: 0, data: {}, success: true });
@@ -3092,6 +3099,7 @@ describe('AgentMediaGenerationToolHandler video piece gate', () => {
       {} as never,
       {} as never,
       gate as never,
+      { refusal: async () => lengthRefusal } as never,
       { isAvailable: async () => true } as never,
     );
     return { gate, generateImage, generateVideo, handler };
@@ -3107,6 +3115,20 @@ describe('AgentMediaGenerationToolHandler video piece gate', () => {
     );
 
     expect(result).toBe(refusal);
+    expect(generateVideo).not.toHaveBeenCalled();
+    expect(gate.record).not.toHaveBeenCalled();
+  });
+
+  it('refuses a clip longer than any model makes before it is generated', async () => {
+    const tooLong = { creditsUsed: 0, error: 'too long', success: false };
+    const { gate, generateVideo, handler } = buildGated(null, tooLong);
+
+    const result = await handler.generate(
+      { duration: 60, prompt: 'a film', type: 'video' },
+      context,
+    );
+
+    expect(result).toBe(tooLong);
     expect(generateVideo).not.toHaveBeenCalled();
     expect(gate.record).not.toHaveBeenCalled();
   });

@@ -5,8 +5,10 @@ import type {
 } from '@api/services/router/interfaces/router.interfaces';
 import { resolveModelStrengths } from '@api/services/router/model-strengths.util';
 import type { OutcomeAdjustments } from '@api/services/router/routing-signals.service';
+import { VideoLengthUnavailableException } from '@api/services/router/video-length-unavailable.exception';
 import { ModelCategory } from '@genfeedai/contracts';
 import {
+  DEFAULT_AGENT_VIDEO_DURATION_SECONDS,
   getModelDurationLimits,
   getModelDurations,
   hasSpeech,
@@ -316,16 +318,19 @@ export function getLongestDuration(
 
 /**
  * The video models that can run the requested resolution and length together.
- * A resolution no model offers is ignored here and refused at pricing. When
- * none reaches the length, the ones that get closest, so a long request never
- * lands on a short model.
+ * A resolution no model offers is ignored here and refused at pricing.
+ *
+ * A length none of them reaches is refused, so nobody pays for a clip shorter
+ * than they asked for. Up to the length the agent fills in when nobody named
+ * one, the models that get closest are offered instead: a request that left the
+ * length open must still run in a workspace that only has short models.
  */
 export function restrictToVideoSettings(
   models: ModelDocument[],
   options: ModelSelectionOptions,
 ): ModelDocument[] {
   const { category, duration, resolution } = options;
-  if (category !== ModelCategory.VIDEO) return models;
+  if (category !== ModelCategory.VIDEO || models.length === 0) return models;
 
   const matching = resolution
     ? models.filter((model) => hasResolution(model, resolution))
@@ -337,7 +342,11 @@ export function restrictToVideoSettings(
     (model) =>
       getLongestDuration(model, resolution) ?? Number.POSITIVE_INFINITY,
   );
-  const required = Math.min(duration, Math.max(...longest));
+  const reachable = Math.max(...longest);
+  if (duration > reachable && duration > DEFAULT_AGENT_VIDEO_DURATION_SECONDS) {
+    throw new VideoLengthUnavailableException(duration, reachable);
+  }
+  const required = Math.min(duration, reachable);
   return offered.filter((_, index) => longest[index] >= required);
 }
 

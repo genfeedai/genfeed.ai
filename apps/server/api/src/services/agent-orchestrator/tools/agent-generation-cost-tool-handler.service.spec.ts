@@ -44,6 +44,7 @@ function configuredProviderRow(overrides: Record<string, unknown> = {}) {
 function setup(options?: {
   balance?: number | Error;
   estimateSpeech?: ReturnType<typeof vi.fn>;
+  lengthRefusal?: unknown;
   personal?: Parameters<typeof testMediaTaskModel>[1];
   picked?: Parameters<typeof testMediaTaskModel>[2];
   resolveModelKey?: ReturnType<typeof vi.fn>;
@@ -80,6 +81,7 @@ function setup(options?: {
       estimateService,
       { estimateSpeech } as never,
       testMediaTaskModel({}, options?.personal, options?.picked),
+      { refusal: async () => options?.lengthRefusal ?? null } as never,
     ),
     estimateSpeech,
     logger,
@@ -276,6 +278,7 @@ describe('AgentGenerationCostToolHandler', () => {
         estimateService,
         {} as never,
         testMediaTaskModel(),
+        { refusal: async () => null } as never,
       );
       const result = await handler.execute(
         {
@@ -289,6 +292,24 @@ describe('AgentGenerationCostToolHandler', () => {
       );
       return result.data?.estimate;
     }
+  });
+
+  it('gives the reason, not a price, for a clip longer than any model makes', async () => {
+    const { handler, selectModel } = setup({
+      lengthRefusal: { creditsUsed: 0, error: 'too long', success: false },
+    });
+
+    const result = await handler.execute(
+      { duration: 60, modelKey: 'auto', prompt: 'A film', type: 'video' },
+      ctx,
+    );
+
+    expect(result.data?.estimate).toMatchObject({
+      credits: null,
+      status: 'unavailable',
+      unavailableDetail: 'too long',
+    });
+    expect(selectModel).not.toHaveBeenCalled();
   });
 
   it('keeps a numeric zero balance', async () => {

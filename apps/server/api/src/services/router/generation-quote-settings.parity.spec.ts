@@ -66,6 +66,7 @@ describe('generation quote settings (#8010)', () => {
     estimate,
     { estimateSpeech: vi.fn() } as never,
     testMediaTaskModel(),
+    { refusal: async () => null } as never,
   );
   const storedVideo = {
     findOne: vi.fn().mockResolvedValue({
@@ -84,6 +85,7 @@ describe('generation quote settings (#8010)', () => {
     estimate,
     storedVideo as never,
     { selectModel } as never,
+    { refusal: async () => null } as never,
   );
   const ctx = {
     brandId: 'brand-1',
