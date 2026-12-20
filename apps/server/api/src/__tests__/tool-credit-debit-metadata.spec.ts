@@ -36,7 +36,6 @@ const ALLOWED_FILES = new Set([
   'live-session-credits.service.ts',
   // Charges a marketplace purchase in credits and returns them if the marketplace cannot record it; a quoted route, not an agent tool, and its real-database spec verifies the charge, the return and the idempotent retry.
   'marketplace-credit-purchase.service.ts',
-  'managed-inference.service.ts',
   'onboarding-preview.service.ts',
   'oss-credits-utils.service.ts',
   // Account and thread generation runs: a quoted publishing route, not an agent tool; its spec verifies the single hold, per-dispatch settlement and release.

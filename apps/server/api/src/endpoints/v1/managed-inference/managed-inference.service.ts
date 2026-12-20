@@ -1,5 +1,8 @@
-import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { randomUUID } from 'node:crypto';
+import type { WorkCharge } from '@api/collections/credits/interfaces/work-charge.interface';
+import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import { waitForReplicatePrediction } from '@api/collections/images/services/providers/replicate-prediction-waiter.util';
+import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import {
   ManagedInferenceOperation,
   ManagedInferenceProvider,
@@ -10,14 +13,17 @@ import type {
   ManagedInferenceAuthenticatedRequest,
   ManagedInferenceResponse,
 } from '@api/endpoints/v1/managed-inference/interfaces/managed-inference.interfaces';
+import { managedInferenceQuoteInput } from '@api/endpoints/v1/managed-inference/managed-inference-quote-input.util';
+import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { LeonardoAIService } from '@api/services/integrations/leonardoai/services/leonardoai.service';
 import { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
+import { usesMeteredCredits } from '@genfeedai/config';
 import { ActivitySource } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -28,25 +34,24 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
-const DEFAULT_MANAGED_INFERENCE_CREDITS = 1;
-const MANAGED_INFERENCE_REFUND_DAYS = 30;
+/** A video on the organization's own dedicated machine has no model price. */
+const DEDICATED_VIDEO_CREDITS = 1;
 const MANAGED_IMAGE_TIMEOUT_MS = 180_000;
 const MANAGED_VIDEO_POLL_INTERVAL_MS = 10_000;
 const MANAGED_VIDEO_TIMEOUT_MS = 600_000;
+const MANAGED_INFERENCE_WORKLOAD_TYPE = 'managed-inference';
 
 @Traced()
 @Injectable()
 export class ManagedInferenceService {
-  private readonly constructorName = this.constructor.name;
-
   constructor(
-    private readonly creditsUtilsService: CreditsUtilsService,
     private readonly falService: FalService,
     private readonly managedInferenceRuntimeService: ManagedInferenceRuntimeService,
     private readonly leonardoAIService: LeonardoAIService,
     private readonly replicateService: ReplicateService,
-    private readonly loggerService: LoggerService,
     private readonly pollUntilService: PollUntilService,
+    private readonly modelCreditQuoteService: ModelCreditQuoteService,
+    private readonly workChargeService: WorkChargeService,
   ) {}
 
   async execute(
@@ -55,7 +60,6 @@ export class ManagedInferenceService {
   ): Promise<ManagedInferenceResponse> {
     const organizationId = request.user?.organizationId;
     const userId = request.user?.userId ?? request.user?.id;
-    const credits = dto.credits ?? DEFAULT_MANAGED_INFERENCE_CREDITS;
 
     if (!organizationId || !userId) {
       throw new UnauthorizedException('Managed inference API key is invalid');
@@ -68,49 +72,69 @@ export class ManagedInferenceService {
       });
     await this.assertOperationSupported(dto, organizationId);
 
-    const hasCredits =
-      await this.creditsUtilsService.checkOrganizationCreditsAvailable(
-        organizationId,
-        credits,
-      );
+    const credits = await this.quote(dto, organizationId);
+    const run = () => this.executeProvider(dto, organizationId);
+    const output =
+      credits === 0
+        ? await run()
+        : await this.charge(
+            {
+              brandId: request.user?.brandId,
+              credits,
+              description: `Managed inference ${dto.operation} ${dto.provider}:${dto.model}`,
+              organizationId,
+              source: this.getActivitySource(dto),
+              userId,
+              workloadId: randomUUID(),
+              workloadType: MANAGED_INFERENCE_WORKLOAD_TYPE,
+            },
+            run,
+          );
 
-    if (!hasCredits) {
+    return {
+      creditsDebited: credits,
+      model: dto.model,
+      operation: dto.operation,
+      output,
+      provider: dto.provider,
+    };
+  }
+
+  /** The model's price. A model without one is refused before it runs. */
+  private async quote(
+    dto: ManagedInferenceRequestDto,
+    organizationId: string,
+  ): Promise<number> {
+    if (!usesMeteredCredits()) return 0;
+    if (dto.provider === ManagedInferenceProvider.GENFEEDAI)
+      return DEDICATED_VIDEO_CREDITS;
+
+    const { credits } = await this.modelCreditQuoteService.quoteDispatchedModel(
+      dto.provider,
+      // Leonardo always runs its own default model, whatever the caller names.
+      dto.provider === ManagedInferenceProvider.LEONARDO
+        ? MODEL_KEYS.LEONARDOAI
+        : dto.model,
+      managedInferenceQuoteInput(dto, organizationId),
+    );
+    return credits;
+  }
+
+  private async charge(
+    charge: WorkCharge,
+    work: () => Promise<unknown>,
+  ): Promise<unknown> {
+    try {
+      return await this.workChargeService.run(charge, work);
+    } catch (error: unknown) {
+      if (!(error instanceof InsufficientCreditsException)) throw error;
       throw new HttpException(
         {
-          detail: `Available managed inference credits are below the required ${credits} credits.`,
+          detail: `Available managed inference credits are below the required ${charge.credits} credits.`,
           title: 'Insufficient managed inference credits',
         },
         HttpStatus.PAYMENT_REQUIRED,
       );
-    }
-
-    await this.creditsUtilsService.deductCreditsFromOrganization(
-      organizationId,
-      userId,
-      credits,
-      `Managed inference ${dto.operation} ${dto.provider}:${dto.model}`,
-      this.getActivitySource(dto),
-      { brandId: request.user?.brandId },
-    );
-
-    try {
-      const output = await this.executeProvider(dto, organizationId);
-
-      return {
-        creditsDebited: credits,
-        model: dto.model,
-        operation: dto.operation,
-        output,
-        provider: dto.provider,
-      };
-    } catch (error: unknown) {
-      await this.refundCredits(
-        organizationId,
-        credits,
-        dto,
-        request.user?.brandId,
-      );
-      throw error;
     }
   }
 
@@ -380,37 +404,5 @@ export class ManagedInferenceService {
     return dto.operation === ManagedInferenceOperation.VIDEO
       ? ActivitySource.VIDEO_GENERATION
       : ActivitySource.IMAGE_GENERATION;
-  }
-
-  private async refundCredits(
-    organizationId: string,
-    credits: number,
-    dto: ManagedInferenceRequestDto,
-    brandId?: string,
-  ): Promise<void> {
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + MANAGED_INFERENCE_REFUND_DAYS);
-
-    try {
-      await this.creditsUtilsService.refundOrganizationCredits(
-        organizationId,
-        credits,
-        'managed_inference',
-        `Managed inference refund ${dto.provider}:${dto.model}`,
-        expiresAt,
-        { brandId },
-      );
-    } catch (refundError: unknown) {
-      this.loggerService.error(
-        `${this.constructorName} failed to refund managed inference credits`,
-        refundError,
-        {
-          credits,
-          model: dto.model,
-          organizationId,
-          provider: dto.provider,
-        },
-      );
-    }
   }
 }

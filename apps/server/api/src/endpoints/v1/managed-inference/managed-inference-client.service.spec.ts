@@ -61,7 +61,6 @@ describe('ManagedInferenceClientService', () => {
     expect(httpService.post).toHaveBeenCalledWith(
       'https://api.genfeed.ai/v1/managed-inference',
       {
-        credits: 1,
         input: {
           imageUrl: 'https://img.test/source.jpg',
           prompt: 'cinematic pan',
