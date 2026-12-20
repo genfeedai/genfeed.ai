@@ -1,7 +1,12 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  RouterPriority,
+} from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import type { ModelChoiceSelection } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import {
   PROMPT_BAR_CHIP_FIT_CLASS,
   PROMPT_BAR_CHIP_LABEL_CLASS,
@@ -10,10 +15,15 @@ import {
   SHELL_CONTROL_HEIGHT_CLASS,
   SHELL_ICON_CLASS,
 } from '@ui/constants/shell-chrome.constant';
+import ModelChoiceDialog from '@ui/dropdowns/model-selector/ModelChoiceDialog';
+import { isAutoGenerationModelKey } from '@ui/dropdowns/model-selector/model-selector.constants';
+import { toModelChoiceSelection } from '@ui/dropdowns/model-selector/model-selector.utils';
+import { useModelChoiceLabel } from '@ui/dropdowns/model-selector/useModelChoiceLabel';
 import { Button } from '@ui/primitives/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -39,7 +49,7 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
-import GenerationSetupCustomizePanel from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupCustomizePanel';
+import GenerationSetupBrandSection from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupBrandSection';
 import GenerationSetupLookMenu from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupLookMenu';
 import GenerationSetupOutputMenu from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupOutputMenu';
 import GenerationSetupPresetsMenu from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupPresetsMenu';
@@ -64,7 +74,8 @@ interface SectionChip {
 /**
  * Advanced mode's setup, one level deep: Model, Output, Look, Brand and
  * Presets sit in the toolbar as chips, each opening only its own section.
- * Model comes first so it always follows the type button. Output and Look
+ * Model comes first so it always follows the type button, and opens the shared
+ * dialog that asks for a result instead of a model. Output and Look
  * are nested menus that open their lists to the side; only one chip is open
  * at a time. The chips are sized by the width of the tools group (see
  * `PromptBarToolbar`): all labelled, then all icon-only with the labels in the
@@ -76,6 +87,7 @@ export default function GenerationSetupSectionChips(
   const {
     afterModel,
     capabilities,
+    hasImageInput = false,
     inputControls,
     isDisabled = false,
     lookOptions,
@@ -96,9 +108,25 @@ export default function GenerationSetupSectionChips(
     formatDuration: (seconds) => translate('durationSeconds', { seconds }),
     inputControls,
     lookOptions,
-    models,
     setup,
   });
+  const { modelChoice, modelKey, type } = setup.values;
+  const modelSelection = toModelChoiceSelection({
+    choiceId: modelChoice,
+    hasImageInput,
+    modelKey: isAutoGenerationModelKey(modelKey) ? '' : modelKey,
+    models,
+    type,
+  });
+  const { label: modelLabel } = useModelChoiceLabel({
+    hasImageInput,
+    models,
+    selection: modelSelection,
+    type,
+  });
+  const isModelOverridden = (
+    ['modelChoice', 'modelKey', 'prioritize'] as const
+  ).some((key) => (setup.sources[key] ?? 'agent') !== 'agent');
   const pinnedPreset = setup.presetId
     ? (props.presets.find((preset) => preset.id === setup.presetId) ??
       props.systemPresets?.find((preset) => preset.id === setup.presetId) ??
@@ -113,7 +141,7 @@ export default function GenerationSetupSectionChips(
       icon: <Cpu aria-hidden="true" className={SHELL_ICON_CLASS} />,
       id: 'model',
       label: translate('model'),
-      value: summary.modelLabel,
+      value: modelLabel,
     });
   const outputFields = resolveGenerationSetupOutputFields({
     capabilities,
@@ -195,9 +223,29 @@ export default function GenerationSetupSectionChips(
     });
   }
 
-  function renderTrigger(chip: SectionChip): ReactNode {
+  function handleModelChange({
+    choiceId,
+    modelKey: exactModelKey,
+  }: ModelChoiceSelection): void {
+    if (choiceId) {
+      props.onSetField('modelChoice', choiceId);
+      return;
+    }
+    props.onSetField('modelKey', exactModelKey);
+    if (!exactModelKey) {
+      props.onSetField('prioritize', RouterPriority.BALANCED);
+    }
+  }
+
+  function handleModelReset(): void {
+    props.onResetField('modelKey');
+    props.onResetField('prioritize');
+  }
+
+  function renderTrigger(chip: SectionChip, onClick?: () => void): ReactNode {
     return (
       <Button
+        aria-haspopup={onClick ? 'dialog' : undefined}
         ariaLabel={translate('configureSection', { section: chip.label })}
         className={cn(
           SHELL_CONTROL_HEIGHT_CLASS,
@@ -206,6 +254,7 @@ export default function GenerationSetupSectionChips(
           PROMPT_BAR_SETUP_FOLD_CLASS,
         )}
         isDisabled={isDisabled}
+        onClick={onClick}
         size={ButtonSize.SM}
         textTransform="none"
         title={`${chip.label}: ${chip.value}`}
@@ -220,7 +269,7 @@ export default function GenerationSetupSectionChips(
     );
   }
 
-  // Chips whose menu is a plain list or form rather than a Customize panel.
+  // Chips whose menu is a plain list or form rather than a panel or dialog.
   function isMenuChip(id: GenerationSetupChipId): boolean {
     return (
       id === 'aspectRatio' ||
@@ -274,7 +323,25 @@ export default function GenerationSetupSectionChips(
     );
   }
 
+  function renderBrandSection(): ReactNode {
+    return (
+      <TooltipProvider delayDuration={200}>
+        <div className="min-h-0 flex-1 overflow-y-auto p-2">
+          <GenerationSetupBrandSection
+            capabilities={capabilities}
+            onResetField={props.onResetField}
+            onSetField={props.onSetField}
+            reasons={props.reasons}
+            setup={setup}
+          />
+        </div>
+      </TooltipProvider>
+    );
+  }
+
   function renderChip(chip: SectionChip): ReactNode {
+    if (chip.id === 'model')
+      return renderTrigger(chip, () => setOpen('model', true));
     if (isMenuChip(chip.id)) {
       return (
         <DropdownMenu
@@ -308,7 +375,6 @@ export default function GenerationSetupSectionChips(
         </DropdownMenu>
       );
     }
-    const section = chip.id;
     return (
       <Popover
         key={chip.id}
@@ -327,34 +393,38 @@ export default function GenerationSetupSectionChips(
           )}
           collisionPadding={16}
           onCloseAutoFocus={keepFocusOnSwitch}
-          // Land on the search box when the panel has one, otherwise on the
-          // panel itself: focusing its first button drew a focus outline on
-          // a control nobody had pressed.
+          // Land on the panel itself: focusing its first button drew a focus
+          // outline on a control nobody had pressed.
           onOpenAutoFocus={(event) => {
             const panel = event.currentTarget;
             if (!(panel instanceof HTMLElement)) return;
             event.preventDefault();
-            (panel.querySelector('input') ?? panel).focus({
-              preventScroll: true,
-            });
+            panel.focus({ preventScroll: true });
           }}
           side="top"
           sideOffset={8}
         >
-          <TooltipProvider delayDuration={200}>
-            {openSection === chip.id ? (
-              <GenerationSetupCustomizePanel
-                {...props}
-                initialSection={section as 'brand' | 'model'}
-              />
-            ) : null}
-          </TooltipProvider>
+          {openSection === chip.id ? renderBrandSection() : null}
         </PopoverContent>
       </Popover>
     );
   }
 
   function renderMenuSection(chip: SectionChip): ReactNode {
+    if (chip.id === 'model')
+      return (
+        <DropdownMenuItem
+          disabled={isDisabled}
+          key={chip.id}
+          onSelect={() => setOpen('model', true)}
+        >
+          <span className="mr-2 flex items-center">{chip.icon}</span>
+          <span className="flex-1">{chip.label}</span>
+          <span className="ml-2 max-w-24 truncate text-muted-foreground">
+            {chip.value}
+          </span>
+        </DropdownMenuItem>
+      );
     return (
       <DropdownMenuSub key={chip.id}>
         <DropdownMenuSubTrigger disabled={isDisabled}>
@@ -379,16 +449,7 @@ export default function GenerationSetupSectionChips(
           // submenu; overlap the parent so it opens over it, inside the viewport.
           sideOffset={isPhoneViewport ? -MORE_SETUP_MENU_WIDTH_PX : undefined}
         >
-          {isMenuChip(chip.id) ? (
-            renderMenuBody(chip.id)
-          ) : (
-            <TooltipProvider delayDuration={200}>
-              <GenerationSetupCustomizePanel
-                {...props}
-                initialSection={chip.id as 'brand' | 'model'}
-              />
-            </TooltipProvider>
-          )}
+          {isMenuChip(chip.id) ? renderMenuBody(chip.id) : renderBrandSection()}
         </DropdownMenuSubContent>
       </DropdownMenuSub>
     );
@@ -435,6 +496,21 @@ export default function GenerationSetupSectionChips(
             {chips.map(renderMenuSection)}
           </DropdownMenuContent>
         </DropdownMenu>
+      ) : null}
+      {capabilities.hasModelSelection ? (
+        <ModelChoiceDialog
+          creditsAvailable={props.creditsAvailable}
+          favoriteModelKeys={props.favoriteModelKeys}
+          hasImageInput={hasImageInput}
+          isOpen={openSection === 'model'}
+          models={models}
+          onChange={handleModelChange}
+          onFavoriteToggle={props.onFavoriteToggle}
+          onOpenChange={(isOpen) => setOpen('model', isOpen)}
+          onReset={isModelOverridden ? handleModelReset : undefined}
+          selection={modelSelection}
+          type={type}
+        />
       ) : null}
     </div>
   );

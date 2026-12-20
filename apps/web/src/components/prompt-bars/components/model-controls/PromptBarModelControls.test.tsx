@@ -4,13 +4,14 @@ import {
   ModelCategory,
   ModelLifecycle,
   ModelProvider,
+  QualityTier,
   RouterPriority,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import type { PromptBarModelControlsProps } from '@genfeedai/props/studio/prompt-bar.props';
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import type { ModelChoicePickerProps } from '@genfeedai/props/ui/model-selector/model-selector.props';
+import { act, render } from '@testing-library/react';
 import { createRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,37 +36,12 @@ vi.mock('@ui/dropdowns/model-selector/useModelFavorites', () => ({
   }),
 }));
 
-const capturedModelSelectorPopoverProps: {
-  onChange?: (name: string, values: string[]) => void;
-  autoLabel?: string;
-  models?: IModel[];
-  onPrioritizeChange?: (prioritize: RouterPriority) => void;
-} = {};
+const picker: { props?: ModelChoicePickerProps } = {};
 
-vi.mock('@ui/dropdowns/model-selector/ModelSelectorPopover', () => ({
-  default: (props: {
-    models: IModel[];
-    onChange: (name: string, values: string[]) => void;
-    autoLabel?: string;
-    onPrioritizeChange?: (prioritize: RouterPriority) => void;
-  }) => {
-    capturedModelSelectorPopoverProps.onChange = props.onChange;
-    capturedModelSelectorPopoverProps.models = props.models;
-    capturedModelSelectorPopoverProps.autoLabel = props.autoLabel;
-    capturedModelSelectorPopoverProps.onPrioritizeChange =
-      props.onPrioritizeChange;
-    return (
-      <div>
-        <div data-testid="model-selector-popover">{props.autoLabel}</div>
-        <button
-          type="button"
-          data-testid="priority-button"
-          onClick={() => props.onPrioritizeChange?.(RouterPriority.QUALITY)}
-        >
-          Update auto priority
-        </button>
-      </div>
-    );
+vi.mock('@ui/dropdowns/model-selector/ModelChoicePicker', () => ({
+  default: (props: ModelChoicePickerProps) => {
+    picker.props = props;
+    return null;
   },
 }));
 
@@ -81,10 +57,7 @@ describe('PromptBarModelControls', () => {
     for (const key of Object.keys(formValues)) {
       delete formValues[key];
     }
-    capturedModelSelectorPopoverProps.onChange = undefined;
-    capturedModelSelectorPopoverProps.autoLabel = undefined;
-    capturedModelSelectorPopoverProps.models = undefined;
-    capturedModelSelectorPopoverProps.onPrioritizeChange = undefined;
+    picker.props = undefined;
   });
 
   const mockForm: UseFormReturn<PromptTextareaSchema> = {
@@ -138,87 +111,102 @@ describe('PromptBarModelControls', () => {
     normalizedWatchedModels: [model.key],
     promptBarHeight: 0,
     selectedModels: [model],
-    trainingIds: new Set<string>(),
-    trainings: [],
     triggerConfigChange: vi.fn(),
     watchedFormat: IngredientFormat.PORTRAIT,
     watchedModels: [model.key],
   };
 
-  it('passes visible models into the shared selector', () => {
-    render(<PromptBarModelControls {...baseProps} />);
-    expect(capturedModelSelectorPopoverProps.models).toEqual([model]);
-  });
+  const draftModel: IModel = {
+    ...model,
+    category: ModelCategory.VIDEO,
+    cost: 35,
+    id: 'draft-video',
+    isDefault: false,
+    key: 'sample/draft-video',
+    label: 'Draft video',
+    lifecycle: ModelLifecycle.RECOMMENDED,
+    qualityTier: QualityTier.BASIC,
+  };
+  const hdModel: IModel = {
+    ...draftModel,
+    cost: 217,
+    id: 'hd-video',
+    key: 'sample/hd-video',
+    label: 'HD video',
+    qualityTier: QualityTier.HIGH,
+  };
+  const videoProps: PromptBarModelControlsProps = {
+    ...baseProps,
+    currentModelCategory: ModelCategory.VIDEO,
+    models: [draftModel, hdModel],
+    normalizedWatchedModels: [],
+    selectedModels: [],
+    watchedModels: [],
+  };
 
-  it('selecting Auto clears models and enables autoSelectModel', () => {
-    render(<PromptBarModelControls {...baseProps} />);
-
-    capturedModelSelectorPopoverProps.onChange?.('models', ['__auto_model__']);
-
-    expect(mockSetValue).toHaveBeenCalledWith('autoSelectModel', true, {
-      shouldValidate: true,
-    });
-    expect(mockSetValue).toHaveBeenCalledWith('models', [], {
-      shouldDirty: false,
-      shouldValidate: false,
-    });
-    expect(formValues).toMatchObject({ autoSelectModel: true, models: [] });
-  });
-
-  it('shows the compact auto label and updates auto priority in auto mode', async () => {
-    const user = userEvent.setup();
-    const autoModeForm = {
-      ...mockForm,
-      watch: vi.fn((field?: string) => {
-        if (field === 'autoSelectModel') {
-          return true;
-        }
-        if (field === 'prioritize') {
-          return RouterPriority.BALANCED;
-        }
-        return undefined;
-      }),
-    } as unknown as UseFormReturn<PromptTextareaSchema>;
-
-    render(<PromptBarModelControls {...baseProps} form={autoModeForm} />);
-
-    expect(screen.getByTestId('model-selector-popover')).toHaveTextContent(
-      'Auto · Balanced',
-    );
-
-    await user.click(screen.getByTestId('priority-button'));
-
-    expect(mockSetValue).toHaveBeenCalledWith(
-      'prioritize',
-      RouterPriority.QUALITY,
-      {
-        shouldValidate: true,
-      },
-    );
-    expect(formValues.prioritize).toBe(RouterPriority.QUALITY);
-  });
-
-  it('selecting a concrete variant updates the form models', () => {
+  it('offers the models that fit the format', () => {
     render(<PromptBarModelControls {...baseProps} />);
 
-    capturedModelSelectorPopoverProps.onChange?.('models', [model.key]);
+    expect(picker.props?.models).toEqual([model]);
+    expect(picker.props?.selection).toEqual({
+      choiceId: '',
+      modelKey: model.key,
+    });
+  });
 
-    expect(mockSetValue).toHaveBeenCalledWith('autoSelectModel', false, {
-      shouldValidate: true,
+  it('hands the model choice back to Genfeed on Auto', () => {
+    render(<PromptBarModelControls {...baseProps} />);
+
+    act(() => picker.props?.onChange({ choiceId: '', modelKey: '' }));
+
+    expect(formValues).toMatchObject({
+      autoSelectModel: true,
+      models: [],
+      prioritize: RouterPriority.BALANCED,
     });
-    expect(mockSetValue).toHaveBeenCalledWith('models', [model.key], {
-      shouldDirty: false,
-      shouldValidate: false,
-    });
+  });
+
+  it('runs an exact model when one is picked', () => {
+    render(<PromptBarModelControls {...baseProps} />);
+
+    act(() => picker.props?.onChange({ choiceId: '', modelKey: model.key }));
+
     expect(formValues).toMatchObject({
       autoSelectModel: false,
       models: [model.key],
     });
   });
 
-  it('passes the mapped auto label to the shared selector', () => {
-    render(<PromptBarModelControls {...baseProps} />);
+  it('runs the model behind a picked result and keeps showing the result', () => {
+    const { rerender } = render(<PromptBarModelControls {...videoProps} />);
 
-    expect(capturedModelSelectorPopoverProps.autoLabel).toBe('Auto · Balanced');
+    act(() => picker.props?.onChange({ choiceId: 'hd', modelKey: '' }));
+
+    expect(formValues).toMatchObject({
+      autoSelectModel: false,
+      models: [hdModel.key],
+    });
+
+    rerender(
+      <PromptBarModelControls {...videoProps} watchedModels={[hdModel.key]} />,
+    );
+    expect(picker.props?.selection).toEqual({ choiceId: 'hd', modelKey: '' });
+  });
+
+  it('stops naming the result once another model is set on the form', () => {
+    const { rerender } = render(<PromptBarModelControls {...videoProps} />);
+    act(() => picker.props?.onChange({ choiceId: 'hd', modelKey: '' }));
+
+    rerender(
+      <PromptBarModelControls
+        {...videoProps}
+        watchedModels={[draftModel.key]}
+      />,
+    );
+
+    expect(picker.props?.selection).toEqual({
+      choiceId: '',
+      modelKey: draftModel.key,
+    });
   });
 });

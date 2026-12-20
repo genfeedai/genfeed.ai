@@ -1,9 +1,5 @@
 import { GenerationActionCardControls } from '@genfeedai/agent/components/GenerationActionCardControls';
-import {
-  ModelCategory,
-  ModelProvider,
-  RouterPriority,
-} from '@genfeedai/contracts';
+import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { OptionSelect } from '@ui/primitives/option-select';
 import { RectangleHorizontal } from 'lucide-react';
@@ -11,6 +7,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import messages from '../../../../apps/web/messages/en/agent.json';
+import uiMessages from '../../../../apps/web/messages/en/ui.json';
 import '../../tests/fixtures/generation-controls.browser.css';
 
 vi.mock('@genfeedai/helpers', async () => {
@@ -48,23 +45,25 @@ function renderControls(
   overrides: Partial<Parameters<typeof GenerationActionCardControls>[0]> = {},
 ) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ agent: messages }}>
+    <NextIntlClientProvider
+      locale="en"
+      messages={{ agent: messages, ui: uiMessages }}
+    >
       <div data-testid="column" style={{ width }}>
         <GenerationActionCardControls
           aspectRatio="16:9"
-          autoModelLabel="Auto"
           availableAspectRatios={['16:9', '1:1', '9:16']}
           duration={5}
           durationOptions={[]}
           estimatedCredits={14}
           filteredModels={[MODEL]}
-          isAutoMode={false}
+          hasImageInput={false}
           isDisabled={false}
           isEstimateAvailable
           isImage
           isPromptEmpty={false}
           maxOutputs={4}
-          modelKey={MODEL.key}
+          modelSelection={{ choiceId: '', modelKey: MODEL.key }}
           modelsError={null}
           modelsLoading={false}
           onAspectRatioChange={vi.fn()}
@@ -73,12 +72,10 @@ function renderControls(
           onGenerate={vi.fn()}
           onModelChange={vi.fn()}
           onOutputsChange={vi.fn()}
-          onPrioritizeChange={vi.fn()}
           onPromptChange={vi.fn()}
           onResolutionChange={vi.fn()}
           onRetryLoadModels={vi.fn()}
           outputs={1}
-          prioritize={RouterPriority.BALANCED}
           prompt="A tangerine microphone on deep navy"
           resolutionOptions={[]}
           showDecline

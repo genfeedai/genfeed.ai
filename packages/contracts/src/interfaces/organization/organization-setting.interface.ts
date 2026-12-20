@@ -1,5 +1,5 @@
 import type { AgentAutonomyMode } from '../..';
-import type { AppLocale } from '../../constants';
+import type { AppLocale } from '../../constants/locale.constant';
 import type { OrganizationModuleOverrides } from '../../constants/organization-modules.constant';
 import type { PublishingQuotaTier } from '../../constants/publishing-quota.constant';
 import type { ReleaseItemId } from '../../constants/release-items.constant';

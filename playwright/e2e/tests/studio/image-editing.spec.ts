@@ -239,8 +239,10 @@ for (const { model, editing } of [
       ).toBeVisible();
     }
     // Explicit model selection lives in Advanced; Auto delegates routing.
-    await selectAdvancedModel(page, flux ? 'FLUX.3' : 'Ideogram');
-    await page.keyboard.press('Escape');
+    await selectAdvancedModel(
+      page,
+      flux ? (editing ? 'FLUX.3 Edit' : 'FLUX.3') : 'Ideogram 4.5',
+    );
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     if (flux) {

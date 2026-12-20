@@ -3,6 +3,8 @@ import type { GenerationSetupValues } from '@genfeedai/contracts/interfaces/stud
 import { getGenerationSetup } from '@ui/dropdowns/generation-setup/generation-setup.store';
 
 export interface AgentGenerationPreference {
+  /** The result the user picked (Draft, HD…) in place of a model. */
+  choiceId?: string;
   /** Whether the shared setup scope has an explicit (`'user'`) model pick. */
   hasModelPreference: boolean;
   model: string;
@@ -12,13 +14,18 @@ export interface AgentGenerationPreference {
 
 /** Where a generation card's model selector starts. */
 export interface GenerationModelChoice {
+  /**
+   * The picked result. Its model is looked up at render time, so it follows
+   * the catalog; when no model serves it, the rest of this choice applies.
+   */
+  choiceId?: string;
   isAutoMode: boolean;
   /** Neither the user nor the request named a model or Auto. */
   isUnchosen: boolean;
   modelKey: string;
 }
 
-export const AUTO_MODEL_CHOICE: GenerationModelChoice = {
+const AUTO_MODEL_CHOICE: GenerationModelChoice = {
   isAutoMode: true,
   isUnchosen: false,
   modelKey: '',
@@ -67,6 +74,9 @@ export function readAgentGenerationPreference(
 ): AgentGenerationPreference {
   const setup = getGenerationSetup(scope, defaults);
   return {
+    ...(setup.sources.modelChoice === 'user' && setup.values.modelChoice
+      ? { choiceId: setup.values.modelChoice }
+      : {}),
     hasModelPreference: setup.sources.modelKey === 'user',
     model: setup.values.modelKey,
     outputs: setup.sources.outputs === 'user' ? setup.values.outputs : null,
@@ -79,6 +89,13 @@ export function resolveGenerationModelStart(
   preference: AgentGenerationPreference,
   requestedModel: string | undefined,
 ): GenerationModelChoice {
+  if (preference.choiceId) {
+    return {
+      ...AUTO_MODEL_CHOICE,
+      choiceId: preference.choiceId,
+      isUnchosen: true,
+    };
+  }
   const modelKey = preference.hasModelPreference
     ? preference.model
     : (requestedModel ?? '');

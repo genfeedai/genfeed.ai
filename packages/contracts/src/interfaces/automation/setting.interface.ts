@@ -3,7 +3,8 @@ import type {
   GenerationPriority,
   TrendNotificationFrequency,
 } from '../..';
-import type { AppLocale, ThemePreference } from '../../constants';
+import type { AppLocale } from '../../constants/locale.constant';
+import type { ThemePreference } from '../../constants/theme.constant';
 import type { IBaseEntity } from '../index';
 import type { DashboardPreferences } from '../settings/dashboard-settings.interface';
 

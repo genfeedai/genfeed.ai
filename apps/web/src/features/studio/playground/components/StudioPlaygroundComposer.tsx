@@ -68,6 +68,7 @@ export default function StudioPlaygroundComposer({
   crunEndFrameId,
   documentSeed,
   extraExtensions,
+  hasImageInput = false,
   isDragActive = false,
   isListening,
   isLoadingModels,
@@ -425,6 +426,7 @@ export default function StudioPlaygroundComposer({
               afterModel={identityFields}
               capabilities={capabilities}
               favoriteModelKeys={favoriteModelKeys}
+              hasImageInput={hasImageInput}
               inputControls={inputControls}
               isPresetsLoading={composerSetup.isPresetsLoading}
               lookOptions={composerSetup.lookOptions}
@@ -448,7 +450,6 @@ export default function StudioPlaygroundComposer({
               systemPresets={systemPresetOptions}
               reasons={composerSetup.reasons}
               setup={composerSetup.setupForComposer}
-              typeOptions={composerSetup.typeOptions}
             />
           ) : (
             identityFields
