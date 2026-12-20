@@ -506,7 +506,9 @@ describe('mounted saved receipt customer read flow', () => {
       }),
     );
     const view = render(<GenerationReceiptsContent />);
-    await screen.findByText('No generation receipts yet.');
+    await screen.findByRole('heading', { name: 'No generation receipts yet.' });
+    // Nothing to pick from, so the page does not ask for a selection.
+    expect(screen.queryByText('Select a generation to inspect.')).toBeNull();
     // The empty state names which generations write receipts, so an org
     // whose Library only holds Studio media does not read it as data loss.
     screen.getByText(
@@ -523,6 +525,7 @@ describe('mounted saved receipt customer read flow', () => {
     await screen.findByText(
       'Could not load saved generation details. Try again.',
     );
+    screen.getByRole('button', { name: 'Try again' });
     expect(screen.queryByText('PRIVATE')).toBeNull();
     let resolve!: (value: ReturnType<typeof axiosResponse>) => void;
     http.get.mockReturnValueOnce(

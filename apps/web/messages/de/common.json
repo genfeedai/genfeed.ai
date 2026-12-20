@@ -2156,7 +2156,8 @@
       "loading": "Wird geladen…",
       "loadingProgram": "Programm wird geladen",
       "loadingAgents": "Programm-Agenten werden geladen",
-      "notFound": "Programm nicht gefunden"
+      "notFound": "Programm nicht gefunden",
+      "title": "Programm"
     },
     "draftNotice": "Neue Programme starten als Entwürfe. Starten Sie das Programm auf seiner Detailseite, nachdem Sie Team und Budget geprüft haben.",
     "endDate": "Enddatum (optional)",
@@ -2950,7 +2951,21 @@
         "removeFailed": "Die Beobachtung dieses Kontos konnte nicht beendet werden"
       },
       "search": "Antworten durchsuchen",
-      "emptySearchTitle": "Keine Antworten entsprechen Ihrer Suche"
+      "emptySearchTitle": "Keine Antworten entsprechen Ihrer Suche",
+      "inbox": {
+        "unavailable": "Posteingang nicht verfügbar",
+        "clear": "Posteingang leer",
+        "clearX": "Keine unbeantworteten Kommentare in den letzten 24 Stunden. Verbinde X und veröffentliche etwas, oder schau wieder vorbei, wenn jemand geantwortet hat.",
+        "clearYouTube": "Keine unbeantworteten YouTube-Kommentare in den letzten 48 Stunden. Verbinde YouTube mit dieser Marke, oder schau wieder vorbei, wenn jemand kommentiert hat.",
+        "connect": "{platform} verbinden",
+        "connecting": "Verbindung wird hergestellt…",
+        "loadFailed": "Der Posteingang für Antworten konnte nicht geladen werden",
+        "retry": "Erneut versuchen",
+        "enable": "Automatische Antworten aktivieren",
+        "enabling": "Wird aktiviert…",
+        "onPost": "Zu: {preview}",
+        "onYourPost": "Zu deinem Beitrag"
+      }
     },
     "workflowBinding": {
       "description": "Der deterministische Workflow-Lauf verwendet diesen Graphen. Einstell-Presets legen eine Vorlage an, wenn er leer ist; wählen Sie einen Workflow, um einen dauerhaft festzulegen.",

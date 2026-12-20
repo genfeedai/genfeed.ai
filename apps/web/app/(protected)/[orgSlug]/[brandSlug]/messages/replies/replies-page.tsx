@@ -146,7 +146,7 @@ export default function RepliesPage() {
   const inboxError = isError
     ? error instanceof Error
       ? error.message
-      : 'Could not load replies inbox'
+      : translate('inbox.loadFailed')
     : null;
   const visibleItems = useMemo(
     () => filterInboxItems(items, search),
@@ -392,7 +392,7 @@ export default function RepliesPage() {
               size={ButtonSize.SM}
               variant={ButtonVariant.DEFAULT}
             >
-              {isEnabling ? 'Enabling…' : 'Enable auto-replies'}
+              {translate(isEnabling ? 'inbox.enabling' : 'inbox.enable')}
             </Button>
           }
         />
@@ -418,7 +418,9 @@ export default function RepliesPage() {
         <p className="text-sm text-muted-foreground">
           {translate('description')}
         </p>
-        {inboxError ? <Alert variant="destructive">{inboxError}</Alert> : null}
+        {inboxError && items.length > 0 ? (
+          <Alert variant="destructive">{inboxError}</Alert>
+        ) : null}
       </Card>
 
       {inboxPlatform === Platform.TWITTER ? <RepliesWarmupQueue /> : null}
@@ -437,36 +439,49 @@ export default function RepliesPage() {
           ))}
         </div>
       ) : search && items.length > 0 && visibleItems.length === 0 ? (
-        <Card
-          label={translate('emptySearchTitle')}
-          bodyClassName="flex flex-col"
-        />
+        <EmptyState surface="card" title={translate('emptySearchTitle')} />
       ) : items.length === 0 ? (
-        <Card
-          label={inboxError ? 'Inbox unavailable' : 'Inbox clear'}
-          description={
-            inboxError
-              ? inboxError
-              : isYouTubePlatform(inboxPlatform)
-                ? 'No unreplied YouTube comments in the last 48 hours — connect YouTube for this brand, or check back after people comment.'
-                : 'No unreplied comments in the last 24 hours — connect X and post, or check back after people reply.'
-          }
-          bodyClassName="flex flex-col"
-          headerAction={
-            <Button
-              isDisabled={isConnecting}
-              onClick={() => void handleConnectPlatform()}
-              size={ButtonSize.SM}
-              variant={ButtonVariant.SECONDARY}
-            >
-              {isConnecting
-                ? 'Connecting…'
-                : isYouTubePlatform(inboxPlatform)
-                  ? 'Connect YouTube'
-                  : 'Connect X'}
-            </Button>
-          }
-        />
+        <div role={inboxError ? 'alert' : undefined}>
+          <EmptyState
+            surface="card"
+            title={translate(inboxError ? 'inbox.unavailable' : 'inbox.clear')}
+            description={
+              inboxError ??
+              translate(
+                isYouTubePlatform(inboxPlatform)
+                  ? 'inbox.clearYouTube'
+                  : 'inbox.clearX',
+              )
+            }
+            actions={
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                {inboxError ? (
+                  <Button
+                    isDisabled={isFetching}
+                    label={translate('inbox.retry')}
+                    onClick={() => void loadInbox()}
+                    size={ButtonSize.SM}
+                  />
+                ) : null}
+                <Button
+                  isDisabled={isConnecting}
+                  label={
+                    isConnecting
+                      ? translate('inbox.connecting')
+                      : translate('inbox.connect', {
+                          platform: isYouTubePlatform(inboxPlatform)
+                            ? 'YouTube'
+                            : 'X',
+                        })
+                  }
+                  onClick={() => void handleConnectPlatform()}
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.SECONDARY}
+                />
+              </div>
+            }
+          />
+        </div>
       ) : (
         <div className="flex flex-col gap-4">
           {visibleItems.map((item) => {
@@ -477,8 +492,10 @@ export default function RepliesPage() {
                 label={`@${item.authorUsername.replace(LEADING_AT_SIGN_PATTERN, '')}`}
                 description={
                   item.parentPostPreview
-                    ? `On: ${item.parentPostPreview}`
-                    : 'On your post'
+                    ? translate('inbox.onPost', {
+                        preview: item.parentPostPreview,
+                      })
+                    : translate('inbox.onYourPost')
                 }
               >
                 <div className="flex flex-wrap items-center gap-2">

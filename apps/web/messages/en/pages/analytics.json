@@ -339,7 +339,6 @@
     "detail": {
       "loadingTitle": "Loading trend…",
       "notFound": "Trend not found",
-      "error": "Error",
       "goBack": "Go Back",
       "trendingTopic": "Trending Topic",
       "trendMetrics": "Trend Metrics",
@@ -376,7 +375,9 @@
       "related": {
         "title": "Cross-Platform Trends",
         "description": "Similar trends on other platforms"
-      }
+      },
+      "loadError": "Could not load this trend.",
+      "retry": "Try again"
     },
     "corpusHealth": {
       "title": "Source health",
@@ -506,7 +507,8 @@
         "ledger_usage_unavailable": "Current spending or reserved credits could not be verified.",
         "policy_unreadable": "The agent budget or posting policy could not be verified."
       }
-    }
+    },
+    "retry": "Try again"
   },
   "winners": {
     "allPosts": "All posts",

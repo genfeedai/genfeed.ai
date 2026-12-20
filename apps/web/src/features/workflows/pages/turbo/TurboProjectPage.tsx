@@ -18,6 +18,7 @@ import CollectionSection from '@ui/collection/CollectionSection';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import Field from '@ui/primitives/field';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
@@ -64,9 +65,13 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
   if (!project)
     return (
       <Container label={t('title')}>
-        <InlineMessage tone={error ? 'error' : 'muted'}>
-          {error || t('loading')}
-        </InlineMessage>
+        {error ? (
+          <div role="alert">
+            <EmptyState surface="card" title={error} />
+          </div>
+        ) : (
+          <InlineMessage tone="muted">{t('loading')}</InlineMessage>
+        )}
       </Container>
     );
   const projectName = project.name;
@@ -239,8 +244,8 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
           )}
         </div>
         {error && (
-          <div role="alert">
-            <p>{error}</p>
+          <div className="flex flex-col items-start gap-2">
+            <InlineMessage tone="error">{error}</InlineMessage>
             <Button
               variant={ButtonVariant.SECONDARY}
               onClick={() => void retrySave()}

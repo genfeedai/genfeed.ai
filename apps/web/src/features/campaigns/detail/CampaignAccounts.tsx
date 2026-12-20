@@ -1,10 +1,11 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -27,13 +28,14 @@ export default function CampaignAccounts({ brandId }: CampaignAccountsProps) {
           <InlineMessage tone="muted">{t('accounts.loading')}</InlineMessage>
         ) : isError ? (
           <div role="alert">
-            <p>{t('accounts.failed')}</p>
-            <Button
-              variant={ButtonVariant.SECONDARY}
-              onClick={() => void refetch()}
-            >
-              {t('accounts.retry')}
-            </Button>
+            <EmptyState
+              size={CardEmptySize.SM}
+              title={t('accounts.failed')}
+              action={{
+                label: t('accounts.retry'),
+                onClick: () => void refetch(),
+              }}
+            />
           </div>
         ) : accounts.length ? (
           <ul className="flex flex-col gap-2">

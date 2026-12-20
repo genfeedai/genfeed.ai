@@ -189,7 +189,11 @@ describe('StoryboardRunsList', () => {
 
     render(<StoryboardRunsList />);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Network down');
+    expect(
+      within(screen.getByRole('alert')).getByRole('heading', {
+        name: 'Network down',
+      }),
+    ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
     expect(mocks.loadMore).toHaveBeenCalledTimes(1);
   });

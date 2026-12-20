@@ -7,6 +7,7 @@ import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -24,7 +25,7 @@ export default function AgentSettingsShell({
   if (!brand)
     return (
       <Container label={t('title')}>
-        <p className="text-sm text-muted-foreground">{t('brandMissing')}</p>
+        <EmptyState surface="card" title={t('brandMissing')} />
       </Container>
     );
   return (

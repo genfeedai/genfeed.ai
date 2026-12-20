@@ -26,6 +26,7 @@ import {
   DialogHeaderClose,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import BrandFontsCard from '@/features/brands/components/brand-kit/BrandFontsCard';
@@ -77,7 +78,7 @@ export default function BrandKitPage() {
   if (!brand)
     return (
       <Container label={t('settingsAriaLabel')}>
-        <p className="text-sm text-muted-foreground">{t('brandMissing')}</p>
+        <EmptyState surface="card" title={t('brandMissing')} />
       </Container>
     );
 
