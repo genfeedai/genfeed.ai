@@ -3,20 +3,17 @@ import {
   AGENT_SIGNUP_TTL_MS,
   HOUR_MS,
 } from '@api/agent-auth/agent-signup.constants';
+import { isAgentSignupOpen } from '@api/agent-auth/utils/agent-signup-switch.util';
 import { resolveClientNetwork } from '@api/agent-auth/utils/client-network.util';
 import { hashToken, toBase64Url } from '@api/auth/shared/pkce.util';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
-import { isPaidStartEnforced } from '@api/collections/credits/services/never-paid-state.util';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { UserSetupService } from '@api/collections/users/services/user-setup.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { generateLabel } from '@api/shared/utils/label/label.util';
 import { ApiKeyCategory, ApiKeyScope } from '@genfeedai/contracts';
-import {
-  AGENT_SIGNUP_API_KEY_KIND,
-  AGENT_SIGNUP_FEATURE_FLAG,
-} from '@genfeedai/contracts/constants';
+import { AGENT_SIGNUP_API_KEY_KIND } from '@genfeedai/contracts/constants';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -118,14 +115,9 @@ export class AgentSignupService {
     };
   }
 
-  /** Only where a first payment exists, and only once an operator opens it. */
   private async assertOpen(): Promise<void> {
-    if (isPaidStartEnforced()) {
-      const { isResolved, settings } =
-        await this.platformSettingsService.getFeatureSettingsState();
-      if (isResolved && settings.flags[AGENT_SIGNUP_FEATURE_FLAG]) {
-        return;
-      }
+    if (await isAgentSignupOpen(this.platformSettingsService)) {
+      return;
     }
     throw new BadRequestException({
       error: 'anonymous_not_enabled',

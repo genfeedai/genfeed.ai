@@ -1,5 +1,7 @@
 import { HOUR_MS, MINUTE_MS } from '@api/agent-auth/agent-signup.constants';
+import { isAgentSignupOpen } from '@api/agent-auth/utils/agent-signup-switch.util';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -39,6 +41,7 @@ export class AgentSignupPaymentService {
   constructor(
     private readonly checkoutCustomerService: CheckoutCustomerService,
     private readonly configService: ConfigService,
+    private readonly platformSettingsService: PlatformSettingsService,
     private readonly prisma: PrismaService,
     private readonly stripeService: StripeService,
   ) {}
@@ -114,6 +117,11 @@ export class AgentSignupPaymentService {
     user: AuthenticatedUser,
     signupExpiresAt: Date,
   ): Promise<CheckoutSession> {
+    if (!(await isAgentSignupOpen(this.platformSettingsService))) {
+      throw new ServiceUnavailableException(
+        'New payment links are not available right now. Try again later.',
+      );
+    }
     const appUrl = this.configService.get('GENFEEDAI_APP_URL');
     const stripePriceId = this.configService.get('STRIPE_PRICE_PAYG');
     if (!appUrl || !stripePriceId) {

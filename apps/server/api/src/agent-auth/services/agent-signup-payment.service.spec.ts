@@ -1,9 +1,15 @@
 import { AgentSignupPaymentService } from '@api/agent-auth/services/agent-signup-payment.service';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import type { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
 import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
+import { AGENT_SIGNUP_FEATURE_FLAG } from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+
+vi.mock('@api/collections/credits/services/never-paid-state.util', () => ({
+  isPaidStartEnforced: () => true,
+}));
 
 type Signup = {
   checkoutSessionId: string | null;
@@ -78,6 +84,7 @@ function buildService({
       },
     },
   });
+  const flags = { [AGENT_SIGNUP_FEATURE_FLAG]: true };
   const read = (id: string) => {
     const session = sessions.get(id);
     if (!session) throw new Error(`No session ${id}`);
@@ -94,6 +101,12 @@ function buildService({
       get: (key: string) =>
         key === 'GENFEEDAI_APP_URL' ? appUrl : 'price_payg',
     }),
+    {
+      getFeatureSettingsState: async () => ({
+        isResolved: true,
+        settings: { flags },
+      }),
+    } as unknown as PlatformSettingsService,
     prisma,
     {
       createPaymentSession: async (...args: PaymentSessionArgs) => {
@@ -119,7 +132,7 @@ function buildService({
       },
     } as unknown as StripeService,
   );
-  return { customers, offers, read, service, sessions, signup };
+  return { customers, flags, offers, read, service, sessions, signup };
 }
 
 describe('AgentSignupPaymentService', () => {
@@ -194,6 +207,25 @@ describe('AgentSignupPaymentService', () => {
       ({ status }) => status === 'open',
     );
     expect(open.map(({ id }) => id)).toEqual([signup.checkoutSessionId]);
+  });
+
+  it('makes no new link while agent signup is switched off', async () => {
+    const { flags, read, service, sessions, signup } = buildService();
+    await service.getPayment(agent);
+    flags[AGENT_SIGNUP_FEATURE_FLAG] = false;
+
+    await expect(service.getPayment(agent)).resolves.toMatchObject({
+      checkout_url: 'https://checkout.example.com/cs_1',
+    });
+    read('cs_1').status = 'expired';
+    await expect(service.getPayment(agent)).rejects.toMatchObject({
+      status: 503,
+    });
+    expect(sessions.size).toBe(1);
+    signup.paidAt = NOW;
+    await expect(service.getPayment(agent)).resolves.toEqual({
+      payment_status: 'paid',
+    });
   });
 
   it('refuses a workspace about to expire', async () => {
