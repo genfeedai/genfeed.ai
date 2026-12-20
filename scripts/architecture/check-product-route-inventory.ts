@@ -157,6 +157,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/login/start',
     '/logout',
     '/oauth/:platform',
+    '/oauth/chat',
     '/oauth/cli',
     '/oauth/consent',
     '/reset-password',

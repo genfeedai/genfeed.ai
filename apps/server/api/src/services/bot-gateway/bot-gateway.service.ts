@@ -1,19 +1,22 @@
+import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
+import type {
+  BotChatIdentity,
+  LinkedAccountBrand,
+  ResolvedBotAccountLink,
+} from '@api/services/bot-account-links/interfaces/bot-account-link.interface';
 import { BotGenerationService } from '@api/services/bot-gateway/services/bot-generation.service';
 import { BotPlatformAdapterRegistryService } from '@api/services/bot-gateway/services/bot-platform-adapter-registry.service';
-import { BotUserResolverService } from '@api/services/bot-gateway/services/bot-user-resolver.service';
 import {
   BotCommandType,
   BotResponseType,
   CredentialPlatform,
 } from '@genfeedai/contracts';
-import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
 import type {
   IBotCallbackContext,
   IBotMessage,
   IBotPlatformAdapter,
   IBotResponse,
 } from '@genfeedai/contracts/interfaces';
-import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -24,17 +27,12 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 export class BotGatewayService {
   private readonly constructorName: string = String(this.constructor.name);
 
-  private readonly settingsUrl: string;
-
   constructor(
-    private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
     private readonly adapterRegistry: BotPlatformAdapterRegistryService,
-    private readonly userResolverService: BotUserResolverService,
+    private readonly accountLinks: BotAccountLinksService,
     private readonly generationService: BotGenerationService,
-  ) {
-    this.settingsUrl = `${this.configService.get('APP_URL')}${getConnectorsLandingPath('api-keys')}#telegram-integration`;
-  }
+  ) {}
 
   /**
    * Get adapter for a platform
@@ -103,12 +101,71 @@ export class BotGatewayService {
       case BotCommandType.STATUS:
         return this.handleStatusCommand(message);
 
+      case BotCommandType.LINK:
+        return this.handleLinkCommand(message);
+
+      case BotCommandType.UNLINK:
+        return this.handleUnlinkCommand(message);
+
       default:
         return {
           message: 'Unknown command',
           type: 'error',
         };
     }
+  }
+
+  /**
+   * Connect the sender's chat account. With a code the chat answers a link
+   * made in Genfeed; without one it offers a link to open in Genfeed. Either
+   * way nothing is connected until the person confirms it signed in.
+   */
+  private async handleLinkCommand(message: IBotMessage): Promise<IBotResponse> {
+    if (message.isSharedChat) {
+      return this.privateChatResponse();
+    }
+
+    if (message.linkCode) {
+      const claim = await this.accountLinks.claimFromChat(
+        message.linkCode,
+        this.identityOf(message),
+      );
+      switch (claim.status) {
+        case 'claimed':
+          return this.privateText(
+            `Almost done. Go back to Genfeed and confirm this chat account for ${claim.organizationLabel}. Only confirm if you opened the link from your own Genfeed account.`,
+          );
+        case 'connected-elsewhere':
+          return this.privateText(
+            'This chat account is already connected to another Genfeed account. Send /unlink first, then open the link again.',
+          );
+        case 'expired':
+          return this.privateText(
+            'This link has expired or was already used. Make a new one in your Genfeed settings, or send /link.',
+          );
+      }
+    }
+
+    if (await this.resolveSender(message)) {
+      return this.privateText(
+        'This chat account is already connected to Genfeed. Send /unlink to disconnect it.',
+      );
+    }
+    return this.connectResponse(message);
+  }
+
+  private async handleUnlinkCommand(
+    message: IBotMessage,
+  ): Promise<IBotResponse> {
+    const isUnlinked = await this.accountLinks.unlinkFromChat({
+      platform: message.platform,
+      remoteUserId: message.platformUserId,
+    });
+    return this.privateText(
+      isUnlinked
+        ? 'Disconnected. This chat account can no longer act for your Genfeed account.'
+        : 'This chat account is not connected to Genfeed.',
+    );
   }
 
   /**
@@ -122,25 +179,24 @@ export class BotGatewayService {
     if (!message.prompt || message.prompt.trim().length === 0) {
       return {
         message:
-          'Please provide a prompt. Usage: `/prompt-image your description here`',
+          'Please provide a prompt. Usage: /prompt-image your description here',
         type: 'text',
       };
     }
 
-    // Resolve user from platform credentials
-    const resolvedUser = await this.userResolverService.resolveUserWithBrand(
-      message.platform,
-      message.platformUserId,
-      message.brandName,
-    );
+    const account = await this.resolveSender(message);
+    if (!account) {
+      return this.connectResponse(message);
+    }
 
-    if (!resolvedUser) {
-      return {
-        message: `Your account is not connected. Please link your ${this.getPlatformLabel(
-          message.platform,
-        )} account at:\n${this.settingsUrl}`,
-        type: 'text',
-      };
+    let { brandId } = account;
+    if (message.brandName) {
+      const brands = await this.accountLinks.listBrands(account);
+      const brand = this.findBrand(brands, message.brandName);
+      if (!brand) {
+        return this.brandNotFoundResponse(message.brandName, brands);
+      }
+      brandId = brand.id;
     }
 
     const callbackContext: IBotCallbackContext = {
@@ -153,7 +209,11 @@ export class BotGatewayService {
     // Trigger generation
     try {
       const result = await this.generationService.triggerGeneration(
-        resolvedUser,
+        {
+          brandId,
+          organizationId: account.organizationId,
+          userId: account.userId,
+        },
         message.command,
         message.prompt,
         callbackContext,
@@ -189,47 +249,24 @@ export class BotGatewayService {
     if (!message.brandName) {
       return {
         message:
-          'Please specify a brand name. Usage: `/set-brand your-brand-name`',
+          'Please specify a brand name. Usage: /set-brand your-brand-name',
         type: 'text',
       };
     }
 
-    const resolvedUser = await this.userResolverService.resolveUser(
-      message.platform,
-      message.platformUserId,
-    );
-
-    if (!resolvedUser) {
-      return {
-        message: `Your account is not connected. Please link your ${this.getPlatformLabel(
-          message.platform,
-        )} account at:\n${this.settingsUrl}`,
-        type: 'text',
-      };
+    const account = await this.resolveSender(message);
+    if (!account) {
+      return this.connectResponse(message);
     }
 
-    // Try to find brand by name
-    const userWithBrand = await this.userResolverService.resolveUserWithBrand(
-      message.platform,
-      message.platformUserId,
-      message.brandName,
-    );
-
-    if (!userWithBrand || userWithBrand.brandId === resolvedUser.brandId) {
-      // Brand not found or same as current
-      const brands = await this.userResolverService.getUserBrands(
-        resolvedUser.organizationId,
-      );
-      const brandList = brands.map((b) => `• ${b.name}`).join('\n');
-
-      return {
-        message: `Brand "${message.brandName}" not found. Available brands:\n${brandList}`,
-        type: 'text',
-      };
+    const brands = await this.accountLinks.listBrands(account);
+    const brand = this.findBrand(brands, message.brandName);
+    if (!brand) {
+      return this.brandNotFoundResponse(message.brandName, brands);
     }
 
     return {
-      message: `Active brand set to: **${message.brandName}**\nFuture generations will use this brand's settings.`,
+      message: `Active brand set to: ${brand.label}\nFuture generations will use this brand's settings.`,
       type: 'text',
     };
   }
@@ -240,35 +277,86 @@ export class BotGatewayService {
   private async handleStatusCommand(
     message: IBotMessage,
   ): Promise<IBotResponse> {
-    const resolvedUser = await this.userResolverService.resolveUser(
-      message.platform,
-      message.platformUserId,
-    );
-
-    if (!resolvedUser) {
-      return {
-        message: `Your account is not connected. Please link your ${this.getPlatformLabel(
-          message.platform,
-        )} account at:\n${this.settingsUrl}`,
-        type: 'text',
-      };
+    const account = await this.resolveSender(message);
+    if (!account) {
+      return this.connectResponse(message);
     }
 
     // Get user's brands and credits
     const [brands, { balance }] = await Promise.all([
-      this.userResolverService.getUserBrands(resolvedUser.organizationId),
-      this.generationService.checkCredits(resolvedUser.organizationId, 0),
+      this.accountLinks.listBrands(account),
+      this.generationService.checkCredits(account.organizationId, 0),
     ]);
 
-    const currentBrand = brands.find((b) => b.id === resolvedUser.brandId);
+    const currentBrand = brands.find((brand) => brand.id === account.brandId);
     const brandList = brands
       .map(
-        (b) => `• ${b.name}${b.id === resolvedUser.brandId ? ' (active)' : ''}`,
+        (brand) =>
+          `• ${brand.label}${brand.id === account.brandId ? ' (active)' : ''}`,
       )
       .join('\n');
 
     return {
-      message: `**Account Status**\n\nCredits: ${balance}\nActive Brand: ${currentBrand?.name || 'Unknown'}\n\n**Available Brands:**\n${brandList}`,
+      message: `Account status\n\nCredits: ${balance}\nActive brand: ${currentBrand?.label || 'Unknown'}\n\nAvailable brands:\n${brandList}`,
+      type: 'text',
+    };
+  }
+
+  private resolveSender(
+    message: IBotMessage,
+  ): Promise<ResolvedBotAccountLink | null> {
+    return this.accountLinks.resolve(message.platform, message.platformUserId);
+  }
+
+  private identityOf(message: IBotMessage): BotChatIdentity {
+    return {
+      platform: message.platform,
+      remoteLabel: message.platformUserLabel,
+      remoteUserId: message.platformUserId,
+    };
+  }
+
+  /** Whoever opens the link may connect this chat account: show no one else. */
+  private async connectResponse(message: IBotMessage): Promise<IBotResponse> {
+    if (message.isSharedChat) {
+      return this.privateChatResponse();
+    }
+    const { url } = await this.accountLinks.startFromChat(
+      this.identityOf(message),
+    );
+    return {
+      ...this.privateText(
+        `Connect your ${this.getPlatformLabel(message.platform)} account to Genfeed to continue. The link works once, for 10 minutes. Do not share it.`,
+      ),
+      link: { label: 'Connect to Genfeed', url },
+    };
+  }
+
+  private privateChatResponse(): IBotResponse {
+    return this.privateText(
+      'Open a private chat with me and send /link to connect your Genfeed account.',
+    );
+  }
+
+  private privateText(message: string): IBotResponse {
+    return { isPrivate: true, message, type: 'text' };
+  }
+
+  private findBrand(
+    brands: LinkedAccountBrand[],
+    name: string,
+  ): LinkedAccountBrand | undefined {
+    const wanted = name.trim().toLowerCase();
+    return brands.find((brand) => brand.label.toLowerCase() === wanted);
+  }
+
+  private brandNotFoundResponse(
+    name: string,
+    brands: LinkedAccountBrand[],
+  ): IBotResponse {
+    const brandList = brands.map((brand) => `• ${brand.label}`).join('\n');
+    return {
+      message: `Brand "${name}" not found. Available brands:\n${brandList}`,
       type: 'text',
     };
   }

@@ -377,6 +377,7 @@ export * from './scheduler/status-transition.interface';
 export * from './services/admin.interface';
 export * from './services/auth-provider.interface';
 export * from './services/bot.interface';
+export * from './services/bot-account-link.interface';
 export * from './services/bot-gateway.interface';
 export * from './services/campaign.interface';
 export * from './services/file-queue.interface';

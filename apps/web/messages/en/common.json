@@ -640,6 +640,49 @@
         "cli": "CLI Authentication",
         "desktop": "Desktop Authentication"
       }
+    },
+    "chat": {
+      "title": "Connect chat account",
+      "subtitle": "Let this chat account work with your Genfeed account",
+      "client": {
+        "label": "Chat account",
+        "unknownAccount": "Not known yet",
+        "unknownApp": "Chat app"
+      },
+      "signedInAs": "Signed in as {email}",
+      "tryAgain": "Try again",
+      "loading": {
+        "title": "Checking the link",
+        "description": "This takes a moment."
+      },
+      "signIn": {
+        "title": "Sign in required",
+        "description": "Sign in to see which chat account wants to connect.",
+        "action": "Sign in"
+      },
+      "expired": {
+        "title": "This link no longer works",
+        "description": "Links work once and for a short time. Send /link in your private chat with Genfeed to get a new one."
+      },
+      "loadError": {
+        "title": "The link did not load",
+        "description": "Check your connection and try again."
+      },
+      "confirm": {
+        "title": "Is this your chat account?",
+        "description": "Messages from this {platform} account will act for you in {organization}. Connect it only if you opened this link from your own chat.",
+        "action": "Connect account",
+        "notMember": "You are not an active member of this workspace.",
+        "error": "The account was not connected. Try again."
+      },
+      "taken": {
+        "title": "Already connected elsewhere",
+        "description": "{account} is connected to another Genfeed account. Disconnect it there first."
+      },
+      "connected": {
+        "title": "Account connected",
+        "description": "Go back to {platform} and write to Genfeed. You can disconnect it in your personal settings."
+      }
     }
   },
   "onboarding": {
@@ -1372,6 +1415,31 @@
         "auto": "Auto — the Agent generates, writes brand context, and runs gated actions without asking. Sending to people or publishing still confirms.",
         "manual": "Manual — the Agent asks before spending credits, writing brand context, or running a gated action.",
         "plan": "Plan — the Agent drafts a plan with a credit estimate and runs it only after you approve."
+      },
+      "chatApps": {
+        "title": "Chat apps",
+        "description": "Write to Genfeed from the chat apps you already use. Only accounts you connect here can act for you.",
+        "accounts": "Connected accounts",
+        "loadError": "Your chat accounts did not load.",
+        "tryAgain": "Try again",
+        "connectDescription": "Scan a code with your phone, or open the chat on this device.",
+        "connect": "Connect",
+        "newCode": "Get a new code",
+        "scanDescription": "Scan the code with your phone, or open {platform} on this device, then press Start in the chat.",
+        "qr": "QR code that opens Genfeed in {platform}",
+        "open": "Open {platform}",
+        "waiting": "Waiting for {platform}. The code works until {time}.",
+        "confirmDescription": "{account} answered. Connect this account to {organization}?",
+        "confirm": "Connect account",
+        "cancel": "Cancel",
+        "connectedDescription": "{platform}, works in {organization}",
+        "disconnect": "Disconnect",
+        "disconnectAccount": "Disconnect {account}",
+        "disconnectError": "The account was not disconnected. Try again.",
+        "startError": "The code could not be created. Try again.",
+        "expired": "This code has expired.",
+        "taken": "This chat account is connected to another Genfeed account. Disconnect it there first.",
+        "confirmError": "The account was not connected. Try again."
       }
     },
     "skills": {

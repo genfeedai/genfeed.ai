@@ -8,6 +8,7 @@ import {
 import type {
   IBotMessage,
   IBotPlatformAdapter,
+  IBotReplyOptions,
 } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -124,10 +125,12 @@ export class SlackBotAdapter implements IBotPlatformAdapter {
     }
 
     const commandMap: Record<string, BotCommandType> = {
+      '/link': BotCommandType.LINK,
       '/prompt-image': BotCommandType.PROMPT_IMAGE,
       '/prompt-video': BotCommandType.PROMPT_VIDEO,
       '/set-brand': BotCommandType.SET_BRAND,
       '/status': BotCommandType.STATUS,
+      '/unlink': BotCommandType.UNLINK,
     };
 
     const botCommand = commandMap[command.command];
@@ -136,9 +139,12 @@ export class SlackBotAdapter implements IBotPlatformAdapter {
       return null;
     }
 
+    // Slack's own ids are only promised unique inside one workspace.
+    const platformUserId = `${command.team_id}:${command.user_id}`;
+
     this.loggerService.log(`${url} parsed command`, {
       command: botCommand,
-      platformUserId: command.user_id,
+      platformUserId,
     });
 
     return {
@@ -149,7 +155,8 @@ export class SlackBotAdapter implements IBotPlatformAdapter {
       command: botCommand,
       interactionToken: command.response_url,
       platform: this.platform,
-      platformUserId: command.user_id,
+      platformUserId,
+      platformUserLabel: command.user_name,
       prompt:
         botCommand === BotCommandType.PROMPT_IMAGE ||
         botCommand === BotCommandType.PROMPT_VIDEO
@@ -162,7 +169,10 @@ export class SlackBotAdapter implements IBotPlatformAdapter {
   buildImmediateResponse(
     type: BotResponseType,
     message?: string,
+    options?: IBotReplyOptions,
   ): Record<string, unknown> {
+    const text = this.escapeText(message || '');
+
     if (type === BotResponseType.PONG) {
       return { type: BotResponseType.PONG };
     }
@@ -178,15 +188,34 @@ export class SlackBotAdapter implements IBotPlatformAdapter {
       blocks: [
         {
           text: {
-            text: message || '',
+            text,
             type: 'mrkdwn',
           },
           type: 'section',
         },
+        ...(options?.link
+          ? [
+              {
+                text: {
+                  text: `<${options.link.url}|${options.link.label}>`,
+                  type: 'mrkdwn',
+                },
+                type: 'section',
+              },
+            ]
+          : []),
       ],
-      response_type: 'in_channel',
-      text: message || '',
+      response_type: options?.isPrivate ? 'ephemeral' : 'in_channel',
+      text,
     };
+  }
+
+  /** Slack reads these three characters as markup in every text field. */
+  private escapeText(text: string): string {
+    return text
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
   }
 
   async sendFollowupMessage(

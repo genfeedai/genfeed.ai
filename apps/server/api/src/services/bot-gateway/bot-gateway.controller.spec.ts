@@ -202,6 +202,7 @@ describe('BotGatewayController', () => {
       expect(discordAdapter.buildImmediateResponse).toHaveBeenCalledWith(
         BotResponseType.CHANNEL_MESSAGE,
         'Hello',
+        textResponse,
       );
       expect(result).toEqual({ data: { content: 'Hello' }, type: 4 });
     });
@@ -287,6 +288,34 @@ describe('BotGatewayController', () => {
 
       expect(result).toEqual({ ok: true });
       expect(botGatewayService.handleInteraction).not.toHaveBeenCalled();
+    });
+
+    it('passes the connect link on to the chat', async () => {
+      const link = { label: 'Open', url: 'https://app.example.com/x' };
+      telegramAdapter.validateSignature.mockResolvedValue(true);
+      telegramAdapter.getInteractionType.mockReturnValue(
+        BotInteractionType.APPLICATION_COMMAND,
+      );
+      telegramAdapter.parseMessage.mockReturnValue({ chatId: 'chat-123' });
+      botGatewayService.handleInteraction.mockResolvedValue({
+        isPrivate: true,
+        link,
+        message: 'Connect',
+        type: 'text',
+      });
+
+      await controller.handleTelegramEvent(
+        makeReq(Buffer.from('{}')),
+        {},
+        'valid-token',
+      );
+
+      expect(telegramAdapter.sendFollowupMessage).toHaveBeenCalledWith(
+        '',
+        'chat-123',
+        'Connect',
+        link,
+      );
     });
   });
 
