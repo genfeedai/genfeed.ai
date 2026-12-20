@@ -98,7 +98,7 @@ export function buildConnectOnboardingPrompt(endpoint: string): string {
     '',
     "If Genfeed isn't connected here yet, add it yourself if you can. If you can't, tell me exactly how to add it. Then wait while I sign up or sign in and approve access in my browser. If you need a restart to load it, tell me to paste this prompt again afterwards. Never ask me for a password, token, or API key in this chat.",
     '',
-    'Once it is connected, check my Genfeed account and set up my brand with me. If my account still needs its first payment, send me the payment link. Show me every post before you publish anything.',
+    'Once it is connected, check my Genfeed account and set up my brand with me. If my account still needs its first payment, send me the payment link. Show me every post and wait for my approval before you publish anything.',
   ].join('\n');
 }
 

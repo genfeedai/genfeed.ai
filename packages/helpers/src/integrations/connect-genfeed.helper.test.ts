@@ -112,6 +112,9 @@ describe('buildConnectOnboardingPrompt', () => {
     expect(prompt).toContain(
       'If my account still needs its first payment, send me the payment link',
     );
+    expect(prompt).toContain(
+      'Show me every post and wait for my approval before you publish anything.',
+    );
     expect(prompt).not.toMatch(/trial/i);
     expect(prompt).not.toMatch(/GENFEED_API_KEY|Bearer/);
   });
