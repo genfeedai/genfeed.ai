@@ -21,7 +21,6 @@ import type {
   IBulkRestoreResult,
   IBulkTagResult,
   IIngredient,
-  IIngredientGenerationCost,
   IIngredientLineagePage,
   IIngredientMetadataPatch,
   IIngredientVersionHistory,
@@ -713,21 +712,6 @@ export class IngredientsService<
       rootId: meta.rootId ?? ingredientId,
       versions,
     };
-  }
-
-  /** What a generated asset cost in credits; `credits` is null when nothing was charged. */
-  public async findGenerationCost(
-    id: string,
-    signal?: AbortSignal,
-  ): Promise<IIngredientGenerationCost> {
-    return await this.instance
-      .get<JsonApiResponseDocument>(
-        `${encodeURIComponent(id)}/generation-cost`,
-        {
-          signal,
-        },
-      )
-      .then((res) => this.extractResource<IIngredientGenerationCost>(res.data));
   }
 
   /**

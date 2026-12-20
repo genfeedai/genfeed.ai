@@ -535,6 +535,10 @@
     "elapsed": "{time} elapsed",
     "outputs": "{count} of {total} ready"
   },
+  "usageCostNote": {
+    "large": "Uses about {percent}% of your remaining usage",
+    "notEnough": "Not enough usage left"
+  },
   "postBatch": {
     "asset": {
       "thumbnail": "{name} thumbnail",

@@ -67,8 +67,6 @@ export interface GenerationSetupImageEditingMode {
 
 /** Video Draft switch in the Type menu; `isEnabled` means Generate submits the cheap preview. */
 interface GenerationSetupVideoDraftMode {
-  /** The preview's price, shown beside the switch once it is known. */
-  credits?: number | null;
   isEnabled: boolean;
   onChange: (next: boolean) => void;
 }

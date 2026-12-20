@@ -1,7 +1,6 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { isLibraryReferenceOrigin } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -11,7 +10,6 @@ import { MusicsService } from '@services/ingredients/musics.service';
 import { VideosService } from '@services/ingredients/videos.service';
 import { VoicesService } from '@services/ingredients/voices.service';
 import { useMemo } from 'react';
-import { useIngredientGenerationCost } from '@/components/ingredients/inspector/use-ingredient-generation-cost';
 
 interface ReceiptServices {
   images: ImagesService;
@@ -115,21 +113,12 @@ export function useStudioInspectorAsset({
     isReceiptReadEnabled &&
     !currentReceipt &&
     (receiptQuery.isError || receiptQuery.data !== undefined);
-  // Uploads and imports were never charged; an asset may not carry its origin
-  // yet, so only a known reference origin skips the read. A job that only has
-  // an ingredient id is priced from the receipt asset once it loads.
-  const costAsset = ingredient ?? currentReceipt;
-  const generationCost = useIngredientGenerationCost(
-    costAsset?.id ?? '',
-    Boolean(costAsset) && !isLibraryReferenceOrigin(costAsset?.origin),
-  );
   const continuationJob = currentReceipt
     ? { ...job, ingredient: currentReceipt }
     : job;
   return {
     continuationJob,
     currentReceipt,
-    generationCost,
     ingredient,
     ingredientId,
     isOwnReceipt,
