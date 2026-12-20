@@ -92,6 +92,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   WORKFLOW_CONTINUATION_RECONCILE: 'workflow-continuation-reconcile',
   WORKSPACE_TASK_ROLLUP_RECOVERY: 'workspace-task-rollup-recovery',
   AGENT_TRANSFER_RECOVERY: 'agent-transfer-recovery',
+  X_MENTION_SUBSCRIPTION: 'x-mention-subscription',
   X_REPLY_WATCH: 'x-reply-watch',
   AVATAR_TWIN_TRACKING: 'avatar-twin-tracking',
   EXTERNAL_VOICE_CATALOG_SYNC: 'external-voice-catalog-sync',
@@ -413,6 +414,11 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   // never reached the master (a lost event, or a render that never reported).
   [PLATFORM_SCHEDULED_TASKS.AGENT_TRANSFER_RECOVERY]: {
     pattern: '*/5 * * * *',
+    timezone: 'UTC',
+  },
+  [PLATFORM_SCHEDULED_TASKS.X_MENTION_SUBSCRIPTION]: {
+    // Every 15 minutes, off the hour so it misses the hourly sweeps.
+    pattern: '7,22,37,52 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.X_REPLY_WATCH]: {
