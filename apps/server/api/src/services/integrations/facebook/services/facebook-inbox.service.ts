@@ -16,6 +16,7 @@ import {
   FACEBOOK_MESSENGER_SCOPE,
   FACEBOOK_MESSENGER_WEBHOOK_FIELD,
   FACEBOOK_PAGE_WEBHOOK_SCOPE,
+  MESSENGER_BOT_WEBHOOK_FIELDS,
 } from '@genfeedai/contracts/constants';
 import type {
   IFacebookGraphConversation,
@@ -49,7 +50,7 @@ export class FacebookInboxService {
   private readonly apiBase: string;
 
   constructor(
-    configService: ConfigService,
+    private readonly configService: ConfigService,
     @Inject(SERVER_TOKENS.credentials)
     private readonly credentialsService: ServerCredentialStore,
     private readonly facebookService: FacebookService,
@@ -92,7 +93,15 @@ export class FacebookInboxService {
             subscribed_fields: [
               FACEBOOK_FEED_WEBHOOK_FIELD,
               ...(access.grantedScopes?.includes(FACEBOOK_MESSENGER_SCOPE)
-                ? [FACEBOOK_MESSENGER_WEBHOOK_FIELD]
+                ? [
+                    FACEBOOK_MESSENGER_WEBHOOK_FIELD,
+                    // This call replaces the Page's fields, and Genfeed's own
+                    // Page must keep those its chat with people runs on.
+                    ...(access.pageId ===
+                    this.configService.get('MESSENGER_PAGE_ID')
+                      ? MESSENGER_BOT_WEBHOOK_FIELDS
+                      : []),
+                  ]
                 : []),
             ].join(','),
           },

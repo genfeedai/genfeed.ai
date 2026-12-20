@@ -148,7 +148,6 @@
   "apps/server/api/src/collections/skills/controllers/skill-library.controller.ts": 7,
   "apps/server/api/src/collections/skills/controllers/skill-package-import.controller.ts": 1,
   "apps/server/api/src/collections/skills/controllers/skills.controller.ts": 3,
-  "apps/server/api/src/collections/social-inbox/controllers/facebook-webhook.controller.ts": 1,
   "apps/server/api/src/collections/social-inbox/controllers/instagram-webhook.controller.ts": 1,
   "apps/server/api/src/collections/social-sources/controllers/social-sources.controller.ts": 7,
   "apps/server/api/src/collections/social-sources/controllers/social-timeline.controller.ts": 2,

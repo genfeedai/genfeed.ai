@@ -1,6 +1,6 @@
 'use client';
 
-import { ComponentSize, formatPlatformLabel } from '@genfeedai/contracts';
+import { ComponentSize, formatChatAppLabel } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthUser } from '@hooks/auth/use-auth-user/use-auth-user';
@@ -54,7 +54,7 @@ export default function ChatAccountLinkPage() {
   });
 
   const account = challenge.data?.sender?.label;
-  const platform = formatPlatformLabel(challenge.data?.platform) ?? '';
+  const platform = formatChatAppLabel(challenge.data?.platform) ?? '';
   const email = user?.primaryEmailAddress?.emailAddress;
   const confirmStatus = confirm.error ? getErrorStatus(confirm.error) : null;
   const isLinkSpent =

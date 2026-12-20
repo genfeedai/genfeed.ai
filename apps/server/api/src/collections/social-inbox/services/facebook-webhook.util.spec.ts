@@ -112,6 +112,21 @@ describe('extractFacebookInboxPageIds', () => {
 
       expect(extractFacebookInboxPageIds(body)).toEqual([PAGE_ID]);
     });
+
+    it("leaves messages to Genfeed's own Page to the agent, and keeps its comments", () => {
+      const messageOnly = {
+        entry: [{ id: PAGE_ID, messaging: [message] }],
+        object: 'page',
+      };
+
+      expect(extractFacebookInboxPageIds(messageOnly, PAGE_ID)).toEqual([]);
+      expect(extractFacebookInboxPageIds(messageOnly, '2020')).toEqual([
+        PAGE_ID,
+      ]);
+      expect(
+        extractFacebookInboxPageIds(delivery(NEW_COMMENT), PAGE_ID),
+      ).toEqual([PAGE_ID]);
+    });
   });
 
   it.each([[null], [undefined], ['text'], [{ entry: 'x', object: 'page' }]])(

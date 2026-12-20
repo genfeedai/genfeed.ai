@@ -137,6 +137,14 @@ export const mediumSchema = {
 };
 
 /**
+ * Genfeed's own Facebook Page, which people write to on Messenger (optional)
+ */
+export const messengerSchema = {
+  MESSENGER_PAGE_ACCESS_TOKEN: Joi.string().optional().allow(''),
+  MESSENGER_PAGE_ID: Joi.string().optional().allow(''),
+};
+
+/**
  * Fanvue API (optional integration)
  */
 export const fanvueSchema = {
@@ -251,6 +259,7 @@ export const allSocialSchema = {
   ...redditSchema,
   ...linkedinSchema,
   ...mediumSchema,
+  ...messengerSchema,
   ...fanvueSchema,
   ...threadsSchema,
   ...slackSchema,

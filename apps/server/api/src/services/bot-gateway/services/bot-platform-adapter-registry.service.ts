@@ -1,4 +1,5 @@
 import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bot.adapter';
+import { MessengerBotAdapter } from '@api/services/bot-gateway/adapters/messenger-bot.adapter';
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
 import { WhatsappBotAdapter } from '@api/services/bot-gateway/adapters/whatsapp-bot.adapter';
@@ -17,12 +18,14 @@ export class BotPlatformAdapterRegistryService {
 
   constructor(
     private readonly discordAdapter: DiscordBotAdapter,
+    private readonly messengerAdapter: MessengerBotAdapter,
     private readonly slackAdapter: SlackBotAdapter,
     private readonly telegramAdapter: TelegramBotAdapter,
     private readonly whatsappAdapter: WhatsappBotAdapter,
   ) {
     this.adapters = new Map();
     this.adapters.set(CredentialPlatform.DISCORD, this.discordAdapter);
+    this.adapters.set(CredentialPlatform.FACEBOOK, this.messengerAdapter);
     this.adapters.set(CredentialPlatform.SLACK, this.slackAdapter);
     this.adapters.set(CredentialPlatform.TELEGRAM, this.telegramAdapter);
     this.adapters.set(CredentialPlatform.WHATSAPP, this.whatsappAdapter);

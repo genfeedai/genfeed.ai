@@ -3,6 +3,7 @@ import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bo
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
 import { WhatsappBotAdapter } from '@api/services/bot-gateway/adapters/whatsapp-bot.adapter';
+import { sendBotCommandReply } from '@api/services/bot-gateway/bot-command-reply.util';
 import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service';
 import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service';
 import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
@@ -291,21 +292,10 @@ export class BotGatewayController {
       CredentialPlatform.WHATSAPP,
       body,
     );
-    if (response.type === 'media' && response.mediaUrl && response.mediaType) {
-      await this.whatsappAdapter.sendFollowupMedia(
-        '',
-        sender.remoteUserId,
-        response.mediaUrl,
-        response.mediaType,
-        response.message,
-      );
-      return;
-    }
-    await this.whatsappAdapter.sendFollowupMessage(
-      '',
+    await sendBotCommandReply(
+      this.whatsappAdapter,
       sender.remoteUserId,
-      response.message || 'Command processed',
-      response.link,
+      response,
     );
   }
 

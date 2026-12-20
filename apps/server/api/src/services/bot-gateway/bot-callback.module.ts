@@ -1,13 +1,16 @@
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bot.adapter';
+import { MessengerBotAdapter } from '@api/services/bot-gateway/adapters/messenger-bot.adapter';
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
 import { WhatsappBotAdapter } from '@api/services/bot-gateway/adapters/whatsapp-bot.adapter';
+import { MessengerChatTransport } from '@api/services/bot-gateway/chat/messenger-chat.transport';
 import { WhatsappChatTransport } from '@api/services/bot-gateway/chat/whatsapp-chat.transport';
 import { BotCallbackContextService } from '@api/services/bot-gateway/services/bot-callback-context.service';
 import { BotCallbackResponderService } from '@api/services/bot-gateway/services/bot-callback-responder.service';
 import { BotPlatformAdapterRegistryService } from '@api/services/bot-gateway/services/bot-platform-adapter-registry.service';
 import { CacheModule } from '@api/services/cache/cache.module';
+import { MessengerBotApiModule } from '@api/services/integrations/facebook/messenger-bot-api.module';
 import { WhatsappApiModule } from '@api/services/integrations/whatsapp/whatsapp-api.module';
 import { ConfigModule } from '@libs/config/config.module';
 import { HttpModule } from '@nestjs/axios';
@@ -26,6 +29,8 @@ import { Module } from '@nestjs/common';
     BotCallbackResponderService,
     BotPlatformAdapterRegistryService,
     DiscordBotAdapter,
+    MessengerBotAdapter,
+    MessengerChatTransport,
     SlackBotAdapter,
     TelegramBotAdapter,
     WhatsappBotAdapter,
@@ -35,6 +40,7 @@ import { Module } from '@nestjs/common';
     CacheModule,
     ConfigModule,
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
+    MessengerBotApiModule,
     WhatsappApiModule,
   ],
   providers: [
@@ -42,6 +48,8 @@ import { Module } from '@nestjs/common';
     BotCallbackResponderService,
     BotPlatformAdapterRegistryService,
     DiscordBotAdapter,
+    MessengerBotAdapter,
+    MessengerChatTransport,
     SlackBotAdapter,
     TelegramBotAdapter,
     WhatsappBotAdapter,

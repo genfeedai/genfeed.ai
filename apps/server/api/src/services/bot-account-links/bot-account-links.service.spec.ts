@@ -513,6 +513,28 @@ describe('BotAccountLinksService', () => {
       );
       expect(url).toBe(`https://wa.me/14155238886?text=%2Flink%20${code}`);
     });
+
+    it("opens Messenger on Genfeed's Page with the code, once Messenger is set up", async () => {
+      const { settings, signedIn } = setup();
+      await expect(
+        signedIn(ADA).startFromWeb(CredentialPlatform.FACEBOOK),
+      ).rejects.toMatchObject({ status: 503 });
+
+      Object.assign(settings, {
+        FACEBOOK_APP_SECRET: 'secret',
+        MESSENGER_PAGE_ACCESS_TOKEN: 'token',
+        MESSENGER_PAGE_ID: '1234567890',
+      });
+
+      expect((await signedIn(ADA).list()).startablePlatforms).toEqual([
+        CredentialPlatform.TELEGRAM,
+        CredentialPlatform.FACEBOOK,
+      ]);
+      const { code, url } = await signedIn(ADA).startFromWeb(
+        CredentialPlatform.FACEBOOK,
+      );
+      expect(url).toBe(`https://m.me/1234567890?ref=${code}`);
+    });
   });
 
   describe('a chat account that is already connected', () => {
