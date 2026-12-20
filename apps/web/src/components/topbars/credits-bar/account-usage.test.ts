@@ -3,26 +3,34 @@ import { getAccountUsage } from './account-usage';
 
 const RESET_AT = '2027-01-12T00:00:00.000Z';
 
-function planUsage(
-  balance: number | null,
-  cycleUsed: number,
-  planLimit = 5_900,
-) {
-  return getAccountUsage({
-    balance,
-    creditsBreakdown: {
-      cycleUsed,
-      planLimit,
-      remainingPercent: 50,
-      usageResetAt: RESET_AT,
-    },
-    lowCreditThreshold: 500,
-  });
-}
-
 describe('getAccountUsage with a plan', () => {
-  it('counts spend even when extra usage keeps the wallet above the plan', () => {
-    expect(planUsage(10_171, 1_629)).toEqual({
+  function planUsage(
+    percentUsed: number,
+    {
+      balance = 5_000,
+      extraUsageUsd = 0,
+      resetsAt = RESET_AT,
+    }: {
+      balance?: number | null;
+      extraUsageUsd?: number;
+      resetsAt?: string | null;
+    } = {},
+  ) {
+    return getAccountUsage({
+      balance,
+      creditsBreakdown: {
+        remainingPercent: 50,
+        usage: {
+          extraUsageUsd,
+          included: { percentUsed, period: 'month', resetsAt },
+        },
+      },
+      lowCreditThreshold: 500,
+    });
+  }
+
+  it('shows the share of the plan used, its reset date and extra usage', () => {
+    expect(planUsage(27.61, { extraUsageUsd: 59 })).toEqual({
       direction: 'used',
       hasExtraUsage: true,
       percent: 27,
@@ -31,58 +39,30 @@ describe('getAccountUsage with a plan', () => {
     });
   });
 
-  it('caps usage at the plan and leaves the rest as extra', () => {
-    expect(planUsage(3_000, 8_000)).toMatchObject({
-      hasExtraUsage: true,
-      percent: 100,
-    });
-  });
-
-  it('follows the wallet when it holds less than the ledger implies', () => {
-    expect(planUsage(590, 0)).toMatchObject({
-      hasExtraUsage: false,
-      percent: 90,
-    });
-  });
-
-  it('keeps a whole percent whole', () => {
-    expect(planUsage(42, 0, 100)).toMatchObject({ percent: 58 });
-  });
-
   it('says 100% only when the plan is really used up', () => {
-    expect(planUsage(1, 5_899)).toMatchObject({ percent: 99, status: 'low' });
-    expect(planUsage(0, 5_900)).toMatchObject({
+    expect(planUsage(99.98, { balance: 1 })).toMatchObject({
+      hasExtraUsage: false,
+      percent: 99,
+      status: 'low',
+    });
+    expect(planUsage(100, { balance: 0 })).toMatchObject({
       percent: 100,
       status: 'empty',
     });
   });
 
-  // A hold settled after a plan renewal left the balance under it (#11770):
-  // the wallet owes credits, and the share must not invent any.
-  it('reads a wallet in debt as used up, with no extra usage', () => {
-    expect(planUsage(-50, 0)).toMatchObject({
-      hasExtraUsage: false,
-      percent: 100,
-      status: 'empty',
-    });
-  });
-
-  it('gives no share while the balance is unknown', () => {
-    expect(planUsage(null, 10)).toMatchObject({
-      hasExtraUsage: false,
-      percent: null,
+  it('gives no warning while the balance is unknown', () => {
+    expect(planUsage(40, { balance: null })).toMatchObject({
+      percent: 40,
       status: 'unknown',
     });
   });
 
-  it('gives no reset date when the plan does not reset', () => {
-    expect(
-      getAccountUsage({
-        balance: 10,
-        creditsBreakdown: { cycleUsed: 0, planLimit: 10 },
-        lowCreditThreshold: null,
-      }).resetAt,
-    ).toBeNull();
+  it('gives no reset date when the plan is ending', () => {
+    expect(planUsage(40, { resetsAt: null })).toMatchObject({
+      percent: 40,
+      resetAt: null,
+    });
   });
 });
 
@@ -91,9 +71,8 @@ describe('getAccountUsage without a plan', () => {
     return getAccountUsage({
       balance,
       creditsBreakdown: {
-        planLimit: 0,
         remainingPercent,
-        usageResetAt: RESET_AT,
+        usage: { extraUsageUsd: 6.2, included: null },
       },
       lowCreditThreshold: 100,
     });

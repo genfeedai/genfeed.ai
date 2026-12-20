@@ -9,7 +9,7 @@ export interface AccountUsageInput {
   balance: number | null;
   creditsBreakdown: Pick<
     ICreditsBreakdown,
-    'cycleUsed' | 'planLimit' | 'remainingPercent' | 'usageResetAt'
+    'remainingPercent' | 'usage'
   > | null;
   /** Server-computed. Null means unknown: no low warning. */
   lowCreditThreshold: number | null;
@@ -31,16 +31,10 @@ function getUsageStatus(
 }
 
 /**
- * Turns the single wallet into a share of usage, so screens never show a
- * credit total.
+ * Turns the wallet into a share of usage, so screens never show a credit total.
  *
- * With a plan it is the share of the plan used. Spend comes from the ledger
- * and is charged to the plan first; whatever the wallet holds beyond the
- * plan's remainder is extra usage. When the wallet holds less than the ledger
- * implies (a shared wallet, a debt), the wallet wins: the share must not
- * promise usage the account cannot spend.
- *
- * Without a plan nothing resets, so it is the share left of what was added.
+ * With a plan it is the share of the plan used, as the server reports it.
+ * Without one nothing resets, so it is the share left of what was added.
  */
 export function getAccountUsage({
   balance,
@@ -48,32 +42,15 @@ export function getAccountUsage({
   lowCreditThreshold,
 }: AccountUsageInput): UsageShare {
   const status = getUsageStatus(balance, lowCreditThreshold);
-  const planLimit = creditsBreakdown?.planLimit ?? 0;
+  const usage = creditsBreakdown?.usage;
 
-  if (planLimit > 0) {
-    const resetAt = creditsBreakdown?.usageResetAt ?? null;
-    if (balance === null) {
-      return {
-        direction: 'used',
-        hasExtraUsage: false,
-        percent: null,
-        resetAt,
-        status,
-      };
-    }
-
-    const ledgerUsed = Math.min(
-      planLimit,
-      Math.max(0, creditsBreakdown?.cycleUsed ?? 0),
-    );
-    const planLeft = Math.max(0, Math.min(balance, planLimit - ledgerUsed));
-
+  if (usage?.included) {
     return {
       direction: 'used',
-      hasExtraUsage: balance > planLeft,
+      hasExtraUsage: usage.extraUsageUsd > 0,
       // Rounded down, so 100% means the plan is really used up.
-      percent: Math.floor(((planLimit - planLeft) * 100) / planLimit),
-      resetAt,
+      percent: Math.floor(usage.included.percentUsed),
+      resetAt: usage.included.resetsAt,
       status,
     };
   }

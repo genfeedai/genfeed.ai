@@ -254,7 +254,14 @@ describe('SettingsCreditsPage', () => {
         planLimit: 5900,
         remainingPercent: 91.03,
         total: 5361.8,
-        usageResetAt: '2026-07-01T12:00:00.000Z',
+        usage: {
+          extraUsageUsd: 0,
+          included: {
+            percentUsed: 9.12,
+            period: 'month',
+            resetsAt: '2026-07-01T12:00:00.000Z',
+          },
+        },
       },
       isLoading: false,
     });

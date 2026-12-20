@@ -20,6 +20,7 @@ import {
   creditTransactionOptions,
 } from '@api/collections/credits/services/credit-transaction-options';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
+import { readCreditUsage } from '@api/collections/credits/services/credit-usage-summary.util';
 import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
@@ -42,9 +43,11 @@ import type {
   IBindCreditReservationOutputInput,
   ICreditReservation,
   ICreditsUtilsService,
+  ICreditUsage,
   ICreditWalletSnapshot,
   ICycleRemainingMetrics,
   IDeductCreditsOptions,
+  IPlanUsagePeriod,
   IReleaseCreditReservationInput,
   IReserveCreditsInput,
   ISettleCreditReservationInput,
@@ -840,6 +843,18 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     );
 
     return { cycleTotal, cycleUsed, remainingPercent };
+  }
+
+  async getCreditUsage(
+    organizationId: string,
+    planPeriod: IPlanUsagePeriod | null,
+  ): Promise<ICreditUsage> {
+    return await readCreditUsage({
+      organizationId,
+      planPeriod,
+      prisma: this.prisma,
+      readWallet: (tx) => this.getWalletSnapshot(organizationId, tx),
+    });
   }
 
   async resetOrganizationCredits(

@@ -175,6 +175,31 @@
         "auto": "Automático: el agente genera, escribe contexto de marca y ejecuta acciones protegidas sin preguntar. Enviar a personas y publicar siguen pidiendo confirmación.",
         "manual": "Manual: el agente pregunta antes de gastar créditos, escribir contexto de marca o ejecutar una acción protegida.",
         "plan": "Plan: el agente redacta un plan con una estimación de créditos y solo lo ejecuta después de tu aprobación."
+      },
+      "chatApps": {
+        "title": "Aplicaciones de chat",
+        "description": "Escribe a Genfeed desde las aplicaciones de chat que ya usas. Solo las cuentas que conectes aquí pueden actuar por ti.",
+        "accounts": "Cuentas conectadas",
+        "loadError": "Tus cuentas de chat no se cargaron.",
+        "tryAgain": "Reintentar",
+        "connectDescription": "Escanea un código con tu teléfono o abre el chat en este dispositivo.",
+        "connect": "Conectar",
+        "newCode": "Obtener otro código",
+        "scanDescription": "Escanea el código con tu teléfono o abre {platform} en este dispositivo y pulsa Iniciar en el chat.",
+        "qr": "Código QR que abre Genfeed en {platform}",
+        "open": "Abrir {platform}",
+        "waiting": "Esperando a {platform}. El código funciona hasta las {time}.",
+        "confirmDescription": "{account} respondió. ¿Conectar esta cuenta a {organization}?",
+        "confirm": "Conectar cuenta",
+        "cancel": "Cancelar",
+        "connectedDescription": "{platform}, trabaja en {organization}",
+        "disconnect": "Desconectar",
+        "disconnectAccount": "Desconectar {account}",
+        "disconnectError": "La cuenta no se desconectó. Inténtalo de nuevo.",
+        "startError": "No se pudo crear el código. Inténtalo de nuevo.",
+        "expired": "Este código ha caducado.",
+        "taken": "Esta cuenta de chat está conectada a otra cuenta o espacio de trabajo de Genfeed. Envía primero /unlink en el chat.",
+        "confirmError": "La cuenta no se conectó. Inténtalo de nuevo."
       }
     },
     "creditsBalance": {
@@ -2110,6 +2135,49 @@
       "title": {
         "cli": "Autenticación de la CLI",
         "desktop": "Autenticación del escritorio"
+      }
+    },
+    "chat": {
+      "title": "Conectar cuenta de chat",
+      "subtitle": "Permite que esta cuenta de chat trabaje con tu cuenta de Genfeed",
+      "client": {
+        "label": "Cuenta de chat",
+        "unknownAccount": "Aún desconocida",
+        "unknownApp": "Aplicación de chat"
+      },
+      "signedInAs": "Sesión iniciada como {email}",
+      "tryAgain": "Reintentar",
+      "loading": {
+        "title": "Comprobando el enlace",
+        "description": "Tarda un momento."
+      },
+      "signIn": {
+        "title": "Inicia sesión",
+        "description": "Inicia sesión para ver qué cuenta de chat quiere conectarse.",
+        "action": "Iniciar sesión"
+      },
+      "expired": {
+        "title": "Este enlace ya no funciona",
+        "description": "Los enlaces sirven una vez y por poco tiempo. Envía /link en tu chat privado con Genfeed para obtener otro."
+      },
+      "loadError": {
+        "title": "El enlace no se cargó",
+        "description": "Comprueba tu conexión e inténtalo de nuevo."
+      },
+      "confirm": {
+        "title": "¿Es tu cuenta de chat?",
+        "description": "Los mensajes de esta cuenta de {platform} actuarán por ti en {organization}. Conéctala solo si abriste este enlace desde tu propio chat.",
+        "action": "Conectar cuenta",
+        "notMember": "No eres miembro activo de este espacio de trabajo.",
+        "error": "La cuenta no se conectó. Inténtalo de nuevo."
+      },
+      "taken": {
+        "title": "Ya está conectada en otro sitio",
+        "description": "{account} está conectada a otra cuenta o espacio de trabajo de Genfeed. Envía primero /unlink en el chat."
+      },
+      "connected": {
+        "title": "Cuenta conectada",
+        "description": "Vuelve a {platform} y escribe a Genfeed. Puedes desconectarla en tus ajustes personales."
       }
     }
   },

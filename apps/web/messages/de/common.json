@@ -175,6 +175,31 @@
         "auto": "Automatisch: Der Agent generiert, schreibt Markenkontext und führt geschützte Aktionen ohne Rückfrage aus. Das Senden an Personen und das Veröffentlichen müssen weiterhin bestätigt werden.",
         "manual": "Manuell: Der Agent fragt nach, bevor er Credits ausgibt, Markenkontext schreibt oder eine geschützte Aktion ausführt.",
         "plan": "Plan: Der Agent entwirft einen Plan mit Credit-Schätzung und führt ihn erst nach Ihrer Freigabe aus."
+      },
+      "chatApps": {
+        "title": "Chat-Apps",
+        "description": "Schreibe Genfeed aus den Chat-Apps, die du schon nutzt. Nur Konten, die du hier verbindest, können für dich handeln.",
+        "accounts": "Verbundene Konten",
+        "loadError": "Deine Chat-Konten wurden nicht geladen.",
+        "tryAgain": "Erneut versuchen",
+        "connectDescription": "Scanne einen Code mit deinem Handy oder öffne den Chat auf diesem Gerät.",
+        "connect": "Verbinden",
+        "newCode": "Neuen Code holen",
+        "scanDescription": "Scanne den Code mit deinem Handy oder öffne {platform} auf diesem Gerät und drücke dann im Chat auf Start.",
+        "qr": "QR-Code, der Genfeed in {platform} öffnet",
+        "open": "{platform} öffnen",
+        "waiting": "Warten auf {platform}. Der Code gilt bis {time}.",
+        "confirmDescription": "{account} hat geantwortet. Dieses Konto mit {organization} verbinden?",
+        "confirm": "Konto verbinden",
+        "cancel": "Abbrechen",
+        "connectedDescription": "{platform}, arbeitet in {organization}",
+        "disconnect": "Trennen",
+        "disconnectAccount": "{account} trennen",
+        "disconnectError": "Das Konto wurde nicht getrennt. Versuche es erneut.",
+        "startError": "Der Code konnte nicht erstellt werden. Versuche es erneut.",
+        "expired": "Dieser Code ist abgelaufen.",
+        "taken": "Dieses Chat-Konto ist mit einem anderen Genfeed-Konto oder Arbeitsbereich verbunden. Sende zuerst /unlink im Chat.",
+        "confirmError": "Das Konto wurde nicht verbunden. Versuche es erneut."
       }
     },
     "creditsBalance": {
@@ -2110,6 +2135,49 @@
       "title": {
         "cli": "CLI-Authentifizierung",
         "desktop": "Desktop-Authentifizierung"
+      }
+    },
+    "chat": {
+      "title": "Chat-Konto verbinden",
+      "subtitle": "Lass dieses Chat-Konto mit deinem Genfeed-Konto arbeiten",
+      "client": {
+        "label": "Chat-Konto",
+        "unknownAccount": "Noch nicht bekannt",
+        "unknownApp": "Chat-App"
+      },
+      "signedInAs": "Angemeldet als {email}",
+      "tryAgain": "Erneut versuchen",
+      "loading": {
+        "title": "Link wird geprüft",
+        "description": "Das dauert einen Moment."
+      },
+      "signIn": {
+        "title": "Anmeldung erforderlich",
+        "description": "Melde dich an, um zu sehen, welches Chat-Konto sich verbinden möchte.",
+        "action": "Anmelden"
+      },
+      "expired": {
+        "title": "Dieser Link funktioniert nicht mehr",
+        "description": "Links gelten einmal und nur kurze Zeit. Sende /link in deinem privaten Chat mit Genfeed, um einen neuen zu erhalten."
+      },
+      "loadError": {
+        "title": "Der Link wurde nicht geladen",
+        "description": "Prüfe deine Verbindung und versuche es erneut."
+      },
+      "confirm": {
+        "title": "Ist das dein Chat-Konto?",
+        "description": "Nachrichten von diesem {platform}-Konto handeln für dich in {organization}. Verbinde es nur, wenn du diesen Link aus deinem eigenen Chat geöffnet hast.",
+        "action": "Konto verbinden",
+        "notMember": "Du bist kein aktives Mitglied dieses Arbeitsbereichs.",
+        "error": "Das Konto wurde nicht verbunden. Versuche es erneut."
+      },
+      "taken": {
+        "title": "Bereits anderswo verbunden",
+        "description": "{account} ist mit einem anderen Genfeed-Konto oder Arbeitsbereich verbunden. Sende zuerst /unlink im Chat."
+      },
+      "connected": {
+        "title": "Konto verbunden",
+        "description": "Geh zurück zu {platform} und schreibe Genfeed. Du kannst es in deinen persönlichen Einstellungen trennen."
       }
     }
   },

@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { computeCreditUsage } from '@api/collections/credits/services/credit-usage-summary.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { CreateSubscriptionPreviewDto } from '@api/collections/subscriptions/dto/create-subscription.dto';
 import type { SubscriptionDocument } from '@api/collections/subscriptions/schemas/subscription.schema';
@@ -11,6 +12,7 @@ import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-conte
 import { TENANT_READ_POLICY } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { getTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { SubscriptionPlan, SubscriptionStatus } from '@genfeedai/contracts';
+import type { IPlanUsagePeriod } from '@genfeedai/contracts/interfaces/billing';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -74,6 +76,7 @@ describe('SubscriptionsController', () => {
   };
 
   const mockCreditsUtilsService = {
+    getCreditUsage: vi.fn(),
     getCycleRemainingMetrics: vi.fn(),
     getOrganizationCreditsBalance: vi.fn(),
     getOrganizationCreditsWithExpiration: vi.fn(),
@@ -296,52 +299,49 @@ describe('SubscriptionsController', () => {
       );
     });
 
-    it.each([
-      {
-        cancelAtPeriodEnd: false,
-        expected: true,
-        plan: SubscriptionPlan.YEARLY,
-      },
-      {
-        cancelAtPeriodEnd: true,
-        expected: false,
-        plan: SubscriptionPlan.YEARLY,
-      },
-      {
-        cancelAtPeriodEnd: false,
-        expected: true,
+    it('returns the plan usage of the subscription period', async () => {
+      const resetsAt = new Date('2026-03-31T00:00:00.000Z');
+      mockCreditsUtilsService.getOrganizationCreditsWithExpiration.mockResolvedValue(
+        { credits: [], total: 1200 },
+      );
+      mockCreditsUtilsService.getCycleRemainingMetrics.mockResolvedValue({
+        cycleTotal: 1900,
+        cycleUsed: 700,
+        remainingPercent: 63,
+      });
+      // Echoes the period it is asked about, so the answer shows what was read.
+      mockCreditsUtilsService.getCreditUsage.mockImplementationOnce(
+        async (_organizationId: string, planPeriod: IPlanUsagePeriod | null) =>
+          computeCreditUsage({
+            plan: planPeriod && {
+              ...planPeriod,
+              expiredCredits: 0,
+              retainedCredits: 250,
+            },
+            wallet: { available: 1200, earned: 0 },
+          }),
+      );
+      mockSubscriptionsService.findByOrganizationId.mockResolvedValue({
+        ...mockSubscription,
+        currentPeriodEnd: resetsAt,
         plan: SubscriptionPlan.MONTHLY,
-      },
-      {
-        cancelAtPeriodEnd: false,
-        expected: false,
-        plan: SubscriptionPlan.PAYG,
-      },
-    ])(
-      'reports a reset date only when a renewal clears usage ($plan, cancelling $cancelAtPeriodEnd)',
-      async ({ cancelAtPeriodEnd, expected, plan }) => {
-        const currentPeriodEnd = new Date('2027-03-31T00:00:00.000Z');
-        mockCreditsUtilsService.getOrganizationCreditsWithExpiration.mockResolvedValue(
-          { credits: [], total: 1_000 },
-        );
-        mockCreditsUtilsService.getCycleRemainingMetrics.mockResolvedValue({});
-        mockSubscriptionsService.findByOrganizationId.mockResolvedValue({
-          ...mockSubscription,
-          cancelAtPeriodEnd,
-          currentPeriodEnd,
-          plan,
-        });
+        status: SubscriptionStatus.ACTIVE,
+      });
+      mockCreditGrantService.resolvePlanCredits.mockResolvedValue(1900);
 
-        const result = await controller.getCreditsBreakdown(mockUser, {
-          context: { organizationId: mockUser.organizationId },
-        } as unknown as RequestWithContext);
+      const result = await controller.getCreditsBreakdown(mockUser, {
+        context: { organizationId: mockUser.organizationId },
+      } as unknown as RequestWithContext);
 
-        expect(result.data.cycleEndAt).toEqual(currentPeriodEnd);
-        expect(result.data.usageResetAt).toEqual(
-          expected ? currentPeriodEnd : undefined,
-        );
-      },
-    );
+      expect(result.data.usage).toEqual({
+        extraUsageUsd: 2.5,
+        included: {
+          percentUsed: 50,
+          period: 'month',
+          resetsAt: resetsAt.toISOString(),
+        },
+      });
+    });
 
     it('reads usage from the ledger when there is no subscription period', async () => {
       const request = {
@@ -546,7 +546,6 @@ describe('SubscriptionsController', () => {
             planLimit: 5900,
             cycleStartAt: new Date('2026-04-01'),
             cycleEndAt: new Date('2026-05-01'),
-            usageResetAt: new Date('2026-05-01'),
           },
         });
         expect(request.user).toBe(user);

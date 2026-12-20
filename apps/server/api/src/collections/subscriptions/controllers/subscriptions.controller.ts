@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { getSubscriptionCycleWindow } from '@api/collections/credits/services/credit-cycle-window.util';
+import { getPlanUsagePeriod } from '@api/collections/credits/services/credit-usage-summary.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { AdminBillingQueryDto } from '@api/collections/subscriptions/dto/admin-billing-query.dto';
 import { ChangePlanDto } from '@api/collections/subscriptions/dto/change-plan.dto';
@@ -21,19 +22,16 @@ import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenan
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
-import {
-  ApiKeyScope,
-  MemberRole,
-  parseSubscriptionPlan,
-  SubscriptionPlan,
-  SubscriptionStatus,
-} from '@genfeedai/contracts';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import type {
   JsonApiCollectionResponse,
   OrganizationBillingResponse,
   SubscriptionChangePreview,
 } from '@genfeedai/contracts/interfaces';
-import { SubscriptionPlanChangeCreditsOutcome } from '@genfeedai/contracts/interfaces/billing';
+import {
+  type ICreditUsage,
+  SubscriptionPlanChangeCreditsOutcome,
+} from '@genfeedai/contracts/interfaces/billing';
 import { SubscriptionSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
@@ -68,8 +66,7 @@ interface CreditsBreakdownResponse {
     remainingPercent: number;
     cycleStartAt?: Date;
     cycleEndAt?: Date;
-    /** When usage really starts again from zero. Absent when nothing resets. */
-    usageResetAt?: Date;
+    usage: ICreditUsage;
     credits: Array<{
       balance: number;
       expiresAt?: Date;
@@ -257,21 +254,21 @@ export class SubscriptionsController {
         )) ?? 0;
 
       const cycleWindow = getSubscriptionCycleWindow(subscription ?? null);
-      const cycleMetrics =
-        await this.creditsUtilsService.getCycleRemainingMetrics(
+      const [cycleMetrics, usage] = await Promise.all([
+        this.creditsUtilsService.getCycleRemainingMetrics(
           organizationId,
           cycleWindow,
           creditsData.total,
-        );
-
-      // Monthly and yearly renewals replace what is left of the plan. Other
-      // plans have nothing to renew, and a plan that is ending never will.
-      const plan = parseSubscriptionPlan(subscription?.plan);
-      const hasUsageReset =
-        (plan === SubscriptionPlan.MONTHLY ||
-          plan === SubscriptionPlan.YEARLY) &&
-        subscription?.status === SubscriptionStatus.ACTIVE &&
-        !subscription.cancelAtPeriodEnd;
+        ),
+        this.creditsUtilsService.getCreditUsage(
+          organizationId,
+          getPlanUsagePeriod({
+            cycleWindow,
+            planCredits: planLimit,
+            subscription,
+          }),
+        ),
+      ]);
 
       return {
         data: {
@@ -280,7 +277,7 @@ export class SubscriptionsController {
           cycleEndAt: cycleWindow?.cycleEndAt,
           cycleStartAt: cycleWindow?.cycleStartAt,
           planLimit,
-          usageResetAt: hasUsageReset ? cycleWindow?.cycleEndAt : undefined,
+          usage,
         },
         success: true,
       };

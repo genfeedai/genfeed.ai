@@ -4,10 +4,19 @@ import { PublishPostCard } from '@genfeedai/agent/components/PublishPostCard';
 import type {
   AgentPublishTargetProposal,
   AgentUiAction,
+  AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
 import { PostVisibility } from '@genfeedai/contracts';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../apps/web/tests/next-intl.stub'
+  );
+
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
+});
 
 vi.mock('@hooks/data/content/use-posting-sets/use-posting-sets', () => ({
   usePostingSets: () => ({
@@ -31,6 +40,22 @@ vi.mock(
     }),
   }),
 );
+
+vi.mock('@genfeedai/agent/components/PostMediaThumbnail', () => ({
+  PostMediaThumbnail: ({
+    media,
+  }: {
+    media?: { ingredientId: string; kind: string };
+  }) => (
+    <span data-testid="thumbnail">
+      {media ? `${media.kind}:${media.ingredientId}` : 'none'}
+    </span>
+  ),
+}));
+
+const toggleEditor = (): void => {
+  fireEvent.click(screen.getByRole('button', { name: 'Edit post' }));
+};
 
 function makeTarget(
   overrides: Partial<AgentPublishTargetProposal>,
@@ -91,7 +116,7 @@ describe('PublishPostCard', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'X' }));
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm publish' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Publish now' }));
     });
 
     expect(onUiAction).toHaveBeenCalledWith('confirm_publish_post', {
@@ -120,9 +145,7 @@ describe('PublishPostCard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'LinkedIn' }));
 
-    expect(
-      screen.getByRole('button', { name: 'Confirm publish' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Publish now' })).toBeDisabled();
   });
 
   it('normalizes a browser-local schedule before submitting the confirmed action', async () => {
@@ -137,7 +160,7 @@ describe('PublishPostCard', () => {
       title: 'Schedule selected content',
       type: 'publish_post_card',
     };
-    const localSchedule = '2026-07-18T09:00';
+    const localSchedule = '2099-07-18T09:00';
 
     render(<PublishPostCard action={action} onUiAction={onUiAction} />);
 
@@ -145,7 +168,7 @@ describe('PublishPostCard', () => {
       target: { value: localSchedule },
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm schedule' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
     });
 
     expect(onUiAction).toHaveBeenCalledWith('confirm_publish_post', {
@@ -159,7 +182,7 @@ describe('PublishPostCard', () => {
   });
 
   it('renders a prefilled ISO schedule as a datetime-local value', () => {
-    const scheduledAt = '2026-07-18T09:00:00.000Z';
+    const scheduledAt = '2099-07-18T09:00:00.000Z';
     const scheduledDate = new Date(scheduledAt);
     const pad = (part: number): string => String(part).padStart(2, '0');
     const expectedLocalValue = `${scheduledDate.getFullYear()}-${pad(scheduledDate.getMonth() + 1)}-${pad(scheduledDate.getDate())}T${pad(scheduledDate.getHours())}:${pad(scheduledDate.getMinutes())}`;
@@ -222,6 +245,7 @@ describe('PublishPostCard', () => {
     };
 
     render(<PublishPostCard action={action} />);
+    toggleEditor();
 
     expect(screen.getByLabelText('LinkedIn caption')).toBeInTheDocument();
     expect(screen.getByLabelText('X (Twitter) caption')).toBeInTheDocument();
@@ -273,6 +297,7 @@ describe('PublishPostCard', () => {
     };
 
     render(<PublishPostCard action={action} onUiAction={onUiAction} />);
+    toggleEditor();
 
     fireEvent.change(screen.getByLabelText('X (Twitter) caption'), {
       target: { value: 'X-only caption' },
@@ -283,7 +308,7 @@ describe('PublishPostCard', () => {
     ).toHaveValue('Shared caption');
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm publish' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Publish now' }));
     });
 
     expect(onUiAction).toHaveBeenCalledWith(
@@ -344,9 +369,7 @@ describe('PublishPostCard', () => {
     expect(
       screen.getByText('YouTube does not support image media.'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Confirm publish' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Publish now' })).toBeDisabled();
   });
 
   it('gives two accounts on the same platform distinct toggle names', () => {
@@ -372,6 +395,7 @@ describe('PublishPostCard', () => {
     };
 
     render(<PublishPostCard action={action} />);
+    toggleEditor();
 
     expect(
       screen.getByRole('button', { name: '@studio-a, LinkedIn' }),
@@ -379,5 +403,172 @@ describe('PublishPostCard', () => {
     expect(
       screen.getByRole('button', { name: '@studio-b, LinkedIn' }),
     ).toBeInTheDocument();
+  });
+
+  describe('a ready post', () => {
+    const scheduledAt = new Date(Date.now() + 86_400_000);
+    scheduledAt.setSeconds(0, 0);
+
+    function makeReadyAction(
+      overrides: Partial<AgentUiActionOf<'publish_post_card'>> = {},
+    ): AgentUiActionOf<'publish_post_card'> {
+      return {
+        contentId: 'ingredient-1',
+        id: 'publish-card-ready',
+        platforms: ['linkedin', 'twitter'],
+        scheduledAt: scheduledAt.toISOString(),
+        targets: [
+          makeTarget({ handle: 'studio', id: 'target-linkedin' }),
+          makeTarget({
+            caption: 'Short copy for X',
+            credentialId: 'cred-x',
+            handle: 'studio_x',
+            id: 'target-x',
+            label: 'X (Twitter)',
+            platform: 'twitter',
+            settingFields: [],
+            settings: { replyPolicy: 'everyone' },
+          }),
+        ],
+        textContent: 'Shared copy',
+        timeSuggestion: {
+          basis: 'default',
+          platform: 'linkedin',
+          scheduledAt: scheduledAt.toISOString(),
+          timezone: 'UTC',
+        },
+        title: 'Your post is ready',
+        type: 'publish_post_card',
+        ...overrides,
+      };
+    }
+
+    it('schedules the post as shown with one tap', async () => {
+      const onUiAction = vi.fn().mockResolvedValue(undefined);
+      render(
+        <PublishPostCard action={makeReadyAction()} onUiAction={onUiAction} />,
+      );
+
+      expect(screen.getByTestId('thumbnail')).toHaveTextContent(
+        'image:ingredient-1',
+      );
+      expect(screen.getByText('Shared copy')).toBeInTheDocument();
+      expect(screen.getByText('Short copy for X')).toBeInTheDocument();
+      expect(screen.getByText('@studio')).toBeInTheDocument();
+      expect(screen.getByText('@studio_x')).toBeInTheDocument();
+      expect(screen.queryByLabelText('LinkedIn caption')).toBeNull();
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+      });
+
+      expect(onUiAction).toHaveBeenCalledWith(
+        'confirm_publish_post',
+        expect.objectContaining({
+          scheduledAt: scheduledAt.toISOString(),
+          sourceActionId: 'publish-card-ready',
+          targets: [
+            expect.objectContaining({ caption: 'Shared copy' }),
+            expect.objectContaining({ caption: 'Short copy for X' }),
+          ],
+        }),
+      );
+    });
+
+    it.each([
+      ['account_times', undefined, 'Your next free posting time for LinkedIn.'],
+      [
+        'learned',
+        24,
+        'Posts around this time did best for you on LinkedIn (24 posts measured).',
+      ],
+      [
+        'default',
+        undefined,
+        "A common time for LinkedIn. You don't have enough results yet for a better one.",
+      ],
+    ] as const)('says what a %s time is based on', (basis, postCount, text) => {
+      render(
+        <PublishPostCard
+          action={makeReadyAction({
+            timeSuggestion: {
+              basis,
+              platform: 'linkedin',
+              postCount,
+              scheduledAt: scheduledAt.toISOString(),
+              timezone: 'UTC',
+            },
+          })}
+        />,
+      );
+
+      expect(screen.getByText(text)).toBeInTheDocument();
+    });
+
+    it('drops the reason once the person picks another time', () => {
+      render(<PublishPostCard action={makeReadyAction()} />);
+      toggleEditor();
+
+      fireEvent.change(screen.getByLabelText('Schedule for later'), {
+        target: { value: '2099-07-18T09:00' },
+      });
+
+      expect(screen.queryByText(/A common time for LinkedIn/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Schedule' })).toBeEnabled();
+    });
+
+    it('asks for a new time when the suggested one has passed', () => {
+      const past = '2020-01-01T10:00:00.000Z';
+      render(
+        <PublishPostCard action={makeReadyAction({ scheduledAt: past })} />,
+      );
+
+      expect(
+        screen.getByText('That time has passed. Pick a new one.'),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText('Schedule for later')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Schedule' })).toBeDisabled();
+    });
+
+    it('keeps the reason a channel is blocked in view with the editor closed', () => {
+      render(
+        <PublishPostCard
+          action={makeReadyAction({
+            targets: [
+              makeTarget({
+                id: 'target-youtube',
+                label: 'YouTube',
+                platform: 'youtube',
+                settingFields: [],
+                settings: { madeForKids: false, privacyStatus: 'private' },
+              }),
+            ],
+          })}
+        />,
+      );
+      toggleEditor();
+
+      expect(screen.queryByText('Cannot confirm this channel')).toBeNull();
+      expect(
+        screen.getByText('YouTube does not support image media.'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Schedule' })).toBeDisabled();
+    });
+
+    it('says so when the post did not go through, and can be tried again', async () => {
+      const onUiAction = vi.fn().mockResolvedValue(false);
+      render(
+        <PublishPostCard action={makeReadyAction()} onUiAction={onUiAction} />,
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        "This post didn't go through. Try again.",
+      );
+      expect(screen.getByRole('button', { name: 'Schedule' })).toBeEnabled();
+    });
   });
 });

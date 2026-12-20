@@ -58,6 +58,13 @@ describe('OssCreditsUtilsService', () => {
     ).resolves.toBeUndefined();
   });
 
+  it('reports no included usage to run out of', async () => {
+    await expect(service.getCreditUsage('org-1', null)).resolves.toEqual({
+      extraUsageUsd: Number.POSITIVE_INFINITY,
+      included: null,
+    });
+  });
+
   it('returns stable dashboard cycle metrics', async () => {
     await expect(
       service.getCycleRemainingMetrics(

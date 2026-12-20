@@ -20,7 +20,6 @@ describe('BotGenerationService', () => {
   const ingredientId = 'ingredient-1';
   const user: IBotResolvedUser = {
     brandId: 'brand-1',
-    credentialId: 'credential-1',
     organizationId: 'org-1',
     userId: 'user-1',
   };

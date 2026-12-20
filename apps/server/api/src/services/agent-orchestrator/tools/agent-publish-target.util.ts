@@ -275,7 +275,10 @@ function buildAgentPublishTargetProposal(params: {
 }
 
 export function buildAgentPublishTargetProposals(params: {
-  caption?: string;
+  resolveCaption: (target: {
+    credentialId: string;
+    platform: string;
+  }) => string | undefined;
   credentials: Array<{
     externalAvatar?: unknown;
     externalHandle?: unknown;
@@ -310,7 +313,7 @@ export function buildAgentPublishTargetProposals(params: {
             readAccountText(credential.label) ??
             readAccountText(credential.externalName),
         },
-        caption: params.caption,
+        caption: params.resolveCaption({ credentialId, platform }),
         credentialId,
         isSelected:
           selectedPlatforms.size === 0 || selectedPlatforms.has(platform),

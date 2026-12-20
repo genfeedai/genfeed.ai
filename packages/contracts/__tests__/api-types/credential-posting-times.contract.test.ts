@@ -121,6 +121,19 @@ describe('findNextFreeSlot', () => {
     });
   });
 
+  it('waits for the weekday it is given', () => {
+    // 2026-08-24 is a Monday; weekday 2 is Wednesday.
+    expect(
+      findNextFreeSlot({
+        after: new Date('2026-08-24T08:00:00.000Z'),
+        occupiedInstants: [],
+        preferredTimes: [{ hour: 9, minute: 0 }],
+        timezone: 'UTC',
+        weekday: 2,
+      }),
+    ).toMatchObject({ found: true, instant: '2026-08-26T09:00:00.000Z' });
+  });
+
   it('skips a preferred time that has already passed', () => {
     expect(
       findNextFreeSlot({

@@ -19,6 +19,7 @@ import {
 } from '@genfeedai/contracts';
 import { evaluateAgentPublishPolicy } from '@genfeedai/contracts/api-types/contracts/agent-publish-policy.contract';
 import type { CreateReleaseGroupInput } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -72,7 +73,26 @@ function createHandler(
   postRepurposeService?: RepurposeServiceFake,
   sourcePostLibraryService?: SourcePostLibraryFake,
 ) {
+  // Remembers the releases it makes, so a second publish from the same card
+  // sees the first one the way the database would.
+  const releases: Array<{
+    id: string;
+    idempotencyKey: string;
+    organizationId: string;
+    status: string;
+    targets: Array<{ executionState: string; id: string; platform: string }>;
+  }> = [];
+  const listByIdempotencyKeyPrefix = (organizationId: string, prefix: string) =>
+    releases.filter(
+      (release) =>
+        release.organizationId === organizationId &&
+        release.idempotencyKey.startsWith(prefix),
+    );
   const postGroupsService = {
+    countByIdempotencyKeyPrefix: vi.fn(
+      async (organizationId: string, prefix: string) =>
+        listByIdempotencyKeyPrefix(organizationId, prefix).length,
+    ),
     create: vi
       .fn()
       .mockImplementation(
@@ -80,26 +100,40 @@ function createHandler(
           organizationId: string,
           _userId: string,
           input: CreateReleaseGroupInput,
-        ) =>
-          Promise.resolve({
+          idempotencyKey = '',
+        ) => {
+          const release = {
             id: 'release-1',
+            idempotencyKey,
             organizationId,
-            status: input.status,
+            status: input.status ?? ReleaseStatus.DRAFT,
             targets: input.targets.map((target, index) => ({
               executionState: 'draft',
               id: `target-${index + 1}`,
               platform: target.platform,
             })),
-          }),
+          };
+          releases.push(release);
+          return Promise.resolve(release);
+        },
       ),
-    publishNow: vi.fn().mockResolvedValue({
-      id: 'release-1',
-      organizationId: 'org-1',
-      status: ReleaseStatus.SCHEDULED,
-      targets: [
-        { executionState: 'scheduled', id: 'target-1', platform: 'linkedin' },
-        { executionState: 'scheduled', id: 'target-2', platform: 'twitter' },
-      ],
+    listByIdempotencyKeyPrefix: vi.fn(
+      async (organizationId: string, prefix: string) =>
+        listByIdempotencyKeyPrefix(organizationId, prefix),
+    ),
+    publishNow: vi.fn().mockImplementation(() => {
+      for (const release of releases) {
+        release.status = ReleaseStatus.SCHEDULED;
+      }
+      return Promise.resolve({
+        id: 'release-1',
+        organizationId: 'org-1',
+        status: ReleaseStatus.SCHEDULED,
+        targets: [
+          { executionState: 'scheduled', id: 'target-1', platform: 'linkedin' },
+          { executionState: 'scheduled', id: 'target-2', platform: 'twitter' },
+        ],
+      });
     }),
   };
   const ingredientsService = {
@@ -147,6 +181,7 @@ function createHandler(
   };
   const postsService = {
     create: vi.fn(),
+    find: vi.fn().mockResolvedValue([]),
     findOne: vi.fn(),
     findOneSelect: vi.fn(),
     patch: vi.fn(),
@@ -184,6 +219,15 @@ function createHandler(
   const channelVideoService = {
     usesConvertedCopy: vi.fn().mockResolvedValue(false),
   };
+  const timeSuggestionService = {
+    suggest: vi.fn().mockResolvedValue({
+      basis: 'learned',
+      platform: 'linkedin',
+      postCount: 24,
+      scheduledAt: '2099-07-18T09:00:00.000Z',
+      timezone: 'Europe/Paris',
+    }),
+  };
   const handler = new AgentPublishToolHandler(
     postGroupsService as never,
     postsService as never,
@@ -205,8 +249,8 @@ function createHandler(
     autonomousPolicy as never,
     turboRunService as never,
     undefined,
-    undefined,
     channelVideoService as never,
+    timeSuggestionService as never,
   );
 
   return {
@@ -223,6 +267,7 @@ function createHandler(
     mediaReadinessService,
     postGroupsService,
     postsService,
+    timeSuggestionService,
   };
 }
 
@@ -1146,6 +1191,301 @@ describe('AgentPublishToolHandler server-owned confirmation (#4306)', () => {
     );
     expect(postGroupsService.create).not.toHaveBeenCalled();
     expect(postGroupsService.publishNow).not.toHaveBeenCalled();
+  });
+});
+
+describe('a ready post for a finished asset', () => {
+  const LINKEDIN = { id: 'cred-linkedin', platform: 'LINKEDIN' };
+  const YOUTUBE = { id: 'cred-youtube', platform: 'YOUTUBE' };
+
+  function createReadyHandler(
+    credentials: Array<{ id: string; platform: string }> = [LINKEDIN],
+    ingredient: Record<string, unknown> = {},
+  ) {
+    const fixture = createHandler();
+    fixture.ingredientsService.findOne.mockResolvedValue({
+      brandId: 'brand-1',
+      category: IngredientCategory.IMAGE,
+      id: 'ingredient-1',
+      status: 'GENERATED',
+      ...ingredient,
+    });
+    fixture.credentialsService.find.mockResolvedValue(credentials);
+    return fixture;
+  }
+
+  function readCard(result: AgentToolResult) {
+    const card = result.nextActions?.[0];
+    if (card?.type !== 'publish_post_card') {
+      throw new Error(`Expected a publish card, got ${card?.type}`);
+    }
+    return card;
+  }
+
+  it('recommends only the channels the asset can go to', async () => {
+    const { handler } = createReadyHandler([LINKEDIN, YOUTUBE]);
+
+    const card = readCard(
+      await handler.preparePost(
+        { caption: 'Launch day', contentId: 'ingredient-1' },
+        scopedContext('brand-1'),
+      ),
+    );
+
+    expect(card.platforms).toEqual(['linkedin']);
+    expect(
+      card.targets?.map(({ credentialId, isSelected }) => [
+        credentialId,
+        isSelected,
+      ]),
+    ).toEqual([
+      ['cred-linkedin', true],
+      ['cred-youtube', false],
+    ]);
+  });
+
+  it('keeps a channel the person named selected, with what blocks it', async () => {
+    const { handler } = createReadyHandler([LINKEDIN, YOUTUBE]);
+
+    const card = readCard(
+      await handler.preparePost(
+        {
+          caption: 'Launch day',
+          contentId: 'ingredient-1',
+          platforms: ['youtube'],
+        },
+        scopedContext('brand-1'),
+      ),
+    );
+
+    const youtube = card.targets?.find(
+      (target) => target.credentialId === 'cred-youtube',
+    );
+    expect(youtube?.isSelected).toBe(true);
+    expect(youtube?.blockers.length).toBeGreaterThan(0);
+  });
+
+  it('puts the copy written for each channel on that channel', async () => {
+    const { handler } = createReadyHandler([
+      LINKEDIN,
+      { id: 'cred-twitter', platform: 'TWITTER' },
+    ]);
+
+    const card = readCard(
+      await handler.preparePost(
+        {
+          caption: 'Shared copy',
+          channelCaptions: [{ caption: 'For LinkedIn', platform: 'LinkedIn' }],
+          contentId: 'ingredient-1',
+        },
+        scopedContext('brand-1'),
+      ),
+    );
+
+    expect(
+      card.targets?.map(({ caption, platform }) => [platform, caption]),
+    ).toEqual([
+      ['linkedin', 'For LinkedIn'],
+      ['twitter', 'Shared copy'],
+    ]);
+  });
+
+  it('suggests a time with what it is based on', async () => {
+    const { handler } = createReadyHandler();
+
+    const card = readCard(
+      await handler.preparePost(
+        { caption: 'Hi', contentId: 'ingredient-1', suggestTime: true },
+        scopedContext('brand-1'),
+      ),
+    );
+
+    expect(card.scheduledAt).toBe('2099-07-18T09:00:00.000Z');
+    expect(card.timeSuggestion).toMatchObject({
+      basis: 'learned',
+      postCount: 24,
+    });
+  });
+
+  it("keeps the person's own time over a suggested one", async () => {
+    const { handler } = createReadyHandler();
+
+    const card = readCard(
+      await handler.preparePost(
+        {
+          caption: 'Hi',
+          contentId: 'ingredient-1',
+          scheduledAt: '2099-01-01T08:00:00.000Z',
+          suggestTime: true,
+        },
+        scopedContext('brand-1'),
+      ),
+    );
+
+    expect(card.scheduledAt).toBe('2099-01-01T08:00:00.000Z');
+    expect(card.timeSuggestion).toBeUndefined();
+  });
+
+  it.each([
+    ['PROCESSING', 'still being made'],
+    ['FAILED', 'could not be made'],
+  ])('offers no post for a %s asset', async (status, reason) => {
+    const { handler } = createReadyHandler([LINKEDIN], { status });
+
+    const result = await handler.preparePost(
+      { caption: 'Hi', contentId: 'ingredient-1' },
+      scopedContext('brand-1'),
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.error).toContain(reason);
+    expect(result.nextActions).toBeUndefined();
+  });
+
+  it('does not publish an asset that failed after its card was shown', async () => {
+    const { handler, postGroupsService } = createReadyHandler([LINKEDIN], {
+      status: 'FAILED',
+    });
+
+    const result = await handler.createPost(
+      {
+        caption: 'Hi',
+        confirmed: true,
+        contentId: 'ingredient-1',
+        platforms: ['linkedin'],
+        sourceActionId: 'card-1',
+      },
+      confirmedContext('brand-1'),
+    );
+
+    expect(result.success).toBe(false);
+    expect(
+      await postGroupsService.countByIdempotencyKeyPrefix('org-1', ''),
+    ).toBe(0);
+  });
+
+  it('makes one post when a card is sent again with edits', async () => {
+    const { handler, postGroupsService } = createReadyHandler();
+    const submit = (caption: string, scheduledAt: string) =>
+      handler.createPost(
+        {
+          caption,
+          confirmed: true,
+          contentId: 'ingredient-1',
+          platforms: ['linkedin'],
+          scheduledAt,
+          sourceActionId: 'card-1',
+        },
+        confirmedContext('brand-1'),
+      );
+
+    const first = await submit('First copy', '2099-07-18T09:00:00.000Z');
+    const second = await submit('Edited copy', '2099-07-19T09:00:00.000Z');
+
+    expect(first.success).toBe(true);
+    expect(
+      await postGroupsService.countByIdempotencyKeyPrefix('org-1', ''),
+    ).toBe(1);
+    expect(second).toMatchObject({
+      data: { postIds: ['target-1'], totalCreated: 1 },
+      success: true,
+    });
+    expect(second.data?.existingReleaseSummary).toContain('already scheduled');
+  });
+
+  it('gives the same card for a repeated request until it made a post', async () => {
+    const { handler } = createReadyHandler();
+    const offer = async () =>
+      readCard(
+        await handler.preparePost(
+          { caption: 'Hi', contentId: 'ingredient-1', suggestTime: true },
+          scopedContext('brand-1'),
+        ),
+      ).id;
+
+    const first = await offer();
+    expect(await offer()).toBe(first);
+
+    await handler.createPost(
+      {
+        caption: 'Hi',
+        confirmed: true,
+        contentId: 'ingredient-1',
+        platforms: ['linkedin'],
+        scheduledAt: '2099-07-18T09:00:00.000Z',
+        sourceActionId: first,
+      },
+      confirmedContext('brand-1'),
+    );
+    expect(await offer()).not.toBe(first);
+  });
+
+  describe('with no connected channel', () => {
+    function createUnconnectedHandler() {
+      const fixture = createReadyHandler([]);
+      const drafts: Array<Record<string, unknown> & { id: string }> = [];
+      fixture.postsService.create.mockImplementation(
+        async (input: Record<string, unknown>) => {
+          const draft = { ...input, id: `draft-${drafts.length + 1}` };
+          drafts.push(draft);
+          return draft;
+        },
+      );
+      fixture.postsService.find.mockImplementation(async () => drafts);
+      return { ...fixture, drafts };
+    }
+
+    it('keeps the post as a draft with the asset and offers to connect', async () => {
+      const { drafts, handler } = createUnconnectedHandler();
+
+      const result = await handler.preparePost(
+        {
+          channelCaptions: [{ caption: 'Launch day', platform: 'instagram' }],
+          contentId: 'ingredient-1',
+        },
+        scopedContext('brand-1'),
+      );
+
+      expect(result.error).toBeUndefined();
+      expect(result.success).toBe(true);
+      expect(drafts).toHaveLength(1);
+      expect(drafts[0]).toMatchObject({
+        description: 'Launch day',
+        ingredients: ['ingredient-1'],
+      });
+      expect(result.nextActions?.map((action) => action.type)).toContain(
+        'oauth_connect_card',
+      );
+      expect(result.nextActions?.map((action) => action.type)).not.toContain(
+        'publish_post_card',
+      );
+    });
+
+    it('does not save a second draft for a repeated request', async () => {
+      const { drafts, handler } = createUnconnectedHandler();
+      const params = { contentId: 'ingredient-1' };
+
+      await handler.preparePost(params, scopedContext('brand-1'));
+      const result = await handler.preparePost(
+        params,
+        scopedContext('brand-1'),
+      );
+
+      expect(result.success).toBe(true);
+      expect(drafts).toHaveLength(1);
+    });
+
+    it('saves nothing when another tool only asks for the card', async () => {
+      const { drafts, handler } = createUnconnectedHandler();
+
+      const result = await handler.buildPublishCardResult(
+        { contentId: 'ingredient-1', visibility: PostVisibility.PUBLIC },
+        scopedContext('brand-1'),
+      );
+
+      expect(result.success).toBe(false);
+      expect(drafts).toHaveLength(0);
+    });
   });
 });
 

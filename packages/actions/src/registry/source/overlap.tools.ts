@@ -60,6 +60,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
       'Save a reviewable draft from text or media. To change a draft you already saved, pass its postId and the same brandId instead of saving again: content and title replace the draft’s text and title, and mediaUrls replaces the ordered media (an empty list removes it). firstComment saves a first comment under the draft (Instagram hashtags go there, not in the caption); with postId it replaces the existing one. What you leave out stays as it is. A missing or foreign postId fails; it never makes a copy. This tool never publishes or schedules.',
     mcpHiddenParameters: [
       'caption',
+      'channelCaptions',
       'confirmed',
       'contentId',
       'ingredientId',
@@ -68,6 +69,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
       'postingSetId',
       'scheduledAt',
       'sourceActionId',
+      'suggestTime',
       'targets',
       'textContent',
       'timezone',
@@ -83,6 +85,25 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         caption: {
           description: 'Caption override for the content item.',
           type: 'string',
+        },
+        channelCaptions: {
+          description:
+            'Copy written for each channel, in the brand voice. A channel without its own copy uses caption.',
+          items: {
+            properties: {
+              caption: {
+                description: 'The post text for this channel.',
+                type: 'string',
+              },
+              platform: {
+                description: 'Channel the copy is for, such as instagram.',
+                type: 'string',
+              },
+            },
+            required: ['platform', 'caption'],
+            type: 'object',
+          },
+          type: 'array',
         },
         sourceActionId: {
           description:
@@ -165,6 +186,11 @@ export const OVERLAP_TOOLS: SourceTool[] = [
           description:
             'Genfeed app only: ISO datetime to schedule the post. Not accepted on MCP, which never schedules from create_post; use create_scheduled_release.',
           type: 'string',
+        },
+        suggestTime: {
+          description:
+            'Put a recommended time on the approval card, with what it is based on. Ignored when scheduledAt is set. Leave it out when the person asked to publish now.',
+          type: 'boolean',
         },
         title: {
           description:

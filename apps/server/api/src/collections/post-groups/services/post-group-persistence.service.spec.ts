@@ -156,6 +156,29 @@ describe('PostGroupPersistenceService', () => {
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
   });
 
+  it('lists the releases made from one key prefix inside the organization', async () => {
+    prisma.postGroup.findMany.mockResolvedValue([makeGroup()]);
+    prisma.post.findMany.mockResolvedValue([makeTarget()]);
+
+    await expect(
+      service.listByIdempotencyKeyPrefix('org-1', 'agent-publish:card-1:'),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'group-1',
+        targets: [expect.objectContaining({ id: 'target-1' })],
+      }),
+    ]);
+    expect(prisma.postGroup.findMany).toHaveBeenCalledWith({
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      where: {
+        idempotencyKey: { startsWith: 'agent-publish:card-1:' },
+        isDeleted: false,
+        organizationId: 'org-1',
+      },
+    });
+  });
+
   it('hydrates the latest exact-target analytics in one scoped batch query', async () => {
     prisma.postGroup.findFirst.mockResolvedValue(makeGroup());
     prisma.post.findMany.mockResolvedValue([

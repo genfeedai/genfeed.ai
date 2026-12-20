@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 describe('agent-publish-target.util', () => {
   it('builds one proposal per connected credential with effective settings', () => {
     const proposals = buildAgentPublishTargetProposals({
-      caption: 'Ship this now',
+      resolveCaption: () => 'Ship this now',
       credentials: [
         { id: 'cred-linkedin', platform: 'LINKEDIN' },
         { id: 'cred-twitter', platform: 'twitter' },
@@ -46,7 +46,7 @@ describe('agent-publish-target.util', () => {
 
   it('carries the account avatar, handle and name so a card shows who it posts to', () => {
     const [proposal] = buildAgentPublishTargetProposals({
-      caption: 'Ship this now',
+      resolveCaption: () => 'Ship this now',
       credentials: [
         {
           externalAvatar: 'https://cdn.example/avatar.png',
@@ -72,7 +72,7 @@ describe('agent-publish-target.util', () => {
 
   it('records a target-specific blocker when media is unsupported', () => {
     const proposals = buildAgentPublishTargetProposals({
-      caption: 'Launch video',
+      resolveCaption: () => 'Launch video',
       credentials: [
         { id: 'cred-youtube', platform: CredentialPlatform.YOUTUBE },
         { id: 'cred-linkedin', platform: CredentialPlatform.LINKEDIN },

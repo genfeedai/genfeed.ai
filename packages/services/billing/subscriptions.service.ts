@@ -1,10 +1,10 @@
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
+  ICreditsBreakdown,
   ISubscriptionPreview,
   OrganizationBillingResponse,
   SubscriptionChangePreview,
 } from '@genfeedai/contracts/interfaces';
-import type { ICreditsBreakdown } from '@genfeedai/contracts/interfaces/billing';
 import type { IHttpRequestOptions } from '@genfeedai/contracts/interfaces/utils/http-request-options.interface';
 import { Subscription } from '@genfeedai/models/billing/subscription.model';
 import { BaseService } from '@services/core/base.service';
