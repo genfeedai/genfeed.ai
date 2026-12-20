@@ -228,6 +228,12 @@ export interface ToolExecutionContext {
    * round from the operator message, never read from a request.
    */
   isGenerationReviewRequested?: boolean;
+  /**
+   * The user's current message asked for the best quality, so an Auto video
+   * routes on quality instead of balanced. Set by the tool round from the
+   * operator message, never read from a request.
+   */
+  isBestQualityRequested?: boolean;
   /** Server-derived reviewer authority, restricted to threadless approval redemption. */
   approvalReviewerAuthorized?: boolean;
 }

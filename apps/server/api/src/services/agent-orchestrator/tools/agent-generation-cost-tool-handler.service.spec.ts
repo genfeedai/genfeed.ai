@@ -378,7 +378,11 @@ describe('AgentGenerationCostToolHandler', () => {
           speech: 'We built this in a week',
           type: 'video',
         },
-        { ...ctx, generationPriority: 'cost' } as ToolExecutionContext,
+        {
+          ...ctx,
+          generationPriority: 'cost',
+          strategyId: 'strategy-1',
+        } as ToolExecutionContext,
       );
       expect(selectModel).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -391,7 +395,7 @@ describe('AgentGenerationCostToolHandler', () => {
       expect(selectModel).toHaveBeenLastCalledWith(
         expect.objectContaining({
           hasImageInput: false,
-          prioritize: 'quality',
+          prioritize: 'balanced',
           speech: undefined,
         }),
       );

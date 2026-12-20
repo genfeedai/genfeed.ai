@@ -3,6 +3,7 @@ import { VoiceGenerationService } from '@api/collections/voices/services/voice-g
 import { resolveVideoQuoteResolution } from '@api/helpers/utils/credits/video-quote-selectors.util';
 import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { resolveAgentVideoPriority } from '@api/services/agent-orchestrator/tools/agent-video-priority.util';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { VideoLengthGateService } from '@api/services/router/video-length-gate.service';
@@ -274,7 +275,10 @@ export class AgentGenerationCostToolHandler {
           : { hasImageInput: params.hasImageInput === true }),
         organizationId: ctx.organizationId,
         // The priority `generate` routes with, so both land on one model.
-        prioritize: ctx.generationPriority || RouterPriority.QUALITY,
+        prioritize:
+          type === 'video'
+            ? resolveAgentVideoPriority(ctx)
+            : ctx.generationPriority || RouterPriority.QUALITY,
         ...(prompt ? { prompt } : {}),
         threadId: ctx.threadId,
         userId: interactiveUserId(ctx),
