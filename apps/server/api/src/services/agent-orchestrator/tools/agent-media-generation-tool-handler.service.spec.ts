@@ -7,6 +7,7 @@ import { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrato
 import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-text-generation.service';
 import { AgentMediaTransformService } from '@api/services/agent-orchestrator/tools/agent-media-transform.service';
 import { AgentMediaTurboRunService } from '@api/services/agent-orchestrator/tools/agent-media-turbo-run.service';
+import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentWritingModelService } from '@api/services/agent-orchestrator/tools/agent-writing-model.service';
 import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
@@ -2124,6 +2125,37 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
       }),
       principal: context,
     });
+  });
+
+  it('routes an Auto video on the balanced priority Studio uses', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.generateVideo.mockResolvedValue({
+      data: {
+        attributes: { cdnUrl: 'https://cdn.example.com/clip.mp4' },
+        id: 'video-1',
+      },
+    });
+    const prioritizeFor = async (ctx: ToolExecutionContext) => {
+      await handler.generate({ prompt: 'red apple', type: 'video' }, ctx);
+      return gateway.generateVideo.mock.lastCall?.[0].body.prioritize;
+    };
+
+    // A saved account priority is QUALITY by default; chat no longer reads it.
+    expect(
+      await prioritizeFor({
+        ...context,
+        generationPriority: 'quality',
+      } as ToolExecutionContext),
+    ).toBe('balanced');
+    expect(
+      await prioritizeFor({ ...context, isBestQualityRequested: true }),
+    ).toBe('quality');
+    expect(
+      await prioritizeFor({
+        ...context,
+        generationSettings: { aspectRatio: '16:9', prioritize: 'cost' },
+      } as ToolExecutionContext),
+    ).toBe('cost');
   });
 
   it('sends an explicit music model instead of auto-selecting one', async () => {

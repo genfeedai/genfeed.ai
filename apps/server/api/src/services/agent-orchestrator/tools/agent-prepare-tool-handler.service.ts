@@ -18,6 +18,7 @@ import type { ClipperWorkflowSummary } from '@api/services/agent-orchestrator/in
 import { codeRenderedMotionVideoError } from '@api/services/agent-orchestrator/tools/agent-code-rendered-motion-guard.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import { resolveAgentVideoPriority } from '@api/services/agent-orchestrator/tools/agent-video-priority.util';
 import {
   generationTypeLockError,
   resolveLockedGenerationType,
@@ -221,6 +222,11 @@ export class AgentPrepareToolHandler {
               ? { isDraft: false }
               : {}),
             model,
+            // The card starts on the priority the chat would route on, so
+            // an Auto video opens balanced like Studio.
+            ...(generationType === 'video' && ctx
+              ? { prioritize: resolveAgentVideoPriority(ctx) }
+              : {}),
             prompt,
             ...(useIdentity ? { useIdentity: true } : {}),
           },

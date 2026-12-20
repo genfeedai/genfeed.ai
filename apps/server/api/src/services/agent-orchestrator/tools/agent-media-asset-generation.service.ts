@@ -43,11 +43,11 @@ import { pickStructuredPromptDtoFields } from '@api/services/agent-orchestrator/
 import { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import { resolveAgentVideoPriority } from '@api/services/agent-orchestrator/tools/agent-video-priority.util';
 import { ContentQualityScorerService } from '@api/services/content-quality/content-quality-scorer.service';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import {
   IngredientCategory,
-  RouterPriority,
   Status,
   VoiceProvider,
 } from '@genfeedai/contracts';
@@ -853,7 +853,7 @@ export class AgentMediaAssetGenerationService {
       if (params.imageUrl) body.references = [params.imageUrl];
     } else {
       body.autoSelectModel = true;
-      body.prioritize = params.ctx.generationPriority || RouterPriority.QUALITY;
+      body.prioritize = resolveAgentVideoPriority(params.ctx);
       if (params.imageUrl) body.references = [params.imageUrl];
     }
     if (params.extraReferences && params.extraReferences.length > 0) {

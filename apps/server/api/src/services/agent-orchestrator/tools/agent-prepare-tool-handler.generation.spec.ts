@@ -174,6 +174,34 @@ describe('AgentPrepareToolHandler.prepareGeneration', () => {
     });
   });
 
+  it('opens a video card on the priority the chat routes on', async () => {
+    const handler = createHandler();
+    const auto = await handler.prepareGeneration(
+      { generationType: 'video', prompt: 'Waves on a beach' },
+      ctx,
+    );
+    const best = await handler.prepareGeneration(
+      { generationType: 'video', prompt: 'Waves on a beach' },
+      { ...ctx, isBestQualityRequested: true },
+    );
+    const image = await handler.prepareGeneration(
+      { generationType: 'image', prompt: 'A red apple' },
+      ctx,
+    );
+
+    expect(auto.nextActions?.[0]).toMatchObject({
+      generationParams: expect.objectContaining({ prioritize: 'balanced' }),
+    });
+    expect(best.nextActions?.[0]).toMatchObject({
+      generationParams: expect.objectContaining({ prioritize: 'quality' }),
+    });
+    expect(image.nextActions?.[0]).toMatchObject({
+      generationParams: expect.not.objectContaining({
+        prioritize: expect.anything(),
+      }),
+    });
+  });
+
   it('never marks an image card as a draft (#7727)', async () => {
     const result = await createHandler().prepareGeneration(
       { generationType: 'image', isDraft: false, prompt: 'A red apple' },

@@ -1,6 +1,7 @@
 import type { ExecuteToolRoundParams } from '@api/services/agent-orchestrator/interfaces/agent-turn-round-runner.interface';
 import type { PreparedAgentToolCall } from '@api/services/agent-orchestrator/tools/agent-tool-confirmation.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { hasBestQualityIntent } from '@api/services/agent-orchestrator/tools/agent-video-priority.util';
 import { hasGenerationHoldIntent } from '@api/services/agent-orchestrator/utils/agent-generation-hold-intent.util';
 
 /** What one tool call of a round may know about its turn. */
@@ -52,6 +53,9 @@ export function buildToolExecutionContext(
     ...(confirmationContext ?? {}),
     ...(hasGenerationHoldIntent(currentOperatorMessage)
       ? { isGenerationReviewRequested: true }
+      : {}),
+    ...(hasBestQualityIntent(currentOperatorMessage)
+      ? { isBestQualityRequested: true }
       : {}),
     strategyId: context.strategyId,
     thinkingModel,

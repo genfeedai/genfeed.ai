@@ -1084,14 +1084,14 @@ export function useGenerationActionCard({
         setGenerationSetupField(
           setupScope,
           'prioritize',
-          DEFAULT_AGENT_GENERATION_PRIORITY,
+          actionPriority ?? DEFAULT_AGENT_GENERATION_PRIORITY,
           setupDefaults,
         );
-        setPrioritize(DEFAULT_AGENT_GENERATION_PRIORITY);
+        setPrioritize(actionPriority ?? DEFAULT_AGENT_GENERATION_PRIORITY);
       }
       pickModelChoice(selection);
     },
-    [pickModelChoice, setupScope, setupDefaults],
+    [actionPriority, pickModelChoice, setupScope, setupDefaults],
   );
 
   const handleAspectRatioChange = useCallback(
