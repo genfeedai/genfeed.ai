@@ -13,6 +13,7 @@ import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
   ActivitySource,
   CreditTransactionCategory,
+  SubscriptionPlan,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -936,8 +937,13 @@ describe('CreditsUtilsService', () => {
         async ({
           where,
         }: {
-          where: { OR?: { billingAccountId?: string }[] };
+          where: {
+            category: string | { in: string[] };
+            OR?: { billingAccountId?: string }[];
+          };
         }) =>
+          typeof where.category === 'object' &&
+          where.category.in.includes(topUp.category) &&
           where.OR?.some(
             (branch) => branch.billingAccountId === topUp.billingAccountId,
           )
@@ -951,6 +957,35 @@ describe('CreditsUtilsService', () => {
       expect(creditBalanceService.updateBalance).toHaveBeenCalledWith(
         'org_1',
         560,
+        'ba_1',
+        txClient,
+        { maxOverdraftCredits: 0 },
+      );
+    });
+
+    it('keeps the unused plan usage of another organization on the same wallet', async () => {
+      const service = buildService();
+      const resets = [
+        {
+          amount: 80,
+          createdAt: new Date(),
+          id: 'reset_2',
+          metadata: { planEndsAt: '2999-01-01T00:00:00.000Z' },
+          organizationId: 'org_2',
+          source: SubscriptionPlan.MONTHLY,
+        },
+      ];
+      txCreditTransactionFindMany.mockImplementation(
+        async ({ where }: { where: { category: string } }) =>
+          where.category === CreditTransactionCategory.RESET ? resets : [],
+      );
+
+      await service.resetOrganizationCredits('org_1', 500, 'system', 'reset');
+
+      // 100 on the wallet: 80 of the other plan stay, the remaining 20 drop.
+      expect(creditBalanceService.updateBalance).toHaveBeenCalledWith(
+        'org_1',
+        580,
         'ba_1',
         txClient,
         { maxOverdraftCredits: 0 },

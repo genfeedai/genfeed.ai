@@ -58,6 +58,9 @@ describe.skipIf(!connectionString)(
     };
     const logger = createMockLogger();
     let organizationId: string;
+    /** A second subscriber that can share the wallet. */
+    let siblingId: string;
+    let siblingSubscriptionId: string;
     let billingAccountId: string;
     let userId: string;
     let stripeSubscriptionId: string;
@@ -71,6 +74,8 @@ describe.skipIf(!connectionString)(
       vi.stubEnv('GENFEED_CLOUD', '1');
       const suffix = randomUUID();
       organizationId = `week-org-${suffix}`;
+      siblingId = `week-sibling-${suffix}`;
+      siblingSubscriptionId = `sub_sibling_${suffix}`;
       billingAccountId = `week-billing-${suffix}`;
       userId = `week-user-${suffix}`;
       stripeSubscriptionId = `sub_${suffix}`;
@@ -151,14 +156,17 @@ describe.skipIf(!connectionString)(
     afterEach(async () => {
       vi.unstubAllEnvs();
       const db = database();
-      const where = { organizationId };
+      const organizationIds = [organizationId, siblingId];
+      const where = { organizationId: { in: organizationIds } };
       await db.subscription.deleteMany({ where });
       await db.activity.deleteMany({ where });
       await db.creditTransaction.deleteMany({ where });
       await db.creditReservation.deleteMany({ where });
       await db.creditBalance.deleteMany({ where });
       await db.organizationSetting.deleteMany({ where });
-      await db.organization.deleteMany({ where: { id: organizationId } });
+      await db.organization.deleteMany({
+        where: { id: { in: organizationIds } },
+      });
       await db.billingAccount.deleteMany({ where: { id: billingAccountId } });
       await db.user.deleteMany({ where: { id: userId } });
     });
@@ -168,7 +176,10 @@ describe.skipIf(!connectionString)(
     });
 
     /** The payment that opens the period, granted as its first week. */
-    const payWeekly = (subscriptionId = stripeSubscriptionId) => {
+    const payWeekly = (
+      subscriptionId = stripeSubscriptionId,
+      payingOrganizationId = organizationId,
+    ) => {
       const grant = buildUsageWeekGrant(
         {
           monthlyCredits: MONTHLY_CREDITS,
@@ -177,12 +188,16 @@ describe.skipIf(!connectionString)(
         },
         period.start,
       );
-      return reset(grant.credits, grant.metadata);
+      return reset(grant.credits, grant.metadata, payingOrganizationId);
     };
 
-    const reset = (amount: number, metadata: Record<string, unknown> = {}) =>
+    const reset = (
+      amount: number,
+      metadata: Record<string, unknown> = {},
+      payingOrganizationId = organizationId,
+    ) =>
       credits.resetOrganizationCredits(
-        organizationId,
+        payingOrganizationId,
         amount,
         SubscriptionPlan.MONTHLY,
         'Subscription payment',
@@ -311,6 +326,44 @@ describe.skipIf(!connectionString)(
       await sweep(daysIn(8));
 
       expect(await balance()).toBe(WEEK_CREDITS - 100);
+    });
+
+    it('gives each subscription on a shared wallet its own weeks', async () => {
+      const db = database();
+      await db.organization.create({
+        data: {
+          billingAccountId,
+          id: siblingId,
+          label: siblingId,
+          slug: siblingId,
+          userId,
+        },
+      });
+      await db.organizationSetting.create({
+        data: { organizationId: siblingId },
+      });
+      await db.subscription.create({
+        data: {
+          currentPeriodEnd: period.end,
+          currentPeriodStart: period.start,
+          organizationId: siblingId,
+          plan: SubscriptionPlan.MONTHLY,
+          status: 'ACTIVE',
+          stripeSubscriptionId: siblingSubscriptionId,
+          userId,
+        },
+      });
+      await payWeekly();
+      await payWeekly(siblingSubscriptionId, siblingId);
+      expect(await balance()).toBe(2 * WEEK_CREDITS);
+      await spend(WEEK_CREDITS + 300);
+
+      expect(await sweep(daysIn(8))).toMatchObject({ failed: 0, resets: 2 });
+      expect(await balance()).toBe(2 * WEEK_CREDITS);
+
+      expect(await sweep(daysIn(9))).toMatchObject({ failed: 0, resets: 0 });
+      expect(await sweep(daysIn(15))).toMatchObject({ failed: 0, resets: 2 });
+      expect(await balance()).toBe(2 * WEEK_CREDITS);
     });
 
     it('stops when the subscription no longer pays', async () => {

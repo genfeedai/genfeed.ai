@@ -16,6 +16,7 @@
  * skipped grant are recoverable; an unattributed grant is not.
  */
 
+import { planEndMetadata } from '@api/collections/credits/services/plan-credit-share.util';
 import {
   buildUsageWeekGrant,
   type UsageGrant,
@@ -150,12 +151,19 @@ export class SubscriptionCreditGrantService {
       return null;
     }
 
-    const fullGrant = { credits: monthlyCredits * months, metadata: {} };
+    const period =
+      input.period && input.period.end > input.period.start
+        ? input.period
+        : undefined;
+    const fullGrant = {
+      credits: monthlyCredits * months,
+      metadata: period ? planEndMetadata(period.end) : {},
+    };
     const { flags } = await this.platformSettingsService.getFeatureSettings();
     if (!flags[WEEKLY_USAGE_LIMIT_FEATURE_FLAG]) {
       return fullGrant;
     }
-    if (!input.period || input.period.end <= input.period.start) {
+    if (!period) {
       this.loggerService.warn(
         `${this.constructorName} granting the whole period: no usable dates to split into weeks`,
         { stripeSubscriptionId: input.stripeSubscriptionId },
@@ -166,7 +174,7 @@ export class SubscriptionCreditGrantService {
     const { credits, metadata } = buildUsageWeekGrant(
       {
         monthlyCredits,
-        period: { ...input.period, months },
+        period: { ...period, months },
         stripeSubscriptionId: input.stripeSubscriptionId,
       },
       input.now ?? new Date(),
