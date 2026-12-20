@@ -1,5 +1,5 @@
 import { useAgentChatStore } from '@genfeedai/agent';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StoryboardRunPage from './StoryboardRunPage';
 
@@ -69,6 +69,14 @@ describe('Storyboard detail transition', () => {
     });
     render(<StoryboardRunPage runId="existing" />);
     expect(screen.getByText('Existing Discovery detail')).toBeInTheDocument();
+  });
+  it('shows a failed load in the shared empty state and retries', () => {
+    const refresh = vi.fn();
+    mocks.neutral.mockReturnValue({ error: 'Unavailable', refresh, run: null });
+    render(<StoryboardRunPage runId="native" />);
+    expect(screen.getByRole('heading', { name: 'Unavailable' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'runPage.retryLoad' }));
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
   it('does not fall back on permission, validation, or network errors', () => {
     mocks.neutral.mockReturnValue({

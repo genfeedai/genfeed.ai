@@ -222,14 +222,16 @@ export default function StoryboardRunPage({
       <Container label={translate('runs.title')} moduleChrome>
         <div className="mx-auto max-w-5xl space-y-3">
           {error ? (
-            <>
-              <InlineMessage tone="error">{error}</InlineMessage>
-              <Button
-                label={translate('runPage.retryLoad')}
-                variant={ButtonVariant.SECONDARY}
-                onClick={refresh}
+            <div role="alert">
+              <EmptyState
+                surface="card"
+                title={error}
+                action={{
+                  label: translate('runPage.retryLoad'),
+                  onClick: refresh,
+                }}
               />
-            </>
+            </div>
           ) : (
             <InlineMessage tone="muted">
               {translate('runPage.loadingDraft')}
