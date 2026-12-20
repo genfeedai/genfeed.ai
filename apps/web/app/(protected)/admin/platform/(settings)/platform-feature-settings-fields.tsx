@@ -180,22 +180,26 @@ export default function PlatformFeatureSettingsFields({
           }
           disabled={isDisabled}
         >
-          <SelectTrigger id={`platform-${key}`}>
+          <SelectTrigger className="normal-case" id={`platform-${key}`}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NO_BRAND_VISION_MODEL}>
+            <SelectItem className="normal-case" value={NO_BRAND_VISION_MODEL}>
               {translate('media.brandVisionModelNone')}
             </SelectItem>
             {selectedKey && !isKnown ? (
-              <SelectItem value={selectedKey}>
+              <SelectItem className="normal-case" value={selectedKey}>
                 {translate('media.brandVisionModelUnavailable', {
                   key: selectedKey,
                 })}
               </SelectItem>
             ) : null}
             {options.map((option) => (
-              <SelectItem key={option.key} value={option.key}>
+              <SelectItem
+                className="normal-case"
+                key={option.key}
+                value={option.key}
+              >
                 {translate('media.brandVisionModelOption', {
                   label: option.label,
                   price: `$${option.providerCostUsd.toFixed(6)}`,

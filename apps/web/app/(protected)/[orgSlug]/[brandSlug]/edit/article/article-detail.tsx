@@ -4,8 +4,13 @@ import {
   useAgentDraftContext,
 } from '@genfeedai/agent';
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
-import { ArticleCategory, ArticleStatus } from '@genfeedai/contracts';
 import {
+  ArticleCategory,
+  ArticleStatus,
+  ButtonVariant,
+} from '@genfeedai/contracts';
+import {
+  APP_ROUTES,
   ARTICLE_SECTION_GUIDANCE,
   creatorArticlePath,
   GENFEED_BRAND_HANDLE,
@@ -18,14 +23,18 @@ import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
 import type { Article } from '@genfeedai/models/content/article.model';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useOrgUrl } from '@hooks/navigation/use-org-url/use-org-url';
 import { PostsService } from '@services/content/posts.service';
 import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
-import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
+import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { FileText } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -99,6 +108,7 @@ export default function ArticleDetail({
   const params = useRouteParams<{ brandSlug?: string; orgSlug?: string }>();
   const { push } = useRouter();
   const translate = useTranslations('common.articleDetail');
+  const { href } = useOrgUrl();
   const [generatingTeaserFormat, setGeneratingTeaserFormat] =
     useState<TeaserFormat | null>(null);
   const notificationsService = useMemo(
@@ -249,9 +259,17 @@ export default function ArticleDetail({
   if (!isLoading && error && !article) {
     return (
       <div className="container mx-auto p-6">
-        <Card>
-          <div className="text-destructive mb-4">{error}</div>
-        </Card>
+        <EmptyState
+          actions={
+            <Button asChild variant={ButtonVariant.SECONDARY}>
+              <Link href={href(APP_ROUTES.PUBLISHING.POSTS)}>
+                {translate('backToPosts')}
+              </Link>
+            </Button>
+          }
+          icon={FileText}
+          title={translate('loadFailed')}
+        />
       </div>
     );
   }

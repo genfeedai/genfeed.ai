@@ -376,7 +376,20 @@ describe('SummaryContent behavior', () => {
     expect(screen.getByText('Active')).toBeInTheDocument();
     expect(screen.getByText('1,234')).toBeInTheDocument();
     // The saved access choice (cloud) is flagged as current.
-    expect(screen.getByText('Current')).toBeInTheDocument();
+    const badge = screen.getByText('Current');
+    expect(badge).toBeInTheDocument();
+    // The badge sits above the button, so it never covers the label.
+    expect(badge).toHaveClass('bottom-full');
+  });
+
+  it('draws the API keys choice as a shared button', async () => {
+    getInstallReadinessMock.mockResolvedValue(BILLING_READINESS);
+
+    render(<SummaryContent />, { wrapper: queryClientWrapper() });
+
+    expect(
+      await screen.findByRole('link', { name: 'Add my own API keys' }),
+    ).not.toHaveClass('rounded-full');
   });
 
   it('says the plan is unavailable when billing cannot be read', async () => {

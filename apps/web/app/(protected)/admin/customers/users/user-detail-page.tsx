@@ -8,8 +8,10 @@ import { logger } from '@services/core/logger.service';
 import { UsersService } from '@services/organization/users.service';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
+import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
 import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { Users, VenetianMask } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
@@ -22,6 +24,7 @@ import UserStandingActions from './user-standing-actions';
 export default function UserDetailPage() {
   const queryClient = useQueryClient();
   const translate = useTranslations('pages.adminUsers');
+  const translateTitle = useTranslations('pages.adminTitles');
   const params = useRouteParams<{ id: string }>();
   const userId = readRouteParam(params.id);
   const impersonateUser = useImpersonateUser();
@@ -54,7 +57,7 @@ export default function UserDetailPage() {
 
   return (
     <AdminPageShell
-      title={translate('title')}
+      title={translateTitle('user')}
       icon={Users}
       onRefresh={() => {
         void refetch();
@@ -114,10 +117,10 @@ export default function UserDetailPage() {
             }}
           />
         </div>
+      ) : isLoading ? (
+        <LazyLoadingFallback className="min-h-0" />
       ) : (
-        <p className="text-sm text-muted-foreground">
-          {isLoading ? null : translate('notFound')}
-        </p>
+        <EmptyState icon={Users} title={translate('notFound')} />
       )}
     </AdminPageShell>
   );

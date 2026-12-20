@@ -67,6 +67,14 @@ describe('UserDetails', () => {
       location: null,
     });
   });
+  it('shows the user ID in its own letter case', () => {
+    renderDetails(<UserDetails user={user} />);
+
+    expect(screen.getByRole('button', { name: /user-1/ })).not.toHaveClass(
+      'capitalize',
+    );
+  });
+
   it('cancels edits without writing and discards the draft on reopen', () => {
     renderDetails(<UserDetails user={user} />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }));

@@ -2974,6 +2974,8 @@
     "moveToTrash": "Move to Trash"
   },
   "articleDetail": {
+    "backToPosts": "Back to posts",
+    "loadFailed": "This article could not be loaded",
     "loadingTitle": "Loading article…",
     "publicPage": {
       "title": "Public page",
@@ -4128,7 +4130,7 @@
   },
   "resetPasswordForm": {
     "linkInvalidOrExpired": "This password reset link is invalid or expired. Request a new link to continue.",
-    "linkMissingToken": "This password reset link is missing a token. Request a new link to continue.",
+    "linkMissingToken": "This password reset link is incomplete. Request a new link to continue.",
     "passwordTooShort": "Password must be at least 8 characters.",
     "passwordsDoNotMatch": "Passwords do not match.",
     "resetFailed": "Failed to reset your password. Request a new link and try again.",

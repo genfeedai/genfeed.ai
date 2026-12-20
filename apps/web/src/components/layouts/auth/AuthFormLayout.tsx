@@ -121,7 +121,7 @@ export default function AuthFormLayout({
 
   return (
     <main
-      className="min-h-screen flex flex-col justify-center items-center"
+      className="min-h-screen flex flex-col justify-center items-center px-4"
       data-desktop-drag="true"
     >
       <div className="mb-4">

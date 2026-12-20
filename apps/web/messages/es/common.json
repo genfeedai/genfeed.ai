@@ -1518,7 +1518,7 @@
   },
   "resetPasswordForm": {
     "linkInvalidOrExpired": "Este enlace para restablecer la contraseña no es válido o ha caducado. Solicita uno nuevo para continuar.",
-    "linkMissingToken": "A este enlace para restablecer la contraseña le falta un token. Solicita uno nuevo para continuar.",
+    "linkMissingToken": "Este enlace para restablecer la contraseña está incompleto. Solicita uno nuevo para continuar.",
     "passwordTooShort": "La contraseña debe tener al menos 8 caracteres.",
     "passwordsDoNotMatch": "Las contraseñas no coinciden.",
     "resetFailed": "No se pudo restablecer tu contraseña. Solicita un enlace nuevo e inténtalo de nuevo.",
@@ -3475,6 +3475,8 @@
     "moveToTrash": "Mover a la papelera"
   },
   "articleDetail": {
+    "backToPosts": "Volver a las publicaciones",
+    "loadFailed": "No se ha podido cargar este artículo",
     "loadingTitle": "Cargando el artículo…",
     "publicPage": {
       "title": "Página pública",

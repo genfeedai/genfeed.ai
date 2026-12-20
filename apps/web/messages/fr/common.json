@@ -1518,7 +1518,7 @@
   },
   "resetPasswordForm": {
     "linkInvalidOrExpired": "Ce lien de réinitialisation du mot de passe est invalide ou a expiré. Demandez un nouveau lien pour continuer.",
-    "linkMissingToken": "Il manque un jeton à ce lien de réinitialisation du mot de passe. Demandez un nouveau lien pour continuer.",
+    "linkMissingToken": "Ce lien de réinitialisation du mot de passe est incomplet. Demandez un nouveau lien pour continuer.",
     "passwordTooShort": "Le mot de passe doit comporter au moins 8 caractères.",
     "passwordsDoNotMatch": "Les mots de passe ne correspondent pas.",
     "resetFailed": "Impossible de réinitialiser votre mot de passe. Demandez un nouveau lien et réessayez.",
@@ -3475,6 +3475,8 @@
     "moveToTrash": "Mettre à la corbeille"
   },
   "articleDetail": {
+    "backToPosts": "Retour aux publications",
+    "loadFailed": "Impossible de charger cet article",
     "loadingTitle": "Chargement de l'article…",
     "publicPage": {
       "title": "Page publique",

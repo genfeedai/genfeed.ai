@@ -382,6 +382,9 @@ describe('ProvidersContent behavior', () => {
     });
 
     expect(screen.getByText('Current')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Add my own API keys' }),
+    ).not.toHaveClass('rounded-full');
   });
 
   it('flags a missing OpenRouter key and explains that provider keys are validated', async () => {
