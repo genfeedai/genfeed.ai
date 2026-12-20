@@ -277,6 +277,9 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
       if (claimed.count === 0) {
         return false;
       }
+      // Two payments on one order add their looks one after the other.
+      // sql-risk-audit: ignore raw-sql-review -- Locks one event order row by its own id until this payment commits.
+      await tx.$queryRaw`SELECT "id" FROM "event_orders" WHERE "id" = ${orderId} FOR UPDATE`;
 
       const checkout = await tx.eventOrderCheckout.findUniqueOrThrow({
         where: { id: checkoutId },
@@ -356,6 +359,8 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
           // A new payment owes the buyer a new ready email.
           deliveryEmailSentAt: null,
           expiresAt: new Date(now.getTime() + config.linkTtlDays * DAY_MS),
+          // A delayed payment can settle after cleanup retired the unpaid order.
+          isDeleted: false,
           lookKeys: [...order.lookKeys, ...added],
           status: 'generating',
         },
