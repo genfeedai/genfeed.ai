@@ -34,6 +34,7 @@ import {
 } from '@api/services/agent-orchestrator/tools/agent-media-generation-response-readers';
 import {
   interactiveUserId,
+  readApprovedVideoResolution,
   readRequestedMediaModel,
   resolveAgentMediaModel,
   resolveAgentVideoModel,
@@ -543,7 +544,8 @@ export class AgentMediaAssetGenerationService {
       prompt,
       requestedSkillSlugs: params.requestedSkillSlugs,
       resolution:
-        typeof params.resolution === 'string' ? params.resolution : undefined,
+        readOptionalString(params.resolution) ??
+        (sourceVideoId ? undefined : readApprovedVideoResolution(ctx)),
       sourceVideoId,
       videoReferences: readMediaReferenceStrings(params.videoReferences, 10),
     });

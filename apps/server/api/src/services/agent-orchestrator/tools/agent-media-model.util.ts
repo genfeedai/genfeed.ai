@@ -4,6 +4,7 @@ import type {
   MediaTask,
   MediaTaskModelService,
 } from '@api/services/router/media-task-model.service';
+import { getVideoResolutionsByModel } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 import { isAutoStudioModelKey } from '@genfeedai/pricing';
 import { traced } from '@libs/tracing/traced';
 
@@ -23,6 +24,23 @@ export function readRequestedMediaModel(
     ctx.generationModelOverride ??
     ctx.approvedGenerationQuote?.model
   );
+}
+
+/**
+ * The resolution an approved video was priced at. The run must ask for it: Auto
+ * can choose one that is not the model's default, and the approval refuses a
+ * different price. Undefined when the model takes no choice of resolution.
+ */
+export function readApprovedVideoResolution(
+  ctx: ToolExecutionContext,
+): string | undefined {
+  const quote = ctx.approvedGenerationQuote;
+  const approved = quote?.quantities.selectors?.resolution;
+  return quote
+    ? getVideoResolutionsByModel(quote.model).find(
+        ({ value }) => value === approved,
+      )?.value
+    : undefined;
 }
 
 /**

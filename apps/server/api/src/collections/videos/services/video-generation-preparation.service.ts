@@ -65,6 +65,7 @@ import { MediaPromptEnhancementService } from '@api/services/harness/media-promp
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { buildVideoGenerationContext } from '@api/services/prompt-enhancement/media-generation-context.util';
 import { alignVocabularyWithSubmission } from '@api/services/prompt-enhancement/production-vocabulary.util';
+import type { ModelRecommendation } from '@api/services/router/interfaces/router.interfaces';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RouterService } from '@api/services/router/router.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
@@ -162,12 +163,19 @@ export class VideoGenerationPreparationService {
         organizationId: user.organizationId,
         path: 'video',
       });
-    const { autoModel, model } = await this.resolveVideoModel(
+    const { autoModel, model, resolution } = await this.resolveVideoModel(
       createVideoDto,
       brand.id,
       referenceIds,
       user.organizationId,
     );
+    // Auto's own resolution has to be priced, held and generated like one the
+    // person asked for.
+    if (resolution) {
+      createVideoDto = Object.assign(new CreateVideoDto(), createVideoDto, {
+        resolution,
+      });
+    }
     const validationOrgId =
       user.organizationId || request.context?.organizationId;
     const registeredModel = validationOrgId
@@ -775,7 +783,10 @@ export class VideoGenerationPreparationService {
     brandId: string,
     referenceIds: string[],
     organizationId?: string,
-  ): Promise<Pick<ResolvedVideoGenerationRequest, 'autoModel' | 'model'>> {
+  ): Promise<
+    Pick<ResolvedVideoGenerationRequest, 'autoModel' | 'model'> &
+      Pick<ModelRecommendation, 'resolution'>
+  > {
     if (createVideoDto.autoSelectModel) {
       const recommendation = await this.routerService.selectModel({
         category: ModelCategory.VIDEO,
@@ -801,6 +812,7 @@ export class VideoGenerationPreparationService {
       return {
         autoModel: recommendation.autoModel,
         model: recommendation.selectedModel,
+        resolution: recommendation.resolution,
       };
     }
 

@@ -243,10 +243,15 @@ export class AgentGenerationEstimateService {
     // a priced model exists.
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       let modelKey: string;
+      let resolution = input.resolution;
       try {
-        modelKey =
-          savedModelKey ??
-          (await this.resolveModelKey(input, category, skipped));
+        if (savedModelKey) {
+          modelKey = savedModelKey;
+        } else {
+          const routed = await this.resolveModel(input, category, skipped);
+          modelKey = routed.key;
+          resolution ??= routed.resolution;
+        }
       } catch (error: unknown) {
         if (skipped.length > 0) break;
         return this.unavailableFromError(error, input);
@@ -254,7 +259,7 @@ export class AgentGenerationEstimateService {
       // A router that ignores the exclusion would only price the same row again.
       if (skipped.includes(modelKey)) break;
       const quote = await this.estimateModel(
-        input,
+        { ...input, resolution },
         category,
         modelKey,
         options,
@@ -410,44 +415,42 @@ export class AgentGenerationEstimateService {
     });
   }
 
-  private async resolveModelKey(
+  /** The model to price, and the resolution when Auto chose one too. */
+  private async resolveModel(
     input: AgentGenerationQuoteInput,
     category: ModelCategory,
     excludedModelKeys: readonly string[] = [],
-  ): Promise<string> {
+  ): Promise<{ key: string; resolution?: string }> {
     if (input.category === 'music' && isAutoStudioModelKey(input.modelKey)) {
-      return (
-        await this.routerService.resolveModelKey({
-          category,
-          organizationId: input.organizationId,
-        })
-      ).key;
+      return this.routerService.resolveModelKey({
+        category,
+        organizationId: input.organizationId,
+      });
     }
-    if (input.modelKey) return input.modelKey;
+    if (input.modelKey) return { key: input.modelKey };
     if (input.category === 'image-edit') {
       const { key } = await this.routerService.resolveModelKey({
         category,
         organizationId: input.organizationId,
       });
-      return this.resolveImageEditModelKey(key, input);
+      return { key: this.resolveImageEditModelKey(key, input) };
     }
-    return (
-      await this.routerService.selectModel({
-        category,
-        duration: input.duration,
-        excludedModelKeys,
-        hasImageInput:
-          input.hasImageInput ??
-          (input.referenceUrls ? input.referenceUrls.length > 0 : undefined),
-        organizationId: input.organizationId,
-        outputs: input.outputs,
-        prioritize: input.prioritize,
-        prompt: input.prompt ?? '',
-        requiresEndFrame: input.requiresEndFrame,
-        resolution: input.category === 'video' ? input.resolution : undefined,
-        speech: input.speech,
-      })
-    ).modelDetails.key;
+    const { modelDetails, resolution } = await this.routerService.selectModel({
+      category,
+      duration: input.duration,
+      excludedModelKeys,
+      hasImageInput:
+        input.hasImageInput ??
+        (input.referenceUrls ? input.referenceUrls.length > 0 : undefined),
+      organizationId: input.organizationId,
+      outputs: input.outputs,
+      prioritize: input.prioritize,
+      prompt: input.prompt ?? '',
+      requiresEndFrame: input.requiresEndFrame,
+      resolution: input.category === 'video' ? input.resolution : undefined,
+      speech: input.speech,
+    });
+    return { key: modelDetails.key, resolution };
   }
 
   /** The organization's active model for this category, or null when it cannot be quoted. */

@@ -229,6 +229,10 @@ function scoreDimensions(
   return score;
 }
 
+export function canSpeak(model: ModelDocument): boolean {
+  return model.hasSpeech ?? hasSpeech(model.key);
+}
+
 function scoreSpeech(
   model: ModelDocument,
   options: ModelSelectionOptions,
@@ -236,12 +240,15 @@ function scoreSpeech(
   if (!options.speech) {
     return 0;
   }
-  return (model.hasSpeech ?? hasSpeech(model.key)) ? 100 : -1000;
+  return canSpeak(model) ? 100 : -1000;
 }
 
-function scoreModelFlags(model: ModelDocument): number {
+function scoreModelFlags(
+  model: ModelDocument,
+  defaultModelKey: string | undefined,
+): number {
   let score = 0;
-  if (model.isDefault) {
+  if (defaultModelKey ? model.key === defaultModelKey : model.isDefault) {
     score += 5;
   }
   if (model.isHighlighted) {
@@ -255,6 +262,7 @@ function scoreParts(
   analysis: PromptAnalysis,
   options: ModelSelectionOptions,
   outcomes: OutcomeAdjustments,
+  defaultModelKey: string | undefined,
 ): ModelScore['parts'] {
   const { prioritize = 'balanced' } = options;
   const priority = scorePriority(model, prioritize);
@@ -272,7 +280,8 @@ function scoreParts(
     // Default/highlighted badges must not override Lowest Cost — those flags
     // currently mark quality-biased platform defaults (e.g. nano-banana), not
     // the cheapest row.
-    default: prioritize === 'cost' ? 0 : scoreModelFlags(model),
+    default:
+      prioritize === 'cost' ? 0 : scoreModelFlags(model, defaultModelKey),
     past_results: outcomes.get(String(model.key)) ?? 0,
     priority,
     prompt_strength: scoreKeywordMatch(model, analysis),
@@ -283,18 +292,17 @@ function scoreParts(
   };
 }
 
-/** A model with no resolution table takes whatever it is asked for. */
-function hasResolution(model: ModelDocument, resolution: string): boolean {
-  const offered = getVideoResolutionsByModel(model.key);
-  return (
-    offered.length === 0 ||
-    offered.some(
-      ({ value }) => value.toLowerCase() === resolution.toLowerCase(),
-    )
+/** A model with no resolution table renders one size and takes no choice. */
+export function hasResolution(
+  model: ModelDocument,
+  resolution: string,
+): boolean {
+  return getVideoResolutionsByModel(model.key).some(
+    ({ value }) => value.toLowerCase() === resolution.toLowerCase(),
   );
 }
 
-function getLongestDuration(
+export function getLongestDuration(
   model: ModelDocument,
   resolution: string | undefined,
 ): number | null {
@@ -333,16 +341,29 @@ export function restrictToVideoSettings(
   return offered.filter((_, index) => longest[index] >= required);
 }
 
-/** Every eligible model with its score, best first. */
+/**
+ * Every eligible model with its score, best first. `preferredDefaultKey` takes
+ * the place of the catalogue's default when it is one of the models.
+ */
 export function rankModels(
   models: readonly ModelDocument[],
   analysis: PromptAnalysis,
   options: ModelSelectionOptions,
   outcomes: OutcomeAdjustments,
+  preferredDefaultKey?: string,
 ): RankedModel[] {
+  const defaultModelKey = models.find(
+    ({ key }) => key === preferredDefaultKey,
+  )?.key;
   return models
     .map((model) => {
-      const parts = scoreParts(model, analysis, options, outcomes);
+      const parts = scoreParts(
+        model,
+        analysis,
+        options,
+        outcomes,
+        defaultModelKey,
+      );
       const total = Object.values(parts).reduce((sum, part) => sum + part, 0);
       return { model, score: { parts, total } };
     })
