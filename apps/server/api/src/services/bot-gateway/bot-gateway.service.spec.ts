@@ -2,6 +2,7 @@ import { BotAccountLinksService } from '@api/services/bot-account-links/bot-acco
 import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bot.adapter';
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
+import { WhatsappBotAdapter } from '@api/services/bot-gateway/adapters/whatsapp-bot.adapter';
 import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service';
 import { BotGenerationService } from '@api/services/bot-gateway/services/bot-generation.service';
 import { BotPlatformAdapterRegistryService } from '@api/services/bot-gateway/services/bot-platform-adapter-registry.service';
@@ -136,9 +137,7 @@ describe('BotGatewayService', () => {
     });
 
     it('returns undefined for unsupported platform', () => {
-      const adapter = service.getAdapter(
-        'whatsapp' as unknown as CredentialPlatform,
-      );
+      const adapter = service.getAdapter(CredentialPlatform.MASTODON);
       expect(adapter).toBeUndefined();
     });
   });
@@ -160,9 +159,9 @@ describe('BotGatewayService', () => {
     });
 
     it('throws HttpException for unsupported platform', () => {
-      expect(() =>
-        service.handlePing('whatsapp' as unknown as CredentialPlatform),
-      ).toThrow(HttpException);
+      expect(() => service.handlePing(CredentialPlatform.MASTODON)).toThrow(
+        HttpException,
+      );
     });
   });
 
@@ -171,10 +170,7 @@ describe('BotGatewayService', () => {
   describe('handleInteraction', () => {
     it('throws HttpException for unsupported platform', async () => {
       await expect(
-        service.handleInteraction(
-          'whatsapp' as unknown as CredentialPlatform,
-          {},
-        ),
+        service.handleInteraction(CredentialPlatform.MASTODON, {}),
       ).rejects.toThrow(HttpException);
     });
 
