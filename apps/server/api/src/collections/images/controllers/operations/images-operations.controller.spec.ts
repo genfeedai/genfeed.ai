@@ -1216,10 +1216,15 @@ describe('ImagesOperationsController', () => {
     it('keeps a key limited to some brands on images of those brands', async () => {
       imagesService.findOne.mockImplementation(brandLimitedLookup(mockImage));
       const split = (allowedBrandIds: string[]) =>
-        controller.splitContactSheet(mockRequest, mockImageId, splitDto, {
-          ...mockUser,
-          allowedBrandIds,
-        });
+        controller.splitContactSheet(
+          mockRequest,
+          mockImageId.toString(),
+          splitDto,
+          {
+            ...mockUser,
+            allowedBrandIds,
+          },
+        );
 
       await expect(split(['other-brand'])).rejects.toThrow(HttpException);
       expect(filesClientService.splitImageAndUpload).not.toHaveBeenCalled();
