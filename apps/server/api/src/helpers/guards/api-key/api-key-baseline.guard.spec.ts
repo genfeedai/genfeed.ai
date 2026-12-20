@@ -1,10 +1,18 @@
+import {
+  AGENT_SIGNUP_SCOPES,
+  PAID_AGENT_SIGNUP_SCOPES,
+} from '@api/agent-auth/agent-signup.constants';
 import { AgentAuthController } from '@api/agent-auth/controllers/agent-auth.controller';
 import { AuthWhoamiController } from '@api/auth/controllers/auth-whoami.controller';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
 import { CredentialsController } from '@api/collections/credentials/controllers/credentials.controller';
+import { ImagesController } from '@api/collections/images/controllers/images.controller';
+import { ImagesOperationsController } from '@api/collections/images/controllers/operations/images-operations.controller';
+import { ImagesUploadsController } from '@api/collections/images/controllers/upload/images-uploads.controller';
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
+import { VideosController } from '@api/collections/videos/controllers/videos.controller';
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { Models3dController } from '@api/endpoints/v1/models3d/models3d.controller';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
@@ -69,12 +77,8 @@ const MANAGED = [...MANAGED_API_KEY_SCOPES];
 const ADMIN = [ApiKeyScope.ADMIN];
 const ANALYTICS_ONLY = [ApiKeyScope.ANALYTICS_READ];
 const DRAFT_ONLY = [ApiKeyScope.POSTS_DRAFT];
-const AGENT_SIGNUP = [
-  ApiKeyScope.BRANDS_READ,
-  ApiKeyScope.POSTS_READ,
-  ApiKeyScope.POSTS_DRAFT,
-  ApiKeyScope.CREDITS_READ,
-];
+const AGENT_SIGNUP = [...AGENT_SIGNUP_SCOPES];
+const PAID_AGENT_SIGNUP = [...PAID_AGENT_SIGNUP_SCOPES];
 const INFERENCE_ONLY = [ApiKeyScope.MANAGED_INFERENCE_EXECUTE];
 const NO_SCOPES: string[] = [];
 
@@ -454,8 +458,77 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
       },
     );
 
+    describe.each([
+      [
+        'POST /images',
+        'POST',
+        ImagesOperationsController,
+        ImagesOperationsController.prototype.create,
+      ],
+      [
+        'GET /images',
+        'GET',
+        ImagesController,
+        ImagesController.prototype.findAll,
+      ],
+      [
+        'GET /images/:imageId',
+        'GET',
+        ImagesController,
+        ImagesController.prototype.findOne,
+      ],
+      [
+        'POST /images/upload',
+        'POST',
+        ImagesUploadsController,
+        ImagesUploadsController.prototype.upload,
+      ],
+      [
+        'POST /videos',
+        'POST',
+        VideosController,
+        VideosController.prototype.create,
+      ],
+      [
+        'GET /videos',
+        'GET',
+        VideosController,
+        VideosController.prototype.findAll,
+      ],
+      [
+        'GET /videos/:videoId',
+        'GET',
+        VideosController,
+        VideosController.prototype.findOne,
+      ],
+    ] as const)('%s', (_label, method, controller, handler) => {
+      it('opens once the workspace is paid', async () => {
+        await expect(
+          buildGuard(agentKey(PAID_AGENT_SIGNUP)).canActivate(
+            routeContext(method, controller, handler),
+          ),
+        ).resolves.toBe(true);
+      });
+
+      it('stays closed before the payment', async () => {
+        await expect(
+          buildGuard(agentKey()).canActivate(
+            routeContext(method, controller, handler),
+          ),
+        ).rejects.toThrow(
+          new UnauthorizedException('Insufficient permissions'),
+        );
+      });
+    });
+
     it.each([
       ['GET', UndecoratedController, undecorated],
+      [
+        'POST',
+        ImagesOperationsController,
+        ImagesOperationsController.prototype.edit,
+      ],
+      ['DELETE', VideosController, VideosController.prototype.remove],
       ['GET', BrandsController, BrandsController.prototype.findAll],
       ['POST', UndecoratedController, readAccess],
       ['POST', UndecoratedController, videosCreate],

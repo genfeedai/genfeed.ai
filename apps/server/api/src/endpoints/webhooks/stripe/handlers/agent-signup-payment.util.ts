@@ -1,5 +1,6 @@
 import {
   PAID_AGENT_SIGNUP_KEY_TTL_MS,
+  PAID_AGENT_SIGNUP_SCOPES,
   PAID_AGENT_SIGNUP_TTL_MS,
 } from '@api/agent-auth/agent-signup.constants';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
@@ -20,7 +21,8 @@ type AgentSignupCheckoutSession = {
 /**
  * Records the payment of a workspace an agent registered (#6760): the
  * workspace waits for its person instead of expiring with the unpaid ones,
- * and the agent's key keeps working. A repeated delivery changes nothing.
+ * and the agent's key keeps working and can now generate images and videos. A
+ * repeated delivery changes nothing.
  */
 export const recordAgentSignupPayment = traced(
   'recordAgentSignupPayment',
@@ -55,7 +57,12 @@ export const recordAgentSignupPayment = traced(
       if (count === 0) return [];
 
       const keys = await tx.apiKey.updateManyAndReturn({
-        data: { expiresAt: new Date(now + PAID_AGENT_SIGNUP_KEY_TTL_MS) },
+        data: {
+          description:
+            'Drafts, images and videos, until a person claims this workspace',
+          expiresAt: new Date(now + PAID_AGENT_SIGNUP_KEY_TTL_MS),
+          scopes: [...PAID_AGENT_SIGNUP_SCOPES],
+        },
         select: { id: true },
         where: {
           isRevoked: false,
