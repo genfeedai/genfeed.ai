@@ -50,4 +50,11 @@ describe('UsageBar', () => {
     expect(screen.getByText('Usage available')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
+
+  it('warns in words when usage runs low and no share is known', () => {
+    render(<UsageBar direction="left" percent={null} status="low" />);
+
+    expect(screen.getByText('Usage running low')).toBeInTheDocument();
+    expect(screen.queryByText('Usage available')).not.toBeInTheDocument();
+  });
 });

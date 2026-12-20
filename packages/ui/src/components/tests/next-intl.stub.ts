@@ -548,6 +548,7 @@ const UI_TEST_MESSAGES = {
     },
   },
   ui: {
+    creditsStatus: { lowLabel: 'Usage running low' },
     usageBar: {
       available: 'Usage available',
       extraUsage: 'Extra usage available',

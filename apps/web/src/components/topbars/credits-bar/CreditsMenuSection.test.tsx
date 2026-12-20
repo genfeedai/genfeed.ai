@@ -25,8 +25,7 @@ vi.mock('next/link', () => ({
 }));
 
 const OUT_MESSAGE = 'Top up to keep generating and running workflows.';
-const LOW_MESSAGE =
-  'Top up so generations and automations do not get blocked.';
+const LOW_MESSAGE = 'Top up so generations and automations do not get blocked.';
 
 const planUsage: UsageShare = {
   direction: 'used',

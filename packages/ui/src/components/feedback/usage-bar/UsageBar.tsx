@@ -38,10 +38,12 @@ export default function UsageBar({
 }: UsageBarProps) {
   const translate = useTranslations('ui.usageBar');
   const isLarge = size === 'lg';
+  const translateStatus = useTranslations('ui.creditsStatus');
+  // With no share to show, the words have to carry the warning.
+  const unknownShareLabel =
+    status === 'low' ? translateStatus('lowLabel') : translate('available');
   const label =
-    percent === null
-      ? translate('available')
-      : translate(direction, { percent });
+    percent === null ? unknownShareLabel : translate(direction, { percent });
 
   return (
     <div

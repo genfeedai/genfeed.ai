@@ -261,10 +261,9 @@ describe('SettingsCreditsPage', () => {
 
     renderCreditsPage();
 
-    expect(screen.getByRole('progressbar', { name: '9% used' })).toHaveAttribute(
-      'aria-valuenow',
-      '9',
-    );
+    expect(
+      screen.getByRole('progressbar', { name: '9% used' }),
+    ).toHaveAttribute('aria-valuenow', '9');
     expect(screen.getByText(/^Resets/)).toHaveTextContent(/Jul 1/);
     expect(screen.queryByText(/5,361|5,900|6,000/)).not.toBeInTheDocument();
   });

@@ -374,9 +374,7 @@ describe('AccountCredits', () => {
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('usage-percent')).toHaveTextContent(
-        'unknown',
-      );
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('unknown');
       expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
         'data-loading',
         'false',

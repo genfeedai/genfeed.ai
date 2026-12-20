@@ -793,6 +793,7 @@ export async function mockActiveSubscription(
         planLimit: cycleTotal,
         remainingPercent: cycleTotal > 0 ? (credits / cycleTotal) * 100 : 0,
         total: credits,
+        usageResetAt: '2027-01-15T12:00:00.000Z',
       }),
     );
     if (route.request().method() !== 'GET' || body === undefined) {

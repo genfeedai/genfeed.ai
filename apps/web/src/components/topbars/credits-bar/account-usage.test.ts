@@ -45,6 +45,10 @@ describe('getAccountUsage with a plan', () => {
     });
   });
 
+  it('keeps a whole percent whole', () => {
+    expect(planUsage(42, 0, 100)).toMatchObject({ percent: 58 });
+  });
+
   it('says 100% only when the plan is really used up', () => {
     expect(planUsage(1, 5_899)).toMatchObject({ percent: 99, status: 'low' });
     expect(planUsage(0, 5_900)).toMatchObject({

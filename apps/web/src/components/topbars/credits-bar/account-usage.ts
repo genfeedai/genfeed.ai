@@ -72,7 +72,7 @@ export function getAccountUsage({
       direction: 'used',
       hasExtraUsage: balance > planLeft,
       // Rounded down, so 100% means the plan is really used up.
-      percent: Math.floor(((planLimit - planLeft) / planLimit) * 100),
+      percent: Math.floor(((planLimit - planLeft) * 100) / planLimit),
       resetAt,
       status,
     };
