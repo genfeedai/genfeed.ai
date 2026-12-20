@@ -137,7 +137,7 @@ export class BotGatewayService {
           );
         case 'connected-elsewhere':
           return this.privateText(
-            'This chat account is already connected to another Genfeed account. Send /unlink first, then open the link again.',
+            'This chat account is already connected to another Genfeed account or workspace. Send /unlink first, then open the link again.',
           );
         case 'expired':
           return this.privateText(

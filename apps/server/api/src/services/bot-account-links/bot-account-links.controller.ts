@@ -51,10 +51,12 @@ export class BotAccountLinksController {
 
   @Get()
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @ApiOperation({ summary: 'List the chat accounts the person connected' })
+  @ApiOperation({
+    summary: 'List the chat accounts the person connected to this workspace',
+  })
   @LogMethod({ logEnd: false, logError: true, logStart: false })
   list(@CurrentUser() user: User): Promise<IBotAccountLinkOverview> {
-    return this.links.list(ownerOf(user).userId);
+    return this.links.list(ownerOf(user));
   }
 
   @Post('challenges')
@@ -101,6 +103,6 @@ export class BotAccountLinksController {
   @ApiOperation({ summary: 'Disconnect a chat account' })
   @LogMethod({ logEnd: false, logError: true, logStart: false })
   unlink(@CurrentUser() user: User, @Param('id') id: string): Promise<void> {
-    return this.links.unlink(id, ownerOf(user).userId);
+    return this.links.unlink(id, ownerOf(user));
   }
 }

@@ -1,34 +1,35 @@
 'use client';
 
 import { ButtonVariant, formatPlatformLabel } from '@genfeedai/contracts';
-import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
+import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { BotAccountLinksService } from '@services/organization/bot-account-links.service';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/primitives/button';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import SettingsChatAppConnect from './settings-chat-app-connect';
 
+const QUERY_KEY = ['bot-account-links'];
+const createService = (token: string) =>
+  BotAccountLinksService.getInstance(token);
+
 /**
- * Settings → Personal: the chat accounts that may act as this person. Hidden
- * until a chat app is set up here or an account is connected.
+ * Settings → Personal: the chat accounts that may act as this person in the
+ * open workspace. Hidden until a chat app is set up here or an account is
+ * connected.
  */
 export default function SettingsChatAppsCard() {
   const translate = useTranslations('common.settings.profile.chatApps');
-  const { userId } = useAuthIdentity();
   const queryClient = useQueryClient();
-  const getService = useAuthedService((token: string) =>
-    BotAccountLinksService.getInstance(token),
-  );
-  const queryKey = ['bot-account-links', userId];
-  const overview = useQuery({
-    enabled: Boolean(userId),
-    queryFn: async ({ signal }) => (await getService()).list(signal),
-    queryKey,
+  const getService = useAuthedService(createService);
+  const overview = useAuthedQuery({
+    queryFn: (service, signal) => service.list(signal),
+    queryKey: QUERY_KEY,
+    service: createService,
   });
-  const refresh = () => queryClient.invalidateQueries({ queryKey });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
   const unlink = useMutation({
     mutationFn: async (id: string) => (await getService()).unlink(id),
     onSuccess: refresh,

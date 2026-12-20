@@ -198,7 +198,7 @@
         "disconnectError": "Le compte n’a pas été déconnecté. Réessayez.",
         "startError": "Le code n’a pas pu être créé. Réessayez.",
         "expired": "Ce code a expiré.",
-        "taken": "Ce compte de chat est connecté à un autre compte Genfeed. Déconnectez-le d’abord là-bas.",
+        "taken": "Ce compte de chat est connecté à un autre compte ou espace de travail Genfeed. Envoyez d’abord /unlink dans le chat.",
         "confirmError": "Le compte n’a pas été connecté. Réessayez."
       }
     },
@@ -2176,7 +2176,7 @@
       },
       "taken": {
         "title": "Déjà connecté ailleurs",
-        "description": "{account} est connecté à un autre compte Genfeed. Déconnectez-le d’abord là-bas."
+        "description": "{account} est connecté à un autre compte ou espace de travail Genfeed. Envoyez d’abord /unlink dans le chat."
       },
       "connected": {
         "title": "Compte connecté",

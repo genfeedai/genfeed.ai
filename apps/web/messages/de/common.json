@@ -198,7 +198,7 @@
         "disconnectError": "Das Konto wurde nicht getrennt. Versuche es erneut.",
         "startError": "Der Code konnte nicht erstellt werden. Versuche es erneut.",
         "expired": "Dieser Code ist abgelaufen.",
-        "taken": "Dieses Chat-Konto ist mit einem anderen Genfeed-Konto verbunden. Trenne es zuerst dort.",
+        "taken": "Dieses Chat-Konto ist mit einem anderen Genfeed-Konto oder Arbeitsbereich verbunden. Sende zuerst /unlink im Chat.",
         "confirmError": "Das Konto wurde nicht verbunden. Versuche es erneut."
       }
     },
@@ -2176,7 +2176,7 @@
       },
       "taken": {
         "title": "Bereits anderswo verbunden",
-        "description": "{account} ist mit einem anderen Genfeed-Konto verbunden. Trenne es zuerst dort."
+        "description": "{account} ist mit einem anderen Genfeed-Konto oder Arbeitsbereich verbunden. Sende zuerst /unlink im Chat."
       },
       "connected": {
         "title": "Konto verbunden",

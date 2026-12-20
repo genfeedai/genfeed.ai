@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SettingsChatAppsCard from './settings-chat-apps-card';
 
+const identity = vi.hoisted(() => ({ orgId: 'org-1', userId: 'user-1' }));
 const service = vi.hoisted(() => ({
   confirm: vi.fn(),
   list: vi.fn(),
@@ -22,7 +23,7 @@ const service = vi.hoisted(() => ({
 }));
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
-  useAuthIdentity: () => ({ userId: 'user-1' }),
+  useAuthIdentity: () => ({ ...identity }),
 }));
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => service,
@@ -51,20 +52,23 @@ const challenge = (sender: { label: string } | null) => ({
 const failure = (status: number) =>
   Object.assign(new Error(`HTTP ${status}`), { response: { status } });
 
-const renderCard = () =>
-  render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+const renderCard = () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+  });
+  const card = () => (
+    <QueryClientProvider client={client}>
       <SettingsChatAppsCard />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(card());
+  return { ...view, rerenderCard: () => view.rerender(card()) };
+};
 
 describe('SettingsChatAppsCard', () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    identity.orgId = 'org-1';
     for (const method of Object.values(service)) method.mockReset();
     service.confirm.mockResolvedValue(undefined);
     service.unlink.mockResolvedValue(undefined);
@@ -90,6 +94,21 @@ describe('SettingsChatAppsCard', () => {
     await waitFor(() => expect(service.list).toHaveBeenCalled());
     await vi.advanceTimersByTimeAsync(50);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows the open workspace only', async () => {
+    service.list.mockResolvedValueOnce({
+      links: [LINK],
+      startablePlatforms: [],
+    });
+    const { rerenderCard } = renderCard();
+    await screen.findByText('@ada');
+
+    identity.orgId = 'org-2';
+    rerenderCard();
+
+    await screen.findByRole('button', { name: /connect/i });
+    expect(screen.queryByText('@ada')).not.toBeInTheDocument();
   });
 
   it('offers another try when the accounts did not load', async () => {
@@ -169,7 +188,9 @@ describe('SettingsChatAppsCard', () => {
     );
 
     expect(
-      await screen.findByText(/connected to another Genfeed account/),
+      await screen.findByText(
+        /connected to another Genfeed account or workspace/,
+      ),
     ).toBeVisible();
   });
 
