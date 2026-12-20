@@ -33,6 +33,7 @@ describe('managedInferenceQuoteInput', () => {
     { num_images: 1.5 },
     { num_images: 'many' },
     { num_images: [1] },
+    { num_images: 10_001 },
     { max_images: 4 },
     { duration: 5, num_frames: 400 },
     { duration: 1, seconds: 10 },

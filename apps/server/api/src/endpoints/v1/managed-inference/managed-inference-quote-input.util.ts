@@ -14,6 +14,8 @@ const OUTPUT_COUNT_FIELDS = [
   'number_of_images',
   'number_of_videos',
 ] as const;
+/** The most outputs the pricing engine quotes in one request. */
+const MAX_OUTPUT_COUNT = 10_000;
 const LENGTH_FIELDS = ['duration', 'num_frames', 'seconds'] as const;
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;
 /** Their output is as long or as large as the source file, which is not measured here. */
@@ -42,12 +44,17 @@ function readOutputs(input: Record<string, unknown>): number {
     throw new BadRequestException(
       'max_images is not supported. Send the number of images instead.',
     );
-  return Math.max(
+  const outputs = Math.max(
     1,
     ...OUTPUT_COUNT_FIELDS.filter((field) => isSent(input[field])).map(
       (field) => readCount(field, input[field]),
     ),
   );
+  if (outputs > MAX_OUTPUT_COUNT)
+    throw new BadRequestException(
+      `One request can make at most ${MAX_OUTPUT_COUNT} outputs`,
+    );
+  return outputs;
 }
 
 /** Only fal takes a pixel size that every model billed by size obeys. */

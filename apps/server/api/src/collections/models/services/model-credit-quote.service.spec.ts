@@ -318,4 +318,48 @@ describe('ModelCreditQuoteService', () => {
       service.quoteDispatchedModel('replicate', 'owner/unpriced'),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
+
+  it.each([
+    { offer: 'another provider', route: { provider: 'fal' } },
+    { offer: 'another endpoint', route: { endpoint: 'owner/other' } },
+  ])(
+    'refuses a dispatched model the catalog prices on $offer',
+    async ({ route }) => {
+      const dispatch = {
+        endpoint: 'owner/unpriced',
+        executionModelKey: 'owner/unpriced',
+        offerId: 'offer-1',
+        provider: 'replicate',
+        schemaFamily: null,
+      };
+      const resolve = (routedDispatch: typeof dispatch) =>
+        modelsService.findBillablePricingProfile.mockResolvedValue({
+          ...billableProfile({
+            key: 'owner/unpriced',
+            provider: routedDispatch.provider,
+          }),
+          routedDispatch,
+        });
+
+      resolve(dispatch);
+      await expect(
+        service.quoteDispatchedModel('replicate', 'owner/unpriced'),
+      ).resolves.toMatchObject({ credits: 10 });
+
+      resolve({ ...dispatch, ...route });
+      await expect(
+        service.quoteDispatchedModel('replicate', 'owner/unpriced'),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    },
+  );
+
+  it('refuses a dispatched model the catalog holds for another provider', async () => {
+    modelsService.findBillablePricingProfile.mockResolvedValue(
+      billableProfile({ key: 'owner/unpriced', provider: 'fal' }),
+    );
+
+    await expect(
+      service.quoteDispatchedModel('replicate', 'owner/unpriced'),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
 });
