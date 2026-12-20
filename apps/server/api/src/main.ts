@@ -52,7 +52,6 @@ import {
 import { maybeEmitOpenApiDocument } from '@api/helpers/utils/openapi/openapi-emit.util';
 import { classifyApiSecurityEvent } from '@api/helpers/wide-event/classify-api-security-event.util';
 import { describeApiRequest } from '@api/helpers/wide-event/describe-api-request.util';
-import { createWebhookRejectionMonitor } from '@api/helpers/wide-event/webhook-rejection-monitor.util';
 import { TimeoutInterceptor } from '@api/interceptors/timeout.interceptor';
 import { buildApiCorsOptionsDelegate } from '@api/oauth/oauth-cors.util';
 import { buildOAuthAuthorizationServerMetadata } from '@api/oauth/oauth-metadata.util';
@@ -219,7 +218,6 @@ async function main() {
         classifySecurityEvent: classifyApiSecurityEvent,
         describeRequest: describeApiRequest,
         identity: resolveServiceIdentity('api'),
-        onSecurityEvent: createWebhookRejectionMonitor(logger),
         redactPath: redactSensitiveString,
         sink: logger,
       }),

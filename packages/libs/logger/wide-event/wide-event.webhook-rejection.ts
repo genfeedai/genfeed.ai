@@ -1,5 +1,5 @@
-import type { LoggerService } from '@libs/logger/logger.service';
 import type { Request } from 'express';
+import type { WideEventHttpSink } from './wide-event.lifecycle';
 
 export const WEBHOOK_REJECTION_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const WEBHOOK_REJECTION_THRESHOLD = 3;
@@ -36,7 +36,7 @@ function hasDeliveryProof(request: Request): boolean {
  * however many deliveries fail.
  */
 export function createWebhookRejectionMonitor(
-  logger: Pick<LoggerService, 'error'>,
+  sink: Pick<WideEventHttpSink, 'error'>,
   now: () => number = Date.now,
 ): (
   request: Request,
@@ -63,7 +63,7 @@ export function createWebhookRejectionMonitor(
     windows.set(route, window);
 
     if (window.count === WEBHOOK_REJECTION_THRESHOLD) {
-      logger.error(`Signed webhook deliveries keep being rejected: ${route}`);
+      sink.error(`Signed webhook deliveries keep being rejected: ${route}`);
     }
   };
 }

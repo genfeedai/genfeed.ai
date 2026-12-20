@@ -4,7 +4,7 @@ import type { WideEventServiceIdentity } from './wide-event.interface';
 import {
   finishWideEvent,
   startWideEvent,
-  type WideEventSink,
+  type WideEventHttpSink,
 } from './wide-event.lifecycle';
 import { deriveSecurityEvent } from './wide-event.security';
 import {
@@ -12,6 +12,7 @@ import {
   resolveRequestId,
   resolveTraceContext,
 } from './wide-event.trace';
+import { createWebhookRejectionMonitor } from './wide-event.webhook-rejection';
 
 /** Health probes fire every few seconds and carry no business context. */
 const HEALTH_PATH_PATTERN = /^\/(?:v\d+\/)?health(?:\/|$)/;
@@ -21,7 +22,7 @@ const CLIENT_CLOSED_REQUEST = 499;
 
 export interface WideEventMiddlewareOptions {
   identity: WideEventServiceIdentity;
-  sink: WideEventSink;
+  sink: WideEventHttpSink;
   /** Business context that only the app knows (authenticated user, org, brand). */
   describeRequest?: (request: Request) => Record<string, unknown>;
   /** Strips secrets that ride in paths (for example tracking tokens). */
@@ -35,15 +36,6 @@ export interface WideEventMiddlewareOptions {
     request: Request,
     statusCode: number,
   ) => string | undefined;
-  /**
-   * Sees every security event, before the log budget can drop it. `route` is
-   * the matched pattern, absent when the request was refused before routing.
-   */
-  onSecurityEvent?: (
-    request: Request,
-    securityEvent: string,
-    route: string | undefined,
-  ) => void;
 }
 
 function readRoute(request: Request): string | undefined {
@@ -67,8 +59,8 @@ export function createWideEventMiddleware(
     describeRequest,
     redactPath = (path) => path,
     classifySecurityEvent,
-    onSecurityEvent,
   } = options;
+  const monitorWebhookRejection = createWebhookRejectionMonitor(sink);
 
   return (request: Request, response: Response, next: NextFunction): void => {
     if (HEALTH_PATH_PATTERN.test(request.path)) {
@@ -121,9 +113,10 @@ export function createWideEventMiddleware(
       const finalSecurityEvent = started.event.security_event ?? securityEvent;
       if (typeof finalSecurityEvent === 'string') {
         try {
-          onSecurityEvent?.(request, finalSecurityEvent, route);
+          // Ahead of finishWideEvent, whose log budget can drop the event.
+          monitorWebhookRejection(request, finalSecurityEvent, route);
         } catch {
-          // An observer must not stop the event from being emitted.
+          // Monitoring must not stop the event from being emitted.
         }
       }
       finishWideEvent(sink, started, {

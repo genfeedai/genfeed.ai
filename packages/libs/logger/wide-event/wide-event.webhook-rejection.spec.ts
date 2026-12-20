@@ -1,8 +1,9 @@
+import type { Request } from 'express';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createWebhookRejectionMonitor,
   WEBHOOK_REJECTION_WINDOW_MS,
-} from '@api/helpers/wide-event/webhook-rejection-monitor.util';
-import type { Request } from 'express';
+} from './wide-event.webhook-rejection';
 
 const ROUTE = '/v1/webhooks/instagram';
 
