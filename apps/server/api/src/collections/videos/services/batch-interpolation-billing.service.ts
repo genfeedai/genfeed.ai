@@ -4,6 +4,7 @@ import { GenerationBillingService } from '@api/collections/credits/services/gene
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import type { ModelDocument } from '@api/collections/models/schemas/model.schema';
+import { createPricingUnavailableException } from '@api/helpers/utils/credits/pricing-unavailable.util';
 import { ByokService } from '@api/services/byok/byok.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { ActivitySource, ByokProvider } from '@genfeedai/contracts';
@@ -50,6 +51,7 @@ export class BatchInterpolationBillingService {
     width: number,
     height: number,
     builtInput: Record<string, unknown>,
+    apiKey?: string,
   ): number {
     const fixedFrames =
       builtInput.num_frames !== undefined ||
@@ -105,6 +107,11 @@ export class BatchInterpolationBillingService {
       throw new BadRequestException(
         'Interpolation price must be finite and non-negative',
       );
+    }
+    // The organization's own key pays the provider, and a free model is meant to
+    // cost nothing. Any other zero means nobody set a price.
+    if (amount === 0 && !model.isFree && !apiKey) {
+      throw createPricingUnavailableException(model.key, 'no price is set');
     }
     return amount;
   }

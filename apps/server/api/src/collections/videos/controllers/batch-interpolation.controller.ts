@@ -312,6 +312,7 @@ export class BatchInterpolationController {
         context.width,
         context.height,
         builtPrompt.input,
+        context.apiKey,
       );
       const promptData = await this.promptsService.create(
         new PromptEntity({
