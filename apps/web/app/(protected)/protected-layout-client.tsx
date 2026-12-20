@@ -1,5 +1,6 @@
 'use client';
 
+import { claimSignedOutMessage } from '@genfeedai/agent/stores/signed-out-message.store';
 import { SessionKeepAlive, SignedOutRedirect } from '@genfeedai/auth-client';
 import { RoutedOrganizationProvider } from '@genfeedai/contexts/user/organization-context/organization-context';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
@@ -7,7 +8,7 @@ import type { ProtectedBootstrapProps } from '@props/layout/protected-bootstrap.
 import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
 import { useTranslations } from 'next-intl';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import DesktopRuntimeKeepAlive from '@/components/desktop/DesktopRuntimeKeepAlive';
 import AppProtectedLayout from '@/components/layouts/protected/app-protected-layout';
 import BootRecordGuard from '@/components/providers/boot-record/BootRecordGuard';
@@ -43,6 +44,11 @@ export default function ProtectedLayoutClient({
     isReady,
     isUnavailable,
   } = usePlatformFlags(initialBootstrap?.platformFlags);
+
+  // Before the composer opens or onboarding replaces the address.
+  useLayoutEffect(() => {
+    claimSignedOutMessage(window.location.search);
+  }, []);
 
   // use-effect-audit: ignore reports to analytics, an external system
   useEffect(() => {
