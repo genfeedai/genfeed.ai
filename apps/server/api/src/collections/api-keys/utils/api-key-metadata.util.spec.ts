@@ -1,4 +1,5 @@
 import {
+  existingAgentSignupMetadata,
   existingOperatorMetadata,
   withoutReservedMetadata,
 } from '@api/collections/api-keys/utils/api-key-metadata.util';
@@ -32,5 +33,24 @@ describe('operator key metadata', () => {
     ['array metadata', ['operator']],
   ])('carries nothing for %s', (_case, metadata) => {
     expect(existingOperatorMetadata(metadata)).toEqual({});
+  });
+});
+
+describe('unclaimed agent key metadata', () => {
+  it('carries the kind that limits the key onto an update', () => {
+    expect(
+      existingAgentSignupMetadata({
+        agentSignupId: 'signup-1',
+        kind: 'agent-signup',
+      }),
+    ).toEqual({ kind: 'agent-signup' });
+  });
+
+  it.each([
+    ['an ordinary key', { purpose: 'ci' }],
+    ['an operator key', { kind: 'operator' }],
+    ['no metadata', null],
+  ])('carries nothing for %s', (_case, metadata) => {
+    expect(existingAgentSignupMetadata(metadata)).toEqual({});
   });
 });

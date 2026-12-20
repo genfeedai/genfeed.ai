@@ -4,6 +4,7 @@ import { MCP_OPERATOR_ACCESS_KEY } from '@api/endpoints/admin/guards/mcp-operato
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RateLimitError } from '@api/helpers/exceptions/api/api-error.exception';
 import { MCP_IDENTITY_KEY } from '@api/helpers/guards/api-key/mcp-identity.decorator';
+import { UNCLAIMED_AGENT_ACCESS_KEY } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 import {
   type ApiKeyRouteAccess,
   hasApiKeyBaselineAccess,
@@ -12,6 +13,7 @@ import {
 import { collectRequestedBrandIds } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { MCP_ACTION_ORIGIN_PROOF_HEADER } from '@genfeedai/contracts';
 import {
+  isAgentSignupApiKey,
   isOperatorApiKey,
   isReadOnlyOperatorApiKey,
   MCP_ORGANIZATION_HEADER,
@@ -128,16 +130,59 @@ export class ApiKeyAuthGuard implements CanActivate {
 
     const apiKeyId = apiKey.id;
 
-    // A key limited to some brands (#9130) reaches only the ones still live
-    // in this organization. Any brand the request names outside that list is
-    // reported as missing, exactly like a brand of another organization.
-    // `AuthenticatedUser.brandId` is a general request-scoping convenience
-    // read by many non-generation endpoints, so it must always resolve to a
-    // real brand — never the organizationId (a prior bug here) and never
-    // undefined. This is NOT the #5219 generation-brand resolution: MCP
-    // generation tools look up the key's validated `defaultBrandId`
-    // separately (explicit param > key default > reject); they must not
-    // trust this ambient value as if it were that stricter signal.
+    const { allowedBrandIds, brandId } = await this.resolveBrandReach(
+      apiKey,
+      organizationId,
+      request,
+    );
+
+    // Attach user info to request for downstream use
+    request.user = {
+      actionOrigin: this.apiKeysService.resolveActionOrigin(apiKey),
+      ...(allowedBrandIds ? { allowedBrandIds } : {}),
+      apiKeyId,
+      canSwitchOrganizations:
+        this.apiKeysService.canSwitchOrganizations(apiKey),
+      // An operator key belongs to the admin connector and nothing else.
+      mcpAccessMode: isOperatorApiKey(apiKey.metadata)
+        ? 'admin'
+        : this.apiKeysService.readMcpAccessMode(apiKey),
+      brandId,
+      id: apiKey.userId,
+      isApiKey: true,
+      ...(isAgentSignupApiKey(apiKey.metadata)
+        ? { isUnclaimedAgent: true }
+        : {}),
+      isSuperAdmin: false,
+      organizationId,
+      scopes: apiKey.scopes,
+      userId: apiKey.userId,
+    };
+
+    void Promise.resolve(
+      this.apiKeysService.updateLastUsed(apiKeyId, clientIp),
+    ).catch(() => undefined);
+
+    return true;
+  }
+
+  /**
+   * A key limited to some brands (#9130) reaches only the ones still live
+   * in this organization. Any brand the request names outside that list is
+   * reported as missing, exactly like a brand of another organization.
+   * `AuthenticatedUser.brandId` is a general request-scoping convenience
+   * read by many non-generation endpoints, so it must always resolve to a
+   * real brand — never the organizationId (a prior bug here) and never
+   * undefined. This is NOT the #5219 generation-brand resolution: MCP
+   * generation tools look up the key's validated `defaultBrandId`
+   * separately (explicit param > key default > reject); they must not
+   * trust this ambient value as if it were that stricter signal.
+   */
+  private async resolveBrandReach(
+    apiKey: ApiKeyDocument,
+    organizationId: string,
+    request: Parameters<typeof collectRequestedBrandIds>[0],
+  ): Promise<{ allowedBrandIds: string[] | undefined; brandId: string }> {
     const keyAllowedBrandIds = readApiKeyAllowedBrandIds(apiKey.metadata);
     const [allowedBrandIds, defaultBrandId] = await Promise.all([
       keyAllowedBrandIds
@@ -163,38 +208,14 @@ export class ApiKeyAuthGuard implements CanActivate {
       throw new NotFoundException('Brand');
     }
 
-    const requestScopedBrandId = allowedBrandIds
+    const brandId = allowedBrandIds
       ? defaultBrandId && allowedBrandIds.includes(defaultBrandId)
         ? defaultBrandId
         : allowedBrandIds[0]
       : (defaultBrandId ??
         (await this.apiKeysService.resolveAnyBrandId(organizationId)));
 
-    // Attach user info to request for downstream use
-    request.user = {
-      actionOrigin: this.apiKeysService.resolveActionOrigin(apiKey),
-      ...(allowedBrandIds ? { allowedBrandIds } : {}),
-      apiKeyId,
-      canSwitchOrganizations:
-        this.apiKeysService.canSwitchOrganizations(apiKey),
-      // An operator key belongs to the admin connector and nothing else.
-      mcpAccessMode: isOperatorApiKey(apiKey.metadata)
-        ? 'admin'
-        : this.apiKeysService.readMcpAccessMode(apiKey),
-      brandId: requestScopedBrandId ?? '',
-      id: apiKey.userId,
-      isApiKey: true,
-      isSuperAdmin: false,
-      organizationId,
-      scopes: apiKey.scopes,
-      userId: apiKey.userId,
-    };
-
-    void Promise.resolve(
-      this.apiKeysService.updateLastUsed(apiKeyId, clientIp),
-    ).catch(() => undefined);
-
-    return true;
+    return { allowedBrandIds, brandId: brandId ?? '' };
   }
 
   /**
@@ -229,6 +250,28 @@ export class ApiKeyAuthGuard implements CanActivate {
     }
   }
 
+  /**
+   * The key of an agent nobody has signed in for (#6760) reaches only the
+   * routes opened for it, so a new route stays closed until it is reviewed.
+   */
+  private assertUnclaimedAgentKeyReach(
+    apiKey: ApiKeyDocument,
+    context: ExecutionContext,
+  ): void {
+    if (!isAgentSignupApiKey(apiKey.metadata)) {
+      return;
+    }
+    const isOpen = this.reflector.getAllAndOverride<boolean | undefined>(
+      UNCLAIMED_AGENT_ACCESS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (isOpen !== true) {
+      throw new UnauthorizedException(
+        'This key can only read the brand and write drafts until a person claims the workspace',
+      );
+    }
+  }
+
   private assertRouteScopes(
     apiKey: ApiKeyDocument,
     method: string | undefined,
@@ -236,6 +279,7 @@ export class ApiKeyAuthGuard implements CanActivate {
   ): void {
     const targets = [context.getHandler(), context.getClass()];
     this.assertOperatorKeyReach(apiKey, method, context);
+    this.assertUnclaimedAgentKeyReach(apiKey, context);
     const requiredScopes = this.reflector.getAllAndOverride<
       string[] | undefined
     >(API_KEY_SCOPES_KEY, targets);

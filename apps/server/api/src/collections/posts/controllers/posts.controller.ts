@@ -1,6 +1,7 @@
 import { POST_LIST_INCLUDE } from '@api/collections/posts/constants/post-list-include.constant';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 /**
  * PostsController - CRUD operations for posts
  * Handles: POST /, GET /, GET /:postId, PATCH /:postId, DELETE /:postId
@@ -107,6 +108,7 @@ export class PostsController extends BaseCRUDController<
   }
 
   @Post()
+  @UnclaimedAgentAccess()
   @RequiredScopes(
     ApiKeyScope.POSTS_DRAFT,
     ApiKeyScope.POSTS_SCHEDULE,
@@ -303,6 +305,7 @@ export class PostsController extends BaseCRUDController<
   }
 
   @Get()
+  @UnclaimedAgentAccess()
   @RequiredScopes(...API_KEY_POST_READ_SCOPES)
   // No @RolesDecorator here: the posts list backs normal-user surfaces (e.g. the
   // brand calendar). `buildFindAllQuery` already scopes results to the caller via
@@ -338,6 +341,7 @@ export class PostsController extends BaseCRUDController<
   }
 
   @Get(':postId')
+  @UnclaimedAgentAccess()
   @RequiredScopes(...API_KEY_POST_READ_SCOPES)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(

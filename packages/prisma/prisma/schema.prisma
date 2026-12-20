@@ -2540,6 +2540,24 @@ model AgentAuthRegistration {
   @@map("agent_auth_registrations")
 }
 
+/// A workspace an AI agent registered without an email. The row holds the
+/// proof the person later claims the workspace with, and counts towards the
+/// limits on open agent signups until it is cleaned up.
+model AgentSignup {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  organizationId String?
+  claimTokenHash String   @unique
+  ipHash         String
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([ipHash, createdAt])
+  @@index([expiresAt])
+  @@map("agent_signups")
+}
+
 model OAuthClient {
   id                      String   @id @default(cuid())
   clientId                String   @unique

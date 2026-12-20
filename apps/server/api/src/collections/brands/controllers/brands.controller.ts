@@ -34,6 +34,7 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
@@ -162,11 +163,10 @@ export class BrandsController extends BaseCRUDController<
   }
 
   /**
-   * Update a brand. Overrides the base handler to detect an organization change:
-   * when `organizationId` differs from the brand's current org, the update becomes a
-   * relocation — cascading the denormalized org id across all brand-owned records in
-   * one transaction (authorized as superadmin, or owner/admin of both orgs). All
-   * other updates fall through to the default CRUD patch unchanged.
+   * Update a brand. When `organizationId` differs from the brand's current org the
+   * update becomes a relocation — cascading the denormalized org id across all
+   * brand-owned records in one transaction (authorized as superadmin, or owner/admin
+   * of both orgs). All other updates fall through to the default CRUD patch.
    */
   @Patch(':id')
   @RequiredScopes(ApiKeyScope.BRANDS_WRITE)
@@ -464,12 +464,11 @@ export class BrandsController extends BaseCRUDController<
     );
   }
 
-  /**
-   * findOne WITHOUT caching: links, credentials, references, logo and banner
-   * are resolved from related rows and a cached payload would go stale.
-   */
+  // Not cached: links, credentials, references, logo and banner are resolved
+  // from related rows, and a cached payload would go stale.
   @TenantReadPolicy('selected')
   @Get(':brandId')
+  @UnclaimedAgentAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
     @Req() request: Request,

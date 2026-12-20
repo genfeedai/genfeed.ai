@@ -13,6 +13,7 @@ import {
   updatedKeyReach,
 } from '@api/collections/api-keys/utils/api-key-escalation.util';
 import {
+  existingAgentSignupMetadata,
   existingConnectGenfeedMetadata,
   existingMcpOAuthMetadata,
   existingOperatorMetadata,
@@ -302,6 +303,7 @@ export class ApiKeysController {
               ...this.trustedExistingOriginMetadata(existingKey),
               ...existingMcpOAuthMetadata(existingKey.metadata),
               ...existingOperatorMetadata(existingKey.metadata),
+              ...existingAgentSignupMetadata(existingKey.metadata),
               ...apiKeyAllowedBrandsMetadata(existingKey.metadata),
             },
           }
@@ -348,6 +350,7 @@ export class ApiKeysController {
       ...withoutReservedMetadata(existingMetadata),
       ...existingMcpOAuthMetadata(existingKey.metadata),
       ...existingOperatorMetadata(existingKey.metadata),
+      ...existingAgentSignupMetadata(existingKey.metadata),
     };
     const existingOrigin = this.apiKeysService.resolveActionOrigin(existingKey);
     const trustedOrigin =

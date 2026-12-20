@@ -555,6 +555,21 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       workflowExecution: 'workflowExecutionId',
     },
   },
+  AgentSignup: {
+    allFields: [
+      'claimTokenHash',
+      'createdAt',
+      'expiresAt',
+      'id',
+      'ipHash',
+      'organizationId',
+      'updatedAt',
+      'userId',
+    ],
+    listFields: [],
+    enumFields: {},
+    relationIdFields: {},
+  },
   AgentStrategy: {
     allFields: [
       'agentType',

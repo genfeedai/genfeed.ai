@@ -22,6 +22,11 @@ export interface AuthenticatedUser {
    * it may reach. Written by the key guard from the key row, never a header.
    */
   allowedBrandIds?: string[];
+  /**
+   * An agent working in a workspace it opened itself that no person has
+   * claimed yet. Written by the key guard from the key row, never a header.
+   */
+  isUnclaimedAgent?: boolean;
   /** The MCP session may move between its user's organizations. */
   canSwitchOrganizations?: boolean;
   mcpAccessMode?: McpAccessMode;
