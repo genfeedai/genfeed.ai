@@ -124,8 +124,11 @@ export class ReviewGateNotificationService {
   /**
    * Close the task-inbox task linked to a resolved review gate. Safe to call
    * with an undefined id (no-op) and never throws into the resolution path.
+   * Someone may have closed the task by hand before the gate resolved: it then
+   * keeps its status and only records the gate's decision.
    */
   async resolvePendingTask(
+    organizationId: string,
     taskId: string | undefined,
     outcome: 'approved' | 'rejected' | 'timeout',
   ): Promise<void> {
@@ -133,12 +136,12 @@ export class ReviewGateNotificationService {
       return;
     }
 
-    const reviewState = outcome === 'approved' ? 'approved' : 'dismissed';
     try {
-      await this.tasksService.patch(taskId, {
-        reviewState,
-        status: outcome === 'approved' ? 'done' : 'cancelled',
-      });
+      await this.tasksService.closeReviewed(
+        organizationId,
+        taskId,
+        outcome === 'approved',
+      );
     } catch (error: unknown) {
       this.logger.error(
         `Failed to close review-gate task ${taskId}`,

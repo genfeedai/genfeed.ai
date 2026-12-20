@@ -1,3 +1,4 @@
+import { ReviewGateNotificationService } from '@api/collections/workflows/services/review-gate-notification.service';
 import { RetiredWorkflowExecutionError } from '@api/collections/workflows/services/workflow-executor-document.service';
 import { WorkflowReviewGateService } from '@api/collections/workflows/services/workflow-review-gate.service';
 import { WorkflowExecutionStatus, WorkflowStatus } from '@genfeedai/contracts';
@@ -512,6 +513,86 @@ describe('WorkflowReviewGateService — atomic gate claim', () => {
       expect(result.rejectionReason).toBe('not good enough');
     });
   });
+
+  it.each([
+    {
+      finalStatus: WorkflowExecutionStatus.COMPLETED,
+      isApproved: true,
+      resolution: 'approved',
+    },
+    {
+      finalStatus: WorkflowExecutionStatus.FAILED,
+      isApproved: false,
+      resolution: 'rejected',
+    },
+  ])(
+    'closes the inbox task in the run organization when an expired gate is $resolution',
+    async ({ finalStatus, isApproved, resolution }) => {
+      const closeReviewed = vi.fn().mockResolvedValue(undefined);
+      const notifier = new ReviewGateNotificationService(
+        { error: vi.fn(), warn: vi.fn() } as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        { get: () => ({ closeReviewed }) } as never,
+      );
+      executionsService.findOne.mockResolvedValue(
+        buildExecution({
+          metadata: {
+            pendingApproval: {
+              autoApproveIfNoResponse: isApproved,
+              nodeId: NODE_ID,
+              notifyChannels: ['task-inbox'],
+              requestedAt: new Date(0).toISOString(),
+              taskId: 'task-1',
+              timeoutHours: 1,
+            },
+          },
+          organizationId: ORGANIZATION_ID,
+        }),
+      );
+      const mounted = new WorkflowReviewGateService(
+        {
+          applyRuntimeInputValues: vi.fn((_doc, workflow) => workflow),
+          convertToExecutableWorkflow: vi.fn((workflow) => ({
+            ...workflow,
+            edges: [],
+            nodes: [],
+          })),
+        } as never,
+        executionsService as never,
+        documentService as never,
+        { collectDownstreamNodeIds: vi.fn().mockReturnValue([]) } as never,
+        {
+          clearEtaPlan: vi.fn(),
+          extractEtaFromMetadata: vi.fn(),
+          publishWorkflowStatus: vi.fn(),
+          publishWorkflowTaskUpdate: vi.fn(),
+        } as never,
+        finalizer as never,
+        actorMembership as never,
+        notifier,
+      );
+
+      await expect(
+        mounted.resolveTimedOutReviewGate(
+          WORKFLOW_ID,
+          EXECUTION_ID,
+          ORGANIZATION_ID,
+          NODE_ID,
+        ),
+      ).resolves.toMatchObject({ resolution });
+
+      expect(closeReviewed).toHaveBeenCalledWith(
+        ORGANIZATION_ID,
+        'task-1',
+        isApproved,
+      );
+      expect(finalizer.finalizeExecution).toHaveBeenCalledWith(
+        expect.objectContaining({ finalStatus }),
+      );
+    },
+  );
 
   it('resolves a rejection normally when the claim succeeds', async () => {
     const result = await service.submitReviewGateApproval(

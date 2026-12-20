@@ -482,6 +482,7 @@ export class WorkflowReviewGateService {
       },
     });
     await this.notifier?.resolvePendingTask(
+      input.execution.organizationId,
       input.pendingApproval.taskId,
       'rejected',
     );
@@ -555,6 +556,7 @@ export class WorkflowReviewGateService {
       },
     });
     await this.notifier?.resolvePendingTask(
+      input.execution.organizationId,
       input.pendingApproval.taskId,
       'approved',
     );
