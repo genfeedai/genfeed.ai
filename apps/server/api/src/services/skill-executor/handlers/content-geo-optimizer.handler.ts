@@ -2,10 +2,12 @@ import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import {
   type GeneratedContent,
-  type SkillExecutionContext,
   type SkillHandler,
+  type SkillRunContext,
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { SkillBrandBriefService } from '@api/services/skill-executor/skill-brand-brief.service';
+import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
+import { ActivitySource } from '@genfeedai/contracts';
 import {
   CONTENT_GEO_OPTIMIZATION_SCHEMA_NAME,
   type ContentGeoOptimization,
@@ -76,10 +78,11 @@ export class ContentGeoOptimizerHandler implements SkillHandler {
     private readonly loggerService: LoggerService,
     private readonly agentChatModelRegistry: AgentChatModelRegistryService,
     private readonly skillBrandBriefService: SkillBrandBriefService,
+    private readonly skillChargeService: SkillChargeService,
   ) {}
 
   async execute(
-    context: SkillExecutionContext,
+    context: SkillRunContext,
     params: Record<string, unknown>,
   ): Promise<GeneratedContent> {
     const sourceContent = this.resolveContent(params);
@@ -143,7 +146,7 @@ export class ContentGeoOptimizerHandler implements SkillHandler {
   }
 
   private async runLlmRewrite(
-    context: SkillExecutionContext,
+    context: SkillRunContext,
     params: Record<string, unknown>,
     sourceContent: string,
     scorecard: GeoScorecard,
@@ -154,6 +157,30 @@ export class ContentGeoOptimizerHandler implements SkillHandler {
       contentType: 'article',
       topic: this.getString(params.title),
     });
+    const model = await this.resolveModel(params.model);
+    return this.skillChargeService.chargeText(
+      context,
+      {
+        description: 'Content rewrite for answer engines',
+        models: [model],
+        source: ActivitySource.ARTICLE_ENHANCEMENT,
+      },
+      () =>
+        this.requestRewrite(
+          context.organizationId,
+          model,
+          this.buildLlmPrompt(harnessBrief, sourceContent, scorecard),
+        ),
+      // Without a rewrite the customer gets the free fallback.
+      (result) => Boolean(result?.rewrittenContent?.trim()),
+    );
+  }
+
+  private async requestRewrite(
+    organizationId: string,
+    model: string,
+    prompt: string,
+  ): Promise<ContentGeoOptimization | null> {
     try {
       return await this.llmDispatcherService.completeStructured(
         {
@@ -164,28 +191,19 @@ export class ContentGeoOptimizerHandler implements SkillHandler {
                 'You optimize long-form content for generative answer engines.',
               role: 'system',
             },
-            {
-              content: this.buildLlmPrompt(
-                harnessBrief,
-                sourceContent,
-                scorecard,
-              ),
-              role: 'user',
-            },
+            { content: prompt, role: 'user' },
           ],
-          model: await this.resolveModel(params.model),
+          model,
           schema: contentGeoOptimizationSchema,
           schemaName: CONTENT_GEO_OPTIMIZATION_SCHEMA_NAME,
           temperature: 0.3,
         },
-        context.organizationId,
+        organizationId,
       );
     } catch (error: unknown) {
       this.loggerService.warn(
         `${GEO_SKILL_SLUG} LLM call failed, using fallback`,
-        {
-          error,
-        },
+        { error },
       );
       return null;
     }

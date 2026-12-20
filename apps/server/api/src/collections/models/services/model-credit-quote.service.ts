@@ -3,9 +3,14 @@ import type { SeedanceNativeOutputQuoteEvidence } from '@api/collections/videos/
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import { normalizeModelProviderQuoteRequest } from '@api/helpers/utils/credits/model-provider-quote-request.util';
 import { createPricingUnavailableException } from '@api/helpers/utils/credits/pricing-unavailable.util';
-import type { ModelBillableQuoteSnapshot } from '@genfeedai/contracts/interfaces';
+import type {
+  ModelBillablePricingProfile,
+  ModelBillableQuoteSnapshot,
+} from '@genfeedai/contracts/interfaces';
 import {
+  findReviewedRateSheetEntry,
   getRuntimeMarginMultiplier,
+  hashReviewedRateSheetEntry,
   quoteModelBillablePricing,
 } from '@genfeedai/pricing';
 import { Traced } from '@libs/tracing/traced';
@@ -89,5 +94,59 @@ export class ModelCreditQuoteService {
     if (quote.status === 'unresolved')
       throw createPricingUnavailableException(modelKey, quote.reason);
     return { ...quote.snapshot, ...(routed ? { routedDispatch: routed } : {}) };
+  }
+
+  /**
+   * Price of a model the platform itself picked and calls by endpoint. Such a
+   * model can be switched off in the catalog, so customers cannot select it,
+   * and still run here: its reviewed rate is the price either way.
+   */
+  async quoteDispatchedModel(
+    provider: string,
+    endpoint: string,
+    input: ModelCreditQuoteInput = {},
+  ): Promise<ModelBillableQuoteSnapshot> {
+    const entry = findReviewedRateSheetEntry(provider, endpoint);
+    if (!entry) return this.quoteSnapshotByKey(endpoint, input);
+
+    const rateVersion = hashReviewedRateSheetEntry(entry);
+    const profile: ModelBillablePricingProfile = {
+      cost: 0,
+      costPerUnit: null,
+      hasPendingRate: false,
+      isActive: true,
+      isDeleted: false,
+      isFree: false,
+      key: endpoint,
+      minCost: null,
+      pricingType: null,
+      provider,
+      providerCostUsd: null,
+      rateVersion,
+      requiredSelectorKeys: [],
+      requiresReviewedRates: true,
+      reviewedPricing: {
+        currency: 'USD',
+        invariantSelectors: entry.invariantSelectors,
+        rates: entry.rates,
+        reviewStatus: 'approved',
+        sourceUrl: entry.sourceUrl,
+        variantRules: entry.variantRules,
+        verifiedAt: entry.verifiedAt,
+        version: rateVersion,
+      },
+    };
+    const quote = quoteModelBillablePricing(
+      profile,
+      normalizeModelProviderQuoteRequest(profile, endpoint, input),
+      getRuntimeMarginMultiplier(),
+      new Date().toISOString(),
+      input.providerInput
+        ? { kind: 'dispatch', input: input.providerInput }
+        : undefined,
+    );
+    if (quote.status === 'unresolved')
+      throw createPricingUnavailableException(endpoint, quote.reason);
+    return quote.snapshot;
   }
 }

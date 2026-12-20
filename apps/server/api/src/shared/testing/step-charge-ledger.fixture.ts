@@ -1,5 +1,6 @@
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
+import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import { WorkflowStepChargeService } from '@api/collections/workflows/services/workflow-step-charge.service';
 import { CreditReservationStatus } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -125,6 +126,8 @@ export function createStepChargeLedger(
     },
   });
 
+  const workCharge = new WorkChargeService(credits, logger);
+
   return {
     balance: () => balance,
     charges,
@@ -135,6 +138,7 @@ export function createStepChargeLedger(
     outputIntent: (ingredientId: string) => intents.get(ingredientId),
     /** Credits held for outputs whose provider has not called back yet. */
     outputHolds: () => Object.fromEntries(outputs),
-    stepCharge: new WorkflowStepChargeService(credits, billing, logger),
+    stepCharge: new WorkflowStepChargeService(billing, workCharge, logger),
+    workCharge,
   };
 }

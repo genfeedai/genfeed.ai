@@ -252,6 +252,8 @@ export interface GeneratedContent {
   body?: string;
   cta?: string;
   hashtags: string[];
+  /** Set when no model wrote this: the pattern was filled in with the topic. */
+  isTemplate?: boolean;
   /** Source versions whose passages reached the brief for this output. */
   knowledgeReceipts?: KnowledgeReceipt[];
   /** Set when this was written from the default packs, not the brand's rules. */
@@ -942,6 +944,7 @@ Return one variation per post.`;
     return {
       content,
       hashtags: dto.hashtags ?? [],
+      isTemplate: true,
       ...(pattern.id ? { patternId: pattern.id.toString() } : {}),
       patternUsed: pattern.extractedFormula ?? 'pattern',
     };

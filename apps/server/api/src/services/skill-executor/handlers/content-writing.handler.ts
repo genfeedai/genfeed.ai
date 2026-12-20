@@ -3,12 +3,16 @@ import { ContentGeneratorService } from '@api/collections/content-intelligence/s
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import type {
   GeneratedContent,
-  SkillExecutionContext,
   SkillHandler,
+  SkillRunContext,
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { SkillBrandBriefService } from '@api/services/skill-executor/skill-brand-brief.service';
+import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
-import { ContentIntelligencePlatform } from '@genfeedai/contracts';
+import {
+  ActivitySource,
+  ContentIntelligencePlatform,
+} from '@genfeedai/contracts';
 import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts/platform-text-length.contract';
 import {
   describePlatformTextLimit,
@@ -26,11 +30,12 @@ export class ContentWritingHandler implements SkillHandler {
     private readonly llmDispatcherService: LlmDispatcherService,
     private readonly loggerService: LoggerService,
     private readonly skillBrandBriefService: SkillBrandBriefService,
+    private readonly skillChargeService: SkillChargeService,
     private readonly textTaskModel: TextTaskModelService,
   ) {}
 
   async execute(
-    context: SkillExecutionContext,
+    context: SkillRunContext,
     params: Record<string, unknown>,
   ): Promise<GeneratedContent> {
     const topic = typeof params.topic === 'string' ? params.topic : '';
@@ -58,72 +63,53 @@ export class ContentWritingHandler implements SkillHandler {
       platform: generationDto.platform,
       topic,
     });
-    const generated =
-      await this.contentGeneratorService.generateContentWorkflow(
-        context.userId,
-        context.organizationId,
-        generationDto,
-        true,
-      );
+    const taskModel = {
+      brandId: context.brandId,
+      organizationId: context.organizationId,
+      platform: generationDto.platform,
+    };
+    const draftModel = await this.textTaskModel.resolve(
+      'copywriting',
+      taskModel,
+    );
+    const rewriteModel = await this.textTaskModel.resolve('copywriting', {
+      ...taskModel,
+      explicit: typeof params.model === 'string' ? params.model : null,
+    });
 
-    const firstDraft = generated[0];
-    const targetPlatform = generationDto.platform;
-
-    let refinedContent = firstDraft.content;
-
-    try {
-      const completion = await this.llmDispatcherService.chatCompletion(
-        {
-          max_tokens: 1200,
-          messages: [
-            {
-              content: this.buildRewritePrompt(harnessBrief, targetPlatform),
-              role: 'system',
-            },
-            {
-              content: firstDraft.content,
-              role: 'user',
-            },
-          ],
-          model: await this.textTaskModel.resolve('copywriting', {
-            brandId: context.brandId,
-            explicit: typeof params.model === 'string' ? params.model : null,
-            organizationId: context.organizationId,
-            platform: targetPlatform,
-          }),
-          temperature: 0.7,
-        },
-        context.organizationId,
-      );
-
-      const rewritten = completion.choices[0]?.message?.content?.trim();
-      if (
-        rewritten &&
-        !this.breaksLimitTheDraftMet(
-          rewritten,
-          firstDraft.content,
-          targetPlatform,
-        )
-      ) {
-        refinedContent = rewritten;
-      } else if (rewritten) {
-        this.loggerService.warn(
-          'content-writing rewrite exceeded the platform limit, using base draft',
-          { platform: targetPlatform },
-        );
-      }
-    } catch (error: unknown) {
-      this.loggerService.warn(
-        'content-writing refinement failed, using base draft',
-        {
-          error,
-        },
-      );
-    }
+    const { firstDraft, rewritten } = await this.skillChargeService.chargeText(
+      context,
+      {
+        description: `Post: ${topic}`,
+        models: [draftModel, rewriteModel],
+        source: ActivitySource.POST_GENERATION,
+      },
+      async () => {
+        const [firstDraft] =
+          await this.contentGeneratorService.generateContentWorkflow(
+            context.userId,
+            context.organizationId,
+            generationDto,
+            true,
+          );
+        return {
+          firstDraft,
+          rewritten: await this.rewrite(
+            context.organizationId,
+            rewriteModel,
+            harnessBrief,
+            firstDraft.content,
+            generationDto.platform,
+          ),
+        };
+      },
+      // A filled-in template that no model improved is not worth a charge.
+      (result) => result.rewritten !== null || !result.firstDraft.isTemplate,
+    );
 
     return {
       confidence: 0.82,
-      content: refinedContent,
+      content: rewritten ?? firstDraft.content,
       metadata: {
         hashtags: firstDraft.hashtags,
         patternId: firstDraft.patternId,
@@ -133,6 +119,49 @@ export class ContentWritingHandler implements SkillHandler {
       skillSlug: 'content-writing',
       type: 'text',
     };
+  }
+
+  /** The draft rewritten to the brand brief, or null to keep the draft. */
+  private async rewrite(
+    organizationId: string,
+    model: string,
+    harnessBrief: string,
+    draft: string,
+    platform: string,
+  ): Promise<string | null> {
+    try {
+      const completion = await this.llmDispatcherService.chatCompletion(
+        {
+          max_tokens: 1200,
+          messages: [
+            {
+              content: this.buildRewritePrompt(harnessBrief, platform),
+              role: 'system',
+            },
+            { content: draft, role: 'user' },
+          ],
+          model,
+          temperature: 0.7,
+        },
+        organizationId,
+      );
+
+      const rewritten = completion.choices[0]?.message?.content?.trim();
+      if (!rewritten) return null;
+      if (!this.breaksLimitTheDraftMet(rewritten, draft, platform))
+        return rewritten;
+
+      this.loggerService.warn(
+        'content-writing rewrite exceeded the platform limit, using base draft',
+        { platform },
+      );
+    } catch (error: unknown) {
+      this.loggerService.warn(
+        'content-writing refinement failed, using base draft',
+        { error },
+      );
+    }
+    return null;
   }
 
   /**

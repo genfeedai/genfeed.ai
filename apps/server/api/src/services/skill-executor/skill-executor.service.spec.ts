@@ -11,7 +11,10 @@ import type { ContentWritingHandler } from '@api/services/skill-executor/handler
 import type { ImageGenerationHandler } from '@api/services/skill-executor/handlers/image-generation.handler';
 import type { TrendDiscoveryHandler } from '@api/services/skill-executor/handlers/trend-discovery.handler';
 import type { TrendRemixHandler } from '@api/services/skill-executor/handlers/trend-remix.handler';
-import type { SkillExecutionContext } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
+import type {
+  SkillExecutionContext,
+  SkillRunContext,
+} from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { SkillWorkflowService } from '@api/services/skill-executor/skill-executor.service';
 import { SKILL_ACTION_IDS } from '@api/services/skill-executor/skill-workflow-definition';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -55,6 +58,7 @@ describe('SkillWorkflowService', () => {
   let brandDisabledSkills: string[];
   let revokedUsers: string[];
   let published: { contentHash: string; skillVersionId: string };
+  let workloadIds: string[];
   let resolutions: { userId: string; versionIds: string[] }[];
   let service: SkillWorkflowService;
 
@@ -65,6 +69,10 @@ describe('SkillWorkflowService', () => {
     return action({
       context: { organizationId: run.organizationId, userId },
       input: run.inputValues,
+      provenance: {
+        executionId: `execution-${runs.indexOf(run) + 1}`,
+        nodeId: 'skill',
+      },
     } as unknown as SystemWorkflowActionRequest);
   };
 
@@ -77,6 +85,7 @@ describe('SkillWorkflowService', () => {
     revokedUsers = [];
     published = { contentHash: 'hash-v1', skillVersionId: 'sv-1' };
     resolutions = [];
+    workloadIds = [];
 
     // The system workflow engine: registered actions run registered workflows.
     const runner = {
@@ -134,9 +143,10 @@ describe('SkillWorkflowService', () => {
     };
     const handler = {
       execute: async (
-        executed: SkillExecutionContext & { userId?: string },
+        executed: SkillRunContext,
         params: Record<string, unknown>,
       ) => {
+        workloadIds.push(executed.workloadId);
         // A brief lookup on the default packs records its notice on the context.
         if (params.usesDefaultPacks) {
           executed.brandRulesNotice = 'Written with the default style.';
@@ -179,7 +189,6 @@ describe('SkillWorkflowService', () => {
     );
 
     expect(result).toMatchObject({
-      creditsUsed: 0,
       draft: {
         content: 'Post about launch for brand-1 by user-1',
         platforms: ['instagram'],
@@ -243,6 +252,18 @@ describe('SkillWorkflowService', () => {
     expect(resolutions).toEqual([
       { userId: 'user-1', versionIds: ['sv-1'] },
       { userId: 'user-1', versionIds: ['sv-1'] },
+    ]);
+  });
+
+  it('keeps one charge identity per run, so a repeated run is not charged twice', async () => {
+    await service.execute('content-writing', context, {}, 'user-1');
+    await replay(runs[0] as Run);
+    await service.execute('content-writing', context, {}, 'user-1');
+
+    expect(workloadIds).toEqual([
+      'execution-1:skill',
+      'execution-1:skill',
+      'execution-2:skill',
     ]);
   });
 

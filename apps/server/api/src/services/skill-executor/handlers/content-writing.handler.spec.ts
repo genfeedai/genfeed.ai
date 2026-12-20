@@ -2,8 +2,14 @@ import { ContentGeneratorService } from '@api/collections/content-intelligence/s
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { ContentWritingHandler } from '@api/services/skill-executor/handlers/content-writing.handler';
 import { SkillBrandBriefService } from '@api/services/skill-executor/skill-brand-brief.service';
+import { createSkillChargeLedger } from '@api/services/skill-executor/skill-charge.fixture';
+import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
+import {
+  GENERATE_CONTENT_TEXT_CREDITS,
+  LLM_DEFAULTS,
+} from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -33,14 +39,16 @@ describe('ContentWritingHandler', () => {
     brandVoice: 'Bold and witty',
     organizationId: 'test-object-id',
     platforms: ['instagram'],
+    userId: 'owner-id',
+    workloadId: 'run-1:step-1',
   };
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    mockSkillBrandBriefService.resolve.mockResolvedValue(
-      'Brand brief: bold and witty. Guardrails: no hype claims.',
-    );
+  let ledger: ReturnType<typeof createSkillChargeLedger>;
 
+  async function createHandler(
+    options: Parameters<typeof createSkillChargeLedger>[0] = {},
+  ) {
+    ledger = createSkillChargeLedger(options);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ContentWritingHandler,
@@ -58,10 +66,19 @@ describe('ContentWritingHandler', () => {
           provide: SkillBrandBriefService,
           useValue: mockSkillBrandBriefService,
         },
+        { provide: SkillChargeService, useValue: ledger.skillCharge },
       ],
     }).compile();
 
     handler = module.get(ContentWritingHandler);
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mockSkillBrandBriefService.resolve.mockResolvedValue(
+      'Brand brief: bold and witty. Guardrails: no hype claims.',
+    );
+    await createHandler();
   });
 
   it('generates content draft with refinement', async () => {
@@ -237,5 +254,83 @@ describe('ContentWritingHandler', () => {
       'content-writing rewrite exceeded the platform limit, using base draft',
       { platform: 'twitter' },
     );
+  });
+
+  describe('charge', () => {
+    const post = { platform: 'instagram', topic: 'AI hooks' };
+    const draft = { content: 'Draft', hashtags: [], patternUsed: 'freeform' };
+    const rewrite = {
+      choices: [{ message: { content: 'Rewrite', role: 'assistant' } }],
+    };
+
+    beforeEach(() => {
+      mockContentGeneratorService.generateContentWorkflow.mockResolvedValue([
+        draft,
+      ]);
+      mockLlmDispatcherService.chatCompletion.mockResolvedValue(rewrite);
+    });
+
+    it('charges one text price for the draft and its rewrite', async () => {
+      await handler.execute(baseContext, post);
+
+      expect(ledger.charges).toEqual([GENERATE_CONTENT_TEXT_CREDITS]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
+
+    it('charges a run that repeats after a crash only once', async () => {
+      await handler.execute(baseContext, post);
+      const repeated = await handler.execute(baseContext, post);
+
+      expect(repeated.content).toBe('Rewrite');
+      expect(ledger.charges).toEqual([GENERATE_CONTENT_TEXT_CREDITS]);
+    });
+
+    it('refuses before any generation when the balance is too low', async () => {
+      await createHandler({ balance: GENERATE_CONTENT_TEXT_CREDITS - 1 });
+
+      await expect(handler.execute(baseContext, post)).rejects.toThrow(
+        'INSUFFICIENT_CREDITS',
+      );
+      expect(
+        mockContentGeneratorService.generateContentWorkflow,
+      ).not.toHaveBeenCalled();
+      expect(mockLlmDispatcherService.chatCompletion).not.toHaveBeenCalled();
+    });
+
+    it('leaves no charge and no hold when the draft fails', async () => {
+      mockContentGeneratorService.generateContentWorkflow.mockRejectedValue(
+        new Error('provider down'),
+      );
+
+      await expect(handler.execute(baseContext, post)).rejects.toThrow(
+        'provider down',
+      );
+      expect(ledger.charges).toEqual([]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
+
+    it('does not charge a filled-in template that no model improved', async () => {
+      mockContentGeneratorService.generateContentWorkflow.mockResolvedValue([
+        { ...draft, isTemplate: true },
+      ]);
+      mockLlmDispatcherService.chatCompletion.mockRejectedValue(
+        new Error('provider down'),
+      );
+
+      const result = await handler.execute(baseContext, post);
+
+      expect(result.content).toBe('Draft');
+      expect(ledger.charges).toEqual([]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
+
+    it('is free only when both models run on the organization key', async () => {
+      await createHandler({ ownKeyModels: [LLM_DEFAULTS.contentWriting] });
+      await handler.execute(baseContext, post);
+      expect(ledger.charges).toEqual([]);
+
+      await handler.execute(baseContext, { ...post, model: 'other/model' });
+      expect(ledger.charges).toEqual([GENERATE_CONTENT_TEXT_CREDITS]);
+    });
   });
 });

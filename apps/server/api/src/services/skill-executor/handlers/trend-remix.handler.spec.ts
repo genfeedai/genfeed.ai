@@ -3,6 +3,9 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { TrendRemixHandler } from '@api/services/skill-executor/handlers/trend-remix.handler';
 import { SkillBrandBriefService } from '@api/services/skill-executor/skill-brand-brief.service';
+import { createSkillChargeLedger } from '@api/services/skill-executor/skill-charge.fixture';
+import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
+import { GENERATE_CONTENT_TEXT_CREDITS } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -33,6 +36,8 @@ describe('TrendRemixHandler', () => {
     brandVoice: 'Bold and witty',
     organizationId: 'org-id',
     platforms: ['instagram'],
+    userId: 'owner-id',
+    workloadId: 'run-1:step-1',
   };
 
   const mockTrend = {
@@ -57,12 +62,12 @@ describe('TrendRemixHandler', () => {
     usage: { completion_tokens: 20, prompt_tokens: 80, total_tokens: 100 },
   };
 
-  beforeEach(async () => {
-    vi.resetAllMocks();
-    mockSkillBrandBriefService.resolve.mockResolvedValue(
-      'Brand brief: bold and witty. Guardrails: no hype claims.',
-    );
+  let ledger: ReturnType<typeof createSkillChargeLedger>;
 
+  async function createHandler(
+    options: Parameters<typeof createSkillChargeLedger>[0] = {},
+  ) {
+    ledger = createSkillChargeLedger(options);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrendRemixHandler,
@@ -73,10 +78,19 @@ describe('TrendRemixHandler', () => {
           provide: SkillBrandBriefService,
           useValue: mockSkillBrandBriefService,
         },
+        { provide: SkillChargeService, useValue: ledger.skillCharge },
       ],
     }).compile();
 
     handler = module.get(TrendRemixHandler);
+  }
+
+  beforeEach(async () => {
+    vi.resetAllMocks();
+    mockSkillBrandBriefService.resolve.mockResolvedValue(
+      'Brand brief: bold and witty. Guardrails: no hype claims.',
+    );
+    await createHandler();
   });
 
   it('auto-selects first trend when no trendId is provided', async () => {
@@ -311,5 +325,43 @@ describe('TrendRemixHandler', () => {
         hypothesis: 'Concrete workflow examples outperform AI trend recaps',
       }),
     );
+  });
+
+  describe('charge', () => {
+    beforeEach(() => {
+      mockTrendsService.getTrendById.mockResolvedValue(mockTrend);
+    });
+
+    it('charges one text price for a remix', async () => {
+      mockLlmDispatcherService.chatCompletion.mockResolvedValue({
+        choices: [{ message: { content: 'Remix' } }],
+      });
+
+      await handler.execute(baseContext, { trendId: 'trend-id-1' });
+
+      expect(ledger.charges).toEqual([GENERATE_CONTENT_TEXT_CREDITS]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
+
+    it('leaves no charge and no hold when the remix fails', async () => {
+      mockLlmDispatcherService.chatCompletion.mockResolvedValue({
+        choices: [],
+      });
+
+      await expect(
+        handler.execute(baseContext, { trendId: 'trend-id-1' }),
+      ).rejects.toThrow(ServiceUnavailableException);
+      expect(ledger.charges).toEqual([]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
+
+    it('names the low balance instead of a failed remix', async () => {
+      await createHandler({ balance: 0 });
+
+      await expect(
+        handler.execute(baseContext, { trendId: 'trend-id-1' }),
+      ).rejects.toThrow('INSUFFICIENT_CREDITS');
+      expect(mockLlmDispatcherService.chatCompletion).not.toHaveBeenCalled();
+    });
   });
 });

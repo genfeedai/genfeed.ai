@@ -17,6 +17,7 @@ import type {
   SkillExecutionContext,
   SkillExecutionResult,
   SkillHandler,
+  SkillRunContext,
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import {
   buildSkillWorkflowDefinition,
@@ -91,7 +92,6 @@ export class SkillWorkflowService implements OnModuleInit {
     });
 
     return {
-      creditsUsed: 0,
       draft: execution.result,
       duration: Math.max(0, Date.now() - startedAt),
       executionId: execution.provenance.executionId,
@@ -113,7 +113,12 @@ export class SkillWorkflowService implements OnModuleInit {
       request.context.userId,
       this.readRecord(request.input.context, 'context'),
     );
-    const scoped = { ...context, userId: request.context.userId };
+    const { executionId, nodeId } = request.provenance;
+    const scoped: SkillRunContext = {
+      ...context,
+      userId: request.context.userId,
+      workloadId: `${executionId}:${nodeId ?? skillSlug}`,
+    };
     const draft = await this.handlers[skillSlug].execute(
       scoped,
       this.readRecord(request.input.params, 'params'),

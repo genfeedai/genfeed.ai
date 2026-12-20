@@ -703,6 +703,14 @@ describe('LlmDispatcherService', () => {
 
       expect(result.usage.is_byok).toBe(false);
     });
+
+    it('tells before the call whether a model runs on the org key', async () => {
+      const model = 'anthropic/claude-sonnet-5';
+      await expect(service.usesOwnKey(model, orgId)).resolves.toBe(false);
+
+      byokService.resolveApiKey.mockResolvedValue({ apiKey: 'byok-key' });
+      await expect(service.usesOwnKey(model, orgId)).resolves.toBe(true);
+    });
   });
 
   describe('completeStructured', () => {

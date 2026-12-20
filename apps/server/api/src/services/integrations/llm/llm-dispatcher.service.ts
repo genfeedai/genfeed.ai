@@ -83,6 +83,12 @@ export class LlmDispatcherService {
     return typeof value === 'string' && value.trim().length > 0;
   }
 
+  /** Whether this model's calls run on the organization's own provider key. */
+  async usesOwnKey(model: string, organizationId: string): Promise<boolean> {
+    const { apiKeyOverride } = await this.resolveRoute(model, organizationId);
+    return Boolean(apiKeyOverride);
+  }
+
   /**
    * Pick provider + BYOK override. `openai/*` / `anthropic/*` use the native
    * client only when a platform or BYOK key exists; otherwise fall back to
