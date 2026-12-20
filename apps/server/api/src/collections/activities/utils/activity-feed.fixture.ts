@@ -133,7 +133,8 @@ export function table(rows: Row[]) {
       rows.push(row);
       return { ...row };
     },
-    findFirst: async (args: FindManyArgs) => (await findMany(args))[0] ?? null,
+    findFirst: async (args: FindManyArgs): Promise<Row | null> =>
+      (await findMany(args))[0] ?? null,
     findMany,
     groupBy: async ({ by, where }: { by: string[]; where?: Row }) => {
       const groups = new Map<string, Row & { _count: { _all: number } }>();
