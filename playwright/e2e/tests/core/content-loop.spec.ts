@@ -148,7 +148,11 @@ test.describe('Core Content Loop', () => {
     const whenDock = authenticatedPage.getByTestId('post-when-dock');
     await expect(whenDock.getByRole('heading', { name: 'When' })).toBeVisible();
     await expect(
-      whenDock.getByRole('radio', { checked: true, name: 'Schedule' }),
+      whenDock.getByRole('radio', {
+        checked: true,
+        exact: true,
+        name: 'Schedule',
+      }),
     ).toBeVisible();
     await expect(whenDock.getByRole('button', { name: 'Date' })).toBeVisible();
   });
