@@ -9,6 +9,7 @@ import {
 } from '@api/collections/activities/utils/paid-generation.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { Activity, Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 /**
  * Keeps `Activity.foldedIntoId`: which row of the feed stands for this one.
@@ -204,29 +205,36 @@ async function foldSubjects(
 }
 
 /** Brings the marks around the given rows up to date, after they were written. */
-export async function foldActivities(
-  client: FoldingClient,
-  rows: readonly FoldableActivity[],
-): Promise<void> {
-  await foldSubjects(client, rows);
-}
+export const foldActivities = traced(
+  'foldActivities',
+  async (
+    client: FoldingClient,
+    rows: readonly FoldableActivity[],
+  ): Promise<void> => {
+    await foldSubjects(client, rows);
+  },
+);
 
 /**
  * Brings the marks up to date after one row was changed. A row that is now
  * about something else leaves its old group: it no longer stands for those
  * rows, and none of them stands for it.
  */
-export async function refoldActivity(
-  client: FoldingClient,
-  before: FoldableActivity,
-  after: FoldableActivity & Pick<Activity, 'id'>,
-): Promise<void> {
-  const { id, organizationId } = after;
-  const moved = subjectKey(subjectOf(before)) !== subjectKey(subjectOf(after));
-  await foldSubjects(client, moved ? [before, after] : [after], async () => {
-    if (moved && organizationId)
-      await markRows(client, organizationId, null, {
-        OR: [{ id }, { foldedIntoId: id }],
-      });
-  });
-}
+export const refoldActivity = traced(
+  'refoldActivity',
+  async (
+    client: FoldingClient,
+    before: FoldableActivity,
+    after: FoldableActivity & Pick<Activity, 'id'>,
+  ): Promise<void> => {
+    const { id, organizationId } = after;
+    const moved =
+      subjectKey(subjectOf(before)) !== subjectKey(subjectOf(after));
+    await foldSubjects(client, moved ? [before, after] : [after], async () => {
+      if (moved && organizationId)
+        await markRows(client, organizationId, null, {
+          OR: [{ id }, { foldedIntoId: id }],
+        });
+    });
+  },
+);

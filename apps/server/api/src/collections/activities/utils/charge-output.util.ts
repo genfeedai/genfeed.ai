@@ -207,101 +207,110 @@ function indexAssets<T extends AssetKeys>(assets: readonly T[]): AssetIndex<T> {
  * the asset. Charges that are not for media (text, agent chat) get no entry.
  * The caller reads the assets, so it picks the columns it needs.
  */
-export async function resolveChargeOutputs<T extends AssetKeys>(
-  prisma: ChargeReader,
-  activities: ChargeActivity[],
-  loadAssets: (where: Prisma.IngredientWhereInput) => Promise<T[]>,
-): Promise<Map<string, ChargeOutput<T>>> {
-  const rows = activities.filter(
-    (
-      activity,
-    ): activity is ChargeActivity & {
-      entityId: string;
-      organizationId: string;
-    } =>
-      activity.entityModel === 'CreditTransaction' &&
-      Boolean(activity.entityId && activity.organizationId),
-  );
-  if (!rows.length) return new Map();
-  const organizationIds = [...new Set(rows.map((a) => a.organizationId))];
-  const charges = await prisma.creditTransaction.findMany({
-    select: CHARGE_SELECT,
-    where: {
-      category: {
-        in: [
-          CreditTransactionCategory.BYOK_USAGE,
-          CreditTransactionCategory.DEDUCT,
-        ],
+export const resolveChargeOutputs = traced(
+  'resolveChargeOutputs',
+  async <T extends AssetKeys>(
+    prisma: ChargeReader,
+    activities: ChargeActivity[],
+    loadAssets: (where: Prisma.IngredientWhereInput) => Promise<T[]>,
+  ): Promise<Map<string, ChargeOutput<T>>> => {
+    const rows = activities.filter(
+      (
+        activity,
+      ): activity is ChargeActivity & {
+        entityId: string;
+        organizationId: string;
+      } =>
+        activity.entityModel === 'CreditTransaction' &&
+        Boolean(activity.entityId && activity.organizationId),
+    );
+    if (!rows.length) return new Map();
+    const organizationIds = [...new Set(rows.map((a) => a.organizationId))];
+    const charges = await prisma.creditTransaction.findMany({
+      select: CHARGE_SELECT,
+      where: {
+        category: {
+          in: [
+            CreditTransactionCategory.BYOK_USAGE,
+            CreditTransactionCategory.DEDUCT,
+          ],
+        },
+        id: { in: [...new Set(rows.map((a) => a.entityId))] },
+        isDeleted: false,
+        organizationId: { in: organizationIds },
       },
-      id: { in: [...new Set(rows.map((a) => a.entityId))] },
-      isDeleted: false,
-      organizationId: { in: organizationIds },
-    },
-  });
+    });
 
-  const assetIds = new Map(charges.map((c) => [c.id, recordedAssetIds(c)]));
-  const actionIds = new Map(
-    charges.flatMap(({ id, reservation }) =>
-      reservation?.workloadId && !assetIds.get(id)?.length
-        ? [[id, reservation.workloadId] as const]
-        : [],
-    ),
-  );
-  const wantedAssetIds = [...new Set([...assetIds.values()].flat())];
-  const wantedActionIds = [...new Set(actionIds.values())];
-  const matchesCharge = [
-    { id: { in: wantedAssetIds } },
-    { sourceActionId: { in: wantedActionIds } },
-  ];
-  const [live, deleted] =
-    wantedAssetIds.length || wantedActionIds.length
-      ? await Promise.all([
-          loadAssets({
-            isDeleted: false,
-            OR: matchesCharge,
-            organizationId: { in: organizationIds },
-          }),
-          // sql-risk-audit: ignore unbounded-read -- Same ids as the live read, for the assets since deleted.
-          prisma.ingredient.findMany({
-            select: DELETED_ASSET_SELECT,
-            where: {
-              isDeleted: true,
+    const assetIds = new Map(charges.map((c) => [c.id, recordedAssetIds(c)]));
+    const actionIds = new Map(
+      charges.flatMap(({ id, reservation }) =>
+        reservation?.workloadId && !assetIds.get(id)?.length
+          ? [[id, reservation.workloadId] as const]
+          : [],
+      ),
+    );
+    const wantedAssetIds = [...new Set([...assetIds.values()].flat())];
+    const wantedActionIds = [...new Set(actionIds.values())];
+    const matchesCharge = [
+      { id: { in: wantedAssetIds } },
+      { sourceActionId: { in: wantedActionIds } },
+    ];
+    const [live, deleted] =
+      wantedAssetIds.length || wantedActionIds.length
+        ? await Promise.all([
+            loadAssets({
+              isDeleted: false,
               OR: matchesCharge,
               organizationId: { in: organizationIds },
-            },
-          }),
-        ])
-      : [[], []];
+            }),
+            // sql-risk-audit: ignore unbounded-read -- Same ids as the live read, for the assets since deleted.
+            prisma.ingredient.findMany({
+              select: DELETED_ASSET_SELECT,
+              where: {
+                isDeleted: true,
+                OR: matchesCharge,
+                organizationId: { in: organizationIds },
+              },
+            }),
+          ])
+        : [[], []];
 
-  const liveBy = indexAssets(live);
-  const deletedBy = indexAssets(deleted);
-  const chargeById = new Map(charges.map((charge) => [charge.id, charge]));
-  const outputs = new Map<string, ChargeOutput<T>>();
-  for (const activity of rows) {
-    const charge = chargeById.get(activity.entityId);
-    // Never show a charge or an asset that belongs to another organization.
-    if (!charge || charge.organizationId !== activity.organizationId) continue;
-    const ids = assetIds.get(charge.id) ?? [];
-    const actionId = actionIds.get(charge.id);
-    const outputsIn = <T extends AssetKeys>(index: AssetIndex<T>): T[] =>
-      [
-        ...new Set([
-          ...ids.flatMap((assetId) => index.byId.get(assetId) ?? []),
-          ...(actionId === undefined
-            ? []
-            : (index.byAction.get(actionId) ?? [])),
-        ]),
-      ].filter(
-        ({ organizationId }) => organizationId === activity.organizationId,
-      );
-    const found = outputsIn(liveBy);
-    const gone = outputsIn(deletedBy);
-    if (!ids.length && !found.length && !gone.length && !isMediaCharge(charge))
-      continue;
-    outputs.set(activity.id, resolveOutput(activity, ids, found, gone));
-  }
-  return outputs;
-}
+    const liveBy = indexAssets(live);
+    const deletedBy = indexAssets(deleted);
+    const chargeById = new Map(charges.map((charge) => [charge.id, charge]));
+    const outputs = new Map<string, ChargeOutput<T>>();
+    for (const activity of rows) {
+      const charge = chargeById.get(activity.entityId);
+      // Never show a charge or an asset that belongs to another organization.
+      if (!charge || charge.organizationId !== activity.organizationId)
+        continue;
+      const ids = assetIds.get(charge.id) ?? [];
+      const actionId = actionIds.get(charge.id);
+      const outputsIn = <T extends AssetKeys>(index: AssetIndex<T>): T[] =>
+        [
+          ...new Set([
+            ...ids.flatMap((assetId) => index.byId.get(assetId) ?? []),
+            ...(actionId === undefined
+              ? []
+              : (index.byAction.get(actionId) ?? [])),
+          ]),
+        ].filter(
+          ({ organizationId }) => organizationId === activity.organizationId,
+        );
+      const found = outputsIn(liveBy);
+      const gone = outputsIn(deletedBy);
+      if (
+        !ids.length &&
+        !found.length &&
+        !gone.length &&
+        !isMediaCharge(charge)
+      )
+        continue;
+      outputs.set(activity.id, resolveOutput(activity, ids, found, gone));
+    }
+    return outputs;
+  },
+);
 
 /** The media each credit charge on the page paid for, keyed by activity id. */
 export const loadChargeOutputs = traced(

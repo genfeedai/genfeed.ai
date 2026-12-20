@@ -34,6 +34,7 @@ import {
   getActivityAlertPolicy,
 } from '@genfeedai/contracts/interfaces';
 import type { Activity, Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 /**
  * Transaction-scoped core of the recording API (#5197). Every write here runs
@@ -206,21 +207,24 @@ export async function recordActivityInTransaction(
  * Record several activities inside the caller's transaction. They are folded
  * together at the end, so all their locks are taken in one order.
  */
-export async function recordActivitiesInTransaction(
-  transaction: RecordingClient,
-  inputs: readonly RecordActivityInput[],
-  logger?: RecordingLogger,
-): Promise<RecordingCommit> {
-  const commits: RecordingCommit[] = [];
-  const rows: Activity[] = [];
-  for (const input of inputs) {
-    const { commit, row } = await writeActivity(transaction, input, logger);
-    commits.push(commit);
-    if (row) rows.push(row);
-  }
-  await foldActivities(transaction, rows);
-  return mergeCommits(commits);
-}
+export const recordActivitiesInTransaction = traced(
+  'recordActivitiesInTransaction',
+  async (
+    transaction: RecordingClient,
+    inputs: readonly RecordActivityInput[],
+    logger?: RecordingLogger,
+  ): Promise<RecordingCommit> => {
+    const commits: RecordingCommit[] = [];
+    const rows: Activity[] = [];
+    for (const input of inputs) {
+      const { commit, row } = await writeActivity(transaction, input, logger);
+      commits.push(commit);
+      if (row) rows.push(row);
+    }
+    await foldActivities(transaction, rows);
+    return mergeCommits(commits);
+  },
+);
 
 /**
  * Update an activity (for example processing → failed). When the key changes
