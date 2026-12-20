@@ -756,19 +756,15 @@
   },
   "settings": {
     "creditsBalance": {
-      "unavailableTitle": "Credits unavailable",
-      "unavailableDescription": "Credits are unavailable for the current runtime.",
-      "balance": "Balance",
-      "creditsLeft": "Credits left",
-      "cycleNote": "Based on this cycle's total: subscription credits plus packs bought this cycle.",
-      "loadError": "Your credit balance could not be loaded.",
-      "lowCreditsWarning": "Low credits warning: your organization is below 1,000 credits.",
-      "ofTotal": "of {total}",
-      "progressLabel": "Credits left this cycle",
+      "unavailableTitle": "Usage unavailable",
+      "unavailableDescription": "Usage is unavailable for the current runtime.",
+      "usage": "Usage",
+      "loadError": "Your usage could not be loaded.",
+      "retryUsage": "Retry",
+      "leftNote": "This is what is left of the credits added to your account. It does not reset.",
+      "extraNote": "Extra usage comes from credits you added. It is used after your plan and does not reset.",
       "referralDescription": "Share your affiliate link and earn on referred customers' credit purchases.",
       "referralTitle": "Earn 10% in credits",
-      "resets": "Resets",
-      "retryBalance": "Retry balance",
       "viewReferrals": "View affiliates"
     },
     "members": {
@@ -3451,7 +3447,6 @@
     "billingAccount": {
       "linked": "Linked",
       "linkedHeading": "Linked to a shared billing account",
-      "monthlyBudgetLabel": "Monthly budget",
       "notLinked": "Not linked",
       "sharedDescription": "This organization shares billing with other organizations. Ask a billing account owner or administrator for wallet and cross-org details.",
       "title": "Billing account",

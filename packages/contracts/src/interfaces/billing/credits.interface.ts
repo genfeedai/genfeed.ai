@@ -20,6 +20,8 @@ export interface ICreditsBreakdown {
   remainingPercent?: number;
   cycleStartAt?: string;
   cycleEndAt?: string;
+  /** When usage really starts again from zero. Absent when nothing resets. */
+  usageResetAt?: string;
   held?: number;
   available?: number;
   credits: ICreditEntry[];

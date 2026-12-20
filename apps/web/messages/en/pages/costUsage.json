@@ -14,9 +14,6 @@
     "lastDays": "Last {days} days"
   },
   "metrics": {
-    "creditsUsed": {
-      "label": "Credits used"
-    },
     "generations": {
       "label": "Generations"
     },
@@ -40,7 +37,7 @@
     "credit": "Credit charge"
   },
   "charts": {
-    "creditsUsed": "Daily credit burn (GEN)",
+    "usageShare": "Daily usage (% of this period)",
     "generationCount": "Daily generations",
     "loading": "Loading chart…"
   },
@@ -55,7 +52,8 @@
       "generations": "Generations",
       "model": "Model",
       "type": "Type",
-      "when": "When"
+      "when": "When",
+      "usageShare": "Share of usage"
     },
     "ledger": {
       "label": "Generation history",

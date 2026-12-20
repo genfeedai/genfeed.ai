@@ -14,9 +14,6 @@
     "lastDays": "Letzte {days} Tage"
   },
   "metrics": {
-    "creditsUsed": {
-      "label": "Verbrauchte Credits"
-    },
     "generations": {
       "label": "Generierungen"
     },
@@ -40,7 +37,7 @@
     "credit": "Credit-Abbuchung"
   },
   "charts": {
-    "creditsUsed": "Täglicher Credit-Verbrauch (GEN)",
+    "usageShare": "Tägliche Nutzung (% dieses Zeitraums)",
     "generationCount": "Generierungen pro Tag",
     "loading": "Diagramm wird geladen…"
   },
@@ -55,7 +52,8 @@
       "generations": "Generierungen",
       "model": "Modell",
       "type": "Typ",
-      "when": "Wann"
+      "when": "Wann",
+      "usageShare": "Anteil der Nutzung"
     },
     "ledger": {
       "label": "Generierungsverlauf",

@@ -860,13 +860,23 @@
   },
   "creditsStatus": {
     "buyCredits": "Credits kaufen",
-    "lowLabel": "Noch {balance} Credits",
+    "lowLabel": "Nutzung fast aufgebraucht",
     "lowMessage": "Laden Sie auf, damit Generierungen und Automatisierungen nicht blockiert werden.",
-    "outLabel": "Keine Credits mehr",
+    "outLabel": "Keine Nutzung mehr übrig",
     "outMessage": "Laden Sie auf, um weiter zu generieren und Workflows auszuführen.",
     "topUp": "Aufladen",
-    "unaffordableLabel": "Nicht genügend Credits",
+    "unaffordableLabel": "Nicht genügend Nutzung übrig",
     "unaffordableMessage": "Alles, was Sie erstellt haben, bleibt in Ihrer Bibliothek. Kaufen Sie ein Credit-Paket oder wählen Sie einen Tarif, um weiter zu generieren."
+  },
+  "usageBar": {
+    "available": "Nutzung verfügbar",
+    "extraUsage": "Zusätzliche Nutzung verfügbar",
+    "left": "{percent} % übrig",
+    "loading": "Nutzung wird geladen…",
+    "providers": "Anbieter",
+    "resets": "Wird zurückgesetzt",
+    "unavailable": "Nutzung nicht verfügbar",
+    "used": "{percent} % genutzt"
   },
   "uploadModal": {
     "title": "{category} hochladen",

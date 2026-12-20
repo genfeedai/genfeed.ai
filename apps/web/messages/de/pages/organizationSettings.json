@@ -89,11 +89,8 @@
     "noActiveSubscriptionSubscribeTo": "Kein aktives Abonnement. Abonnieren Sie, um alle Funktionen freizuschalten.",
     "billingAccount": "Abrechnungskonto",
     "billingIdentityIsStaleCheckout": "Die Abrechnungsidentität ist veraltet. Der Checkout ist gesperrt, bis die Zuordnung repariert ist.",
-    "available": "Verfügbar",
-    "held": "Reserviert",
-    "settled": "Abgerechnet",
     "fundedOrganizations": "Finanzierte Organisationen",
-    "used": "verbraucht"
+    "shareOfUsage": "{percent} % der Nutzung"
   },
   "brands": {
     "brand": "Marke",

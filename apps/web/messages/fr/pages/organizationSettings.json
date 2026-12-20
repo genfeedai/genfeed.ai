@@ -89,11 +89,8 @@
     "noActiveSubscriptionSubscribeTo": "Aucun abonnement actif. Abonnez-vous pour débloquer toutes les fonctionnalités.",
     "billingAccount": "Compte de facturation",
     "billingIdentityIsStaleCheckout": "L’identité de facturation est obsolète. Le paiement est bloqué tant que la correspondance n’est pas réparée.",
-    "available": "Disponibles",
-    "held": "Réservés",
-    "settled": "Réglés",
     "fundedOrganizations": "Organisations financées",
-    "used": "utilisés"
+    "shareOfUsage": "{percent} % de l'utilisation"
   },
   "brands": {
     "brand": "Marque",

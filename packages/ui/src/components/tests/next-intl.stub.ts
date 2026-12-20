@@ -549,6 +549,13 @@ const UI_TEST_MESSAGES = {
     },
   },
   ui: {
+    usageBar: {
+      available: 'Usage available',
+      extraUsage: 'Extra usage available',
+      left: '{percent}% left',
+      resets: 'Resets',
+      used: '{percent}% used',
+    },
     assetLabel: { untitled: 'Untitled asset' },
     modelChoice: {
       auto: 'Auto',

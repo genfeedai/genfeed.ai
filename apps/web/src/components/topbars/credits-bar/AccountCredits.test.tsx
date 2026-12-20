@@ -1,3 +1,4 @@
+import type { UsageShare } from '@genfeedai/props/ui/feedback/usage-bar.props';
 import type { DesktopRuntimeSnapshot } from '@genfeedai/services/core/desktop-runtime.service';
 
 const runtimeMocks = vi.hoisted(() => ({
@@ -37,7 +38,11 @@ const {
   mockLoggerWarn: vi.fn(),
   mockRefreshCreditsBreakdown: vi.fn(),
   breakdownState: {
-    value: null as { cycleUsed?: number; planLimit: number } | null,
+    value: null as {
+      cycleUsed?: number;
+      planLimit: number;
+      usageResetAt?: string;
+    } | null,
   },
 }));
 
@@ -97,37 +102,23 @@ vi.mock('@genfeedai/services/core/logger.service', () => ({
 
 vi.mock('./CreditsMenuSection', () => ({
   default: ({
-    balance,
     billingHref,
-    fullBalance,
     isLoading,
-    planLimit,
-    planUsagePercent,
-    planUsed,
-    extraBalance,
-    lowCreditThreshold,
+    usage,
   }: {
-    balance: number | null;
     billingHref: string;
-    fullBalance: string;
     isLoading?: boolean;
-    planLimit: number;
-    planUsagePercent: number;
-    planUsed: number;
-    extraBalance: number;
-    lowCreditThreshold: number | null;
+    usage: UsageShare;
   }) => (
     <div
       data-testid="credits-trigger"
+      data-direction={usage.direction}
+      data-extra={usage.hasExtraUsage ? 'true' : 'false'}
       data-loading={isLoading ? 'true' : 'false'}
-      data-plan-limit={planLimit}
-      data-plan-usage={planUsagePercent}
-      data-plan-used={planUsed}
-      data-extra={extraBalance}
-      data-low-threshold={lowCreditThreshold ?? 'unknown'}
+      data-reset-at={usage.resetAt ? String(usage.resetAt) : 'none'}
+      data-status={usage.status}
     >
-      <span data-testid="credits-balance">{fullBalance}</span>
-      <span data-testid="credits-numeric">{balance ?? 'unknown'}</span>
+      <span data-testid="usage-percent">{usage.percent ?? 'unknown'}</span>
       <a href={billingHref} data-testid="credits-link">
         top-up
       </a>
@@ -198,7 +189,8 @@ describe('AccountCredits', () => {
       getTopbarBalances: mockGetTopbarBalances,
     });
     mockGetTopbarBalances.mockResolvedValue(balanceResponse(42));
-    breakdownState.value = null;
+    // On a 100-credit plan the share used is 100 minus the balance.
+    breakdownState.value = { cycleUsed: 0, planLimit: 100 };
   });
 
   it('uses the authoritative cloud wallet without mounting the web plan cache', async () => {
@@ -217,35 +209,38 @@ describe('AccountCredits', () => {
     };
     renderBar();
     await waitFor(() =>
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('42'),
+      expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
+        'data-status',
+        'low',
+      ),
     );
     expect(runtimeMocks.subscription).not.toHaveBeenCalled();
     expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
-      'data-plan-limit',
-      '0',
+      'data-direction',
+      'left',
     );
   });
 
   it('counts spend against the plan when extra credits keep the balance above it', async () => {
     mockGetTopbarBalances.mockResolvedValue(balanceResponse(10_171));
-    breakdownState.value = { cycleUsed: 1_629, planLimit: 5_900 };
+    breakdownState.value = {
+      cycleUsed: 1_629,
+      planLimit: 5_900,
+      usageResetAt: '2026-07-01T00:00:00.000Z',
+    };
 
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-numeric')).toHaveTextContent('10171');
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('27');
     });
-    expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
-      'data-plan-used',
-      '1629',
-    );
-    expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
-      'data-extra',
-      '5900',
-    );
-    expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
-      'data-low-threshold',
-      '590',
+    const section = screen.getByTestId('credits-trigger');
+    expect(section).toHaveAttribute('data-direction', 'used');
+    expect(section).toHaveAttribute('data-extra', 'true');
+    expect(section).toHaveAttribute('data-status', 'healthy');
+    expect(section).toHaveAttribute(
+      'data-reset-at',
+      '2026-07-01T00:00:00.000Z',
     );
   });
 
@@ -261,7 +256,7 @@ describe('AccountCredits', () => {
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('42');
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('58');
     });
 
     expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
@@ -287,7 +282,7 @@ describe('AccountCredits', () => {
       'data-loading',
       'true',
     );
-    expect(screen.getByTestId('credits-balance')).toHaveTextContent('—');
+    expect(screen.getByTestId('usage-percent')).toHaveTextContent('unknown');
   });
 
   it('renders nothing on desktop BYOK-only shell', async () => {
@@ -320,10 +315,7 @@ describe('AccountCredits', () => {
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-numeric')).toHaveTextContent(
-        'unknown',
-      );
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('—');
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('unknown');
       expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
         'data-loading',
         'false',
@@ -337,7 +329,7 @@ describe('AccountCredits', () => {
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('42');
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('58');
     });
 
     expect(screen.getByTestId('credits-link')).toHaveAttribute(
@@ -370,15 +362,10 @@ describe('AccountCredits', () => {
       'data-loading',
       'false',
     );
-    expect(screen.getByTestId('credits-balance')).toHaveTextContent('—');
-    expect(screen.getByTestId('credits-numeric')).toHaveTextContent('unknown');
-    expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
-      'data-plan-usage',
-      '0',
-    );
+    expect(screen.getByTestId('usage-percent')).toHaveTextContent('unknown');
   });
 
-  it('returns to loading on retry and renders the recovered balance', async () => {
+  it('returns to loading on retry and shows the recovered usage', async () => {
     const retry = createDeferred<ReturnType<typeof balanceResponse>>();
     mockGetTopbarBalances
       .mockRejectedValueOnce(new Error('Temporary failure'))
@@ -387,7 +374,7 @@ describe('AccountCredits', () => {
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-numeric')).toHaveTextContent(
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent(
         'unknown',
       );
       expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
@@ -414,7 +401,7 @@ describe('AccountCredits', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('88');
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('12');
       expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
         'data-loading',
         'false',
@@ -437,7 +424,7 @@ describe('AccountCredits', () => {
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('1');
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('99');
     });
 
     // The first refresh starts the "older" request; a second refresh lands
@@ -463,7 +450,7 @@ describe('AccountCredits', () => {
     });
 
     // The cancelled "older" request must never publish its data.
-    expect(screen.getByTestId('credits-balance')).toHaveTextContent('1');
+    expect(screen.getByTestId('usage-percent')).toHaveTextContent('99');
 
     await act(async () => {
       newer.resolve(balanceResponse(84));
@@ -471,7 +458,7 @@ describe('AccountCredits', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('84');
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('16');
       expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
         'data-loading',
         'false',
@@ -490,7 +477,7 @@ describe('AccountCredits', () => {
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('1');
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('99');
     });
 
     act(() => {
@@ -511,7 +498,7 @@ describe('AccountCredits', () => {
       await newer.promise;
     });
     await waitFor(() => {
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('96');
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('4');
     });
 
     await act(async () => {
@@ -519,17 +506,20 @@ describe('AccountCredits', () => {
       await older.promise;
     });
 
-    expect(screen.getByTestId('credits-balance')).toHaveTextContent('96');
+    expect(screen.getByTestId('usage-percent')).toHaveTextContent('4');
   });
 
-  it('keeps a real zero balance distinct from an unavailable balance', async () => {
+  it('keeps a used-up balance distinct from an unavailable balance', async () => {
     mockGetTopbarBalances.mockResolvedValue(balanceResponse(0));
 
     renderBar();
 
     await waitFor(() => {
-      expect(screen.getByTestId('credits-numeric')).toHaveTextContent('0');
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('0');
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('100');
+      expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
+        'data-status',
+        'empty',
+      );
       expect(screen.getByTestId('credits-trigger')).toHaveAttribute(
         'data-loading',
         'false',
@@ -547,10 +537,7 @@ describe('AccountCredits', () => {
           'false',
         ),
       );
-      expect(screen.getByTestId('credits-numeric')).toHaveTextContent(
-        'unknown',
-      );
-      expect(screen.getByTestId('credits-balance')).toHaveTextContent('—');
+      expect(screen.getByTestId('usage-percent')).toHaveTextContent('unknown');
     },
   );
 });

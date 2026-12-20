@@ -31,10 +31,12 @@ import { Download } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import AccountUsageCard from '@/features/settings/account-usage/AccountUsageCard';
 import {
   buildUsageRowsCsv,
   usageDailySeries,
   usageModelLabel,
+  usageSharePercent,
 } from '@/features/settings/cost-usage/usage-report.util';
 
 const CostUsageChart = dynamic(
@@ -190,12 +192,12 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
   const brandColumns: TableColumn<ICostReportBrandTotals>[] = [
     { header: translate('tables.headers.brand'), key: 'brandLabel' },
     {
-      header: translate('tables.headers.creditsUsed'),
+      header: translate('tables.headers.usageShare'),
       key: 'creditsUsed',
       render: (row) =>
         row.creditsUsed === 0 && row.generationCount > 0
           ? translate('notRecorded')
-          : formatUsageCredits(row.creditsUsed),
+          : `${usageSharePercent(row.creditsUsed, summary?.total.creditsUsed ?? 0)}%`,
     },
     { header: translate('tables.headers.generations'), key: 'generationCount' },
   ];
@@ -303,19 +305,8 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
         ) : null}
         {activeTab === 'overview' ? (
           <>
-            <MetricCardGrid columns={3}>
-              <MetricCard
-                label={translate('metrics.creditsUsed.label')}
-                value={
-                  summary
-                    ? summary.total.creditsUsed === 0 &&
-                      summary.total.generationCount > 0
-                      ? translate('notRecorded')
-                      : formatUsageCredits(summary.total.creditsUsed)
-                    : '—'
-                }
-                isLoading={summaryQuery.isLoading}
-              />
+            {lockedBrandId ? null : <AccountUsageCard />}
+            <MetricCardGrid columns={2}>
               <MetricCard
                 label={translate('metrics.generations.label')}
                 value={
@@ -339,7 +330,7 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
               />
             </MetricCardGrid>
             <div className="grid gap-4 lg:grid-cols-2">
-              {(['creditsUsed', 'generationCount'] as const).map((metric) => (
+              {(['usageShare', 'generationCount'] as const).map((metric) => (
                 <Card key={metric}>
                   <Text as="h2" weight="semibold">
                     {translate(`charts.${metric}`)}
@@ -351,7 +342,7 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
                       summary.total.creditsUsed === 0) ? (
                     <div className="relative h-60">
                       <ChartEmptyState
-                        shape={metric === 'creditsUsed' ? 'area' : 'bars'}
+                        shape={metric === 'usageShare' ? 'area' : 'bars'}
                         title={translate('tables.emptyLabel')}
                       />
                     </div>

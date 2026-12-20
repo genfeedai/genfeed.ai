@@ -1,152 +1,77 @@
 'use client';
 
 import { ButtonVariant } from '@genfeedai/contracts';
-import {
-  APP_ROUTES,
-  formatCreditBalance,
-} from '@genfeedai/contracts/constants';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { ITopbarBalanceSegment } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { formatCompactNumber } from '@genfeedai/helpers/formatting/format/format.helper';
-import { EnvironmentService } from '@genfeedai/services/core/environment.service';
+import type {
+  UsageShare,
+  UsageStatus,
+} from '@genfeedai/props/ui/feedback/usage-bar.props';
+import UsageBar from '@ui/feedback/usage-bar/UsageBar';
 import { Button } from '@ui/primitives/button';
 import { DropdownMenuSeparator } from '@ui/primitives/dropdown-menu';
-import { Progress } from '@ui/primitives/progress';
-import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-
-const BALANCE_UNAVAILABLE_LABEL = 'Balance unavailable';
+import { useTranslations } from 'next-intl';
 
 type Props = {
   billingHref: string;
-  balance: number | null;
-  fullBalance: string;
-  /**
-   * Server-computed, relative to the organization's plan or pack (same source
-   * as LowCreditsBanner). Null means unknown: no ordinary low warning.
-   */
-  lowCreditThreshold: number | null;
-  /** True while an unknown balance is loading — no red zero flash. */
+  /** Share of usage; its `unknown` status means the balance is not known. */
+  usage: UsageShare;
+  /** True while an unknown balance is loading: no red zero flash. */
   isLoading?: boolean;
   visibleProviderSegments: ITopbarBalanceSegment[];
-  planLimit: number;
-  planUsed: number;
-  extraBalance: number;
-  planUsagePercent: number;
 };
 
-function getBalanceSeverity(
-  balance: number | null,
-  lowCreditThreshold: number | null,
-  isLoading: boolean,
-): 'critical' | 'warning' | 'healthy' | 'loading' | 'unavailable' {
-  if (isLoading) {
-    return 'loading';
-  }
-  if (balance === null) {
-    return 'unavailable';
-  }
-  if (balance <= 0) {
-    return 'critical';
-  }
-  if (lowCreditThreshold !== null && balance < lowCreditThreshold) {
-    return 'warning';
-  }
-  return 'healthy';
-}
+const SEVERITY_BY_STATUS: Record<
+  UsageStatus,
+  'critical' | 'warning' | 'healthy' | 'unavailable'
+> = {
+  empty: 'critical',
+  healthy: 'healthy',
+  low: 'warning',
+  unknown: 'unavailable',
+};
 
 /**
- * Credit wallet block for the account menu: balance, plan usage and the
- * Buy credits path. The balance is deliberately not shown in the topbar.
+ * Usage block for the account menu: how much of the plan is used, when it
+ * resets, and the Buy credits path. It never shows a credit total.
  */
 export default function CreditsMenuSection({
   billingHref,
-  balance,
-  fullBalance,
   isLoading = false,
-  lowCreditThreshold,
+  usage,
   visibleProviderSegments,
-  planLimit,
-  planUsed,
-  extraBalance,
-  planUsagePercent,
 }: Props) {
+  const translate = useTranslations('ui.usageBar');
+  const translateStatus = useTranslations('ui.creditsStatus');
   const href = billingHref || APP_ROUTES.SETTINGS.CREDITS;
-  const unit = EnvironmentService.CREDITS_LABEL;
-  const severity = getBalanceSeverity(balance, lowCreditThreshold, isLoading);
-  const isLoadingState = severity === 'loading';
-  const isUnavailable = severity === 'unavailable';
+  const severity = isLoading ? 'loading' : SEVERITY_BY_STATUS[usage.status];
   const isCritical = severity === 'critical';
   const isWarning = severity === 'warning';
   const isLow = isCritical || isWarning;
 
   return (
     <div data-testid="account-credits" data-severity={severity}>
-      <div className="flex flex-col gap-1 px-2 py-1.5">
-        <p
-          className={cn(
-            'text-sm font-medium leading-none',
-            isCritical ? 'text-destructive' : 'text-foreground',
-          )}
-        >
-          <span className="tabular-nums">{fullBalance}</span>
-          <Text
-            variant="eyebrow"
-            color={isCritical ? 'destructive' : undefined}
-            className="ml-1"
-          >
-            {unit}
+      <div className="px-2 py-1.5">
+        {severity === 'loading' || severity === 'unavailable' ? (
+          <Text as="p" size="xs" color="muted">
+            {translate(severity)}
           </Text>
-        </p>
-        {isLoadingState ? (
-          <p className="text-xs leading-none text-muted-foreground">
-            Loading balance…
-          </p>
-        ) : isUnavailable ? (
-          <p className="text-xs leading-none text-muted-foreground">
-            {BALANCE_UNAVAILABLE_LABEL}
-          </p>
-        ) : planLimit > 0 ? (
-          <MetaLine
-            as="p"
-            items={[
-              <>
-                {formatCreditBalance(planUsed)}
-                {' / '}
-                {formatCreditBalance(planLimit)} plan used
-              </>,
-              extraBalance > 0
-                ? `${formatCreditBalance(extraBalance)} extra`
-                : null,
-            ]}
-          />
         ) : (
-          <p className="text-xs leading-none text-muted-foreground">
-            {isCritical
-              ? 'No credits left — top up to generate'
-              : 'Available balance'}
-          </p>
+          <UsageBar {...usage} />
         )}
       </div>
-
-      {!isLoadingState && !isUnavailable && planLimit > 0 ? (
-        <div className="px-2 pb-2">
-          <Progress
-            size="xs"
-            tone={isCritical ? 'destructive' : 'neutral'}
-            value={Math.min(planUsagePercent, 100)}
-          />
-        </div>
-      ) : null}
 
       {visibleProviderSegments.length > 0 ? (
         <>
           <DropdownMenuSeparator />
           <div className="px-2 py-1.5">
             <Text as="p" variant="eyebrow" className="mb-1.5">
-              Providers
+              {translate('providers')}
             </Text>
             <div className="flex flex-col gap-1">
               {visibleProviderSegments.map((segment) => (
@@ -184,9 +109,7 @@ export default function CreditsMenuSection({
               isWarning && 'text-warning',
             )}
           >
-            {isCritical
-              ? 'You are out of credits. Buy more to keep generating.'
-              : 'Running low. Top up before generations stall.'}
+            {translateStatus(isCritical ? 'outMessage' : 'lowMessage')}
           </p>
         ) : null}
         <Button
@@ -201,7 +124,7 @@ export default function CreditsMenuSection({
         >
           <Link href={href}>
             <Plus className="size-4" aria-hidden />
-            Buy credits
+            {translateStatus('buyCredits')}
           </Link>
         </Button>
       </div>

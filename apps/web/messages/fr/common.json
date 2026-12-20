@@ -178,19 +178,15 @@
       }
     },
     "creditsBalance": {
-      "unavailableTitle": "Crédits indisponibles",
-      "unavailableDescription": "Les crédits sont indisponibles pour l'environnement d'exécution actuel.",
-      "balance": "Solde",
-      "creditsLeft": "Crédits restants",
-      "cycleNote": "Basé sur le total de ce cycle : crédits d'abonnement plus packs achetés ce cycle.",
-      "loadError": "Impossible de charger votre solde de crédits.",
-      "lowCreditsWarning": "Alerte crédits faibles : votre organisation dispose de moins de 1 000 crédits.",
-      "ofTotal": "sur {total}",
-      "progressLabel": "Crédits restants ce cycle",
+      "unavailableTitle": "Utilisation indisponible",
+      "unavailableDescription": "Votre utilisation est indisponible dans cet environnement.",
+      "usage": "Utilisation",
+      "loadError": "Impossible de charger votre utilisation.",
+      "retryUsage": "Réessayer",
+      "leftNote": "Voici ce qui reste des crédits ajoutés à votre compte. Ce solde ne se réinitialise pas.",
+      "extraNote": "Votre utilisation supplémentaire provient des crédits que vous avez ajoutés. Elle est consommée après votre offre et ne se réinitialise pas.",
       "referralDescription": "Partagez votre lien d'affiliation et gagnez sur les achats de crédits des clients parrainés.",
       "referralTitle": "Gagnez 10 % en crédits",
-      "resets": "Réinitialisation",
-      "retryBalance": "Réessayer le solde",
       "viewReferrals": "Voir les affiliés"
     },
     "members": {
@@ -3952,7 +3948,6 @@
     "billingAccount": {
       "linked": "Lié",
       "linkedHeading": "Lié à un compte de facturation partagé",
-      "monthlyBudgetLabel": "Budget mensuel",
       "notLinked": "Non lié",
       "sharedDescription": "Cette organisation partage la facturation avec d'autres organisations. Demandez les détails du portefeuille et des organisations croisées à un propriétaire ou administrateur du compte de facturation.",
       "title": "Compte de facturation",

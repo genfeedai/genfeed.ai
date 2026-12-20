@@ -21,7 +21,13 @@ import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenan
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
-import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
+import {
+  ApiKeyScope,
+  MemberRole,
+  parseSubscriptionPlan,
+  SubscriptionPlan,
+  SubscriptionStatus,
+} from '@genfeedai/contracts';
 import type {
   JsonApiCollectionResponse,
   OrganizationBillingResponse,
@@ -62,6 +68,8 @@ interface CreditsBreakdownResponse {
     remainingPercent: number;
     cycleStartAt?: Date;
     cycleEndAt?: Date;
+    /** When usage really starts again from zero. Absent when nothing resets. */
+    usageResetAt?: Date;
     credits: Array<{
       balance: number;
       expiresAt?: Date;
@@ -256,6 +264,15 @@ export class SubscriptionsController {
           creditsData.total,
         );
 
+      // Monthly and yearly renewals replace what is left of the plan. Other
+      // plans have nothing to renew, and a plan that is ending never will.
+      const plan = parseSubscriptionPlan(subscription?.plan);
+      const hasUsageReset =
+        (plan === SubscriptionPlan.MONTHLY ||
+          plan === SubscriptionPlan.YEARLY) &&
+        subscription?.status === SubscriptionStatus.ACTIVE &&
+        !subscription.cancelAtPeriodEnd;
+
       return {
         data: {
           ...creditsData,
@@ -263,6 +280,7 @@ export class SubscriptionsController {
           cycleEndAt: cycleWindow?.cycleEndAt,
           cycleStartAt: cycleWindow?.cycleStartAt,
           planLimit,
+          usageResetAt: hasUsageReset ? cycleWindow?.cycleEndAt : undefined,
         },
         success: true,
       };

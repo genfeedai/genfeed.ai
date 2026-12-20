@@ -860,13 +860,23 @@
   },
   "creditsStatus": {
     "buyCredits": "Comprar créditos",
-    "lowLabel": "Quedan {balance} créditos",
+    "lowLabel": "Queda poco uso",
     "lowMessage": "Recarga para que las generaciones y las automatizaciones no se bloqueen.",
-    "outLabel": "Sin créditos",
+    "outLabel": "No queda uso",
     "outMessage": "Recarga para seguir generando y ejecutando flujos de trabajo.",
     "topUp": "Recargar",
-    "unaffordableLabel": "Créditos insuficientes",
+    "unaffordableLabel": "No queda uso suficiente",
     "unaffordableMessage": "Todo lo que has creado se queda en tu biblioteca. Compra un paquete de créditos o elige un plan para seguir generando."
+  },
+  "usageBar": {
+    "available": "Uso disponible",
+    "extraUsage": "Uso adicional disponible",
+    "left": "Queda el {percent} %",
+    "loading": "Cargando el uso…",
+    "providers": "Proveedores",
+    "resets": "Se restablece",
+    "unavailable": "Uso no disponible",
+    "used": "{percent} % usado"
   },
   "uploadModal": {
     "title": "Subir {category}",

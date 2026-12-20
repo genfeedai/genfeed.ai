@@ -296,6 +296,38 @@ describe('SubscriptionsController', () => {
       );
     });
 
+    it.each([
+      { cancelAtPeriodEnd: false, expected: true, plan: SubscriptionPlan.YEARLY },
+      { cancelAtPeriodEnd: true, expected: false, plan: SubscriptionPlan.YEARLY },
+      { cancelAtPeriodEnd: false, expected: true, plan: SubscriptionPlan.MONTHLY },
+      { cancelAtPeriodEnd: false, expected: false, plan: SubscriptionPlan.PAYG },
+    ])('reports a reset date only when a renewal clears usage ($plan, cancelling $cancelAtPeriodEnd)', async ({
+      cancelAtPeriodEnd,
+      expected,
+      plan,
+    }) => {
+      const currentPeriodEnd = new Date('2027-03-31T00:00:00.000Z');
+      mockCreditsUtilsService.getOrganizationCreditsWithExpiration.mockResolvedValue(
+        { credits: [], total: 1_000 },
+      );
+      mockCreditsUtilsService.getCycleRemainingMetrics.mockResolvedValue({});
+      mockSubscriptionsService.findByOrganizationId.mockResolvedValue({
+        ...mockSubscription,
+        cancelAtPeriodEnd,
+        currentPeriodEnd,
+        plan,
+      });
+
+      const result = await controller.getCreditsBreakdown(mockUser, {
+        context: { organizationId: mockUser.organizationId },
+      } as unknown as RequestWithContext);
+
+      expect(result.data.cycleEndAt).toEqual(currentPeriodEnd);
+      expect(result.data.usageResetAt).toEqual(
+        expected ? currentPeriodEnd : undefined,
+      );
+    });
+
     it('reads usage from the ledger when there is no subscription period', async () => {
       const request = {
         context: { organizationId: mockUser.organizationId },
@@ -499,6 +531,7 @@ describe('SubscriptionsController', () => {
             planLimit: 5900,
             cycleStartAt: new Date('2026-04-01'),
             cycleEndAt: new Date('2026-05-01'),
+            usageResetAt: new Date('2026-05-01'),
           },
         });
         expect(request.user).toBe(user);

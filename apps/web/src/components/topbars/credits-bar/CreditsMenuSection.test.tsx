@@ -1,7 +1,13 @@
+import type { UsageShare } from '@genfeedai/props/ui/feedback/usage-bar.props';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import CreditsMenuSection from './CreditsMenuSection';
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
 
 vi.mock('next/link', () => ({
   default: ({
@@ -18,29 +24,73 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-const defaultProps = {
-  balance: 0,
-  billingHref: '/test-org/~/settings/credits',
-  extraBalance: 0,
-  fullBalance: '0',
-  lowCreditThreshold: 1_000 as number | null,
-  planLimit: 0,
-  planUsagePercent: 0,
-  planUsed: 0,
-  visibleProviderSegments: [],
+const OUT_MESSAGE = 'Top up to keep generating and running workflows.';
+const LOW_MESSAGE =
+  'Top up so generations and automations do not get blocked.';
+
+const planUsage: UsageShare = {
+  direction: 'used',
+  hasExtraUsage: false,
+  percent: 27,
+  resetAt: '2026-11-01T12:00:00.000Z',
+  status: 'healthy',
 };
 
-describe('CreditsMenuSection', () => {
-  it('highlights an empty balance and keeps Buy credits reachable', () => {
-    render(<CreditsMenuSection {...defaultProps} />);
+function renderSection(usage: UsageShare, isLoading = false) {
+  return render(
+    <CreditsMenuSection
+      billingHref="/test-org/~/settings/credits"
+      isLoading={isLoading}
+      usage={usage}
+      visibleProviderSegments={[]}
+    />,
+  );
+}
 
-    expect(screen.getByTestId('account-credits')).toHaveAttribute(
-      'data-severity',
-      'critical',
-    );
+function expectSeverity(severity: string) {
+  expect(screen.getByTestId('account-credits')).toHaveAttribute(
+    'data-severity',
+    severity,
+  );
+}
+
+describe('CreditsMenuSection', () => {
+  it('shows the share of the plan used, its reset date and extra usage', () => {
+    renderSection({ ...planUsage, hasExtraUsage: true });
+
+    expectSeverity('healthy');
     expect(
-      screen.getByText('You are out of credits. Buy more to keep generating.'),
-    ).toBeInTheDocument();
+      screen.getByRole('progressbar', { name: '27% used' }),
+    ).toHaveAttribute('aria-valuenow', '27');
+    expect(screen.getByText(/^Resets/)).toHaveTextContent(/Nov/);
+    expect(screen.getByText('Extra usage available')).toBeInTheDocument();
+    expect(screen.queryByText(LOW_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it('shows no reset date when nothing resets', () => {
+    renderSection({
+      ...planUsage,
+      direction: 'left',
+      percent: 64,
+      resetAt: null,
+    });
+
+    expect(screen.getByText('64% left')).toBeInTheDocument();
+    expect(screen.queryByText(/Resets/)).not.toBeInTheDocument();
+  });
+
+  it('warns when usage runs low', () => {
+    renderSection({ ...planUsage, percent: 92, status: 'low' });
+
+    expectSeverity('warning');
+    expect(screen.getByText(LOW_MESSAGE)).toBeInTheDocument();
+  });
+
+  it('highlights used-up usage and keeps Buy credits reachable', () => {
+    renderSection({ ...planUsage, percent: 100, status: 'empty' });
+
+    expectSeverity('critical');
+    expect(screen.getByText(OUT_MESSAGE)).toBeInTheDocument();
     expect(screen.getByTestId('account-credits-buy')).toHaveAttribute(
       'href',
       '/test-org/~/settings/credits',
@@ -48,128 +98,19 @@ describe('CreditsMenuSection', () => {
     expect(screen.getByText('Buy credits')).toBeInTheDocument();
   });
 
-  it('shows plan usage and extra credits for a healthy balance', () => {
-    render(
-      <CreditsMenuSection
-        {...defaultProps}
-        balance={10_171}
-        extraBalance={5_900}
-        fullBalance="10,171"
-        planLimit={5_900}
-        planUsagePercent={27.6}
-        planUsed={1_629}
-      />,
-    );
+  it('stays neutral while loading instead of flashing used-up usage', () => {
+    renderSection({ ...planUsage, percent: null, status: 'unknown' }, true);
 
-    expect(screen.getByTestId('account-credits')).toHaveAttribute(
-      'data-severity',
-      'healthy',
-    );
-    expect(screen.getByText('10,171')).toBeInTheDocument();
-    expect(screen.getByText(/plan used/)).toHaveTextContent(
-      '1,629 / 5,900 plan used · 5,900 extra',
-    );
-    expect(
-      screen.queryByText('Running low. Top up before generations stall.'),
-    ).not.toBeInTheDocument();
+    expectSeverity('loading');
+    expect(screen.getByText('Loading usage…')).toBeInTheDocument();
+    expect(screen.queryByText(OUT_MESSAGE)).not.toBeInTheDocument();
   });
 
-  it('warns when the balance runs low', () => {
-    render(
-      <CreditsMenuSection
-        {...defaultProps}
-        balance={42}
-        fullBalance="42"
-        lowCreditThreshold={50}
-        planLimit={100}
-        planUsagePercent={58}
-        planUsed={58}
-      />,
-    );
+  it('keeps unavailable usage neutral and hides the bar', () => {
+    renderSection({ ...planUsage, percent: null, status: 'unknown' });
 
-    expect(screen.getByTestId('account-credits')).toHaveAttribute(
-      'data-severity',
-      'warning',
-    );
-    expect(
-      screen.getByText('Running low. Top up before generations stall.'),
-    ).toBeInTheDocument();
-  });
-
-  it('shows no low warning when the server threshold is unknown', () => {
-    render(
-      <CreditsMenuSection
-        {...defaultProps}
-        balance={42}
-        fullBalance="42"
-        lowCreditThreshold={null}
-      />,
-    );
-
-    expect(screen.getByTestId('account-credits')).toHaveAttribute(
-      'data-severity',
-      'healthy',
-    );
-  });
-
-  it('stays neutral while loading instead of flashing critical zero', () => {
-    render(
-      <CreditsMenuSection
-        {...defaultProps}
-        balance={null}
-        fullBalance="—"
-        isLoading
-      />,
-    );
-
-    expect(screen.getByTestId('account-credits')).toHaveAttribute(
-      'data-severity',
-      'loading',
-    );
-    expect(screen.getByText('Loading balance…')).toBeInTheDocument();
-    expect(screen.queryByText(/out of credits/)).not.toBeInTheDocument();
-  });
-
-  it('keeps an unavailable balance neutral and hides plan usage', () => {
-    render(
-      <CreditsMenuSection
-        {...defaultProps}
-        balance={null}
-        fullBalance="—"
-        planLimit={100}
-      />,
-    );
-
-    expect(screen.getByTestId('account-credits')).toHaveAttribute(
-      'data-severity',
-      'unavailable',
-    );
-    expect(screen.getByText('Balance unavailable')).toBeInTheDocument();
-    expect(screen.queryByText(/plan used/)).not.toBeInTheDocument();
-  });
-
-  it('treats a negative balance as empty, shows the debt and keeps Buy credits reachable', () => {
-    render(
-      <CreditsMenuSection
-        {...defaultProps}
-        balance={-50}
-        fullBalance="-50"
-        planLimit={100}
-        planUsagePercent={100}
-        planUsed={100}
-      />,
-    );
-
-    expect(screen.getByTestId('account-credits')).toHaveAttribute(
-      'data-severity',
-      'critical',
-    );
-    expect(screen.getByText('-50')).toBeInTheDocument();
-    expect(screen.getByText(/100 \/ 100 plan used/)).toBeInTheDocument();
-    expect(screen.queryByText(/extra/)).not.toBeInTheDocument();
-    expect(screen.getByTestId('account-credits-buy')).toHaveAttribute(
-      'href',
-      '/test-org/~/settings/credits',
-    );
+    expectSeverity('unavailable');
+    expect(screen.getByText('Usage unavailable')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 });

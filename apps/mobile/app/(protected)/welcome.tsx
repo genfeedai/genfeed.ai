@@ -208,11 +208,9 @@ function AccountSetup() {
                   ]}
                 />
                 <Text style={styles.meta}>
-                  Drafts and campaign images use credits. Nothing publishes
-                  automatically.
-                  {typeof setup.credits === 'number'
-                    ? ` Balance: ${setup.credits} credits.`
-                    : ''}
+                  {setup.credits === 0
+                    ? 'You have no usage left. Add more in Genfeed on the web to create drafts.'
+                    : 'Nothing publishes automatically.'}
                 </Text>
                 <ActionButton
                   label="Create first drafts"

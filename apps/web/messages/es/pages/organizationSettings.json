@@ -89,11 +89,8 @@
     "noActiveSubscriptionSubscribeTo": "No hay ninguna suscripción activa. Suscríbete para desbloquear todas las funciones.",
     "billingAccount": "Cuenta de facturación",
     "billingIdentityIsStaleCheckout": "La identidad de facturación está desactualizada. El pago queda bloqueado hasta que se repare la asociación.",
-    "available": "Disponibles",
-    "held": "Retenidos",
-    "settled": "Liquidados",
     "fundedOrganizations": "Organizaciones financiadas",
-    "used": "usados"
+    "shareOfUsage": "{percent} % del uso"
   },
   "brands": {
     "brand": "Marca",
