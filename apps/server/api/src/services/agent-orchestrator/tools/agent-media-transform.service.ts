@@ -252,6 +252,7 @@ export class AgentMediaTransformService {
               : {}),
           },
           principal: {
+            allowedBrandIds: ctx.apiKeyContext?.allowedBrandIds,
             brandId: scoped.context.brandId,
             organizationId: ctx.organizationId,
             userId: ctx.userId,
@@ -323,6 +324,7 @@ export class AgentMediaTransformService {
 
     try {
       const quote = await this.upscaleGateway.quoteVideoUpscale({
+        allowedBrandIds: ctx.apiKeyContext?.allowedBrandIds,
         model: typeof params.model === 'string' ? params.model : undefined,
         organizationId: ctx.organizationId,
         targetFps,
@@ -381,6 +383,7 @@ export class AgentMediaTransformService {
         await this.mergeGateway.mergeVideos({
           body,
           principal: {
+            allowedBrandIds: ctx.apiKeyContext?.allowedBrandIds,
             brandId: scoped.context.brandId,
             organizationId: ctx.organizationId,
             userId: ctx.userId,

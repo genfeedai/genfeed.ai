@@ -4,12 +4,15 @@
  * - Get image children (derived images)
  */
 
+import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ImagesQueryDto } from '@api/collections/images/dto/images-query.dto';
 import { ImagesService } from '@api/collections/images/services/images.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
+import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
@@ -31,6 +34,7 @@ export class ImagesRelationshipsController {
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findChildren(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Param('imageId') imageId: string,
     @Query() query: ImagesQueryDto,
   ): Promise<JsonApiCollectionResponse> {
@@ -44,6 +48,7 @@ export class ImagesRelationshipsController {
       where: {
         isDeleted,
         parentId: imageId,
+        ...brandRestrictionWhere(user),
       },
       orderBy: handleQuerySort(query.sort),
     };

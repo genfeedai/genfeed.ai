@@ -10,6 +10,7 @@ import { VideoEditDto } from '@api/collections/videos/dto/video-edit.dto';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { assertSupportedVideoUpscaleOptions } from '@api/collections/videos/utils/video-upscale-options.util';
 import type { RequestWithSelectedModel } from '@api/helpers/guards/models/request-with-selected-model.interface';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { returnNotFound } from '@api/helpers/utils/response/response.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
@@ -89,6 +90,7 @@ export class VideoUpscaleService {
       id: videoId,
       isDeleted: false,
       organizationId: user.organizationId,
+      ...brandRestrictionWhere(user),
     });
 
     if (!video) {

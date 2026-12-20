@@ -5,6 +5,7 @@ import type { MetadataService } from '@api/collections/metadata/services/metadat
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
+import { isRowInFilter } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import {
   IngredientOrigin,
   IngredientRelationKind,
@@ -103,9 +104,7 @@ describe('ImageResizeService', () => {
     } as unknown as FilesClientService;
     const imagesService = {
       findOne: async (where: Row) =>
-        images.find((row) =>
-          Object.entries(where).every(([key, value]) => row[key] === value),
-        ) ?? null,
+        images.find((row) => isRowInFilter(row, where)) ?? null,
       patch: async (id: string, data: Row) => {
         const row = images.find((candidate) => candidate.id === id);
         return row ? Object.assign(row, data) : null;
@@ -272,5 +271,19 @@ describe('ImageResizeService', () => {
     ).rejects.toThrow('Source denied');
     expect(fetched).toEqual([]);
     expect(uploads.size).toBe(0);
+  });
+
+  it('keeps a key limited to some brands on images of those brands', async () => {
+    images = [source({ brandId: 'brand-2' })];
+    const resize = (allowedBrandIds: string[]) =>
+      service.resizeImage('image-1', { ...user, allowedBrandIds }, {});
+
+    await expect(resize(['brand-1'])).rejects.toMatchObject({
+      status: HttpStatus.NOT_FOUND,
+    });
+    expect(uploads.size).toBe(0);
+
+    await resize(['brand-2']);
+    expect(child()?.status).toBe(IngredientStatus.GENERATED);
   });
 });

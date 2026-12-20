@@ -282,6 +282,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
                 voiceProvider: dto.voiceProvider,
               },
               {
+                allowedBrandIds: user.allowedBrandIds,
                 brandId: user.brandId,
                 organizationId: user.organizationId,
                 request,

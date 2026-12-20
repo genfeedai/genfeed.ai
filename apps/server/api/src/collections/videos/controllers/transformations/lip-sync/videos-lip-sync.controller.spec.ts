@@ -35,6 +35,7 @@ import { HeyGenService } from '@api/services/integrations/heygen/services/heygen
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
@@ -615,6 +616,42 @@ describe('VideosLipSyncController', () => {
           expect.any(String),
           'platform-heygen-key',
         );
+      });
+    });
+
+    describe('brand limit of the calling key', () => {
+      const audio = { ...mockAudioIngredient, brandId };
+      const image = { ...mockImageIngredient, brandId };
+      const limitedUser = { ...mockUser, allowedBrandIds: [brandId] };
+      const library = (...rows: Array<{ brandId: string; id: string }>) =>
+        ingredientsService.findOne
+          .mockReset()
+          .mockImplementation(async (where: { id: string }) => {
+            const row = rows.find((candidate) => candidate.id === where.id);
+            return row ? brandLimitedLookup(row)(where) : null;
+          });
+
+      it.each([
+        ['image', { ...image, brandId: otherBrandId }, audio],
+        ['audio', image, { ...audio, brandId: otherBrandId }],
+      ])(
+        'answers 404 for an %s of a brand outside the limit',
+        async (_label, imageRow, audioRow) => {
+          library(imageRow, audioRow);
+
+          await expect(
+            controller.createLipSyncVideo(mockReq, limitedUser, mockDto),
+          ).rejects.toMatchObject({ status: 404 });
+          expect(heygenService.generatePhotoAvatarVideo).not.toHaveBeenCalled();
+        },
+      );
+
+      it('renders from an image and audio inside the limit', async () => {
+        library(image, audio);
+
+        await expect(
+          controller.createLipSyncVideo(mockReq, limitedUser, mockDto),
+        ).resolves.toEqual(mockIngredientData);
       });
     });
 

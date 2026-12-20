@@ -112,6 +112,8 @@ export const AGENT_VIDEO_UPSCALE_GATEWAY = Symbol(
 );
 
 export interface AgentVideoUpscaleQuoteInput {
+  /** Brands the calling API key may reach. Omitted: no key limit. */
+  allowedBrandIds?: string[];
   /** Omitted: the default video-upscale model, as the charge picks it. */
   model?: string;
   organizationId: string;

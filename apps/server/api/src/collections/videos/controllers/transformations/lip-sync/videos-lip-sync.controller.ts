@@ -14,6 +14,7 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
@@ -23,6 +24,7 @@ import { resolveIngredientProcessingUrl } from '@api/services/media-urls/process
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ApiKeyScope,
   categoryToPlural,
@@ -110,7 +112,7 @@ export class VideosLipSyncController {
     try {
       const imageIngredient = await this.resolveImageIngredient(
         createLipSyncDto.parent,
-        user.organizationId,
+        user,
       );
       // A character the active brand can no longer use is refused before any
       // output exists (#6040).
@@ -123,7 +125,7 @@ export class VideosLipSyncController {
         });
       const audioIngredient = await this.resolveAudioIngredient(
         createLipSyncDto.voice,
-        user.organizationId,
+        user,
       );
       const connection = await this.heygenService.resolveOrganizationConnection(
         user.organizationId,
@@ -240,13 +242,14 @@ export class VideosLipSyncController {
 
   private async resolveImageIngredient(
     ingredientId: string,
-    organizationId: string,
+    user: User,
   ): Promise<IngredientDocument> {
-    const ingredient = await this.ingredientsService.findOne({
-      id: ingredientId,
-      organizationId,
-      isDeleted: false,
-    });
+    const ingredient = await this.ingredientsService.findOne(
+      scopedWhere(user.organizationId, {
+        id: ingredientId,
+        ...brandRestrictionWhere(user),
+      }),
+    );
     if (!ingredient) {
       throw new HttpException(
         {
@@ -271,13 +274,14 @@ export class VideosLipSyncController {
 
   private async resolveAudioIngredient(
     ingredientId: string,
-    organizationId: string,
+    user: User,
   ): Promise<IngredientDocument> {
-    const ingredient = await this.ingredientsService.findOne({
-      id: ingredientId,
-      organizationId,
-      isDeleted: false,
-    });
+    const ingredient = await this.ingredientsService.findOne(
+      scopedWhere(user.organizationId, {
+        id: ingredientId,
+        ...brandRestrictionWhere(user),
+      }),
+    );
     if (!ingredient) {
       throw new HttpException(
         {

@@ -1,4 +1,5 @@
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
+import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ImagesRelationshipsController } from '@api/collections/images/controllers/relationships/images-relationships.controller';
 import { ImagesQueryDto } from '@api/collections/images/dto/images-query.dto';
 import { ImagesService } from '@api/collections/images/services/images.service';
@@ -14,6 +15,13 @@ describe('ImagesRelationshipsController', () => {
   let imagesService: ImagesService;
 
   const imageId = testId('image');
+
+  const mockUser = {
+    brandId: testId('brand'),
+    id: testId('user'),
+    organizationId: testId('org'),
+    userId: testId('user'),
+  } as unknown as User;
 
   const mockImage = {
     id: imageId,
@@ -71,6 +79,7 @@ describe('ImagesRelationshipsController', () => {
     it('should return child images', async () => {
       const result = await controller.findChildren(
         mockRequest,
+        mockUser,
         imageId,
         tenantReadQuery(ImagesQueryDto),
       );
@@ -82,6 +91,7 @@ describe('ImagesRelationshipsController', () => {
     it('should filter by canonical parentId in aggregate pipeline', async () => {
       await controller.findChildren(
         mockRequest,
+        mockUser,
         imageId,
         tenantReadQuery(ImagesQueryDto),
       );
@@ -96,6 +106,7 @@ describe('ImagesRelationshipsController', () => {
     it('should include isDeleted filter in pipeline', async () => {
       await controller.findChildren(
         mockRequest,
+        mockUser,
         imageId,
         tenantReadQuery(ImagesQueryDto),
       );
@@ -109,6 +120,7 @@ describe('ImagesRelationshipsController', () => {
     it('should include orderBy stage in pipeline', async () => {
       await controller.findChildren(
         mockRequest,
+        mockUser,
         imageId,
         tenantReadQuery(ImagesQueryDto),
       );
@@ -122,6 +134,7 @@ describe('ImagesRelationshipsController', () => {
     it('should pass pagination options to findAll', async () => {
       await controller.findChildren(
         mockRequest,
+        mockUser,
         imageId,
         tenantReadQuery(ImagesQueryDto),
       );
@@ -130,6 +143,19 @@ describe('ImagesRelationshipsController', () => {
         .calls[0];
       const options = callArgs[1] as Record<string, unknown>;
       expect(options).toHaveProperty('customLabels');
+    });
+
+    it('lists only brands inside the key limit', async () => {
+      await controller.findChildren(
+        mockRequest,
+        { ...mockUser, allowedBrandIds: ['brand-1'] },
+        imageId,
+        tenantReadQuery(ImagesQueryDto),
+      );
+
+      expect(vi.mocked(imagesService.findAll).mock.calls[0]?.[0]).toMatchObject(
+        { where: { brandId: { in: ['brand-1'] } } },
+      );
     });
   });
 });

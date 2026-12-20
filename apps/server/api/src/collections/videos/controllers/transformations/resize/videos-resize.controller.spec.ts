@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import {
   IngredientCategory,
   IngredientStatus,
@@ -277,6 +278,25 @@ describe('VideosResizeController', () => {
       });
     });
 
+    it('keeps a key limited to some brands on videos of those brands', async () => {
+      mockServices.videosService.findOne.mockImplementation(
+        brandLimitedLookup(mockVideo),
+      );
+      const resize = (allowedBrandIds: string[]) =>
+        controller.resizeVideo(
+          mockRequest,
+          { ...mockUser, allowedBrandIds },
+          videoId,
+          { height: 1080, width: 1920 },
+        );
+
+      await expect(resize(['other-brand'])).rejects.toThrow(HttpException);
+      expect(mockServices.fileQueueService.processVideo).not.toHaveBeenCalled();
+
+      await resize([brandId]);
+      expect(mockServices.fileQueueService.processVideo).toHaveBeenCalledOnce();
+    });
+
     it('returns NOT_FOUND for a soft-deleted video', async () => {
       const resizeParams: IResizeBodyParams = { height: 1080, width: 1920 };
       await expect(
@@ -497,6 +517,24 @@ describe('VideosResizeController', () => {
         isDeleted: false,
         organizationId,
       });
+    });
+
+    it('keeps a key limited to some brands on videos of those brands', async () => {
+      mockServices.videosService.findOne.mockImplementation(
+        brandLimitedLookup(mockVideo),
+      );
+      const resize = (allowedBrandIds: string[]) =>
+        controller.resizeToPortrait(
+          mockRequest,
+          { ...mockUser, allowedBrandIds },
+          videoId,
+        );
+
+      await expect(resize(['other-brand'])).rejects.toThrow(HttpException);
+      expect(mockServices.fileQueueService.processVideo).not.toHaveBeenCalled();
+
+      await resize([brandId]);
+      expect(mockServices.fileQueueService.processVideo).toHaveBeenCalledOnce();
     });
 
     it('returns NOT_FOUND for a soft-deleted video', async () => {

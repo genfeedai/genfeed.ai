@@ -106,6 +106,7 @@ describe('VideosRelationshipsController', () => {
 
       const result = await controller.findChildren(
         mockReq,
+        mockUser,
         parentVideoId,
         query,
       );
@@ -160,5 +161,25 @@ describe('VideosRelationshipsController', () => {
       );
       expect(result).toBeDefined();
     });
+  });
+
+  it('lists only children and posts of brands inside the key limit', async () => {
+    const emptyPage = { docs: [], limit: 10, page: 1, pages: 0, total: 0 };
+    mockServices.videosService.findAll.mockResolvedValue(emptyPage);
+    mockServices.postsService.findAll.mockResolvedValue(emptyPage);
+    const limitedUser = { ...mockUser, allowedBrandIds: [brandId] };
+    const query = tenantReadQuery(VideosQueryDto);
+
+    await controller.findChildren(mockReq, limitedUser, parentVideoId, query);
+    await controller.findAllPosts(mockReq, videoId, limitedUser, query);
+
+    for (const service of [
+      mockServices.videosService,
+      mockServices.postsService,
+    ]) {
+      expect(service.findAll.mock.calls[0]?.[0]).toMatchObject({
+        where: { brandId: { in: [brandId] } },
+      });
+    }
   });
 });

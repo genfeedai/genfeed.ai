@@ -124,6 +124,7 @@ export class AgentMediaAssetGenerationService {
    */
   private toPrincipal(ctx: ToolExecutionContext): AgentGenerationPrincipal {
     return {
+      allowedBrandIds: ctx.apiKeyContext?.allowedBrandIds,
       brandId: ctx.brandId,
       organizationId: ctx.organizationId,
       userId: ctx.userId,

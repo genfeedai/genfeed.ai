@@ -110,6 +110,7 @@ import { FailedGenerationService } from '@api/shared/services/failed-generation/
 import { IngredientCompletionService } from '@api/shared/services/poll-until/ingredient-completion.service';
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { createModelDocumentFixture } from '@api-test/fixtures/model-document.fixture';
 import {
   IngredientCategory,
@@ -1210,6 +1211,28 @@ describe('ImagesOperationsController', () => {
           url: 'https://cdn.genfeed.ai/ingredients/images/frame-1.jpg',
         },
       ]);
+    });
+
+    it('keeps a key limited to some brands on images of those brands', async () => {
+      imagesService.findOne.mockImplementation(
+        brandLimitedLookup(mockImage) as never,
+      );
+      const split = (allowedBrandIds: string[]) =>
+        controller.splitContactSheet(
+          mockRequest,
+          mockImageId.toString(),
+          splitDto,
+          {
+            ...mockUser,
+            allowedBrandIds,
+          },
+        );
+
+      await expect(split(['other-brand'])).rejects.toThrow(HttpException);
+      expect(filesClientService.splitImageAndUpload).not.toHaveBeenCalled();
+
+      await split([mockBrandId]);
+      expect(filesClientService.splitImageAndUpload).toHaveBeenCalledOnce();
     });
 
     it('should throw error for an invalid entity ID', async () => {

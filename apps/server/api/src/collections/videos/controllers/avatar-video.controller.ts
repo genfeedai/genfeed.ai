@@ -91,6 +91,7 @@ export class AvatarVideoController {
     const quote = await this.avatarVideoGenerationService.quote(
       toAvatarVideoGenerationParams(quoteAvatarVideoDto),
       {
+        allowedBrandIds: user.allowedBrandIds,
         brandId: user.brandId,
         organizationId: user.organizationId,
         userId: user.userId ?? user.id,
@@ -123,10 +124,7 @@ export class AvatarVideoController {
     @CurrentUser() user: User,
     @Param('videoId') videoId: string,
   ): Promise<JsonApiSingleResponse> {
-    const words = await this.avatarSpeechService.getWords(
-      user.organizationId,
-      videoId,
-    );
+    const words = await this.avatarSpeechService.getWords(user, videoId);
     return serializeSingle(request, AvatarSpeechSerializer, {
       id: videoId,
       words,
@@ -148,6 +146,7 @@ export class AvatarVideoController {
         await this.avatarVideoGenerationService.generateAvatarVideo(
           toAvatarVideoGenerationParams(createAvatarVideoDto),
           {
+            allowedBrandIds: user.allowedBrandIds,
             brandId: user.brandId,
             organizationId: user.organizationId,
             request: request as CreditsGuardRequest,

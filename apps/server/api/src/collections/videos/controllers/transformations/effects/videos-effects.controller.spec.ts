@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { isRowInFilter } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { HttpException } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -182,10 +183,11 @@ function makeHarness(options: {
     },
   };
   const videosService = {
-    findOne: async (where: { id: string; userId: string }) =>
-      videos.find(
-        (video) => video.id === where.id && video.userId === where.userId,
-      ) ?? null,
+    findOne: async ({
+      isDeleted: _isDeleted,
+      ...where
+    }: Record<string, unknown>) =>
+      videos.find((video) => isRowInFilter(video, where)) ?? null,
   };
   const websocketService = {
     publishMediaFailed: async (url: string) => {
@@ -480,4 +482,37 @@ describe('VideosEffectsController', () => {
     );
     expect(harness.jobs).toEqual([]);
   });
+
+  it.each([
+    [
+      'reverse',
+      (harness: Harness, user: User) =>
+        harness.controller.reverseVideo(mockRequest, user, videoId),
+    ],
+    [
+      'mirror',
+      (harness: Harness, user: User) =>
+        harness.controller.mirrorVideo(mockRequest, user, videoId),
+    ],
+    [
+      'repost variant',
+      (harness: Harness, user: User) =>
+        harness.controller.repostVariant(mockRequest, user, videoId, {
+          speed: 1.1,
+        }),
+    ],
+  ])(
+    'keeps a key limited to some brands on videos of those brands for %s',
+    async (_label, run) => {
+      const harness = makeHarness({});
+
+      await expect(
+        run(harness, { ...mockUser, allowedBrandIds: [testId('brand', 2)] }),
+      ).rejects.toThrow(HttpException);
+      expect(harness.jobs).toEqual([]);
+
+      await run(harness, { ...mockUser, allowedBrandIds: [brandId] });
+      expect(harness.jobs).toHaveLength(1);
+    },
+  );
 });

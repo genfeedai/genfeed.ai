@@ -7,6 +7,7 @@ import { ORGANIZATION_MODULE_KEY } from '@api/common/organization-modules/organi
 import { CREDITS_KEY } from '@api/helpers/decorators/credits/credits.decorator';
 import { ModelsGuard } from '@api/helpers/guards/models/models.guard';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import { IngredientCategory } from '@genfeedai/contracts';
 import { WorkflowExecutionSerializer } from '@genfeedai/serializers';
 import { describe, expect, it, vi } from 'vitest';
@@ -45,7 +46,8 @@ function fixture() {
     videos,
     extension,
     execution,
-    run: () => controller.extendVideo({} as Request, user, 'source', dto),
+    run: (caller: User = user) =>
+      controller.extendVideo({} as Request, caller, 'source', dto),
   };
 }
 describe('VideosExtendController execution admission', () => {
@@ -90,5 +92,21 @@ describe('VideosExtendController execution admission', () => {
     expect(Reflect.getMetadata(CREDITS_KEY, handler)).toBeUndefined();
     expect(Reflect.getMetadata('__interceptors__', handler)).toBeUndefined();
     expect(Reflect.getMetadata('__httpCode__', handler)).toBe(202);
+  });
+
+  it('keeps a key limited to some brands on videos of those brands', async () => {
+    const f = fixture();
+    f.videos.findOne.mockImplementation(
+      brandLimitedLookup({ brandId: 'brand', id: 'source' }),
+    );
+
+    await expect(
+      f.run({ ...user, allowedBrandIds: ['other'] }),
+    ).rejects.toThrow('source not found');
+    expect(f.extension.enqueue).not.toHaveBeenCalled();
+
+    await expect(
+      f.run({ ...user, allowedBrandIds: ['brand'] }),
+    ).resolves.toEqual(f.execution);
   });
 });

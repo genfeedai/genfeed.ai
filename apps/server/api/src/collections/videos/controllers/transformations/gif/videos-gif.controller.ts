@@ -14,6 +14,7 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   returnNotFound,
   serializeSingle,
@@ -23,6 +24,7 @@ import { FileQueueService } from '@api/services/files-microservice/queue/file-qu
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { generateLabel } from '@api/shared/utils/label/label.util';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ApiKeyScope,
   AssetScope,
@@ -80,11 +82,12 @@ export class VideosGifController {
     @CurrentUser() user: User,
     @Param('videoId') videoId: string,
   ) {
-    const video = await this.videosService.findOne({
-      id: videoId,
-      isDeleted: false,
-      organizationId: user.organizationId,
-    });
+    const video = await this.videosService.findOne(
+      scopedWhere(user.organizationId, {
+        id: videoId,
+        ...brandRestrictionWhere(user),
+      }),
+    );
     if (!video) {
       return returnNotFound(this.constructorName, videoId);
     }
