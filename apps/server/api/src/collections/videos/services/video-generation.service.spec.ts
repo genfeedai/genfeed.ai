@@ -660,6 +660,40 @@ describe('VideoGenerationService', () => {
     ]);
   });
 
+  it.each([
+    ['a first picture', { references: ['frame'] }],
+    ['a named resolution', { resolution: '768p' }],
+  ])('lets Auto pick a model that fits %s', async (_label, asked) => {
+    const { ingredientsService, routerService, service, sharedService } =
+      createService();
+    mockTenantIngredients(ingredientsService, [
+      { id: 'frame', organizationId: ORG },
+    ]);
+    routerService.selectModel.mockImplementation(
+      async (input: { hasImageInput?: boolean; resolution?: string }) => ({
+        reason: 'best match',
+        selectedModel:
+          input.hasImageInput || input.resolution === '768p'
+            ? COMPILED_MODEL_MINIMAX
+            : NON_BATCH_MODEL,
+      }),
+    );
+
+    for (const settings of [asked, {}]) {
+      await service.generateVideo(
+        buildUser(),
+        baseDto({ autoSelectModel: true, model: undefined, ...settings }),
+        buildRequest(),
+      );
+    }
+
+    expect(
+      sharedService.createMediaDocuments.mock.calls.map(
+        ([, input]) => input.model,
+      ),
+    ).toEqual([COMPILED_MODEL_MINIMAX, NON_BATCH_MODEL]);
+  });
+
   it('enhances once and stores the exact prompt sent to the video provider', async () => {
     const { service, enhancementService, klingAIService, sharedService } =
       createService();

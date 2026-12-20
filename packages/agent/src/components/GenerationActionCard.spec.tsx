@@ -11,6 +11,7 @@ import {
   QualityTier,
 } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
+import { testId } from '@genfeedai/helpers/testing/test-id.helper';
 import type { ModelChoicePickerProps } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -1048,7 +1049,7 @@ describe('GenerationActionCard', () => {
         action={{
           generationParams: {
             prompt: 'The bottle turns from the first picture to the last.',
-            references: ['507f1f77bcf86cd799439011'],
+            references: [testId('first-frame')],
           },
           generationType: 'video',
           id: 'action-first-frame',
