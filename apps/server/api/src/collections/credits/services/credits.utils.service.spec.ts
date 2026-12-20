@@ -13,6 +13,7 @@ import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
   ActivitySource,
   CreditTransactionCategory,
+  SubscriptionPlan,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
