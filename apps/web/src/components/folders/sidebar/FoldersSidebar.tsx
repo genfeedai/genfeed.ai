@@ -283,7 +283,6 @@ function FoldersSidebar({
                 <Button
                   isDisabled={isRenaming}
                   onClick={() => setRenameTarget(null)}
-                  textTransform="none"
                   variant={ButtonVariant.GHOST}
                   withWrapper={false}
                 >
@@ -292,7 +291,6 @@ function FoldersSidebar({
                 <Button
                   isDisabled={!canSaveRename}
                   isLoading={isRenaming}
-                  textTransform="none"
                   type="submit"
                   withWrapper={false}
                 >
@@ -324,7 +322,6 @@ function FoldersSidebar({
           variant={ButtonVariant.SECONDARY}
           className="w-full justify-center"
           onClick={onCreateFolder}
-          textTransform="none"
           withWrapper={false}
         >
           <Plus className="size-4 shrink-0" aria-hidden />

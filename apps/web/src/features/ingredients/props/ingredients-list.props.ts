@@ -76,8 +76,11 @@ export interface IngredientsListContentProps {
   excludesValidatedAssets?: boolean;
   /** The list shows deleted assets, so an empty one is an empty Trash. */
   isTrash?: boolean;
-  /** Every row shares the origin the page names, so tiles skip its badge. */
-  isOriginBadgeHidden?: boolean;
+  /**
+   * The Imported page: tiles skip the origin badge the page already names, and
+   * an empty list talks about imports.
+   */
+  isImportedOnly?: boolean;
   recovery?: Omit<
     FailedIngredientsRecoveryProps,
     | 'ingredients'

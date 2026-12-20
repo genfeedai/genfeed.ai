@@ -26,7 +26,7 @@
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/edit/newsletter/newsletter-editor.tsx": 9,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/captions/captions-list.tsx": 5,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/captions/library-captions-page.tsx": 1,
-    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/voices/library-voices-page.tsx": 3,
+    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/voices/library-voices-page.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/voices/voice-catalog-row.tsx": 4,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/messages/messages-surface-adapter.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/publishing/calendar/cadence-form-sheet.tsx": 9,

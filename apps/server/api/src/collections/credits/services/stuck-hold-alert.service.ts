@@ -1,4 +1,5 @@
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { listOperatorEmails } from '@api/services/activity-recording/operator-recipients.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditReservationStatus } from '@genfeedai/contracts';
 import {
@@ -61,7 +62,7 @@ export class StuckHoldAlertService {
       },
     });
     if (holds.length === 0) return 0;
-    const recipients = await this.operatorEmails();
+    const recipients = await listOperatorEmails(this.prisma);
     if (recipients.length === 0) {
       this.logger.warn('Stuck credit hold alert has no operator recipient', {
         context: this.context,
@@ -117,22 +118,6 @@ export class StuckHoldAlertService {
       }
     }
     return queued;
-  }
-
-  private async operatorEmails(): Promise<string[]> {
-    // tenant-scope-ignore: platform operators are not tenant data
-    const admins = await this.prisma.user.findMany({
-      select: { email: true },
-      take: 50,
-      where: { isDeleted: false, platformRole: 'SUPERADMIN' },
-    });
-    return [
-      ...new Set(
-        admins
-          .map((admin) => admin.email?.trim())
-          .filter((email): email is string => Boolean(email)),
-      ),
-    ];
   }
 }
 

@@ -7019,6 +7019,8 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'untrustedContentDecisionMode',
       'untrustedContentMinConfidence',
       'updatedAt',
+      'xMentionCredentialId',
+      'xMentionOrganizationId',
     ],
     listFields: ['featuredWorkflowIds'],
     enumFields: {
@@ -10412,6 +10414,18 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       task: 'taskId',
       user: 'userId',
     },
+  },
+  XMentionUsage: {
+    allFields: [
+      'createdAt',
+      'deliveredMentions',
+      'id',
+      'monthStart',
+      'updatedAt',
+    ],
+    listFields: [],
+    enumFields: {},
+    relationIdFields: {},
   },
 };
 

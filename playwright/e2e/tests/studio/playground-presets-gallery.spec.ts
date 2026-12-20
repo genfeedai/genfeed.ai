@@ -104,7 +104,7 @@ test.describe('Playground Presets menu and prompt gallery', () => {
       detail.getByRole('button', { name: 'Copy prompt' }),
     ).toBeVisible();
 
-    await detail.getByRole('button', { name: 'Use in prompt bar' }).click();
+    await detail.getByRole('button', { name: 'Use prompt' }).click();
     await expect(gallery).toBeHidden();
     await expect(editor).toContainText(BANNER?.prompt ?? '');
     await expectNoErrorOverlay(page);

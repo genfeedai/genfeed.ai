@@ -109,5 +109,7 @@
     "needsBrandApproval": "Approve the brand kit so your agent can write starters for this brand."
   },
   "search": "Search Turbo projects",
-  "emptySearch": "No Turbo projects match your search."
+  "emptySearch": "No Turbo projects match your search.",
+  "otherBrand": "This project belongs to another brand.",
+  "projectLoadFailed": "Could not load project."
 }

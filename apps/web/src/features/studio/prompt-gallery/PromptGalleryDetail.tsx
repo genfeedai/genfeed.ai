@@ -48,7 +48,6 @@ export default function PromptGalleryDetail({
           label={translate('back')}
           onClick={onBack}
           size={ButtonSize.SM}
-          textTransform="none"
           variant={ButtonVariant.GHOST}
         />
       </div>
@@ -149,7 +148,6 @@ export default function PromptGalleryDetail({
             <Button
               onClick={() => onUse(prompt)}
               size={ButtonSize.SM}
-              textTransform="none"
               variant={ButtonVariant.DEFAULT}
             >
               {translate('useInPromptBar')}

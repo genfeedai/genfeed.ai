@@ -534,6 +534,8 @@
         "title": "Nuevo personaje"
       },
       "empty": "Crea un personaje aquí y reutilízalo con @identificador en Studio o con el agente.",
+      "emptyTitle": "Aún no hay personajes",
+      "noMatches": "Ningún personaje coincide",
       "errors": {
         "approveFailed": "No se pudo crear el personaje a partir de esta hoja.",
         "brandUnavailable": "La marca seleccionada no está disponible para esta ruta de ajustes.",
@@ -1790,7 +1792,6 @@
   },
   "adminDashboard": {
     "activityChart": {
-      "description": "Visualizaciones y me gusta en las plataformas conectadas",
       "empty": "Sin actividad en este periodo",
       "likes": "Me gusta",
       "loading": "Cargando gráfico…",
@@ -3586,6 +3587,25 @@
       "unlockPriceInvalid": "Introduce un número entero de créditos dentro del rango, o déjalo vacío.",
       "save": "Guardar",
       "saving": "Guardando…"
+    },
+    "toast": {
+      "saved": "Artículo guardado",
+      "created": "Artículo creado",
+      "saveFailed": "No se pudo guardar el artículo",
+      "published": "Artículo publicado",
+      "publishFailed": "No se pudo publicar el artículo",
+      "liveLinkSaved": "Enlace público guardado",
+      "liveLinkRemoved": "Enlace público eliminado",
+      "liveLinkFailed": "No se pudo guardar el enlace público",
+      "accessPaid": "Los lectores ahora pagan por el artículo completo",
+      "accessPublic": "Todo el mundo puede leer el artículo completo",
+      "accessFailed": "No se pudo guardar quién puede leer el artículo",
+      "archived": "Artículo archivado",
+      "archiveFailed": "No se pudo archivar el artículo",
+      "deleted": "Artículo eliminado",
+      "deleteFailed": "No se pudo eliminar el artículo",
+      "seoScored": "Puntuación SEO actualizada",
+      "seoFailed": "No se pudo calcular la puntuación SEO"
     }
   },
   "newsletterEditor": {

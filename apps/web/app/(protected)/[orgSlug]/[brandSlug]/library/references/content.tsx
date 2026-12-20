@@ -196,6 +196,7 @@ export default function LibraryCharactersPage({
                 canManageCharacter={canManageCharacter}
                 canManageSharing={canManageSharing}
                 characters={characters}
+                isFiltered={Boolean(appliedSearch)}
                 isLoading={isLoading}
                 onCreate={
                   isOrganizationScope || appliedSearch
@@ -227,6 +228,7 @@ export default function LibraryCharactersPage({
               ) : null}
               <ElementsTable
                 elements={elementControls.elements}
+                isFiltered={Boolean(appliedSearch) || kinds.length > 0}
                 isLoadFailed={elementControls.isLoadFailed}
                 isLoading={elementControls.isLoading}
                 onCreate={() => openElementDialog()}

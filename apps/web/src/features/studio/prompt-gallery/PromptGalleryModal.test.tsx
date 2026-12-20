@@ -156,7 +156,7 @@ describe('PromptGalleryModal', () => {
     render(<PromptGalleryModal onUse={onUse} prompts={prompts} />);
 
     fireEvent.click(screen.getAllByTestId('prompt-gallery-tile')[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'Use in prompt bar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use prompt' }));
 
     expect(onUse).toHaveBeenCalledWith(prompts[0]);
     expect(screen.queryByTestId('prompt-gallery-detail')).toBeNull();

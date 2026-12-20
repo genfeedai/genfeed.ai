@@ -25,5 +25,19 @@
   "scopeOrganization": "across this organization",
   "scopeBrand": "on this brand",
   "publicReply": "Public reply",
-  "directMessage": "Direct message"
+  "directMessage": "Direct message",
+  "status": {
+    "cancelled": "Cancelled",
+    "completed": "Completed",
+    "draft": "Draft",
+    "failed": "Failed",
+    "paused": "Paused",
+    "running": "Running"
+  },
+  "transition": {
+    "cancel": "Cancel",
+    "pause": "Pause",
+    "resume": "Resume",
+    "start": "Start"
+  }
 }

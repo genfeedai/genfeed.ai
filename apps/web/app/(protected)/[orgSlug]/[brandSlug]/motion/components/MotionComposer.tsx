@@ -195,7 +195,6 @@ export default function MotionComposer({
                 label={t('quoteExport')}
                 onClick={() => void requestQuote('export')}
                 size={ButtonSize.SM}
-                textTransform="none"
                 variant={ButtonVariant.GHOST}
               />
             )}
@@ -206,7 +205,6 @@ export default function MotionComposer({
                   label={t('quoteRetry')}
                   onClick={() => void requestQuote('retry')}
                   size={ButtonSize.SM}
-                  textTransform="none"
                   variant={ButtonVariant.GHOST}
                 />
               )}

@@ -109,5 +109,7 @@
     "needsBrandApproval": "Genehmigen Sie das Brand Kit, damit Ihr Agent Starter für diese Marke schreiben kann."
   },
   "search": "Turbo-Projekte suchen",
-  "emptySearch": "Kein Turbo-Projekt passt zu Ihrer Suche."
+  "emptySearch": "Kein Turbo-Projekt passt zu Ihrer Suche.",
+  "otherBrand": "Dieses Projekt gehört zu einer anderen Marke.",
+  "projectLoadFailed": "Das Projekt konnte nicht geladen werden."
 }

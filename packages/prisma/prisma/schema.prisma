@@ -2167,6 +2167,10 @@ model PlatformSetting {
   outlierLibraryInstagramOrganizationId String?
   outlierLibraryInstagramBrandId String?
   outlierLibraryInstagramCredentialId String?
+  /// The X account whose mentions start agent threads (#13965): organization and
+  /// credential. Either null: Genfeed never asks X for mentions.
+  xMentionOrganizationId String?
+  xMentionCredentialId String?
   generationMaxTokens Int @default(4000)
   typedDecisionTimeoutMs Int @default(800)
   trainingCreditsCost Float @default(500)
@@ -9918,6 +9922,19 @@ model OutlierReadBudget {
 
   @@unique([platform, weekStart])
   @@map("outlier_read_budgets")
+}
+
+/// X mentions delivered to Genfeed per calendar month (#13965). X bills each
+/// delivery, so this count drives the monthly spending limit.
+model XMentionUsage {
+  id String @id @default(cuid())
+  /// First day of the month, 00:00 UTC.
+  monthStart DateTime @unique
+  deliveredMentions Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("x_mention_usage")
 }
 
 /// A listed post of a tracked creator: it beat that creator's typical post by

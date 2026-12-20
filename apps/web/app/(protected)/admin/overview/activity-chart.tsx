@@ -54,7 +54,6 @@ export default function ActivityChart({ data, isLoading }: ActivityChartProps) {
     <Card
       className="h-full"
       data-testid="activity-chart"
-      description={translate('adminDashboard.activityChart.description')}
       label={translate('adminDashboard.activityChart.title')}
     >
       <div className="h-chart-sm">

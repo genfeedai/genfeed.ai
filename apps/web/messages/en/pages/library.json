@@ -361,7 +361,9 @@
     }
   },
   "imported": {
-    "label": "Imported"
+    "label": "Imported",
+    "emptyTitle": "No imports yet",
+    "emptyDescription": "Files you upload and posts you import show up here."
   },
   "assetDeepLink": {
     "opening": "Opening your asset…",
@@ -399,6 +401,8 @@
         "title": "Edit element"
       },
       "empty": "Keep the locations, styles and props this brand reuses here, each with its description and reference files.",
+      "emptyTitle": "No elements yet",
+      "noMatches": "No elements match",
       "errors": {
         "createFailed": "Could not create the element. Check that the handle is unique in this brand and try again.",
         "invalidHandle": "Handle must be 2–32 characters of lowercase letters, numbers, hyphens, or underscores.",
@@ -835,7 +839,7 @@
       "replyLabel": "Reply in thread",
       "replyPlaceholder": "Reply. Type @ to tag a teammate.",
       "send": "Send",
-      "shareAndSend": "Share and send",
+      "shareAndSend": "Share & send",
       "dismiss": "Not now",
       "sendFailed": "Could not send the message. Try again."
     }

@@ -267,7 +267,6 @@ export default function ClipperInputForm({
                   label={t('cancel')}
                   onClick={onCancel}
                   size={ButtonSize.SM}
-                  textTransform="none"
                   variant={ButtonVariant.GHOST}
                 />
               ) : null}
@@ -278,7 +277,6 @@ export default function ClipperInputForm({
                   label={t('reviewHighlightsFirst')}
                   onClick={onAnalyze}
                   size={ButtonSize.SM}
-                  textTransform="none"
                   variant={ButtonVariant.GHOST}
                 />
               )}

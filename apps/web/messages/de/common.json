@@ -534,6 +534,8 @@
         "title": "Neue Figur"
       },
       "empty": "Erstellen Sie hier eine Figur und verwenden Sie sie dann mit @Handle im Studio oder im Agenten wieder.",
+      "emptyTitle": "Noch keine Figuren",
+      "noMatches": "Keine passenden Figuren",
       "errors": {
         "approveFailed": "Aus diesem Sheet konnte keine Figur erstellt werden.",
         "brandUnavailable": "Die ausgewählte Marke ist für diese Einstellungsseite nicht verfügbar.",
@@ -1790,7 +1792,6 @@
   },
   "adminDashboard": {
     "activityChart": {
-      "description": "Aufrufe und Likes auf verbundenen Plattformen",
       "empty": "Keine Aktivität in diesem Zeitraum",
       "likes": "Likes",
       "loading": "Diagramm wird geladen…",
@@ -3586,6 +3587,25 @@
       "unlockPriceInvalid": "Geben Sie eine ganze Zahl an Credits im zulässigen Bereich ein oder lassen Sie das Feld leer.",
       "save": "Speichern",
       "saving": "Wird gespeichert…"
+    },
+    "toast": {
+      "saved": "Artikel gespeichert",
+      "created": "Artikel erstellt",
+      "saveFailed": "Der Artikel konnte nicht gespeichert werden",
+      "published": "Artikel veröffentlicht",
+      "publishFailed": "Der Artikel konnte nicht veröffentlicht werden",
+      "liveLinkSaved": "Live-Link gespeichert",
+      "liveLinkRemoved": "Live-Link entfernt",
+      "liveLinkFailed": "Der Live-Link konnte nicht gespeichert werden",
+      "accessPaid": "Leser zahlen jetzt für den ganzen Artikel",
+      "accessPublic": "Alle können den ganzen Artikel lesen",
+      "accessFailed": "Es konnte nicht gespeichert werden, wer den Artikel lesen kann",
+      "archived": "Artikel archiviert",
+      "archiveFailed": "Der Artikel konnte nicht archiviert werden",
+      "deleted": "Artikel gelöscht",
+      "deleteFailed": "Der Artikel konnte nicht gelöscht werden",
+      "seoScored": "SEO-Bewertung aktualisiert",
+      "seoFailed": "Die SEO-Bewertung ist fehlgeschlagen"
     }
   },
   "newsletterEditor": {

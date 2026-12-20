@@ -4,6 +4,7 @@ import { useBrandId } from '@contexts/user/brand-context/brand-context';
 import {
   ButtonSize,
   ButtonVariant,
+  formatPlatformLabel,
   SocialSourcePlatform,
   SourcePostActionType,
 } from '@genfeedai/contracts';
@@ -666,7 +667,7 @@ export default function DeskTableView({
             <span className="truncate text-sm text-foreground/80">
               {item.authorHandle
                 ? `@${item.authorHandle}`
-                : item.authorName || item.platform}
+                : item.authorName || formatPlatformLabel(item.platform)}
             </span>
           </div>
         ),

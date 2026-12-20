@@ -20,6 +20,7 @@ const VISIBLE_REFERENCE_THUMBNAILS = 4;
 
 export default function ElementsTable({
   elements,
+  isFiltered,
   isLoadFailed,
   isLoading,
   onCreate,
@@ -170,9 +171,9 @@ export default function ElementsTable({
               </Button>
             ) : undefined
           }
-          description={translate('empty')}
+          description={isFiltered ? undefined : translate('empty')}
           icon={Mountain}
-          title={translate('title')}
+          title={translate(isFiltered ? 'noMatches' : 'emptyTitle')}
         />
       }
       error={
