@@ -631,6 +631,11 @@ describe('daily account publishing', () => {
 
     function generateSetup(written: object[], description = '') {
       const fixture = setup();
+      fixture.prisma.post.findFirst.mockResolvedValue({
+        id: 'post',
+        targetIdempotencyKey: fixture.state.slotKey,
+        workflowExecutionId: 'execution',
+      });
       fixture.prisma.post.findFirstOrThrow.mockResolvedValue({ description });
       fixture.generator.generateContentWorkflow.mockResolvedValue(written);
       return {
