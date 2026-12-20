@@ -222,6 +222,16 @@ describe('Library References search and pages', () => {
     ).toHaveLength(1);
   });
 
+  it('says that nothing matches a search, not that the Library is empty', async () => {
+    renderPage();
+    await screen.findByText('Anna');
+
+    search('nobody');
+
+    expect(await screen.findByText('No characters match')).toBeInTheDocument();
+    expect(await screen.findByText('No elements match')).toBeInTheDocument();
+  });
+
   it('reaches every element and starts a new search on page 1', async () => {
     server.characters = [];
     renderPage();

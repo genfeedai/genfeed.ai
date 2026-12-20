@@ -145,6 +145,19 @@ describe('IngredientsMediaGrid', () => {
     expect(screen.getByText('No assets found')).toBeInTheDocument();
   });
 
+  it('explains what will appear under the empty state label', () => {
+    render(
+      <IngredientsMediaGrid
+        {...baseProps}
+        emptyDescription="Files you upload show up here."
+      />,
+    );
+
+    expect(
+      screen.getByText('Files you upload show up here.'),
+    ).toBeInTheDocument();
+  });
+
   it('renders image and video tiles in the shared grid', () => {
     render(<IngredientsMediaGrid {...baseProps} items={items} />);
 

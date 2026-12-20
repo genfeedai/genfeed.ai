@@ -182,6 +182,15 @@ describe('IssuesList view controls', () => {
     expect(screen.queryByTestId('skeleton-table')).not.toBeInTheDocument();
   });
 
+  it('shows the Tasks icon in the empty card', async () => {
+    const { container } = renderIssuesList();
+
+    await screen.findByText('No tasks yet');
+    expect(
+      container.querySelector('.lucide-clipboard-check'),
+    ).toBeInTheDocument();
+  });
+
   it('start-empty surface is only the empty card with a create CTA (no toolbar)', async () => {
     renderIssuesList();
 
