@@ -23,8 +23,6 @@ import {
  * lives here and nowhere else.
  */
 
-/** Charged when the catalog has no row for the requested model. */
-export const FALLBACK_GENERATION_CREDIT_COST = 5;
 export const DEFAULT_GENERATION_WIDTH = 1920;
 export const DEFAULT_GENERATION_HEIGHT = 1080;
 
@@ -90,13 +88,6 @@ export function scaleCreditsForNonBatchOutputs(
   }
 
   return baseCost;
-}
-
-export function resolveModelCreditCost(
-  model: GenerationCreditPricingSnapshot | null | undefined,
-  compute: (model: GenerationCreditPricingSnapshot) => number,
-): number {
-  return model ? compute(model) : FALLBACK_GENERATION_CREDIT_COST;
 }
 
 export function calculateMegapixelCost(
@@ -192,8 +183,10 @@ export function calculateImageGenerationCredits(
   input: ImageGenerationCreditCalculationInput,
 ): GenerationCreditCalculation {
   const dimensions = resolveGenerationDimensions(input.width, input.height);
-  const baseCost = resolveModelCreditCost(input.pricing, (model) =>
-    calculateDynamicImageCost(model, dimensions.width, dimensions.height),
+  const baseCost = calculateDynamicImageCost(
+    input.pricing,
+    dimensions.width,
+    dimensions.height,
   );
   const unitCredits = quoteImageGenerationQualityCredits(
     baseCost,
@@ -224,13 +217,11 @@ export function calculateVideoGenerationCredits(
   input: VideoGenerationCreditCalculationInput,
 ): GenerationCreditCalculation {
   const dimensions = resolveGenerationDimensions(input.width, input.height);
-  const baseCost = resolveModelCreditCost(input.pricing, (model) =>
-    calculateDynamicVideoCost(
-      model,
-      dimensions.width,
-      dimensions.height,
-      input.duration || 0,
-    ),
+  const baseCost = calculateDynamicVideoCost(
+    input.pricing,
+    dimensions.width,
+    dimensions.height,
+    input.duration || 0,
   );
   const unitCredits = applyVideoResolutionCreditMultiplier(
     baseCost,
