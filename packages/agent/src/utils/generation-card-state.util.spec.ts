@@ -60,22 +60,50 @@ describe('generationCardReducer', () => {
       'starting a run clears the last result and error',
       { ...FAILED, result: RESULT },
       {
+        choiceId: 'draft',
         pilotDurationSeconds: null,
         startedAt: 2000,
         type: 'generation_started',
       },
-      { ...GENERATING, startedAt: 2000 },
+      { ...GENERATING, lastChoiceId: 'draft', startedAt: 2000 },
+    ],
+    [
+      'making a finished draft in HD is a full run, so a retry is one too',
+      { ...DONE, lastChoiceId: 'draft' },
+      {
+        choiceId: 'hd',
+        isFullRun: true,
+        pilotDurationSeconds: null,
+        startedAt: 4000,
+        type: 'generation_started',
+      },
+      {
+        ...GENERATING,
+        isFullRun: true,
+        lastChoiceId: 'hd',
+        startedAt: 4000,
+      },
     ],
     [
       'starting a long video run makes it a pilot',
       IDLE,
-      { pilotDurationSeconds: 5, startedAt: 1000, type: 'generation_started' },
+      {
+        choiceId: '',
+        pilotDurationSeconds: 5,
+        startedAt: 1000,
+        type: 'generation_started',
+      },
       PILOT_GENERATING,
     ],
     [
       'starting an accepted full-length run is not a pilot',
       { ...PILOT_REVIEW, isFullRun: true, phase: { status: 'idle' } },
-      { pilotDurationSeconds: 5, startedAt: 3000, type: 'generation_started' },
+      {
+        choiceId: '',
+        pilotDurationSeconds: 5,
+        startedAt: 3000,
+        type: 'generation_started',
+      },
       {
         ...PILOT_GENERATING,
         isFullRun: true,

@@ -165,6 +165,8 @@
     },
     "estimateLoading": "Schätzung wird berechnet…",
     "estimatedCredits": "~{credits} Credits",
+    "makeHd": "In HD erstellen · ~{credits} Credits",
+    "makeHdVideo": "In HD erstellen, {seconds} s · ~{credits} Credits",
     "generateAria": "Bild erzeugen",
     "generateTooltip": "Erzeugen",
     "generateVideoAria": "Video erzeugen",

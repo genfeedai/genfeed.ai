@@ -20,7 +20,12 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { type ReactElement, type ReactNode, useSyncExternalStore } from 'react';
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  useSyncExternalStore,
+} from 'react';
 import {
   afterEach,
   beforeEach,
@@ -55,6 +60,8 @@ vi.mock('next-intl', () => ({
           durationSeconds: '{seconds}s',
           estimateUnavailable: 'Estimate unavailable',
           estimatedCredits: '~{credits} credits',
+          makeHd: 'Make it in HD · ~{credits} credits',
+          makeHdVideo: 'Make it in HD, {seconds}s · ~{credits} credits',
           generate: 'Generate',
           generateAria: 'Generate image',
           generateTooltip: 'Generate',
@@ -2031,6 +2038,196 @@ describe('GenerationActionCard', () => {
       const [, payload] = onUiAction.mock.lastCall ?? [];
       expect(payload).toMatchObject({ duration: 10, model: draftVideo.key });
       expect(payload).not.toHaveProperty('isDraft');
+    });
+
+    describe('a finished draft', () => {
+      const draft: ModelChoiceSelection = { choiceId: 'draft', modelKey: '' };
+      const makeHd = { name: /^Make it in HD/ };
+
+      /** Generates the action on the given choice and lets its run complete. */
+      async function finishRun({
+        action = imageAction,
+        estimateGenerationCredits = vi
+          .fn()
+          .mockImplementation(async (input: { modelKey?: string }) => ({
+            credits: input.modelKey === sharpImage.key ? 12 : 4,
+            isAvailable: true,
+            modelKey: input.modelKey ?? cheapImage.key,
+          })),
+        models = [cheapImage, sharpImage],
+        selection = draft,
+      }: {
+        action?: ComponentProps<typeof GenerationActionCard>['action'];
+        estimateGenerationCredits?: Mock;
+        models?: IModel[];
+        selection?: ModelChoiceSelection;
+      } = {}) {
+        const onUiAction = acceptingUiAction();
+        const apiService = createApiServiceMock({
+          estimateGenerationCredits,
+          models,
+        });
+        const card = () => (
+          <GenerationActionCard
+            action={action}
+            apiService={apiService}
+            onUiAction={onUiAction}
+          />
+        );
+        const { rerender } = renderGenerationActionCard(card());
+        const settle = async (status: 'completed' | 'failed') => {
+          await act(async () => {
+            await onUiAction.mock.results.at(-1)?.value;
+          });
+          setGenerationRun(
+            'confirm_generate_media',
+            action.id,
+            status,
+            status === 'failed' ? 'status code 503' : undefined,
+          );
+          rerender(card());
+        };
+        await pick(selection);
+        expect(screen.queryByRole('button', makeHd)).toBeNull();
+        await clickGenerate(
+          action.generationType === 'video' ? 'video' : 'image',
+        );
+        await waitFor(() => expect(onUiAction).toHaveBeenCalledOnce());
+        await settle('completed');
+        expect(await screen.findByText(/^Done$/)).toBeInTheDocument();
+        return { estimateGenerationCredits, onUiAction, settle };
+      }
+
+      it('makes the same request in HD at the price on the button', async () => {
+        const { onUiAction } = await finishRun();
+
+        fireEvent.click(
+          await screen.findByRole('button', {
+            name: 'Make it in HD · ~12 credits',
+          }),
+        );
+        await waitFor(() => expect(onUiAction).toHaveBeenCalledTimes(2));
+
+        const [draftRun, hdRun] = onUiAction.mock.calls.map(
+          ([, payload]) => payload,
+        );
+        expect(draftRun).toMatchObject({ model: cheapImage.key });
+        expect(hdRun).toEqual({ ...draftRun, model: sharpImage.key });
+        // Only this card moved to HD: the next request is a draft again.
+        expect(conversationChoices.read('thread-1').image).toEqual(draft);
+      });
+
+      it('retries a failed HD run in HD', async () => {
+        const { estimateGenerationCredits, onUiAction, settle } =
+          await finishRun();
+        fireEvent.click(await screen.findByRole('button', makeHd));
+        await waitFor(() => expect(onUiAction).toHaveBeenCalledTimes(2));
+        // The card quotes its new settings like any change of settings.
+        await waitFor(() =>
+          expect(
+            estimateGenerationCredits.mock.calls.filter(
+              ([input]) => input.modelKey === sharpImage.key,
+            ),
+          ).toHaveLength(2),
+        );
+        await settle('failed');
+
+        expect(screen.queryByRole('button', makeHd)).toBeNull();
+        fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+        await waitFor(() => expect(onUiAction).toHaveBeenCalledTimes(3));
+        expect(onUiAction.mock.lastCall?.[1]).toMatchObject({
+          model: sharpImage.key,
+        });
+      });
+
+      it('says how long the HD video is when its model has other lengths', async () => {
+        const video = {
+          category: ModelCategory.VIDEO,
+          lifecycle: ModelLifecycle.RECOMMENDED,
+        };
+        const draftVideo = createModel({
+          ...video,
+          cost: 35,
+          durations: [5, 10],
+          key: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_6,
+          label: 'Draft video',
+          qualityTier: QualityTier.STANDARD,
+        });
+        const sharpVideo = createModel({
+          ...video,
+          cost: 80,
+          defaultDuration: 8,
+          durations: [4, 8],
+          key: MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1,
+          label: 'Sharp video',
+          qualityTier: QualityTier.HIGH,
+        });
+        const { onUiAction } = await finishRun({
+          action: {
+            generationParams: { duration: 10, prompt: 'Neon rain.' },
+            generationType: 'video',
+            id: 'result-video',
+            title: 'Generate Video',
+            type: 'generation_action_card',
+          },
+          estimateGenerationCredits: vi
+            .fn()
+            .mockImplementation(
+              async (input: { duration?: number; modelKey?: string }) => ({
+                credits: (input.duration ?? 0) * 10,
+                isAvailable: true,
+                modelKey: input.modelKey ?? draftVideo.key,
+              }),
+            ),
+          models: [draftVideo, sharpVideo],
+        });
+
+        fireEvent.click(
+          await screen.findByRole('button', {
+            name: 'Make it in HD, 8s · ~80 credits',
+          }),
+        );
+        await waitFor(() => expect(onUiAction).toHaveBeenCalledTimes(2));
+        const hdRun = onUiAction.mock.lastCall?.[1];
+        expect(hdRun).toMatchObject({ duration: 8, model: sharpVideo.key });
+        // The draft was the preview, so HD is not previewed again.
+        expect(hdRun).not.toHaveProperty('isDraft');
+      });
+
+      it.each([
+        ['nothing is sharper', { models: [cheapImage] }],
+        ['it was already made in HD', { selection: hd }],
+        [
+          'HD has no price',
+          {
+            estimateGenerationCredits: vi
+              .fn()
+              .mockImplementation(async (input: { modelKey?: string }) =>
+                input.modelKey === sharpImage.key
+                  ? { isAvailable: false, reason: 'No price.' }
+                  : { credits: 4, isAvailable: true, modelKey: cheapImage.key },
+              ),
+          },
+        ],
+        [
+          'HD would change its shape',
+          {
+            action: {
+              ...imageAction,
+              generationParams: { aspectRatio: '16:9', prompt: 'Portrait' },
+            },
+            models: [cheapImage, { ...sharpImage, aspectRatios: ['1:1'] }],
+          },
+        ],
+      ])('gets no HD offer when %s', async (_case, options) => {
+        const { estimateGenerationCredits } = await finishRun(options);
+        await act(async () => {
+          await Promise.all(
+            estimateGenerationCredits.mock.results.map(({ value }) => value),
+          );
+        });
+        expect(screen.queryByRole('button', makeHd)).toBeNull();
+      });
     });
   });
 

@@ -71,8 +71,10 @@ function thread(modelChoices: object) {
   };
 }
 
-async function mockAgent(page: Page): Promise<void> {
-  await mockAgentSocketHandshake(page);
+async function mockAgent(
+  page: Page,
+): Promise<Awaited<ReturnType<typeof mockAgentSocketHandshake>>> {
+  const emit = await mockAgentSocketHandshake(page);
   await page.route('**/v1/auth/bootstrap**', (route) => {
     const bootstrap = buildProtectedAppBootstrapPayload();
     return route.fulfill({
@@ -105,6 +107,46 @@ async function mockAgent(page: Page): Promise<void> {
       },
     });
   });
+  return emit;
+}
+
+/** An open conversation holding these messages. */
+async function mockConversation(page: Page, messages: object[]): Promise<void> {
+  await page.route(`**/threads/${THREAD_ID}/messages**`, (route) =>
+    route.fulfill({
+      json: {
+        data: messages.map((message, index) =>
+          resource('thread-message', `message-${index}`, message),
+        ),
+        meta: {
+          page: 1,
+          pageSize: messages.length,
+          totalCount: messages.length,
+        },
+      },
+    }),
+  );
+  await page.route(`**/threads/${THREAD_ID}/snapshot`, (route) =>
+    route.fulfill({
+      json: {
+        activeRun: null,
+        lastAssistantMessage: null,
+        lastSequence: 0,
+        latestProposedPlan: null,
+        latestUiBlocks: null,
+        memorySummaryRefs: [],
+        pendingApprovals: [],
+        pendingInputRequests: [],
+        profileSnapshot: null,
+        sessionBinding: null,
+        source: 'agent',
+        threadId: THREAD_ID,
+        threadStatus: 'active',
+        timeline: [],
+        title: 'Launch week',
+      },
+    }),
+  );
 }
 
 const choicesButton = (page: Page) =>
@@ -183,32 +225,7 @@ test.describe('Results picked for a conversation', () => {
       }
       await route.fulfill({ json: thread(patched?.modelChoices ?? saved) });
     });
-    await page.route(`**/threads/${THREAD_ID}/messages**`, (route) =>
-      route.fulfill({
-        json: { data: [], meta: { page: 1, pageSize: 0, totalCount: 0 } },
-      }),
-    );
-    await page.route(`**/threads/${THREAD_ID}/snapshot`, (route) =>
-      route.fulfill({
-        json: {
-          activeRun: null,
-          lastAssistantMessage: null,
-          lastSequence: 0,
-          latestProposedPlan: null,
-          latestUiBlocks: null,
-          memorySummaryRefs: [],
-          pendingApprovals: [],
-          pendingInputRequests: [],
-          profileSnapshot: null,
-          sessionBinding: null,
-          source: 'agent',
-          threadId: THREAD_ID,
-          threadStatus: 'active',
-          timeline: [],
-          title: 'Launch week',
-        },
-      }),
-    );
+    await mockConversation(page, []);
 
     await page.goto(orgPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
       waitUntil: 'domcontentloaded',
@@ -234,6 +251,102 @@ test.describe('Results picked for a conversation', () => {
       });
     await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(choicesButton(page)).toContainText('2 set');
+  });
+
+  test('a finished draft is made again in HD from the conversation', async ({
+    authenticatedPage: page,
+  }) => {
+    const review = {
+      generationParams: {
+        aspectRatio: '1:1',
+        outputs: 1,
+        prompt: 'A tangerine microphone on deep navy.',
+      },
+      generationType: 'image',
+      id: 'review-1',
+      title: 'Generate image',
+      type: 'generation_action_card',
+    };
+    const emit = await mockAgent(page);
+    await page.route(`**/threads/${THREAD_ID}`, (route) =>
+      route.fulfill({
+        json: thread({ image: { choiceId: 'draft', modelKey: '' } }),
+      }),
+    );
+    await mockConversation(page, [
+      {
+        content: 'Here is what I would generate.',
+        createdAt: CREATED_AT,
+        metadata: { uiActions: [review] },
+        role: 'assistant',
+        threadId: THREAD_ID,
+      },
+    ]);
+    await page.route('**/router/estimate-generation-credits', (route) => {
+      const body = route.request().postData() ?? '';
+      const model = MODELS.find((item) => body.includes(`"${item.key}"`));
+      return route.fulfill({
+        json: {
+          credits: model?.cost ?? 0,
+          isAvailable: Boolean(model),
+          modelKey: model?.key,
+        },
+      });
+    });
+    const runs: { model?: string; prompt?: string }[] = [];
+    await page.route(`**/threads/${THREAD_ID}/ui-actions`, (route) => {
+      const { payload } = route.request().postDataJSON() as {
+        payload: (typeof runs)[number];
+      };
+      runs.push(payload);
+      return route.fulfill({
+        json: {
+          executionId: `run-${runs.length}`,
+          status: 'queued',
+          threadId: THREAD_ID,
+        },
+        status: 202,
+      });
+    });
+
+    await page.goto(orgPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
+      waitUntil: 'domcontentloaded',
+    });
+    const dock = page.getByTestId('generation-review-dock');
+    const generate = dock.getByRole('button', { name: 'Generate image' });
+    await expect(generate).toBeEnabled({ timeout: 20_000 });
+    await generate.click();
+    await expect(dock).toHaveCount(0);
+    await expect.poll(() => runs.length).toBe(1);
+    const column = page.getByTestId('agent-conversation-column');
+    const makeHd = column.getByRole('button', { name: /^Make it in HD/ });
+    await expect(makeHd).toHaveCount(0);
+
+    emit('agent:done', {
+      creditsRemaining: 4992,
+      creditsUsed: 8,
+      fullContent: 'Your image is ready.',
+      metadata: {
+        runId: 'run-1',
+        uiActions: [{ ...review, data: { decision: 'approved' } }],
+      },
+      runId: 'run-1',
+      sequence: 1,
+      threadId: THREAD_ID,
+      toolCalls: [],
+      uiAction: { action: 'confirm_generate_media', sourceId: 'review-1' },
+      userId: 'mock-user',
+    });
+
+    await expect(makeHd).toHaveText('Make it in HD · ~12 credits');
+    await makeHd.click();
+    await expect.poll(() => runs.length).toBe(2);
+    expect(runs.map(({ model }) => model)).toEqual([
+      'black-forest-labs/flux-3-image',
+      'google/nano-banana-2.1',
+    ]);
+    expect(runs[1]?.prompt).toBe(runs[0]?.prompt);
+    await expect(makeHd).toHaveCount(0);
   });
 
   test('a result made default is what new conversations and settings start on', async ({

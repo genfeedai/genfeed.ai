@@ -122,6 +122,8 @@ export function GenerationActionCard({
     onRegenerateProp,
     handleRetryVoid,
     handleGenerateVoid,
+    handleMakeHd,
+    hdOffer,
     handleAcceptPilotVoid,
     handleRejectPilot,
     handleDecline,
@@ -463,6 +465,8 @@ export function GenerationActionCard({
               pilotDurationSeconds={pilotDurationSeconds}
               isPilotCeilingReached={isPilotCeilingReached}
               paidRejectedCount={paidRejectedCount}
+              hdOffer={hdOffer}
+              onMakeHd={handleMakeHd}
             />
           </div>
         ) : null
@@ -524,6 +528,8 @@ export function GenerationActionCard({
               pilotDurationSeconds={pilotDurationSeconds}
               isPilotCeilingReached={isPilotCeilingReached}
               paidRejectedCount={paidRejectedCount}
+              hdOffer={hdOffer}
+              onMakeHd={handleMakeHd}
             />
           ) : null}
         </div>
