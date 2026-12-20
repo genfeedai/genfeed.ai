@@ -23,7 +23,6 @@ import type {
 } from '@/features/auth/props/workspace-claim.props';
 import AgentAuthClaimFrame from './claim-frame';
 
-const NAMESPACE = 'common.agentAuth.workspaceClaim';
 const SUPPORT_EMAIL = 'support@genfeed.ai';
 /** Stays under the API's limit for this page. */
 const PAYMENT_POLL_MS = 8_000;
@@ -70,7 +69,7 @@ function ClaimStep({
 
 /** The person left Stripe Checkout without paying. */
 export function WorkspaceClaimCancelled() {
-  const translate = useTranslations(NAMESPACE);
+  const translate = useTranslations('common.agentAuth.workspaceClaim');
 
   return (
     <AgentAuthClaimFrame variant="workspaceClaim">
@@ -88,7 +87,7 @@ export function WorkspaceClaimCancelled() {
  * the workspace over.
  */
 export default function WorkspaceClaim({ sessionId }: WorkspaceClaimProps) {
-  const translate = useTranslations(NAMESPACE);
+  const translate = useTranslations('common.agentAuth.workspaceClaim');
   const { getToken, isLoaded, isSignedIn } = useAuthIdentity();
   const { user } = useAuthUser();
 

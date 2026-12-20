@@ -17,7 +17,7 @@ export default function AgentAuthClaimFrame({
   children,
   variant = 'claim',
 }: AgentAuthClaimFrameProps) {
-  const translate = useTranslations(`common.agentAuth.${variant}`);
+  const translate = useTranslations('common.agentAuth');
 
   return (
     <AuthFormLayout>
@@ -36,10 +36,10 @@ export default function AgentAuthClaimFrame({
             }
           />
           <h1 className="mb-1.5 text-xl font-semibold tracking-tight text-balance">
-            {translate('title')}
+            {translate(`${variant}.title`)}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {translate('description')}
+            {translate(`${variant}.description`)}
           </p>
         </div>
 
@@ -48,7 +48,7 @@ export default function AgentAuthClaimFrame({
         </Card>
 
         <p className="mt-5 text-center text-2xs leading-relaxed text-muted-foreground/50">
-          {translate('footer')}
+          {translate(`${variant}.footer`)}
         </p>
       </div>
     </AuthFormLayout>
