@@ -21,6 +21,15 @@ const makeUpdate = (text?: string, chatId = '12345', fromId = '99') => ({
   update_id: 1,
 });
 
+const makeGroupUpdate = (text: string, type = 'supergroup') => ({
+  message: {
+    chat: { id: -100123, title: 'Acme Team', type },
+    from: { id: 99 },
+    text,
+  },
+  update_id: 1,
+});
+
 describe('TelegramBotAdapter', () => {
   let adapter: TelegramBotAdapter;
   let configService: { get: Mock<(key: string) => string | undefined> };
@@ -34,6 +43,7 @@ describe('TelegramBotAdapter', () => {
     configService = {
       get: vi.fn((key: string) => {
         if (key === 'TELEGRAM_BOT_TOKEN') return BOT_TOKEN;
+        if (key === 'TELEGRAM_BOT_USERNAME') return '@Genfeed_Bot';
         if (key === 'TELEGRAM_WEBHOOK_SECRET') return WEBHOOK_SECRET;
         return undefined;
       }),
@@ -110,6 +120,55 @@ describe('TelegramBotAdapter', () => {
 
     it('returns null when no text', () => {
       expect(adapter.getInteractionType(makeUpdate())).toBeNull();
+    });
+  });
+
+  describe('in a group', () => {
+    it.each(['/status', '/status@genfeed_bot', '/link@GENFEED_BOT'])(
+      'answers its own command %s',
+      (text) => {
+        expect(adapter.getInteractionType(makeGroupUpdate(text))).toBe(
+          BotInteractionType.APPLICATION_COMMAND,
+        );
+      },
+    );
+
+    it.each(['/ban', '/start', '/start hello', '/status@other_bot', 'hello'])(
+      'stays silent on %s',
+      (text) => {
+        expect(adapter.getInteractionType(makeGroupUpdate(text))).toBeNull();
+      },
+    );
+  });
+
+  describe('parseGroupStart', () => {
+    it.each(['group', 'supergroup'])('reads the code sent in a %s', (type) => {
+      for (const text of ['/start Abc_123', '/start@Genfeed_Bot Abc_123']) {
+        expect(adapter.parseGroupStart(makeGroupUpdate(text, type))).toEqual({
+          chatId: '-100123',
+          code: 'Abc_123',
+          senderId: '99',
+          title: 'Acme Team',
+          username: undefined,
+        });
+      }
+    });
+
+    it.each([
+      ['another bot', makeGroupUpdate('/start@other_bot Abc_123')],
+      ['no code', makeGroupUpdate('/start')],
+      ['another command', makeGroupUpdate('/link Abc_123')],
+      ['plain text', makeGroupUpdate('start Abc_123')],
+      ['a private chat', makeUpdate('/start Abc_123')],
+      [
+        'an edited message',
+        {
+          edited_message: makeGroupUpdate('/start Abc_123').message,
+          update_id: 1,
+        },
+      ],
+    ])('ignores %s', (_case, update) => {
+      expect(adapter.parseGroupStart(update)).toBeNull();
     });
   });
 

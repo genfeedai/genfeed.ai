@@ -28,9 +28,18 @@ channel identities before re-enabling automated sends.
 
 ## Telegram
 
-Telegram uses `TELEGRAM_BOT_TOKEN`. Genfeed verifies the token against the Bot
+Telegram uses `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and
+`TELEGRAM_WEBHOOK_SECRET`. Genfeed verifies the token against the Bot
 API before treating the integration as available. Add the bot to the target
 chat or channel and grant the permissions required for distribution.
+
+Telegram delivers messages to `POST /v1/webhooks/bot/telegram` on the API.
+Register that address with the Bot API's `setWebhook` method and pass
+`TELEGRAM_WEBHOOK_SECRET` as its `secret_token`. Genfeed rejects every Telegram
+request that does not carry the secret.
+
+To connect a group, open the link Genfeed gives you and choose the group. You
+must be an admin of that group.
 
 Rotate the token through BotFather if it is exposed, then replace it in the
 server secret store before resuming automation.

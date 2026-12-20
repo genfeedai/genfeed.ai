@@ -493,8 +493,6 @@ const NON_CONTRIBUTING_REGISTERING_FILES: readonly string[] = [
   'collections/workflows/services/youtube-long-form-workflow.definitions.ts',
   // Declares registerWorkflow itself.
   'collections/workflows/system-workflow-runner.service.ts',
-  // Definitions come from Telegram recipe files loaded at runtime.
-  'services/telegram-bot/telegram-bot.service.ts',
   // The discovery helper's own source.
   'shared/testing/system-workflow-definition-discovery.ts',
 ];

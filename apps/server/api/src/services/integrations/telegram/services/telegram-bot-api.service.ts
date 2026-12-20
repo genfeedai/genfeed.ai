@@ -18,6 +18,11 @@ interface TelegramMessage {
   message_id: number;
 }
 
+interface TelegramChatMember {
+  /** `creator`, `administrator`, `member`, `restricted`, `left` or `kicked`. */
+  status: string;
+}
+
 export interface TelegramSendInput {
   caption?: string;
   chatId: string;
@@ -123,6 +128,17 @@ export class TelegramBotApiService {
       message_id: Number(input.messageId),
       parse_mode: ParseMode.HTML,
       text: input.text,
+    });
+  }
+
+  /** A person's standing in a group the bot is in. */
+  getChatMember(
+    botToken: string,
+    input: { chatId: string; userId: string },
+  ): Promise<TelegramChatMember> {
+    return this.call<TelegramChatMember>(botToken, 'getChatMember', {
+      chat_id: input.chatId,
+      user_id: Number(input.userId),
     });
   }
 

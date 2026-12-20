@@ -73,7 +73,7 @@ describe('TelegramGroupLinkService', () => {
     );
     expect(ttls).toEqual([900]);
     expect(
-      await service.linkChat(code, { id: -100123, title: 'Acme Team' }),
+      await service.linkChat(code, { id: '-100123', title: 'Acme Team' }),
     ).toEqual({ brandLabel: 'Acme' });
     expect(profiles).toEqual([
       {
@@ -83,16 +83,16 @@ describe('TelegramGroupLinkService', () => {
         organizationId: 'org-1',
       },
     ]);
-    expect(await service.linkChat(code, { id: -100123 })).toBeNull();
+    expect(await service.linkChat(code, { id: '-100123' })).toBeNull();
   });
 
   it('answers nothing for a code it never issued', async () => {
     const { profiles, service } = build();
 
     expect(
-      await service.linkChat('A'.repeat(32), { id: -100123, title: 'Acme' }),
+      await service.linkChat('A'.repeat(32), { id: '-100123', title: 'Acme' }),
     ).toBeNull();
-    expect(await service.linkChat('short', { id: 1 })).toBeNull();
+    expect(await service.linkChat('short', { id: '1' })).toBeNull();
     expect(profiles).toEqual([]);
   });
 

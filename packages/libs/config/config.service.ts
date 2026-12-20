@@ -35,6 +35,7 @@ import {
   replicateSchema,
   sentrySchema,
   stripeSchema,
+  telegramBotSchema,
   webhooksSchema,
 } from '@genfeedai/config';
 import type { MediaUrlConfig } from '@libs/media/media-url.util';
@@ -74,7 +75,6 @@ interface ApiEnvConfig extends IEnvConfig {
   POSTHOG_QUERY_HOST?: string;
   GF_DEV_ENABLE_OPTIONAL_INIT?: 'true' | 'false';
   GF_DEV_ENABLE_SCHEDULERS?: 'true' | 'false';
-  GF_DEV_ENABLE_TELEGRAM_POLLING?: 'true' | 'false';
   MARKETPLACE_API_URL?: string;
   MARKETPLACE_AUTH_ORIGIN?: string;
   LOGO_DEV_PUBLISHABLE_KEY?: string;
@@ -138,10 +138,6 @@ const apiSpecificSchema = {
     .valid('true', 'false')
     .optional()
     .allow(''),
-  GF_DEV_ENABLE_TELEGRAM_POLLING: Joi.string()
-    .valid('true', 'false')
-    .optional()
-    .allow(''),
   MARKETPLACE_AUTH_ORIGIN: Joi.string().uri().optional(),
   // Marketplace (extracted service)
   MARKETPLACE_API_URL: Joi.string()
@@ -191,6 +187,7 @@ const apiSchema = Joi.object({
   ...hedraSchema,
   ...newsApiSchema,
   ...allSocialSchema,
+  ...telegramBotSchema,
   ...apiSpecificSchema,
   ELEVENLABS_API_KEY: conditionalRequired(),
 });
@@ -212,10 +209,6 @@ export class ConfigService extends BaseConfigService<ApiEnvConfig> {
 
   public get isDevSchedulersEnabled(): boolean {
     return this.isLocalDevFlagEnabled('GF_DEV_ENABLE_SCHEDULERS');
-  }
-
-  public get isDevTelegramPollingEnabled(): boolean {
-    return this.isLocalDevFlagEnabled('GF_DEV_ENABLE_TELEGRAM_POLLING');
   }
 
   public get cdnUrl(): string {
@@ -345,10 +338,7 @@ export class ConfigService extends BaseConfigService<ApiEnvConfig> {
   }
 
   private isLocalDevFlagEnabled(
-    key:
-      | 'GF_DEV_ENABLE_OPTIONAL_INIT'
-      | 'GF_DEV_ENABLE_SCHEDULERS'
-      | 'GF_DEV_ENABLE_TELEGRAM_POLLING',
+    key: 'GF_DEV_ENABLE_OPTIONAL_INIT' | 'GF_DEV_ENABLE_SCHEDULERS',
   ): boolean {
     if (!this.isDevelopment) {
       return true;

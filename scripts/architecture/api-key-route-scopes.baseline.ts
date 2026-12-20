@@ -4,6 +4,4 @@
  * @ApiKeyReadAccess), never added; see check-api-key-route-scopes.ts.
  * Key format: <file>::<Class>.<method>.
  */
-export const API_KEY_ROUTE_SCOPE_BASELINE: readonly string[] = [
-  'apps/server/api/src/services/telegram-bot/telegram-bot.controller.ts::TelegramBotController.webhook',
-];
+export const API_KEY_ROUTE_SCOPE_BASELINE: readonly string[] = [];
