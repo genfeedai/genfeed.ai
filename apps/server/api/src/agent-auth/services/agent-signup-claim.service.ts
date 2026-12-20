@@ -400,7 +400,7 @@ export class AgentSignupClaimService {
     // sql-risk-audit: ignore bulk-write-tenant-review -- the one settings row of this workspace
     await tx.organizationSetting.updateMany({
       data: { isFirstLogin: false },
-      where: { isDeleted: false, organizationId },
+      where: { organizationId },
     });
     await tx.user.update({
       data: { lastUsedOrganizationId: organizationId },
