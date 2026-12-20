@@ -746,7 +746,6 @@ return an "approval pending" result and the item waits in the
 generate media or otherwise use metered work draw on your organization's credits
 like they would in the app, and can return an insufficient-credits or
 plan-required error.</p>
-<!-- TODO(help): confirm whether MCP access via OAuth is available on the Pay As You Go plan. API-key access is a paid-plan feature, but the OAuth path was not checked against plan gating. -->
 
 <h2>Troubleshooting</h2>
 <ul>

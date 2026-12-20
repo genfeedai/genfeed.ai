@@ -46,9 +46,8 @@ export interface AuthResult {
    */
   isUnavailable?: boolean;
   /**
-   * The API answered the identity check with 429: the caller is throttled, or
-   * its plan allows no API traffic. The token was never judged, and it is not
-   * an outage, so callers answer 429 rather than a 503 that reads as "retry".
+   * The API answered the identity check with 429: the caller is throttled.
+   * The token was never judged, and it is not an outage, so callers answer 429 rather than a 503 that reads as "retry".
    */
   isRateLimited?: boolean;
   /** Seconds the upstream asked callers to wait (e.g. its `Retry-After`). */
@@ -319,7 +318,7 @@ export class AuthService {
             : AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS;
         const result = {
           error:
-            'Genfeed API refused this connection with 429: the account is rate limited or its plan has no API access.',
+            'Genfeed API refused this connection with 429: the account is rate limited.',
           isRateLimited: true,
           retryAfterSeconds,
           valid: false,

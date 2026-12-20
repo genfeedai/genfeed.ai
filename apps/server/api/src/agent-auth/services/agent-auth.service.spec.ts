@@ -1,18 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
-import { PlatformRole, SubscriptionTier } from '@genfeedai/contracts';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
-
-vi.mock('@genfeedai/config', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@genfeedai/config')>();
-
-  return {
-    ...actual,
-    isCloudDeployment: () => true,
-  };
-});
 
 const { AgentAuthService } = await import('./agent-auth.service');
 
@@ -162,16 +152,10 @@ function buildService() {
     apiKey: {
       count: vi.fn().mockResolvedValue(0),
     },
-    organizationSetting: {
-      findUnique: vi.fn().mockResolvedValue({
-        subscriptionTier: SubscriptionTier.SCALE,
-      }),
-    },
     user: {
       findFirst: vi.fn().mockResolvedValue({
         email: 'user@example.com',
         emailVerified: true,
-        platformRole: PlatformRole.USER,
       }),
     },
   });

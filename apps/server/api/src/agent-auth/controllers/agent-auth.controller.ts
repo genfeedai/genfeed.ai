@@ -11,7 +11,6 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
-import { ApiAccessGuard } from '@api/helpers/guards/api-access/api-access.guard';
 import { OAuthExceptionFilter } from '@api/oauth/filters/oauth-exception.filter';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
@@ -76,7 +75,7 @@ export class AgentAuthController {
   @Post('claim/complete')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiBearerAuth()
-  @UseGuards(BetterAuthGuard, ApiAccessGuard)
+  @UseGuards(BetterAuthGuard)
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
   @Header('Pragma', 'no-cache')

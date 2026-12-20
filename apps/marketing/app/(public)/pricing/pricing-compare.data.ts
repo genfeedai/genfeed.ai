@@ -71,8 +71,7 @@ function formatFlag(isIncluded: boolean): string {
 }
 
 function formatApiRate(tier: PlanTier, copy: CompareCopy): string {
-  const { apiAccess, apiRateLimit } = entitlementOf(tier);
-  if (!apiAccess) return '—';
+  const { apiRateLimit } = entitlementOf(tier);
   return apiRateLimit === null
     ? copy.words.custom
     : copy.words.apiPerMinute(copy.words.number(apiRateLimit));
