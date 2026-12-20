@@ -314,8 +314,9 @@ export class CreditPaymentReversalService {
     grant: PurchaseGrant,
     tx: PrismaTransactionClient,
   ): Promise<{ returned: number; taken: number }> {
-    const moves = await tx.creditTransaction.findMany({
-      select: { amount: true, referenceType: true },
+    const moves = await tx.creditTransaction.groupBy({
+      by: ['referenceType'],
+      _sum: { amount: true },
       where: scopedWhere(grant.organizationId, {
         referenceId: input.adjustmentId,
         referenceType: {
@@ -324,9 +325,8 @@ export class CreditPaymentReversalService {
       }),
     });
     const totalOf = (referenceType: string) =>
-      moves
-        .filter((move) => move.referenceType === referenceType)
-        .reduce((sum, move) => sum + move.amount, 0);
+      moves.find((move) => move.referenceType === referenceType)?._sum.amount ??
+      0;
     return {
       returned: totalOf(RETURN_REFERENCE_TYPE),
       taken: totalOf(WITHDRAWAL_REFERENCE_TYPE),

@@ -102,6 +102,16 @@ describe('CreditPaymentReversalService', () => {
         findMany: vi.fn(async (args: { where: LedgerWhere }) =>
           matching(args.where),
         ),
+        groupBy: vi.fn(async (args: { where: LedgerWhere }) => {
+          const sums = new Map<string, number>();
+          for (const { amount, referenceType } of matching(args.where)) {
+            sums.set(referenceType, (sums.get(referenceType) ?? 0) + amount);
+          }
+          return [...sums].map(([referenceType, amount]) => ({
+            _sum: { amount },
+            referenceType,
+          }));
+        }),
       },
       organization: { findFirst: vi.fn().mockResolvedValue(null) },
     });
