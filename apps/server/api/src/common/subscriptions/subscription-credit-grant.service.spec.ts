@@ -95,6 +95,28 @@ describe('SubscriptionCreditGrantService', () => {
       ).resolves.toBe(TIER_INCLUDED_MONTHLY_CREDITS.scale);
     });
 
+    it('keeps 70,000 for existing Scale subscribers and grants new ones 60,000', async () => {
+      const previousScalePriceId = 'price_previous_scale';
+      stripeService.getPrice.mockImplementation((priceId: string) =>
+        Promise.resolve({
+          metadata:
+            priceId === previousScalePriceId
+              ? {
+                  genfeed_software_tier: 'scale',
+                  included_monthly_credits: '70000',
+                }
+              : {},
+        }),
+      );
+
+      await expect(
+        service.resolveMonthlyCredits(previousScalePriceId),
+      ).resolves.toBe(70_000);
+      await expect(
+        service.resolveMonthlyCredits(SCALE_MONTHLY_PRICE_ID),
+      ).resolves.toBe(60_000);
+    });
+
     it.each([
       ['not a number', 'nope'],
       ['a negative amount', '-500'],
