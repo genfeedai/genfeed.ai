@@ -1877,6 +1877,7 @@
         "action": "Anmeldelink senden",
         "description": "Wir senden einen Anmeldelink an {email}, die Adresse aus der Zahlung. Wenn das nicht Ihre Adresse ist, senden Sie ihn nicht und wenden Sie sich an den Support.",
         "error": "Wir konnten den Link nicht senden. Warten Sie eine Minute und versuchen Sie es erneut.",
+        "limit": "Wir haben bereits mehrere Links an diese Adresse gesendet. Nutzen Sie den neuesten oder schreiben Sie dem Support mit Ihrem Stripe-Beleg.",
         "title": "Zahlung erhalten"
       },
       "footer": "Nur wer Zugriff auf die E-Mail-Adresse aus der Zahlung hat, kann diesen Arbeitsbereich übernehmen.",

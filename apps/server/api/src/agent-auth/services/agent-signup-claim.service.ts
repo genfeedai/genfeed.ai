@@ -29,6 +29,8 @@ import {
 } from '@nestjs/common';
 
 const LINK_COOLDOWN_MS = 2 * MINUTE_MS;
+/** The address may be mistyped, so its owner must not keep getting emails. */
+const MAX_CLAIM_LINKS = 5;
 
 type ClaimStatus = 'claimed' | 'processing' | 'ready';
 
@@ -47,6 +49,7 @@ type ClaimedWorkspace = {
 };
 
 type ClaimRow = {
+  claimLinkCount: number;
   claimRequestedAt: Date | null;
   claimedAt: Date | null;
   claimedByUserId: string | null;
@@ -116,6 +119,12 @@ export class AgentSignupClaimService {
         'The payment has no email address. Contact support with your Stripe receipt.',
       );
     }
+    if (signup.claimLinkCount >= MAX_CLAIM_LINKS) {
+      throw claimError(
+        'invalid_request',
+        'We already sent several sign-in links to this address. Use the latest one, or contact support with your Stripe receipt.',
+      );
+    }
     const appUrl = this.configService.get('GENFEEDAI_APP_URL');
     if (!appUrl || !this.betterAuthService.isEnabled) {
       throw new ServiceUnavailableException(
@@ -125,10 +134,14 @@ export class AgentSignupClaimService {
 
     const email = maskEventEmail(signup.payerEmail);
     const requestedAt = new Date();
-    // sql-risk-audit: ignore bulk-write-tenant-review -- one signup by id inside its own organization; the cooldown condition makes simultaneous requests send one email
+    // sql-risk-audit: ignore bulk-write-tenant-review -- one signup by id inside its own organization; the cooldown and count conditions make simultaneous requests send one email
     const { count } = await this.prisma.agentSignup.updateMany({
-      data: { claimRequestedAt: requestedAt },
+      data: {
+        claimLinkCount: signup.claimLinkCount + 1,
+        claimRequestedAt: requestedAt,
+      },
       where: {
+        claimLinkCount: signup.claimLinkCount,
         claimedAt: null,
         id: signup.id,
         organizationId: signup.organizationId,
@@ -152,9 +165,12 @@ export class AgentSignupClaimService {
         email: signup.payerEmail,
       });
     } catch (error) {
-      // sql-risk-audit: ignore bulk-write-tenant-review -- undoes this request's own cooldown so the person can retry at once
+      // sql-risk-audit: ignore bulk-write-tenant-review -- undoes this request's own cooldown and count so the person can retry at once
       await this.prisma.agentSignup.updateMany({
-        data: { claimRequestedAt: signup.claimRequestedAt },
+        data: {
+          claimLinkCount: signup.claimLinkCount,
+          claimRequestedAt: signup.claimRequestedAt,
+        },
         where: {
           claimRequestedAt: requestedAt,
           id: signup.id,
@@ -216,6 +232,7 @@ export class AgentSignupClaimService {
     // tenant-scope-ignore: the Checkout session id is the claim page's secret; the row names the workspace
     const signup = await this.prisma.agentSignup.findUnique({
       select: {
+        claimLinkCount: true,
         claimRequestedAt: true,
         claimedAt: true,
         claimedByUserId: true,

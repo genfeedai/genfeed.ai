@@ -1877,6 +1877,7 @@
         "action": "Envoyer le lien de connexion",
         "description": "Nous enverrons un lien de connexion à {email}, l'adresse utilisée lors du paiement. Si ce n'est pas la vôtre, ne l'envoyez pas et contactez le support.",
         "error": "Nous n'avons pas pu envoyer le lien. Patientez une minute et réessayez.",
+        "limit": "Nous avons déjà envoyé plusieurs liens à cette adresse. Utilisez le plus récent ou écrivez au support avec votre reçu Stripe.",
         "title": "Paiement reçu"
       },
       "footer": "Seule une personne ayant accès à l'e-mail utilisé lors du paiement peut reprendre cet espace de travail.",

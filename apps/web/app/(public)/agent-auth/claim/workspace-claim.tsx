@@ -125,7 +125,11 @@ export default function WorkspaceClaim({ sessionId }: WorkspaceClaimProps) {
   const renderSendLink = () => (
     <>
       {link.error ? (
-        <InlineMessage tone="error">{translate('email.error')}</InlineMessage>
+        <InlineMessage tone="error">
+          {translate(
+            getErrorStatus(link.error) === 400 ? 'email.limit' : 'email.error',
+          )}
+        </InlineMessage>
       ) : null}
       <Button
         className="w-full"
