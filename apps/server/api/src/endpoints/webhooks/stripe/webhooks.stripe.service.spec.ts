@@ -6,6 +6,7 @@ import type { StripeSubscriptionWebhookHandler } from '@api/endpoints/webhooks/s
 import { StripeWebhookService } from '@api/endpoints/webhooks/stripe/webhooks.stripe.service';
 import type { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { stripeWebhookWorld } from '@api-test/fixtures/stripe-webhook.world';
+import { AGENT_SIGNUP_OFFER } from '@genfeedai/pricing';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -150,6 +151,31 @@ describe('StripeWebhookService', () => {
       w.users.push({ id: 'user_1', isDeleted: false });
       const c = w.collaborators;
       const unused = {} as never;
+      // The workspace an agent registered, and each time its payment lands.
+      const signup = { id: 'signup_1', paidAt: null as Date | null };
+      const signupPayments: string[] = [];
+      const signupTables = {
+        agentSignup: {
+          findFirst: async () => (signup.paidAt ? null : { id: signup.id }),
+          updateMany: async ({
+            data,
+          }: {
+            data: { checkoutSessionId: string; paidAt: Date };
+          }) => {
+            if (signup.paidAt) return { count: 0 };
+            signup.paidAt = data.paidAt;
+            signupPayments.push(data.checkoutSessionId);
+            return { count: 1 };
+          },
+        },
+        apiKey: { updateManyAndReturn: async () => [] },
+      };
+      const prisma = {
+        ...c.prisma,
+        ...signupTables,
+        $transaction: async (run: (tx: typeof signupTables) => unknown) =>
+          run(signupTables),
+      } as unknown as typeof c.prisma;
       const checkoutHandler = new StripeCheckoutWebhookHandler(
         c.logger,
         unused,
@@ -162,7 +188,7 @@ describe('StripeWebhookService', () => {
         { findOneSelect: async () => ({ id: 'org_1' }) } as never,
         { updateFromStripeSession: async () => undefined } as never,
         c.organizationSettings,
-        c.prisma,
+        prisma,
         c.accessBootstrap,
         unused,
         unused,
@@ -172,34 +198,37 @@ describe('StripeWebhookService', () => {
         unused,
         { recordPaygPurchase: async () => undefined } as never,
       );
-      return { service: serviceWith(checkoutHandler), w };
+      return { service: serviceWith(checkoutHandler), signupPayments, w };
     }
 
     const deliveries = [
       [COMPLETED, SETTLED, COMPLETED, SETTLED],
       [SETTLED, COMPLETED, SETTLED, COMPLETED],
     ];
-    const metadata = [
-      { credits: '500', userId: 'user_1' },
-      { credits: '500', type: 'user', userId: 'user_1' },
+    const checkouts = [
+      { kind: 'organization pack', metadata: { credits: '500' } },
+      { kind: 'user pack', metadata: { credits: '500', type: 'user' } },
+      {
+        kind: 'first agent payment',
+        metadata: { credits: '500', offer: AGENT_SIGNUP_OFFER },
+      },
     ];
 
     it.each(
       deliveries.flatMap((order) =>
-        metadata.flatMap((fields) =>
+        checkouts.flatMap((checkout) =>
           [false, true].map((isCacheDown) => ({
+            ...checkout,
             first: order[0],
             isCacheDown,
-            kind: fields.type ?? 'organization',
-            metadata: fields,
             order,
           })),
         ),
       ),
     )(
-      'grants a $kind pack once when $first arrives first and both are resent (cache down: $isCacheDown)',
-      async ({ isCacheDown, metadata: fields, order }) => {
-        const { service: live, w } = creditWorld(isCacheDown);
+      'grants the $kind once when $first arrives first and both are resent (cache down: $isCacheDown)',
+      async ({ isCacheDown, metadata, order }) => {
+        const { service: live, signupPayments, w } = creditWorld(isCacheDown);
 
         for (const type of order) {
           await live.handleWebhookEvent(
@@ -210,7 +239,7 @@ describe('StripeWebhookService', () => {
               currency: 'usd',
               customer: 'cus_1',
               id: 'cs_1',
-              metadata: fields,
+              metadata: { ...metadata, userId: 'user_1' },
               mode: 'payment',
               payment_status: 'paid',
             }),
@@ -225,6 +254,7 @@ describe('StripeWebhookService', () => {
             referenceId: 'cs_1',
           }),
         ]);
+        expect(signupPayments).toEqual('offer' in metadata ? ['cs_1'] : []);
       },
     );
   });
