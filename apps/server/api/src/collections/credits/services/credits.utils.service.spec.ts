@@ -937,9 +937,13 @@ describe('CreditsUtilsService', () => {
         async ({
           where,
         }: {
-          where: { category: string; OR?: { billingAccountId?: string }[] };
+          where: {
+            category: string | { in: string[] };
+            OR?: { billingAccountId?: string }[];
+          };
         }) =>
-          where.category === CreditTransactionCategory.ADD &&
+          typeof where.category === 'object' &&
+          where.category.in.includes(topUp.category) &&
           where.OR?.some(
             (branch) => branch.billingAccountId === topUp.billingAccountId,
           )
