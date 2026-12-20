@@ -1,4 +1,5 @@
 import type { CreateTaskDto } from '@api/collections/tasks/dto/create-task.dto';
+import { canTransitionTaskStatus } from '@api/collections/tasks/services/task-status-transition.util';
 import type { TasksService } from '@api/collections/tasks/services/tasks.service';
 import { TASKS_SERVICE } from '@api/collections/tasks/tasks.tokens';
 import type { PendingReviewGateState } from '@api/collections/workflows/services/workflow-executor.types';
@@ -9,11 +10,13 @@ import {
   createPinnedWebhookAgent,
 } from '@api/services/webhook-client/webhook-endpoint.validator';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ActivityKey,
   ActivitySource,
   NotificationChannel,
 } from '@genfeedai/contracts';
+import type { TaskStatus } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
@@ -124,8 +127,11 @@ export class ReviewGateNotificationService {
   /**
    * Close the task-inbox task linked to a resolved review gate. Safe to call
    * with an undefined id (no-op) and never throws into the resolution path.
+   * Someone may have closed the task by hand before the gate resolved: it then
+   * keeps its status and only records the gate's decision.
    */
   async resolvePendingTask(
+    organizationId: string,
     taskId: string | undefined,
     outcome: 'approved' | 'rejected' | 'timeout',
   ): Promise<void> {
@@ -134,10 +140,20 @@ export class ReviewGateNotificationService {
     }
 
     const reviewState = outcome === 'approved' ? 'approved' : 'dismissed';
+    const status: TaskStatus = outcome === 'approved' ? 'done' : 'cancelled';
     try {
+      const task = await this.tasksService.findOneSelect(
+        scopedWhere(organizationId, { id: taskId }),
+        { status: true },
+      );
+      if (!task) {
+        return;
+      }
       await this.tasksService.patch(taskId, {
         reviewState,
-        status: outcome === 'approved' ? 'done' : 'cancelled',
+        ...(canTransitionTaskStatus(task.status as TaskStatus, status) && {
+          status,
+        }),
       });
     } catch (error: unknown) {
       this.logger.error(

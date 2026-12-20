@@ -19,6 +19,10 @@ import {
   TaskPlanningService,
 } from '@api/collections/tasks/services/task-planning.service';
 import { TaskRoutingService } from '@api/collections/tasks/services/task-routing.service';
+import {
+  allowedTaskStatuses,
+  canTransitionTaskStatus,
+} from '@api/collections/tasks/services/task-status-transition.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -43,17 +47,6 @@ import {
 } from '@nestjs/common';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
-
-const STATUS_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
-  backlog: ['todo', 'in_progress', 'cancelled'],
-  blocked: ['todo', 'in_progress', 'cancelled'],
-  cancelled: ['backlog', 'todo'],
-  done: ['in_progress'],
-  failed: ['backlog', 'in_progress'],
-  in_progress: ['blocked', 'in_review', 'done', 'failed', 'cancelled'],
-  in_review: ['in_progress', 'done', 'cancelled'],
-  todo: ['in_progress', 'blocked', 'backlog', 'cancelled'],
-};
 
 const TASK_RELATION_INCLUDE = {
   approvedOutputs: { select: { id: true } },
@@ -777,13 +770,10 @@ export class TasksService extends BaseService<
     currentStatus: TaskStatus,
     newStatus: TaskStatus,
   ): void {
-    if (currentStatus === newStatus) return;
+    if (canTransitionTaskStatus(currentStatus, newStatus)) return;
 
-    const allowed = STATUS_TRANSITIONS[currentStatus];
-    if (!allowed?.includes(newStatus)) {
-      throw new BadRequestException(
-        `Cannot transition from '${currentStatus}' to '${newStatus}'. Allowed: ${allowed?.join(', ') ?? 'none'}`,
-      );
-    }
+    throw new BadRequestException(
+      `Cannot transition from '${currentStatus}' to '${newStatus}'. Allowed: ${allowedTaskStatuses(currentStatus)?.join(', ') ?? 'none'}`,
+    );
   }
 }
