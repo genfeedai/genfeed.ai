@@ -660,6 +660,44 @@ describe('VideoGenerationService', () => {
     ]);
   });
 
+  it('holds and generates at the resolution Auto chose', async () => {
+    const {
+      creditsService,
+      modelRegistrationService,
+      replicateService,
+      routerService,
+      service,
+    } = createService();
+    const model = MODEL_KEYS.REPLICATE_ALIBABA_WAN_3;
+    modelRegistrationService.validateModelForOrg.mockResolvedValue({
+      endpoint: model,
+      provider: ModelProvider.REPLICATE,
+    });
+    routerService.selectModel.mockResolvedValue({
+      reason: 'best match',
+      resolution: '720p',
+      selectedModel: model,
+    });
+    const ensureDeferredCredits = vi.spyOn(
+      creditsService,
+      'ensureDeferredCredits',
+    );
+
+    await service.generateVideo(
+      buildUser(),
+      baseDto({ autoSelectModel: true, duration: 30, model: undefined }),
+      buildRequest(),
+    );
+
+    expect(ensureDeferredCredits.mock.calls[0]?.[0]).toMatchObject({
+      duration: 30,
+      resolution: '720p',
+    });
+    expect(
+      JSON.stringify(replicateService.generateTextToVideo.mock.calls[0]),
+    ).toContain('"resolution":"720p"');
+  });
+
   it.each([
     ['a first picture', { references: ['frame'] }],
     ['a named resolution', { resolution: '768p' }],

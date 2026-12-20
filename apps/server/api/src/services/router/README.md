@@ -145,8 +145,18 @@ Balanced (default):
 - **Source image:** a model that needs an image never wins a request without one,
   and a model that takes no image never wins a request that brings one.
 - **Speech:** a model without speech support never wins a request with narration.
-- **Balanced (default):** the category's default model, unless the prompt or the
-  brand's results point to another one. A short prompt does not.
+- **Balanced (default):** a default model for each length, unless the prompt or
+  the brand's results point to another one. A short prompt does not. The list is
+  in `auto-video-default.util.ts`:
+  - up to 15 seconds, or no length: MiniMax H3 Highspeed
+  - up to 30 seconds: Wan 3 at 720p
+  - longer: HappyWan at 720p
+
+  When the workspace cannot use that model, the category's default model takes
+  its place.
+- **Balanced, no resolution asked:** the 720p above comes back as `resolution`.
+  Callers must quote and generate at it. A resolution the person asks for always
+  wins, and only models that offer it compete.
 - **Cost, speed and quality:** the tiers on the model row decide.
 
 ### Text/Article Generation

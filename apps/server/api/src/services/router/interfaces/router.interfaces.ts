@@ -112,8 +112,22 @@ export interface ModelResolution {
   source: ModelResolutionSource;
 }
 
+/** What a balanced Auto video starts from, by how long it is. */
+export interface AutoVideoDefault {
+  /** Seconds, inclusive. */
+  maxDuration: number;
+  modelKey: string;
+  /** Used when the request names none. Absent: the model's own default. */
+  resolution?: string;
+}
+
 export interface ModelRecommendation {
   selectedModel: string;
+  /**
+   * The resolution Auto chose because the request named none. Callers must
+   * quote and generate at it. Absent: the model's own default applies.
+   */
+  resolution?: string;
   /** What put the model ahead of the next best one. */
   autoModel: GenerationAutoModelChoice;
   /** `autoModel` in plain English. */

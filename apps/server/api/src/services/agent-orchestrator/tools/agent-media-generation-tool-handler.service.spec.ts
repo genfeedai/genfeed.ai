@@ -1644,6 +1644,39 @@ describe('AgentMediaGenerationToolHandler generateImage', () => {
     expect(body).not.toHaveProperty('autoSelectModel');
   });
 
+  it('runs an approved video at the resolution it was priced at', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.generateVideo.mockResolvedValue({
+      data: { attributes: { status: 'PROCESSING' }, id: 'ingredient-pinned' },
+    });
+    const approvedGenerationQuote = {
+      billingMode: 'credits' as const,
+      maximumCredits: 315,
+      model: 'alibaba/wan-3',
+      pricingHash: 'hash',
+      provider: 'replicate',
+      quantities: { selectors: { resolution: '720p' } },
+      unitCredits: 315,
+    };
+
+    for (const resolution of [undefined, '1080p']) {
+      await handler.generate(
+        { type: 'video', prompt: 'A long walk', duration: 30, resolution },
+        { ...context, approvedGenerationQuote },
+      );
+    }
+
+    expect(
+      gateway.generateVideo.mock.calls.map(([{ body }]) => [
+        body.model,
+        body.resolution,
+      ]),
+    ).toEqual([
+      ['alibaba/wan-3', '720p'],
+      ['alibaba/wan-3', '1080p'],
+    ]);
+  });
+
   it('does not claim success with a blank preview when generation errors', async () => {
     const { gateway, handler } = createHandler();
     gateway.generateImage.mockRejectedValue(

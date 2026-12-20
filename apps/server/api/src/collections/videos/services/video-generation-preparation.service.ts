@@ -162,12 +162,14 @@ export class VideoGenerationPreparationService {
         organizationId: user.organizationId,
         path: 'video',
       });
-    const { autoModel, model } = await this.resolveVideoModel(
+    const routed = await this.resolveVideoModel(
       createVideoDto,
       brand.id,
       referenceIds,
       user.organizationId,
     );
+    const { autoModel, model } = routed;
+    createVideoDto = routed.createVideoDto;
     const validationOrgId =
       user.organizationId || request.context?.organizationId;
     const registeredModel = validationOrgId
@@ -775,7 +777,12 @@ export class VideoGenerationPreparationService {
     brandId: string,
     referenceIds: string[],
     organizationId?: string,
-  ): Promise<Pick<ResolvedVideoGenerationRequest, 'autoModel' | 'model'>> {
+  ): Promise<
+    Pick<
+      ResolvedVideoGenerationRequest,
+      'autoModel' | 'createVideoDto' | 'model'
+    >
+  > {
     if (createVideoDto.autoSelectModel) {
       const recommendation = await this.routerService.selectModel({
         category: ModelCategory.VIDEO,
@@ -800,11 +807,20 @@ export class VideoGenerationPreparationService {
       );
       return {
         autoModel: recommendation.autoModel,
+        // Auto's own resolution has to be priced, held and generated like one
+        // the person asked for.
+        createVideoDto: recommendation.resolution
+          ? Object.assign(new CreateVideoDto(), createVideoDto, {
+              resolution: recommendation.resolution,
+            })
+          : createVideoDto,
         model: recommendation.selectedModel,
       };
     }
 
-    if (createVideoDto.model) return { model: createVideoDto.model as string };
+    if (createVideoDto.model) {
+      return { createVideoDto, model: createVideoDto.model as string };
+    }
     const isImageToVideo = isImageToVideoRequest({
       endFrame: createVideoDto.endFrame,
       references: referenceIds,
@@ -817,7 +833,7 @@ export class VideoGenerationPreparationService {
       ((await this.routerService.getDefaultModel(
         ModelCategory.VIDEO,
       )) as string);
-    return { model };
+    return { createVideoDto, model };
   }
 }
 
