@@ -1,11 +1,11 @@
 {
   "budget": {
-    "droppedSection": "{header}: omitido ({original} caracteres)",
+    "droppedSection": "{header}: omitido ({original, plural, one {# carácter} other {# caracteres}})",
     "fits": "Todo cabe en el presupuesto.",
     "title": "Presupuesto de contexto",
-    "trimmedSection": "{header}: se conservan {kept} de {original} caracteres",
+    "trimmedSection": "{header}: se conservan {kept, number} de {original, number} caracteres",
     "trimmedTitle": "Recortado para que quepa",
-    "usage": "{used} de {cap} caracteres"
+    "usage": "{used, number} de {cap, number} caracteres"
   },
   "description": "Todo lo que recibe el agente sobre esta marca en el chat: el mismo contexto, memorias, habilidades, modelo y prompt que usa un turno de chat.",
   "edit": {
@@ -99,7 +99,7 @@
     }
   },
   "model": {
-    "credits": "{credits} créditos por ronda",
+    "credits": "{credits, plural, one {# crédito} other {# créditos}} por ronda",
     "title": "Modelo"
   },
   "origin": {

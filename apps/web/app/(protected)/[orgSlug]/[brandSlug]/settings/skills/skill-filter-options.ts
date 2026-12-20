@@ -40,6 +40,25 @@ export const STAGE_FILTERS = [
   { labelKey: 'analysis', value: 'analysis' },
 ] as const satisfies readonly { labelKey: string; value: StageFilterValue }[];
 
+/** The catalog request for the chosen filters; "all" sends no value. */
+export function skillsFilterQuery(filters: {
+  modalityFilter: ModalityFilterValue;
+  runsOnFilter: RunsOnFilterValue;
+  search: string;
+  sourceFilter: SourceFilterValue;
+  stageFilter: StageFilterValue;
+}) {
+  const { modalityFilter, runsOnFilter, search, sourceFilter, stageFilter } =
+    filters;
+  return {
+    modality: modalityFilter === 'all' ? undefined : modalityFilter,
+    runsOn: runsOnFilter === 'all' ? undefined : runsOnFilter,
+    search,
+    source: sourceFilter === 'all' ? undefined : sourceFilter,
+    stage: stageFilter === 'all' ? undefined : stageFilter,
+  };
+}
+
 export type {
   ModalityFilterValue,
   RunsOnFilterValue,

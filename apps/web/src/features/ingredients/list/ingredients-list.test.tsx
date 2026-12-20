@@ -128,12 +128,14 @@ vi.mock(
       hasFilteredEmptyState,
       excludesValidatedAssets,
       isOriginBadgeHidden,
+      isTrash,
       viewMode,
     }: {
       filteredIngredients: unknown[];
       hasFilteredEmptyState: boolean;
       excludesValidatedAssets?: boolean;
       isOriginBadgeHidden?: boolean;
+      isTrash?: boolean;
       viewMode?: string;
     }) => (
       <div
@@ -141,6 +143,7 @@ vi.mock(
         data-excludes-validated={excludesValidatedAssets}
         data-origin-badge-hidden={String(Boolean(isOriginBadgeHidden))}
         data-testid="ingredients-content"
+        data-trash={String(Boolean(isTrash))}
         data-view-mode={viewMode}
       >
         {filteredIngredients.length} assets
@@ -543,10 +546,13 @@ describe('IngredientsList', () => {
     );
 
     const { rerender } = render(<IngredientsList type="images" />);
+    const list = screen.getByTestId('ingredients-content');
     expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+    expect(list).toHaveAttribute('data-trash', 'false');
 
     mockLibraryQuery.isDeleted = 'true';
     rerender(<IngredientsList type="images" />);
+    expect(list).toHaveAttribute('data-trash', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
 
     expect(handleBulkRestore).toHaveBeenCalledTimes(1);

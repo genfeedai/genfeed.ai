@@ -1,11 +1,11 @@
 {
   "budget": {
-    "droppedSection": "{header}: dropped ({original} characters)",
+    "droppedSection": "{header}: dropped ({original, plural, one {# character} other {# characters}})",
     "fits": "Everything fits within the budget.",
     "title": "Context budget",
-    "trimmedSection": "{header}: kept {kept} of {original} characters",
+    "trimmedSection": "{header}: kept {kept, number} of {original, number} characters",
     "trimmedTitle": "Trimmed to fit",
-    "usage": "{used} of {cap} characters"
+    "usage": "{used, number} of {cap, number} characters"
   },
   "description": "Everything the agent is given about this brand in chat: the same context, memories, skills, model, and prompt a chat turn uses.",
   "edit": {
@@ -99,7 +99,7 @@
     }
   },
   "model": {
-    "credits": "{credits} credits per round",
+    "credits": "{credits, plural, one {# credit} other {# credits}} per round",
     "title": "Model"
   },
   "origin": {

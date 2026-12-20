@@ -36,6 +36,7 @@
     "title": "Nouvelle publication"
   },
   "desk": {
+    "backToIssues": "Retour aux éditions",
     "loadErrorDescription": "Un problème est survenu pendant le chargement. Rien n’a été modifié.",
     "loadErrorTitle": "Impossible de charger ce contenu",
     "missingDescription": "Il a peut-être été supprimé, ou il appartient à une autre organisation ou marque.",

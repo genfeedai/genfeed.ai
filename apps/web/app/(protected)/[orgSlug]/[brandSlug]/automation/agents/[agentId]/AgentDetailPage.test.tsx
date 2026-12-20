@@ -329,6 +329,18 @@ describe('AgentDetailPage', () => {
     expect(screen.queryByText(/Agent not found/)).not.toBeInTheDocument();
   });
 
+  it('links back to the agents list when the agent does not exist', () => {
+    useQueryMock.mockImplementation(({ queryKey }: { queryKey: string[] }) => ({
+      data: queryKey[0] === 'agent-strategy' ? null : undefined,
+      isError: false,
+      isLoading: false,
+      refetch: vi.fn(),
+    }));
+    render(<AgentDetailPage agentId="missing" />);
+    expect(screen.getByText('Agent not found.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to agents' })).toBeVisible();
+  });
+
   it('shows exactly one primary button — Run now — with the rest in the overflow menu', () => {
     render(<AgentDetailPage agentId="strategy-1" />);
 

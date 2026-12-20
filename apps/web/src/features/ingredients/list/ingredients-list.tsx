@@ -421,6 +421,7 @@ export default function IngredientsList({
                 query?.shelf === LibraryShelf.NEEDS_REVIEW
               }
               isOriginBadgeHidden={isImportedOnlyView}
+              isTrash={Boolean(query?.isDeleted)}
               type={type}
               activeTypeLabel={activeTypeLabel}
               scope={scope}

@@ -351,12 +351,15 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           icon={Cpu}
           title={detail('notFound')}
           actions={
-            <Link
-              href={href(APP_ROUTES.AUTOMATION.AGENTS)}
-              className="mt-1 text-xs underline"
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
             >
-              {detail('backToHub')}
-            </Link>
+              <Link href={href(APP_ROUTES.AUTOMATION.AGENTS)}>
+                {detail('backToAgents')}
+              </Link>
+            </Button>
           }
         />
       </Container>

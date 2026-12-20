@@ -549,7 +549,7 @@ export function WorkflowSurfaceInspector({
         ) : null}
         {executionHref ? (
           <Button asChild variant={ButtonVariant.GHOST} withWrapper={false}>
-            <Link href={executionHref}>Inspect canonical run</Link>
+            <Link href={executionHref}>Open run</Link>
           </Button>
         ) : null}
       </div>

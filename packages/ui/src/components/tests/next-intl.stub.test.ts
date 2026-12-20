@@ -11,6 +11,7 @@ describe('createTranslateFromCatalog', () => {
       connections:
         '{count, plural, =0 {Not connected} one {# connected} other {# connected}}',
       items: '{count, plural, one {# item} other {# items}}',
+      length: '{used, number} characters',
     },
   });
 
@@ -22,6 +23,7 @@ describe('createTranslateFromCatalog', () => {
     );
     expect(translateExample('items', { count: 1 })).toBe('1 item');
     expect(translateExample('items', { count: 2 })).toBe('2 items');
+    expect(translateExample('length', { used: 6000 })).toBe('6,000 characters');
   });
 
   it('prefers an exact `=N` clause over the keyword categories', () => {

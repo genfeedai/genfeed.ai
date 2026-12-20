@@ -764,7 +764,8 @@
       },
       "catalog": {
         "description": "Durchsuchen Sie integrierte, importierte und organisationseigene Content-Skills.",
-        "empty": "Keine Skills entsprechen den aktuellen Filtern.",
+        "empty": "Noch keine Skills. Erstellen oder importieren Sie einen, um loszulegen.",
+        "emptyFiltered": "Keine Skills entsprechen den aktuellen Filtern.",
         "enableSkill": "{name} aktivieren",
         "loading": "Skill-Katalog wird geladen…",
         "title": "Katalog",
@@ -2728,7 +2729,7 @@
       "activityRunPosts": "{count, plural, one {# Beitrag} other {# Beiträge}}: {titles}{more, plural, =0 {} other { und # weitere}}",
       "activityWeeklyReport": "Wochenbericht",
       "attributed": "Inhalten dieses Agenten zugeordnet.",
-      "backToHub": "Zurück zum Agent Hub",
+      "backToAgents": "Zurück zu den Agenten",
       "deactivate": "Deaktivieren",
       "factAutonomy": "Autonomie",
       "factBrand": "Marke",

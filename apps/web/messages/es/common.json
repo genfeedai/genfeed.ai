@@ -764,7 +764,8 @@
       },
       "catalog": {
         "description": "Explora habilidades de contenido integradas, importadas y propias de la organización.",
-        "empty": "Ninguna habilidad coincide con los filtros actuales.",
+        "empty": "Aún no hay habilidades. Crea o importa una para empezar.",
+        "emptyFiltered": "Ninguna habilidad coincide con los filtros actuales.",
         "enableSkill": "Activar {name}",
         "loading": "Cargando el catálogo de habilidades…",
         "title": "Catálogo",
@@ -2728,7 +2729,7 @@
       "activityRunPosts": "{count, plural, one {# publicación} other {# publicaciones}}: {titles}{more, plural, =0 {} other { y # más}}",
       "activityWeeklyReport": "Informe semanal",
       "attributed": "Atribuido al contenido de este agente.",
-      "backToHub": "Volver al Agent Hub",
+      "backToAgents": "Volver a los agentes",
       "deactivate": "Desactivar",
       "factAutonomy": "Autonomía",
       "factBrand": "Marca",
