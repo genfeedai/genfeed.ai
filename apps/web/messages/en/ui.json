@@ -652,6 +652,8 @@
     "trainings": {
       "action": "Create training",
       "description": "Train a model on your own images so it can generate content in your style.",
+      "pausedDescription": "We're fixing trained models. Your models are kept, and trainings already running will finish.",
+      "pausedTitle": "New trainings are paused",
       "title": "No trainings yet"
     }
   },

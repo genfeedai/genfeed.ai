@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
+import { SubscriptionTier } from '@genfeedai/contracts';
+import { FeatureFlagProvider } from '@/hooks/feature-flags/provider';
 import ModelsLayoutContent from './models-layout-content';
 
 const mockPush = vi.fn();
@@ -39,6 +41,18 @@ vi.mock('@contexts/models/trainings-context/trainings-context', () => ({
     isRefreshing: false,
     refreshTrainings: vi.fn(),
   }),
+}));
+
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  useBrand: () => ({ settings: { subscriptionTier: SubscriptionTier.SCALE } }),
+}));
+
+vi.mock('@genfeedai/config/deployment', () => ({
+  isSelfHostedDeployment: () => false,
+}));
+
+vi.mock('@/components/lazy/modal/LazyModal', () => ({
+  LazyModalTrainingNew: () => null,
 }));
 
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
@@ -149,6 +163,38 @@ describe('ModelsLayoutContent', () => {
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Refresh' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers a new training on the Trainings tab', () => {
+    mockPathname.value = '/acme/~/settings/models/trainings';
+
+    render(
+      <FeatureFlagProvider defaults={{ model_training: true }}>
+        <ModelsLayoutContent>
+          <div>children</div>
+        </ModelsLayoutContent>
+      </FeatureFlagProvider>,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Training' }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers no new training while trainings are paused (#14049)', () => {
+    mockPathname.value = '/acme/~/settings/models/trainings';
+
+    render(
+      <FeatureFlagProvider defaults={{ model_training: false }}>
+        <ModelsLayoutContent>
+          <div>children</div>
+        </ModelsLayoutContent>
+      </FeatureFlagProvider>,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Training' }),
     ).not.toBeInTheDocument();
   });
 });

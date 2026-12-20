@@ -652,6 +652,8 @@
     "trainings": {
       "action": "Training erstellen",
       "description": "Trainieren Sie ein Modell mit Ihren eigenen Bildern, damit es Inhalte in Ihrem Stil erzeugen kann.",
+      "pausedDescription": "Wir beheben gerade Fehler bei trainierten Modellen. Ihre Modelle bleiben erhalten, und laufende Trainings werden abgeschlossen.",
+      "pausedTitle": "Neue Trainings sind pausiert",
       "title": "Noch keine Trainings"
     }
   },

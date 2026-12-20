@@ -652,6 +652,8 @@
     "trainings": {
       "action": "Créer un entraînement",
       "description": "Entraînez un modèle sur vos propres images pour qu’il génère du contenu dans votre style.",
+      "pausedDescription": "Nous corrigeons les modèles entraînés. Vos modèles sont conservés et les entraînements en cours se termineront.",
+      "pausedTitle": "Les nouveaux entraînements sont en pause",
       "title": "Aucun entraînement pour l’instant"
     }
   },

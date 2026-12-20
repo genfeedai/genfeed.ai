@@ -13,6 +13,7 @@ import { TrainingsOperationsController } from '@api/collections/trainings/contro
 import { TrainingsService } from '@api/collections/trainings/services/trainings.service';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { TrainingIntakeGuard } from '@api/helpers/guards/training-access/training-intake.guard';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
@@ -116,6 +117,8 @@ describe('TrainingsOperationsController', () => {
       .overrideGuard(BetterAuthGuard)
       .useValue({ canActivate: () => true })
       .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(TrainingIntakeGuard)
       .useValue({ canActivate: () => true })
       .compile();
 
