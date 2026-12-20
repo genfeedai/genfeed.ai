@@ -83,10 +83,21 @@ export class LlmDispatcherService {
     return typeof value === 'string' && value.trim().length > 0;
   }
 
-  /** Whether this model's calls run on the organization's own provider key. */
+  /**
+   * Whether this model's calls run on the organization's own provider key. A
+   * dedicated instance is billed, so it is not. A key that cannot be read
+   * throws: guessing would charge for a call the organization already pays for.
+   */
   async usesOwnKey(model: string, organizationId: string): Promise<boolean> {
-    const { apiKeyOverride } = await this.resolveRoute(model, organizationId);
-    return Boolean(apiKeyOverride);
+    if (
+      await this.dedicatedTextRouteService.isDedicatedModel(
+        organizationId,
+        model,
+      )
+    ) {
+      return false;
+    }
+    return (await this.resolveHostedRoute(model, organizationId)).route.isByok;
   }
 
   /**
@@ -176,6 +187,10 @@ export class LlmDispatcherService {
     ) {
       throw new Error('route_unavailable');
     }
+    return this.resolveHostedRoute(modelKey, organizationId);
+  }
+
+  private async resolveHostedRoute(modelKey: string, organizationId: string) {
     const preferred = this.preferredProviderForModel(modelKey);
     let provider = preferred;
     let key = await this.byokService.lookupApiKey(

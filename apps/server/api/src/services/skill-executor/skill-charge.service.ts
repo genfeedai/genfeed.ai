@@ -39,7 +39,7 @@ export class SkillChargeService {
         this.llmDispatcherService.usesOwnKey(model, context.organizationId),
       ),
     );
-    if (ownKeys.every(Boolean)) return work();
+    if (ownKeys.length > 0 && ownKeys.every(Boolean)) return work();
 
     return this.workChargeService.run(
       {

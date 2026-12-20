@@ -1,3 +1,4 @@
+import { waitForReplicatePrediction } from '@api/collections/images/services/providers/replicate-prediction-waiter.util';
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { ManagedInferenceProvider } from '@api/endpoints/v1/managed-inference/dto/managed-inference-request.dto';
 import { ManagedInferenceClientService } from '@api/endpoints/v1/managed-inference/managed-inference-client.service';
@@ -25,6 +26,8 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const FAL_IMAGE_MODEL = 'fal-ai/flux/dev';
+
+const REPLICATE_IMAGE_TIMEOUT_MS = 180_000;
 
 /** Replicate model a fal.ai capacity failure falls back to: the cheapest current FLUX. */
 const REPLICATE_FALLBACK_IMAGE_MODEL =
@@ -210,12 +213,17 @@ export class ImageGenerationHandler implements SkillHandler {
     return {
       ...size,
       byokProvider: ByokProvider.LEONARDOAI,
-      generate: (apiKey) =>
-        this.leonardoAIService.generateImage(
+      generate: async (apiKey) => {
+        const generationId = await this.leonardoAIService.generateImage(
           prompt,
           { ...size, style },
           apiKey,
-        ),
+        );
+        if (!generationId) {
+          throw new Error('Leonardo did not accept the image request');
+        }
+        return this.leonardoAIService.waitForImage(generationId, apiKey);
+      },
       input: { ...size, prompt, style },
       provider: ManagedInferenceProvider.LEONARDO,
       model: 'leonardo-image',
@@ -230,8 +238,22 @@ export class ImageGenerationHandler implements SkillHandler {
     return {
       ...size,
       byokProvider: ByokProvider.REPLICATE,
-      generate: (apiKey) =>
-        this.replicateService.runModel(model, input, apiKey),
+      generate: async (apiKey) => {
+        const predictionId = await this.replicateService.runModel(
+          model,
+          input,
+          apiKey,
+          undefined,
+          undefined,
+          false,
+        );
+        const [url] = await waitForReplicatePrediction(this.replicateService, {
+          apiKeyOverride: apiKey,
+          predictionId,
+          timeoutMs: REPLICATE_IMAGE_TIMEOUT_MS,
+        });
+        return url;
+      },
       input,
       provider: ManagedInferenceProvider.REPLICATE,
       model,

@@ -708,8 +708,27 @@ describe('LlmDispatcherService', () => {
       const model = 'anthropic/claude-sonnet-5';
       await expect(service.usesOwnKey(model, orgId)).resolves.toBe(false);
 
-      byokService.resolveApiKey.mockResolvedValue({ apiKey: 'byok-key' });
+      byokService.lookupApiKey.mockResolvedValue({ apiKey: 'byok-key' });
       await expect(service.usesOwnKey(model, orgId)).resolves.toBe(true);
+    });
+
+    it('does not count a billed dedicated model as the org key', async () => {
+      byokService.lookupApiKey.mockResolvedValue({ apiKey: 'byok-key' });
+      dedicatedTextRoute.isDedicatedModel.mockResolvedValue(true);
+
+      await expect(
+        service.usesOwnKey('dedicated/org-model', orgId),
+      ).resolves.toBe(false);
+    });
+
+    it('does not guess when the org key cannot be read', async () => {
+      byokService.lookupApiKey.mockRejectedValue(
+        new Error('decryption unavailable'),
+      );
+
+      await expect(
+        service.usesOwnKey('anthropic/claude-sonnet-5', orgId),
+      ).rejects.toThrow('decryption unavailable');
     });
   });
 

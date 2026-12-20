@@ -1,4 +1,5 @@
 import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
+import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { ContentWritingHandler } from '@api/services/skill-executor/handlers/content-writing.handler';
 import { SkillBrandBriefService } from '@api/services/skill-executor/skill-brand-brief.service';
@@ -44,15 +45,17 @@ describe('ContentWritingHandler', () => {
   };
 
   let ledger: ReturnType<typeof createSkillChargeLedger>;
+  let textTaskModel: ReturnType<typeof testTextTaskModel>;
 
   async function createHandler(
     options: Parameters<typeof createSkillChargeLedger>[0] = {},
   ) {
     ledger = createSkillChargeLedger(options);
+    textTaskModel = testTextTaskModel();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ContentWritingHandler,
-        { provide: TextTaskModelService, useValue: testTextTaskModel() },
+        { provide: TextTaskModelService, useValue: textTaskModel },
         {
           provide: ContentGeneratorService,
           useValue: mockContentGeneratorService,
@@ -316,6 +319,49 @@ describe('ContentWritingHandler', () => {
       mockLlmDispatcherService.chatCompletion.mockRejectedValue(
         new Error('provider down'),
       );
+
+      const result = await handler.execute(baseContext, post);
+
+      expect(result.content).toBe('Draft');
+      expect(ledger.charges).toEqual([]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
+
+    it('writes the draft on the model it checked for the charge', async () => {
+      await handler.execute(baseContext, { ...post, model: 'other/model' });
+
+      expect(
+        mockContentGeneratorService.generateContentWorkflow,
+      ).toHaveBeenCalledWith(
+        'owner-id',
+        'test-object-id',
+        expect.objectContaining({ model: LLM_DEFAULTS.contentWriting }),
+        true,
+      );
+    });
+
+    it('keeps and charges the draft when the rewrite model is retired', async () => {
+      textTaskModel.resolve.mockImplementation(async (_task, { explicit }) => {
+        if (explicit) throw new RetiredModelException(explicit, 'Old model');
+        return LLM_DEFAULTS.contentWriting;
+      });
+
+      const result = await handler.execute(baseContext, {
+        ...post,
+        model: 'old/model',
+      });
+
+      expect(result.content).toBe('Draft');
+      expect(ledger.charges).toEqual([GENERATE_CONTENT_TEXT_CREDITS]);
+    });
+
+    it('returns an uncharged template when no model is usable', async () => {
+      textTaskModel.resolve.mockRejectedValue(
+        new RetiredModelException('old/model', 'Old model'),
+      );
+      mockContentGeneratorService.generateContentWorkflow.mockResolvedValue([
+        { ...draft, isTemplate: true },
+      ]);
 
       const result = await handler.execute(baseContext, post);
 

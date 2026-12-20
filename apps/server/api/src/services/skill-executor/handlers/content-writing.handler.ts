@@ -8,7 +8,10 @@ import type {
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { SkillBrandBriefService } from '@api/services/skill-executor/skill-brand-brief.service';
 import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
-import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
+import {
+  type TextTaskModelScope,
+  TextTaskModelService,
+} from '@api/services/text-task-model/text-task-model.service';
 import {
   ActivitySource,
   ContentIntelligencePlatform,
@@ -68,11 +71,8 @@ export class ContentWritingHandler implements SkillHandler {
       organizationId: context.organizationId,
       platform: generationDto.platform,
     };
-    const draftModel = await this.textTaskModel.resolve(
-      'copywriting',
-      taskModel,
-    );
-    const rewriteModel = await this.textTaskModel.resolve('copywriting', {
+    const draftModel = await this.findModel(taskModel);
+    const rewriteModel = await this.findModel({
       ...taskModel,
       explicit: typeof params.model === 'string' ? params.model : null,
     });
@@ -81,7 +81,9 @@ export class ContentWritingHandler implements SkillHandler {
       context,
       {
         description: `Post: ${topic}`,
-        models: [draftModel, rewriteModel],
+        models: [draftModel, rewriteModel].filter(
+          (model) => model !== undefined,
+        ),
         source: ActivitySource.POST_GENERATION,
       },
       async () => {
@@ -89,18 +91,20 @@ export class ContentWritingHandler implements SkillHandler {
           await this.contentGeneratorService.generateContentWorkflow(
             context.userId,
             context.organizationId,
-            generationDto,
+            { ...generationDto, model: draftModel },
             true,
           );
         return {
           firstDraft,
-          rewritten: await this.rewrite(
-            context.organizationId,
-            rewriteModel,
-            harnessBrief,
-            firstDraft.content,
-            generationDto.platform,
-          ),
+          rewritten: rewriteModel
+            ? await this.rewrite(
+                context.organizationId,
+                rewriteModel,
+                harnessBrief,
+                firstDraft.content,
+                generationDto.platform,
+              )
+            : null,
         };
       },
       // A filled-in template that no model improved is not worth a charge.
@@ -119,6 +123,22 @@ export class ContentWritingHandler implements SkillHandler {
       skillSlug: 'content-writing',
       type: 'text',
     };
+  }
+
+  /**
+   * The model a pass runs on, or undefined when it has none, for example
+   * because it was retired. The draft then falls back to a filled-in template
+   * and the rewrite is skipped, so one missing model does not lose the post.
+   */
+  private async findModel(
+    scope: TextTaskModelScope,
+  ): Promise<string | undefined> {
+    try {
+      return await this.textTaskModel.resolve('copywriting', scope);
+    } catch (error: unknown) {
+      this.loggerService.warn('content-writing has no usable model', { error });
+      return undefined;
+    }
   }
 
   /** The draft rewritten to the brand brief, or null to keep the draft. */

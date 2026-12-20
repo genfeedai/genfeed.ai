@@ -25,11 +25,18 @@ describe('ImageGenerationHandler', () => {
 
   const mockLeonardoService = {
     generateImage: vi.fn(),
+    waitForImage: vi.fn(),
   };
 
   const mockReplicateService = {
+    getPrediction: vi.fn(),
     runModel: vi.fn(),
   };
+
+  function finishPrediction(prediction: Record<string, unknown>) {
+    mockReplicateService.runModel.mockResolvedValue('prediction-1');
+    mockReplicateService.getPrediction.mockResolvedValue(prediction);
+  }
 
   const mockManagedInferenceClientService = {
     generateImage: vi.fn(),
@@ -123,16 +130,34 @@ describe('ImageGenerationHandler', () => {
       source: 'byok',
     });
     mockLeonardoService.generateImage.mockResolvedValue('generation-123');
+    mockLeonardoService.waitForImage.mockResolvedValue(
+      'https://img.test/leonardo.jpg',
+    );
 
     const result = await handler.execute(baseContext, {
       model: ImageTaskModel.LEONARDO,
       prompt: 'sunset landscape',
     });
 
-    expect(result.mediaUrls).toEqual(['generation-123']);
+    expect(result.mediaUrls).toEqual(['https://img.test/leonardo.jpg']);
     expect(result.metadata).toEqual(
       expect.objectContaining({ model: ImageTaskModel.LEONARDO }),
     );
+  });
+
+  it('fails when Leonardo does not accept the request', async () => {
+    mockByokProviderFactoryService.resolveProvider.mockResolvedValue({
+      apiKey: 'leo-key',
+      source: 'byok',
+    });
+    mockLeonardoService.generateImage.mockResolvedValue(undefined);
+
+    await expect(
+      handler.execute(baseContext, {
+        model: ImageTaskModel.LEONARDO,
+        prompt: 'sunset landscape',
+      }),
+    ).rejects.toThrow('Leonardo did not accept the image request');
   });
 
   it('generates image draft from Replicate/SDXL model', async () => {
@@ -140,9 +165,10 @@ describe('ImageGenerationHandler', () => {
       apiKey: 'rep-key',
       source: 'byok',
     });
-    mockReplicateService.runModel.mockResolvedValue(
-      'https://img.test/sdxl.jpg',
-    );
+    finishPrediction({
+      output: ['https://img.test/sdxl.jpg'],
+      status: 'succeeded',
+    });
 
     const result = await handler.execute(baseContext, {
       model: ImageTaskModel.SDXL,
@@ -251,9 +277,10 @@ describe('ImageGenerationHandler', () => {
     const capacityError = new Error('rate limit exceeded');
     Object.assign(capacityError, { status: 429 });
     mockFalService.generateImage.mockRejectedValue(capacityError);
-    mockReplicateService.runModel.mockResolvedValue(
-      'https://img.test/rep-fallback.jpg',
-    );
+    finishPrediction({
+      output: ['https://img.test/rep-fallback.jpg'],
+      status: 'succeeded',
+    });
 
     const result = await handler.execute(baseContext, {
       model: ImageTaskModel.FAL,
@@ -271,6 +298,9 @@ describe('ImageGenerationHandler', () => {
       'black-forest-labs/flux-2-klein-4b',
       expect.objectContaining({ aspect_ratio: '1:1' }),
       'key',
+      undefined,
+      undefined,
+      false,
     );
   });
 
@@ -381,9 +411,10 @@ describe('ImageGenerationHandler', () => {
     it('needs no price on an installation without credits', async () => {
       vi.stubEnv('GENFEED_CLOUD', '');
       vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', '');
-      mockReplicateService.runModel.mockResolvedValue(
-        'https://img.test/sdxl.jpg',
-      );
+      finishPrediction({
+        output: ['https://img.test/sdxl.jpg'],
+        status: 'succeeded',
+      });
 
       const result = await handler.execute(baseContext, {
         ...request,
@@ -426,6 +457,40 @@ describe('ImageGenerationHandler', () => {
       expect(result.mediaUrls).toEqual(['https://img.test/1.jpg']);
       expect(ledger.charges).toEqual([FLUX_DEV_CREDITS]);
       expect(ledger.heldCredits()).toBe(0);
+    });
+
+    describe('on a provider that returns a job first', () => {
+      const replicateRequest = { ...request, model: ImageTaskModel.IMAGEN4 };
+
+      it('returns and charges the finished image, not the job', async () => {
+        finishPrediction({
+          output: ['https://img.test/imagen.jpg'],
+          status: 'succeeded',
+        });
+
+        const result = await handler.execute(baseContext, replicateRequest);
+
+        expect(result.mediaUrls).toEqual(['https://img.test/imagen.jpg']);
+        expect(ledger.charges).toHaveLength(1);
+        expect(ledger.heldCredits()).toBe(0);
+      });
+
+      it.each([
+        ['fails', { error: 'out of memory', status: 'failed' }],
+        ['returns nothing', { output: [], status: 'succeeded' }],
+      ])(
+        'leaves no charge and no hold when the job %s',
+        async (_case, prediction) => {
+          finishPrediction(prediction);
+
+          await expect(
+            handler.execute(baseContext, replicateRequest),
+          ).rejects.toThrow(/prediction/i);
+          expect(mockReplicateService.getPrediction).toHaveBeenCalled();
+          expect(ledger.charges).toEqual([]);
+          expect(ledger.heldCredits()).toBe(0);
+        },
+      );
     });
 
     it.each([
