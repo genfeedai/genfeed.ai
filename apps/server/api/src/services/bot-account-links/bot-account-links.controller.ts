@@ -4,6 +4,7 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
 import {
   BotAccountLinkCodeDto,
@@ -50,6 +51,7 @@ export class BotAccountLinksController {
   constructor(private readonly links: BotAccountLinksService) {}
 
   @Get()
+  @TenantReadPolicy('owner')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
     summary: 'List the chat accounts the person connected to this workspace',
