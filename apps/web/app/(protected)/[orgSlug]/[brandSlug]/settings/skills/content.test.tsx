@@ -974,6 +974,25 @@ describe('BrandSettingsSkillsPage', () => {
       expect(forkSkillMock).not.toHaveBeenCalled();
     },
   );
+  it('puts Import package in the page header and shows the import box only once opened', async () => {
+    render(<BrandSettingsSkillsPage />);
+    const importButton = await screen.findByRole('button', {
+      name: 'Import package',
+    });
+
+    expect(
+      importButton.closest('[data-testid="section-topbar-actions"]'),
+    ).not.toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Import a skill' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(importButton);
+
+    expect(
+      screen.getByRole('region', { name: 'Import a skill' }),
+    ).toBeInTheDocument();
+  });
   it('keeps a completed import locked after its detail is closed until explicit recovery', async () => {
     importSkillMock.mockResolvedValue(importedFixture());
     getSkillMock.mockResolvedValue(importedFixture());
