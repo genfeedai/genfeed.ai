@@ -6,7 +6,7 @@ import {
   getBrandOrganizationSlug,
 } from '@contexts/user/brand-context/brand-context.helpers';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
-import { ModalEnum } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ModalEnum } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   EMPTY_PAGE_TOTALS,
@@ -790,6 +790,15 @@ export default function BrandSettingsSkillsPage() {
     );
   }
 
+  const isCatalogBusy =
+    isLoading || isTogglingSkill || pendingSlugs.size > 0 || isPending;
+  const updateImportFields = (
+    fields: Partial<typeof initialState.importFields>,
+  ) => {
+    if (!lifecycleRef.current.pendingId && !lifecycleRef.current.importSent)
+      dispatch({ type: 'IMPORT_FIELDS', fields });
+  };
+
   if (catalogScopeKeyRef.current !== scopeKey)
     return <Loading isFullSize={false} />;
 
@@ -824,6 +833,29 @@ export default function BrandSettingsSkillsPage() {
       refresh={<ButtonRefresh onClick={() => void refreshCatalog()} />}
       right={
         <SubbarControls
+          secondaryActions={
+            <Button
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+              label={translate('import.action')}
+              isDisabled={
+                isCatalogBusy ||
+                state.isImporting ||
+                state.isImportLocked ||
+                Boolean(selectedSkillId)
+              }
+              onClick={() => {
+                if (
+                  isScopeMatch &&
+                  !lifecycleRef.current.pendingId &&
+                  !lifecycleRef.current.selectedId &&
+                  !lifecycleRef.current.importSent &&
+                  !Object.values(ModalEnum).some((modal) => isModalOpen(modal))
+                )
+                  dispatch({ type: 'IMPORT_OPEN' });
+              }}
+            />
+          }
           primaryAction={
             <SkillAgentAction agentHref={href(APP_ROUTES.AGENT.ROOT)} />
           }
@@ -837,93 +869,47 @@ export default function BrandSettingsSkillsPage() {
         </Alert>
       ) : null}
 
-      <InsetSurface className="mb-4" density="compact">
-        <div className="grid gap-3">
-          <Button
-            label={translate('import.action')}
-            isDisabled={
-              isLoading ||
-              isTogglingSkill ||
-              pendingSlugs.size > 0 ||
-              isPending ||
-              state.isImporting ||
-              state.isImportLocked ||
-              Boolean(selectedSkillId)
-            }
-            onClick={() => {
-              if (
-                isScopeMatch &&
-                !lifecycleRef.current.pendingId &&
-                !lifecycleRef.current.selectedId &&
-                !lifecycleRef.current.importSent &&
-                !Object.values(ModalEnum).some((modal) => isModalOpen(modal))
-              )
-                dispatch({ type: 'IMPORT_OPEN' });
-            }}
-          />
-          {state.isImportOpen && !selectedSkillId ? (
-            <section
-              aria-label={translate('import.title')}
-              className="grid gap-3"
-            >
-              <p className="text-sm text-muted-foreground">
-                {translate('import.description')}
-              </p>
-              <SkillImportForm
-                {...state.importFields}
-                labels={importLabels}
-                error={state.importError ?? undefined}
-                isDisabled={
-                  state.isImportLocked ||
-                  isPending ||
-                  isLoading ||
-                  isTogglingSkill ||
-                  pendingSlugs.size > 0
-                }
-                isSubmitting={state.isImporting}
-                scopeKey={scopeKey}
-                resetKey={state.importResetKey}
-                onFilesChange={(files) => {
-                  if (
-                    !lifecycleRef.current.pendingId &&
-                    !lifecycleRef.current.importSent
-                  )
-                    dispatch({ type: 'IMPORT_FIELDS', fields: { files } });
-                }}
-                onSlugChange={(slug) => {
-                  if (
-                    !lifecycleRef.current.pendingId &&
-                    !lifecycleRef.current.importSent
-                  )
-                    dispatch({ type: 'IMPORT_FIELDS', fields: { slug } });
-                }}
-                onSourceUrlChange={(sourceUrl) => {
-                  if (
-                    !lifecycleRef.current.pendingId &&
-                    !lifecycleRef.current.importSent
-                  )
-                    dispatch({ type: 'IMPORT_FIELDS', fields: { sourceUrl } });
-                }}
-                onChecksumChange={(checksum) => {
-                  if (
-                    !lifecycleRef.current.pendingId &&
-                    !lifecycleRef.current.importSent
-                  )
-                    dispatch({ type: 'IMPORT_FIELDS', fields: { checksum } });
-                }}
-                onImport={handleImportSkill}
+      {(state.isImportOpen || state.isImportLocked) && !selectedSkillId ? (
+        <InsetSurface className="mb-4" density="compact">
+          <div className="grid gap-3">
+            {state.isImportOpen ? (
+              <section
+                aria-label={translate('import.title')}
+                className="grid gap-3"
+              >
+                <p className="text-sm text-muted-foreground">
+                  {translate('import.description')}
+                </p>
+                <SkillImportForm
+                  {...state.importFields}
+                  labels={importLabels}
+                  error={state.importError ?? undefined}
+                  isDisabled={state.isImportLocked || isCatalogBusy}
+                  isSubmitting={state.isImporting}
+                  scopeKey={scopeKey}
+                  resetKey={state.importResetKey}
+                  onFilesChange={(files) => updateImportFields({ files })}
+                  onSlugChange={(slug) => updateImportFields({ slug })}
+                  onSourceUrlChange={(sourceUrl) =>
+                    updateImportFields({ sourceUrl })
+                  }
+                  onChecksumChange={(checksum) =>
+                    updateImportFields({ checksum })
+                  }
+                  onImport={handleImportSkill}
+                />
+              </section>
+            ) : null}
+            {state.isImportLocked ? (
+              <Button
+                label={translate('import.reset')}
+                isDisabled={state.isImporting || isPending}
+                onClick={() => void refreshCatalog()}
               />
-            </section>
-          ) : null}
-          {state.isImportLocked && !selectedSkillId ? (
-            <Button
-              label={translate('import.reset')}
-              isDisabled={state.isImporting || isPending}
-              onClick={() => void refreshCatalog()}
-            />
-          ) : null}
-        </div>
-      </InsetSurface>
+            ) : null}
+          </div>
+        </InsetSurface>
+      ) : null}
 
       <InsetSurface className="mb-4" density="compact">
         <Switch
