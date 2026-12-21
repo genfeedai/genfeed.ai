@@ -957,18 +957,16 @@ export function createAgentStreamController(
           entry.pendingCompletionRef.current !== pending
         )
           return;
-        if (entry.revision !== revision) {
-          scheduleCompletionWatchdog();
-          return;
-        }
-        const status = mapSnapshotRunStatus(snapshot.activeRun?.status);
+        // Newer events arrived, or the thread moved to another run: keep watching.
         if (
-          snapshot.activeRun?.runId &&
-          snapshot.activeRun.runId !== pending.runId
+          entry.revision !== revision ||
+          (snapshot.activeRun?.runId &&
+            snapshot.activeRun.runId !== pending.runId)
         ) {
           scheduleCompletionWatchdog();
           return;
         }
+        const status = mapSnapshotRunStatus(snapshot.activeRun?.status);
         entry.needsReconciliation = false;
         useAgentChatStore
           .getState()
