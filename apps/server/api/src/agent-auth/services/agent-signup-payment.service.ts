@@ -17,6 +17,7 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import Stripe from 'stripe';
 
 /** Stripe takes 30 minutes to 24 hours; both ends leave room for clock drift. */
 const MIN_CHECKOUT_MS = 31 * MINUTE_MS;
@@ -52,6 +53,24 @@ export class AgentSignupPaymentService {
   ) {}
 
   async getPayment(user: AuthenticatedUser): Promise<AgentSignupPayment> {
+    try {
+      return await this.preparePayment(user);
+    } catch (error) {
+      // Whatever Stripe refused (our own expired key, an outage), the agent
+      // can only wait: Stripe's status and message stay in the logs.
+      if (error instanceof Stripe.errors.StripeError) {
+        throw new ServiceUnavailableException(
+          'Payments are not available right now. Try again later.',
+          { cause: error },
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async preparePayment(
+    user: AuthenticatedUser,
+  ): Promise<AgentSignupPayment> {
     const signup = await this.findSignup(user);
     if (signup.paidAt) {
       return this.describePaid(signup.checkoutSessionId);
