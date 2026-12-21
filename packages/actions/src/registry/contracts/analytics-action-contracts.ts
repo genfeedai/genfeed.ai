@@ -1,4 +1,5 @@
 import type { ActionContractSchemas } from './action-contract.interface';
+import { INITIATING_ACTOR } from './knowledge-source-action-contracts';
 import {
   arraySchema,
   BOOLEAN_SCHEMA,
@@ -9,6 +10,7 @@ import {
   STRING_SCHEMA,
 } from './schema-builders';
 
+/** One discovered post, passed unchanged from discovery to its collect action. */
 const ANALYTICS_POST = closedObjectSchema(
   {
     attemptKey: STRING_SCHEMA,
@@ -16,6 +18,9 @@ const ANALYTICS_POST = closedObjectSchema(
     credentialId: STRING_SCHEMA,
     externalId: STRING_SCHEMA,
     id: STRING_SCHEMA,
+    initiatingActor: INITIATING_ACTOR,
+    isComment: BOOLEAN_SCHEMA,
+    isVideo: BOOLEAN_SCHEMA,
     organizationId: STRING_SCHEMA,
     platform: STRING_SCHEMA,
   },

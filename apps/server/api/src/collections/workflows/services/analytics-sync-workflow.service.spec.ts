@@ -25,6 +25,35 @@ import { Prisma } from '@genfeedai/prisma';
 import { compileActionContract } from '@genfeedai/workflows/engine';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+/** Runs a discovery through the contracts the engine enforces, up to the collect action. */
+function expectContractsAccept(
+  discovered: { posts: unknown[] },
+  collectActionId: string,
+): void {
+  const provenance = {
+    nodeId: 'node',
+    runId: 'run',
+    workflowId: 'workflow',
+    workflowVersionId: 'version',
+  };
+  const contractFor = (actionId: string) => {
+    const action = getActionDefinition(actionId);
+    if (!action) throw new Error(`Missing action ${actionId}`);
+    return compileActionContract(actionId, {
+      inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+      outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+    });
+  };
+  expect(discovered.posts.length).toBeGreaterThan(0);
+  contractFor('analytics.posts.discover').validateOutput(
+    discovered,
+    provenance,
+  );
+  for (const item of discovered.posts) {
+    contractFor(collectActionId).validateInput({ item }, provenance);
+  }
+}
+
 describe('AnalyticsSyncWorkflowService', () => {
   const posts = { findAll: vi.fn() };
   const collectionState = { markPending: vi.fn() };
@@ -109,6 +138,7 @@ describe('AnalyticsSyncWorkflowService', () => {
       context,
     );
     expect(discovered.posts[0]).toMatchObject({ isVideo: true });
+    expectContractsAccept(discovered, 'analytics.facebook.collect');
     providerCollection.collectFacebook.mockResolvedValue({ context: account });
     await service.collectFacebook({ item: discovered.posts[0] }, context);
     expect(providerCollection.collectFacebook).toHaveBeenCalledWith(
@@ -140,12 +170,19 @@ describe('AnalyticsSyncWorkflowService', () => {
           },
         ],
       });
-      const { posts: items } = await service.discoverPosts(
+      const discovered = await service.discoverPosts(
         'org-1',
         { platforms: [name] },
         context,
       );
+      const { posts: items } = discovered;
       expect(items[0]?.isComment).toBe(isComment);
+      expectContractsAccept(
+        discovered,
+        platform === CredentialPlatform.THREADS
+          ? 'analytics.threads.collect'
+          : 'analytics.social.collect',
+      );
 
       if (platform !== CredentialPlatform.INSTAGRAM) return;
       social.collect.mockResolvedValue(account);
@@ -794,6 +831,7 @@ describe('AnalyticsSyncWorkflowService', () => {
       expect(discovered.posts[0]).toMatchObject({
         initiatingActor: CHAIN_ACTOR,
       });
+      expectContractsAccept(discovered, 'analytics.twitter.collect');
     });
 
     it('stamps nothing for an actor-less sweep', async () => {

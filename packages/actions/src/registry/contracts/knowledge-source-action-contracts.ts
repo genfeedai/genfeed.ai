@@ -14,7 +14,7 @@ import {
  * queues the run and carries it on every request, so the contract must name it:
  * a closed request rejects it before the first node runs.
  */
-const INITIATING_ACTOR = closedObjectSchema(
+export const INITIATING_ACTOR = closedObjectSchema(
   {
     apiKeyId: STRING_SCHEMA,
     isApiKey: BOOLEAN_SCHEMA,
