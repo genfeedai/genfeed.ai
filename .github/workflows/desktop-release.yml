@@ -293,14 +293,6 @@ jobs:
           name: genfeed-desktop-macos
           path: release
 
-      # The checksum comes from the manifest the build wrote beside the
-      # artifacts — the same bytes that were signed, notarized, and uploaded.
-      - name: Render the cask
-        run: |
-          bun run scripts/desktop/render-cask.ts \
-            release/genfeed-desktop-release.json \
-            --out "$RUNNER_TEMP/genfeed.rb"
-
       # GITHUB_TOKEN cannot write to another repository. The Genfeed bot App
       # can, and the tap's ruleset lets it push to main without a pull request.
       - name: Mint Homebrew tap token (Genfeed bot App)
@@ -315,7 +307,7 @@ jobs:
 
       # The GitHub release is already published at this point, so a failure here
       # leaves only the cask behind, and this job can be re-run on its own.
-      - name: Push the cask to genfeedai/homebrew-tap
+      - name: Render the cask and push it to genfeedai/homebrew-tap
         env:
           TAP_TOKEN: ${{ steps.tap-token.outputs.token }}
         run: |
@@ -323,8 +315,13 @@ jobs:
             "https://x-access-token:${TAP_TOKEN}@github.com/genfeedai/homebrew-tap.git" \
             "$RUNNER_TEMP/tap"
 
+          # The checksum comes from the manifest the build wrote beside the
+          # artifacts — the same bytes that were signed, notarized, and uploaded.
+          # Rendering over the tap's cask refuses to replace a newer version.
           mkdir -p "$RUNNER_TEMP/tap/Casks"
-          cp "$RUNNER_TEMP/genfeed.rb" "$RUNNER_TEMP/tap/Casks/genfeed.rb"
+          bun run scripts/desktop/render-cask.ts \
+            release/genfeed-desktop-release.json \
+            --out "$RUNNER_TEMP/tap/Casks/genfeed.rb"
 
           cd "$RUNNER_TEMP/tap"
 
