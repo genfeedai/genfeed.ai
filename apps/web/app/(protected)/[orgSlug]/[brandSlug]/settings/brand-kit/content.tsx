@@ -212,13 +212,17 @@ export default function BrandKitPage() {
         <DialogContent showCloseButton={workflow !== 'scan'} size="lg">
           <BrandKitReviewActionsProvider>
             {workflow === 'scan' ? (
-              <DialogHeader className="flex-row items-start gap-3 text-left">
-                <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-3">
-                  <DialogTitle className="shrink-0">{t('scan')}</DialogTitle>
+              <>
+                <DialogHeader className="flex-row items-center gap-3 text-left">
+                  <DialogTitle className="min-w-0 flex-1">
+                    {t('scan')}
+                  </DialogTitle>
+                  <DialogHeaderClose />
+                </DialogHeader>
+                <div className="px-6 empty:hidden">
                   <BrandKitReviewApplyBar />
                 </div>
-                <DialogHeaderClose />
-              </DialogHeader>
+              </>
             ) : (
               <DialogHeader className="pr-10 text-left">
                 <DialogTitle>{t('manualImport')}</DialogTitle>

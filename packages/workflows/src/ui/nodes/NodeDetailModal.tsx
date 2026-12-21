@@ -125,17 +125,13 @@ function previewReducer(
 }
 
 function NodeDetailHeader({
-  displayUrl,
   nodeLabel,
   nodeTypeLabel,
   onClose,
-  onDownload,
 }: {
-  displayUrl: string | null | undefined;
   nodeLabel: string;
   nodeTypeLabel: string;
   onClose: () => void;
-  onDownload: () => void;
 }) {
   return (
     <div className="flex items-center justify-between px-4 py-3 border-b border-border">
@@ -146,17 +142,6 @@ function NodeDetailHeader({
         </Badge>
       </div>
       <div className="flex items-center gap-2">
-        {displayUrl && (
-          <Button
-            withWrapper={false}
-            variant={ButtonVariant.SECONDARY}
-            size={ButtonSize.SM}
-            onClick={onDownload}
-          >
-            <Download className="size-4 mr-1" />
-            Download
-          </Button>
-        )}
         <Button
           ariaLabel="Close"
           withWrapper={false}
@@ -575,12 +560,26 @@ export function NodeDetailModal() {
         size="full"
       >
         <NodeDetailHeader
-          displayUrl={displayUrl}
           nodeLabel={nodeData.label}
           nodeTypeLabel={nodeDef.label}
           onClose={closeNodeDetailModal}
-          onDownload={handleDownload}
         />
+        {displayUrl && (
+          <div
+            className="flex items-center gap-2 border-b border-border px-4 py-2"
+            data-testid="node-detail-toolbar"
+          >
+            <Button
+              withWrapper={false}
+              variant={ButtonVariant.SECONDARY}
+              size={ButtonSize.SM}
+              onClick={handleDownload}
+            >
+              <Download className="size-4 mr-1" />
+              Download
+            </Button>
+          </div>
+        )}
 
         {/* Content */}
         <DialogBody scrollable={false} className="overflow-hidden">

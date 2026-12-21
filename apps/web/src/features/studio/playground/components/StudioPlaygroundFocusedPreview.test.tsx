@@ -172,12 +172,14 @@ describe('focused Playground iteration', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
-  it('keeps the close button in one row with previous and next', () => {
+  it('keeps previous and next out of the header, which holds only the title and Close', () => {
     renderPreview();
     const close = screen.getByRole('button', { name: 'Close' });
     const next = screen.getByRole('button', { name: 'Next asset' });
-    expect(close.parentElement).toBe(next.parentElement);
-    expect(next.nextElementSibling).toBe(close);
+    const toolbar = screen.getByTestId('studio-focused-preview-toolbar');
+    expect(close.parentElement?.querySelectorAll('button')).toHaveLength(1);
+    expect(close.parentElement).not.toContainElement(next);
+    expect(toolbar).toContainElement(next);
   });
   it('leaves Escape to a text editor before closing', async () => {
     const onClose = vi.fn();

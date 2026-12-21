@@ -108,10 +108,13 @@ describe('WorkflowCanvasModal', () => {
     const run = screen.getByRole('button', { name: 'Run' });
     // The close button is the last control of the header row.
     const header = screen.getByRole('button', { name: 'Close' }).parentElement;
+    const toolbar = screen.getByTestId('workflow-canvas-modal-toolbar');
+    const fullPage = screen.getByRole('link', { name: 'Open full page' });
     expect(header).not.toContainElement(run);
-    expect(
-      screen.getByTestId('workflow-canvas-modal-toolbar'),
-    ).toContainElement(run);
+    expect(header).not.toContainElement(fullPage);
+    expect(header?.querySelectorAll('button, a')).toHaveLength(1);
+    expect(toolbar).toContainElement(run);
+    expect(toolbar).toContainElement(fullPage);
   });
 
   it("links to the workflow's full page", () => {

@@ -117,28 +117,12 @@ export default function WorkflowCanvasModal(): ReactElement | null {
         <DialogHeader className="h-12 min-w-0 flex-row items-center gap-x-3 border-b border-border py-0 pl-5 pr-2">
           <DialogTitle className="sr-only">{translate('workflow')}</DialogTitle>
           <div className="min-w-0 flex-1 truncate" ref={refs.titleElement} />
-          <Button
-            asChild
-            size={ButtonSize.ICON}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          >
-            <Link
-              aria-label={translatePanel('openFullPage')}
-              href={activeHref(
-                `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${encodeURIComponent(workflowId)}`,
-              )}
-              title={translatePanel('openFullPage')}
-            >
-              <ExternalLink aria-hidden="true" className="size-4" />
-            </Link>
-          </Button>
           <DialogHeaderClose ariaLabel={translateIcon('close')} />
         </DialogHeader>
         {/* The editor's own buttons sit in the canvas, under the window header:
-            the header is the title, the full-page link and close. */}
+            the header is the title and close. */}
         <div
-          className="hidden min-h-12 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-5 py-2 has-[>div>*]:flex"
+          className="flex min-h-12 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-5 py-2"
           data-testid="workflow-canvas-modal-toolbar"
         >
           <div
@@ -163,6 +147,22 @@ export default function WorkflowCanvasModal(): ReactElement | null {
             data-testid="page-header-primary"
             ref={refs.primaryElement}
           />
+          <Button
+            asChild
+            size={ButtonSize.ICON}
+            variant={ButtonVariant.GHOST}
+            withWrapper={false}
+          >
+            <Link
+              aria-label={translatePanel('openFullPage')}
+              href={activeHref(
+                `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${encodeURIComponent(workflowId)}`,
+              )}
+              title={translatePanel('openFullPage')}
+            >
+              <ExternalLink aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
         </div>
         <PageHeaderSlotContext.Provider value={slot}>
           <AppPageIntlProvider pages={messages}>
