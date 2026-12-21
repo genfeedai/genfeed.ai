@@ -2,24 +2,13 @@ import {
   CredentialRefreshRejectedException,
   CredentialRefreshTargetMissingException,
 } from '@api/collections/credentials/credential-refresh-rejected.exception';
+import { CredentialRefresherRegistry } from '@api/collections/credentials/services/credential-refresher.registry';
 import {
   type CredentialDocument,
   SERVER_TOKENS,
   type ServerCredentialStore,
 } from '@api/index';
 import { isConnectFailure } from '@api/services/integrations/_shared/connect-failure.util';
-import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
-import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
-import { GoogleBusinessService } from '@api/services/integrations/google-business/services/google-business.service';
-import { GoogleSearchConsoleService } from '@api/services/integrations/google-search-console/services/google-search-console.service';
-import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
-import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
-import { PinterestService } from '@api/services/integrations/pinterest/services/pinterest.service';
-import { RedditService } from '@api/services/integrations/reddit/services/reddit.service';
-import { ThreadsService } from '@api/services/integrations/threads/services/threads.service';
-import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
-import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
-import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
 import {
   CredentialPlatform,
@@ -61,14 +50,6 @@ const SKIP_REPORT_WHEN_TOKEN_LASTS_MS = 90 * 60 * 1000;
 const CREDENTIAL_REFRESH_ATTEMPTS = 3;
 const CREDENTIAL_REFRESH_BACKOFF_MS = 60 * 1000;
 
-interface TokenRefreshService {
-  refreshToken(
-    orgId: string,
-    brandId: string,
-    credentialId?: string,
-  ): Promise<unknown>;
-}
-
 export interface RefreshResult {
   credentialId: unknown;
   success: boolean;
@@ -85,45 +66,15 @@ function isFinalRefreshFailure(error: unknown): boolean {
 @Injectable()
 export class CronCredentialsService {
   private readonly constructorName: string = String(this.constructor.name);
-  private readonly platformRefreshers: Map<
-    CredentialPlatform,
-    TokenRefreshService
-  >;
 
   constructor(
     private readonly logger: LoggerService,
     @Inject(SERVER_TOKENS.credentials)
     private readonly credentialsService: ServerCredentialStore,
-    private readonly facebookService: FacebookService,
-    private readonly googleAdsService: GoogleAdsService,
-    private readonly googleBusinessService: GoogleBusinessService,
-    private readonly instagramService: InstagramService,
-    private readonly linkedInService: LinkedInService,
-    private readonly pinterestService: PinterestService,
-    private readonly redditService: RedditService,
-    private readonly threadsService: ThreadsService,
-    private readonly tiktokService: TiktokService,
-    private readonly twitterService: TwitterService,
-    private readonly youtubeService: YoutubeService,
+    private readonly refresherRegistry: CredentialRefresherRegistry,
     @InjectQueue(CREDENTIAL_REFRESH_QUEUE)
     private readonly refreshQueue: Queue<CredentialRefreshJobData>,
-    private readonly searchConsole: GoogleSearchConsoleService,
-  ) {
-    this.platformRefreshers = new Map<CredentialPlatform, TokenRefreshService>([
-      [CredentialPlatform.FACEBOOK, this.facebookService],
-      [CredentialPlatform.GOOGLE_ADS, this.googleAdsService],
-      [CredentialPlatform.GOOGLE_SEARCH_CONSOLE, this.searchConsole],
-      [CredentialPlatform.GOOGLE_BUSINESS, this.googleBusinessService],
-      [CredentialPlatform.INSTAGRAM, this.instagramService],
-      [CredentialPlatform.LINKEDIN, this.linkedInService],
-      [CredentialPlatform.PINTEREST, this.pinterestService],
-      [CredentialPlatform.REDDIT, this.redditService],
-      [CredentialPlatform.THREADS, this.threadsService],
-      [CredentialPlatform.TIKTOK, this.tiktokService],
-      [CredentialPlatform.TWITTER, this.twitterService],
-      [CredentialPlatform.YOUTUBE, this.youtubeService],
-    ]);
-  }
+  ) {}
 
   /**
    * Run every hour. Finds the connected credentials whose token expires soon
@@ -313,7 +264,7 @@ export class CronCredentialsService {
         String(credential.platform ?? ''),
       );
       const refresher = platform
-        ? this.platformRefreshers.get(platform)
+        ? this.refresherRegistry.get(platform)
         : undefined;
 
       if (!refresher) {

@@ -1,14 +1,13 @@
 import { hiddenYoutubeWhere } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { CredentialRefreshRejectedException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import { UpdateCredentialDto } from '@api/collections/credentials/dto/update-credential.dto';
 import { type CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
+import { CredentialRefresherRegistry } from '@api/collections/credentials/services/credential-refresher.registry';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { toCredentialPlatform } from '@api/collections/credentials/utils/credential-platform.util';
 import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
-import {
-  REFRESH_CREDENTIAL_SELECT,
-  type TokenRefreshService,
-} from '@api/collections/credentials/utils/credential-token-refresh.util';
+import { REFRESH_CREDENTIAL_SELECT } from '@api/collections/credentials/utils/credential-token-refresh.util';
 import { CreateTagDto } from '@api/collections/tags/dto/create-tag.dto';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -28,16 +27,7 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
-import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
-import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
-import { GoogleSearchConsoleService } from '@api/services/integrations/google-search-console/services/google-search-console.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
-import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
-import { PinterestService } from '@api/services/integrations/pinterest/services/pinterest.service';
-import { RedditService } from '@api/services/integrations/reddit/services/reddit.service';
-import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
-import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
-import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import { ApiKeyScope, CredentialPlatform } from '@genfeedai/contracts';
 import type {
@@ -72,40 +62,12 @@ import type { Request } from 'express';
 @UseGuards(RolesGuard)
 export class CredentialsController {
   private readonly constructorName: string = String(this.constructor.name);
-  private readonly platformRefreshers: Map<
-    CredentialPlatform,
-    TokenRefreshService
-  >;
 
   constructor(
     private readonly credentialsService: CredentialsService,
-    private readonly facebookService: FacebookService,
-    private readonly googleAdsService: GoogleAdsService,
-    private readonly googleSearchConsoleService: GoogleSearchConsoleService,
     private readonly instagramService: InstagramService,
-    private readonly linkedInService: LinkedInService,
-    private readonly pinterestService: PinterestService,
-    private readonly redditService: RedditService,
-    private readonly tiktokService: TiktokService,
-    private readonly twitterService: TwitterService,
-    private readonly youtubeService: YoutubeService,
-  ) {
-    this.platformRefreshers = new Map<CredentialPlatform, TokenRefreshService>([
-      [CredentialPlatform.FACEBOOK, this.facebookService],
-      [CredentialPlatform.GOOGLE_ADS, this.googleAdsService],
-      [
-        CredentialPlatform.GOOGLE_SEARCH_CONSOLE,
-        this.googleSearchConsoleService,
-      ],
-      [CredentialPlatform.INSTAGRAM, this.instagramService],
-      [CredentialPlatform.LINKEDIN, this.linkedInService],
-      [CredentialPlatform.PINTEREST, this.pinterestService],
-      [CredentialPlatform.REDDIT, this.redditService],
-      [CredentialPlatform.TIKTOK, this.tiktokService],
-      [CredentialPlatform.TWITTER, this.twitterService],
-      [CredentialPlatform.YOUTUBE, this.youtubeService],
-    ]);
-  }
+    private readonly refresherRegistry: CredentialRefresherRegistry,
+  ) {}
 
   @RequiredScopes(...API_KEY_CONNECTED_ACCOUNT_READ_SCOPES)
   @Get()
@@ -199,7 +161,7 @@ export class CredentialsController {
     }
 
     const platform = toCredentialPlatform(credential.platform);
-    const refresher = this.platformRefreshers.get(platform);
+    const refresher = this.refresherRegistry.get(platform);
 
     if (!refresher) {
       throw new HttpException(
@@ -234,18 +196,38 @@ export class CredentialsController {
       return updatedCredential
         ? serializeSingle(request, CredentialSerializer, updatedCredential)
         : returnNotFound(this.constructorName, credentialId);
-    } catch {
-      const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer({
-        brandId,
-        credentialId: credential.id,
-        organizationId,
-        platform,
-        store: this.credentialsService,
-        usedAccessToken: credential.accessToken,
-        usedRefreshToken: credential.refreshToken,
-      });
-      if (refreshed) {
-        return serializeSingle(request, CredentialSerializer, refreshed);
+    } catch (error: unknown) {
+      // Only the provider rejecting the grant disconnects the account.
+      if (error instanceof CredentialRefreshRejectedException) {
+        const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer(
+          {
+            brandId,
+            credentialId: credential.id,
+            organizationId,
+            platform,
+            store: this.credentialsService,
+            usedAccessToken: credential.accessToken,
+            usedRefreshToken: credential.refreshToken,
+          },
+        );
+        if (refreshed) {
+          return serializeSingle(request, CredentialSerializer, refreshed);
+        }
+      } else {
+        // Some providers disconnect the account themselves before throwing.
+        const current = await this.credentialsService.findOne({
+          id: credential.id,
+          organizationId,
+        });
+        if (current?.isConnected) {
+          throw new HttpException(
+            {
+              detail: 'The provider could not refresh the token. Try again.',
+              title: 'Token Refresh Unavailable',
+            },
+            HttpStatus.BAD_GATEWAY,
+          );
+        }
       }
 
       throw new HttpException(
