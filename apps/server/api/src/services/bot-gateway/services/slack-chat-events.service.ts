@@ -35,6 +35,7 @@ export class SlackChatEventsService {
   async removeInstallation(body: unknown): Promise<boolean> {
     const teamId = this.chat.readUninstall(body);
     if (!teamId) return false;
+    // sql-risk-audit: ignore unbounded-read -- Bounded by the brands that installed the app in one Slack workspace.
     // tenant-scope-ignore: Slack signed the removal for this workspace, and its team id names the installations; the event carries no organization
     const installations = await this.prisma.credential.findMany({
       select: { id: true },
