@@ -113,9 +113,12 @@ describe('ReplicatePromptBuilder', () => {
       );
     });
 
-    it('should return true for models containing REPLICATE_OWNER', () => {
-      const customModel = 'genfeedai/custom-model:v1' as string;
-      expect(builder.supportsModel(customModel)).toBe(true);
+    it("should return true for an organization's trained model", () => {
+      expect(builder.supportsModel('genfeedai/acme/flower-style')).toBe(true);
+    });
+
+    it('should return false for an unknown key that only names the owner', () => {
+      expect(builder.supportsModel('genfeedai/custom-model:v1')).toBe(false);
     });
 
     it('should return false for non-Replicate models', () => {
@@ -1010,28 +1013,41 @@ describe('ReplicatePromptBuilder', () => {
     });
   });
 
-  describe('buildPrompt - Custom Models', () => {
-    it('should handle custom trained models via generic image builder', () => {
-      const customModel = 'genfeedai/custom-flux:v1' as string;
-      (mockConfigService.get as vi.Mock).mockReturnValue('genfeedai');
-
+  describe('buildPrompt - trained models', () => {
+    it("sends a trained model's fields, not the generic image builder's", () => {
       const result = builder.buildPrompt(
-        customModel,
+        'genfeedai/acme/flower-style',
         createParams({
           height: 1024,
           modelCategory: ModelCategory.IMAGE,
-          outputs: 2,
-          references: ['https://example.com/ref.jpg'],
+          width: 1024,
+        }),
+        'FLWRSTYL a bouquet on a table',
+      );
+
+      expect(result).toEqual({
+        aspect_ratio: '1:1',
+        disable_safety_checker: true,
+        num_outputs: 1,
+        output_format: 'jpg',
+        output_quality: 80,
+        prompt: 'FLWRSTYL a bouquet on a table',
+      });
+    });
+
+    it('passes a seed only when one is asked for', () => {
+      const result = builder.buildPrompt(
+        'genfeedai/acme/flower-style',
+        createParams({
+          height: 1024,
+          modelCategory: ModelCategory.IMAGE,
           seed: 42,
           width: 1024,
         }),
-        'A custom generation',
+        'FLWRSTYL a bouquet',
       );
 
-      // Routed through generic image builder (catch-all)
-      expect(result.prompt).toBe('A custom generation');
       expect(result.seed).toBe(42);
-      expect(result.aspect_ratio).toBeDefined();
     });
   });
 

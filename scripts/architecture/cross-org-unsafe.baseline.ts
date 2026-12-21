@@ -180,20 +180,21 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // again (operator-override recording and schema inlining above them). #12845
     // adds a capability-column import and fill above them; the priced-size filter
     // adds a profile import and a call argument. The OpenRouter token-rate import
-    // and the pending-price guard in registry approval move them again.
+    // and the pending-price guard in registry approval move them again. The
+    // trained-model registration import (#14049) moves them once more.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 613,
+      line: 618,
     },
     // #6120: superadmin registry approve.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 739,
+      line: 744,
     },
     // #6120: superadmin registry reject.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 869,
+      line: 874,
     },
     // #6120: skill rows addressed by an already-authorized id or owner;
     // personal and system skills have no organization and grants cross

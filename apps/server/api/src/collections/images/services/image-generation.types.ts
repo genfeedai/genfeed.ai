@@ -231,6 +231,8 @@ export interface ResolvedImageGenerationRequest {
   modelInputSchema?: Record<string, unknown>;
   modelProvider?: string;
   modelSchemaFamily?: string;
+  /** The word a trained model learned its subject by; its prompts carry it. */
+  modelTriggerWord?: string;
   promptOriginalText: string;
 }
 

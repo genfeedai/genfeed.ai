@@ -19,9 +19,13 @@ import {
   ModelCategory,
   ModelLifecycle,
   ModelProvider,
+  PricingType,
 } from '@genfeedai/contracts';
+import { TRAINED_MODEL_IMAGE_RATE } from '@genfeedai/pricing';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+
+const TRAINED_VERSION = `genfeedai/portrait-lora-v2:${'0f'.repeat(32)}`;
 
 type MockModelDelegate = {
   count: ReturnType<typeof vi.fn>;
@@ -666,7 +670,7 @@ describe('ModelsService', () => {
     await service.createFromTraining({
       config: {
         baseModel: 'black-forest-labs/flux-kontext-pro',
-        model: 'replicate/trained-lora:abc123',
+        model: TRAINED_VERSION,
         trigger: 'TOK',
       },
       id: 'training-1',
@@ -677,17 +681,42 @@ describe('ModelsService', () => {
     expect(modelDelegate.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         category: ModelCategory.IMAGE,
-        externalId: 'replicate/trained-lora:abc123',
+        cost: 0,
+        endpoint: TRAINED_VERSION,
+        externalId: TRAINED_VERSION,
         isPublic: false,
         key: 'genfeedai/acme-corp/portrait-lora-v2',
         organizationId: 'org-1',
         parentModelId: 'base-model',
-        provider: ModelProvider.GENFEED_AI,
+        pricingType: PricingType.FLAT,
+        provider: ModelProvider.REPLICATE,
+        providerCostUsd: TRAINED_MODEL_IMAGE_RATE.unitPriceUsd,
         supportsFeatures: ['reference-image', 'lora-weights', 'trigger-word'],
         trainingId: 'training-1',
         triggerWord: 'TOK',
       }),
     });
+  });
+
+  it.each([
+    ['no version', {}],
+    [
+      'the trainer key',
+      { model: `replicate/fast-flux-trainer:${'a'.repeat(64)}` },
+    ],
+    ['a training id', { model: 'r8qv3kq1xnrm80cmz0abcdefgh' }],
+  ])('refuses a training whose output is %s', async (_label, config) => {
+    modelDelegate.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.createFromTraining({
+        config,
+        id: 'training-1',
+        label: 'Portrait LoRA V2',
+        organizationId: 'org-1',
+      } as never),
+    ).rejects.toThrow('Training training-1 has no runnable version');
+    expect(modelDelegate.create).not.toHaveBeenCalled();
   });
 
   it('does not duplicate a model for the same training', async () => {

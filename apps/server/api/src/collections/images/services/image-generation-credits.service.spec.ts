@@ -9,7 +9,11 @@ import {
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { IReserveCreditsInput } from '@genfeedai/contracts/interfaces/billing';
-import { DEFAULT_GENERATION_MARGIN_MULTIPLIER } from '@genfeedai/pricing';
+import {
+  CREDIT_VALUE_DOLLARS,
+  DEFAULT_GENERATION_MARGIN_MULTIPLIER,
+  TRAINED_MODEL_IMAGE_RATE,
+} from '@genfeedai/pricing';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -472,6 +476,74 @@ describe('ImageGenerationCreditsService', () => {
         pricingType: 'flat',
         providerCostUsd: 0.15,
       },
+    });
+  });
+
+  describe('trained models (#14049)', () => {
+    const trainedKey = 'genfeedai/acme/flower-style';
+    const trainedRow = {
+      cost: 0,
+      key: trainedKey,
+      pricingType: 'flat',
+      provider: ModelProvider.REPLICATE,
+      providerCostUsd: TRAINED_MODEL_IMAGE_RATE.unitPriceUsd,
+    };
+
+    it('holds credits priced from the reviewed provider rate', async () => {
+      modelsService.findOne.mockResolvedValue(trainedRow);
+      providerRegistry.providerFor.mockReturnValue('replicate');
+      const request = {
+        body: { sourceActionId: 'trained-image-1' },
+        creditsConfig: { deferred: true },
+        user: { userId: 'user-1' },
+      };
+
+      await service.ensureDeferredCredits(
+        { height: 1024, outputs: 1, width: 1024 } as never,
+        trainedKey,
+        'org-1',
+        request as never,
+      );
+
+      const expectedCredits = Math.ceil(
+        (TRAINED_MODEL_IMAGE_RATE.unitPriceUsd *
+          DEFAULT_GENERATION_MARGIN_MULTIPLIER) /
+          CREDIT_VALUE_DOLLARS,
+      );
+      expect(creditsUtilsService.reserveCredits).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: expectedCredits }),
+      );
+      expect(request.creditsConfig).toMatchObject({
+        amount: expectedCredits,
+        pricingMetadata: {
+          pricingType: 'flat',
+          providerCostUsd: TRAINED_MODEL_IMAGE_RATE.unitPriceUsd,
+        },
+      });
+    });
+
+    it('refuses a trained model with no provider rate before holding credits', async () => {
+      modelsService.findOne.mockResolvedValue({
+        ...trainedRow,
+        providerCostUsd: null,
+      });
+      providerRegistry.providerFor.mockReturnValue('replicate');
+      const request = {
+        body: { sourceActionId: 'trained-image-1' },
+        creditsConfig: { deferred: true },
+        user: { userId: 'user-1' },
+      };
+
+      await expect(
+        service.ensureDeferredCredits(
+          { height: 1024, outputs: 1, width: 1024 } as never,
+          trainedKey,
+          'org-1',
+          request as never,
+        ),
+      ).rejects.toThrow();
+      expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
+      expect(request.creditsConfig.deferred).toBe(true);
     });
   });
 

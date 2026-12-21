@@ -29,10 +29,14 @@ import {
   RouterPriority,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { mapReplicateBillingTiers } from '@genfeedai/pricing';
+import {
+  mapReplicateBillingTiers,
+  TRAINED_MODEL_IMAGE_RATE,
+} from '@genfeedai/pricing';
 import { REPLICATE_VARIANT_FIXTURES } from '@genfeedai/pricing/reviewed-rates/replicate-variants.fixture';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -135,6 +139,7 @@ const createService = () => {
               endpoint: string;
               provider: ModelProvider;
               category?: ModelCategory;
+              triggerWord?: string;
             }
           | undefined
         >
@@ -314,6 +319,14 @@ const createService = () => {
     recordGenerationCost: vi.fn().mockResolvedValue(undefined),
   };
   const dispatchClaims = imageDispatchClaimsFixture();
+  const generationBilling = {
+    bindOutput: vi.fn().mockResolvedValue(undefined),
+    deferPoolRelease: vi.fn(),
+    hasPool: vi.fn().mockReturnValue(false),
+    releaseOutput: vi.fn().mockResolvedValue('no-hold'),
+    releasePool: vi.fn().mockResolvedValue(undefined),
+    settleOutput: vi.fn().mockResolvedValue('no-hold'),
+  };
   const providerDispatchService = new ImageGenerationProviderDispatchService(
     activitiesService as never,
     new ImageGenerationFailureEventsService(
@@ -321,14 +334,7 @@ const createService = () => {
       generationEventWebhookService as never,
     ),
     filesClientService as never,
-    {
-      bindOutput: vi.fn().mockResolvedValue(undefined),
-      deferPoolRelease: vi.fn(),
-      hasPool: vi.fn().mockReturnValue(false),
-      releaseOutput: vi.fn().mockResolvedValue('no-hold'),
-      releasePool: vi.fn().mockResolvedValue(undefined),
-      settleOutput: vi.fn().mockResolvedValue('no-hold'),
-    } as never,
+    generationBilling as never,
     mediaGenerationCostService as never,
     imagesService as never,
     loggerService,
@@ -388,6 +394,7 @@ const createService = () => {
     creditsUtilsService,
     failedGenerationService,
     falService,
+    generationBilling,
     ingredientsService,
     imagesService,
     loggerService,
@@ -1030,6 +1037,115 @@ describe('ImageGenerationService', () => {
           ([, input]) => input.model,
         ),
       ).toEqual([FAL_MODEL, NON_BATCH_REPLICATE_MODEL]);
+    });
+  });
+
+  describe("an organization's trained model (#14049)", () => {
+    const TRAINED_KEY = 'genfeedai/acme/flower-style';
+    const TRAINED_VERSION = `genfeedai/flower-style:${'0f'.repeat(32)}`;
+    const TRIGGER_WORD = 'FLWRSTYL';
+
+    const trainedService = () => {
+      const setup = createService();
+      setup.modelRegistrationService.validateModelForOrg.mockResolvedValue({
+        category: ModelCategory.IMAGE,
+        endpoint: TRAINED_VERSION,
+        provider: ModelProvider.REPLICATE,
+        triggerWord: TRIGGER_WORD,
+      });
+      setup.modelsService.findOne.mockImplementation(async ({ key }) => ({
+        cost: 0,
+        key,
+        pricingType: 'flat',
+        provider: ModelProvider.REPLICATE,
+        providerCostUsd: TRAINED_MODEL_IMAGE_RATE.unitPriceUsd,
+      }));
+      return setup;
+    };
+
+    const sentPrompt = (replicateService: {
+      generateTextToImage: ReturnType<typeof vi.fn>;
+    }) =>
+      (
+        replicateService.generateTextToImage.mock.calls[0]?.[1] as {
+          prompt?: string;
+        }
+      )?.prompt;
+
+    it('runs the trained version on Replicate with its trigger word', async () => {
+      const { service, replicateService } = trainedService();
+
+      await service.generateImage(
+        buildUser(),
+        baseDto({ model: TRAINED_KEY, text: 'a vase on a table' }),
+        buildRequest(),
+      );
+
+      expect(replicateService.generateTextToImage).toHaveBeenCalledWith(
+        TRAINED_VERSION,
+        expect.any(Object),
+        undefined,
+        expect.any(Function),
+      );
+      expect(sentPrompt(replicateService)).toMatch(
+        new RegExp(`^${TRIGGER_WORD}\\b`),
+      );
+    });
+
+    it('keeps a trigger word the prompt already names', async () => {
+      const { service, replicateService } = trainedService();
+
+      await service.generateImage(
+        buildUser(),
+        baseDto({
+          model: TRAINED_KEY,
+          text: `a vase of ${TRIGGER_WORD} flowers`,
+        }),
+        buildRequest(),
+      );
+
+      const prompt = sentPrompt(replicateService) ?? '';
+      expect(prompt.split(TRIGGER_WORD)).toHaveLength(2);
+    });
+
+    it("refuses another organization's trained model before any provider call", async () => {
+      const { service, modelRegistrationService, replicateService } =
+        trainedService();
+      modelRegistrationService.validateModelForOrg.mockRejectedValue(
+        new ForbiddenException('Model not available for this organization'),
+      );
+
+      await expect(
+        service.generateImage(
+          buildUser(FOREIGN_ORG),
+          baseDto({ model: TRAINED_KEY }),
+          buildRequest(),
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
+    });
+
+    it('charges nothing when the provider call fails', async () => {
+      const { service, generationBilling, replicateService } = trainedService();
+      replicateService.generateTextToImage.mockRejectedValue(
+        new Error('replicate down'),
+      );
+
+      await service
+        .generateImage(
+          buildUser(),
+          baseDto({ model: TRAINED_KEY, waitForCompletion: true }),
+          buildRequest(),
+        )
+        .catch(() => undefined);
+
+      await vi.waitFor(() => {
+        expect(generationBilling.releaseOutput).toHaveBeenCalledWith(
+          'ing-0',
+          ORG,
+        );
+      });
+      expect(generationBilling.settleOutput).not.toHaveBeenCalled();
     });
   });
 
