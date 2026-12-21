@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Library } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
+import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
 import AppSidebarFrame from './AppSidebarFrame';
 
 describe('AppSidebarFrame', () => {
@@ -98,7 +99,9 @@ describe('AppSidebarFrame', () => {
       screen.getByRole('navigation', { name: 'Main navigation' }),
     ).toHaveTextContent(/^BackCalendar$/);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(back).toHaveClass(...SIDEBAR_ROW_CLASS.split(' '));
+    fireEvent.click(back);
     expect(onOpen).toHaveBeenCalledOnce();
   });
 });

@@ -38,7 +38,11 @@ and in the phone drawer. There is no app rail and no app switcher.
   buttons through `useSidebarClose`.
 - Search lists the sidebar's pages as "Go to …" at every width, whether the
   phone drawer is open or closed.
-- Connectors, Settings and the account menu sit at the foot.
+- The account, by name, sits at the foot, with Connectors and Settings beside it.
+- Back, the pages and More are the same row. One row is highlighted at a time: in
+  the Library an open folder, otherwise its page.
+- Notifications and Chat keep their places in the top bar while the side panel
+  loads. The bell cannot be used until the panel is ready.
 
 ## Page height
 

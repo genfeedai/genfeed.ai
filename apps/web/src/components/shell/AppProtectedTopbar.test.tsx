@@ -1,10 +1,15 @@
 import CloudSyncIndicator from '@/components/cloud-sync-indicator/CloudSyncIndicator';
 
 vi.mock('@/components/shell/NotificationInboxToggle', () => ({
-  default: (props: { isPressed: boolean; onToggle: () => void }) => (
+  default: (props: {
+    isDisabled?: boolean;
+    isPressed: boolean;
+    onToggle: () => void;
+  }) => (
     <button
       aria-expanded={props.isPressed}
       data-testid="topbar-notifications-toggle"
+      disabled={props.isDisabled}
       onClick={props.onToggle}
       type="button"
     >
@@ -777,7 +782,7 @@ describe('AppProtectedTopbar', () => {
     expect(context.querySelector('.lucide-info')).toBeNull();
   });
 
-  it('offers no bell in admin or without a shell panel', () => {
+  it('offers no bell in admin or on a page without a side panel', () => {
     agentDockState.value = {
       isAvailable: true,
       isOpen: false,
@@ -797,8 +802,27 @@ describe('AppProtectedTopbar', () => {
       isOpen: false,
       toggle: vi.fn(),
     };
+    mockPathname.value = '/acme/brand/nope/nowhere';
     rerender(<AppProtectedTopbar />);
     expect(screen.queryByTestId('topbar-notifications-toggle')).toBeNull();
+  });
+
+  it('holds the places of Notifications and Chat until the side panel is ready', () => {
+    agentDockState.value = {
+      isAvailable: false,
+      isOpen: false,
+      toggle: vi.fn(),
+    };
+
+    const { rerender } = render(<AppProtectedTopbar />);
+    expect(screen.getByTestId('topbar-notifications-toggle')).toBeDisabled();
+    expect(screen.getByTestId('topbar-agent-dock-toggle')).toBeEnabled();
+
+    // The conversation is the page there, so Chat never arrives.
+    mockPathname.value = '/acme/brand/agent';
+    rerender(<AppProtectedTopbar />);
+    expect(screen.getByTestId('topbar-notifications-toggle')).toBeDisabled();
+    expect(screen.queryByTestId('topbar-agent-dock-toggle')).toBeNull();
   });
 
   it('disables Context where the shell has nothing to show', () => {
@@ -855,6 +879,12 @@ describe('AppProtectedTopbar', () => {
     agentDockState.value = {
       isAvailable: false,
       isOpen: false,
+      panel: {
+        activeView: null,
+        canShowContext: true,
+        close: vi.fn(),
+        selectView: vi.fn(),
+      },
       toggle: vi.fn(),
     };
 

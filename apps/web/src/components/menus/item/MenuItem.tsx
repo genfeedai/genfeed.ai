@@ -15,6 +15,7 @@ import { Text } from '@ui/typography/text';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
+import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
 import type { MenuItemProps } from '@/props/navigation/menu.props';
 
 export default function MenuItem({
@@ -87,10 +88,7 @@ export default function MenuItem({
 
   const baseClasses = isIconVariant
     ? isHorizontalLayout
-      ? cn(
-          'group relative flex h-8 w-full flex-row items-center gap-2.5 rounded px-2.5 py-1.5 text-left transition-[background-color,color] duration-150',
-          SHELL_CHROME_FOCUS_CLASS,
-        )
+      ? SIDEBAR_ROW_CLASS
       : cn(
           'group relative flex w-full flex-col items-center gap-2 p-2 text-center transition-colors duration-200',
           SHELL_CHROME_FOCUS_CLASS,
