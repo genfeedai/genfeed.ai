@@ -11,6 +11,7 @@ import {
   isManagedCreditsTransientError,
   ManagedCreditsService,
 } from '@services/billing/managed-credits.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
@@ -36,9 +37,10 @@ function buildEnvSnippet(apiKey: string): string {
 }
 
 function readProvisioningError(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : 'Managed credits checkout result is not ready yet.';
+  return getJsonApiErrorMessage(
+    error,
+    'Managed credits checkout result is not ready yet.',
+  );
 }
 
 function waitForPollDelay(delayMs: number, signal: AbortSignal): Promise<void> {

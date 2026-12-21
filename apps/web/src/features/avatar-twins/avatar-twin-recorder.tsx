@@ -2,6 +2,7 @@
 
 import { ButtonVariant, CardVariant } from '@genfeedai/contracts';
 import { formatDuration } from '@genfeedai/helpers/video-duration.helper';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import Card from '@ui/card/Card';
 import CameraPreview from '@ui/display/camera-preview/CameraPreview';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
@@ -58,11 +59,7 @@ export default function AvatarTwinRecorder({
     try {
       await onSubmit(recording, isRecordingKept);
     } catch (cause: unknown) {
-      setSubmitError(
-        cause instanceof Error && cause.message
-          ? cause.message
-          : translate('errors.submit'),
-      );
+      setSubmitError(getJsonApiErrorMessage(cause, translate('errors.submit')));
     }
   };
 

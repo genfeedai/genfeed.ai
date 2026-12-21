@@ -13,6 +13,7 @@ import type { ModalTextOverlayProps } from '@genfeedai/props/modals/modal.props'
 import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import { VideosService } from '@genfeedai/services/ingredients/videos.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
@@ -84,8 +85,10 @@ export default function ModalTextOverlay({
       setIsSubmitting(false);
     } catch (error) {
       logger.error('Failed to add text overlay', error);
-      const errorMessage =
-        error instanceof Error ? error.message : 'Failed to add text overlay';
+      const errorMessage = getJsonApiErrorMessage(
+        error,
+        'Failed to add text overlay',
+      );
       setError(errorMessage);
       setIsSubmitting(false);
     }

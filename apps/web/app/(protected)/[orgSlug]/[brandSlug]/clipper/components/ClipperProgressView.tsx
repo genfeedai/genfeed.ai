@@ -9,6 +9,7 @@ import type {
   HookClipApprovalAction,
   HookClipApprovalStatus,
 } from '@genfeedai/contracts/interfaces';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import Card from '@ui/card/Card';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import { Alert } from '@ui/primitives/alert';
@@ -68,9 +69,7 @@ export default function ClipperProgressView({
         setFeedback('');
       }
     } catch (error: unknown) {
-      setDecisionError(
-        error instanceof Error ? error.message : t('hookDecisionFailed'),
-      );
+      setDecisionError(getJsonApiErrorMessage(error, t('hookDecisionFailed')));
     } finally {
       setIsDecisionSubmitting(false);
     }

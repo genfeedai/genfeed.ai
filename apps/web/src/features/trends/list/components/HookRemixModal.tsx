@@ -6,6 +6,7 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { closeModal, openModal } from '@helpers/ui/modal/modal.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { HookRemixService } from '@services/hook-remix/hook-remix.service';
 import { VideosService } from '@services/ingredients/videos.service';
@@ -137,9 +138,7 @@ export default function HookRemixModal({
       handleCancel();
     } catch (error) {
       logger.error('Failed to create hook remix', { error });
-      setSubmitError(
-        error instanceof Error ? error.message : translate('createFailed'),
-      );
+      setSubmitError(getJsonApiErrorMessage(error, translate('createFailed')));
     } finally {
       setIsSubmitting(false);
     }

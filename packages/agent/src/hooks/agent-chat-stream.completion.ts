@@ -24,6 +24,7 @@ import { extractLastGeneratedAssetFromMetadata } from '@genfeedai/agent/utils/ex
 import { serializeAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 
 export type ResolveStreamFromMessagesDeps = {
   apiService: AgentApiService;
@@ -303,10 +304,10 @@ export async function resolveStreamFromMessages(
     }
 
     settled = true;
-    const failure =
-      error instanceof Error
-        ? error.message
-        : 'Agent run did not finish before the recovery timeout.';
+    const failure = getJsonApiErrorMessage(
+      error,
+      'Agent run did not finish before the recovery timeout.',
+    );
     if (pending.runId) {
       deps.settleUiActionRun?.(pending.threadId, pending.runId, {
         error: failure,

@@ -29,6 +29,7 @@ import {
   AgentStrategiesService,
   type AgentStrategyOpportunity,
 } from '@services/automation/agent-strategies.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQuery } from '@tanstack/react-query';
@@ -268,7 +269,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
       } catch (error) {
         logger.error('Failed to run agent workflow', { error });
         notificationsService.error(
-          error instanceof Error ? error.message : 'Failed to run workflow',
+          getJsonApiErrorMessage(error, 'Failed to run workflow'),
         );
       } finally {
         setIsSubmittingWorkflow(false);

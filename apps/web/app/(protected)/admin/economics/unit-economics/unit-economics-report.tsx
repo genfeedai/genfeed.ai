@@ -94,7 +94,6 @@ export default function UnitEconomicsReport() {
         error={
           error
             ? {
-                description: error instanceof Error ? error.message : undefined,
                 onRetry: () => refetch(),
                 title: translate('loadFailed'),
               }

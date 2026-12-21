@@ -9,6 +9,7 @@ import {
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { type QueryKey, useQueryClient } from '@tanstack/react-query';
@@ -110,7 +111,7 @@ export function useWorkflowLibraryPage({
   const pagination = workflowsQuery.data?.pagination ?? FIRST_PAGE_PAGINATION;
   const isLoading = workflowsQuery.isPending;
   const error = workflowsQuery.error
-    ? workflowsQuery.error.message || 'Failed to load workflows'
+    ? getJsonApiErrorMessage(workflowsQuery.error, 'Failed to load workflows')
     : null;
   const { refetch } = workflowsQuery;
 
@@ -150,7 +151,7 @@ export function useWorkflowLibraryPage({
           workflowId: id,
         });
         notificationsService.error(
-          err instanceof Error ? err.message : 'Could not duplicate workflow',
+          getJsonApiErrorMessage(err, 'Could not duplicate workflow'),
         );
       }
     },
@@ -240,9 +241,7 @@ export function useWorkflowLibraryPage({
           workflowId: id,
         });
         notificationsService.error(
-          err instanceof Error
-            ? err.message
-            : 'Could not update workflow schedule',
+          getJsonApiErrorMessage(err, 'Could not update workflow schedule'),
         );
       }
     },

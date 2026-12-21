@@ -8,6 +8,7 @@ import { syncAgentThreadFromTurn } from '@genfeedai/agent/utils/sync-agent-threa
 import type { AgentThreadMode } from '@genfeedai/contracts';
 import type { AgentArtifactReference } from '@genfeedai/contracts/interfaces';
 import type { ChatAttachment } from '@genfeedai/props/ui/attachments.props';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { useCallback, useRef } from 'react';
 
 interface UseAgentChatOptions {
@@ -165,9 +166,7 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
         if (signal.aborted) {
           return;
         }
-        setError(
-          err instanceof Error ? err.message : 'Failed to generate response',
-        );
+        setError(getJsonApiErrorMessage(err, 'Failed to generate response'));
       } finally {
         if (!signal.aborted) {
           setIsGenerating(false);

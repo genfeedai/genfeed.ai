@@ -2,6 +2,7 @@
 
 import type { SkillSurface } from '@genfeedai/contracts';
 import type { PromptCommand } from '@genfeedai/props/prompt-bars/prompt-command.props';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { type Skill, SkillsService } from '@services/content/skills.service';
@@ -98,9 +99,7 @@ export function useSurfaceSkillCommands({
         // Keep the last catalog that loaded rather than clearing it: a token
         // already inserted from the palette has to stay recognisable at submit,
         // or it reaches the model as literal text and its skill is dropped.
-        setError(
-          caught instanceof Error ? caught.message : 'Failed to load skills',
-        );
+        setError(getJsonApiErrorMessage(caught, 'Failed to load skills'));
       } finally {
         if (!signal.aborted && requestId === requestIdRef.current) {
           setIsLoading(false);

@@ -10,6 +10,7 @@ import { ReplyBotConfigsService } from '@genfeedai/services/automation/reply-bot
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useQueryClient } from '@tanstack/react-query';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
@@ -117,9 +118,7 @@ export default function RepliesWarmupTargets({
       toast.success(translate('added', { username }));
     } catch (error: unknown) {
       logger.error('Warm-up target add failed', error);
-      toast.error(
-        error instanceof Error ? error.message : translate('addFailed'),
-      );
+      toast.error(getJsonApiErrorMessage(error, translate('addFailed')));
     } finally {
       setBusyUsername(null);
     }

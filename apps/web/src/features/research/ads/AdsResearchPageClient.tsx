@@ -4,6 +4,7 @@ import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import { ButtonSize, ButtonVariant, ViewType } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
 import SearchField from '@ui/content/search-field/SearchField';
@@ -423,14 +424,14 @@ export default function AdsResearchPageClient() {
           <div className="space-y-1">
             <div className="font-medium">{translate('errors.title')}</div>
             <div className="text-xs text-foreground/70">
-              {detailError?.message ||
-                (savedError instanceof Error
-                  ? savedError.message
-                  : undefined) ||
-                accountsError?.message ||
-                connectionError?.message ||
-                resultsError?.message ||
-                'Try refreshing the page.'}
+              {getJsonApiErrorMessage(
+                detailError ??
+                  savedError ??
+                  accountsError ??
+                  connectionError ??
+                  resultsError,
+                'Try refreshing the page.',
+              )}
             </div>
           </div>
         </Alert>

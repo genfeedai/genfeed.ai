@@ -11,6 +11,7 @@ import {
 } from '@genfeedai/workflows/ui/stores';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { EnvironmentService } from '@services/core/environment.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { useCallback, useRef } from 'react';
 import {
@@ -113,7 +114,7 @@ export function useNodeExecution(): UseNodeExecutionReturn {
         if (!signal.aborted) {
           logger.error('Node execution failed', { error, nodeId, workflowId });
           updateNodeData(nodeId, {
-            error: error instanceof Error ? error.message : 'Execution failed',
+            error: getJsonApiErrorMessage(error, 'Execution failed'),
             status: WorkflowNodeStatus.ERROR,
           });
         }

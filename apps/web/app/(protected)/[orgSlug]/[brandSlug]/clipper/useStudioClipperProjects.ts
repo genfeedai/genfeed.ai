@@ -6,6 +6,7 @@ import {
 import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ClipperProjectSummary } from '@/props/studio/clipper.props';
@@ -76,9 +77,7 @@ export function useStudioClipperProjects(options?: { isEnabled?: boolean }) {
           return;
         }
 
-        setError(
-          err instanceof Error ? err.message : 'Could not load clip projects.',
-        );
+        setError(getJsonApiErrorMessage(err, 'Could not load clip projects.'));
         setProjectsPage(null);
       })
       .finally(() => {

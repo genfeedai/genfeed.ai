@@ -55,6 +55,7 @@ import type {
   ChatAttachment,
 } from '@genfeedai/props/ui/attachments.props';
 import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { useAttachments } from '@hooks/ui/use-attachments/use-attachments';
 import {
   useCallback,
@@ -933,9 +934,10 @@ export function useAgentChatContainer({
       );
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to create follow-up tasks from this plan.',
+        getJsonApiErrorMessage(
+          err,
+          'Failed to create follow-up tasks from this plan.',
+        ),
       );
     } finally {
       setIsCreatingFollowUpTasks(false);

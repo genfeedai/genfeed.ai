@@ -20,6 +20,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/storyboard-plan.contract';
 import type { StoryboardShotRenderStage } from '@genfeedai/contracts/api-types/contracts/storyboard-shot-render.contract';
 import type { StoryboardStillQuote } from '@genfeedai/contracts/api-types/contracts/storyboard-still.contract';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { NotificationsService } from '@services/core/notifications.service';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
@@ -348,9 +349,7 @@ export default function StoryboardPlanEditor({
       const saved = await autosave.flush();
       await action(saved.revision, saved.value);
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : translate('updateFailed'),
-      );
+      setError(getJsonApiErrorMessage(caught, translate('updateFailed')));
     } finally {
       setWorking(false);
     }
@@ -527,11 +526,7 @@ export default function StoryboardPlanEditor({
         ),
       );
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : translate('switchModelFailed'),
-      );
+      setError(getJsonApiErrorMessage(caught, translate('switchModelFailed')));
     }
   }
   function pickStyleReferences() {

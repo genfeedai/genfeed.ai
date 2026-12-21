@@ -56,19 +56,77 @@ export function getJsonApiErrorMember(
   };
 }
 
+/**
+ * Errors whose message describes the code, not the user's request: a failed
+ * decode, a bad property read, or a raw HTTP client failure.
+ */
+const TECHNICAL_ERROR_NAMES = new Set([
+  'AgentApiDecodeError',
+  'AxiosError',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'TypeError',
+]);
+
+/** The interceptor's own connection and sign-in copy, already written for users. */
+const INTERCEPTOR_FLAGS = ['isAuthError', 'isNetworkError', 'isTimeout'];
+
+function trimmed(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+/** A 4xx answer says what to change; anything else is the server's fault. */
+function isRequestRefusal(status: number): boolean {
+  return status >= 400 && status < 500;
+}
+
+function readErrorInstanceText(error: Error): string | undefined {
+  const record = error as unknown as Record<string, unknown>;
+  if (INTERCEPTOR_FLAGS.some((flag) => record[flag] === true)) {
+    return trimmed(error.message);
+  }
+  if (TECHNICAL_ERROR_NAMES.has(error.name) || record.isAxiosError === true) {
+    return undefined;
+  }
+
+  const status = record.status;
+  if (typeof status === 'number') {
+    if (!isRequestRefusal(status)) {
+      return undefined;
+    }
+    const detail = trimmed(record.detail);
+    if (detail) {
+      return detail;
+    }
+    // The production interceptor's "Request failed with status 4xx" text.
+    if ('statusText' in record) {
+      return undefined;
+    }
+  }
+
+  return trimmed(error.message);
+}
+
+/**
+ * The text to show a user for a failed request. The server's words come
+ * through only when the request was refused (4xx) and so tell the user what
+ * to fix. Server faults, network and decode failures, and code errors show
+ * `fallback`, so raw technical text never reaches the page.
+ */
 export function getJsonApiErrorMessage(
   error: unknown,
   fallback: string,
 ): string {
   const member = getJsonApiErrorMember(error);
-  if (member?.detail?.trim()) {
-    return member.detail.trim();
-  }
-  if (member?.title?.trim()) {
-    return member.title.trim();
+  if (member) {
+    if (member.status !== undefined && !isRequestRefusal(member.status)) {
+      return fallback;
+    }
+    return trimmed(member.detail) ?? trimmed(member.title) ?? fallback;
   }
 
-  return error instanceof Error && error.message ? error.message : fallback;
+  return (error instanceof Error && readErrorInstanceText(error)) || fallback;
 }
 
 /**

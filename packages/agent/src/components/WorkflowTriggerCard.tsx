@@ -3,6 +3,7 @@ import type { AgentApiService } from '@genfeedai/agent/services/agent-api.servic
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Alert } from '@ui/primitives/alert';
 import { Badge, type BadgeProps } from '@ui/primitives/badge';
@@ -69,9 +70,7 @@ export function WorkflowTriggerCard({
       setStatus('done');
     } catch (err: unknown) {
       if (controller.signal.aborted) return;
-      setError(
-        err instanceof Error ? err.message : 'Failed to trigger workflow',
-      );
+      setError(getJsonApiErrorMessage(err, 'Failed to trigger workflow'));
       setStatus('error');
     }
   }, [activeThread?.contextVersion, activeThreadId, apiService, selectedId]);

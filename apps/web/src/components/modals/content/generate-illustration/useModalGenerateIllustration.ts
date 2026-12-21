@@ -20,6 +20,7 @@ import { EnvironmentService } from '@genfeedai/services/core/environment.service
 import { logger } from '@genfeedai/services/core/logger.service';
 import { ImagesService } from '@genfeedai/services/ingredients/images.service';
 import { resolvePendingIds } from '@genfeedai/utils/network/generation.util';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
 import { useGenerationListener } from '@/hooks/utils/use-generation-listener/use-generation-listener';
@@ -216,9 +217,7 @@ export function useModalGenerateIllustration({
       logger.error('Generation failed', {
         error: error instanceof Error ? error.message : error.toString(),
       });
-      resetGenerationState(
-        error instanceof Error ? error.message : 'Generation failed',
-      );
+      resetGenerationState(getJsonApiErrorMessage(error, 'Generation failed'));
     },
     onSuccess: async (resolvedId) => {
       logger.info('Generation completed successfully', { resolvedId });
@@ -328,7 +327,7 @@ export function useModalGenerateIllustration({
       listenForGeneration(pendingIds, IngredientCategory.IMAGE);
     } catch (err) {
       resetGenerationState(
-        err instanceof Error ? err.message : 'Failed to generate image',
+        getJsonApiErrorMessage(err, 'Failed to generate image'),
       );
     }
   }, [

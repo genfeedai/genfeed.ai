@@ -28,7 +28,10 @@ import { buildVideoDraftSettings } from '@genfeedai/helpers/media/video-draft/vi
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import { IngredientsService } from '@services/content/ingredients.service';
-import { getPersistedVideoIngredientIds } from '@services/core/json-api-error-message';
+import {
+  getJsonApiErrorMessage,
+  getPersistedVideoIngredientIds,
+} from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { createMediaHandler } from '@services/core/socket-manager.service';
@@ -162,7 +165,7 @@ const CANCEL_UNCONFIRMED_MESSAGE =
   'The provider has not confirmed the cancellation yet. The generation and its credits stay held until it settles.';
 
 function toErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
+  return getJsonApiErrorMessage(error, fallback);
 }
 
 export function useStudioGeneration({

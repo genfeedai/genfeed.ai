@@ -7,6 +7,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { AdminWarmupAccountsService } from '@services/admin/warmup-accounts.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import {
   Accordion,
   AccordionContent,
@@ -66,7 +67,7 @@ export default function ConciergePreparation({
       const service = await getService();
       onUpdated(await service.prepareWarmupAccount(account.id, request));
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : translate('error'));
+      setError(getJsonApiErrorMessage(failure, translate('error')));
     } finally {
       setPending(null);
     }

@@ -1,5 +1,6 @@
 import { WorkflowLifecycle } from '@genfeedai/contracts';
 import { useWorkflowStore } from '@genfeedai/workflows/ui/stores';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { isCancelledRequest } from '@services/core/operation-error';
 import { create } from 'zustand';
@@ -131,8 +132,10 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
         const data = await service.archive(workflowId);
         set({ cloudError: null, lifecycle: data.lifecycle });
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : 'Failed to archive workflow';
+        const message = getJsonApiErrorMessage(
+          error,
+          'Failed to archive workflow',
+        );
         set({ cloudError: message });
         throw error;
       }
@@ -247,8 +250,10 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
           set({ isCloudLoading: false });
           return;
         }
-        const message =
-          error instanceof Error ? error.message : 'Failed to load workflow';
+        const message = getJsonApiErrorMessage(
+          error,
+          'Failed to load workflow',
+        );
         set({ cloudError: message, isCloudLoading: false });
         throw error;
       }
@@ -279,8 +284,10 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
         set({ cloudError: null, lifecycle: data.lifecycle });
       } catch (error) {
         if (get().sessionEpoch !== sessionEpoch) return;
-        const message =
-          error instanceof Error ? error.message : 'Failed to publish workflow';
+        const message = getJsonApiErrorMessage(
+          error,
+          'Failed to publish workflow',
+        );
         set({ cloudError: message });
         throw error;
       }
@@ -417,8 +424,10 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
         await saving;
       } catch (error) {
         if (get().sessionEpoch === epoch) {
-          const message =
-            error instanceof Error ? error.message : 'Failed to save workflow';
+          const message = getJsonApiErrorMessage(
+            error,
+            'Failed to save workflow',
+          );
           useWorkflowStore.setState({ isSaving: false });
           set({ cloudError: message });
         }
@@ -506,10 +515,10 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
           inputVariables: data.inputVariables ?? nextInputVariables,
         });
       } catch (error) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : 'Failed to save workflow defaults';
+        const message = getJsonApiErrorMessage(
+          error,
+          'Failed to save workflow defaults',
+        );
         set({ cloudError: message, inputVariables });
         throw error;
       }

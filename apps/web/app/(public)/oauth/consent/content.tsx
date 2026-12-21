@@ -13,6 +13,7 @@ import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { EnvironmentService } from '@services/core/environment.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
@@ -253,9 +254,7 @@ export default function OAuthConsentContent() {
       } catch (error: unknown) {
         if (!controller.signal.aborted) {
           setOrganizationError(
-            error instanceof Error
-              ? error.message
-              : translateOrganization('error'),
+            getJsonApiErrorMessage(error, translateOrganization('error')),
           );
         }
       } finally {
@@ -457,10 +456,10 @@ export default function OAuthConsentContent() {
         return;
       }
       setConsentState({
-        error:
-          error instanceof Error
-            ? error.message
-            : translate('errors.decisionFailed'),
+        error: getJsonApiErrorMessage(
+          error,
+          translate('errors.decisionFailed'),
+        ),
         isSubmitting: false,
         result: null,
       });

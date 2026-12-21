@@ -10,6 +10,7 @@ import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity
 import { useAuthUser } from '@hooks/auth/use-auth-user/use-auth-user';
 import { useThemeLogo } from '@hooks/ui/use-theme-logo/use-theme-logo';
 import { EnvironmentService } from '@services/core/environment.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { CopyButton } from '@ui/buttons/CopyButton';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -420,10 +421,10 @@ function CliAuthPageContent() {
           } catch (error) {
             setFlowState({
               apiKey: data.code,
-              error:
-                error instanceof Error
-                  ? error.message
-                  : 'Failed to open the desktop app. Try again or copy the code below.',
+              error: getJsonApiErrorMessage(
+                error,
+                'Failed to open the desktop app. Try again or copy the code below.',
+              ),
               step: 'error',
             });
             return;
@@ -541,8 +542,10 @@ function CliAuthPageContent() {
           return;
         }
 
-        const message =
-          err instanceof Error ? err.message : 'An unexpected error occurred';
+        const message = getJsonApiErrorMessage(
+          err,
+          'An unexpected error occurred',
+        );
         setFlowState({ error: message, step: 'error' });
       }
     },

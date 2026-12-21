@@ -1,6 +1,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { Task, TasksService } from '@services/management/tasks.service';
 import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
@@ -46,9 +47,10 @@ export function usePlanningConversation({
         );
       } catch (error) {
         onError(
-          error instanceof Error
-            ? error.message
-            : 'Failed to open the planning conversation.',
+          getJsonApiErrorMessage(
+            error,
+            'Failed to open the planning conversation.',
+          ),
         );
       } finally {
         setBusyTaskId(null);

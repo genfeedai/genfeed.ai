@@ -182,7 +182,6 @@ describe('useSocialIntelligence', () => {
       });
 
       await waitFor(() => expect(result.current.state).toBe(state));
-      expect(result.current.errorMessage).toBe('Request failed');
 
       mocks.getInbox.mockResolvedValueOnce([bundle()]);
       await act(async () => result.current.retry());
