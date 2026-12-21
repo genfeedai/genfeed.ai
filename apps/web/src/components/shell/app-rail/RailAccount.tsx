@@ -48,6 +48,7 @@ interface RailAccountProps {
 
 interface RailAccountAvatarProps {
   isOnboarding?: boolean;
+  showName?: boolean;
   side: 'bottom' | 'right' | 'top';
 }
 
@@ -113,6 +114,7 @@ function RailLink({
  */
 export function RailAccountAvatar({
   isOnboarding = false,
+  showName = false,
   side,
 }: RailAccountAvatarProps) {
   const { isSignedIn } = useAuthIdentity();
@@ -120,10 +122,16 @@ export function RailAccountAvatar({
   if (!user || !isSignedIn) return null;
 
   return (
-    <div className="flex size-8 items-center justify-center">
+    <div
+      className={cn(
+        'flex h-8 items-center',
+        showName ? 'min-w-0 flex-1' : 'w-8 justify-center',
+      )}
+    >
       <UserDropdown
         imageUrl={user.imageUrl}
         isOnboarding={isOnboarding}
+        showName={showName}
         side={side}
         userName={resolveDisplayName(
           user.fullName,
@@ -142,13 +150,15 @@ export function RailAccountAvatar({
  * everything a workspace connects lives (a brand's social accounts, agents, AI
  * providers, API keys, webhooks). The avatar opens
  * the account menu. During onboarding every link shows but stays off; only the
- * avatar menu (Sign out) works.
+ * avatar menu (Sign out) works. In a `row` the account comes first, with its
+ * name.
  */
 export default function RailAccount({
   isOnboarding = false,
   orientation = 'column',
 }: RailAccountProps = {}) {
-  const side = orientation === 'row' ? 'top' : 'right';
+  const isRow = orientation === 'row';
+  const side = isRow ? 'top' : 'right';
   const translate = useTranslations('common.appRail');
   const { brandSlug, orgSlug } = useOrgUrl();
   const connectors = useConnectorsModal();
@@ -162,10 +172,13 @@ export default function RailAccount({
     <div
       className={cn(
         'flex items-center gap-1',
-        orientation === 'column' && 'flex-col',
+        isRow ? 'justify-end' : 'flex-col',
       )}
       data-testid="app-rail-account"
     >
+      {isRow ? (
+        <RailAccountAvatar isOnboarding={isOnboarding} showName side={side} />
+      ) : null}
       <RailLink
         isDisabled={isOnboarding}
         icon={Plug}
@@ -190,7 +203,9 @@ export default function RailAccount({
         testId="app-rail-settings"
         tooltipSide={side}
       />
-      <RailAccountAvatar isOnboarding={isOnboarding} side={side} />
+      {isRow ? null : (
+        <RailAccountAvatar isOnboarding={isOnboarding} side={side} />
+      )}
     </div>
   );
 }

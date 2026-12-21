@@ -283,6 +283,16 @@ function AppLayoutWithDynamicMenu({
       return undefined;
     }
 
+    // Messages lists its conversations only on the inbox. Its other pages have
+    // no menu of their own, so the main menu stays.
+    if (
+      isMessagesRoute &&
+      !isMessagesInboxRoute &&
+      messagesMenuItems.length === 0
+    ) {
+      return undefined;
+    }
+
     // The agent's own menu is the thread list.
     if (isConversationRoute) {
       return undefined;
@@ -327,6 +337,7 @@ function AppLayoutWithDynamicMenu({
     isConversationRoute,
     isEditorCanvasRoute,
     isLibraryRoute,
+    isMessagesInboxRoute,
     isMessagesRoute,
     isOrgRoute,
     isPublishingRoute,

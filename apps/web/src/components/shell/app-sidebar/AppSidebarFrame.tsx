@@ -1,8 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { ThreadListRow } from '@ui/lists/thread-list/ThreadList';
-import { Button } from '@ui/primitives/button';
 import { SidebarHighlightGroup } from '@ui/primitives/sidebar-active-highlight';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { ArrowLeft, Lock, Sparkles, SquarePen } from 'lucide-react';
@@ -51,24 +49,18 @@ export default function AppSidebarFrame({
     >
       {back ? (
         <nav aria-label={label} className="flex min-h-0 flex-1 flex-col">
-          <div className="shrink-0 px-1.5 pt-1.5">
-            <Button
-              className="w-full"
-              data-testid="app-sidebar-back"
-              onClick={back.onOpen}
-              size={ButtonSize.SM}
-              type="button"
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-            >
-              {/* Spaced like the rows of the main menu. */}
-              <span className="flex w-full items-center gap-3">
-                <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
-                  <ArrowLeft aria-hidden="true" className="size-4" />
-                </span>
-                <span className="font-medium">{back.label}</span>
-              </span>
-            </Button>
+          {/* Inset like the menus it opens, so Back lines up with their rows. */}
+          <div className="shrink-0 px-3 pt-1.5">
+            <ul>
+              <MenuItem
+                isCollapsed={false}
+                label={back.label}
+                onClick={back.onOpen}
+                outline={ArrowLeft}
+                testId="app-sidebar-back"
+                variant="icon"
+              />
+            </ul>
           </div>
           <div
             className="flex min-h-0 flex-1 flex-col"
