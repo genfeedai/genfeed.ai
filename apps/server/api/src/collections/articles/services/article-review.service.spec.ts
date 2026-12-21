@@ -56,6 +56,58 @@ describe('ArticleReviewService', () => {
       expect.objectContaining({ amount: 3, modelKey: 'review-model' }),
     );
   });
+  it('reads a rubric and a revision wrapped in a code fence', async () => {
+    const fenced = (value: object) =>
+      `\`\`\`json\n${JSON.stringify(value)}\n\`\`\``;
+    const textGeneration = {
+      generateTextWithModel: vi
+        .fn()
+        .mockResolvedValueOnce({
+          charge: { amount: 1 },
+          output: fenced({ score: 82, strengths: ['Useful examples'] }),
+        })
+        .mockResolvedValueOnce({
+          charge: { amount: 1 },
+          output: fenced({ content: 'New body', label: 'New title' }),
+        }),
+    } as unknown as ArticleTextGenerationService;
+    const service = new ArticleReviewService(textGeneration);
+    const modelConfig = {
+      generationModel: 'generation-model',
+      reviewModel: 'review-model',
+      updateModel: 'update-model',
+    };
+
+    const reviewed = await service.reviewExistingArticle(
+      {
+        category: 'post',
+        content: 'Body',
+        label: 'Title',
+        summary: 'Summary',
+      } as unknown as ArticleDocument,
+      'org_1',
+      modelConfig,
+      { promptBuilder: {} },
+    );
+    const revised = await service.reviseDraft({
+      draft: { content: 'Body', label: 'Title', summary: 'Summary' },
+      modelConfig,
+      organizationId: 'org_1',
+      prompt: 'Write it',
+      review: reviewed,
+      type: ArticleGenerationType.STANDARD,
+    });
+
+    expect(reviewed).toMatchObject({
+      score: 82,
+      strengths: ['Useful examples'],
+    });
+    expect(revised.updated).toMatchObject({
+      content: 'New body',
+      label: 'New title',
+    });
+  });
+
   it('keeps only title, summary and content when the revision is not valid JSON', async () => {
     const textGeneration = {
       generateTextWithModel: vi.fn().mockResolvedValue({
