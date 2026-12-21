@@ -161,6 +161,23 @@ describe('Alert', () => {
     expect(screen.getByRole('alert')).toHaveClass('text-xs');
   });
 
+  it('drops its own frame as a section of a drawer, keeping the tint', () => {
+    render(
+      <Alert placement="drawer" size="sm" variant="destructive">
+        Failed
+      </Alert>,
+    );
+
+    const alert = screen.getByRole('alert');
+
+    expect(alert.className).toContain('bg-destructive/10');
+    expect(alert.className).toContain('px-3');
+    expect(alert.className).not.toMatch(/(^| )border( |$)/);
+    expect(alert.className).not.toContain('rounded-');
+    expect(alert.className).not.toContain('px-2.5');
+    expect(alert).not.toHaveAttribute('placement');
+  });
+
   it('honours an explicit role over the variant default', () => {
     render(
       <Alert role="status" variant="warning">
