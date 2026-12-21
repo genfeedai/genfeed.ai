@@ -129,7 +129,7 @@
       "imageAlt": "Example output from {name}",
       "videoLabel": "Example output video from {name}"
     },
-    "noMatches": "No workflows match these filters.",
+    "noMatches": "No templates match your search or filters.",
     "retry": "Retry",
     "schedule": "Schedule",
     "scheduled": "Scheduled",

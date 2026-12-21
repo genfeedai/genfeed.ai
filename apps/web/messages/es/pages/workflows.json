@@ -129,7 +129,7 @@
       "imageAlt": "Ejemplo de resultado de {name}",
       "videoLabel": "Vídeo de ejemplo de resultado de {name}"
     },
-    "noMatches": "Ningún flujo de trabajo coincide con estos filtros.",
+    "noMatches": "Ninguna plantilla coincide con tu búsqueda o tus filtros.",
     "retry": "Reintentar",
     "schedule": "Programación",
     "scheduled": "Programado",

@@ -220,7 +220,11 @@ function WorkflowTemplatesPageContent() {
           </CollectionSection>
 
           <CollectionSection
-            title={translate('sections.all')}
+            title={
+              selectedCategory === 'all'
+                ? translate('sections.all')
+                : categoryLabel(selectedCategory, translate)
+            }
             itemCount={catalogItems.length}
             isLoading={isAllLoading}
             error={

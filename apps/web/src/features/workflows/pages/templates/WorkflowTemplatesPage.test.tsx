@@ -268,8 +268,8 @@ const CATALOG_CATEGORIES = [
   'video',
 ];
 
-function allSection() {
-  return screen.getByRole('region', { name: 'All templates' });
+function allSection(name = 'All templates') {
+  return screen.getByRole('region', { name });
 }
 
 function featuredSection() {
@@ -733,9 +733,12 @@ describe('WorkflowTemplatesPage', () => {
     expect(
       screen.getByTestId('workflow-template-result-count'),
     ).toHaveTextContent('1 template');
-    const all = allSection();
-    expect(within(all).getByText('Social blast')).toBeInTheDocument();
-    expect(within(all).queryByText('Daily digest')).not.toBeInTheDocument();
+    const social = allSection('Social Media');
+    expect(within(social).getByText('Social blast')).toBeInTheDocument();
+    expect(within(social).queryByText('Daily digest')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'All templates' }),
+    ).not.toBeInTheDocument();
     expect(activeCategory()).toEqual(['Social Media']);
 
     await user.click(
@@ -744,7 +747,7 @@ describe('WorkflowTemplatesPage', () => {
     expect(
       screen.getByTestId('workflow-template-result-count'),
     ).toHaveTextContent('3 templates');
-    expect(within(all).getByText('Daily digest')).toBeInTheDocument();
+    expect(within(allSection()).getByText('Daily digest')).toBeInTheDocument();
     expect(activeCategory()).toEqual(['All categories']);
   });
 
@@ -766,10 +769,9 @@ describe('WorkflowTemplatesPage', () => {
     await user.keyboard('{Enter}');
 
     expect(activeCategory()).toEqual(['Content']);
-    expect(within(allSection()).getByText('Daily digest')).toBeInTheDocument();
-    expect(
-      within(allSection()).queryByText('Social blast'),
-    ).not.toBeInTheDocument();
+    const content = allSection('Content');
+    expect(within(content).getByText('Daily digest')).toBeInTheDocument();
+    expect(within(content).queryByText('Social blast')).not.toBeInTheDocument();
   });
 
   it('keeps preview separate from the primary install action', async () => {

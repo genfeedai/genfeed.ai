@@ -129,7 +129,7 @@
       "imageAlt": "Exemple de résultat de {name}",
       "videoLabel": "Vidéo d’exemple de résultat de {name}"
     },
-    "noMatches": "Aucun workflow ne correspond à ces filtres.",
+    "noMatches": "Aucun modèle ne correspond à votre recherche ou à vos filtres.",
     "retry": "Réessayer",
     "schedule": "Planification",
     "scheduled": "Planifié",
