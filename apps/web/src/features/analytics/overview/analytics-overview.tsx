@@ -175,7 +175,10 @@ export default function AnalyticsOverview({
 
         {primaryKpiItems.length > 0 && (
           <KPISection
-            gridCols={{ desktop: 4, mobile: 1 }}
+            gridCols={{
+              desktop: scope === PageScope.SUPERADMIN ? 3 : 4,
+              mobile: 1,
+            }}
             className="mb-0 bg-background"
             isLoading={isLoading}
             items={primaryKpiItems}
