@@ -35,7 +35,6 @@ type TaskRealtimePayload = {
   };
   organizationId: string;
   progress: WorkspaceTaskProgressSnapshot;
-  room: string;
   task: Record<string, unknown>;
   taskId: string;
   userId: string;
@@ -494,7 +493,6 @@ export class TaskActionsService {
       },
       organizationId,
       progress: serializeWorkspaceTaskProgress(updated.progress),
-      room: `org-${organizationId}`,
       task: buildWorkspaceTaskRealtimeSnapshot(
         updated as unknown as Parameters<
           typeof buildWorkspaceTaskRealtimeSnapshot
@@ -508,10 +506,12 @@ export class TaskActionsService {
       this.notificationsPublisher.emit(
         WebSocketPaths.workspaceTask(taskId),
         payload,
+        { organizationId },
       ),
       this.notificationsPublisher.emit(
         WebSocketPaths.workspaceTaskOverview(organizationId),
         payload,
+        { organizationId },
       ),
     ]);
   }

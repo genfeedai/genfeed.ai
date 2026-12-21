@@ -5,8 +5,16 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { RedisService } from '@libs/redis/redis.service';
 import { Traced } from '@libs/tracing/traced';
-import { getUserRoomName } from '@libs/websockets/room-name.util';
+import {
+  getOrganizationRoomName,
+  getUserRoomName,
+} from '@libs/websockets/room-name.util';
 import { Injectable } from '@nestjs/common';
+
+/** Who receives a generic event. Always taken from server-side records. */
+export type NotificationTarget =
+  | { organizationId: string }
+  | { userId: string };
 
 @Traced()
 @Injectable()
@@ -295,14 +303,16 @@ export class NotificationsPublisherService {
   }
 
   /**
-   * Generic emit method
+   * Generic emit method. Only the target's sockets receive the event.
    */
-  async emit(path: string, data: unknown) {
-    // For generic emits, we'll publish to a generic channel
-    // The notifications service can handle routing based on the path
-    await this.redisService.publish('generic-events', {
+  async emit(path: string, data: unknown, target: NotificationTarget) {
+    await this.redisService.publish('scoped-events', {
       data,
       path,
+      room:
+        'organizationId' in target
+          ? getOrganizationRoomName(target.organizationId)
+          : getUserRoomName(target.userId),
     });
   }
 }

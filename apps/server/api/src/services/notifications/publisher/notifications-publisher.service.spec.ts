@@ -98,11 +98,18 @@ describe('NotificationsPublisherService', () => {
       },
     ],
     [
-      'a generic event',
+      'a generic event for an organization',
       (s: NotificationsPublisherService) =>
-        s.emit('custom/path', { foo: 'bar' }),
-      'generic-events',
-      { data: { foo: 'bar' }, path: 'custom/path' },
+        s.emit('custom/path', { foo: 'bar' }, { organizationId: 'org-1' }),
+      'scoped-events',
+      { data: { foo: 'bar' }, path: 'custom/path', room: 'org-org-1' },
+    ],
+    [
+      'a generic event for a user',
+      (s: NotificationsPublisherService) =>
+        s.emit('custom/path', { foo: 'bar' }, { userId: 'user-1' }),
+      'scoped-events',
+      { data: { foo: 'bar' }, path: 'custom/path', room: 'user:user-1' },
     ],
   ])(
     'publishes %s once on its channel',

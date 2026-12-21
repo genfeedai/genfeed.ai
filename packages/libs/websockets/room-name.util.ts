@@ -7,6 +7,13 @@ export function getUserRoomName(userId: string): string {
 }
 
 /**
+ * Room holding every socket that authenticated for one organization.
+ */
+export function getOrganizationRoomName(organizationId: string): string {
+  return `org-${organizationId}`;
+}
+
+/**
  * Room holding only the sockets of one user that authenticated for one
  * organization. A user in several organizations holds a socket per
  * organization, so routing a thread's events here keeps them inside the

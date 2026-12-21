@@ -249,6 +249,7 @@ describe('Evaluation committed-content cache invalidation (#4616)', () => {
       expect(f.websocket.emit).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({ status: Status.COMPLETED }),
+        { organizationId: 'org' },
       ),
     );
     expect(f.cache.invalidateByTags).toHaveBeenCalledTimes(2);
@@ -287,6 +288,7 @@ describe('Evaluation committed-content cache invalidation (#4616)', () => {
           status: Status.FAILED,
           error: 'completion write failed',
         }),
+        { organizationId: 'org' },
       ),
     );
     expect(f.prisma.evaluation.update).toHaveBeenCalledTimes(2);
@@ -447,6 +449,7 @@ describe('Evaluation committed-content cache invalidation (#4616)', () => {
         expect(f.websocket.emit).toHaveBeenCalledWith(
           expect.any(String),
           expect.objectContaining({ status }),
+          { organizationId: 'org' },
         ),
       );
       expect(f.order.at(-1)).toBe(`event:${status}`);

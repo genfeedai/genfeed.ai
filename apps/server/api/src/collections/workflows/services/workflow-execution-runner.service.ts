@@ -491,10 +491,15 @@ export class WorkflowExecutionRunnerService {
       });
     }
     if (prepared.executableWorkflow.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(prepared.workflowId, 'started', {
-        executionId: prepared.executionId,
-        status: 'started',
-      });
+      await this.progressService.emitEvent(
+        prepared.workflowId,
+        'started',
+        {
+          executionId: prepared.executionId,
+          status: 'started',
+        },
+        prepared.organizationId,
+      );
     }
     return true;
   }
@@ -538,10 +543,15 @@ export class WorkflowExecutionRunnerService {
   ): Promise<void> {
     if (finalStatus === WorkflowExecutionStatus.RUNNING) {
       if (prepared.executableWorkflow.emitSharedEvents !== false) {
-        await this.progressService.emitEvent(prepared.workflowId, 'delayed', {
-          executionId: prepared.executionId,
-          status: finalStatus,
-        });
+        await this.progressService.emitEvent(
+          prepared.workflowId,
+          'delayed',
+          {
+            executionId: prepared.executionId,
+            status: finalStatus,
+          },
+          prepared.organizationId,
+        );
       }
       return;
     }
@@ -579,6 +589,7 @@ export class WorkflowExecutionRunnerService {
           ? 'completed'
           : 'failed',
         { executionId: prepared.executionId, status: finalStatus },
+        prepared.organizationId,
       );
     }
     await this.progressService.publishWorkflowTaskUpdate({
@@ -663,10 +674,15 @@ export class WorkflowExecutionRunnerService {
       }
     }
     if (prepared.executableWorkflow.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(prepared.workflowId, 'error', {
-        error: errorMessage,
-        executionId: prepared.executionId,
-      });
+      await this.progressService.emitEvent(
+        prepared.workflowId,
+        'error',
+        {
+          error: errorMessage,
+          executionId: prepared.executionId,
+        },
+        prepared.organizationId,
+      );
     }
     await this.progressService.publishWorkflowTaskUpdate({
       error: errorMessage,
@@ -848,10 +864,15 @@ export class WorkflowExecutionRunnerService {
       workflowId: input.workflowId,
     });
     if (input.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(input.workflowId, 'error', {
-        error: errorMessage,
-        executionId: input.executionId,
-      });
+      await this.progressService.emitEvent(
+        input.workflowId,
+        'error',
+        {
+          error: errorMessage,
+          executionId: input.executionId,
+        },
+        input.organizationId,
+      );
     }
     await this.progressService.publishWorkflowTaskUpdate({
       error: errorMessage,

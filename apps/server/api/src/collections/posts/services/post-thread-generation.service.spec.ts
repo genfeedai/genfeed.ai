@@ -197,6 +197,7 @@ describe('PostThreadGenerationService', () => {
           notice: expect.stringContaining(FALLBACK_NOTICE),
           status: Status.COMPLETED,
         }),
+        { organizationId: identity.organizationId },
       );
     });
 
@@ -273,6 +274,7 @@ describe('PostThreadGenerationService', () => {
     expect(websocketService.emit).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ status: Status.COMPLETED }),
+      { organizationId: identity.organizationId },
     );
     // The replies are part of the original post: only the run's own activity is
     // recorded, so no per-reply toast links to a reply on its own.
@@ -382,6 +384,7 @@ describe('PostThreadGenerationService', () => {
     expect(websocketService.emit).toHaveBeenCalledWith(
       expect.stringContaining(String(childPosts[1].id)),
       expect.objectContaining({ status: Status.COMPLETED }),
+      { organizationId: identity.organizationId },
     );
   });
 

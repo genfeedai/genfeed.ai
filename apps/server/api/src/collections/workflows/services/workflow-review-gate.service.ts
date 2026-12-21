@@ -408,6 +408,7 @@ export class WorkflowReviewGateService {
           inputMedia: pendingApproval.inputMedia,
           nodeId: input.node.id,
         },
+        input.workflow.organizationId,
       );
     }
 

@@ -417,10 +417,14 @@ export class PromptTransformationService {
           type: 'remix',
         }),
       });
-      await this.websocketService.emit(WebSocketPaths.prompt(data.id), {
-        result,
-        status: Status.COMPLETED,
-      });
+      await this.websocketService.emit(
+        WebSocketPaths.prompt(data.id),
+        {
+          result,
+          status: Status.COMPLETED,
+        },
+        { organizationId },
+      );
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       await this.activityRecorder.update(activity, {
@@ -441,10 +445,14 @@ export class PromptTransformationService {
       await this.promptsService.patch(data.id, {
         status: PromptStatus.FAILED,
       });
-      await this.websocketService.emit(WebSocketPaths.prompt(data.id), {
-        error: errorMessage(error),
-        status: Status.FAILED,
-      });
+      await this.websocketService.emit(
+        WebSocketPaths.prompt(data.id),
+        {
+          error: errorMessage(error),
+          status: Status.FAILED,
+        },
+        { organizationId },
+      );
     }
   }
 

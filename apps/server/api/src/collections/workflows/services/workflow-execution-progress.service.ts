@@ -463,14 +463,16 @@ export class WorkflowExecutionProgressService {
     workflowId: string,
     event: string,
     data: Record<string, unknown>,
+    organizationId: string,
   ): Promise<void> {
     if (!this.websocketService) return;
 
     try {
-      await this.websocketService.emit(`workflow:${workflowId}:${event}`, {
-        workflowId,
-        ...data,
-      });
+      await this.websocketService.emit(
+        `workflow:${workflowId}:${event}`,
+        { workflowId, ...data },
+        { organizationId },
+      );
     } catch {
       // Ignore websocket errors.
     }

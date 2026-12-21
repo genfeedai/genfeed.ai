@@ -113,11 +113,16 @@ export class WorkflowNodeProgressTrackerService {
     );
 
     if (input.workflow.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(input.workflow.id, 'node-started', {
-        executionId: input.executionId,
-        nodeId: input.node.id,
-        nodeType: getExecutableNodeOperationId(input.node),
-      });
+      await this.progressService.emitEvent(
+        input.workflow.id,
+        'node-started',
+        {
+          executionId: input.executionId,
+          nodeId: input.node.id,
+          nodeType: getExecutableNodeOperationId(input.node),
+        },
+        input.workflow.organizationId,
+      );
     }
   }
 
@@ -165,6 +170,7 @@ export class WorkflowNodeProgressTrackerService {
           nodeId: input.nodeId,
           nodeType: getExecutableNodeOperationId(input.node),
         },
+        input.workflow.organizationId,
       );
     }
   }
@@ -203,12 +209,17 @@ export class WorkflowNodeProgressTrackerService {
     );
 
     if (input.workflow.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(input.workflow.id, 'node-failed', {
-        error: input.errorMessage,
-        executionId: input.executionId,
-        nodeId: input.nodeId,
-        nodeType: getExecutableNodeOperationId(input.node),
-      });
+      await this.progressService.emitEvent(
+        input.workflow.id,
+        'node-failed',
+        {
+          error: input.errorMessage,
+          executionId: input.executionId,
+          nodeId: input.nodeId,
+          nodeType: getExecutableNodeOperationId(input.node),
+        },
+        input.workflow.organizationId,
+      );
     }
   }
 }

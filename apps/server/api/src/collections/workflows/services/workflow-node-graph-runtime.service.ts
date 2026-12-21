@@ -159,12 +159,17 @@ export class WorkflowNodeGraphRuntimeService {
       },
     );
     if (input.workflow.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(input.workflow.id, 'delayed', {
-        delayMs: delayMeta.delayMs,
-        delayNodeId: input.nodeId,
-        executionId: input.executionId,
-        resumeAt: delayMeta.resumeAt,
-      });
+      await this.progressService.emitEvent(
+        input.workflow.id,
+        'delayed',
+        {
+          delayMs: delayMeta.delayMs,
+          delayNodeId: input.nodeId,
+          executionId: input.executionId,
+          resumeAt: delayMeta.resumeAt,
+        },
+        input.workflow.organizationId,
+      );
     }
     await this.progressService.updateExecutionEta(
       input.executionId,

@@ -204,9 +204,13 @@ export class CreditsUtilsService implements ICreditsUtilsService {
       }
 
       const websocketUrl = `/credits/${organizationId}`;
-      await this.websocketService.emit(websocketUrl, {
-        balance: newBalance,
-      });
+      await this.websocketService.emit(
+        websocketUrl,
+        {
+          balance: newBalance,
+        },
+        { organizationId },
+      );
       await this.accessBootstrapCacheService.invalidateForOrganization(
         organizationId,
       );
@@ -574,9 +578,13 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     if (creditsToAdd > 0)
       await this.markOrganizationAsHavingCredits(organizationId);
     if (result.wasApplied) {
-      await this.websocketService.emit(`/credits/${organizationId}`, {
-        balance: result.newBalance,
-      });
+      await this.websocketService.emit(
+        `/credits/${organizationId}`,
+        {
+          balance: result.newBalance,
+        },
+        { organizationId },
+      );
     }
     await this.accessBootstrapCacheService.invalidateForOrganization(
       organizationId,
@@ -744,9 +752,13 @@ export class CreditsUtilsService implements ICreditsUtilsService {
       // Balance is persisted to the credit-balance table above (epic #735,
       // Phase C — no legacy auth provider identity write-back).
       const websocketUrl = `/credits/${organizationId}`;
-      await this.websocketService.emit(websocketUrl, {
-        balance: newBalance,
-      });
+      await this.websocketService.emit(
+        websocketUrl,
+        {
+          balance: newBalance,
+        },
+        { organizationId },
+      );
 
       this.loggerService.log(`${url} successfully refunded credits`, {
         creditsToRefund,
@@ -968,9 +980,13 @@ export class CreditsUtilsService implements ICreditsUtilsService {
       // Balance is persisted to the credit-balance table above (epic #735,
       // Phase C — no legacy auth provider identity write-back).
       const websocketUrl = `/credits/${organizationId}`;
-      await this.websocketService.emit(websocketUrl, {
-        balance: balanceAfterReset,
-      });
+      await this.websocketService.emit(
+        websocketUrl,
+        {
+          balance: balanceAfterReset,
+        },
+        { organizationId },
+      );
       await this.accessBootstrapCacheService.invalidateForOrganization(
         organizationId,
       );

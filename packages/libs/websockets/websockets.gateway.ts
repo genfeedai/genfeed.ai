@@ -57,7 +57,11 @@ import {
   describeTokenFailure,
   type IConnectionRejection,
 } from './connection-guard';
-import { getOrganizationUserRoomName, getUserRoomName } from './room-name.util';
+import {
+  getOrganizationRoomName,
+  getOrganizationUserRoomName,
+  getUserRoomName,
+} from './room-name.util';
 import {
   getMemberRoomNames,
   ThreadAccessDenials,
@@ -153,7 +157,7 @@ export class WebSocketGateway
       'asset-status',
       'article-status',
       'background-task-update',
-      'generic-events',
+      'scoped-events',
     ];
 
     for (const channel of channels) {
@@ -201,7 +205,9 @@ export class WebSocketGateway
 
     this.logger.log(`Client ${client.id} connected for user ${userId}`, {
       organizationId,
-      orgRoomJoined: organizationId ? `org-${organizationId}` : undefined,
+      orgRoomJoined: organizationId
+        ? getOrganizationRoomName(organizationId)
+        : undefined,
       roomJoined: getUserRoomName(userId),
       userId,
     });
@@ -283,7 +289,7 @@ export class WebSocketGateway
     await client.join(getUserRoomName(userId));
 
     if (organizationId) {
-      await client.join(`org-${organizationId}`);
+      await client.join(getOrganizationRoomName(organizationId));
       await client.join(getOrganizationUserRoomName(organizationId, userId));
     }
   }
@@ -434,7 +440,7 @@ export class WebSocketGateway
         this.handleBackgroundTaskUpdate(data as BackgroundTaskUpdateData);
         break;
 
-      case 'generic-events':
+      case 'scoped-events':
         this.handleGenericEvent(data as { path: string; data: unknown });
         break;
 
@@ -856,32 +862,36 @@ export class WebSocketGateway
     );
   }
 
-  private handleGenericEvent(data: { path: string; data: unknown }): void {
+  /**
+   * Delivery is decided by the message's `room`, which the publisher derives
+   * from server-side records. The payload never chooses its own recipients.
+   */
+  private handleGenericEvent(message: {
+    path: string;
+    data: unknown;
+    room?: string;
+  }): void {
     if (!this.isServerOperational()) {
-      this.warnServerNotReady('generic-event', data);
+      this.warnServerNotReady('generic-event', message);
       return;
     }
 
-    const { path, data: eventData } = data;
+    const { path, data: eventData, room } = message;
+    if (!room) {
+      this.logger.error(`Dropped generic event without a target: ${path}`);
+      return;
+    }
+
     const eventDataObj =
       eventData && typeof eventData === 'object'
         ? (eventData as Record<string, unknown>)
         : {};
 
-    const userId = eventDataObj?.userId as string | undefined;
-    const room = eventDataObj?.room as string | undefined;
-    const payload = { ...eventDataObj, timestamp: new Date().toISOString() };
-
-    if (room) {
-      this.emitLocal(room, path, payload);
-      this.logger.debug(`Sent generic event to room ${room}: ${path}`);
-    } else if (userId) {
-      this.emitLocal(getUserRoomName(userId), path, payload);
-      this.logger.debug(`Sent generic event to user ${userId}: ${path}`);
-    } else {
-      this.server.local.emit(path, payload);
-      this.logger.warn(`Broadcast generic event to all clients: ${path}`);
-    }
+    this.emitLocal(room, path, {
+      ...eventDataObj,
+      timestamp: new Date().toISOString(),
+    });
+    this.logger.debug(`Sent generic event to room ${room}: ${path}`);
   }
 
   private async publishToApi(
@@ -980,7 +990,7 @@ export class WebSocketGateway
       );
       return;
     }
-    this.server.to(`org-${organizationId}`).emit(event, data);
+    this.server.to(getOrganizationRoomName(organizationId)).emit(event, data);
   }
 
   getConnectionStatus(): ConnectionStatus {

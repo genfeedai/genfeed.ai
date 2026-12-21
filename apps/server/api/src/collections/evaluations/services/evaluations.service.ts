@@ -685,6 +685,7 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
       await this.websocketService.emit(
         WebSocketPaths.evaluation(evaluationId),
         { result: updatedEvaluation, status: Status.COMPLETED },
+        { organizationId },
       );
 
       this.logger.log(
@@ -741,6 +742,7 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
           error: (error as Error)?.message ?? 'Evaluation failed',
           status: Status.FAILED,
         },
+        { organizationId },
       );
     }
   }
