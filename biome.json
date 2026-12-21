@@ -400,6 +400,34 @@
     },
     {
       "includes": [
+        "packages/ui/src/**",
+        "!packages/ui/src/**/*.form.tsx",
+        "!packages/ui/src/components/modals/form-errors/ModalFormErrors.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../../../**"],
+                    "message": "Climbing 3 or more folders: use a path alias (@api/, @genfeedai/*, @ui/) instead."
+                  },
+                  {
+                    "group": ["react-hook-form", "**/*.form"],
+                    "message": "Only *.form.tsx wrappers may load react-hook-form: these components ship on every page, form or not."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
         "**/*.spec.*",
         "**/*.test.*",
         "**/*.stories.*",

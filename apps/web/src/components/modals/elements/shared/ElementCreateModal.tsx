@@ -10,7 +10,8 @@ import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
+import { FormInput } from '@ui/primitives/input.form';
+
 import { useTranslations } from 'next-intl';
 import type { ChangeEvent } from 'react';
 import ElementPlatformFields from '@/components/modals/elements/shared/ElementPlatformFields';
@@ -62,7 +63,7 @@ export default function ElementCreateModal({
     <Modal id={modalId} title={t(config.titleKey)}>
       <Form ref={formRef} onSubmit={onSubmit}>
         <FormControl label={fields('label')}>
-          <Input
+          <FormInput
             type="text"
             name="label"
             control={form.control}
@@ -73,7 +74,7 @@ export default function ElementCreateModal({
           />
         </FormControl>
         <FormControl label={fields('key')} helpText={fields('keyHelp')}>
-          <Input
+          <FormInput
             type="text"
             name="key"
             aria-label={fields('key')}
@@ -85,7 +86,7 @@ export default function ElementCreateModal({
           />
         </FormControl>
         <FormControl label={fields('description')}>
-          <Input
+          <FormInput
             name="description"
             control={form.control}
             onChange={updateField}

@@ -21,9 +21,10 @@ import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
+import { FormInput } from '@ui/primitives/input.form';
 import { Switch } from '@ui/primitives/switch';
-import { Textarea } from '@ui/primitives/textarea';
+import { FormTextarea } from '@ui/primitives/textarea.form';
+
 import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
 import PromptBarCompactSelect from '@ui/prompt-bars/components/toolbar/PromptBarCompactSelect';
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
@@ -311,7 +312,7 @@ export default function ModalArticle({
           <>
             {/* Manual Creation Fields */}
             <FormControl label={translate('title')}>
-              <Input
+              <FormInput
                 type="text"
                 name="label"
                 control={form.control}
@@ -323,7 +324,7 @@ export default function ModalArticle({
             </FormControl>
 
             <FormControl label={translate('content')}>
-              <Textarea
+              <FormTextarea
                 name="content"
                 control={form.control}
                 onChange={updateModalArticle}

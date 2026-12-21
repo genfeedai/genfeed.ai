@@ -15,8 +15,9 @@ import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
-import { Input } from '@ui/primitives/input';
-import { SelectField } from '@ui/primitives/select';
+import { FormInput } from '@ui/primitives/input.form';
+import { FormSelectField } from '@ui/primitives/select.form';
+
 import { Switch } from '@ui/primitives/switch';
 import { Textarea } from '@ui/primitives/textarea';
 import { Sparkles } from 'lucide-react';
@@ -133,7 +134,7 @@ export default function ModalPostSimpleFields({
         ) : null}
         {!isEditMode && !composer && (
           <FormControl label={translate('platform')}>
-            <SelectField
+            <FormSelectField
               name="platform"
               control={form.control}
               isDisabled={isSubmitting}
@@ -151,7 +152,7 @@ export default function ModalPostSimpleFields({
                   {channel.label}
                 </option>
               ))}
-            </SelectField>
+            </FormSelectField>
           </FormControl>
         )}
         {!composer && (!isEditMode || !form.watch('credentialId')) && (
@@ -159,7 +160,7 @@ export default function ModalPostSimpleFields({
             label={translate('account')}
             error={form.formState.errors.credentialId?.message}
           >
-            <SelectField
+            <FormSelectField
               name="credentialId"
               onChange={(event) => {
                 if (!event.target.value) {
@@ -180,7 +181,7 @@ export default function ModalPostSimpleFields({
                   {getConnectedAccountText(toConnectedAccount(account)).primary}
                 </option>
               ))}
-            </SelectField>
+            </FormSelectField>
           </FormControl>
         )}
         <div className="space-y-4">
@@ -225,7 +226,7 @@ export default function ModalPostSimpleFields({
                     : form.formState.errors.label?.message
                 }
               >
-                <Input
+                <FormInput
                   name="label"
                   control={form.control}
                   placeholder={
@@ -320,13 +321,13 @@ export default function ModalPostSimpleFields({
                   label={translateText('visibility')}
                   error={form.formState.errors.visibility?.message}
                 >
-                  <SelectField name="visibility" control={form.control}>
+                  <FormSelectField name="visibility" control={form.control}>
                     {getPostVisibilityOptions().map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
                     ))}
-                  </SelectField>
+                  </FormSelectField>
                 </FormControl>
               )}
           </div>
