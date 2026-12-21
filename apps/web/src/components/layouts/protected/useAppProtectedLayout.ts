@@ -42,7 +42,6 @@ import {
 } from '@/config/menu-items.config';
 import { translateMenuItems } from '@/config/menu-labels';
 import { MESSAGES_MENU_ITEMS } from '@/config/messages-menu-items.config';
-import { ORG_MENU_ITEMS } from '@/config/org-menu-items.config';
 import { PUBLISHING_MENU_ITEMS } from '@/config/publishing-menu-items.config';
 import {
   buildSettingsMenuItems,
@@ -113,27 +112,6 @@ export function useAppProtectedLayout(
   const isEditorCanvasRoute = isProtectedEditorCanvasRoute(pathname);
   const isAutomationRoute = pathname.startsWith(APP_ROUTE_PREFIXES.AUTOMATION);
   const isAnalyticsRoute = pathname.startsWith(APP_ROUTE_PREFIXES.ANALYTICS);
-  // Org shell only for leftover org destinations (Connect, etc.). Module
-  // routes under `/:org/~/workspace|publishing|turbo|…` keep their own app
-  // sidebars — otherwise Workspace/Publishing steal the Organization menu.
-  const isOrgRoute = (() => {
-    const parts = rawPathname.split('/').filter(Boolean);
-    return (
-      parts[1] === '~' &&
-      !pathname.startsWith(APP_ROUTE_PREFIXES.SETTINGS) &&
-      !pathname.startsWith(APP_ROUTE_PREFIXES.WORKSPACE) &&
-      !pathname.startsWith(APP_ROUTE_PREFIXES.OVERVIEW) &&
-      !isConversationRoute &&
-      !isPublishingRoute &&
-      !isAnalyticsRoute &&
-      !isAdsRoute &&
-      !isStudioRoute &&
-      !isLibraryRoute &&
-      !isDiscoveryRoute &&
-      !isAutomationRoute &&
-      !isMessagesRoute
-    );
-  })();
   const workspaceShellRoute = useMemo(
     () => resolveWorkspaceShellRoute(rawPathname),
     [rawPathname],
@@ -297,7 +275,6 @@ export function useAppProtectedLayout(
   );
 
   const discoveryMenuItems = DISCOVERY_MENU_ITEMS;
-  const orgMenuItems = ORG_MENU_ITEMS;
 
   // The settings sidebar is scope-specific: brand route → brand pages, org
   // route → org pages, otherwise personal pages. Scope is derived from the route
@@ -363,7 +340,6 @@ export function useAppProtectedLayout(
       discoveryMenuItems: translateMenuItems(discoveryMenuItems, translateMenu),
       libraryMenuItems: translateMenuItems(libraryMenuItems, translateMenu),
       menuItems: translateMenuItems(menuItems, translateMenu),
-      orgMenuItems: translateMenuItems(orgMenuItems, translateMenu),
       publishingMenuItems: translateMenuItems(
         publishingMenuItems,
         translateMenu,
@@ -396,7 +372,6 @@ export function useAppProtectedLayout(
     isLibraryRoute,
     isMessagesRoute,
     isMessagesInboxRoute,
-    isOrgRoute,
     isPublishingRoute,
     isDiscoveryRoute,
     isSettingsRoute,

@@ -38,6 +38,7 @@ export const ANALYTICS_MENU_ITEMS: MenuItemConfig[] = [
   {
     group: '',
     href: APP_ROUTES.ANALYTICS.OVERVIEW,
+    isExactMatch: true,
     label: 'Overview',
     matchPaths: [APP_ROUTES.ANALYTICS.ROOT, APP_ROUTES.ANALYTICS.OVERVIEW],
     outline: Gauge,

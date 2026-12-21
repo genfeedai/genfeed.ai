@@ -42,7 +42,6 @@ type Props = {
   isAnalyticsRoute: boolean;
   isLibraryRoute: boolean;
   isMessagesRoute?: boolean;
-  isOrgRoute: boolean;
   isPublishingRoute: boolean;
   isDiscoveryRoute: boolean;
   isSettingsRoute: boolean;
@@ -54,7 +53,6 @@ type Props = {
   analyticsMenuItems: MenuItemConfig[];
   libraryMenuItems: MenuItemConfig[];
   menuItems: MenuItemConfig[];
-  orgMenuItems: MenuItemConfig[];
   publishingMenuItems: MenuItemConfig[];
   discoveryMenuItems: MenuItemConfig[];
   secondaryMenuItems: MenuItemConfig[];
@@ -80,7 +78,6 @@ export default function AppProtectedLayoutSidebar({
   isAnalyticsRoute,
   isLibraryRoute,
   isMessagesRoute = false,
-  isOrgRoute,
   isPublishingRoute,
   isDiscoveryRoute,
   isSettingsRoute,
@@ -90,7 +87,6 @@ export default function AppProtectedLayoutSidebar({
   analyticsMenuItems,
   libraryMenuItems,
   menuItems,
-  orgMenuItems,
   publishingMenuItems,
   discoveryMenuItems,
   secondaryMenuItems,
@@ -200,12 +196,6 @@ export default function AppProtectedLayoutSidebar({
         currentApp,
         items: discoveryMenuItems,
         sectionLabel: APP_DISPLAY_LABELS.discovery,
-      },
-      {
-        active: isOrgRoute,
-        currentApp,
-        items: orgMenuItems,
-        sectionLabel: 'Organization',
       },
       {
         active: isSettingsRoute,
