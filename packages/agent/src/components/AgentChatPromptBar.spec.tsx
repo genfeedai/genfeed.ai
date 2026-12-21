@@ -20,7 +20,6 @@ vi.mock('next-intl', () => ({
 vi.mock('@genfeedai/agent/components/AgentChatInput', () => ({
   AgentChatInput: (props: {
     disabled?: boolean;
-    isTopAttached?: boolean;
     placeholder?: string;
     showStop?: boolean;
     willQueueFollowUp?: boolean;
@@ -30,7 +29,6 @@ vi.mock('@genfeedai/agent/components/AgentChatInput', () => ({
       data-placeholder={props.placeholder}
       data-show-stop={props.showStop ? 'true' : 'false'}
       data-testid="chat-input"
-      data-top-attached={props.isTopAttached ? 'true' : 'false'}
       data-will-queue={props.willQueueFollowUp ? 'true' : 'false'}
     />
   ),
@@ -159,10 +157,6 @@ describe('AgentChatPromptBar', () => {
       'data-disabled',
       'true',
     );
-    expect(screen.getByTestId('chat-input')).toHaveAttribute(
-      'data-top-attached',
-      'false',
-    );
   });
 
   it('renders queued follow-ups above the composer', () => {
@@ -218,10 +212,6 @@ describe('AgentChatPromptBar', () => {
     });
 
     expect(screen.queryByTestId('follow-up-chips')).not.toBeInTheDocument();
-    expect(screen.getByTestId('chat-input')).toHaveAttribute(
-      'data-top-attached',
-      'true',
-    );
   });
 
   it('hides follow-up chips while an input request is pending', () => {

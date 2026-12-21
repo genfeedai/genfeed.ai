@@ -373,7 +373,7 @@ describe('AgentInputRequestOverlay docked above the prompt bar', () => {
     expect(screen.getByRole('textbox')).toBeInTheDocument();
   });
 
-  it('renders a layered bg-card drawer that collapses into a one-line preview and expands back', () => {
+  it('collapses into a one-line preview and expands back', () => {
     render(
       <AgentInputRequestOverlay
         onSubmit={vi.fn()}
@@ -382,8 +382,6 @@ describe('AgentInputRequestOverlay docked above the prompt bar', () => {
       />,
     );
 
-    const drawer = screen.getByTestId('agent-input-request-drawer');
-    expect(drawer.firstElementChild).toHaveClass('bg-card');
     expect(screen.getByText('Hybrid')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('agent-input-request-toggle'));

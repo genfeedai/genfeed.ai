@@ -82,7 +82,7 @@ describe('TaskDetailModal', () => {
     expect(link).toHaveClass('h-8', 'w-8');
   });
 
-  it('closes from a control in the header row', async () => {
+  it('keeps only the title and Close in the header; navigation is in the toolbar', async () => {
     const user = userEvent.setup();
     const props = renderModal();
 
@@ -90,11 +90,16 @@ describe('TaskDetailModal', () => {
       name: 'GEN-5',
     }).parentElement;
     const close = screen.getByRole('button', { name: 'Close' });
-    expect(header).toContainElement(
-      screen.getByRole('button', { name: 'Next task' }),
-    );
+    const toolbar = screen.getByTestId('task-detail-modal-toolbar');
     expect(header).toContainElement(close);
     expect(close).not.toHaveClass('absolute');
+    expect(header?.querySelectorAll('button, a')).toHaveLength(1);
+    expect(toolbar).toContainElement(
+      screen.getByRole('button', { name: 'Next task' }),
+    );
+    expect(toolbar).toContainElement(
+      screen.getByRole('link', { name: 'Open as page' }),
+    );
     await user.click(close);
 
     expect(props.onClose).toHaveBeenCalled();

@@ -56,10 +56,16 @@ export default function TaskDetailModal({
         showCloseButton={false}
         size="xl"
       >
-        <DialogHeader className="flex-row items-center gap-1 border-b border-border py-2 pl-5 pr-3">
+        <DialogHeader className="flex-row items-center gap-1 py-2 pl-5 pr-3">
           <DialogTitle className="mr-auto">
             {task?.identifier ?? translate('fallbackTitle')}
           </DialogTitle>
+          <DialogHeaderClose />
+        </DialogHeader>
+        <div
+          className="flex shrink-0 items-center gap-1 border-b border-border px-5 py-1.5"
+          data-testid="task-detail-modal-toolbar"
+        >
           <Button
             ariaLabel={translate('previous')}
             icon={<ChevronUp aria-hidden="true" className="size-4" />}
@@ -89,8 +95,7 @@ export default function TaskDetailModal({
               <ExternalLink aria-hidden="true" className="size-4" />
             </Link>
           </Button>
-          <DialogHeaderClose />
-        </DialogHeader>
+        </div>
         <DialogBody className="flex" scrollable={false}>
           {model.isLoading ? (
             <div className="flex-1 p-6">

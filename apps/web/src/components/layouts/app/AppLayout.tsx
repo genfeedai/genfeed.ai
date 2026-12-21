@@ -355,8 +355,9 @@ export default function AppLayout({
                         ? // From `md` a margin, so the page scrolls below its
                           // header row and not under it. A page whose panes are
                           // full columns starts at the top and clears the row
-                          // itself, unless a banner sits above it.
-                          'pt-[calc(var(--desktop-titlebar-height)+var(--shell-topbar-height))] md:mt-[var(--shell-topbar-height)] md:pt-0 md:not-has-[>[data-testid=app-banner-shell]>*]:has-[[data-full-height]]:mt-0 md:not-has-[>[data-testid=app-banner-shell]>*]:has-[[data-full-height]]:[--shell-page-clearance:var(--shell-topbar-height)]'
+                          // itself, unless a banner sits above it. An empty
+                          // slot (the answered privacy question) is no banner.
+                          'pt-[calc(var(--desktop-titlebar-height)+var(--shell-topbar-height))] md:mt-[var(--shell-topbar-height)] md:pt-0 md:not-has-[>[data-testid=app-banner-shell]>:not(:empty)]:has-[[data-full-height]]:mt-0 md:not-has-[>[data-testid=app-banner-shell]>:not(:empty)]:has-[[data-full-height]]:[--shell-page-clearance:var(--shell-topbar-height)]'
                         : 'pt-[var(--desktop-titlebar-height)] md:pt-0'),
                     hasChrome &&
                       !lockViewportHeight &&

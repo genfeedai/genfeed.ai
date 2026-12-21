@@ -246,6 +246,24 @@ test.describe('Creative tools beside a conversation', () => {
     await expectConversationKept(page);
   });
 
+  test('gives the tool a column of its own from the top of the window', async ({
+    authenticatedPage: page,
+  }) => {
+    await openTool(page, 'Motion');
+    // The consent slot stays in the page once answered; empty, it is no banner.
+    await expect(page.getByTestId('app-banner-shell')).toHaveCount(1);
+    await expect
+      .poll(async () => (await toolPanel(page).boundingBox())?.y)
+      .toBe(0);
+    const close = toolPanel(page).getByRole('button', {
+      exact: true,
+      name: 'Close',
+    });
+    // Its close button sits in the header row, clear of the panel toggles.
+    await close.click({ trial: true });
+    expect((await close.boundingBox())?.y).toBeLessThan(48);
+  });
+
   test('closes the tool when another thread opens', async ({
     authenticatedPage: page,
   }) => {
