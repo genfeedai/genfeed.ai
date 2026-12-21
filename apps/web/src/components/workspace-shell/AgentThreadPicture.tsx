@@ -1,5 +1,5 @@
 import { Avatar } from '@ui/primitives/avatar';
-import { AudioLines, MessageSquare } from 'lucide-react';
+import { AudioLines } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import type { AgentThreadPictureProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
 import { collectThreadAssets } from './agent-thread-assets.util';
@@ -20,18 +20,23 @@ const STILL_VIDEO_CONFIG = {
 } as const;
 
 /**
- * A thread's picture: the latest thing it made. A video shows its first frame;
- * sound and a thread that made nothing yet show an icon.
+ * A thread's picture: the latest thing it made. A video shows its first frame,
+ * sound an icon, and a thread that made nothing yet the initials of its title.
+ * The title is written beside it, so it stays out of the accessibility tree.
  */
 export default function AgentThreadPicture({
   thread,
+  title,
 }: AgentThreadPictureProps) {
   const asset = collectThreadAssets(thread, [])[0];
-  const Glyph = asset?.kind === 'audio' ? AudioLines : MessageSquare;
   return (
     <Avatar
+      aria-hidden="true"
       data-testid="agent-thread-picture"
-      fallback={<Glyph aria-hidden="true" className="size-4" />}
+      fallback={
+        asset?.kind === 'audio' ? <AudioLines className="size-4" /> : undefined
+      }
+      name={title}
       shape="square"
       size="md"
       src={asset?.kind === 'image' ? asset.url : null}

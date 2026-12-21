@@ -1,7 +1,11 @@
 import { isCurrentAgentStreamEntry } from '@genfeedai/agent/hooks/agent-chat-stream.runtime';
 import type { AgentStreamEntry } from '@genfeedai/agent/hooks/agent-chat-stream.types';
-import type { AgentThread } from '@genfeedai/agent/models/agent-chat.model';
+import type {
+  AgentThread,
+  AgentThreadSnapshot,
+} from '@genfeedai/agent/models/agent-chat.model';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import { buildThreadSummaryFromSnapshot } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
 
 export type AgentStreamRunningThreadPatch = Partial<
   Pick<
@@ -46,6 +50,23 @@ export function updateAgentStreamThreadSummary(
     delete cache[threadId];
     return { conversationCacheByThread: cache };
   });
+}
+
+/** Keeps what the snapshot leaves out, such as the time of the last reply. */
+export function applySnapshotToThreadSummary(
+  entry: AgentStreamEntry,
+  threadId: string,
+  snapshot: AgentThreadSnapshot,
+): void {
+  const { activeThreadId, threads } = useAgentChatStore.getState();
+  updateAgentStreamThreadSummary(
+    entry,
+    threadId,
+    buildThreadSummaryFromSnapshot(snapshot, {
+      existingThread: threads.find((thread) => thread.id === threadId),
+      isVisible: activeThreadId === threadId,
+    }),
+  );
 }
 
 export function markAgentStreamThreadRunning(

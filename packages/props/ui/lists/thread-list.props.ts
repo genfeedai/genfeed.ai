@@ -1,7 +1,7 @@
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
 import type { ReactNode } from 'react';
 
-/** What the small icon before a thread's title says about it. */
+/** Where a thread stands; the row shows it as an icon and a name. */
 export type ThreadListStatus =
   | 'attention'
   | 'done'
@@ -47,14 +47,21 @@ export interface ThreadListRowProps {
   href: string;
   /** The thread open on the page now. */
   isCurrent?: boolean;
-  /** Shown after the status icon, for a thumbnail or an avatar. */
+  /**
+   * The thread's picture: a thumbnail or an avatar, 32px. The status then moves
+   * from an icon in front of the title to a named one under it.
+   */
   leading?: ReactNode;
   /**
    * Opens the thread in place (a side pane) instead of following `href`. A
    * modified click (new tab, new window) still follows the link.
    */
   onSelect?: () => void;
-  /** Makes the row selectable: a checkbox takes the status icon's place. */
+  /**
+   * Makes the row selectable: a checkbox takes the picture's or the status
+   * icon's place on hover or focus. Touch shows it only while something is
+   * selected, so offer a Select action in the ⋯ menu to start.
+   */
   selection?: {
     isSelected: boolean;
     /** Some row is selected, so every row shows its checkbox, not its status. */
@@ -64,9 +71,12 @@ export interface ThreadListRowProps {
     /** `isRange` is set by a Shift-click, which selects from the last pick. */
     onToggle: (options: { isRange: boolean }) => void;
   };
-  /** `null` leaves the icon out, for a row that has no status to show. */
+  /** `null` leaves the status out, for a row that has none to show. */
   status?: ThreadListStatus | null;
-  /** Spoken name of the status icon, so the state is not colour alone. */
+  /**
+   * Name of the status, so the state is not colour alone: written under the
+   * title beside a picture, spoken for the icon otherwise.
+   */
   statusLabel?: string | null;
   subtitle?: ReactNode;
   /** The right-hand date. Swapped for the ⋯ menu on hover or focus. */

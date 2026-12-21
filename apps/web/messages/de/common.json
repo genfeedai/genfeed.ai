@@ -2451,6 +2451,7 @@
       "count": "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
       "select": "{title} auswählen",
       "selectGroup": "Alle in {group} auswählen",
+      "start": "Auswählen",
       "toolbar": "Ausgewählte Threads"
     },
     "share": {
@@ -2495,7 +2496,10 @@
       "whoCanOpen": "Wer diesen Thread öffnen kann"
     },
     "statusDone": "Erledigt",
+    "statusFailed": "Fehlgeschlagen",
     "statusIdle": "Inaktiv",
+    "statusNeedsApproval": "Wartet auf Freigabe",
+    "statusNeedsInput": "Wartet auf Antwort",
     "unsnooze": "Jetzt anzeigen",
     "waitForGeneration": "Auf Generierung warten",
     "untitled": "Ohne Titel",

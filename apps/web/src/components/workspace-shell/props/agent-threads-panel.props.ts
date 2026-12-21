@@ -110,6 +110,8 @@ export interface AgentThreadsLoadMoreProps {
 
 export interface AgentThreadPictureProps {
   thread: AgentThread;
+  /** The title the row shows; its initials stand in for a missing picture. */
+  title: string;
 }
 
 export interface AgentThreadTimeProps {

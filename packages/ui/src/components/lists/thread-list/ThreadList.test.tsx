@@ -9,6 +9,9 @@ import {
   ThreadListSubtitle,
 } from './ThreadList';
 
+// The real merge decides which opacity a row rests at.
+vi.unmock('@genfeedai/helpers/formatting/cn/cn.util');
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -157,24 +160,114 @@ describe('ThreadListRow', () => {
     );
   });
 
-  it('shows a thumbnail beside the named status, not instead of it', () => {
+  it('names the status under the title when the row has a picture', () => {
     render(
       <ul>
         <ThreadListRow
           href="/acme/clipper/p1"
           leading={<img alt="Source video" src="/thumb.jpg" />}
           status="done"
-          statusLabel="completed"
+          statusLabel="Completed"
+          subtitle="12 clips"
           title="Launch clips"
         />
       </ul>,
     );
 
     const link = screen.getByRole('link', { name: /Launch clips/ });
-    expect(within(link).getByRole('img', { name: 'completed' })).toBeVisible();
-    expect(
+    expect(within(link).getByText('Completed')).toBeVisible();
+    expect(link).toHaveTextContent('Launch clipsCompleted · 12 clips');
+    // The picture is the only image left: the status is written, not drawn twice.
+    expect(within(link).getAllByRole('img')).toEqual([
       within(link).getByRole('img', { name: 'Source video' }),
-    ).toBeVisible();
+    ]);
+  });
+
+  it.each([
+    { line: 'Parked last week', subtitle: 'Parked last week' },
+    { line: 'Idle', subtitle: undefined },
+  ])(
+    'names an idle status only when there is nothing else to say ($line)',
+    ({ line, subtitle }) => {
+      render(
+        <ul>
+          <ThreadListRow
+            href="/acme/~/agent/t1"
+            leading={<img alt="" src="/thumb.jpg" />}
+            status="idle"
+            statusLabel="Idle"
+            subtitle={subtitle}
+            title="Old idea"
+          />
+        </ul>,
+      );
+
+      expect(screen.getByRole('link').textContent).toBe(`Old idea${line}`);
+    },
+  );
+
+  it('keeps the time and the picture on touch, where nothing hovers', () => {
+    render(
+      <ul>
+        <ThreadListRow
+          actions={[{ id: 'pin', label: 'Pin', onSelect: vi.fn() }]}
+          actionsLabel="Actions"
+          href="/acme/~/agent/t1"
+          leading={<img alt="Cover" src="/thumb.jpg" />}
+          selection={{
+            isSelected: false,
+            isSelecting: false,
+            label: 'Select Weekly recap',
+            onToggle: vi.fn(),
+          }}
+          status="done"
+          statusLabel="Done"
+          time="2h"
+          title="Weekly recap"
+        />
+      </ul>,
+    );
+
+    const time = screen.getByText('2h');
+    const picture = screen.getByRole('img', { name: 'Cover' }).parentElement;
+    for (const resting of [time, picture]) {
+      expect(resting).toHaveClass('opacity-100');
+      expect(resting).not.toHaveClass('opacity-0');
+      expect(resting).not.toHaveClass('[@media(hover:none)]:hidden');
+      expect(resting).toHaveClass(
+        '[@media(hover:hover)]:group-hover:opacity-0',
+      );
+    }
+    expect(
+      screen.getByRole('checkbox', { name: 'Select Weekly recap' }),
+    ).toHaveClass('[@media(hover:none)]:hidden');
+  });
+
+  it('puts the checkbox in the place of the picture while selecting', () => {
+    render(
+      <ul>
+        <ThreadListRow
+          href="/acme/~/agent/t1"
+          leading={<img alt="Cover" src="/thumb.jpg" />}
+          selection={{
+            isSelected: false,
+            isSelecting: true,
+            label: 'Select Weekly recap',
+            onToggle: vi.fn(),
+          }}
+          title="Weekly recap"
+        />
+      </ul>,
+    );
+
+    expect(
+      screen.getByRole('img', { name: 'Cover' }).parentElement,
+    ).toHaveClass('opacity-0');
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Select Weekly recap',
+    });
+    expect(checkbox).toHaveClass('opacity-100');
+    expect(checkbox).not.toHaveClass('[@media(hover:none)]:hidden');
   });
 
   it('opens in place on a plain click and keeps the link for a new tab', async () => {

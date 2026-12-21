@@ -1950,6 +1950,7 @@
       "count": "{count, plural, one {# selected} other {# selected}}",
       "select": "Select {title}",
       "selectGroup": "Select all in {group}",
+      "start": "Select",
       "toolbar": "Selected threads"
     },
     "share": {
@@ -1994,7 +1995,10 @@
       "whoCanOpen": "Who can open this thread"
     },
     "statusDone": "Done",
+    "statusFailed": "Failed",
     "statusIdle": "Idle",
+    "statusNeedsApproval": "Needs approval",
+    "statusNeedsInput": "Needs input",
     "unsnooze": "Unsnooze",
     "waitForGeneration": "Wait for generation",
     "untitled": "Untitled",

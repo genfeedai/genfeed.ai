@@ -26,6 +26,10 @@ and in the phone drawer. There is no app rail and no app switcher.
   the gap.
 - The threads fill the rest. Snoozed and Resolved stay at the foot of the
   list, above the account, while the other groups scroll.
+- A thread row shows what the thread made last, or the initials of its title, and
+  names its status under the title. Select in the row's menu starts a selection,
+  which is the way in on a touch screen. Opening a thread does not change its
+  time.
 - A page with its own menu replaces the whole main menu: Back on top, then the
   section's name, its action and its items. The account row stays. Back returns
   to the main menu.

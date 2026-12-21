@@ -1057,6 +1057,14 @@ A page with its own menu replaces 1 to 5: Back on top, then the section's name,
 its action and its items. Back returns to the main menu. Back and More use
 `SIDEBAR_ROW_CLASS`, the same row as the pages.
 
+A thread row (`ThreadListRow`) starts with a 32px picture: the latest thing the
+thread made, or the initials of its title. Beside it are the title and its time,
+then one line with the status as a small icon and a word in its color, and the
+preview. An idle thread shows only its preview, if it has one. On hover or focus
+a checkbox takes the picture's place and the menu takes the time's. Touch keeps
+the picture, the time and the menu in view; Select in the menu brings the
+checkboxes. A row without a picture keeps its status icon in front.
+
 Kept pages are stored per device. The pages scroll on a short screen, so the body
 and the foot stay in reach. In Admin the pages are Back to app and the admin
 categories, and the body is the open category's menu. The phone drawer holds the

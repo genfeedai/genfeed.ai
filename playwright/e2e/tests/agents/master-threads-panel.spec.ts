@@ -696,9 +696,7 @@ test.describe('Agent assistant and thread list', () => {
       .getByTestId('agent-threads-panel-group-resolved')
       .getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`);
     await expect(resolvedRow).toBeVisible();
-    await expect(
-      resolvedRow.getByRole('img', { name: 'Resolved' }),
-    ).toBeVisible();
+    await expect(resolvedRow.getByText('Resolved')).toBeVisible();
 
     // Reopen from the row's menu; the card follows. The menu shows on hover,
     // so point at the row first, as a mouse user does.
