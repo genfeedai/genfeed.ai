@@ -13,6 +13,7 @@ import {
   IngredientCategory,
 } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 /**
  * What the thread list reads for a page of threads: one row per thread, and only
@@ -48,17 +49,19 @@ export type ThreadAssetCandidate = {
   url: string;
 };
 
-export async function readThreadListSnapshots(
-  prisma: PrismaService,
-  organizationId: string,
-  threadIds: string[],
-): Promise<Map<string, AgentThreadSnapshotDocument>> {
-  // The timeline is only the preview fallback: its newest assistant entry is
-  // read for threads whose last reply has no text.
-  // sql-risk-audit: ignore raw-sql-review -- projects snapshot JSON keys Prisma cannot select; organization and thread ids are bound parameters.
-  const rows = await prisma.$queryRaw<
-    (Record<string, unknown> & { threadId: string })[]
-  >(Prisma.sql`
+export const readThreadListSnapshots = traced(
+  'readThreadListSnapshots',
+  async (
+    prisma: PrismaService,
+    organizationId: string,
+    threadIds: string[],
+  ): Promise<Map<string, AgentThreadSnapshotDocument>> => {
+    // The timeline is only the preview fallback: its newest assistant entry is
+    // read for threads whose last reply has no text.
+    // sql-risk-audit: ignore raw-sql-review -- projects snapshot JSON keys Prisma cannot select; organization and thread ids are bound parameters.
+    const rows = await prisma.$queryRaw<
+      (Record<string, unknown> & { threadId: string })[]
+    >(Prisma.sql`
     SELECT "threadId",
       "data" -> 'activeRun' AS "activeRun",
       "data" -> 'lastAssistantMessage' AS "lastAssistantMessage",
@@ -86,31 +89,34 @@ export async function readThreadListSnapshots(
       AND "isDeleted" = false
       AND "threadId" IN (${Prisma.join(threadIds)})`);
 
-  return new Map(
-    rows.map(({ previewEntry, threadId, ...keys }) => [
-      threadId,
-      {
-        ...Object.fromEntries(
-          Object.entries(keys).filter(([, value]) => value !== null),
-        ),
+    return new Map(
+      rows.map(({ previewEntry, threadId, ...keys }) => [
         threadId,
-        timeline: previewEntry ? [previewEntry] : [],
-      } as unknown as AgentThreadSnapshotDocument,
-    ]),
-  );
-}
+        {
+          ...Object.fromEntries(
+            Object.entries(keys).filter(([, value]) => value !== null),
+          ),
+          threadId,
+          timeline: previewEntry ? [previewEntry] : [],
+        } as unknown as AgentThreadSnapshotDocument,
+      ]),
+    );
+  },
+);
 
 /** Each thread's newest execution, however many runs the other threads have. */
-export async function readLatestThreadExecutions(
-  prisma: PrismaService,
-  organizationId: string,
-  threadIds: string[],
-): Promise<Map<string, WorkflowExecutionRecord>> {
-  // Served by `workflow_executions_thread_created_idx`; no `result` blob is read.
-  // sql-risk-audit: ignore raw-sql-review -- DISTINCT ON keeps one row per thread; organization and thread ids are bound parameters.
-  const rows = await prisma.$queryRaw<
-    (Required<WorkflowExecutionRecord> & { threadId: string })[]
-  >(Prisma.sql`
+export const readLatestThreadExecutions = traced(
+  'readLatestThreadExecutions',
+  async (
+    prisma: PrismaService,
+    organizationId: string,
+    threadIds: string[],
+  ): Promise<Map<string, WorkflowExecutionRecord>> => {
+    // Served by `workflow_executions_thread_created_idx`; no `result` blob is read.
+    // sql-risk-audit: ignore raw-sql-review -- DISTINCT ON keeps one row per thread; organization and thread ids are bound parameters.
+    const rows = await prisma.$queryRaw<
+      (Required<WorkflowExecutionRecord> & { threadId: string })[]
+    >(Prisma.sql`
     SELECT DISTINCT ON ("threadId") "threadId", "id", "status", "createdAt"
     FROM "workflow_executions"
     WHERE "organizationId" = ${organizationId}
@@ -118,19 +124,22 @@ export async function readLatestThreadExecutions(
       AND "threadId" IN (${Prisma.join(threadIds)})
     ORDER BY "threadId", "createdAt" DESC, "id" DESC`);
 
-  return new Map(rows.map(({ threadId, ...row }) => [threadId, row]));
-}
+    return new Map(rows.map(({ threadId, ...row }) => [threadId, row]));
+  },
+);
 
 /** Each thread's newest generated pictures, newest first. */
-export async function readThreadAssetCandidates(
-  prisma: PrismaService,
-  organizationId: string,
-  threadIds: string[],
-): Promise<Map<string, ThreadAssetCandidate[]>> {
-  // sql-risk-audit: ignore raw-sql-review -- ranks pictures per thread across a join; every value is a bound parameter and both tables are organization-scoped.
-  const ranked = await prisma.$queryRaw<
-    { id: string; threadId: string }[]
-  >(Prisma.sql`
+export const readThreadAssetCandidates = traced(
+  'readThreadAssetCandidates',
+  async (
+    prisma: PrismaService,
+    organizationId: string,
+    threadIds: string[],
+  ): Promise<Map<string, ThreadAssetCandidate[]>> => {
+    // sql-risk-audit: ignore raw-sql-review -- ranks pictures per thread across a join; every value is a bound parameter and both tables are organization-scoped.
+    const ranked = await prisma.$queryRaw<
+      { id: string; threadId: string }[]
+    >(Prisma.sql`
     SELECT "threadId", "id"
     FROM (
       SELECT execution."threadId", ingredient."id",
@@ -151,62 +160,65 @@ export async function readThreadAssetCandidates(
     ) AS ranked
     WHERE "position" <= ${THREAD_ASSET_CANDIDATE_LIMIT}
     ORDER BY "position"`);
-  if (ranked.length === 0) {
-    return new Map();
-  }
-
-  // Both URLs are derived from stored keys on read, so the rows come from Prisma.
-  const ingredients = await prisma.ingredient.findMany({
-    select: { cdnUrl: true, createdAt: true, id: true, thumbnailUrl: true },
-    where: scopedWhere(organizationId, {
-      id: { in: ranked.map((row) => row.id) },
-    }),
-  });
-  const ingredientsById = new Map(
-    ingredients.map((ingredient) => [ingredient.id, ingredient]),
-  );
-
-  const candidatesByThreadId = new Map<string, ThreadAssetCandidate[]>();
-  for (const { id, threadId } of ranked) {
-    const ingredient = ingredientsById.get(id);
-    if (!ingredient?.cdnUrl) {
-      continue;
+    if (ranked.length === 0) {
+      return new Map();
     }
-    candidatesByThreadId.set(threadId, [
-      ...(candidatesByThreadId.get(threadId) ?? []),
-      {
-        createdAt: ingredient.createdAt.toISOString(),
-        ...(ingredient.thumbnailUrl
-          ? { thumbnailUrl: ingredient.thumbnailUrl }
-          : {}),
-        url: ingredient.cdnUrl,
-      },
-    ]);
-  }
-  return candidatesByThreadId;
-}
+
+    // Both URLs are derived from stored keys on read, so the rows come from Prisma.
+    const ingredients = await prisma.ingredient.findMany({
+      select: { cdnUrl: true, createdAt: true, id: true, thumbnailUrl: true },
+      where: scopedWhere(organizationId, {
+        id: { in: ranked.map((row) => row.id) },
+      }),
+    });
+    const ingredientsById = new Map(
+      ingredients.map((ingredient) => [ingredient.id, ingredient]),
+    );
+
+    const candidatesByThreadId = new Map<string, ThreadAssetCandidate[]>();
+    for (const { id, threadId } of ranked) {
+      const ingredient = ingredientsById.get(id);
+      if (!ingredient?.cdnUrl) {
+        continue;
+      }
+      candidatesByThreadId.set(threadId, [
+        ...(candidatesByThreadId.get(threadId) ?? []),
+        {
+          createdAt: ingredient.createdAt.toISOString(),
+          ...(ingredient.thumbnailUrl
+            ? { thumbnailUrl: ingredient.thumbnailUrl }
+            : {}),
+          url: ingredient.cdnUrl,
+        },
+      ]);
+    }
+    return candidatesByThreadId;
+  },
+);
 
 /**
  * The user's active threads that can be an agent run: waiting or live, or
  * stopped unfinished since `recentSince`. A superset, newest thread first;
  * `resolveRunState` decides which of them are runs.
  */
-export async function readAgentRunCandidateThreadIds(
-  prisma: PrismaService,
-  {
-    brandId,
-    organizationId,
-    recentSince,
-    userId,
-  }: {
-    brandId?: string | null;
-    organizationId: string;
-    recentSince: Date;
-    userId: string;
-  },
-): Promise<string[]> {
-  // sql-risk-audit: ignore raw-sql-review -- filters on snapshot JSON keys and each thread's newest execution; every value is a bound parameter and all three tables are organization-scoped.
-  const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+export const readAgentRunCandidateThreadIds = traced(
+  'readAgentRunCandidateThreadIds',
+  async (
+    prisma: PrismaService,
+    {
+      brandId,
+      organizationId,
+      recentSince,
+      userId,
+    }: {
+      brandId?: string | null;
+      organizationId: string;
+      recentSince: Date;
+      userId: string;
+    },
+  ): Promise<string[]> => {
+    // sql-risk-audit: ignore raw-sql-review -- filters on snapshot JSON keys and each thread's newest execution; every value is a bound parameter and all three tables are organization-scoped.
+    const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
     SELECT thread."id"
     FROM "agent_threads" AS thread
     LEFT JOIN "agent_thread_snapshots" AS snapshot
@@ -246,5 +258,6 @@ export async function readAgentRunCandidateThreadIds(
       )
     ORDER BY thread."updatedAt" DESC, thread."id" DESC`);
 
-  return rows.map((row) => row.id);
-}
+    return rows.map((row) => row.id);
+  },
+);
