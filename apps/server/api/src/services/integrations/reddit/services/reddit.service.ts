@@ -1,4 +1,9 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
+import {
+  isInvalidGrantError,
+  refreshWithPolicy,
+} from '@api/collections/credentials/utils/credential-refresh-policy.util';
 import { recordTrendProviderOutcome } from '@api/collections/trends/utils/trend-refresh-evidence.util';
 import {
   SERVER_TOKENS,
@@ -75,7 +80,8 @@ export class RedditService {
   constructor(
     private readonly configService: ConfigService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly httpService: HttpService,
   ) {}
 
@@ -359,40 +365,58 @@ export class RedditService {
       throw new Error('Reddit credential not found');
     }
 
-    // Decrypt the refresh token before use
-    const decryptedRefreshToken = EncryptionUtil.decrypt(
-      credential.refreshToken,
-    );
+    return refreshWithPolicy({
+      brandId,
+      credential,
+      isRefused: isInvalidGrantError,
+      organizationId,
+      platform: CredentialPlatform.REDDIT,
+      refresh: async () => {
+        // Decrypt the refresh token before use
+        const decryptedRefreshToken = EncryptionUtil.decrypt(
+          credential.refreshToken,
+        );
 
-    const auth = Buffer.from(
-      `${this.configService.get('REDDIT_CLIENT_ID')}:${this.configService.get('REDDIT_CLIENT_SECRET')}`,
-    ).toString('base64');
+        const auth = Buffer.from(
+          `${this.configService.get('REDDIT_CLIENT_ID')}:${this.configService.get('REDDIT_CLIENT_SECRET')}`,
+        ).toString('base64');
 
-    const params = new URLSearchParams();
-    params.append('grant_type', OAuthGrantType.REFRESH_TOKEN);
-    params.append('refresh_token', decryptedRefreshToken);
+        const params = new URLSearchParams();
+        params.append('grant_type', OAuthGrantType.REFRESH_TOKEN);
+        params.append('refresh_token', decryptedRefreshToken);
 
-    const response = await firstValueFrom(
-      this.httpService.post(this.tokenUrl, params.toString(), {
-        headers: {
-          Authorization: `Basic ${auth}`,
-          'Content-Type': 'application/x-www-form-urlencoded',
-          'User-Agent':
-            this.configService.get('REDDIT_USER_AGENT') || 'genfeed',
-        },
-      }),
-    );
+        const response = await firstValueFrom(
+          this.httpService.post(this.tokenUrl, params.toString(), {
+            headers: {
+              Authorization: `Basic ${auth}`,
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'User-Agent':
+                this.configService.get('REDDIT_USER_AGENT') || 'genfeed',
+            },
+          }),
+        );
 
-    const { access_token, refresh_token, expires_in } = response.data;
+        // Reddit reports some refusals with a success status.
+        if (response.data.error) {
+          throw Object.assign(
+            new Error(`Reddit token refresh failed: ${response.data.error}`),
+            { response },
+          );
+        }
 
-    return this.credentialsService.patch(credential.id, {
-      accessToken: access_token,
-      accessTokenExpiry: expires_in
-        ? new Date(Date.now() + expires_in * 1000)
-        : undefined,
-      isConnected: true,
-      isDeleted: false,
-      refreshToken: refresh_token || credential.refreshToken,
+        const { access_token, refresh_token, expires_in } = response.data;
+
+        return this.credentialsService.patch(credential.id, {
+          accessToken: access_token,
+          accessTokenExpiry: expires_in
+            ? new Date(Date.now() + expires_in * 1000)
+            : undefined,
+          isConnected: true,
+          isDeleted: false,
+          refreshToken: refresh_token || credential.refreshToken,
+        });
+      },
+      store: this.credentialsService,
     });
   }
 
