@@ -132,8 +132,10 @@ export default function SettingsChatAppConnect({
   return (
     <SettingsRow
       description={translate(
-        // Discord asks the person to approve Genfeed instead of opening a chat.
-        platform === CredentialPlatform.DISCORD
+        // Discord and Slack ask the person to approve Genfeed instead of
+        // opening a chat.
+        platform === CredentialPlatform.DISCORD ||
+          platform === CredentialPlatform.SLACK
           ? 'approveDescription'
           : 'scanDescription',
         { platform: label },

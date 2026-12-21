@@ -2229,7 +2229,7 @@
       "expired": {
         "title": "Dieser Link funktioniert nicht mehr",
         "description": "Links gelten einmal und nur kurze Zeit. Sende /link in deinem privaten Chat mit Genfeed, um einen neuen zu erhalten.",
-        "discordDescription": "Links gelten einmal und nur kurze Zeit. Verbinde Discord erneut in deinen persönlichen Einstellungen in Genfeed."
+        "approvalDescription": "Links gelten einmal und nur kurze Zeit. Verbinde die App erneut in deinen persönlichen Einstellungen in Genfeed."
       },
       "loadError": {
         "title": "Der Link wurde nicht geladen",

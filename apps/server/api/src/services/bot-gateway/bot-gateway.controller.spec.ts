@@ -10,6 +10,7 @@ import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service'
 import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
 import { WhatsappChatTransport } from '@api/services/bot-gateway/chat/whatsapp-chat.transport';
 import { DiscordChatInteractionsService } from '@api/services/bot-gateway/services/discord-chat-interactions.service';
+import { SlackChatEventsService } from '@api/services/bot-gateway/services/slack-chat-events.service';
 import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import {
   BotCommandType,
@@ -71,6 +72,7 @@ describe('BotGatewayController', () => {
     readPress: ReturnType<typeof vi.fn>;
   };
   let discordChat: { answer: ReturnType<typeof vi.fn> };
+  let slackChat: { answer: ReturnType<typeof vi.fn> };
   let response: Response;
   let logger: { error: ReturnType<typeof vi.fn> };
 
@@ -83,6 +85,7 @@ describe('BotGatewayController', () => {
     };
     groupConnect = { connect: vi.fn() };
     discordChat = { answer: vi.fn().mockResolvedValue(null) };
+    slackChat = { answer: vi.fn().mockResolvedValue(null) };
     response = new EventEmitter() as unknown as Response;
     botChat = { handleMessage: vi.fn(), handlePress: vi.fn() };
     telegramChat = {
@@ -113,6 +116,7 @@ describe('BotGatewayController', () => {
         { provide: DiscordBotAdapter, useValue: discordAdapter },
         { provide: DiscordChatInteractionsService, useValue: discordChat },
         { provide: SlackBotAdapter, useValue: slackAdapter },
+        { provide: SlackChatEventsService, useValue: slackChat },
         { provide: TelegramBotAdapter, useValue: telegramAdapter },
         { provide: TelegramGroupConnectService, useValue: groupConnect },
         { provide: TelegramChatTransport, useValue: telegramChat },
@@ -592,26 +596,114 @@ describe('BotGatewayController', () => {
         rawBody,
       }) as unknown as import('@nestjs/common').RawBodyRequest<Request>;
 
-    it('responds to Slack url_verification challenge', async () => {
-      const result = await controller.handleSlackEvent(
-        makeReq(undefined),
-        { challenge: 'abc123', type: 'url_verification' },
-        '',
-        '',
-      );
+    it('refuses a URL challenge whose signature does not check out', async () => {
+      slackAdapter.validateSignature.mockResolvedValue(false);
 
-      expect(result).toEqual({ challenge: 'abc123' });
+      await expect(
+        controller.handleSlackEvent(
+          makeReq(Buffer.from('{}')),
+          { challenge: 'abc123', type: 'url_verification' },
+          'v0=forged',
+          '12345',
+          response,
+        ),
+      ).rejects.toThrow(HttpException);
     });
 
-    it('throws when raw body is missing on non-verification request', async () => {
+    it('refuses a URL challenge that comes without its signed body', async () => {
       await expect(
         controller.handleSlackEvent(
           makeReq(undefined),
-          { type: 'event_callback' },
-          'sig',
-          'ts',
+          { challenge: 'abc123', type: 'url_verification' },
+          '',
+          '',
+          response,
         ),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('answers a signed URL challenge', async () => {
+      const result = await controller.handleSlackEvent(
+        makeReq(Buffer.from('{}')),
+        { challenge: 'abc123', type: 'url_verification' },
+        'v0=valid',
+        '12345',
+        response,
+      );
+
+      expect(result).toEqual({ challenge: 'abc123' });
+      expect(slackChat.answer).not.toHaveBeenCalled();
+    });
+
+    it('acknowledges a chat event at once and does the work after the reply', async () => {
+      const afterReply = vi.fn().mockResolvedValue(undefined);
+      slackChat.answer.mockResolvedValue({ afterReply });
+      const event = { event: { type: 'message' }, type: 'event_callback' };
+
+      const result = await controller.handleSlackEvent(
+        makeReq(Buffer.from('{}')),
+        event,
+        'v0=valid',
+        '12345',
+        response,
+      );
+
+      expect(result).toEqual({ ok: true });
+      expect(slackChat.answer).toHaveBeenCalledWith(event);
+      expect(afterReply).not.toHaveBeenCalled();
+      response.emit('finish');
+      expect(afterReply).toHaveBeenCalledTimes(1);
+      expect(botGatewayService.handleInteraction).not.toHaveBeenCalled();
+    });
+
+    it('reads a button press from the JSON in the form payload', async () => {
+      const press = { actions: [], type: 'block_actions' };
+
+      await controller.handleSlackEvent(
+        makeReq(Buffer.from('payload=...')),
+        { payload: JSON.stringify(press) },
+        'v0=valid',
+        '12345',
+        response,
+      );
+
+      expect(slackChat.answer).toHaveBeenCalledWith(press);
+    });
+
+    it('rejects a form payload that is not JSON', async () => {
+      await expect(
+        controller.handleSlackEvent(
+          makeReq(Buffer.from('payload=x')),
+          { payload: '{not json' },
+          'v0=valid',
+          '12345',
+          response,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('sends a slash command down the command path', async () => {
+      slackAdapter.getInteractionType.mockReturnValue(
+        BotInteractionType.APPLICATION_COMMAND,
+      );
+      botGatewayService.handleInteraction.mockResolvedValue({
+        message: 'Done',
+        type: 'text',
+      });
+      const command = { command: '/genfeed', text: 'status' };
+
+      await controller.handleSlackEvent(
+        makeReq(Buffer.from('command=%2Fgenfeed')),
+        command,
+        'v0=valid',
+        '12345',
+        response,
+      );
+
+      expect(botGatewayService.handleInteraction).toHaveBeenCalledWith(
+        CredentialPlatform.SLACK,
+        command,
+      );
     });
   });
 });

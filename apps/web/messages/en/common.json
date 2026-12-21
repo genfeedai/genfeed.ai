@@ -728,7 +728,7 @@
       "expired": {
         "title": "This link no longer works",
         "description": "Links work once and for a short time. Send /link in your private chat with Genfeed to get a new one.",
-        "discordDescription": "Links work once and for a short time. Connect Discord again from your personal settings in Genfeed."
+        "approvalDescription": "Links work once and for a short time. Connect the app again from your personal settings in Genfeed."
       },
       "loadError": {
         "title": "The link did not load",
