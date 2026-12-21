@@ -1,4 +1,5 @@
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
+import type { LabelLockService } from '@files/services/label-lock/label-lock.service';
 import type { UploadService } from '@files/services/upload/upload.service';
 import { VideoComposeService } from '@files/services/video-compose/video-compose.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -51,11 +52,22 @@ function buildService(options: { isEncoderBroken?: boolean } = {}) {
       return { publicUrl: 'https://cdn.example.com/out.mp4', s3Key: key };
     },
   };
+  const labelLock = {
+    composite: async (request: Record<string, string>) => {
+      calls.push({
+        args: [request, disk.files.get(request.labelPath as string)],
+        name: 'labelLock',
+      });
+      if (options.isEncoderBroken) throw new Error('encoder failed');
+      disk.files.set(request.outputPath as string, Buffer.from('labelled'));
+    },
+  };
   const silent = () => undefined;
   const service = new VideoComposeService(
     ffmpeg as unknown as FFmpegService,
     createMockLogger({ error: silent, log: silent, warn: silent }),
     upload as unknown as UploadService,
+    labelLock as unknown as LabelLockService,
     undefined,
   );
   return { calls, service, uploads };
@@ -156,6 +168,59 @@ describe('VideoComposeService', () => {
         }),
       ).rejects.toBeInstanceOf(HttpException);
     }
+    expect(disk.downloads).toEqual([]);
+  });
+
+  it('paints the label over the marker from the downloaded clip, label and marker', async () => {
+    const { calls, service, uploads } = buildService();
+
+    const result = await service.labelComposite({
+      labelUrl: 'https://cdn.example.com/label.png',
+      markerUrl: 'https://cdn.example.com/marker.png',
+      outputKey: 'label/a.mp4',
+      shape: 'can',
+      videoUrl: 'https://cdn.example.com/clip.mp4',
+    });
+
+    expect(disk.downloads).toEqual([
+      'https://cdn.example.com/clip.mp4',
+      'https://cdn.example.com/label.png',
+      'https://cdn.example.com/marker.png',
+    ]);
+    const request = calls[0]?.args[0] as Record<string, string>;
+    expect(request.shape).toBe('can');
+    expect(request.videoPath).toMatch(/\/input0_.*\.mp4$/);
+    expect(request.labelPath).toMatch(/\/input1_.*\.png$/);
+    expect(request.markerPath).toMatch(/\/input2_.*\.png$/);
+    expect(calls[0]?.args[1]).toEqual(
+      Buffer.from('bytes of https://cdn.example.com/label.png'),
+    );
+    expect(uploads).toEqual([
+      { key: 'label/a.mp4', source: Buffer.from('labelled') },
+    ]);
+    expect(result).toMatchObject({ duration: 8, success: true });
+    expect(disk.files.size).toBe(0);
+  });
+
+  it('refuses a label composite without its three files or with an unknown shape', async () => {
+    const { service } = buildService();
+
+    await expect(
+      service.labelComposite({
+        labelUrl: '',
+        markerUrl: 'https://cdn.example.com/marker.png',
+        shape: 'box',
+        videoUrl: 'https://cdn.example.com/clip.mp4',
+      }),
+    ).rejects.toBeInstanceOf(HttpException);
+    await expect(
+      service.labelComposite({
+        labelUrl: 'https://cdn.example.com/label.png',
+        markerUrl: 'https://cdn.example.com/marker.png',
+        shape: 'bottle' as never,
+        videoUrl: 'https://cdn.example.com/clip.mp4',
+      }),
+    ).rejects.toBeInstanceOf(HttpException);
     expect(disk.downloads).toEqual([]);
   });
 

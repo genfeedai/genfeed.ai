@@ -462,17 +462,34 @@ export class FilesClientService {
     return this.postVideoEffect('textOverlay', 'text-overlay', params);
   }
 
+  /** Paint the label artwork over the marker on the product in a clip. */
+  labelComposite(params: {
+    videoUrl: string;
+    labelUrl: string;
+    markerUrl: string;
+    shape: 'box' | 'can';
+    outputKey?: string;
+  }): Promise<VideoEffectResult> {
+    return this.postVideoEffect(
+      'labelComposite',
+      'label-composite',
+      params,
+      FILES_REQUEST_TIMEOUT_MS.LABEL_COMPOSITE,
+    );
+  }
+
   private async postVideoEffect(
     label: string,
     route: string,
     params: object,
+    timeoutMs: number = FILES_REQUEST_TIMEOUT_MS.HEAVY_PROCESSING,
   ): Promise<VideoEffectResult> {
     try {
       const response = await this.send(label, () =>
         this.httpService.post(
           `${this.filesServiceUrl}/v1/files/processing/${route}`,
           params,
-          this.requestConfig(FILES_REQUEST_TIMEOUT_MS.HEAVY_PROCESSING),
+          this.requestConfig(timeoutMs),
         ),
       );
       return response.data;

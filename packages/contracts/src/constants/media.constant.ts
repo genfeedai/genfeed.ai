@@ -68,6 +68,8 @@ export const PUBLIC_TOOL_SOURCE_MAX_DURATION_SECONDS = 60 * 60;
 export const YT_DLP_PROCESS_TIMEOUT_MS = 30 * 60_000;
 export const CLIPPER_REFERENCE_FRAME_JOB_TIMEOUT_MS =
   YT_DLP_PROCESS_TIMEOUT_MS + 60_000;
+/** Longest one label-lock compositor run may take on a clip of at most 300 frames. */
+export const LABEL_LOCK_PROCESS_TIMEOUT_MS = 10 * 60_000;
 /** Allows deterministic extraction jobs to process multi-hour source media. */
 export const CLIPPER_AUDIO_EXTRACTION_JOB_TIMEOUT_MS = 45 * 60_000;
 

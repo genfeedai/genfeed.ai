@@ -93,6 +93,7 @@ async function runTemplate(key: string) {
   }));
   for (const actionId of [
     'effect-captions',
+    'effect-label-composite',
     'effect-split-screen',
     'effect-text-overlay',
   ]) {

@@ -259,6 +259,13 @@ const WORKFLOW_ACTIONS = [
     'Maximize',
   ],
   [
+    'effect-label-composite',
+    'Composite Product Label',
+    'Paints label artwork over the marker on a product in a video.',
+    'composition',
+    'Layers',
+  ],
+  [
     'effect-portrait-blur',
     'Apply Portrait Blur',
     'Creates a portrait-blur composition.',

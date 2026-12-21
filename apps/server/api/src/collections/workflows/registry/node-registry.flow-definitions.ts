@@ -378,6 +378,31 @@ export const FLOW_NODE_DEFINITIONS: Record<string, NodeDefinition> = {
     },
   },
 
+  'effect-label-composite': {
+    category: 'effects',
+    configSchema: {
+      shape: {
+        default: 'can',
+        label: 'Product Shape',
+        options: ['can', 'box'],
+        type: 'select',
+      },
+    },
+    description:
+      'Paint label artwork over the marker on a product in a video, so the label stays sharp as the product moves',
+    icon: 'Layers',
+    inputs: {
+      label: { label: 'Label Artwork', type: 'image' },
+      marker: { label: 'Marker', type: 'image' },
+      shape: { label: 'Product Shape', required: false, type: 'text' },
+      video: { label: 'Video', type: 'video' },
+    },
+    label: 'Composite Product Label',
+    outputs: {
+      videoUrl: { label: 'Video with Label', type: 'video' },
+    },
+  },
+
   'effect-portrait-blur': {
     category: 'effects',
     configSchema: {

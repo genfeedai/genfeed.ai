@@ -83,6 +83,7 @@ const postHardCutExecutorIds = [
   'agentEventRun',
   'annotation',
   'brandCover',
+  'effect-label-composite',
   'effect-split-screen',
   'effect-text-overlay',
   'imageGridSplit',
