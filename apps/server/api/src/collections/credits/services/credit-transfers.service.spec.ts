@@ -26,7 +26,9 @@ describe('CreditTransfersService', () => {
     const service = new CreditTransfersService(
       {} as unknown as BillingAccountsService,
       {} as unknown as CreditBalanceService,
-      {} as unknown as CreditTransactionsService,
+      {
+        getLatestPaidGrantCredits: async () => 100,
+      } as unknown as CreditTransactionsService,
       new TransactionUtil(
         asPrismaService({ $transaction: () => Promise.reject(failure) }),
         logger,

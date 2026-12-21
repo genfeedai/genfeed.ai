@@ -88,9 +88,14 @@ export class CreditTransfersService {
   async transfer(input: ICreditTransferInput): Promise<ICreditTransferResult> {
     this.assertTransferable(input);
     const amounts = this.toAmounts(input.amount);
+    // Read before the transaction opens: the ledger service queries on its own
+    // connection, which an open transaction must never wait for.
+    const hasPayerPaid = await this.hasPaidForCredits(
+      input.payerOrganizationId,
+    );
 
     const { payeeBalanceAfter, result } = await this.runWithRetry((tx) =>
-      this.transferCore(input, amounts, tx),
+      this.transferCore(input, amounts, hasPayerPaid, tx),
     );
 
     if (result.wasApplied) {
@@ -168,6 +173,7 @@ export class CreditTransfersService {
    */
   private async assertSeparateWallets(
     input: ICreditTransferInput,
+    tx: PrismaTransactionClient,
   ): Promise<void> {
     const [payerAccount, payeeAccount] = await Promise.all([
       runWithTenantContext(
@@ -175,6 +181,7 @@ export class CreditTransfersService {
         async () =>
           await this.billingAccountsService.resolveForOrganization(
             input.payerOrganizationId,
+            tx,
           ),
       ),
       runWithTenantContext(
@@ -182,6 +189,7 @@ export class CreditTransfersService {
         async () =>
           await this.billingAccountsService.resolveForOrganization(
             input.payeeOrganizationId,
+            tx,
           ),
       ),
     ]);
@@ -265,7 +273,9 @@ export class CreditTransfersService {
    * accounts could be farmed and their trial credits pooled into one wallet.
    * Only an organization that has paid for credits can send them.
    */
-  private async assertPayerHasPaid(payerOrganizationId: string): Promise<void> {
+  private async hasPaidForCredits(
+    payerOrganizationId: string,
+  ): Promise<boolean> {
     const latestPaidGrant = await runWithTenantContext(
       { organizationId: payerOrganizationId },
       () =>
@@ -273,7 +283,11 @@ export class CreditTransfersService {
           payerOrganizationId,
         ),
     );
-    if (latestPaidGrant === null) {
+    return latestPaidGrant !== null;
+  }
+
+  private assertPayerHasPaid(hasPayerPaid: boolean): void {
+    if (!hasPayerPaid) {
       throw new BusinessLogicException(
         'Buy credits before paying a creator. Free trial credits cannot be sent.',
         undefined,
@@ -320,6 +334,7 @@ export class CreditTransfersService {
   private async transferCore(
     input: ICreditTransferInput,
     amounts: TransferAmounts,
+    hasPayerPaid: boolean,
     tx: PrismaTransactionClient,
   ): Promise<TransferOutcome> {
     const payerOrganizationId = input.payerOrganizationId;
@@ -347,8 +362,8 @@ export class CreditTransfersService {
     }
 
     await this.assertPayerOutsidePayee(input, tx);
-    await this.assertSeparateWallets(input);
-    await this.assertPayerHasPaid(payerOrganizationId);
+    await this.assertSeparateWallets(input, tx);
+    this.assertPayerHasPaid(hasPayerPaid);
     await this.assertPayeeBrand(input, tx);
 
     const transferId = randomUUID();
@@ -475,8 +490,10 @@ export class CreditTransfersService {
     organizationId: string,
     tx: PrismaTransactionClient,
   ): Promise<ICreditWalletSnapshot> {
-    const account =
-      await this.billingAccountsService.resolveForOrganization(organizationId);
+    const account = await this.billingAccountsService.resolveForOrganization(
+      organizationId,
+      tx,
+    );
     const balance = await this.creditBalanceService.getOrCreateBalance(
       organizationId,
       tx,

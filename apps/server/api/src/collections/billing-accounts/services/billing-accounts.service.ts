@@ -63,17 +63,17 @@ export class BillingAccountsService {
   ) {}
 
   /**
-   * Thin wrapper around the shared resolution logic in
-   * `resolveLiveBillingAccount` (`@api/tenancy/billing-account-scope`,
-   * #5217) — same lookup order, same conflict/not-found conditions, same
-   * organizationId-matches-tenant-context requirement, as
-   * `resolveBillingAccountAccess`. Kept on this service (rather than having
-   * every caller import the tenancy helper directly) because it returns the
-   * full `BillingAccount` row callers already depend on (label, status,
-   * planTier, stripeCustomerId, …), not just a scope.
+   * `resolveLiveBillingAccount` (`@api/tenancy/billing-account-scope`, #5217),
+   * kept on this service because callers depend on the full `BillingAccount`
+   * row, not just a scope. Inside a transaction, pass the transaction's
+   * client: any other client takes a second pool connection, which a busy
+   * pool may never hand out while the transaction waits for it.
    */
-  async resolveForOrganization(organizationId: string) {
-    return resolveLiveBillingAccount(organizationId, this.prisma);
+  async resolveForOrganization(
+    organizationId: string,
+    client: Prisma.TransactionClient = this.prisma,
+  ) {
+    return resolveLiveBillingAccount(organizationId, client);
   }
 
   async ensureForOrganization(input: {
