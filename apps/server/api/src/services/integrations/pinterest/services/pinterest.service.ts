@@ -157,6 +157,11 @@ export class PinterestService {
         );
       }
 
+      // Decrypt the refresh token before use
+      const decryptedRefreshToken = EncryptionUtil.decrypt(
+        credential.refreshToken,
+      );
+
       return await refreshWithPolicy({
         brandId,
         credential,
@@ -164,11 +169,6 @@ export class PinterestService {
         organizationId,
         platform: CredentialPlatform.PINTEREST,
         refresh: async () => {
-          // Decrypt the refresh token before use
-          const decryptedRefreshToken = EncryptionUtil.decrypt(
-            credential.refreshToken,
-          );
-
           const clientId = this.configService.get('PINTEREST_CLIENT_ID');
           const clientSecret = this.configService.get(
             'PINTEREST_CLIENT_SECRET',

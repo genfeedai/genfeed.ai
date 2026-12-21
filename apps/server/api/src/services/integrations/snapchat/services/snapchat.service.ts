@@ -112,6 +112,11 @@ export class SnapchatService {
         );
       }
 
+      // Decrypt the refresh token before use
+      const decryptedRefreshToken = EncryptionUtil.decrypt(
+        credential.refreshToken,
+      );
+
       return await refreshWithPolicy({
         brandId,
         credential,
@@ -119,10 +124,6 @@ export class SnapchatService {
         organizationId,
         platform: CredentialPlatform.SNAPCHAT,
         refresh: async () => {
-          const decryptedRefreshToken = EncryptionUtil.decrypt(
-            credential.refreshToken,
-          );
-
           const clientId = this.configService.get('SNAPCHAT_CLIENT_ID');
           const clientSecret = this.configService.get('SNAPCHAT_CLIENT_SECRET');
 

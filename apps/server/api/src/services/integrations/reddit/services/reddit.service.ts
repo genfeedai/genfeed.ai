@@ -365,6 +365,11 @@ export class RedditService {
       throw new Error('Reddit credential not found');
     }
 
+    // Decrypt the refresh token before use
+    const decryptedRefreshToken = EncryptionUtil.decrypt(
+      credential.refreshToken,
+    );
+
     return refreshWithPolicy({
       brandId,
       credential,
@@ -372,11 +377,6 @@ export class RedditService {
       organizationId,
       platform: CredentialPlatform.REDDIT,
       refresh: async () => {
-        // Decrypt the refresh token before use
-        const decryptedRefreshToken = EncryptionUtil.decrypt(
-          credential.refreshToken,
-        );
-
         const auth = Buffer.from(
           `${this.configService.get('REDDIT_CLIENT_ID')}:${this.configService.get('REDDIT_CLIENT_SECRET')}`,
         ).toString('base64');
