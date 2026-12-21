@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonVariant } from '@genfeedai/contracts';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { Button } from '@ui/primitives/button';
 import { useEffect } from 'react';
@@ -30,7 +31,7 @@ export default function AppError({ error, reset }: ErrorProps) {
           Something went wrong
         </h1>
         <p className="text-base text-foreground/70 mb-6 text-center">
-          {error.message || 'An unexpected error occurred'}
+          {getJsonApiErrorMessage(error, 'An unexpected error occurred')}
         </p>
         <Button
           variant={ButtonVariant.DEFAULT}

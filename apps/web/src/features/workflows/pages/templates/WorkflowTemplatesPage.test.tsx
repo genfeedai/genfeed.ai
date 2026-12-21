@@ -1266,12 +1266,15 @@ describe('WorkflowTemplatesPage', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('shows actionable API detail for a transient failure and keeps retry available', async () => {
+    it('shows the plain message for a transient failure and keeps retry available', async () => {
       mocks.create.mockRejectedValueOnce({
         errors: [{ status: '503', detail: 'Please try later.' }],
       });
       await renderLoadedPage();
-      expect(await screen.findByText('Please try later.')).toBeVisible();
+      expect(
+        await screen.findByText('Failed to install workflow template'),
+      ).toBeVisible();
+      expect(screen.queryByText('Please try later.')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /try again/i })).toBeVisible();
     });
 

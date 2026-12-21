@@ -309,7 +309,7 @@
   },
   "trends": {
     "page": {
-      "heading": "Tendances des réseaux sociaux",
+      "heading": "Tendances",
       "trendingTopics": "Sujets tendance",
       "trendingHashtags": "Hashtags tendance",
       "trendingSounds": "Sons tendance",
@@ -717,7 +717,8 @@
     "totalEngagement": "Engagement total"
   },
   "insights": {
-    "analyticsInsightsUnavailable": "Analyses indisponibles"
+    "analyticsInsightsUnavailable": "Analyses indisponibles",
+    "retry": "Réessayer"
   },
   "surface": {
     "visibleAnalyticsQuery": "Requête d’analyses visible"

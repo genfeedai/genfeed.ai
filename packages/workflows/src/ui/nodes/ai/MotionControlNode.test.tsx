@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useGeometryEditorStore } from '../../controls/geometryEditorStore';
 import { renderWithMessages } from '../../controls/testMessages';
+import type { WorkflowUIStepPriceProps } from '../../provider/types';
+import { WorkflowUIProvider } from '../../provider/WorkflowUIProvider';
 import { useWorkflowStore } from '../../stores/workflow';
 import { MotionControlNode } from './MotionControlNode';
 
@@ -42,7 +44,15 @@ vi.mock('@genfeedai/ui/primitives/toaster', () => ({
 
 const IMAGE = 'https://cdn.example.com/product.png';
 
-function renderNode(trajectoryPoints: TrajectoryPoint[], mode = 'trajectory') {
+const StepPrice = ({ nodeId }: WorkflowUIStepPriceProps) => (
+  <span>price of {nodeId}</span>
+);
+
+function renderNode(
+  trajectoryPoints: TrajectoryPoint[],
+  mode = 'trajectory',
+  status = 'idle',
+) {
   const data = {
     aspectRatio: '16:9',
     cameraIntensity: 50,
@@ -56,7 +66,7 @@ function renderNode(trajectoryPoints: TrajectoryPoint[], mode = 'trajectory') {
     motionStrength: 60,
     outputVideo: null,
     qualityMode: 'pro',
-    status: 'idle',
+    status,
     trajectoryPoints,
   };
   useWorkflowStore.setState({
@@ -66,20 +76,22 @@ function renderNode(trajectoryPoints: TrajectoryPoint[], mode = 'trajectory') {
     ],
   } as never);
   return renderWithMessages(
-    <MotionControlNode
-      data={data}
-      deletable
-      draggable
-      dragging={false}
-      id="node-1"
-      isConnectable
-      positionAbsoluteX={0}
-      positionAbsoluteY={0}
-      selectable
-      selected={false}
-      type="motionControl"
-      zIndex={0}
-    />,
+    <WorkflowUIProvider config={{ StepPrice }}>
+      <MotionControlNode
+        data={data}
+        deletable
+        draggable
+        dragging={false}
+        id="node-1"
+        isConnectable
+        positionAbsoluteX={0}
+        positionAbsoluteY={0}
+        selectable
+        selected={false}
+        type="motionControl"
+        zIndex={0}
+      />
+    </WorkflowUIProvider>,
   );
 }
 
@@ -174,5 +186,19 @@ describe('MotionControlNode', () => {
 
     expect(generations).toEqual(['generate']);
     expect(toasts).toEqual([]);
+  });
+
+  it('shows the price of this step right before Generate', () => {
+    renderNode([], 'video_transfer');
+
+    expect(
+      screen.getByRole('button', { name: 'Generate' }).previousElementSibling,
+    ).toHaveTextContent('price of node-1');
+  });
+
+  it('shows no price once the step is generating', () => {
+    renderNode([], 'video_transfer', 'processing');
+
+    expect(screen.queryByText('price of node-1')).toBeNull();
   });
 });

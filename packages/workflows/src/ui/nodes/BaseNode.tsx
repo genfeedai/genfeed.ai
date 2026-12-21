@@ -103,6 +103,7 @@ import {
   useState,
 } from 'react';
 import { resolveWorkflowNodeDefinition } from '../lib/workflowNodeHandles';
+import { useWorkflowUIConfig } from '../provider/WorkflowUIProvider';
 import { useExecutionStore } from '../stores/execution';
 import { useUIStore } from '../stores/uiStore';
 import { useWorkflowStore } from '../stores/workflow';
@@ -385,6 +386,8 @@ function BaseNodeContent({
   nodeType,
   onRetry,
 }: BaseNodeContentProps) {
+  const { StepPrice } = useWorkflowUIConfig();
+
   return (
     <div className="flex-1 flex flex-col p-3 min-h-0">
       <NodeErrorBoundary nodeId={nodeId} nodeType={nodeType}>
@@ -404,6 +407,7 @@ function BaseNodeContent({
                 <RotateCcw className="size-3.5" />
                 Retry
               </Button>
+              {StepPrice && !nodeExecuting && <StepPrice nodeId={nodeId} />}
               <CopyButton label="Copy error" value={nodeData.error} />
             </AlertActions>
           </Alert>

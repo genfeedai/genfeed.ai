@@ -375,7 +375,12 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
     : dashboardState;
 
   const primaryKpiItems = useMemo(() => {
-    if (scope === PageScope.SUPERADMIN || hasReportingSelection) {
+    // The six admin totals fill one grid of two rows of three.
+    if (scope === PageScope.SUPERADMIN) {
+      return kpiItems;
+    }
+
+    if (hasReportingSelection) {
       return kpiItems.slice(0, 4);
     }
 
@@ -385,10 +390,7 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
   }, [kpiItems, layoutState, scope, hasReportingSelection]);
 
   const secondaryKpiItems = useMemo(() => {
-    if (hasReportingSelection) return [];
-    if (scope === PageScope.SUPERADMIN) {
-      return kpiItems.slice(4);
-    }
+    if (scope === PageScope.SUPERADMIN || hasReportingSelection) return [];
 
     return layoutState === 'active' ? [kpiItems[0], kpiItems[5]] : [];
   }, [kpiItems, layoutState, scope, hasReportingSelection]);

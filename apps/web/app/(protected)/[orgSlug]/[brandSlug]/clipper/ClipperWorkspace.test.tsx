@@ -328,8 +328,10 @@ describe('ClipperWorkspace chrome stability', () => {
           'Source retry limit reached. No further retries are available.',
         ),
       ).toEqual(retryCount === 3 ? expect.anything() : null);
-      // The header's "All projects" link is the one way out of the project.
-      expect(screen.getByRole('link', { name: 'All projects' })).toBeVisible();
+      // The shell breadcrumb is the one way out of the project.
+      expect(
+        screen.queryByRole('link', { name: 'All projects' }),
+      ).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /back/i })).toBeNull();
     },
   );
@@ -366,10 +368,6 @@ describe('ClipperWorkspace chrome stability', () => {
       screen.getByText('Transcript for the imported source.'),
     ).toBeVisible();
     expect(screen.getByTestId('clipper-input-form')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'All projects' })).toHaveAttribute(
-      'href',
-      '/acme/demo/clipper',
-    );
   });
 
   it('pages the project list', () => {

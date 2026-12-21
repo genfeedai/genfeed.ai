@@ -271,9 +271,7 @@ export function WorkflowSurfaceInspector({
         workflowId,
       });
       setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Failed to resume workflow execution',
+        getJsonApiErrorMessage(cause, 'Failed to resume workflow execution'),
       );
     } finally {
       setIsResuming(false);

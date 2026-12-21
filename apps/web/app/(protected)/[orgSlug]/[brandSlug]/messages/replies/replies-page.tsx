@@ -14,6 +14,7 @@ import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useQueryClient } from '@tanstack/react-query';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
@@ -144,9 +145,7 @@ export default function RepliesPage() {
   // skeleton, never the "Inbox clear" card.
   const isLoading = isPending && !isError;
   const inboxError = isError
-    ? error instanceof Error
-      ? error.message
-      : translate('inbox.loadFailed')
+    ? getJsonApiErrorMessage(error, translate('inbox.loadFailed'))
     : null;
   const visibleItems = useMemo(
     () => filterInboxItems(items, search),
@@ -187,11 +186,12 @@ export default function RepliesPage() {
     } catch (error: unknown) {
       logger.error('Enable auto-replies failed', error);
       toast.error(
-        error instanceof Error
-          ? error.message
-          : isYouTubePlatform(inboxPlatform)
+        getJsonApiErrorMessage(
+          error,
+          isYouTubePlatform(inboxPlatform)
             ? 'Connect YouTube for this brand first'
             : 'Connect X for this brand first',
+        ),
       );
     } finally {
       setIsEnabling(false);
@@ -231,9 +231,7 @@ export default function RepliesPage() {
       }
     } catch (error: unknown) {
       logger.error('Draft reply failed', error);
-      toast.error(
-        error instanceof Error ? error.message : 'Could not draft reply',
-      );
+      toast.error(getJsonApiErrorMessage(error, 'Could not draft reply'));
     } finally {
       setBusyId(null);
     }
@@ -282,9 +280,7 @@ export default function RepliesPage() {
       });
     } catch (error: unknown) {
       logger.error('Send reply failed', error);
-      toast.error(
-        error instanceof Error ? error.message : 'Could not send reply',
-      );
+      toast.error(getJsonApiErrorMessage(error, 'Could not send reply'));
     } finally {
       setBusyId(null);
     }
@@ -300,11 +296,12 @@ export default function RepliesPage() {
     } catch (error: unknown) {
       logger.error('Replies platform connect failed', error);
       toast.error(
-        error instanceof Error
-          ? error.message
-          : isYouTubePlatform(inboxPlatform)
+        getJsonApiErrorMessage(
+          error,
+          isYouTubePlatform(inboxPlatform)
             ? 'Could not connect YouTube'
             : 'Could not connect X',
+        ),
       );
       setIsConnecting(false);
     }

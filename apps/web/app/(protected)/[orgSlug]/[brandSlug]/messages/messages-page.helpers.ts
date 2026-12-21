@@ -7,6 +7,7 @@ import type {
   SocialInboxSyncRealtimeEvent,
 } from '@genfeedai/contracts/interfaces';
 import type { SocialMessageModel } from '@genfeedai/models/social/social-message.model';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import type { BadgeVariant } from '@ui/primitives/badge.variants';
 import type { DirectMessageReconnectAccount } from '@/features/messages/props/direct-message-reconnect-notice.props';
 import type {
@@ -144,9 +145,7 @@ export function isAbortLike(error: unknown): boolean {
 }
 
 export function getMessagesErrorMessage(error: unknown): string {
-  return error instanceof Error && error.message
-    ? error.message
-    : 'Messages could not be loaded.';
+  return getJsonApiErrorMessage(error, 'Messages could not be loaded.');
 }
 
 export async function settleMessagesSyncJobs(

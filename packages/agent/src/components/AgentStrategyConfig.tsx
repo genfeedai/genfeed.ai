@@ -3,6 +3,7 @@ import type { AgentStrategyApiService } from '@genfeedai/agent/services/agent-st
 import { useAgentStrategyStore } from '@genfeedai/agent/stores/agent-strategy.store';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { resolveWeeklyCreditBudget } from '@genfeedai/contracts/constants';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
 import {
@@ -89,7 +90,7 @@ export function AgentStrategyConfig({
         if (err instanceof Error && err.name === 'AbortError') {
           return;
         }
-        setError(err instanceof Error ? err.message : 'Failed to load agent');
+        setError(getJsonApiErrorMessage(err, 'Failed to load agent'));
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
@@ -175,7 +176,7 @@ export function AgentStrategyConfig({
       if (err instanceof Error && err.name === 'AbortError') {
         return;
       }
-      setError(err instanceof Error ? err.message : 'Failed to save agent');
+      setError(getJsonApiErrorMessage(err, 'Failed to save agent'));
     } finally {
       setIsSaving(false);
     }

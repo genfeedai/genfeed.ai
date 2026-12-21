@@ -22,6 +22,7 @@ import {
   getAgentUiActionSourceId,
   getAgentUiActionStateKey,
 } from '@genfeedai/contracts/interfaces';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 
 export type HandleUiActionDeps = Pick<
   UseAgentChatStreamReturn,
@@ -183,7 +184,7 @@ export async function handleAgentUiAction(
       return true;
     } catch (err) {
       deps.setError(
-        err instanceof Error ? err.message : 'Failed to send follow-up prompt',
+        getJsonApiErrorMessage(err, 'Failed to send follow-up prompt'),
       );
       return false;
     } finally {
@@ -279,7 +280,7 @@ export async function handleAgentUiAction(
     deps.cancelRunHandoff(handoff);
     if (useAgentChatStore.getState().activeThreadId === threadId) {
       deps.setError(
-        err instanceof Error ? err.message : 'Failed to respond to UI action',
+        getJsonApiErrorMessage(err, 'Failed to respond to UI action'),
       );
     }
     return false;

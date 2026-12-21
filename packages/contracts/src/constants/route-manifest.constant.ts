@@ -719,7 +719,11 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/workspace/inbox', help: 'workspaceInbox' },
       { path: '/workspace/activity', help: 'workspaceActivity' },
       { path: '/workspace/tasks', help: 'workspaceTasks' },
-      '/workspace/tasks/:id',
+      {
+        path: '/workspace/tasks/:id',
+        title: 'Task',
+        parent: { label: 'Tasks', href: '/workspace/tasks' },
+      },
     ],
   },
   {
@@ -825,7 +829,11 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
         title: 'Account',
         parent: { label: 'Accounts', href: '/analytics/accounts' },
       },
-      { path: '/analytics/links', help: 'analyticsLinks' },
+      {
+        path: '/analytics/links',
+        help: 'analyticsLinks',
+        title: 'Short links',
+      },
       { path: '/analytics/outliers', help: 'analyticsOutliers' },
       { path: '/analytics/brands/:id', title: 'Brand Details' },
     ],
@@ -877,7 +885,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     switcherItems: ['discovery'],
     adapterStatus: 'embedded',
     pages: [
-      { path: '/discovery/feed', help: 'discoveryFeed' },
+      { path: '/discovery/feed', help: 'discoveryFeed', title: 'For you' },
       { path: '/discovery/trends', help: 'discoveryTrends' },
       { path: '/discovery/news', help: 'discoveryNews' },
       { path: '/discovery/ads', help: 'discoveryAds' },
@@ -929,7 +937,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       '/settings/subscription',
       { path: '/settings/referrals', title: 'Affiliates' },
       '/settings/earnings',
-      '/settings/agents',
+      { path: '/settings/agents', title: 'Agent policies' },
       '/settings/memory',
       '/settings/usage',
       '/settings/brands',
@@ -1099,7 +1107,12 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
         scopes: ['organization'],
         isAgentOutput: true,
       },
-      { path: '/editor/:id', title: 'Project', isAgentOutput: true },
+      {
+        path: '/editor/:id',
+        title: 'Project',
+        parent: { label: 'Projects', href: '/editor' },
+        isAgentOutput: true,
+      },
     ],
   },
   {
@@ -1137,7 +1150,11 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/workspace/inbox', help: 'workspaceInbox' },
       { path: '/workspace/activity', help: 'workspaceActivity' },
       { path: '/workspace/tasks', help: 'workspaceTasks' },
-      { path: '/workspace/tasks/:id', title: 'Task' },
+      {
+        path: '/workspace/tasks/:id',
+        title: 'Task',
+        parent: { label: 'Tasks', href: '/workspace/tasks' },
+      },
     ],
   },
   {
@@ -1239,7 +1256,11 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/analytics/insights', help: 'analyticsInsights' },
       { path: '/analytics/hooks', help: 'analyticsHooks' },
       '/analytics/breakouts',
-      { path: '/analytics/links', help: 'analyticsLinks' },
+      {
+        path: '/analytics/links',
+        help: 'analyticsLinks',
+        title: 'Short links',
+      },
       { path: '/analytics/outliers', help: 'analyticsOutliers' },
       { path: '/analytics/performance-lab', help: 'analyticsPerformanceLab' },
       { path: '/analytics/streaks', help: 'analyticsStreaks' },

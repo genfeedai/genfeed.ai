@@ -9,6 +9,7 @@ import { BotActivitiesService } from '@genfeedai/services/automation/bot-activit
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useQueryClient } from '@tanstack/react-query';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
@@ -78,9 +79,7 @@ export default function RepliesWarmupQueue() {
       await action();
     } catch (error: unknown) {
       logger.error('Warm-up reply action failed', error);
-      toast.error(
-        error instanceof Error ? error.message : translate('actionFailed'),
-      );
+      toast.error(getJsonApiErrorMessage(error, translate('actionFailed')));
     } finally {
       setBusyIds((previous) => previous.filter((id) => id !== item.id));
     }

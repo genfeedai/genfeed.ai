@@ -4,6 +4,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { EnvironmentService } from '@services/core/environment.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -96,9 +97,7 @@ export default function AgentAuthClaimContent() {
       } catch (error: unknown) {
         if (!controller.signal.aborted) {
           setClaimDetailsError(
-            error instanceof Error
-              ? error.message
-              : translate('errors.unavailable'),
+            getJsonApiErrorMessage(error, translate('errors.unavailable')),
           );
         }
       }
@@ -165,10 +164,10 @@ export default function AgentAuthClaimContent() {
         return;
       }
       setClaimState({
-        error:
-          error instanceof Error
-            ? error.message
-            : translate('errors.completionFailed'),
+        error: getJsonApiErrorMessage(
+          error,
+          translate('errors.completionFailed'),
+        ),
         isComplete: false,
         isSubmitting: false,
       });

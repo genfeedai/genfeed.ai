@@ -72,6 +72,81 @@ describe('getJsonApiErrorMessage', () => {
     });
   });
 
+  it.each([
+    [
+      'a server fault',
+      { errors: [{ detail: 'Prisma P2002 on posts', status: '500' }] },
+    ],
+    [
+      'an unavailable upstream',
+      { errors: [{ detail: 'upstream connect error', status: '503' }] },
+    ],
+    [
+      'a decode failure',
+      new TypeError('Invalid JSON:API document: expected resource data'),
+    ],
+    ['a property read', new TypeError('Cannot read properties of undefined')],
+    ['a JSON parse failure', new SyntaxError('Unexpected token < in JSON')],
+    [
+      'the production HTTP error',
+      Object.assign(new Error('Request failed with status 404 (Not Found)'), {
+        status: 404,
+        statusText: 'Not Found',
+      }),
+    ],
+    [
+      'a raw HTTP client error',
+      Object.assign(new Error('Request failed with status code 502'), {
+        isAxiosError: true,
+      }),
+    ],
+    [
+      'an agent API server fault',
+      Object.assign(new Error('Failed to run: 500 - stack'), {
+        detail: 'stack',
+        status: 500,
+      }),
+    ],
+    [
+      'an agent API network failure',
+      Object.assign(new Error('Failed to fetch'), { status: 0 }),
+    ],
+    [
+      'an agent API decode failure',
+      Object.assign(new Error('Failed to decode JSON response'), {
+        name: 'AgentApiDecodeError',
+      }),
+    ],
+  ])('shows the fallback for %s', (_label, error) => {
+    expect(getJsonApiErrorMessage(error, 'Fallback')).toBe('Fallback');
+  });
+
+  it('keeps the server words of a refused request', () => {
+    expect(
+      getJsonApiErrorMessage(
+        { errors: [{ detail: 'Pick a voice first.', status: '422' }] },
+        'Fallback',
+      ),
+    ).toBe('Pick a voice first.');
+    expect(
+      getJsonApiErrorMessage(
+        Object.assign(new Error('Failed to run: 409 - Already running.'), {
+          detail: 'Already running.',
+          status: 409,
+        }),
+        'Fallback',
+      ),
+    ).toBe('Already running.');
+  });
+
+  it('keeps the connection copy the interceptor wrote for users', () => {
+    const offline = Object.assign(
+      new Error('Network error. Please check your connection and try again.'),
+      { isNetworkError: true, status: 500 },
+    );
+    expect(getJsonApiErrorMessage(offline, 'Fallback')).toBe(offline.message);
+  });
+
   it('falls back through title, Error message, and the supplied default', () => {
     expect(
       getJsonApiErrorMessage(

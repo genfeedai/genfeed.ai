@@ -358,6 +358,11 @@ it.each(['wrong-thread', 'wrong-run', 'unknown-status'])(
     );
     expect(deps.setActiveRun).not.toHaveBeenCalled();
     expect(deps.setError).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Agent run did not finish before the recovery timeout.',
+      ),
+    );
+    expect(deps.setError).not.toHaveBeenCalledWith(
       expect.stringContaining('Failed to deserialize workflow execution'),
     );
   },
@@ -474,6 +479,11 @@ it('does not infer completion from a malformed thread snapshot', async () => {
   );
   expect(deps.setActiveRun).not.toHaveBeenCalled();
   expect(deps.setError).toHaveBeenCalledWith(
+    expect.stringContaining(
+      'Agent run did not finish before the recovery timeout.',
+    ),
+  );
+  expect(deps.setError).not.toHaveBeenCalledWith(
     expect.stringContaining('Failed to deserialize workflow execution'),
   );
 });

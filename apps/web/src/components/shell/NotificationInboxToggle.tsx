@@ -6,12 +6,14 @@ import PanelToggle from '@/components/shell/PanelToggle';
 import { useNotificationInbox } from '@/components/shell/use-notification-inbox';
 
 type NotificationInboxToggleProps = {
+  readonly isDisabled?: boolean;
   readonly isPressed: boolean;
   readonly onToggle: () => void;
 };
 
 /** The bell: opens the notifications view of the side panel. */
 export default function NotificationInboxToggle({
+  isDisabled = false,
   isPressed,
   onToggle,
 }: NotificationInboxToggleProps) {
@@ -37,6 +39,7 @@ export default function NotificationInboxToggle({
         ) : null
       }
       icon={<Bell aria-hidden="true" className="size-4" />}
+      isDisabled={isDisabled}
       isPressed={isPressed}
       label={label}
       onToggle={onToggle}

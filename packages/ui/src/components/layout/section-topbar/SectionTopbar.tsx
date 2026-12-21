@@ -4,6 +4,7 @@ import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { SectionTopbarProps } from '@genfeedai/props/ui/layout/section-topbar.props';
 import { useOutputPaneHeader } from '@ui/layout/agent-output-layout/output-pane-header.context';
+import ParentPageLink from '@ui/navigation/parent-page-link/ParentPageLink';
 import { usePageHeaderSlot } from '@ui/primitives/page-header-slot.context';
 import { createPortal } from 'react-dom';
 
@@ -32,6 +33,9 @@ import { createPortal } from 'react-dom';
  * top bar keeps only the switchers and the account icons. Inside an agent
  * output pane there is no page header title (the top bar breadcrumb names the
  * page) and the controls stay in the pane's own header.
+ *
+ * On phones the top bar has no breadcrumb, so a detail page's
+ * {@link ParentPageLink} sits above its title, or first in the pane's header.
  *
  * Prefer this over hand-rolled toolbars. Pages may render it directly, or let
  * {@link Container} emit it from `headerTabs` / promoted body `tabs` / `right`.
@@ -117,12 +121,15 @@ export default function SectionTopbar({
 
   const pageTitleNode = pageHeader?.titleElement
     ? createPortal(
-        <h1
-          className="truncate text-2xl font-semibold tracking-tight text-foreground"
-          data-testid="page-header-title"
-        >
-          {title}
-        </h1>,
+        <>
+          <ParentPageLink />
+          <h1
+            className="break-words text-2xl font-semibold tracking-tight text-foreground"
+            data-testid="page-header-title"
+          >
+            {title}
+          </h1>
+        </>,
         pageHeader.titleElement,
       )
     : null;
@@ -137,7 +144,13 @@ export default function SectionTopbar({
           {title}
         </h1>
         {outputPaneHeader.slot
-          ? createPortal(controls, outputPaneHeader.slot)
+          ? createPortal(
+              <>
+                <ParentPageLink />
+                {controls}
+              </>,
+              outputPaneHeader.slot,
+            )
           : null}
       </>
     );

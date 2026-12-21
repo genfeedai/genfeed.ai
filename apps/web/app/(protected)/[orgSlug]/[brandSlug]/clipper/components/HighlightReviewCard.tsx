@@ -6,6 +6,7 @@ import {
   ComponentSize,
 } from '@genfeedai/contracts';
 import { formatMinutesSeconds } from '@genfeedai/helpers/formatting/duration/duration.helper';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { NotificationsService } from '@services/core/notifications.service';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
@@ -127,7 +128,7 @@ export default function HighlightReviewCard({
     } catch (err: unknown) {
       dispatch({
         type: 'REWRITE_ERROR',
-        error: err instanceof Error ? err.message : translate('rewriteFailed'),
+        error: getJsonApiErrorMessage(err, translate('rewriteFailed')),
       });
     }
   }, [

@@ -14,7 +14,6 @@ import { DISCOVERY_MENU_ITEMS } from './discovery-menu-items.config';
 import { LIBRARY_MENU_ITEMS } from './library-menu-items.config';
 import { APP_MENU_ITEMS } from './menu-items.config';
 import { MESSAGES_MENU_ITEMS } from './messages-menu-items.config';
-import { ORG_MENU_ITEMS } from './org-menu-items.config';
 import { PUBLISHING_MENU_ITEMS } from './publishing-menu-items.config';
 import { buildSettingsMenuItems } from './settings-menu-items.config';
 import { STUDIO_APP_MENU_ITEMS } from './studio-menu-items.config';
@@ -29,8 +28,7 @@ const SAME_MEANING: Record<string, string> = {
   // The Library rail item, its Assets page and Admin › Ingredients are all the
   // asset library.
   assets: 'ingredients',
-  // Agents, the organization Agent page, agent settings and Admin bots are
-  // one family: the robot.
+  // Agents, agent settings and Admin bots are one family: the robot.
   agent: 'agents',
   'agent settings': 'agents',
   bots: 'agents',
@@ -77,7 +75,6 @@ function collectUses(): IconUse[] {
     ['Automation', AUTOMATION_MENU_ITEMS],
     ['Messages', MESSAGES_MENU_ITEMS],
     ['Discovery', DISCOVERY_MENU_ITEMS],
-    ['Organization', ORG_MENU_ITEMS],
     ['Admin', ADMIN_MENU_ITEMS],
     ...Object.values(SettingsSurface).map(
       (scope): [string, MenuItemConfig[]] => [

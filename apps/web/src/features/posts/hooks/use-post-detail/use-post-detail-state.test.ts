@@ -124,7 +124,7 @@ describe('usePostDetailState', () => {
     expect(mockLogger.error).not.toHaveBeenCalled();
   });
 
-  it('still reports and surfaces an unexpected fetch failure', async () => {
+  it('reports an unexpected fetch failure and shows the plain message', async () => {
     mockFindOne.mockRejectedValue(
       serviceOperationError(500, 'Internal server error'),
     );
@@ -136,7 +136,7 @@ describe('usePostDetailState', () => {
     );
 
     await waitFor(() =>
-      expect(result.current.error).toBe('Internal server error'),
+      expect(result.current.error).toBe('Failed to load post'),
     );
     expect(mockLogger.error).toHaveBeenCalledWith(
       'Failed to fetch post',

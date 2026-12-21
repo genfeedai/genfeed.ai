@@ -38,6 +38,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'collections/personas/services/personas.service.spec.ts',
     },
     {
+      // The brand is checked against the ones the caller can access in the
+      // active organization: one of another organization, or one the member is
+      // not assigned to, is refused and no workflow is stored.
+      fields: ['MarketplaceInstallDto.brandId'],
+      spec: 'marketplace-integration/marketplace-install.service.spec.ts',
+    },
+    {
       // An estimate stores nothing. The brand is looked up inside the caller's
       // organization: one of another organization is not found, so its saved
       // default models are never read or quoted.

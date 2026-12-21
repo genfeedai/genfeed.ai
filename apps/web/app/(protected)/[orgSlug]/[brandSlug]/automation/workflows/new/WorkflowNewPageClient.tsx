@@ -24,6 +24,7 @@ import '@/features/workflows/styles/workflow-scope.css';
 import { WorkflowCanvasTools } from '@/features/workflows/components/editor/WorkflowCanvasTools';
 import { WorkflowEditorContextPanel } from '@/features/workflows/components/editor/WorkflowEditorContextPanel';
 import { WorkflowEditorSectionTopbar } from '@/features/workflows/components/editor/WorkflowEditorSectionTopbar';
+import { WorkflowStepPrice } from '@/features/workflows/components/editor/WorkflowStepPrice';
 import { useWorkflowRunQuestion } from '@/features/workflows/hooks/use-workflow-run-question';
 import { useCloudWorkflow } from '@/features/workflows/hooks/useCloudWorkflow';
 import { useWorkflowActionDefaults } from '@/features/workflows/hooks/useWorkflowActionDefaults';
@@ -165,6 +166,7 @@ export default function WorkflowNewPageClient() {
 
   const workflowUiConfig = useMemo<WorkflowUIConfig>(
     () => ({
+      StepPrice: WorkflowStepPrice,
       actionParameterDefaults,
       applyEditOperations,
       confirmRun: askToRun,

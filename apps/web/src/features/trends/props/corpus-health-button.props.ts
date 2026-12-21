@@ -5,4 +5,6 @@ export interface CorpusHealthButtonProps {
   health?: TrendCorpusFreshnessHealth | null;
   isUnavailable?: boolean;
   selectedPlatforms?: readonly string[];
+  /** Offer the healthy state from a "..." menu instead of a header button. */
+  isInMenu?: boolean;
 }

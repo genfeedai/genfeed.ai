@@ -13,6 +13,7 @@ import type {
   IDesktopLocalThreadForkRecord,
   IDesktopLocalThreadLineage,
 } from '@genfeedai/contracts/desktop';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
@@ -129,9 +130,7 @@ export function AgentStudioThreadControls({
     } catch (error) {
       useAgentChatStore
         .getState()
-        .setError(
-          error instanceof Error ? error.message : translate('forkFailed'),
-        );
+        .setError(getJsonApiErrorMessage(error, translate('forkFailed')));
     } finally {
       setIsForking(false);
     }

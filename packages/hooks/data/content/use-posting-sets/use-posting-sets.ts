@@ -7,6 +7,7 @@ import type {
   IPostingSet,
 } from '@genfeedai/contracts/interfaces';
 import { PostingSetsService } from '@genfeedai/services/content/posting-sets.service';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
@@ -123,10 +124,10 @@ export function usePostingSets(
         const result = await service.expand(id, data);
         return readExpandedTargets(result.targets);
       } catch (error) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : 'Could not expand this posting set.';
+        const message = getJsonApiErrorMessage(
+          error,
+          'Could not expand this posting set.',
+        );
         setExpandError(message);
         throw error;
       } finally {
@@ -143,12 +144,12 @@ export function usePostingSets(
     isExpanding,
     isLoading: !isEnabled || isLoading,
     isSaving: createMutation.isPending,
-    saveError:
-      createMutation.error instanceof Error
-        ? createMutation.error.message
-        : createMutation.error
-          ? 'Could not save this posting set.'
-          : null,
+    saveError: createMutation.error
+      ? getJsonApiErrorMessage(
+          createMutation.error,
+          'Could not save this posting set.',
+        )
+      : null,
     sets,
   };
 }

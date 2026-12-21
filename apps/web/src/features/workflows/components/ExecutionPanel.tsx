@@ -12,6 +12,7 @@ import {
 } from '@genfeedai/workflows/ui/stores';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { EnvironmentService } from '@services/core/environment.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import Loading from '@ui/loading/default/Loading';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
@@ -106,8 +107,7 @@ export function ExecutionPanel({
         if (signal.aborted) {
           return;
         }
-        const message =
-          err instanceof Error ? err.message : 'Failed to load execution';
+        const message = getJsonApiErrorMessage(err, 'Failed to load execution');
         logger.error('Failed to fetch execution', {
           error: err,
           executionId: runId,

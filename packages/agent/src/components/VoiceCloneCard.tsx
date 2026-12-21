@@ -7,6 +7,7 @@ import {
   VoiceProvider,
 } from '@genfeedai/contracts';
 import type { AgentExistingVoice } from '@genfeedai/contracts/interfaces';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { useVisiblePolling } from '@hooks/ui/use-visible-polling/use-visible-polling';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import Card from '@ui/card/Card';
@@ -277,9 +278,10 @@ export function VoiceCloneCard({
     } catch (err: unknown) {
       setStatus('error');
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to set default voice for this brand.',
+        getJsonApiErrorMessage(
+          err,
+          'Failed to set default voice for this brand.',
+        ),
       );
     }
   }, [
@@ -324,9 +326,7 @@ export function VoiceCloneCard({
       setStatus('cloning');
     } catch (err: unknown) {
       setStatus('error');
-      setError(
-        err instanceof Error ? err.message : 'Failed to start voice cloning.',
-      );
+      setError(getJsonApiErrorMessage(err, 'Failed to start voice cloning.'));
     }
   }, [action.brandId, apiService, file]);
 

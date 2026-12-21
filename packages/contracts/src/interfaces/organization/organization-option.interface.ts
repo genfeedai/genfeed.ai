@@ -5,6 +5,8 @@ export interface OrganizationOptionBrand {
 
 export interface OrganizationOption {
   brand: OrganizationOptionBrand | null;
+  /** Every brand of the organization the caller can work in, oldest first. */
+  brands: OrganizationOptionBrand[];
   id: string;
   isActive: boolean;
   isOwner: boolean;

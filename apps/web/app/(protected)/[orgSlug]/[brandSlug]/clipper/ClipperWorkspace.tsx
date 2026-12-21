@@ -13,7 +13,6 @@ import Card from '@ui/card/Card';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import Container from '@ui/layout/container/Container';
 import CreativeAppWorkspace from '@ui/layout/creative-app-workspace/CreativeAppWorkspace';
-import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
@@ -103,7 +102,6 @@ function ClipperHome() {
 
 function ClipperProjectWorkspace({ projectId }: { projectId: string }) {
   const t = useTranslations('pages.studioClipper');
-  const { href } = useOrgUrl();
   const clipperPage = useStudioClipperPage({ projectId });
   const projectName = clipperPage.project?.name;
   // With a project open, change requests belong to it; the agent only needs
@@ -120,26 +118,7 @@ function ClipperProjectWorkspace({ projectId }: { projectId: string }) {
 
   return (
     <AgentOutputShell>
-      <Container
-        label={t('clipper')}
-        right={
-          <SubbarControls
-            secondaryActions={
-              <Button
-                asChild
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-                label={t('allProjects')}
-              >
-                <Link href={href(APP_ROUTES.STUDIO.CLIPPER)}>
-                  {t('allProjects')}
-                </Link>
-              </Button>
-            }
-          />
-        }
-        titleVisibility="sr-only"
-      >
+      <Container label={t('clipper')} titleVisibility="sr-only">
         <div className="flex w-full flex-col gap-4">
           <p className="text-sm text-muted-foreground">{t('description')}</p>
           <ClipperProjectDetail {...clipperPage} />

@@ -5,9 +5,9 @@ import PromptBarSuggestions from '@ui/prompt-bars/components/suggestions/PromptB
 import type { ReactElement } from 'react';
 
 /**
- * The starter cards of every creative app's New pane: one row of three tiles
- * (picture, title, one line) at every width, so the prompt bar under the hero
- * stays on screen. Each app maps its own starters to
+ * The starter cards of every creative app's New pane: three tiles (picture,
+ * title, one line) in one row once the pane is wide enough, stacked in one
+ * column on a phone so each tile stays readable. Each app maps its own starters to
  * suggestions and decides what a click fills; the grid is not theirs to
  * change. Turbo, Storyboard, Clipper, Motion and Editor all render it, so the
  * five never drift apart.
@@ -28,7 +28,7 @@ export default function CreativeAppStarterCards({
       {notice}
       <PromptBarSuggestions
         activeId={activeId}
-        className="grid grid-cols-3 [&>button]:w-full [&>button]:max-w-none"
+        className="grid grid-cols-1 @lg:grid-cols-3 [&>button]:w-full [&>button]:max-w-none"
         isDisabled={isDisabled}
         onSuggestionSelect={onSelect}
         suggestions={suggestions}

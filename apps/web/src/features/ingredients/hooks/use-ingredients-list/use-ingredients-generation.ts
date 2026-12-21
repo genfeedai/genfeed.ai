@@ -21,6 +21,7 @@ import { VideosService } from '@genfeedai/services/ingredients/videos.service';
 import { openModal } from '@helpers/ui/modal/modal.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useElements } from '@hooks/data/elements/use-elements/use-elements';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { isIngredientFormat } from '@/features/ingredients/hooks/use-ingredients-list/use-ingredients-filters';
 import { serializeCrunQuoteIntent } from '@/hooks/prompt-bar/use-crun-generation-quote/use-crun-generation-quote';
@@ -382,10 +383,10 @@ export function useIngredientsGeneration({
         await findAllIngredientsByCategory(true);
       } catch (error: unknown) {
         logger.error('Failed to generate video from image', error);
-        const errorMessage =
-          error instanceof Error && error.message
-            ? error.message
-            : 'Failed to generate video from image';
+        const errorMessage = getJsonApiErrorMessage(
+          error,
+          'Failed to generate video from image',
+        );
         notificationsService.error(errorMessage);
       } finally {
         isImageToVideoSubmittingRef.current = false;

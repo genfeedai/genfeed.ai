@@ -141,6 +141,7 @@ vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
 }));
 
 import { CommandPaletteService } from '@genfeedai/services/core/command-palette.service';
+import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
 import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
 import { readBootRecordText } from '@/lib/boot-record/boot-record';
 import AppProtectedSidebar from './AppProtectedSidebar';
@@ -314,6 +315,10 @@ describe('AppProtectedSidebar', () => {
     state.messagesUnread = 3;
     renderSidebar();
 
+    // The same row as the pages above it, not a smaller button.
+    expect(screen.getByTestId('app-sidebar-more')).toHaveClass(
+      ...SIDEBAR_ROW_CLASS.split(' '),
+    );
     expect(screen.getByTestId('app-sidebar-more')).toHaveAccessibleName(
       /Messages: .*3/,
     );

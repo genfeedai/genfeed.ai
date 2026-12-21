@@ -5,6 +5,7 @@ import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import type { AgentStrategy } from '@services/automation/agent-strategies.service';
 import { AgentStrategiesService } from '@services/automation/agent-strategies.service';
 import { WorkflowsService } from '@services/automation/workflows.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
@@ -138,9 +139,7 @@ export default function AgentWorkflowBindCard({
       await onBound();
     } catch (error) {
       logger.error('Failed to bind workflow to agent', error);
-      toast.error(
-        error instanceof Error ? error.message : translate('errors.save'),
-      );
+      toast.error(getJsonApiErrorMessage(error, translate('errors.save')));
     } finally {
       setIsSaving(false);
     }

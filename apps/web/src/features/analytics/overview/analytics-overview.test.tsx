@@ -213,8 +213,13 @@ const mockDataHookOptions = vi.hoisted(() => ({
   topPosts: vi.fn(),
 }));
 
+const mockToolbar = vi.hoisted(() => ({ node: undefined as ReactNode }));
+
 vi.mock('@contexts/analytics/analytics-context', () => ({
   useAnalyticsContext: () => mockAnalyticsContext,
+  useAnalyticsToolbar: (node: ReactNode) => {
+    mockToolbar.node = node;
+  },
 }));
 
 vi.mock('@contexts/user/user-context/user-context', () => ({
@@ -291,7 +296,7 @@ vi.mock('@services/organization/users.service', () => ({
 }));
 
 vi.mock('@/features/analytics/components/AnalyticsReportingFilters', () => ({
-  default: () => null,
+  default: () => <div data-testid="reporting-filters" />,
 }));
 
 vi.mock('@/features/analytics/accounts/analytics-top-accounts', () => ({
@@ -325,14 +330,20 @@ vi.mock('@ui/display/table/Table', () => ({
 vi.mock('@ui/kpi/kpi-section/KPISection', () => ({
   default: ({
     title,
+    gridCols,
     isLoading,
     items,
   }: {
     title: string;
+    gridCols?: { desktop?: number };
     isLoading: boolean;
     items: Array<{ label: string }>;
   }) => (
-    <div data-testid="kpi-section" data-loading={isLoading}>
+    <div
+      data-testid="kpi-section"
+      data-loading={isLoading}
+      data-desktop-cols={gridCols?.desktop}
+    >
       {title}
       {items.map((item) => (
         <span key={item.label}>{item.label}</span>
@@ -405,6 +416,23 @@ describe('AnalyticsOverview', () => {
     mockDataHookOptions.leaderboards.mockClear();
     mockDataHookOptions.timeseries.mockClear();
     mockDataHookOptions.topPosts.mockClear();
+  });
+
+  it('shows the reporting filters in the page header, not in the content', () => {
+    const html = renderToStaticMarkup(
+      <AnalyticsOverview scope={PageScope.BRAND} />,
+    );
+
+    expect(html).not.toContain('reporting-filters');
+    expect(renderToStaticMarkup(<div>{mockToolbar.node}</div>)).toContain(
+      'reporting-filters',
+    );
+  });
+
+  it('keeps the header free of reporting filters for superadmins', () => {
+    renderToStaticMarkup(<AnalyticsOverview scope={PageScope.SUPERADMIN} />);
+
+    expect(mockToolbar.node).toBeNull();
   });
 
   it('scopes top posts to the selected brand on a brand page', () => {
@@ -527,6 +555,26 @@ describe('AnalyticsOverview', () => {
     expect(markup).not.toContain('/acme/brand-x/publishing');
     expect(markup).toContain('href="/publishing');
     expect(markup).toContain('/admin/customers/brands');
+  });
+
+  it('shows the six admin totals as one grid of three per row', () => {
+    const markup = renderToStaticMarkup(
+      <AnalyticsOverview scope={PageScope.SUPERADMIN} />,
+    );
+    const sections = markup.match(/data-testid="kpi-section"[^>]*/g) ?? [];
+
+    expect(sections).toHaveLength(1);
+    expect(sections[0]).toContain('data-desktop-cols="3"');
+    for (const label of [
+      'Total Subscriptions',
+      'Total Users',
+      'Total Videos',
+      'Total Images',
+      'Total Posts',
+      'Total Brands',
+    ]) {
+      expect(markup).toContain(label);
+    }
   });
 
   it('offers brand selection instead of provider settings in organization scope', () => {

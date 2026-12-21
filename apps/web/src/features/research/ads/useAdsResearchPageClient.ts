@@ -24,6 +24,7 @@ import {
   AdsResearchService,
   type UnifiedAdAccountOption,
 } from '@services/ads/ads-research.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
@@ -815,7 +816,7 @@ export function useAdsResearchPageClient() {
       );
     } catch (error) {
       setActionError(
-        error instanceof Error ? error.message : 'Action failed. Try again.',
+        getJsonApiErrorMessage(error, 'Action failed. Try again.'),
       );
     } finally {
       setBusyAction(null);
@@ -864,9 +865,7 @@ export function useAdsResearchPageClient() {
       );
     } catch (error) {
       setActionError(
-        error instanceof Error
-          ? error.message
-          : translate('swipeFile.updateFailed'),
+        getJsonApiErrorMessage(error, translate('swipeFile.updateFailed')),
       );
     }
   };
@@ -878,9 +877,7 @@ export function useAdsResearchPageClient() {
       await saved.updateNotes([{ brandId, id, note }]);
     } catch (error) {
       setActionError(
-        error instanceof Error
-          ? error.message
-          : translate('swipeFile.updateFailed'),
+        getJsonApiErrorMessage(error, translate('swipeFile.updateFailed')),
       );
     }
   };

@@ -17,6 +17,7 @@ import {
   type AgentStrategyWorkflowBinding,
   type RunAgentStrategyWorkflowInput,
 } from '@services/automation/agent-strategies.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
@@ -492,8 +493,7 @@ export default function AgentHubPage() {
         router.push(executionPath);
       } catch (error) {
         logger.error('Failed to run agent workflow', { error });
-        const message =
-          error instanceof Error ? error.message : 'Failed to run workflow';
+        const message = getJsonApiErrorMessage(error, 'Failed to run workflow');
         notificationsService.error(message);
       } finally {
         setIsSubmittingWorkflow(false);

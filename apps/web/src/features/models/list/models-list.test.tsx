@@ -529,6 +529,21 @@ describe('ModelsList', () => {
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   });
 
+  it('shows the admin period control in the shared topbar, above the list', async () => {
+    renderModelsList(PageScope.SUPERADMIN, undefined, {
+      beforeList: <div data-testid="usage-attention" />,
+      dateRange: <button type="button">Last 30 days</button>,
+    });
+    await screen.findByText('Flux Dev');
+
+    expect(screen.getByTestId('section-topbar')).toContainElement(
+      screen.getByRole('button', { name: 'Last 30 days' }),
+    );
+    expect(screen.getByTestId('section-topbar')).not.toContainElement(
+      screen.getByTestId('usage-attention'),
+    );
+  });
+
   it('preserves other filters and scope while changing categories from the nested menu', async () => {
     const user = userEvent.setup();
     mockSearchParams =

@@ -19,6 +19,7 @@ import {
 } from '@genfeedai/services/external/services.service';
 import { VideosService } from '@genfeedai/services/ingredients/videos.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
@@ -280,9 +281,7 @@ export default function YouTubePublishingSettings({
         NotificationsService.getInstance().warning(translate('refreshFailed'));
       }
     } catch (failure) {
-      setError(
-        failure instanceof Error ? failure.message : translate('saveFailed'),
-      );
+      setError(getJsonApiErrorMessage(failure, translate('saveFailed')));
     } finally {
       setIsSaving(false);
     }

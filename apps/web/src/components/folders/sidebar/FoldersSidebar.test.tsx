@@ -144,6 +144,32 @@ describe('FoldersSidebar navigation tree', () => {
     expect(folderContent?.firstElementChild).toHaveClass('size-5');
   });
 
+  it('highlights the open folder, and no row while the page itself is open', () => {
+    const props = {
+      folders: [{ id: '1', label: 'Campaigns' }] as IFolder[],
+      onSelectFolder: vi.fn(),
+      variant: 'navigation' as const,
+    };
+    const { unmount } = renderWithIntl(
+      <FoldersSidebar {...props} selectedFolderId={null} />,
+    );
+    expect(screen.getByTestId('all-folder')).toHaveAttribute(
+      'data-selected',
+      'false',
+    );
+
+    unmount();
+    renderWithIntl(<FoldersSidebar {...props} selectedFolderId="1" />);
+    expect(screen.getByTestId('folder-item')).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+    expect(screen.getByTestId('all-folder')).toHaveAttribute(
+      'data-selected',
+      'false',
+    );
+  });
+
   it('renames a folder from its row menu and closes the dialog on success', async () => {
     const user = userEvent.setup();
     const onRenameFolder = vi.fn().mockResolvedValue(undefined);

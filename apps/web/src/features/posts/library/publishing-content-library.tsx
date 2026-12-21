@@ -32,6 +32,7 @@ import { ArticlesService } from '@services/content/articles.service';
 import { NewslettersService } from '@services/content/newsletters.service';
 import { PostsService } from '@services/content/posts.service';
 import { ReleaseGroupsService } from '@services/content/release-groups.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQuery } from '@tanstack/react-query';
@@ -448,9 +449,7 @@ export default function PublishingContentLibrary() {
       if (selectedRelease) await reconcileItem(selectedRelease.id, true);
     } catch (error) {
       setDrawerError(
-        error instanceof Error
-          ? error.message
-          : 'The post could not be updated.',
+        getJsonApiErrorMessage(error, 'The post could not be updated.'),
       );
     } finally {
       setPendingAction(null);

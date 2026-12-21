@@ -309,7 +309,7 @@
   },
   "trends": {
     "page": {
-      "heading": "Social Media Trends",
+      "heading": "Trends",
       "trendingTopics": "Trending Topics",
       "trendingHashtags": "Trending Hashtags",
       "trendingSounds": "Trending Sounds",
@@ -717,7 +717,8 @@
     "totalEngagement": "Total Engagement"
   },
   "insights": {
-    "analyticsInsightsUnavailable": "Analytics insights unavailable"
+    "analyticsInsightsUnavailable": "Analytics insights unavailable",
+    "retry": "Try again"
   },
   "surface": {
     "visibleAnalyticsQuery": "Visible analytics query"
