@@ -349,10 +349,15 @@ export class CronCredentialsService {
         isFinalAttempt &&
         !this.canWaitForNextSweep(credential, error)
       ) {
-        this.logger.error(`${url} failed to refresh token`, {
-          ...context,
-          error,
-        });
+        // The message is the Sentry grouping and throttle key, so it names the
+        // platform: one platform's failure must not hide another's.
+        this.logger.error(
+          `${url} failed to refresh ${credential.platform} token`,
+          {
+            ...context,
+            error,
+          },
+        );
       } else {
         this.logger.warn(`${url} failed to refresh token, will retry`, {
           ...context,
