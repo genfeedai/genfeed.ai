@@ -2,6 +2,7 @@ import {
   AgentChatInput,
   type ExtractedMention,
 } from '@genfeedai/agent/components/AgentChatInput';
+import { ComposerDrawer } from '@genfeedai/agent/components/ComposerDrawer';
 import { ComposerFollowUpQueue } from '@genfeedai/agent/components/ComposerFollowUpQueue';
 import type { ConversationComposerSendOptions } from '@genfeedai/agent/models/conversation-composer.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
@@ -121,7 +122,9 @@ export function AgentChatEmptyState({
     composerBanner || followUpQueue ? (
       <>
         {composerBanner}
-        {followUpQueue}
+        {followUpQueue ? (
+          <ComposerDrawer>{followUpQueue}</ComposerDrawer>
+        ) : null}
       </>
     ) : null;
 

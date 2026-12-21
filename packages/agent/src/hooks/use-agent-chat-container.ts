@@ -4,7 +4,7 @@ import { AGENT_MESSAGE_PAGE_SIZE } from '@genfeedai/agent/constants/agent-messag
 import {
   type HandleUiActionDeps,
   handleAgentUiAction,
-  hasPendingPlanReview,
+  resolveReviewedPlan,
 } from '@genfeedai/agent/hooks/agent-chat-container.ui-actions';
 import type { AgentRunHandoff } from '@genfeedai/agent/hooks/agent-chat-stream.types';
 import { useAgentChat } from '@genfeedai/agent/hooks/use-agent-chat';
@@ -179,7 +179,7 @@ export function useAgentChatContainer({
     (s) => s.clearPendingInputRequest,
   );
   const clearStaleActiveRun = useAgentChatStore((s) => s.clearStaleActiveRun);
-  const latestProposedPlan = useAgentChatStore((s) => s.latestProposedPlan);
+  const storedProposedPlan = useAgentChatStore((s) => s.latestProposedPlan);
   const uiActionStates = useAgentChatStore((s) =>
     activeThreadId ? s.uiActionStatesByThread[activeThreadId] : undefined,
   );
@@ -294,6 +294,13 @@ export function useAgentChatContainer({
     setActiveUiActionState(action);
   }, []);
   const isBusy = isTransportBusy || Boolean(activeUiAction);
+  // Every plan surface (prompt bar dock, conversation card, task list) reads
+  // the plan as decided the moment its review is sent.
+  const latestProposedPlan = useMemo(
+    () =>
+      resolveReviewedPlan(storedProposedPlan, uiActionStates, activeUiAction),
+    [activeUiAction, storedProposedPlan, uiActionStates],
+  );
   // A stalled turn is quiet, not finished: anything the turn produces (a
   // token, a tool update, a message, a work event) restarts the stall clock.
   const stallProgressKey = [
@@ -1048,11 +1055,6 @@ export function useAgentChatContainer({
     };
   }, []);
 
-  const isPlanReviewPending = hasPendingPlanReview(
-    uiActionStates,
-    latestProposedPlan?.id,
-  );
-
   const isEmpty = !hasRenderableThreadState({
     hasLatestProposedPlan: Boolean(latestProposedPlan),
     hasPendingInputRequest: Boolean(pendingInputRequest),
@@ -1214,7 +1216,6 @@ export function useAgentChatContainer({
     workEvents,
     // derived
     isBusy,
-    isPlanReviewPending,
     isRunActive,
     isTurnStalled,
     isStreamingActive,

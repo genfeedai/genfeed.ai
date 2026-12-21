@@ -1,5 +1,9 @@
 import type { AgentRunHandoff } from '@genfeedai/agent/hooks/agent-chat-stream.types';
-import type { AgentThread } from '@genfeedai/agent/models/agent-chat.model';
+import type {
+  AgentProposedPlan,
+  AgentThread,
+  AgentThreadUiActionState,
+} from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { AgentThreadStatus } from '@genfeedai/contracts';
@@ -9,6 +13,7 @@ import {
   type HandleUiActionDeps,
   handleAgentUiAction,
   hasPendingPlanReview,
+  resolveReviewedPlan,
 } from './agent-chat-container.ui-actions';
 import { AGENT_DRAFT_SUGGESTION_EVENT } from './use-agent-draft-context';
 
@@ -389,5 +394,79 @@ describe('duplicate submissions while a run is pending', () => {
     expect(hasPendingPlanReview(uiActionStates('thread-2'), 'plan-1')).toBe(
       false,
     );
+  });
+});
+
+describe('resolveReviewedPlan', () => {
+  const plan: AgentProposedPlan = {
+    awaitingApproval: true,
+    content: 'Draft three posts',
+    createdAt: '2026-12-21T09:00:00.000Z',
+    id: 'plan-1',
+    status: 'awaiting_approval',
+    updatedAt: '2026-12-21T09:00:00.000Z',
+  };
+
+  function review(
+    action: string,
+    status: AgentThreadUiActionState['status'],
+    sourceId = 'plan-1',
+  ): Record<string, AgentThreadUiActionState> {
+    return {
+      [`${action}:${sourceId}`]: {
+        action,
+        sourceId,
+        status,
+        updatedAt: '2026-12-21T09:00:00.000Z',
+      } as AgentThreadUiActionState,
+    };
+  }
+
+  it('reads the plan as approved while its approval request is in flight', () => {
+    expect(resolveReviewedPlan(plan, undefined, 'approve_plan')).toMatchObject({
+      awaitingApproval: false,
+      status: 'approved',
+    });
+  });
+
+  it.each(['pending', 'completed'] as const)(
+    'reads the plan as approved once its approval run is %s',
+    (status) => {
+      expect(
+        resolveReviewedPlan(plan, review('approve_plan', status), null)?.status,
+      ).toBe('approved');
+    },
+  );
+
+  it('reads a plan sent back for changes as superseded', () => {
+    expect(
+      resolveReviewedPlan(plan, review('revise_plan', 'pending'), null),
+    ).toMatchObject({ awaitingApproval: false, status: 'superseded' });
+  });
+
+  it.each(['failed', 'cancelled'] as const)(
+    'offers the review again when the run %s',
+    (status) => {
+      expect(
+        resolveReviewedPlan(plan, review('approve_plan', status), null),
+      ).toBe(plan);
+    },
+  );
+
+  it('ignores reviews of another plan', () => {
+    expect(
+      resolveReviewedPlan(
+        plan,
+        review('approve_plan', 'pending', 'plan-0'),
+        null,
+      ),
+    ).toBe(plan);
+  });
+
+  it('leaves a plan that is not awaiting review as it is', () => {
+    const approved: AgentProposedPlan = { ...plan, status: 'approved' };
+    expect(
+      resolveReviewedPlan(approved, review('revise_plan', 'pending'), null),
+    ).toBe(approved);
   });
 });

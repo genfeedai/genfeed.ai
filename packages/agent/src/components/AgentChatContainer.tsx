@@ -305,10 +305,7 @@ export function AgentChatContainer({
     overlayHeightPx: composerOverlayHeightPx,
   });
   const planDecision = {
-    isBusy:
-      container.isBusy ||
-      container.isPlanReviewPending ||
-      Boolean(container.activeUiAction),
+    isBusy: container.isBusy,
     onApprove: container.handleApprovePlan,
     onRequestChanges: container.handleRequestPlanChanges,
   };

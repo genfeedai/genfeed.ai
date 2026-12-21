@@ -7,12 +7,17 @@ import {
   type AgentDraftSuggestionPayload,
 } from '@genfeedai/agent/hooks/use-agent-draft-context';
 import type {
+  AgentProposedPlan,
   AgentThread,
   AgentThreadUiActionState,
   AgentUiActionOutcome,
 } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import {
+  isProposedPlanAwaitingApproval,
+  PLAN_REVIEW_ACTIONS,
+} from '@genfeedai/agent/utils/proposed-plan.util';
 import {
   getAgentUiActionSourceId,
   getAgentUiActionStateKey,
@@ -35,11 +40,6 @@ export type HandleUiActionDeps = Pick<
 };
 
 type UiActionStates = Readonly<Record<string, AgentThreadUiActionState>>;
-
-const PLAN_REVIEW_ACTIONS: ReadonlySet<string> = new Set([
-  'approve_plan',
-  'revise_plan',
-]);
 
 /** The projected state of the run `action` last started on its source. */
 export function findUiActionState(
@@ -70,6 +70,63 @@ export function hasPendingPlanReview(
         state.sourceId === planId,
     )
   );
+}
+
+/** The review of `plan` that is in flight or done, if any. */
+function findPlanReviewAction(
+  plan: AgentProposedPlan,
+  states: UiActionStates | undefined,
+  activeUiAction: string | null,
+): string | null {
+  // Before the ack there is no run yet; only one plan awaits a decision, so
+  // the request in flight is about this one.
+  if (activeUiAction && PLAN_REVIEW_ACTIONS.has(activeUiAction)) {
+    return activeUiAction;
+  }
+  const review = Object.values(states ?? {}).find(
+    (state) =>
+      PLAN_REVIEW_ACTIONS.has(state.action) &&
+      state.sourceId === plan.id &&
+      (state.status === 'pending' || state.status === 'completed'),
+  );
+  return review?.action ?? null;
+}
+
+/**
+ * The plan as the person decided it. The thread only learns that a plan was
+ * approved from the reply of the run that executes it, so for the whole run
+ * the plan stayed docked on the prompt bar, awaiting a decision already made.
+ * A review that was sent (or whose run is still going) decides it now: an
+ * approval reads as approved, a revision as superseded by the plan it drafts.
+ * A request that fails, or a run that fails or is stopped, leaves no review,
+ * so the plan awaits its decision again.
+ */
+export function resolveReviewedPlan(
+  plan: AgentProposedPlan | null,
+  states: UiActionStates | undefined,
+  activeUiAction: string | null,
+): AgentProposedPlan | null {
+  if (!plan || !isProposedPlanAwaitingApproval(plan)) {
+    return plan;
+  }
+  switch (findPlanReviewAction(plan, states, activeUiAction)) {
+    case 'approve_plan':
+      return {
+        ...plan,
+        awaitingApproval: false,
+        lastReviewAction: 'approve',
+        status: 'approved',
+      };
+    case 'revise_plan':
+      return {
+        ...plan,
+        awaitingApproval: false,
+        lastReviewAction: 'request_changes',
+        status: 'superseded',
+      };
+    default:
+      return plan;
+  }
 }
 
 /** A submission whose earlier run on the same source is still running. */

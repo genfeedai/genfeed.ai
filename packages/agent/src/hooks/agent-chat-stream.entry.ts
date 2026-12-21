@@ -9,6 +9,7 @@ import {
   isAgentStreamAwaitingRunId,
   transitionAgentStreamPhase,
 } from '@genfeedai/agent/hooks/agent-chat-stream.phase';
+import { createUiActionRunSettler } from '@genfeedai/agent/hooks/agent-chat-stream.plan-review';
 import {
   bindAgentStreamEntry,
   claimProvisionalAgentEvents,
@@ -82,6 +83,7 @@ export function createAgentStreamController(
   const subscribe = <T>(event: string, handler: (payload: T) => void) =>
     subscribeAgentStreamEntry(entry, event, handler);
   const { apiService, model } = options;
+  const settleUiActionRun = createUiActionRunSettler(apiService);
 
   const addMessage = presentationStore.getState().addMessage;
   const activeThreadId = entry.activeStreamThreadRef.current;
@@ -357,7 +359,7 @@ export function createAgentStreamController(
       setActiveRunStatus,
       setError,
       setMessages,
-      settleUiActionRun: useAgentChatStore.getState().settleUiActionRun,
+      settleUiActionRun,
       adoptThreadScope: (threadId, scope) => {
         const known = useAgentChatStore
           .getState()
@@ -490,7 +492,7 @@ export function createAgentStreamController(
         setPendingInputRequest,
         setRunStartedAt,
         setStreamingReasoning,
-        settleUiActionRun: useAgentChatStore.getState().settleUiActionRun,
+        settleUiActionRun,
         subscribe,
         isActuallyVisible: (threadId) =>
           useAgentChatStore.getState().activeThreadId === threadId,

@@ -2,6 +2,7 @@ import { AGENT_MESSAGE_PAGE_SIZE } from '@genfeedai/agent/constants/agent-messag
 import {
   type AgentChatMessage as AgentChatMessageType,
   type AgentInputRequest,
+  type AgentProposedPlan,
   type AgentWorkEvent,
   AgentWorkEventStatus,
   AgentWorkEventType,
@@ -357,13 +358,7 @@ type StoreState = {
   markStreamLive: ReturnType<typeof vi.fn>;
   hasMoreMessages: boolean;
   isLoadingOlderMessages: boolean;
-  latestProposedPlan: null | {
-    id: string;
-    status?: string;
-    content?: string;
-    createdAt: string;
-    updatedAt: string;
-  };
+  latestProposedPlan: AgentProposedPlan | null;
   threads: Array<{
     brandId?: string | null;
     contextVersion?: number;
@@ -2826,7 +2821,7 @@ describe('AgentChatContainer', () => {
     expect(apiService.respondToUiAction).not.toHaveBeenCalled();
   });
 
-  it('locks the plan controls while an approval of that plan is still running', () => {
+  it('reads an approved plan in the conversation while its run is still executing it', () => {
     const apiService = createApiService();
 
     storeState.pendingInputRequest = null;
@@ -2835,10 +2830,14 @@ describe('AgentChatContainer', () => {
       createdAt: '2026-03-26T10:00:00.000Z',
       id: 'plan-1',
       status: 'awaiting_approval',
+      steps: [
+        { status: 'pending', step: 'Add a toggle' },
+        { status: 'pending', step: 'Pause after planning' },
+      ],
       updatedAt: '2026-03-26T10:00:00.000Z',
     };
-    // The request's in-flight lock is released at the ack, but the run
-    // executing the plan is still pending on the thread.
+    // The approval was acked; the run executing the plan is still pending
+    // and its reply (which carries the approved plan) has not arrived.
     storeState.uiActionStatesByThread = {
       'thread-1': {
         'approve_plan:plan-1': {
@@ -2851,15 +2850,156 @@ describe('AgentChatContainer', () => {
         },
       },
     };
+    setRun({ isGenerating: true, runId: 'exec-plan-1', status: 'running' });
 
     render(<AgentChatContainer apiService={apiService as never} />);
 
-    expect(screen.getByRole('button', { name: 'approve' })).toBeDisabled();
+    expect(screen.queryByTestId('agent-plan-dock')).not.toBeInTheDocument();
+    const card = screen.getByTestId('agent-plan-card');
+    expect(card).toHaveAttribute('data-placement', 'thread');
+    expect(card).toHaveTextContent('statusApproved');
     expect(
-      screen.getByRole('button', { name: 'requestChanges' }),
-    ).toBeDisabled();
+      screen.queryByRole('button', { name: 'approve' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'requestChanges' }),
+    ).not.toBeInTheDocument();
+    // One progress surface, with the step being worked on marked current.
+    const progress = screen.getByTestId('agent-composer-tasks');
+    expect(
+      within(progress).getByText('Add a toggle').closest('[data-task-status]'),
+    ).toHaveAttribute('data-task-status', 'active');
+  });
+
+  it('moves the plan out of the prompt bar as soon as Approve is pressed', async () => {
+    const apiService = createApiService({
+      ...createUiActionApi(),
+      respondToUiAction: vi.fn(() => new Promise(() => undefined)),
+    });
+    storeState.pendingInputRequest = null;
+    storeState.threads = [{ brandId: null, contextVersion: 1, id: 'thread-1' }];
+    storeState.latestProposedPlan = {
+      content: '1. Add a toggle\n2. Pause after planning',
+      createdAt: '2026-03-26T10:00:00.000Z',
+      id: 'plan-1',
+      status: 'awaiting_approval',
+      updatedAt: '2026-03-26T10:00:00.000Z',
+    };
+
+    render(<AgentChatContainer apiService={apiService as never} />);
+    expect(screen.getByTestId('agent-plan-dock')).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: 'approve' }));
-    expect(apiService.respondToUiAction).not.toHaveBeenCalled();
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('agent-plan-dock')).not.toBeInTheDocument(),
+    );
+    const card = screen.getByTestId('agent-plan-card');
+    expect(card).toHaveAttribute('data-placement', 'thread');
+    expect(card).toHaveTextContent('statusApproved');
+    expect(
+      screen.queryByRole('button', { name: 'approve' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('puts the plan back on the prompt bar with its decision when the approval is refused', async () => {
+    const apiService = createApiService({
+      ...createUiActionApi(),
+      respondToUiAction: vi
+        .fn()
+        .mockRejectedValue(new Error('Plan approval failed')),
+    });
+    storeState.pendingInputRequest = null;
+    storeState.threads = [{ brandId: null, contextVersion: 1, id: 'thread-1' }];
+    storeState.latestProposedPlan = {
+      content: '1. Add a toggle\n2. Pause after planning',
+      createdAt: '2026-03-26T10:00:00.000Z',
+      id: 'plan-1',
+      status: 'awaiting_approval',
+      updatedAt: '2026-03-26T10:00:00.000Z',
+    };
+
+    render(<AgentChatContainer apiService={apiService as never} />);
+    fireEvent.click(screen.getByRole('button', { name: 'approve' }));
+
+    await waitFor(() =>
+      expect(storeState.setError).toHaveBeenCalledWith('Plan approval failed'),
+    );
+    const dock = await screen.findByTestId('agent-plan-dock');
+    expect(within(dock).getByTestId('agent-plan-card')).toHaveTextContent(
+      'statusAwaitingApproval',
+    );
+    expect(within(dock).getByRole('button', { name: 'approve' })).toBeEnabled();
+    expect(
+      within(dock).getByRole('button', { name: 'requestChanges' }),
+    ).toBeEnabled();
+  });
+
+  it('offers the decision again when the approval run failed before approving the plan', () => {
+    const apiService = createApiService();
+
+    storeState.pendingInputRequest = null;
+    storeState.latestProposedPlan = {
+      content: '1. Add a toggle\n2. Pause after planning',
+      createdAt: '2026-03-26T10:00:00.000Z',
+      id: 'plan-1',
+      status: 'awaiting_approval',
+      updatedAt: '2026-03-26T10:00:00.000Z',
+    };
+    storeState.uiActionStatesByThread = {
+      'thread-1': {
+        'approve_plan:plan-1': {
+          action: 'approve_plan',
+          error: 'Plan not found',
+          runId: 'exec-plan-1',
+          sequence: 5,
+          sourceId: 'plan-1',
+          status: 'failed',
+          updatedAt: '2026-03-26T10:00:00.000Z',
+        },
+      },
+    };
+
+    render(<AgentChatContainer apiService={apiService as never} />);
+
+    const dock = screen.getByTestId('agent-plan-dock');
+    expect(within(dock).getByRole('button', { name: 'approve' })).toBeEnabled();
+  });
+
+  it('takes a plan sent back for changes off the prompt bar until its revision arrives', () => {
+    const apiService = createApiService();
+
+    storeState.pendingInputRequest = null;
+    storeState.latestProposedPlan = {
+      content: '1. Add a toggle\n2. Pause after planning',
+      createdAt: '2026-03-26T10:00:00.000Z',
+      id: 'plan-1',
+      status: 'awaiting_approval',
+      updatedAt: '2026-03-26T10:00:00.000Z',
+    };
+    storeState.uiActionStatesByThread = {
+      'thread-1': {
+        'revise_plan:plan-1': {
+          action: 'revise_plan',
+          runId: 'exec-revise-1',
+          sequence: 4,
+          sourceId: 'plan-1',
+          status: 'pending',
+          updatedAt: '2026-03-26T10:00:00.000Z',
+        },
+      },
+    };
+    setRun({ isGenerating: true, runId: 'exec-revise-1' });
+
+    render(<AgentChatContainer apiService={apiService as never} />);
+
+    expect(screen.queryByTestId('agent-plan-dock')).not.toBeInTheDocument();
+    const card = screen.getByTestId('agent-plan-card');
+    expect(card).toHaveAttribute('data-placement', 'thread');
+    expect(card).toHaveTextContent('statusSuperseded');
+    expect(
+      screen.queryByRole('button', { name: 'approve' }),
+    ).not.toBeInTheDocument();
   });
 
   it('adopts a run whose ack lands after its thread was left and shown again', async () => {

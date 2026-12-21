@@ -88,8 +88,6 @@ interface AgentChatInputProps {
   getCompletedAttachments?: () => ChatAttachment[];
   clearAllAttachments?: () => void;
   density?: 'compact' | 'default' | 'dock';
-  /** Joins the composer to the status strip above it. */
-  isTopAttached?: boolean;
   /** Unused by this component directly; forwarded by some hosts for parity. */
   creditsAvailable?: number | null;
   willQueueFollowUp?: boolean;
@@ -136,7 +134,6 @@ export function AgentChatInput({
   getCompletedAttachments,
   clearAllAttachments,
   density = 'default',
-  isTopAttached = false,
   willQueueFollowUp = false,
   knowledgeSelection,
   knowledgeSection,
@@ -263,7 +260,6 @@ export function AgentChatInput({
         className={cn(
           'relative z-10',
           density === 'dock' && 'focus-within:border-foreground/50',
-          isTopAttached && 'rounded-t-none',
           isDragActive && 'ring-1 ring-primary/40',
         )}
         data-testid="agent-chat-input-shell"

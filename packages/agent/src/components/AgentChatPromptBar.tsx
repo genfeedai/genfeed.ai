@@ -7,6 +7,10 @@ import {
   hasRenderableComposerTasks,
 } from '@genfeedai/agent/components/AgentComposerStatusStack';
 import { useAgentGenerationReviewDock } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
+import {
+  COMPOSER_DRAWER_SECTIONS,
+  ComposerDrawer,
+} from '@genfeedai/agent/components/ComposerDrawer';
 import { ComposerFollowUpQueue } from '@genfeedai/agent/components/ComposerFollowUpQueue';
 import { useConversationComposerShell } from '@genfeedai/agent/components/ConversationComposerShellContext';
 import { usePendingInputRequestDraft } from '@genfeedai/agent/components/usePendingInputRequestDraft';
@@ -203,51 +207,20 @@ export function AgentChatPromptBar({
     Boolean(promptBarSuggestions) &&
     !hasComposerStatusPanel;
   // The dock composer caps what sits above the prompt so the transcript keeps
-  // its room. A plan awaiting review tucks under the prompt and scrolls its own
-  // body, so then only the rows above the plan keep the cap: capping the plan
-  // too would clip its seam and nest a second scroll.
+  // its room. A plan awaiting review scrolls its own body, so then only the
+  // sections above the plan keep the cap: capping the plan too would nest a
+  // second scroll.
   const isTopContentCapped = isDockComposer && !pendingInputRequest;
   const isPlanDocked =
     isProposedPlanAwaitingApproval(latestProposedPlan) &&
     Boolean(reviewDock.dockElement);
-  // Both wrappers stay mounted whichever one holds the cap, so the queue
-  // keeps its open or folded state when a plan docks.
+  const isDrawerCapped = isTopContentCapped && !isPlanDocked;
+  const areSectionsCapped = isTopContentCapped && isPlanDocked;
+  // The sections wrapper stays mounted whichever element holds the cap, so the
+  // queue keeps its open or folded state when a plan docks.
   const topContent = (
-    <div
-      className={cn(isTopContentCapped && !isPlanDocked && TOP_CONTENT_CAP)}
-      data-composer-top-scroll={
-        isTopContentCapped && !isPlanDocked ? '' : undefined
-      }
-    >
-      <div
-        className={cn(isTopContentCapped && isPlanDocked && TOP_CONTENT_CAP)}
-        data-composer-top-scroll={
-          isTopContentCapped && isPlanDocked ? '' : undefined
-        }
-      >
-        {composerBanner ? <div className="pb-3">{composerBanner}</div> : null}
-        {followUps.length > 0 &&
-        onMoveFollowUp &&
-        onRemoveFollowUp &&
-        onSendFollowUpNow ? (
-          <ComposerFollowUpQueue
-            isBusy={isBusy}
-            isInterrupting={isInterruptingFollowUps}
-            onMove={onMoveFollowUp}
-            onRemove={onRemoveFollowUp}
-            onRetry={onRetryFollowUp}
-            onSendNow={onSendFollowUpNow}
-            queue={followUps}
-          />
-        ) : null}
-        {statusStack}
-      </div>
-      {/* A waiting generation review renders here (see GenerationActionCard). */}
-      <div
-        className="empty:hidden"
-        data-testid="generation-review-dock-slot"
-        ref={onReviewDockElement}
-      />
+    <div>
+      {composerBanner ? <div className="pb-3">{composerBanner}</div> : null}
       {hasFollowUpChips ? (
         // The row owns no surface or shadow. Each action button owns its own
         // elevation, and the padding keeps it visually separate from composer.
@@ -255,6 +228,41 @@ export function AgentChatPromptBar({
           {promptBarSuggestions}
         </div>
       ) : null}
+      <ComposerDrawer
+        className={cn(isDrawerCapped && TOP_CONTENT_CAP)}
+        data-composer-top-scroll={isDrawerCapped ? '' : undefined}
+      >
+        <div
+          className={cn(
+            COMPOSER_DRAWER_SECTIONS,
+            areSectionsCapped && TOP_CONTENT_CAP,
+          )}
+          data-composer-top-scroll={areSectionsCapped ? '' : undefined}
+        >
+          {followUps.length > 0 &&
+          onMoveFollowUp &&
+          onRemoveFollowUp &&
+          onSendFollowUpNow ? (
+            <ComposerFollowUpQueue
+              isBusy={isBusy}
+              isInterrupting={isInterruptingFollowUps}
+              onMove={onMoveFollowUp}
+              onRemove={onRemoveFollowUp}
+              onRetry={onRetryFollowUp}
+              onSendNow={onSendFollowUpNow}
+              queue={followUps}
+            />
+          ) : null}
+          {statusStack}
+        </div>
+        {/* A plan or generation awaiting review renders here (see
+            AgentChatTimeline and GenerationActionCard). */}
+        <div
+          className="empty:hidden"
+          data-testid="generation-review-dock-slot"
+          ref={onReviewDockElement}
+        />
+      </ComposerDrawer>
     </div>
   );
   // A portal already owns the track width. The surface column matches the
@@ -285,11 +293,6 @@ export function AgentChatPromptBar({
         }
         pendingInputAction={pendingInputDraft.composerAction}
         prefill={pendingInputDraft.composerDraftSync}
-        // A failure notice is its own compact surface. Preserve the prompt's
-        // top radius so the two controls do not read as one fused card.
-        isTopAttached={
-          !isReadOnly && hasRunningTasks && !error && !pendingInputRequest
-        }
         hasQueuedFollowUps={followUps.length > 0}
         onPromoteQueuedFollowUp={onPromoteQueuedFollowUp}
         disabled={
