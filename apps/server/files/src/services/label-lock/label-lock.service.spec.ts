@@ -9,7 +9,7 @@ import {
   LabelLockService,
 } from '@files/services/label-lock/label-lock.service';
 import { LABEL_LOCK_PROCESS_TIMEOUT_MS } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import type { MockedFunction } from 'vitest';
 
@@ -34,7 +34,7 @@ describe('LabelLockService', () => {
   let processes: FakeProcess[];
   let request: LabelLockRequest;
   let service: LabelLockService;
-  let logger: { log: ReturnType<typeof vi.fn>; warn: ReturnType<typeof vi.fn> };
+  let logger: MockLogger;
 
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'label-lock-spec-'));
@@ -52,17 +52,14 @@ describe('LabelLockService', () => {
       shape: 'can',
       videoPath: path.join(dir, 'clip.mp4'),
     };
-    logger = { log: vi.fn(), warn: vi.fn() };
+    logger = createMockLogger();
     const binaries = {
       getBinaryPaths: () => ({
         ffmpegPath: '/opt/ffmpeg',
         ffprobePath: '/opt/ffprobe',
       }),
     } as unknown as BinaryValidationService;
-    service = new LabelLockService(
-      binaries,
-      logger as unknown as LoggerService,
-    );
+    service = new LabelLockService(binaries, logger);
   });
 
   afterEach(() => {

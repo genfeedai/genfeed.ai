@@ -410,7 +410,7 @@ export class FilesClientService {
     return response.data;
   }
 
-  async audioOverlay(params: {
+  audioOverlay(params: {
     videoUrl: string;
     audioUrl: string;
     mixMode?: 'replace' | 'mix' | 'background';
@@ -419,24 +419,8 @@ export class FilesClientService {
     fadeIn?: number;
     fadeOut?: number;
     outputKey?: string;
-  }): Promise<{
-    publicUrl: string;
-    s3Key: string;
-    duration?: number;
-  }> {
-    try {
-      const response = await this.send('audioOverlay', () =>
-        this.httpService.post(
-          `${this.filesServiceUrl}/v1/files/processing/audio-overlay`,
-          params,
-          this.requestConfig(FILES_REQUEST_TIMEOUT_MS.HEAVY_PROCESSING),
-        ),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.loggerService.error('Failed to overlay audio', error);
-      throw error;
-    }
+  }): Promise<VideoEffectResult> {
+    return this.postVideoEffect('audioOverlay', 'audio-overlay', params);
   }
 
   /** Stack two videos into one frame; `textOverlay` labels one (POST processing/*). */

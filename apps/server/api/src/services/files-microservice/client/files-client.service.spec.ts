@@ -784,7 +784,7 @@ describe('FilesClientService', () => {
         }),
       ).rejects.toThrowError('502');
       expect(loggerService.error).toHaveBeenCalledWith(
-        'Failed to overlay audio',
+        'Failed to run audio-overlay',
         expect.any(Error),
       );
     });
