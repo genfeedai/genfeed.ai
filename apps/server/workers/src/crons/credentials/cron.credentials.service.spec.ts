@@ -5,6 +5,7 @@ import {
 import type { ServerCredentialStore } from '@api/index';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { CronCredentialsService } from '@workers/crons/credentials/cron.credentials.service';
+import { workerSentryBeforeSend } from '@workers/monitoring/worker-sentry-before-send';
 
 type Ctor = ConstructorParameters<typeof CronCredentialsService>;
 
@@ -336,6 +337,42 @@ describe('CronCredentialsService token refresh', () => {
     await sweepAndDrain();
 
     expect(reportedErrors).toHaveLength(1);
+  });
+
+  it('fails each attempt with an error that names the platform and that Sentry does not get twice', async () => {
+    credentials = [credential('cred-ads', { platform: 'GOOGLE_ADS' })];
+    const unreachable = Object.assign(new Error('connect ETIMEDOUT'), {
+      code: 'ETIMEDOUT',
+    });
+    refreshFailures.set('cred-ads', unreachable);
+
+    const thrown = await sweepAndDrain();
+
+    // Sentry's BullMQ hook captures each of these; the service's own report is
+    // the only one that may leave the process.
+    expect(thrown.map((error) => (error as Error).message)).toEqual(
+      Array(queued[0].opts.attempts).fill(
+        'GOOGLE_ADS token refresh failed: connect ETIMEDOUT',
+      ),
+    );
+    expect(thrown.map((error) => (error as Error).cause)).toEqual(
+      Array(queued[0].opts.attempts).fill(unreachable),
+    );
+    expect(
+      thrown.filter((error) =>
+        workerSentryBeforeSend(
+          { type: undefined },
+          { originalException: error },
+        ),
+      ),
+    ).toEqual([]);
+    expect(reportedErrors).toEqual([
+      {
+        credentialId: 'cred-ads',
+        error: unreachable,
+        platform: 'GOOGLE_ADS',
+      },
+    ]);
   });
 
   it('only warns about a connect failure on the last attempt when the token lasts past the next sweep', async () => {

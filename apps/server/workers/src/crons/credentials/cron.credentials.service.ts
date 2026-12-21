@@ -33,6 +33,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Inject, Injectable } from '@nestjs/common';
+import { CredentialRefreshAttemptFailedError } from '@workers/crons/credentials/credential-refresh-attempt-failed.error';
 import type { Queue } from 'bullmq';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -200,7 +201,10 @@ export class CronCredentialsService {
       result.error !== undefined &&
       !isFinalRefreshFailure(result.error)
     ) {
-      throw result.error;
+      throw new CredentialRefreshAttemptFailedError(
+        credential.platform,
+        result.error,
+      );
     }
   }
 
