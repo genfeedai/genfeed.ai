@@ -187,3 +187,25 @@ describe('PrivacyContent Meta and TikTok disclosures', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('PrivacyContent browser extension disclosure', () => {
+  it('says what the X profile score reads, keeps and sends', () => {
+    render(<PrivacyContent />);
+
+    expect(
+      screen.getByText(
+        /On an X profile it reads the posts loaded on the page, .* or like counts when X hides views/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /On X and YouTube the score is worked out in your browser .* nothing is sent to show it/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /post details read for X scores are held in the page’s memory only, unless you choose to save a post/,
+      ),
+    ).toBeInTheDocument();
+  });
+});
