@@ -8,6 +8,7 @@ const FIXED_PRICE_STEP_IDS = [
   'iterativeSeoRefine',
   'reframe',
   'talkingHeadScript',
+  'textToSpeech',
 ] as const;
 
 export type FixedPriceStepId = (typeof FIXED_PRICE_STEP_IDS)[number];

@@ -13,7 +13,6 @@ import {
 import type { ValidatedWorkflowMediaDispatch } from '@api/collections/workflows/services/workflow-media-billing-plan.service';
 import { WorkflowMediaDispatchAdmissionService } from '@api/collections/workflows/services/workflow-media-dispatch-admission.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
-import { WorkflowSpeechService } from '@api/collections/workflows/services/workflow-speech.service';
 import { WorkflowStepChargeService } from '@api/collections/workflows/services/workflow-step-charge.service';
 import { WorkflowUpscaleFundingService } from '@api/collections/workflows/services/workflow-upscale-funding.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
@@ -67,8 +66,6 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     private readonly upscaleFunding?: WorkflowUpscaleFundingService,
     @Optional()
     private readonly stepCharge?: WorkflowStepChargeService,
-    @Optional()
-    private readonly workflowSpeech?: WorkflowSpeechService,
   ) {}
 
   register(engine: WorkflowEngine): void {
@@ -426,25 +423,21 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
           context.organizationId,
           ByokProvider.ELEVENLABS,
         );
-        const request = { brandId, context, node, text };
-        // The organization pays its own provider account for its own key.
-        if (byok) {
-          return this.generateSpeech(elevenLabsService, {
-            ...request,
-            apiKey: byok.apiKey,
+        const generate = () =>
+          this.generateSpeech(elevenLabsService, {
+            apiKey: byok?.apiKey,
+            brandId,
+            context,
+            node,
+            text,
             voiceId,
           });
-        }
-        if (!this.stepCharge || !this.workflowSpeech)
+        // The organization pays its own provider account for its own key.
+        if (byok) return generate();
+        if (!this.stepCharge)
           throw new Error('Text-to-speech charging is unavailable');
-        const speech = await this.workflowSpeech.prepare({
-          brandId,
-          model: this.helper.readConfigString(node.config, 'model'),
-          organizationId: context.organizationId,
-          text,
-          voiceId,
-        });
-        return this.stepCharge.runSpeech(
+        return this.stepCharge.run(
+          'textToSpeech',
           {
             brandId,
             executionId: context.executionId ?? context.runId,
@@ -452,14 +445,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
             organizationId: context.organizationId,
             userId: context.userId,
           },
-          speech.credits,
-          () =>
-            this.generateSpeech(elevenLabsService, {
-              ...request,
-              apiKey: speech.apiKey,
-              modelId: speech.providerModelId,
-              voiceId: speech.externalVoiceId,
-            }),
+          generate,
         );
       });
 
@@ -477,16 +463,15 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
   private async generateSpeech(
     elevenLabsService: ElevenLabsService,
     params: {
-      apiKey: string;
+      apiKey: string | undefined;
       brandId: string;
       context: ExecutionContext;
-      modelId?: string;
       node: ExecutableNode;
       text: string;
       voiceId: string;
     },
   ) {
-    const { apiKey, brandId, context, modelId, node, text, voiceId } = params;
+    const { apiKey, brandId, context, node, text, voiceId } = params;
     const pendingOutput = await this.helper.createWorkflowOutputIngredient({
       brandId,
       category: IngredientCategory.MUSIC,
@@ -507,7 +492,6 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
         apiKey,
         {
           languageCode: this.helper.readConfigString(node.config, 'language'),
-          ...(modelId ? { modelId } : {}),
           speed:
             typeof node.config.speed === 'number'
               ? node.config.speed

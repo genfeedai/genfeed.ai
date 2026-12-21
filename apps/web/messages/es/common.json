@@ -3339,9 +3339,7 @@
         "confirm": "Ejecutar",
         "ordinary": "Ejecutar {name} cuenta para tu uso.",
         "large": "Ejecutar {name} usa cerca del {percent} % de tu uso restante.",
-        "free": "Ejecutar {name} es gratis.",
-        "mayExceed": "Ejecutar {name} puede usar más de lo que te queda.",
-        "estimate": "Es una estimación: el importe final depende de la longitud del texto hablado."
+        "free": "Ejecutar {name} es gratis."
       },
       "creation": {
         "allWorkflows": "Todos los flujos de trabajo",

@@ -674,8 +674,7 @@ const WORKFLOW_ACTION_CREDIT_POLICIES: Readonly<
   motionControl: { amount: 10, mode: 'fixed' },
   reframe: { amount: 3, mode: 'fixed' },
   talkingHeadScript: { amount: 3, mode: 'fixed' },
-  // Priced by the length of its text; free on the organization's own key.
-  textToSpeech: { mode: 'dynamic' },
+  textToSpeech: { amount: 3, mode: 'fixed' },
   upscale: { amount: 2, mode: 'fixed' },
   videoGen: { amount: 10, mode: 'fixed' },
 };

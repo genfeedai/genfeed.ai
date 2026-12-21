@@ -88,6 +88,12 @@ describe('TextToSpeechExecutor', () => {
     });
   });
 
+  describe('estimateCost', () => {
+    it('should return 3 credits', () => {
+      expect(executor.estimateCost(makeNode())).toBe(3);
+    });
+  });
+
   describe('execute', () => {
     it('should throw when resolver is not configured', async () => {
       const noResolverExecutor = new TextToSpeechExecutor();

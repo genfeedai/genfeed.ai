@@ -391,25 +391,6 @@ describe('ElevenLabsAccountVoicesService', () => {
       });
     });
 
-    it('keeps a private saved voice off the Genfeed account', async () => {
-      voices.prisma.ingredient.findFirst.mockResolvedValueOnce(savedRow());
-      catalog.findActive.mockResolvedValue(null);
-      elevenLabs.isPublicCatalogVoice.mockResolvedValue(false);
-
-      await expect(
-        service.resolvePlatformSpeechVoice(organizationId, savedVoiceId),
-      ).rejects.toThrow('lives in your own ElevenLabs account');
-    });
-
-    it('speaks a saved shared-catalog voice on the Genfeed account', async () => {
-      voices.prisma.ingredient.findFirst.mockResolvedValueOnce(savedRow());
-      catalog.findActive.mockResolvedValue({ id: 'catalog-1' });
-
-      await expect(
-        service.resolvePlatformSpeechVoice(organizationId, savedVoiceId),
-      ).resolves.toMatchObject({ externalVoiceId: 'el-voice-1' });
-    });
-
     it('speaks a shared-catalog voice through the organization account', async () => {
       catalog.findActive.mockResolvedValue({ id: 'catalog-1' });
 

@@ -2838,9 +2838,7 @@
         "confirm": "Run",
         "ordinary": "Running {name} counts toward your usage.",
         "large": "Running {name} uses about {percent}% of your remaining usage.",
-        "free": "Running {name} is free.",
-        "mayExceed": "Running {name} may use more than you have left.",
-        "estimate": "This is an estimate: the final amount depends on the length of the spoken text."
+        "free": "Running {name} is free."
       },
       "creation": {
         "allWorkflows": "All workflows",

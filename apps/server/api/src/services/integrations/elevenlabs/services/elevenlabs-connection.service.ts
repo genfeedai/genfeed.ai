@@ -11,8 +11,8 @@ export interface ResolvedElevenLabsConnection {
 
 /**
  * Resolves the ElevenLabs account a request runs on: always the
- * organization's own. Only the workflow speech step may speak on Genfeed's
- * account, and it does not go through here.
+ * organization's own. Genfeed holds no ElevenLabs account that speaks or
+ * clones for customers.
  */
 @Traced()
 @Injectable()

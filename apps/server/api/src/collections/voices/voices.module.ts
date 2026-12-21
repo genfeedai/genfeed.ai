@@ -51,7 +51,6 @@ import { Module } from '@nestjs/common';
   exports: [
     ElevenLabsAccountVoicesService,
     ExternalVoiceCatalogService,
-    SpeechModelService,
     VoiceCreditsService,
     VoicePromptPreparationService,
     VoiceGenerationService,

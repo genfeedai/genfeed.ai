@@ -71,15 +71,6 @@ function getActionExecutor(
     : undefined;
 }
 
-const workflowSpeechStub = () => ({
-  prepare: async () => ({
-    apiKey: 'platform-key',
-    credits: 7,
-    externalVoiceId: 'shared-voice',
-    providerModelId: 'speech-model',
-  }),
-});
-
 describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
   it('refuses a Fal preparation before creating output or resolving a Replicate credential', async () => {
     const createAndLinkProcessingOutput = vi.fn();
@@ -1240,7 +1231,6 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
       undefined,
       undefined,
       ledger.stepCharge,
-      workflowSpeechStub() as never,
     ).register(engine);
 
     await expect(
@@ -1262,16 +1252,7 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
         },
       ),
     ).resolves.toBeDefined();
-    expect(ledger.charges).toEqual([7]);
-    expect(elevenLabsService.generateAndUploadAudio).toHaveBeenCalledWith(
-      'shared-voice',
-      'Hello there',
-      'ingredient-1',
-      'org-1',
-      'user-1',
-      'platform-key',
-      expect.objectContaining({ modelId: 'speech-model' }),
-    );
+    expect(ledger.charges).toEqual([3]);
 
     const metadata = patchMetadata.mock.calls[0][1];
     expect(metadata).toMatchObject({
@@ -1328,7 +1309,6 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
       undefined,
       undefined,
       ledger.stepCharge,
-      workflowSpeechStub() as never,
     ).register(engine);
 
     await expect(
@@ -1415,7 +1395,6 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
       undefined,
       undefined,
       ledger.stepCharge,
-      workflowSpeechStub() as never,
     ).register(engine);
 
     const run = Promise.resolve(
@@ -1440,7 +1419,7 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
     if (error) await expect(run).rejects.toThrow(error);
     else await run;
 
-    expect(usedKeys).toEqual([apiKey ?? 'platform-key']);
+    expect(usedKeys).toEqual([apiKey]);
     expect(failed).toEqual(error ? ['ingredient-1'] : []);
     expect(ledger.charges).toEqual(charges);
     expect(ledger.heldCredits()).toBe(0);

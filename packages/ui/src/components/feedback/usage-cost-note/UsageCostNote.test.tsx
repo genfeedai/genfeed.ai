@@ -25,18 +25,4 @@ describe('UsageCostNote', () => {
     render(<UsageCostNote credits={84} remaining={10} />);
     expect(screen.getByText('Not enough usage left')).toBeInTheDocument();
   });
-
-  it('labels a guessed cost as an estimate', () => {
-    const { rerender } = render(
-      <UsageCostNote credits={84} isEstimate remaining={200} />,
-    );
-    expect(
-      screen.getByText('Estimate: uses about 42% of your remaining usage'),
-    ).toBeInTheDocument();
-
-    rerender(<UsageCostNote credits={84} isEstimate remaining={10} />);
-    expect(
-      screen.getByText('Estimate: may use more than you have left'),
-    ).toBeInTheDocument();
-  });
 });

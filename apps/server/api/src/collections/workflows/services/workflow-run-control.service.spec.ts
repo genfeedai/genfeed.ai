@@ -3,8 +3,8 @@ import { BusinessLogicException } from '@api/exceptions/business-logic.exception
 import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const step = (id: string, actionId: string, parameters: object = {}) => ({
-  data: { config: { actionId, parameters }, label: id },
+const step = (id: string, actionId: string) => ({
+  data: { config: { actionId, parameters: {} }, label: id },
   id,
   position: { x: 0, y: 0 },
   type: 'genfeedAction',
@@ -22,7 +22,6 @@ describe('WorkflowRunControlService.validateCredits', () => {
   const quoteRun = vi.fn();
   const findRun = vi.fn();
   const resolveApiKey = vi.fn();
-  const estimateSpeech = vi.fn();
   const service = new WorkflowRunControlService(
     { findOne } as never,
     {} as never,
@@ -30,29 +29,21 @@ describe('WorkflowRunControlService.validateCredits', () => {
     { getOrganizationCreditsBalance: getBalance } as never,
     { quoteRun } as never,
     { resolveApiKey } as never,
-    { estimate: estimateSpeech } as never,
   );
-  const estimate = (
-    nodeIds?: string[],
-    inputValues?: Record<string, unknown>,
-  ) =>
+  const estimate = (nodeIds?: string[]) =>
     service.validateCredits({
       actorUserId: 'user-1',
-      inputValues,
       nodeIds,
       organizationId: 'org-1',
       workflowId: 'wf-1',
     });
   const saveWorkflow = (
     nodes: object[],
-    {
-      brandId = 'brand-1',
-      edges = [],
-    }: { brandId?: string | null; edges?: object[] } = {},
+    { brandId = 'brand-1' }: { brandId?: string | null } = {},
   ) =>
     findOne.mockResolvedValue({
       brandId,
-      edges,
+      edges: [],
       id: 'wf-1',
       nodes,
       versionId: 'version-1',
@@ -65,11 +56,6 @@ describe('WorkflowRunControlService.validateCredits', () => {
       breakdown: [{ credits: 12, nodeId: 'image' }],
       totalCredits: 12,
     });
-    // One credit per character, or 50 for a text that is not written yet.
-    estimateSpeech.mockImplementation(async ({ text }: { text?: string }) => ({
-      credits: text ? text.length : 50,
-      isEstimate: !text,
-    }));
   });
 
   it('prices a media step with the quote that funds the run', async () => {
@@ -111,6 +97,7 @@ describe('WorkflowRunControlService.validateCredits', () => {
 
   it('shows the price the charged steps charge, and 0 for a step that never charges', async () => {
     saveWorkflow([
+      step('speech', 'textToSpeech'),
       step('reframe', 'reframe'),
       step('script', 'talkingHeadScript'),
       step('seo', 'iterativeSeoRefine'),
@@ -127,6 +114,7 @@ describe('WorkflowRunControlService.validateCredits', () => {
       userId: 'user-1',
     };
     const work = async () => undefined;
+    await ledger.stepCharge.run('textToSpeech', scope, work);
     await ledger.stepCharge.run('talkingHeadScript', scope, work);
     await ledger.stepCharge.run('iterativeSeoRefine', scope, work);
     const reframe = await ledger.stepCharge.fundReframe({
@@ -135,7 +123,9 @@ describe('WorkflowRunControlService.validateCredits', () => {
     });
     await reframe.bind('output-1');
 
-    expect(breakdown.map(({ credits }) => credits)).toEqual([3, 3, 15, 0, 0]);
+    expect(breakdown.map(({ credits }) => credits)).toEqual([
+      3, 3, 3, 15, 0, 0,
+    ]);
     expect(totalCredits).toBe(
       100 - ledger.balance() + ledger.outputHolds()['output-1'],
     );
@@ -161,57 +151,6 @@ describe('WorkflowRunControlService.validateCredits', () => {
 
     saveWorkflow(nodes);
     expect((await estimate()).totalCredits).toBe(0);
-  });
-
-  it('prices speech by the text typed on the step', async () => {
-    saveWorkflow([
-      step('speech', 'textToSpeech', {
-        brandId: 'brand-2',
-        model: 'voice-model',
-        text: 'Hello',
-      }),
-    ]);
-
-    const result = await estimate();
-    expect(result).toMatchObject({ totalCredits: 5 });
-    expect(result).not.toHaveProperty('isEstimate');
-    expect(estimateSpeech).toHaveBeenCalledWith({
-      brandId: 'brand-2',
-      model: 'voice-model',
-      organizationId: 'org-1',
-      text: 'Hello',
-    });
-  });
-
-  it('prices speech by the workflow input that feeds it', async () => {
-    saveWorkflow([input, step('speech', 'textToSpeech')], {
-      edges: [
-        { id: 'e', source: 'topic', target: 'speech', targetHandle: 'text' },
-      ],
-    });
-
-    expect(await estimate(undefined, { topic: 'Hi there' })).toMatchObject({
-      totalCredits: 8,
-    });
-  });
-
-  it('labels speech an estimate, and never blocks on it, when a step writes its text', async () => {
-    getBalance.mockResolvedValue(10);
-    saveWorkflow([step('script', 'llm'), step('speech', 'textToSpeech')], {
-      edges: [
-        { id: 'e', source: 'script', target: 'speech', targetHandle: 'text' },
-      ],
-    });
-
-    expect(await estimate()).toMatchObject({
-      breakdown: [
-        { credits: 0, nodeId: 'script' },
-        { credits: 50, isEstimate: true, nodeId: 'speech' },
-      ],
-      hasInsufficientCredits: false,
-      isEstimate: true,
-      totalCredits: 50,
-    });
   });
 
   it('shows 0 for speech on the own ElevenLabs key', async () => {

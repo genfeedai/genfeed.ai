@@ -87,9 +87,7 @@ describe('Text-to-speech workflow input ports', () => {
       ),
       { generateAndUploadAudio } as unknown as Arguments[3],
       undefined,
-      {
-        resolveApiKey: async () => ({ apiKey: 'own-key' }),
-      } as unknown as Arguments[5],
+      undefined,
       undefined,
       undefined,
       undefined,
@@ -133,7 +131,7 @@ describe('Text-to-speech workflow input ports', () => {
       'generated-audio',
       'org-1',
       'user-1',
-      'own-key',
+      undefined,
       { languageCode: 'es', speed: 1.1 },
     );
   });

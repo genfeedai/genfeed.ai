@@ -13,6 +13,7 @@ describe('WorkflowStepChargeService', () => {
   it.each([
     ['iterativeSeoRefine', 15],
     ['talkingHeadScript', 3],
+    ['textToSpeech', 3],
   ] as const)('charges a finished %s once, at %i', async (actionId, price) => {
     const ledger = createStepChargeLedger();
 
@@ -27,31 +28,19 @@ describe('WorkflowStepChargeService', () => {
     expect(ledger.heldCredits()).toBe(0);
   });
 
-  it('holds and charges speech at the price of its text', async () => {
-    const ledger = createStepChargeLedger();
-
-    await ledger.stepCharge.runSpeech(stepRun, 41, async () => {
-      expect(ledger.heldCredits()).toBe(41);
-      expect(ledger.charges).toEqual([]);
-    });
-
-    expect(ledger.charges).toEqual([41]);
-    expect(ledger.heldCredits()).toBe(0);
-  });
-
   it('gives the hold back when the step fails, and charges the retry once', async () => {
     const ledger = createStepChargeLedger();
     const fail = async () => {
       throw new Error('provider down');
     };
 
-    await expect(ledger.stepCharge.runSpeech(stepRun, 3, fail)).rejects.toThrow(
-      'provider down',
-    );
+    await expect(
+      ledger.stepCharge.run('textToSpeech', stepRun, fail),
+    ).rejects.toThrow('provider down');
     expect(ledger.charges).toEqual([]);
     expect(ledger.heldCredits()).toBe(0);
 
-    await ledger.stepCharge.runSpeech(stepRun, 3, async () => 'audio');
+    await ledger.stepCharge.run('textToSpeech', stepRun, async () => 'audio');
     expect(ledger.balance()).toBe(97);
   });
 
@@ -121,7 +110,7 @@ describe('WorkflowStepChargeService', () => {
       { ...stepRun, executionId: 'execution-2' },
       { ...stepRun, nodeId: 'step-2' },
     ]) {
-      await ledger.stepCharge.runSpeech(target, 3, async () => 'audio');
+      await ledger.stepCharge.run('textToSpeech', target, async () => 'audio');
     }
     expect(ledger.charges).toEqual([3, 3, 3]);
   });
@@ -140,7 +129,7 @@ describe('WorkflowStepChargeService', () => {
       },
       async () => 'post',
     );
-    await ledger.stepCharge.runSpeech(stepRun, 3, async () => 'audio');
+    await ledger.stepCharge.run('textToSpeech', stepRun, async () => 'audio');
 
     expect(ledger.charges).toEqual([2, 3]);
   });

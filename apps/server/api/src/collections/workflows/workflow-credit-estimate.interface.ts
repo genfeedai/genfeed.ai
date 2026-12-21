@@ -18,15 +18,6 @@ export type WorkflowStepCredits = number | null;
 export interface WorkflowStepPricing {
   /** The action the step runs, or its node type. */
   nodeType: string;
-  /**
-   * `'quoted'` steps take their price from the quote that funds a run, and
-   * `'speech'` steps from the length of their text.
-   */
-  pricing: 'quoted' | 'speech' | WorkflowStepCredits;
-}
-
-export interface WorkflowSpeechEstimate {
-  credits: WorkflowStepCredits;
-  /** The text comes from an earlier step, so its length is a guess. */
-  isEstimate: boolean;
+  /** `'quoted'` steps take their price from the quote that funds a run. */
+  pricing: 'quoted' | WorkflowStepCredits;
 }

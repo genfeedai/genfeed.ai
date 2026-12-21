@@ -3339,9 +3339,7 @@
         "confirm": "Ausführen",
         "ordinary": "Die Ausführung von {name} zählt zu Ihrem Kontingent.",
         "large": "Die Ausführung von {name} verbraucht etwa {percent} % Ihres restlichen Kontingents.",
-        "free": "Die Ausführung von {name} ist kostenlos.",
-        "mayExceed": "Die Ausführung von {name} kann Ihr restliches Kontingent übersteigen.",
-        "estimate": "Dies ist eine Schätzung: Der endgültige Betrag hängt von der Länge des gesprochenen Textes ab."
+        "free": "Die Ausführung von {name} ist kostenlos."
       },
       "creation": {
         "allWorkflows": "Alle Workflows",

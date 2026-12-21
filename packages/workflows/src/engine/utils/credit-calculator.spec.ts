@@ -170,6 +170,7 @@ describe('DEFAULT_CREDIT_COSTS', () => {
     ['iterativeSeoRefine', 15],
     ['reframe', 3],
     ['talkingHeadScript', 3],
+    ['textToSpeech', 3],
     ['effect-captions', 0],
     ['llm', 0],
     ['process-resize', 0],

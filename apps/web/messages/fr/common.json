@@ -3339,9 +3339,7 @@
         "confirm": "Exécuter",
         "ordinary": "L’exécution de {name} est déduite de votre quota.",
         "large": "L’exécution de {name} utilise environ {percent} % de votre quota restant.",
-        "free": "L’exécution de {name} est gratuite.",
-        "mayExceed": "L’exécution de {name} peut dépasser votre quota restant.",
-        "estimate": "Il s’agit d’une estimation : le montant final dépend de la longueur du texte lu."
+        "free": "L’exécution de {name} est gratuite."
       },
       "creation": {
         "allWorkflows": "Tous les workflows",

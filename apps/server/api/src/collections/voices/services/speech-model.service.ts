@@ -24,11 +24,6 @@ export function requireSpeechModel(model: string): VoiceSpeechModel {
   return speechModel;
 }
 
-type SpeechModelRequest = Pick<
-  GenerateVoiceDto,
-  'autoSelectModel' | 'model' | 'prioritize' | 'text' | 'voiceProvider'
->;
-
 /** Picks the model that speaks a request, for the quote and the run alike. */
 @Traced()
 @Injectable()
@@ -44,10 +39,7 @@ export class SpeechModelService {
    * choice goes through the router so the row is enabled for the workspace and
    * priceable.
    */
-  async resolveKey(
-    scope: SpeechScope,
-    dto: SpeechModelRequest,
-  ): Promise<string> {
+  async resolveKey(scope: SpeechScope, dto: GenerateVoiceDto): Promise<string> {
     const voiceProvider = dto.voiceProvider ?? VoiceProvider.ELEVENLABS;
     if (!SPEECH_VOICE_PROVIDERS.includes(voiceProvider))
       throw new BadRequestException(

@@ -62,20 +62,6 @@ describe('CloudCreditsIndicator', () => {
     expect(await screen.findByText(LARGE_30)).toBeInTheDocument();
   });
 
-  it('says when the price is an estimate', async () => {
-    mocks.service.getCreditsEstimate.mockResolvedValue({
-      ...price(12),
-      isEstimate: true,
-    });
-    renderBadge();
-
-    expect(
-      await screen.findByText(
-        'Estimate: uses about 30% of your remaining usage',
-      ),
-    ).toBeInTheDocument();
-  });
-
   it('shows nothing for an ordinary price', async () => {
     mocks.service.getCreditsEstimate.mockResolvedValue(price(2));
     const { container } = renderBadge();

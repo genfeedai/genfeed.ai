@@ -234,8 +234,6 @@ export interface ExecutionOutput {
 export interface WorkflowCreditsEstimate {
   availableCredits: number;
   hasInsufficientCredits: boolean;
-  /** Set when a step's price rests on text that is not written yet. */
-  isEstimate?: boolean;
   /** `null` when at least one step has no known price. */
   totalCredits: number | null;
 }

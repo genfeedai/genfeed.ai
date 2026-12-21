@@ -303,44 +303,18 @@ export class ElevenLabsAccountVoicesService {
       return this.selectionForSavedVoice(organizationId, saved);
     }
 
-    if (!(await this.isSharedCatalogVoice(voiceId))) {
+    const isCatalogVoice =
+      (await this.externalVoiceCatalogService.findActive(
+        DbVoiceProvider.ELEVENLABS,
+        voiceId,
+      )) !== null ||
+      (await this.elevenLabsService.isPublicCatalogVoice(voiceId));
+    if (!isCatalogVoice) {
       throw new BadRequestException(
         'Choose a voice from your Library, or import it from your ElevenLabs account first.',
       );
     }
     return { externalVoiceId: voiceId };
-  }
-
-  /**
-   * Resolves a voice that Genfeed's own account may speak: only shared-catalog
-   * voices. A cloned or imported voice lives in the organization's account.
-   */
-  async resolvePlatformSpeechVoice(
-    organizationId: string,
-    voiceId: string,
-  ): Promise<SpeechVoiceSelection> {
-    const voice = await this.resolveSpeechVoice(organizationId, voiceId);
-    if (
-      voice.internalVoiceId &&
-      !(await this.isSharedCatalogVoice(voice.externalVoiceId))
-    ) {
-      throw new BadRequestException(
-        'This voice lives in your own ElevenLabs account. Connect that account in Settings → Integrations, or choose a voice from the shared voice library.',
-      );
-    }
-    return voice;
-  }
-
-  private async isSharedCatalogVoice(
-    externalVoiceId: string,
-  ): Promise<boolean> {
-    return (
-      (await this.externalVoiceCatalogService.findActive(
-        DbVoiceProvider.ELEVENLABS,
-        externalVoiceId,
-      )) !== null ||
-      (await this.elevenLabsService.isPublicCatalogVoice(externalVoiceId))
-    );
   }
 
   private async selectionForSavedVoice(
