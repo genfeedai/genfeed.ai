@@ -25,6 +25,16 @@ import {
   runWithTenantContext,
 } from '@libs/prisma/tenant-context';
 
+/** A client whose transactions run on the same tables. */
+function withTransaction<T extends object>(tables: T) {
+  const client = {
+    ...tables,
+    $executeRaw: async () => 0,
+    $transaction: async (work: (tx: unknown) => unknown) => await work(client),
+  };
+  return client;
+}
+
 describe('ActivitiesService action origin', () => {
   const logger = {
     debug: vi.fn(),
@@ -35,11 +45,15 @@ describe('ActivitiesService action origin', () => {
   function makeService() {
     const activity = {
       findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
     };
     return {
       activity,
-      service: new ActivitiesService({ activity } as never, logger as never),
+      service: new ActivitiesService(
+        withTransaction({ activity }) as never,
+        logger as never,
+      ),
     };
   }
 
@@ -130,7 +144,7 @@ describe('ActivitiesService tenant-scoped patch', () => {
     activity.findFirst.mockResolvedValue(row);
     activity.update.mockResolvedValue(row);
     const service = new ActivitiesService(
-      { activity } as never,
+      withTransaction({ activity }) as never,
       { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
     );
 
@@ -163,9 +177,8 @@ describe('ActivitiesService batched writes', () => {
       ),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     };
-    const $transaction = vi.fn(
-      async (work: Promise<unknown>[] | ((tx: unknown) => unknown)) =>
-        typeof work === 'function' ? work({ activity }) : Promise.all(work),
+    const $transaction = vi.fn(async (work: (tx: unknown) => unknown) =>
+      work({ activity }),
     );
     return {
       $transaction,
@@ -621,17 +634,13 @@ describe('ActivitiesService writes to a row that stands for others', () => {
       update: vi.fn(activity.update),
       updateMany: vi.fn(activity.updateMany),
     };
-    const prisma = {
-      $executeRaw: async () => 0,
-      $transaction: async (
-        work: Promise<unknown>[] | ((tx: unknown) => unknown),
-      ) => (typeof work === 'function' ? work(prisma) : Promise.all(work)),
+    const prisma = withTransaction({
       activity: spied,
       creditTransaction: table([
         charge('tx', 78, { ...own, ...paidFor('video-1') }),
       ]),
       ingredient: table([asset]),
-    };
+    });
     const service = new ActivitiesService(
       prisma as never,
       { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
