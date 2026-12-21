@@ -26,6 +26,7 @@ import {
   requireRecordedWorkflowActor,
   type WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
+import { isYoutubeWorkflow } from '@api/collections/workflows/utils/youtube-workflow.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { WorkflowExecutionStatus, WorkflowStatus } from '@genfeedai/contracts';
 import type {
@@ -382,6 +383,7 @@ export class WorkflowReviewGateService {
         pendingApproval,
         {
           executionId: input.executionId,
+          isYoutubeWorkflow: isYoutubeWorkflow(input.workflow),
           organizationId: input.workflow.organizationId,
           ownerUserId: input.userId,
           workflowId: input.workflow.id,

@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import type {
   ServerBrandMemorySync,
   ServerLogger,
@@ -283,4 +286,68 @@ describe('AnalyticsSyncService action operations', () => {
       }),
     });
   });
+
+  it('reads no YouTube metrics in a run an outside caller started', async () => {
+    const stored = [{ platform: 'YOUTUBE' }, { platform: 'TIKTOK' }];
+    const platformsRead = async (isYoutubeExcluded?: boolean) => {
+      analyticsFindMany.mockClear();
+      await service.discoverItems({
+        isYoutubeExcluded,
+        organizationId: 'org-1',
+      });
+      const [{ where }] = analyticsFindMany.mock.calls[0];
+      return rowsMatchingPlatformWhere(stored, where).map(
+        (row) => row.platform,
+      );
+    };
+    await expect(platformsRead(true)).resolves.toEqual(['TIKTOK']);
+    await expect(platformsRead()).resolves.toEqual(['YOUTUBE', 'TIKTOK']);
+  });
+
+  it('reads YouTube from its own last measurement when the window moved past it', async () => {
+    const since = new Date('2026-08-05T00:00:00.000Z');
+    const youtubeSince = new Date('2026-08-01T00:00:00.000Z');
+    await service.discoverItems({
+      organizationId: 'org-1',
+      since,
+      youtubeSince,
+    });
+    expect(analyticsFindMany.mock.calls[0][0].where.OR).toEqual([
+      { date: { gte: since } },
+      { date: { gt: youtubeSince }, platform: 'YOUTUBE' },
+    ]);
+  });
+
+  it('asks for a YouTube catch-up only when YouTube is behind the window', async () => {
+    const since = new Date('2026-08-05T00:00:00.000Z');
+    const measured = (value: string) =>
+      performanceFindFirst.mockResolvedValue({ measuredAt: new Date(value) });
+    measured('2026-08-01T00:00:00.000Z');
+    await expect(
+      service.getYoutubeCatchUpDate('org-1', since),
+    ).resolves.toEqual(new Date('2026-08-01T00:00:00.000Z'));
+    measured('2026-08-05T00:00:00.000Z');
+    await expect(
+      service.getYoutubeCatchUpDate('org-1', since),
+    ).resolves.toBeNull();
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'dates the last sync without YouTube for %s',
+    async (_caller, origin) => {
+      await runWithActionOrigin(origin, () => service.getLastSyncDate('org-1'));
+      const [{ where }] = performanceFindFirst.mock.calls[0];
+      expect(
+        rowsMatchingPlatformWhere(
+          [
+            { platform: 'YOUTUBE' },
+            { platform: 'youtube' },
+            { platform: 'TIKTOK' },
+            { platform: null },
+          ],
+          where,
+        ),
+      ).toEqual([{ platform: 'TIKTOK' }, { platform: null }]);
+    },
+  );
 });

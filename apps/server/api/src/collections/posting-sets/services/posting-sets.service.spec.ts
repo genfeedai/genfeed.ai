@@ -255,6 +255,29 @@ describe('PostingSetsService', () => {
     });
 
     it.each(OUTSIDE_CALLERS)(
+      'never lets %s delete a set with one',
+      async (_, caller) => {
+        await expect(
+          runWithActionOrigin(caller, () =>
+            service.removeScoped('set-1', context),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(postingSet.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'lets %s delete a set without one',
+      async (_, caller) => {
+        postingSet.findFirst.mockResolvedValue(makeRow({ targets: [target] }));
+        await runWithActionOrigin(caller, () =>
+          service.removeScoped('set-1', context),
+        );
+        expect(postingSet.update).toHaveBeenCalledOnce();
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
       'never lets %s add or replace one',
       async (_, caller) => {
         await expect(

@@ -1,3 +1,4 @@
+import { hiddenYoutubeNullableWhere } from '@api/action-origin/youtube-app-only.policy';
 import { BotsService } from '@api/collections/bots/services/bots.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -68,7 +69,15 @@ export class AnalyticsAdminSummaryService {
         options,
       ),
       this.usersService.findAll({ where: { isDeleted: false } }, options),
-      this.postsService.findAll({ where: { isDeleted: false } }, options),
+      this.postsService.findAll(
+        {
+          where: {
+            isDeleted: false,
+            ...hiddenYoutubeNullableWhere('youtube'),
+          },
+        },
+        options,
+      ),
       this.brandsService.findAll({ where: { isDeleted: false } }, options),
       this.ingredientsService.findAll(
         {
@@ -103,6 +112,7 @@ export class AnalyticsAdminSummaryService {
         {
           where: {
             isDeleted: false,
+            ...hiddenYoutubeNullableWhere('youtube'),
             ...postExecutionStateReadFilter(TargetExecutionState.PUBLISHING),
           },
         },

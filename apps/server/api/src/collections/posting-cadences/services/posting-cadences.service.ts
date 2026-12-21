@@ -266,6 +266,10 @@ export class PostingCadencesService {
     organizationId: string,
     dto: BookCalendarSlotDto,
   ): Promise<ICalendarSlot> {
+    await this.validationService.assertChannelAvailable(
+      organizationId,
+      dto.credentialId,
+    );
     const identityKey = buildSlotIdentityKey({
       cadenceId: null,
       credentialId: dto.credentialId,
@@ -496,6 +500,10 @@ export class PostingCadencesService {
     if (!existing) {
       throw new NotFoundException('Posting cadence', id);
     }
+    await this.validationService.assertChannelAvailable(
+      organizationId,
+      existing.credentialId,
+    );
 
     const nextEndsAt =
       dto.endsAt !== undefined
@@ -569,6 +577,10 @@ export class PostingCadencesService {
     if (!existing) {
       throw new NotFoundException('Posting cadence', id);
     }
+    await this.validationService.assertChannelAvailable(
+      organizationId,
+      existing.credentialId,
+    );
 
     const updated = await this.cadenceDelegate().update({
       data: {

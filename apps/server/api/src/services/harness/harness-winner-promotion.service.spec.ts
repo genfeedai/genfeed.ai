@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { ContextEmbeddingAdmissionPrincipal } from '@api/collections/contexts/interfaces/context-embedding-write.interface';
 import { HarnessWinnerPromotionService } from '@api/services/harness/harness-winner-promotion.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -374,5 +379,41 @@ describe('HarnessWinnerPromotionService', () => {
         expect.objectContaining({ platform: 'twitter', postId: 'post-1' }),
       ]);
     });
+  });
+
+  it.each([
+    ...OUTSIDE_CALLERS.map(
+      ([name, origin]) => [name, origin, ['tiktok']] as const,
+    ),
+    ...IN_APP_CALLERS.map(
+      ([name, origin]) => [name, origin, ['youtube', 'tiktok']] as const,
+    ),
+  ])('lists the winners %s may see', async (_caller, origin, expected) => {
+    prisma.contextBase.findFirst.mockResolvedValue({ id: 'ctx-1' });
+    prisma.contextEntry.findMany.mockResolvedValue(
+      [
+        ['youtube', 9],
+        ['tiktok', 4],
+      ].map(([platform, engagementRate]) => ({
+        data: {
+          content: `Winning post on ${platform}`,
+          metadata: {
+            engagementRate,
+            platform,
+            postId: `post-${platform}`,
+            promotedAt: '2026-08-03T00:00:00.000Z',
+          },
+        },
+      })),
+    );
+    const winners = await runWithActionOrigin(origin, () =>
+      service.listPromotedWinners({
+        brandId: 'brand-1',
+        from: new Date('2026-08-01T00:00:00.000Z'),
+        organizationId: 'org-1',
+        to: new Date('2026-08-07T23:59:59.999Z'),
+      }),
+    );
+    expect(winners.map((winner) => winner.platform)).toEqual(expected);
   });
 });

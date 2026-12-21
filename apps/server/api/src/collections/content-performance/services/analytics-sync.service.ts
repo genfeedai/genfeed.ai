@@ -1,3 +1,4 @@
+import { hiddenYoutubePerformanceWhere } from '@api/action-origin/youtube-app-only.policy';
 import { PerformanceSource } from '@api/collections/content-performance/schemas/content-performance.schema';
 import { mapPostCategoryToContentType } from '@api/collections/content-performance/utils/content-performance-category.util';
 import {
@@ -16,7 +17,11 @@ const LINE_BREAK_PATTERN = /\r?\n/;
 export interface AnalyticsSyncOptions {
   organizationId: string;
   brandId?: string;
+  /** Set for a run an outside caller started. */
+  isYoutubeExcluded?: boolean;
   since?: Date;
+  /** Where YouTube resumes when an outside run moved `since` past it. */
+  youtubeSince?: Date;
 }
 
 export interface AnalyticsSyncItem {
@@ -74,7 +79,8 @@ export class AnalyticsSyncService {
     const where: Prisma.PostAnalyticsWhereInput = {
       organizationId: options.organizationId,
       ...(options.brandId ? { brandId: options.brandId } : {}),
-      ...(options.since ? { date: { gte: options.since } } : {}),
+      ...(options.isYoutubeExcluded ? { platform: { not: 'YOUTUBE' } } : {}),
+      ...this.windowFilter(options),
     };
     const analytics = await this.prisma.postAnalytics.findMany({
       orderBy: [{ date: 'asc' }, { id: 'asc' }],
@@ -281,12 +287,50 @@ export class AnalyticsSyncService {
       where: scopedWhere(organizationId, {
         ...(brandId ? { brandId } : {}),
         source: PerformanceSource.API,
+        ...hiddenYoutubePerformanceWhere(),
       }) as Prisma.ContentPerformanceWhereInput,
     });
     if (!latest) {
       return null;
     }
     return this.readMeasuredAt(latest);
+  }
+
+  /**
+   * Where YouTube has to resume when the shared window has moved past it, or
+   * null when the window already covers it.
+   */
+  async getYoutubeCatchUpDate(
+    organizationId: string,
+    since: Date,
+    brandId?: string,
+  ): Promise<Date | null> {
+    const latest = await this.prisma.contentPerformance.findFirst({
+      orderBy: { createdAt: 'desc' },
+      where: scopedWhere(organizationId, {
+        ...(brandId ? { brandId } : {}),
+        platform: { equals: 'youtube', mode: 'insensitive' },
+        source: PerformanceSource.API,
+      }) as Prisma.ContentPerformanceWhereInput,
+    });
+    const youtubeSince = latest ? this.readMeasuredAt(latest) : new Date(0);
+    return youtubeSince < since ? youtubeSince : null;
+  }
+
+  private windowFilter(
+    options: AnalyticsSyncOptions,
+  ): Prisma.PostAnalyticsWhereInput {
+    if (!options.since) return {};
+    if (!options.youtubeSince) return { date: { gte: options.since } };
+    return {
+      OR: [
+        { date: { gte: options.since } },
+        {
+          date: { gt: options.youtubeSince },
+          platform: 'YOUTUBE',
+        },
+      ],
+    };
   }
 
   private assertScope(item: AnalyticsSyncItem, organizationId: string): void {

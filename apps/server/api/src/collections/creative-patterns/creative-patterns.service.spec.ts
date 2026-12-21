@@ -1,4 +1,10 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { CreativePatternsService } from '@api/collections/creative-patterns/creative-patterns.service';
+import { YOUTUBE_APP_ONLY_MESSAGE } from '@genfeedai/contracts';
 import type { PatternType } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -51,6 +57,9 @@ const matches = (row: PatternRow, where: Where): boolean =>
     }
     if (key === 'OR') {
       return (condition as Where[]).some((clause) => matches(row, clause));
+    }
+    if (key === 'NOT') {
+      return !(condition as Where[]).some((clause) => matches(row, clause));
     }
     if (key === 'data') return matchesData(row.data, condition as DataFilter);
     return row[key as keyof PatternRow] === condition;
@@ -328,5 +337,44 @@ describe('CreativePatternsService', () => {
       ).rejects.toThrow('CreativePattern organizationId is required');
       expect(rows).toEqual([]);
     });
+  });
+
+  describe('YouTube outside the app', () => {
+    beforeEach(() => {
+      seed('video', { avgPerformanceScore: 90, platform: 'youtube' });
+      seed('short', { avgPerformanceScore: 80, platform: 'tiktok' });
+      seed('general', { avgPerformanceScore: 70 });
+    });
+    const listed = async () => [
+      idsOf(
+        (await service.findAll({ organizationId: ORG }, { limit: 10, page: 1 }))
+          .docs,
+      ).sort(),
+      idsOf(await service.findRanked({ organizationId: ORG })).sort(),
+      idsOf(await service.findTopForBrand(ORG, BRAND)).sort(),
+    ];
+
+    it.each(OUTSIDE_CALLERS)(
+      'hides YouTube patterns from %s and keeps the rest',
+      async (_caller, origin) => {
+        for (const ids of await runWithActionOrigin(origin, listed)) {
+          expect(ids).toEqual(['general', 'short']);
+        }
+        await expect(
+          runWithActionOrigin(origin, async () =>
+            service.findRanked({ organizationId: ORG, platform: 'youtube' }),
+          ),
+        ).rejects.toThrow(YOUTUBE_APP_ONLY_MESSAGE);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'shows every pattern to %s',
+      async (_caller, origin) => {
+        for (const ids of await runWithActionOrigin(origin, listed)) {
+          expect(ids).toEqual(['general', 'short', 'video']);
+        }
+      },
+    );
   });
 });

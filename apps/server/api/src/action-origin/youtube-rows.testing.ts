@@ -1,6 +1,6 @@
 /**
  * Test double for a Prisma `findMany`: applies only the `platform` part of a
- * `where` (equals, `not`, and an `OR` of those) to in-memory rows, so a spec can
+ * `where` (equals, `not`, `notIn`, and an `OR` of those) to in-memory rows, so a spec can
  * assert which rows an outside caller still gets rather than how the query is
  * spelled.
  */
@@ -8,7 +8,10 @@ interface PlatformRow {
   platform?: string | null;
 }
 
-type PlatformClause = string | null | { not?: string; equals?: string };
+type PlatformClause =
+  | string
+  | null
+  | { not?: string; notIn?: string[]; equals?: string };
 
 interface PlatformWhere {
   platform?: PlatformClause;
@@ -24,6 +27,9 @@ function matchesClause(
   if (clause.equals !== undefined) return value === clause.equals;
   // SQL semantics: `platform <> x` is never true for a NULL platform.
   if (clause.not !== undefined) return value != null && value !== clause.not;
+  if (clause.notIn !== undefined) {
+    return value != null && !clause.notIn.includes(value);
+  }
   return true;
 }
 

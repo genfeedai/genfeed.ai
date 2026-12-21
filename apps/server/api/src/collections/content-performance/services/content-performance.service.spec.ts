@@ -13,10 +13,15 @@ import {
 } from '@api/action-origin/youtube-app-only.testing';
 import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import type { CreateContentPerformanceDto } from '@api/collections/content-performance/dto/create-content-performance.dto';
+import type { ImportCsvDto } from '@api/collections/content-performance/dto/import-csv.dto';
+import type { ImportManualDto } from '@api/collections/content-performance/dto/import-manual.dto';
 import type { ManualInputDto } from '@api/collections/content-performance/dto/manual-input.dto';
 import { PerformanceSource } from '@api/collections/content-performance/schemas/content-performance.schema';
 import { ContentPerformanceService } from '@api/collections/content-performance/services/content-performance.service';
-import { CredentialPlatform } from '@genfeedai/contracts';
+import {
+  CredentialPlatform,
+  YOUTUBE_APP_ONLY_MESSAGE,
+} from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -177,22 +182,96 @@ describe('ContentPerformanceService persistence boundary', () => {
 describe('ContentPerformanceService YouTube is available only in the Genfeed app', () => {
   const stored = [
     { id: 'yt', platform: 'youtube', views: 900, performanceScore: 9 },
+    { id: 'yt-synced', platform: 'YOUTUBE', views: 800, performanceScore: 8 },
     { id: 'ig', platform: 'instagram', views: 100, performanceScore: 5 },
     { id: 'none', platform: null, views: 10, performanceScore: 1 },
   ];
+  const create = vi.fn();
   let service: ContentPerformanceService;
 
   beforeEach(() => {
+    create.mockReset();
+    create.mockImplementation(({ data }) =>
+      Promise.resolve({ id: 'created', ...data }),
+    );
     const findMany = vi
       .fn()
       .mockImplementation(({ where }) =>
         Promise.resolve(rowsMatchingPlatformWhere(stored, where)),
       );
     service = new ContentPerformanceService(
-      asPrismaService({ contentPerformance: { findMany } }),
+      asPrismaService({
+        contentPerformance: { create, findMany },
+        post: {
+          findFirst: vi
+            .fn()
+            .mockResolvedValue({ id: 'post-1', platform: 'youtube' }),
+          findMany: vi.fn().mockResolvedValue([]),
+        },
+      }),
       createMockLogger(),
     );
   });
+
+  const metrics = (platform: string) => ({
+    externalPostId: `${platform}-1`,
+    measuredAt: '2026-08-05T10:00:00.000Z',
+    platform,
+    views: 1,
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses to record YouTube metrics for %s',
+    async (_caller, context) => {
+      await runWithActionOrigin(context, async () => {
+        const attempts = [
+          () =>
+            service.createPerformance(
+              metrics('youtube') as CreateContentPerformanceDto,
+              'organization-1',
+              'user-1',
+            ),
+          () =>
+            service.bulkManualImport(
+              { entries: [metrics('youtube')] } as ManualInputDto,
+              'organization-1',
+              'user-1',
+            ),
+          () =>
+            service.importManual(
+              { ...metrics('instagram'), postId: 'post-1' } as ImportManualDto,
+              'organization-1',
+              'user-1',
+            ),
+        ];
+        for (const attempt of attempts) {
+          await expect(attempt()).rejects.toBeInstanceOf(
+            YoutubeAppOnlyException,
+          );
+        }
+      });
+      expect(create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(OUTSIDE_CALLERS)(
+    'imports the other rows of a mixed CSV for %s and reports the YouTube one',
+    async (_caller, context) => {
+      const result = await runWithActionOrigin(context, () =>
+        service.importCsv(
+          {
+            entries: [metrics('youtube'), metrics('instagram')],
+          } as ImportCsvDto,
+          'organization-1',
+          'user-1',
+        ),
+      );
+      expect(result.imported).toBe(1);
+      expect(result.errors).toEqual([
+        { index: 0, message: YOUTUBE_APP_ONLY_MESSAGE },
+      ]);
+    },
+  );
 
   const ids = (rows: Array<{ id?: unknown }>) => rows.map((row) => row.id);
 
@@ -231,12 +310,12 @@ describe('ContentPerformanceService YouTube is available only in the Genfeed app
       const rows = await runWithActionOrigin(context, () =>
         service.queryPerformance({}, 'organization-1'),
       );
-      expect(ids(rows)).toEqual(['yt', 'ig', 'none']);
+      expect(ids(rows)).toEqual(['yt', 'yt-synced', 'ig', 'none']);
     },
   );
 
   it('still returns YouTube rows when no caller is recorded', async () => {
     const rows = await service.queryPerformance({}, 'organization-1');
-    expect(ids(rows)).toEqual(['yt', 'ig', 'none']);
+    expect(ids(rows)).toEqual(['yt', 'yt-synced', 'ig', 'none']);
   });
 });

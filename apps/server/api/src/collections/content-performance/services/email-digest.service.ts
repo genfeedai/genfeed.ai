@@ -48,6 +48,8 @@ export interface EmailDigestOptions {
   brandId: string;
   /** Optional active organization members; external email addresses are rejected. */
   recipientEmails?: string[];
+  /** Set when an outside caller asked for the digest. */
+  isYoutubeExcluded?: boolean;
   startDate?: Date | string;
   endDate?: Date | string;
 }
@@ -87,6 +89,7 @@ export interface EmailDigestDelivery {
   endDate: string;
   destinationUrl: string;
   html: string;
+  isYoutubeExcluded?: boolean;
   subject: string;
 }
 
@@ -288,6 +291,7 @@ export class EmailDigestService {
         endDate: normalized.endDate,
         destinationUrl: state.destinationUrl,
         html,
+        ...(normalized.isYoutubeExcluded ? { isYoutubeExcluded: true } : {}),
         subject,
       })),
     };
@@ -319,7 +323,7 @@ export class EmailDigestService {
         html: input.html,
         destinationUrl: input.destinationUrl,
         goal: 'publish_content',
-        idempotencyKey: `performance-digest/${input.brandId}/${input.startDate}/${input.endDate}`,
+        idempotencyKey: `performance-digest/${input.brandId}/${input.startDate}/${input.endDate}${input.isYoutubeExcluded ? '/no-youtube' : ''}`,
         policyData: { brandId: input.brandId },
       });
       return { userId: input.userId, queued: true, deliveryId };

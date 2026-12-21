@@ -1,9 +1,14 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { INSIGHT_GENERATION_ACTION_IDS } from '@api/collections/insights/services/insight-generation-workflow-definition';
 import { InsightsService } from '@api/collections/insights/services/insights.service';
 import type { ModelsService } from '@api/collections/models/services/models.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
-import { Timeframe } from '@genfeedai/contracts';
+import { Timeframe, YOUTUBE_APP_ONLY_MESSAGE } from '@genfeedai/contracts';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -612,6 +617,57 @@ describe('InsightsService', () => {
       );
 
       expect(billed).toEqual([10]);
+    });
+  });
+
+  describe('YouTube outside the app', () => {
+    const insight = (id: string, description: string) => ({
+      ...existing,
+      data: { description, isRead: false },
+      id,
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'hides insights that name YouTube from %s and still fills the page',
+      async (_caller, origin) => {
+        const rows = [
+          insight('a', 'YouTube views rose 40%'),
+          insight('b', 'Reels are up'),
+          insight('c', 'Threads are up'),
+        ];
+        delegate.findMany.mockImplementation(async ({ take }) =>
+          rows.slice(0, take),
+        );
+        const result = await runWithActionOrigin(origin, () =>
+          service.getInsights('org-1', 2),
+        );
+        expect(result.map(({ id }) => id)).toEqual(['b', 'c']);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'shows insights that name YouTube to %s',
+      async (_caller, origin) => {
+        delegate.findMany.mockResolvedValue([
+          insight('a', 'YouTube views rose 40%'),
+        ]);
+        const result = await runWithActionOrigin(origin, () =>
+          service.getInsights('org-1', 2),
+        );
+        expect(result).toHaveLength(1);
+      },
+    );
+
+    it('refuses to change or return a YouTube insight outside the app', async () => {
+      delegate.findFirst.mockResolvedValue(
+        insight('a', 'YouTube views rose 40%'),
+      );
+      await expect(
+        runWithActionOrigin(OUTSIDE_CALLERS[0][1], () =>
+          service.update('a', 'org-1', { isRead: true }),
+        ),
+      ).rejects.toThrow(YOUTUBE_APP_ONLY_MESSAGE);
+      expect(delegate.update).not.toHaveBeenCalled();
     });
   });
 });

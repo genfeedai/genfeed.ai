@@ -1,4 +1,7 @@
-import { getActionOriginContext } from '@api/action-origin/action-origin.context';
+import {
+  getActionOriginContext,
+  runWithActionOrigin,
+} from '@api/action-origin/action-origin.context';
 import {
   ActionOrigin,
   YOUTUBE_APP_ONLY_ERROR_CODE,
@@ -92,6 +95,46 @@ export function isYoutubeHiddenFromChatApps(): boolean {
   return isYoutubeHiddenFrom(CHAT_APP_SOURCE);
 }
 
+/**
+ * A background job runs without its caller's origin, so a job an outside caller
+ * starts carries this flag in its input and leaves YouTube out. Nothing is added
+ * for the app.
+ */
+export function youtubeExclusionInput(): { isYoutubeExcluded?: true } {
+  return isYoutubeHiddenFrom() ? { isYoutubeExcluded: true } : {};
+}
+
+/**
+ * Runs a background job's reads the way its outside caller would see them, so
+ * the filters below apply to a job flagged by `youtubeExclusionInput`.
+ */
+export function runWithYoutubeExclusion<T>(
+  isYoutubeExcluded: boolean,
+  callback: () => T,
+): T {
+  return isYoutubeExcluded
+    ? runWithActionOrigin(
+        { ...getActionOriginContext(), origin: ActionOrigin.API },
+        callback,
+      )
+    : callback();
+}
+
+/**
+ * Keeps the job id or rate-limit key of a run without YouTube apart from the
+ * full one, so an outside caller's run never stands in for the app's.
+ */
+export function youtubeExclusionKeySuffix(): '' | '-no-youtube' {
+  return isYoutubeHiddenFrom() ? '-no-youtube' : '';
+}
+
+const YOUTUBE_NAME = /you\s?tube/i;
+
+/** For stored text and JSON that has no platform column of its own. */
+export function namesYoutube(data: unknown): boolean {
+  return YOUTUBE_NAME.test(JSON.stringify(data ?? null));
+}
+
 export function isYoutubePlatform(platform: unknown): boolean {
   return typeof platform === 'string' && platform.toLowerCase() === 'youtube';
 }
@@ -142,6 +185,47 @@ export function hiddenYoutubeNullableWhere<V extends string>(
   return isYoutubeHiddenFrom()
     ? { OR: [{ platform: null }, { platform: { not: youtube } }] }
     : {};
+}
+
+/** Both spellings of YouTube a free-text platform column may hold. */
+const YOUTUBE_SPELLINGS = ['youtube', 'YOUTUBE'];
+
+/**
+ * `hiddenYoutubeNullableWhere` for stored performance rows: a manual import
+ * writes `youtube` and the analytics sync writes `YOUTUBE` to the same column.
+ */
+export function hiddenYoutubePerformanceWhere(): {
+  OR?: [{ platform: null }, { platform: { notIn: string[] } }];
+} {
+  return isYoutubeHiddenFrom()
+    ? {
+        OR: [{ platform: null }, { platform: { notIn: YOUTUBE_SPELLINGS } }],
+      }
+    : {};
+}
+
+/**
+ * `hiddenYoutubeWhere` for rows that keep the platform in their `data` JSON
+ * column, as a list to spread into an `AND`. Rows without a platform stay in.
+ */
+export function hiddenYoutubeDataFilters(): Array<{
+  OR: [
+    { data: { equals: typeof Prisma.AnyNull; path: string[] } },
+    { NOT: Array<{ data: { equals: string; path: string[] } }> },
+  ];
+}> {
+  if (!isYoutubeHiddenFrom()) return [];
+  const path = ['platform'];
+  return [
+    {
+      OR: [
+        { data: { equals: Prisma.AnyNull, path } },
+        {
+          NOT: YOUTUBE_SPELLINGS.map((equals) => ({ data: { equals, path } })),
+        },
+      ],
+    },
+  ];
 }
 
 /**

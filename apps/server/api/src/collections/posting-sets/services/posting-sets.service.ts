@@ -147,6 +147,9 @@ export class PostingSetsService {
 
   async removeScoped(id: string, context: IPostingSetScope): Promise<void> {
     const existing = await this.requireRow(id, context);
+    for (const target of parseStoredPostingSetTargets(existing.targets)) {
+      assertPlatformAvailable(target.platform);
+    }
     await this.delegate().update({
       data: { isDeleted: true },
       where: scopedWhere(context.organizationId, { id: existing.id }),

@@ -674,6 +674,19 @@ describe('TrackedLinksService', () => {
       await expect(
         runWithActionOrigin(caller, () => service.getById('yt', 'org-1')),
       ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      await expect(
+        runWithActionOrigin(caller, () => service.delete('yt', 'org-1')),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      expect(prisma.trackedLink.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('still deletes a link for another network', async () => {
+      const { prisma, service } = makeService();
+      prisma.trackedLink.findFirst.mockResolvedValue(links[1]);
+      prisma.trackedLink.updateMany.mockResolvedValue({ count: 1 });
+
+      await runWithActionOrigin(caller, () => service.delete('x', 'org-1'));
+      expect(prisma.trackedLink.updateMany).toHaveBeenCalledOnce();
     });
   });
 });

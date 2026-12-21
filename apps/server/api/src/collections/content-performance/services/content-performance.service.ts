@@ -1,6 +1,6 @@
 import {
   assertPlatformAvailable,
-  hiddenYoutubeWhere,
+  hiddenYoutubePerformanceWhere,
 } from '@api/action-origin/youtube-app-only.policy';
 import { CreateContentPerformanceDto } from '@api/collections/content-performance/dto/create-content-performance.dto';
 import { ImportCsvDto } from '@api/collections/content-performance/dto/import-csv.dto';
@@ -127,6 +127,7 @@ export class ContentPerformanceService extends BaseService<
     organizationId: string,
     userId: string,
   ): Promise<ContentPerformanceDocument> {
+    assertPlatformAvailable(dto.platform);
     const data = this.toPersistenceData({
       brandId: dto.brandId,
       clicks: dto.clicks,
@@ -165,6 +166,8 @@ export class ContentPerformanceService extends BaseService<
     organizationId: string,
     userId: string,
   ): Promise<ContentPerformanceDocument[]> {
+    for (const entry of dto.entries) assertPlatformAvailable(entry.platform);
+
     if (dto.brandId) {
       const brand = await this.prisma.brand.findFirst({
         where: scopedWhere(organizationId, { id: dto.brandId }),
@@ -265,6 +268,7 @@ export class ContentPerformanceService extends BaseService<
       const entry = dto.entries[i];
 
       try {
+        assertPlatformAvailable(entry.platform);
         const post =
           postLookup.get(`${entry.externalPostId}::${entry.platform}`) ?? null;
 
@@ -318,6 +322,7 @@ export class ContentPerformanceService extends BaseService<
     organizationId: string,
     userId: string,
   ): Promise<ContentPerformanceDocument> {
+    assertPlatformAvailable(dto.platform);
     let post: Record<string, unknown> | null = null;
 
     if (dto.postId) {
@@ -332,6 +337,8 @@ export class ContentPerformanceService extends BaseService<
         }),
       });
     }
+
+    assertPlatformAvailable(post?.platform);
 
     const data = this.toPersistenceData({
       brandId: (post?.brandId as string) ?? undefined,
@@ -361,14 +368,6 @@ export class ContentPerformanceService extends BaseService<
   }
 
   /**
-   * Rows for a platform a caller may see. `platform` is nullable, and a plain
-   * "not YouTube" match would drop rows with no platform, so they stay in.
-   */
-  private visiblePlatformOr(): Prisma.ContentPerformanceWhereInput[] {
-    return [{ platform: null }, hiddenYoutubeWhere('youtube')];
-  }
-
-  /**
    * Query performance data with filters
    */
   async queryPerformance(
@@ -384,7 +383,7 @@ export class ContentPerformanceService extends BaseService<
       assertPlatformAvailable(filters.platform);
       where.platform = filters.platform;
     } else {
-      where.OR = this.visiblePlatformOr();
+      Object.assign(where, hiddenYoutubePerformanceWhere());
     }
     if (filters.cycleNumber) {
       where.cycleNumber = filters.cycleNumber;
@@ -430,7 +429,7 @@ export class ContentPerformanceService extends BaseService<
     if (brandId) {
       where.brandId = brandId;
     }
-    where.OR = this.visiblePlatformOr();
+    Object.assign(where, hiddenYoutubePerformanceWhere());
 
     const docs = await this.delegate.findMany({
       where,
@@ -452,7 +451,7 @@ export class ContentPerformanceService extends BaseService<
       await this.delegate.findMany({
         where: scopedWhere(organizationId, {
           generationId,
-          OR: this.visiblePlatformOr(),
+          ...hiddenYoutubePerformanceWhere(),
         }),
       }),
     );

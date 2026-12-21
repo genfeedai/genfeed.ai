@@ -3,6 +3,7 @@ import { isIP } from 'node:net';
 import {
   assertPlatformAvailable,
   hiddenYoutubeNullableWhere,
+  isYoutubeHiddenFrom,
 } from '@api/action-origin/youtube-app-only.policy';
 import { CreateTrackedLinkDto } from '@api/collections/tracked-links/dto/create-tracked-link.dto';
 import { TrackClickDto } from '@api/collections/tracked-links/dto/track-click.dto';
@@ -848,6 +849,8 @@ export class TrackedLinksService {
    * Delete tracked link (soft delete)
    */
   async delete(linkId: string, organizationId: string): Promise<void> {
+    if (isYoutubeHiddenFrom()) await this.getById(linkId, organizationId);
+
     // Scope the soft-delete write by organizationId so a tracked link can only
     // be deleted within its owning tenant (defense-in-depth: no read/write split
     // that could be bypassed by a future caller or a cross-tenant id leak).

@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import {
   CHAIN_ACTOR,
   executionContext,
@@ -68,6 +74,7 @@ describe('AnalyticsSyncWorkflowService', () => {
     detectItemAlerts: vi.fn(),
     discoverItems: vi.fn(),
     getLastSyncDate: vi.fn(),
+    getYoutubeCatchUpDate: vi.fn(),
     persistItem: vi.fn(),
     syncItemMemory: vi.fn(),
   };
@@ -919,5 +926,188 @@ describe('AnalyticsSyncWorkflowService', () => {
         });
       },
     );
+  });
+
+  describe('YouTube outside the app', () => {
+    const queued = () => {
+      const [definition, jobId] =
+        workflowQueue.queueSystemWorkflow.mock.calls.at(-1) ?? [];
+      return { inputValues: definition.inputValues, jobId: String(jobId) };
+    };
+    const starters = [
+      [
+        'analytics sync',
+        () =>
+          service.queueGenericSync({
+            organizationId: 'org-1',
+            userId: 'user-1',
+          }),
+      ],
+      [
+        'organization refresh',
+        () =>
+          service.queueOrganizationRefresh({
+            organizationId: 'org-1',
+            userId: 'user-1',
+          }),
+      ],
+    ] as const;
+
+    for (const [name, start] of starters) {
+      it.each(OUTSIDE_CALLERS)(
+        `${name} started by %s leaves YouTube out`,
+        async (_caller, origin) => {
+          await runWithActionOrigin(origin, start);
+          expect(queued().inputValues).toMatchObject({
+            isYoutubeExcluded: true,
+          });
+          expect(queued().jobId).toMatch(/-no-youtube$/);
+          expect(queued().jobId).not.toContain(':');
+        },
+      );
+
+      it.each(IN_APP_CALLERS)(
+        `${name} started by %s covers YouTube`,
+        async (_caller, origin) => {
+          await runWithActionOrigin(origin, start);
+          expect(queued().inputValues ?? {}).not.toHaveProperty(
+            'isYoutubeExcluded',
+          );
+          expect(queued().jobId).not.toContain('no-youtube');
+        },
+      );
+    }
+
+    const discoverPlatforms = async (input: Record<string, unknown>) => {
+      await service.discoverPosts('org-1', input, context);
+      return JSON.stringify(posts.findAll.mock.calls);
+    };
+
+    it('collects the other channels and not YouTube in an excluded run', async () => {
+      const read = await discoverPlatforms({
+        isYoutubeExcluded: true,
+        platforms: ['youtube', 'tiktok'],
+      });
+      expect(read).toContain('tiktok');
+      expect(read).not.toContain('youtube');
+    });
+
+    it('reads no post when an excluded run names only YouTube', async () => {
+      await expect(
+        service.discoverPosts(
+          'org-1',
+          { isYoutubeExcluded: true, platforms: ['youtube'] },
+          context,
+        ),
+      ).resolves.toMatchObject({ posts: [], requested: 0 });
+      expect(posts.findAll).not.toHaveBeenCalled();
+    });
+
+    it('still collects YouTube in a first-party run', async () => {
+      expect(await discoverPlatforms({ platforms: ['youtube'] })).toContain(
+        'youtube',
+      );
+    });
+
+    it('hands the exclusion to every discovery step of the run', async () => {
+      const collectNodes = (definition: unknown) => {
+        const { nodes } = definition as {
+          nodes: {
+            data: {
+              config: { actionId?: string };
+              inputVariableKeys?: string[];
+            };
+          }[];
+        };
+        return nodes.filter(({ data }) =>
+          [
+            'analytics.posts.discover',
+            'analytics.generic.resolve-window',
+          ].includes(data.config.actionId ?? ''),
+        );
+      };
+      service.onModuleInit();
+      for (const canonicalId of [
+        'analytics-sync',
+        'analytics.organization-refresh',
+      ]) {
+        const [registered] =
+          workflowRunner.registerWorkflow.mock.calls.find(
+            ([candidate]) => candidate.canonicalId === canonicalId,
+          ) ?? [];
+        const steps = collectNodes(registered.definition);
+        expect(steps.length).toBeGreaterThan(0);
+        for (const step of steps) {
+          expect(step.data.inputVariableKeys).toContain('isYoutubeExcluded');
+        }
+      }
+    });
+
+    it('carries the exclusion from the window into generic discovery', async () => {
+      analyticsSync.discoverItems.mockResolvedValue({ items: [] });
+      const window = await service.resolveGenericWindow('org-1', {
+        isYoutubeExcluded: true,
+      });
+      await service.discoverGeneric('org-1', { window });
+      expect(analyticsSync.discoverItems).toHaveBeenCalledWith(
+        expect.objectContaining({ isYoutubeExcluded: true }),
+      );
+    });
+
+    // A tenant's own workflow can name these steps without the exclusion input.
+    describe.each(OUTSIDE_CALLERS)(
+      "in a tenant's own workflow started by %s",
+      (_caller, origin) => {
+        it('discovers the other channels and not YouTube', async () => {
+          const read = await runWithActionOrigin(origin, () =>
+            discoverPlatforms({ platforms: ['youtube', 'tiktok'] }),
+          );
+          expect(read).toContain('tiktok');
+          expect(read).not.toContain('youtube');
+        });
+
+        it('leaves YouTube out of generic discovery', async () => {
+          analyticsSync.discoverItems.mockResolvedValue({ items: [] });
+          await runWithActionOrigin(origin, async () => {
+            const window = await service.resolveGenericWindow('org-1', {});
+            expect(window).toMatchObject({ isYoutubeExcluded: true });
+            await service.discoverGeneric('org-1', { window: {} });
+          });
+          expect(analyticsSync.discoverItems).toHaveBeenCalledWith(
+            expect.objectContaining({ isYoutubeExcluded: true }),
+          );
+        });
+
+        it('refuses to collect a YouTube post', async () => {
+          const item = {
+            attemptKey: 'attempt-1',
+            brandId: 'brand-1',
+            credentialId: 'credential-1',
+            externalId: 'video-1',
+            id: 'post-1',
+            organizationId: 'org-1',
+            platform: CredentialPlatform.YOUTUBE,
+          };
+          await expect(
+            runWithActionOrigin(origin, () =>
+              service.collectYouTube({ item }, context),
+            ),
+          ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        });
+      },
+    );
+
+    it('resumes YouTube where it stopped after a run without it', async () => {
+      const last = new Date('2026-08-05T00:00:00.000Z');
+      const youtubeLast = new Date('2026-08-01T00:00:00.000Z');
+      analyticsSync.getLastSyncDate.mockResolvedValue(last);
+      analyticsSync.getYoutubeCatchUpDate.mockResolvedValue(youtubeLast);
+      analyticsSync.discoverItems.mockResolvedValue({ items: [] });
+      const window = await service.resolveGenericWindow('org-1', {});
+      await service.discoverGeneric('org-1', { window });
+      expect(analyticsSync.discoverItems).toHaveBeenCalledWith(
+        expect.objectContaining({ since: last, youtubeSince: youtubeLast }),
+      );
+    });
   });
 });
