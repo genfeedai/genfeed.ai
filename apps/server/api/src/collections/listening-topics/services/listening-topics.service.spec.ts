@@ -5,6 +5,12 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { ListeningTopicsService } from '@api/collections/listening-topics/services/listening-topics.service';
 import { ListeningSourcePlatform } from '@genfeedai/contracts';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -552,6 +558,160 @@ describe('ListeningTopicsService', () => {
           },
         }),
       }),
+    );
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    const scope = { brandId: 'brand-1', organizationId: 'org-1' };
+    const x = {
+      id: 'x-1',
+      platform: ListeningSourcePlatform.TWITTER,
+      sourceId: 'x-1',
+    };
+    const youtube = {
+      id: 'yt-1',
+      platform: ListeningSourcePlatform.YOUTUBE,
+      sourceId: 'yt-1',
+    };
+    const contract = { keywords: ['ai'], label: 'AI' };
+
+    /** A topic read that honours the platform filter on its sources. */
+    const storeTopic = (sources: Array<typeof x>) => {
+      const read = (args: {
+        include?: { sources: { where: { platform?: { not: string } } } };
+        where: { id?: unknown };
+      }) =>
+        typeof args.where.id === 'string'
+          ? {
+              ...contract,
+              description: null,
+              excludedKeywords: [],
+              freshnessHours: 24,
+              id: 'topic-1',
+              isActive: true,
+              languages: [],
+              sources: rowsMatchingPlatformWhere(
+                sources,
+                args.include?.sources.where,
+              ),
+            }
+          : null;
+      listeningTopic.findFirst.mockImplementation(async (args) => read(args));
+      listeningTopic.update.mockImplementation(async (args) => read(args));
+      socialSource.findMany.mockImplementation(async ({ where }) =>
+        [x, youtube].filter(({ id }) => where.id.in.includes(id)),
+      );
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a YouTube source in a new topic and in an update for %s',
+      async (_name, origin) => {
+        storeTopic([x]);
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.createScoped(
+              { ...contract, sourceIds: ['x-1', 'yt-1'] },
+              { ...scope, userId: 'user-1' },
+            ),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.updateScoped(
+              'topic-1',
+              { sourceIds: ['x-1', 'yt-1'] },
+              scope,
+            ),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses to change or remove a YouTube-only topic for %s',
+      async (_name, origin) => {
+        storeTopic([youtube]);
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.updateScoped('topic-1', { isActive: false }, scope),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.removeScoped('topic-1', scope),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'reads a mixed topic without its YouTube source for %s',
+      async (_name, origin) => {
+        storeTopic([x, youtube]);
+
+        const topic = await runWithActionOrigin(origin, () =>
+          service.findOneScoped('topic-1', scope),
+        );
+
+        expect(topic.sources.map(({ sourceId }) => sourceId)).toEqual(['x-1']);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'updates a mixed topic and keeps the YouTube source it cannot see for %s',
+      async (_name, origin) => {
+        storeTopic([x, youtube]);
+
+        const topic = await runWithActionOrigin(origin, () =>
+          service.updateScoped('topic-1', { sourceIds: ['x-1'] }, scope),
+        );
+
+        expect(topic.sources.map(({ sourceId }) => sourceId)).toEqual(['x-1']);
+        const [{ data }] = listeningTopic.update.mock.calls[0];
+        expect(data.sources).toBeUndefined();
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'lists evidence without YouTube for %s',
+      async (_name, origin) => {
+        storeTopic([x, youtube]);
+        listeningEvidence.findMany.mockImplementation(async ({ where }) =>
+          rowsMatchingPlatformWhere([x, youtube], where),
+        );
+        listeningEvidence.count.mockImplementation(
+          async ({ where }) =>
+            rowsMatchingPlatformWhere([x, youtube], where).length,
+        );
+
+        const result = await runWithActionOrigin(origin, () =>
+          service.listEvidence('topic-1', scope, {} as never),
+        );
+
+        expect(result.docs.map(({ id }) => id)).toEqual(['x-1']);
+        expect(result.total).toBe(1);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still reads, changes and removes YouTube sources for %s',
+      async (_name, origin) => {
+        storeTopic([x, youtube]);
+
+        await runWithActionOrigin(origin, async () => {
+          const topic = await service.findOneScoped('topic-1', scope);
+          expect(topic.sources.map(({ sourceId }) => sourceId)).toEqual([
+            'x-1',
+            'yt-1',
+          ]);
+          await service.updateScoped('topic-1', { sourceIds: ['x-1'] }, scope);
+        });
+
+        const [{ data }] = listeningTopic.update.mock.calls[0];
+        expect(data.sources.updateMany.where.sourceId.in).toEqual(['yt-1']);
+      },
     );
   });
 });

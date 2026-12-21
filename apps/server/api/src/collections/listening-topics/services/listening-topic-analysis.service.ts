@@ -1,4 +1,10 @@
 import { createHash } from 'node:crypto';
+import {
+  assertYoutubeAvailable,
+  isYoutubeHiddenFrom,
+  withoutHiddenYoutube,
+  youtubeExclusionKeySuffix,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { AnalyzeListeningTopicDto } from '@api/collections/listening-topics/dto/analyze-listening-topic.dto';
 import type { ListeningAnalysisQueryDto } from '@api/collections/listening-topics/dto/listening-topics-query.dto';
 import type { ReviewListeningThemeDto } from '@api/collections/listening-topics/dto/review-listening-theme.dto';
@@ -22,6 +28,8 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 
 const NON_WORD_RUNS_PATTERN = /[^\p{L}\p{N}]+/gu;
 
+const THEME_YOUTUBE_EVIDENCE = { evidence: { platform: 'youtube' } };
+
 const MAX_WINDOW_MILLISECONDS = 31 * 24 * 60 * 60 * 1000;
 const SIGNAL_TYPES: ListeningSignalType[] = [
   'volume',
@@ -35,7 +43,7 @@ type AnalysisTopic = {
   id: string;
   keywords: string[];
   organizationId: string;
-  sources: Array<{ sourceId: string }>;
+  sources: Array<{ platform: string; sourceId: string }>;
 };
 
 type AnalysisEvidence = {
@@ -96,6 +104,11 @@ type ListeningAnalysisDatabase = {
   listeningTheme: Required<
     Pick<PersistenceDelegate, 'count' | 'findFirst' | 'findMany' | 'updateMany'>
   >;
+  listeningTopicSource: {
+    findMany: (
+      args: Record<string, unknown>,
+    ) => Promise<Array<{ sourceId: string }>>;
+  };
   listeningTopic: {
     findFirst: (args: Record<string, unknown>) => Promise<AnalysisTopic | null>;
   };
@@ -127,7 +140,14 @@ export class ListeningTopicAnalysisService {
   ): Promise<ListeningAnalysisResult> {
     const window = parseAnalysisWindow(input);
     const topic = await this.findTopicScoped(topicId, context);
-    const sourceIds = topic.sources
+    const visibleSources = withoutHiddenYoutube(
+      topic.sources,
+      ({ platform }) => platform,
+    );
+    if (topic.sources.length && !visibleSources.length) {
+      assertYoutubeAvailable();
+    }
+    const sourceIds = visibleSources
       .map(({ sourceId }) => sourceId)
       .sort((left, right) => left.localeCompare(right));
     const sourceIdSet = new Set(sourceIds);
@@ -169,7 +189,15 @@ export class ListeningTopicAnalysisService {
       ({ freshnessExpiresAt }) => freshnessExpiresAt >= window.currentEnd,
     );
     const clusters = clusterEvidence(freshEvidence, topic.keywords);
-    const analysisKey = buildAnalysisKey(topicId, window);
+    // An analysis without YouTube is stored next to the complete one of the
+    // app, never over it.
+    const analysisKey = buildAnalysisKey(
+      topicId,
+      window,
+      visibleSources.length < topic.sources.length
+        ? youtubeExclusionKeySuffix()
+        : '',
+    );
     const calculation = calculateSignals(
       scopedEvidence,
       freshEvidence,
@@ -216,6 +244,9 @@ export class ListeningTopicAnalysisService {
       brandId: context.brandId,
       isDeleted: query.isDeleted ?? false,
       topicId,
+      ...(isYoutubeHiddenFrom() && {
+        evidence: { none: THEME_YOUTUBE_EVIDENCE },
+      }),
     });
     const [records, total] = await Promise.all([
       this.db.listeningTheme.findMany({
@@ -257,6 +288,7 @@ export class ListeningTopicAnalysisService {
       brandId: context.brandId,
       isDeleted: query.isDeleted ?? false,
       topicId,
+      ...(await this.hiddenYoutubeSignalsWhere(topicId, context)),
     });
     const [docs, total] = await Promise.all([
       this.db.listeningSignal.findMany({
@@ -293,6 +325,12 @@ export class ListeningTopicAnalysisService {
       id: themeId,
       topicId,
     });
+    if (isYoutubeHiddenFrom()) {
+      const youtubeTheme = await this.db.listeningTheme.findFirst({
+        where: { ...where, evidence: { some: THEME_YOUTUBE_EVIDENCE } },
+      });
+      if (youtubeTheme) assertYoutubeAvailable();
+    }
     const result = await this.db.listeningTheme.updateMany({
       data: {
         reviewState: input.state,
@@ -322,6 +360,36 @@ export class ListeningTopicAnalysisService {
     return toThemeDocumentWithEvidence(record);
   }
 
+  /**
+   * Leaves out signals computed with YouTube figures for an outside caller.
+   * Removed sources count too: a stored signal keeps the figures they gave.
+   */
+  private async hiddenYoutubeSignalsWhere(
+    topicId: string,
+    context: IListeningScope,
+  ): Promise<Record<string, unknown>> {
+    if (!isYoutubeHiddenFrom()) return {};
+    const sources = await this.db.listeningTopicSource.findMany({
+      select: { sourceId: true },
+      where: {
+        brandId: context.brandId,
+        organizationId: context.organizationId,
+        platform: 'youtube',
+        topicId,
+      },
+    });
+    if (!sources.length) return {};
+    const sourceIds = sources.map(({ sourceId }) => sourceId);
+    return {
+      NOT: {
+        OR: [
+          { includedSourceIds: { hasSome: sourceIds } },
+          { excludedSourceIds: { hasSome: sourceIds } },
+        ],
+      },
+    };
+  }
+
   private async findTopicScoped(
     topicId: string,
     context: IListeningScope,
@@ -329,7 +397,7 @@ export class ListeningTopicAnalysisService {
     const topic = await this.db.listeningTopic.findFirst({
       include: {
         sources: {
-          select: { sourceId: true },
+          select: { platform: true, sourceId: true },
           where: { isDeleted: false },
         },
       },
@@ -792,7 +860,11 @@ function normalizeText(value: string): string {
     .trim();
 }
 
-function buildAnalysisKey(topicId: string, window: AnalysisWindow): string {
+function buildAnalysisKey(
+  topicId: string,
+  window: AnalysisWindow,
+  suffix: string,
+): string {
   return stableHash(
     JSON.stringify({
       currentWindowEnd: window.currentEnd.toISOString(),
@@ -802,7 +874,7 @@ function buildAnalysisKey(topicId: string, window: AnalysisWindow): string {
       previousWindowEnd: window.previousEnd.toISOString(),
       previousWindowStart: window.previousStart.toISOString(),
       topicId,
-    }),
+    }) + suffix,
   );
 }
 

@@ -89,11 +89,13 @@ function setup() {
         ]),
     },
   };
+  const queuedJobIds: string[] = [];
   const queue = {
     add: vi.fn(
-      async (_name: string, _data: unknown, opts: { jobId: string }) => ({
-        id: opts.jobId,
-      }),
+      async (_name: string, _data: unknown, opts: { jobId: string }) => {
+        queuedJobIds.push(opts.jobId);
+        return { id: opts.jobId };
+      },
     ),
     getDeduplicationJobId: vi.fn().mockResolvedValue(null),
     getJob: vi.fn().mockResolvedValue(undefined),
@@ -109,7 +111,7 @@ function setup() {
     activities as unknown as ActivityRecorderService,
     websocket as unknown as NotificationsPublisherService,
   );
-  return { activities, prisma, queue, service, websocket };
+  return { activities, prisma, queue, queuedJobIds, service, websocket };
 }
 
 describe('TurboRunRewriteService', () => {
@@ -402,24 +404,24 @@ describe('TurboRunRewriteService', () => {
           turboRunId: 'run-1',
           userId: 'user-1',
         });
-      return { queue: context.queue, run };
+      return { queuedJobIds: context.queuedJobIds, run };
     };
 
     it.each(OUTSIDE_CALLERS)(
       'is not rewritten for %s',
       async (_name, caller) => {
-        const { queue, run } = enqueueYoutube();
+        const { queuedJobIds, run } = enqueueYoutube();
         await expect(runWithActionOrigin(caller, run)).rejects.toMatchObject({
           response: { code: 'youtube_app_only' },
         });
-        expect(queue.add).not.toHaveBeenCalled();
+        expect(queuedJobIds).toEqual([]);
       },
     );
 
     it.each(OUTSIDE_CALLERS)(
       'is not rewritten before it has a post for %s',
       async (_name, caller) => {
-        const { prisma, queue, service } = setup();
+        const { prisma, queuedJobIds, service } = setup();
         prisma.turboRun.findFirst.mockResolvedValue({
           brandId: 'brand-1',
           id: 'run-1',
@@ -437,14 +439,16 @@ describe('TurboRunRewriteService', () => {
             }),
           ),
         ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
-        expect(queue.add).not.toHaveBeenCalled();
+        expect(queuedJobIds).toEqual([]);
       },
     );
 
     it.each(IN_APP_CALLERS)('is rewritten for %s', async (_name, caller) => {
-      const { queue, run } = enqueueYoutube();
-      await runWithActionOrigin(caller, run);
-      expect(queue.add).toHaveBeenCalled();
+      const { queuedJobIds, run } = enqueueYoutube();
+      await expect(runWithActionOrigin(caller, run)).resolves.toMatchObject({
+        status: TurboRewriteJobStatus.QUEUED,
+      });
+      expect(queuedJobIds).toHaveLength(1);
     });
   });
 });

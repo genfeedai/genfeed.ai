@@ -1,4 +1,12 @@
 import { createHash } from 'node:crypto';
+import {
+  assertPlatformAvailable,
+  assertYoutubeAvailable,
+  hiddenYoutubeWhere,
+  isYoutubeHiddenFrom,
+  isYoutubePlatform,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { CreateListeningTopicDto } from '@api/collections/listening-topics/dto/create-listening-topic.dto';
 import type {
   ListeningEvidenceQueryDto,
@@ -31,12 +39,22 @@ import {
   Injectable,
 } from '@nestjs/common';
 
-const topicInclude = {
+const allSourcesInclude = {
   sources: {
     orderBy: { createdAt: 'asc' as const },
     where: { isDeleted: false },
   },
 } as const;
+
+/** The sources this caller may see. */
+export function visibleSourcesInclude() {
+  return {
+    sources: {
+      orderBy: { createdAt: 'asc' as const },
+      where: { isDeleted: false, ...hiddenYoutubeWhere('youtube') },
+    },
+  };
+}
 
 const FINGERPRINT_UNIQUE_CONSTRAINT = 'listening_topics_scope_fingerprint_key';
 
@@ -57,9 +75,10 @@ export class ListeningTopicsService {
       normalized.sourceIds,
       context,
     );
+    for (const { platform } of sources) assertPlatformAvailable(platform);
     const fingerprint = buildTopicFingerprint(normalized);
     const existing = await this.prisma.listeningTopic.findFirst({
-      include: topicInclude,
+      include: visibleSourcesInclude(),
       where: scopedWhere(context.organizationId, {
         brandId: context.brandId,
         fingerprint,
@@ -93,7 +112,7 @@ export class ListeningTopicsService {
           },
           userId: context.userId,
         },
-        include: topicInclude,
+        include: visibleSourcesInclude(),
       })) as unknown as ListeningTopicDocument;
       await this.invalidateTopicCaches(context.organizationId, created.id);
       return created;
@@ -103,7 +122,7 @@ export class ListeningTopicsService {
       }
 
       const concurrentWinner = await this.prisma.listeningTopic.findFirst({
-        include: topicInclude,
+        include: visibleSourcesInclude(),
         where: scopedWhere(context.organizationId, {
           brandId: context.brandId,
           fingerprint,
@@ -137,6 +156,7 @@ export class ListeningTopicsService {
           some: {
             isDeleted: false,
             sourceId: query.source,
+            ...hiddenYoutubeWhere('youtube'),
           },
         },
       }),
@@ -150,7 +170,7 @@ export class ListeningTopicsService {
     });
     const [docs, total] = await Promise.all([
       this.prisma.listeningTopic.findMany({
-        include: topicInclude,
+        include: visibleSourcesInclude(),
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
@@ -173,7 +193,7 @@ export class ListeningTopicsService {
     context: IListeningScope,
   ): Promise<ListeningTopicDocument> {
     const topic = await this.prisma.listeningTopic.findFirst({
-      include: topicInclude,
+      include: visibleSourcesInclude(),
       where: scopedWhere(context.organizationId, {
         brandId: context.brandId,
         id,
@@ -192,7 +212,14 @@ export class ListeningTopicsService {
     dto: UpdateListeningTopicDto,
     context: IListeningScope,
   ): Promise<ListeningTopicDocument> {
-    const existing = await this.findOneScoped(id, context);
+    const existing = await this.findChangeableTopic(id, context);
+    // An outside caller cannot see YouTube sources, so a new list that lacks
+    // them does not mean they should go.
+    const hiddenSourceIds = isYoutubeHiddenFrom()
+      ? existing.sources
+          .filter(({ platform }) => isYoutubePlatform(platform))
+          .map(({ sourceId }) => sourceId)
+      : [];
     const normalized = normalizeTopicContract({
       description: dto.description ?? existing.description ?? undefined,
       excludedKeywords: dto.excludedKeywords ?? existing.excludedKeywords,
@@ -201,13 +228,23 @@ export class ListeningTopicsService {
       keywords: dto.keywords ?? existing.keywords,
       label: dto.label ?? existing.label,
       languages: dto.languages ?? existing.languages,
-      sourceIds:
-        dto.sourceIds ?? existing.sources.map(({ sourceId }) => sourceId),
+      sourceIds: dto.sourceIds
+        ? [...dto.sourceIds, ...hiddenSourceIds]
+        : existing.sources.map(({ sourceId }) => sourceId),
     });
     const sources = await this.resolveAuthorizedSources(
       normalized.sourceIds,
       context,
     );
+    const existingSourceIds = new Set(
+      existing.sources.map(({ sourceId }) => sourceId),
+    );
+    const requestedSourceIds = new Set(normalized.sourceIds);
+    const addedSources = sources.filter(
+      ({ id: sourceId }) => !existingSourceIds.has(sourceId),
+    );
+    for (const { platform } of addedSources) assertPlatformAvailable(platform);
+
     const fingerprint = buildTopicFingerprint(normalized);
     const duplicate = await this.prisma.listeningTopic.findFirst({
       select: { id: true },
@@ -223,14 +260,6 @@ export class ListeningTopicsService {
         'An equivalent listening topic already exists for this brand',
       );
     }
-
-    const existingSourceIds = new Set(
-      existing.sources.map(({ sourceId }) => sourceId),
-    );
-    const requestedSourceIds = new Set(normalized.sourceIds);
-    const addedSources = sources.filter(
-      ({ id: sourceId }) => !existingSourceIds.has(sourceId),
-    );
     const removedSourceIds = existing.sources
       .map(({ sourceId }) => sourceId)
       .filter((sourceId) => !requestedSourceIds.has(sourceId));
@@ -279,7 +308,7 @@ export class ListeningTopicsService {
             },
           }),
         },
-        include: topicInclude,
+        include: visibleSourcesInclude(),
         where: activeTopicWriteWhere(id, context),
       })) as unknown as ListeningTopicDocument;
       await this.invalidateTopicCaches(context.organizationId, id);
@@ -301,12 +330,12 @@ export class ListeningTopicsService {
     id: string,
     context: IListeningScope,
   ): Promise<ListeningTopicDocument> {
-    await this.findOneScoped(id, context);
+    await this.findChangeableTopic(id, context);
     let removed: ListeningTopicDocument;
     try {
       removed = (await this.prisma.listeningTopic.update({
         data: { isActive: false, isDeleted: true },
-        include: topicInclude,
+        include: visibleSourcesInclude(),
         where: activeTopicWriteWhere(id, context),
       })) as unknown as ListeningTopicDocument;
     } catch (error) {
@@ -330,6 +359,7 @@ export class ListeningTopicsService {
     const where = scopedWhere(context.organizationId, {
       brandId: context.brandId,
       eventType: query.eventType,
+      ...hiddenYoutubeWhere('youtube'),
       isDeleted: query.isDeleted ?? false,
       topicId,
       topicSource: {
@@ -356,6 +386,30 @@ export class ListeningTopicsService {
       pages: Math.max(1, Math.ceil(total / limit)),
       total,
     };
+  }
+
+  /**
+   * The topic with every source, for a change. A topic that listens only to
+   * YouTube cannot be changed from outside the Genfeed app.
+   */
+  private async findChangeableTopic(
+    id: string,
+    context: IListeningScope,
+  ): Promise<ListeningTopicDocument> {
+    const topic = (await this.prisma.listeningTopic.findFirst({
+      include: allSourcesInclude,
+      where: activeTopicWriteWhere(id, context),
+    })) as unknown as ListeningTopicDocument | null;
+    if (!topic) {
+      throw new NotFoundException({ message: 'Listening topic not found' });
+    }
+    if (
+      topic.sources?.length &&
+      !withoutHiddenYoutube(topic.sources, ({ platform }) => platform).length
+    ) {
+      assertYoutubeAvailable();
+    }
+    return topic;
   }
 
   private async resolveAuthorizedSources(
