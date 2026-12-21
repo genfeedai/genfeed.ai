@@ -38,11 +38,13 @@ test.describe('Workflow Execution Runs', () => {
       name: 'Recent runs',
     });
     await expect(history.getByRole('row')).toHaveCount(3);
+    await expect(
+      history.getByRole('columnheader', { name: /credit/i }),
+    ).toHaveCount(0);
 
     for (const execution of [
-      { credits: '6', duration: '18s', id: 'execution-1', label: 'Trend scan' },
+      { duration: '18s', id: 'execution-1', label: 'Trend scan' },
       {
-        credits: '3',
         duration: '9s',
         id: 'execution-2',
         label: 'Caption draft',
@@ -52,9 +54,6 @@ test.describe('Workflow Execution Runs', () => {
       await expect(row).toBeVisible();
       await expect(
         row.getByRole('cell', { exact: true, name: 'Completed' }),
-      ).toBeVisible();
-      await expect(
-        row.getByRole('cell', { exact: true, name: execution.credits }),
       ).toBeVisible();
       await expect(
         row.getByRole('cell', { exact: true, name: execution.duration }),

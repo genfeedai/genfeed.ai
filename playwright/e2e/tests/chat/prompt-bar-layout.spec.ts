@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { AgentPage } from '../../pages/agent.page';
+import { turnOnModelPicker } from '../../utils/generation-setup';
 
 /**
  * One prompt bar everywhere (#7778): the left group is the setup chips, then
@@ -127,7 +128,7 @@ test.describe('Agent prompt bar', () => {
     }
   });
 
-  test('offers the conversation results and Add context, and no Agent mode picker', async ({
+  test('offers only Add context, and no Agent mode picker', async ({
     authenticatedPage,
   }) => {
     const agentPage = new AgentPage(authenticatedPage);
@@ -137,7 +138,18 @@ test.describe('Agent prompt bar', () => {
     await expect(
       authenticatedPage.getByRole('button', { name: /^Agent mode/ }),
     ).toHaveCount(0);
-    // What this conversation makes things with, then the `+` that adds context.
+    const { left } = toolbarGroups(authenticatedPage);
+    expect(await buttonNames(left)).toEqual(['Add context']);
+  });
+
+  test('offers the conversation results before Add context to someone who chooses models', async ({
+    authenticatedPage,
+  }) => {
+    await turnOnModelPicker(authenticatedPage);
+    const agentPage = new AgentPage(authenticatedPage);
+    await agentPage.goto();
+
+    await expect(agentPage.chatInput).toBeVisible();
     const { left } = toolbarGroups(authenticatedPage);
     expect(await buttonNames(left)).toEqual([
       'Results for this conversation: Auto',
