@@ -70,6 +70,9 @@ describe.skipIf(!connectionString)(
     let handler: StripePaymentWebhookHandler;
     /** Checkout session that settled each payment, as Stripe reports it. */
     let payments: Map<string, string>;
+    /** What Stripe holds for each payment intent: its charge and disputes. */
+    let charges: Map<string, StripeCharge>;
+    let chargeDisputes: StripeDispute[];
 
     function workspace(role: string): Workspace {
       return {
@@ -189,12 +192,18 @@ describe.skipIf(!connectionString)(
         transaction,
       );
       payments = new Map();
+      charges = new Map();
+      chargeDisputes = [];
       handler = new StripePaymentWebhookHandler(
         {
           applyPaymentReversal: async () => undefined,
         } as unknown as ReferralsService,
         logger,
         {
+          findCharge: async (payment: { paymentIntentId?: string }) =>
+            charges.get(payment.paymentIntentId ?? '') ?? null,
+          listDisputes: async (chargeId: string) =>
+            chargeDisputes.filter((dispute) => dispute.charge === chargeId),
           resolve: async (paymentIntentId: string) => {
             const revenueObjectId = payments.get(paymentIntentId);
             return revenueObjectId
@@ -314,6 +323,7 @@ describe.skipIf(!connectionString)(
     const disputeOf = (payment: string, status: string, cents: number) =>
       ({
         amount: cents,
+        charge: `ch_${payment}_${suffix}`,
         id: `dp_${payment}_${suffix}`,
         payment_intent: `pi_${payment}`,
         status,
@@ -579,6 +589,56 @@ describe.skipIf(!connectionString)(
 
         await refund('a', 5_000);
         await openDispute('a', 'needs_response', 5_000);
+        expect(await balanceNow()).toBe(0);
+      });
+    });
+
+    describe('reversals that arrive before the payment is recorded', () => {
+      const stripeHas = (
+        payment: string,
+        charge: { amountRefunded?: number; dispute?: StripeDispute },
+      ) => {
+        charges.set(`pi_${payment}`, {
+          amount_refunded: charge.amountRefunded ?? 0,
+          disputed: Boolean(charge.dispute),
+          id: `ch_${payment}_${suffix}`,
+          payment_intent: `pi_${payment}`,
+        } as unknown as StripeCharge);
+        if (charge.dispute) chargeDisputes.push(charge.dispute);
+      };
+      const recordPayment = async (payment: string, amount: number) => {
+        await buy(payment, amount);
+        await handler.applyEarlierReversals({
+          paymentIntentId: `pi_${payment}`,
+        });
+      };
+
+      it('takes the credits of a dispute opened first, once, and returns them if it is won', async () => {
+        await seedWorkspace({ balance: 0 });
+        const dispute = disputeOf('a', 'needs_response', GROSS_CENTS);
+        stripeHas('a', { dispute });
+
+        await openDispute('a');
+        await recordPayment('a', 1000);
+        expect(await balanceNow()).toBe(0);
+
+        await handler.applyEarlierReversals({ paymentIntentId: 'pi_a' });
+        expect(await balanceNow()).toBe(0);
+
+        await closeDispute('a', 'won');
+        expect(await balanceNow()).toBe(1000);
+      });
+
+      it('takes the credits of a refund made first, once', async () => {
+        await seedWorkspace({ balance: 0 });
+        stripeHas('a', { amountRefunded: GROSS_CENTS });
+
+        await refund('a', GROSS_CENTS);
+        await recordPayment('a', 1000);
+        expect(await balanceNow()).toBe(0);
+
+        await refund('a', GROSS_CENTS);
+        await handler.applyEarlierReversals({ paymentIntentId: 'pi_a' });
         expect(await balanceNow()).toBe(0);
       });
     });

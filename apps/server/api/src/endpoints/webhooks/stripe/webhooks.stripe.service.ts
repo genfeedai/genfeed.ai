@@ -81,14 +81,22 @@ export class StripeWebhookService {
           break;
         }
         await this.checkoutHandler.handleCheckoutCompleted(session, url);
+        const paymentIntentId =
+          typeof session.payment_intent === 'string'
+            ? session.payment_intent
+            : session.payment_intent?.id;
+        if (session.mode === 'payment' && paymentIntentId) {
+          await this.paymentHandler.applyEarlierReversals({ paymentIntentId });
+        }
         break;
       }
 
       case 'invoice.paid': {
-        await this.invoiceHandler.handleInvoicePaid(
-          event.data.object as StripeInvoice,
-          url,
-        );
+        const invoice = event.data.object as StripeInvoice;
+        await this.invoiceHandler.handleInvoicePaid(invoice, url);
+        await this.paymentHandler.applyEarlierReversals({
+          invoiceId: invoice.id,
+        });
         break;
       }
 
