@@ -28,6 +28,7 @@ import type {
   GoogleAdsSearchTerm,
   GoogleAdsUpdateCampaignInput,
 } from '@api/services/integrations/google-ads/interfaces/google-ads.interface';
+import { isGoogleLoginWithoutAdsAccountError } from '@api/services/integrations/google-ads/services/google-ads-no-account-error.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -238,6 +239,9 @@ export class GoogleAdsService {
 
       return customers;
     } catch (error: unknown) {
+      if (isGoogleLoginWithoutAdsAccountError(error)) {
+        return [];
+      }
       this.loggerService.error(`${caller} failed`, error);
       throw error;
     }

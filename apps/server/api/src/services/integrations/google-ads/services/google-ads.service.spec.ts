@@ -332,6 +332,50 @@ describe('GoogleAdsService', () => {
       );
     });
 
+    const listingRefusal = (authenticationError: string) =>
+      Object.assign(new Error('Request failed with status code 401'), {
+        isAxiosError: true,
+        response: {
+          data: {
+            error: {
+              code: 401,
+              details: [
+                {
+                  '@type':
+                    'type.googleapis.com/google.ads.googleads.v25.errors.GoogleAdsFailure',
+                  errors: [{ errorCode: { authenticationError } }],
+                },
+              ],
+              status: 'UNAUTHENTICATED',
+            },
+          },
+          status: 401,
+        },
+      });
+
+    it('returns no account, and reports no error, for a login with no Google Ads account', async () => {
+      vi.mocked(isAxiosError).mockReturnValue(true);
+      httpService.get.mockReturnValue(
+        throwError(() => listingRefusal('NOT_ADS_USER')),
+      );
+
+      await expect(
+        service.listAccessibleCustomers(accessToken),
+      ).resolves.toEqual([]);
+      expect(loggerService.error).not.toHaveBeenCalled();
+    });
+
+    it('still reports any other refused login', async () => {
+      vi.mocked(isAxiosError).mockReturnValue(true);
+      const refusal = listingRefusal('OAUTH_TOKEN_REVOKED');
+      httpService.get.mockReturnValue(throwError(() => refusal));
+
+      await expect(service.listAccessibleCustomers(accessToken)).rejects.toBe(
+        refusal,
+      );
+      expect(loggerService.error).toHaveBeenCalled();
+    });
+
     it('should throw and log error when the listing call fails', async () => {
       httpService.get.mockReturnValue(
         throwError(() =>
