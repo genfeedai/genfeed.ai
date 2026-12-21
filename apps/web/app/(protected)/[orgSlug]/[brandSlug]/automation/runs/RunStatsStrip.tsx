@@ -19,8 +19,10 @@ function formatStat(value: number | undefined): string {
   return amount.toLocaleString('en-US');
 }
 
-/** Same KPI cards as the other overviews; five stats on one row at desktop. */
+/** Same KPI cards as the other overviews; five stats on one row at desktop,
+ * or four per row when a page adds its own tiles. */
 export default function RunStatsStrip({
+  extraItems = [],
   isLoading,
   isStatsDegraded = false,
   stats,
@@ -32,7 +34,7 @@ export default function RunStatsStrip({
     <div className="mb-6 flex flex-col gap-2">
       <KPISection
         className="mb-0"
-        gridCols={{ desktop: 5, mobile: 2 }}
+        gridCols={{ desktop: extraItems.length > 0 ? 4 : 5, mobile: 2 }}
         isLoading={isLoading}
         items={[
           {
@@ -73,6 +75,7 @@ export default function RunStatsStrip({
                   ),
                 ),
           },
+          ...extraItems,
         ]}
       />
       {isStatsDegraded ? (

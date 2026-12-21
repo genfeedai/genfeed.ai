@@ -10,7 +10,6 @@ import {
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
-import KPISection from '@ui/kpi/kpi-section/KPISection';
 import Container from '@ui/layout/container/Container';
 import { BLOCK_STACK_CLASS } from '@ui/styles/block-spacing';
 import { Users, Workflow } from 'lucide-react';
@@ -96,13 +95,8 @@ export default function AutomationOverviewPage() {
         />
       ) : (
         <div className={BLOCK_STACK_CLASS}>
-          <RunStatsStrip isLoading={isLoading} stats={stats} />
-
-          <KPISection
-            className="mb-0"
-            gridCols={{ desktop: 2, mobile: 2 }}
-            isLoading={areAgentsLoading || workflowsQuery.isPending}
-            items={[
+          <RunStatsStrip
+            extraItems={[
               {
                 icon: Users,
                 label: 'Agents',
@@ -114,6 +108,10 @@ export default function AutomationOverviewPage() {
                 value: workflowTotal.toLocaleString('en-US'),
               },
             ]}
+            isLoading={
+              isLoading || areAgentsLoading || workflowsQuery.isPending
+            }
+            stats={stats}
           />
 
           <WorkspaceSurface
