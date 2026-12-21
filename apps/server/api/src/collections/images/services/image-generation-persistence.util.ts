@@ -283,11 +283,13 @@ export async function persistImageDocuments(
   ) {
     generationHarness.enhancedPrompt = compiledPrompt;
   }
-  if (providerInput)
-    providerInput.prompt = withTriggerWord(
+  if (providerInput) {
+    generationHarness.enhancedPrompt = withTriggerWord(
       generationHarness.enhancedPrompt,
       params.modelTriggerWord,
     );
+    providerInput.prompt = generationHarness.enhancedPrompt;
+  }
   alignVocabularyWithSubmission(generationHarness);
 
   // Keep the text the model was sent next to the slots it was rendered from,

@@ -1092,6 +1092,23 @@ describe('ImageGenerationService', () => {
       );
     });
 
+    it('saves the prompt it sends, trigger word included, on the media document', async () => {
+      const { service, replicateService, sharedService } = trainedService();
+
+      await service.generateImage(
+        buildUser(),
+        baseDto({ model: TRAINED_KEY, text: 'a vase on a table' }),
+        buildRequest(),
+      );
+
+      const [, document] =
+        sharedService.createMediaDocuments.mock.calls[0] ?? [];
+      expect(document?.generationPrompt).toMatch(
+        new RegExp(`^${TRIGGER_WORD}\\b`),
+      );
+      expect(sentPrompt(replicateService)).toBe(document?.generationPrompt);
+    });
+
     it('keeps a trigger word the prompt already names', async () => {
       const { service, replicateService } = trainedService();
 
