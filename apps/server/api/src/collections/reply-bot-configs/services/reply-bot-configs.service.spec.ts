@@ -232,4 +232,112 @@ describe('ReplyBotConfigsService persistence', () => {
       ).resolves.toBeUndefined();
     });
   });
+
+  describe('comment-to-dm rules', () => {
+    type Candidate = {
+      brandId: string;
+      id: string;
+      isActive: boolean;
+      type: string | null;
+    };
+    const CANDIDATES: Candidate[] = [
+      { brandId: 'brand-1', id: 'legacy', isActive: true, type: null },
+      {
+        brandId: 'brand-1',
+        id: 'reply-guy',
+        isActive: true,
+        type: ReplyBotType.REPLY_GUY,
+      },
+      {
+        brandId: 'brand-1',
+        id: 'dm-rule',
+        isActive: true,
+        type: ReplyBotType.COMMENT_TO_DM,
+      },
+      {
+        brandId: 'brand-1',
+        id: 'inactive-dm',
+        isActive: false,
+        type: ReplyBotType.COMMENT_TO_DM,
+      },
+    ];
+
+    // Evaluates only the clauses these queries use: equality, `not`, and OR.
+    const satisfies = (row: Record<string, unknown>, where: Where): boolean =>
+      Object.entries(where).every(([key, value]) => {
+        if (key === 'OR') {
+          return (value as Where[]).some((clause) => satisfies(row, clause));
+        }
+        if (key === 'organization' || key === 'organizationId') {
+          return true;
+        }
+        if (key === 'isDeleted') {
+          return row.isDeleted !== true;
+        }
+        if (value && typeof value === 'object' && 'not' in value) {
+          return row[key] !== (value as { not: unknown }).not;
+        }
+        return row[key] === value;
+      });
+
+    const withCandidates = () =>
+      new ReplyBotConfigsService(
+        asPrismaService({
+          replyBotConfig: {
+            findMany: async (args: { where: Where }) =>
+              CANDIDATES.filter((row) => satisfies(row, args.where)).map(
+                (row) => ({
+                  ...row,
+                  config: {
+                    credentialId: 'cred-1',
+                    dmConfig: { enabled: true, template: 'Hi {username}' },
+                    filters: { includeKeywords: ['link'] },
+                  },
+                }),
+              ),
+          },
+        }),
+        { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
+      );
+
+    it('keeps them out of polling discovery', async () => {
+      const scoped = withCandidates();
+
+      const ids = async (docs: Promise<Array<{ id: string }>>) =>
+        (await docs).map((doc) => doc.id);
+
+      expect(await ids(scoped.findActive('org-1'))).toEqual([
+        'legacy',
+        'reply-guy',
+      ]);
+      expect(await ids(scoped.findAllActive())).toEqual([
+        'legacy',
+        'reply-guy',
+      ]);
+    });
+
+    it('returns only active comment-to-dm rules for the rule query', async () => {
+      const found = await withCandidates().findActiveCommentToDmRules(
+        'org-1',
+        'brand-1',
+      );
+
+      expect(found.map((doc) => doc.id)).toEqual(['dm-rule']);
+    });
+
+    it('lifts the settings stored in config onto the rule', async () => {
+      const [rule] = await withCandidates().findActiveCommentToDmRules(
+        'org-1',
+        'brand-1',
+      );
+
+      expect(rule).toMatchObject({
+        brandId: 'brand-1',
+        credentialId: 'cred-1',
+        dmConfig: { template: 'Hi {username}' },
+        filters: { includeKeywords: ['link'] },
+        id: 'dm-rule',
+      });
+    });
+  });
 });

@@ -17,6 +17,15 @@ import { getTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
+/**
+ * Comment-to-DM rules are webhook-driven. Polling reply-bot discovery must not
+ * pick them up, so it filters them out. `type` is nullable, so a plain `not`
+ * would also drop legacy rows with no type.
+ */
+const EXCLUDE_COMMENT_TO_DM_RULES = {
+  OR: [{ type: null }, { type: { not: ReplyBotType.COMMENT_TO_DM } }],
+};
+
 const REPLY_BOT_CREATE_SCALAR_FIELDS = [
   'actionType',
   'brandId',
@@ -291,7 +300,41 @@ export class ReplyBotConfigsService extends BaseService<
    * Find all active configs by organization (alias for findActiveByOrganization)
    */
   findActive(organizationId: string): Promise<ReplyBotConfigDocument[]> {
-    return this.find(scopedWhere(organizationId, { isActive: true }));
+    return this.find(
+      scopedWhere(organizationId, {
+        isActive: true,
+        ...EXCLUDE_COMMENT_TO_DM_RULES,
+      }),
+    );
+  }
+
+  /**
+   * Active comment-to-DM rules for one brand, scoped to the tenant. These are
+   * driven by the Instagram comments webhook, so the polling reply-bot
+   * discovery paths above deliberately never return them.
+   */
+  async findActiveCommentToDmRules(
+    organizationId: string,
+    brandId: string,
+  ): Promise<ReplyBotConfigDocument[]> {
+    const rows = await this.find(
+      scopedWhere(organizationId, {
+        brandId,
+        isActive: true,
+        type: ReplyBotType.COMMENT_TO_DM,
+      }),
+    );
+
+    // `create` keeps credentialId, filters and dmConfig inside the `config`
+    // JSON. Lift them to the domain properties; the row's own columns (id,
+    // organizationId, brandId, ...) stay authoritative.
+    return rows.map(
+      (row) =>
+        ({
+          ...parseConfigJson((row as unknown as { config?: unknown }).config),
+          ...row,
+        }) as ReplyBotConfigDocument,
+    );
   }
 
   /**
@@ -307,6 +350,7 @@ export class ReplyBotConfigsService extends BaseService<
     return this.find({
       isActive: true,
       organization: { is: { isDeleted: false } },
+      ...EXCLUDE_COMMENT_TO_DM_RULES,
     });
   }
 

@@ -48,6 +48,12 @@ export const PROVIDER_ID_FIELD_RULES: readonly ProviderIdFieldRule[] = [
       'the id of a Facebook page; the page token the caller sends decides which pages can be reached',
   },
   {
+    onlyIn: /^ReplyBotFiltersDto$/,
+    pattern: /^mediaIds$/,
+    reason:
+      'ids of Instagram posts or reels on the provider that a comment-to-DM rule is limited to; they name no row of ours',
+  },
+  {
     onlyIn: /^(AdsGateway|MetaAds)[A-Za-z]*Dto$/,
     pattern: /^(campaignId|adSetId|videoId|pageId)$/,
     reason:

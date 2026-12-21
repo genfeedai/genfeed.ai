@@ -32,6 +32,7 @@ import { TwitterModule } from '@api/services/integrations/twitter/twitter.module
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
 import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
+import { InstagramCommentDmService } from '@api/services/reply-bot/instagram-comment-dm.service';
 import { RateLimitService } from '@api/services/reply-bot/rate-limit.service';
 import { ReplyBotOrchestratorService } from '@api/services/reply-bot/reply-bot-orchestrator.service';
 import { ReplyCandidatePrefilterService } from '@api/services/reply-bot/reply-candidate-prefilter.service';
@@ -64,6 +65,7 @@ import { Module } from '@nestjs/common';
     XMentionSubscriptionService,
 
     BotActionExecutorService,
+    InstagramCommentDmService,
     RateLimitService,
     ReplyCandidatePrefilterService,
     ReplyGenerationService,
@@ -110,6 +112,7 @@ import { Module } from '@nestjs/common';
   providers: [
     AuthorReplyLoopService,
     BotActionExecutorService,
+    InstagramCommentDmService,
     RateLimitService,
     ReplyCandidatePrefilterService,
     ReplyGenerationService,

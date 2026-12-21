@@ -75,6 +75,35 @@ export class ProcessedTweetsService extends BaseService<
   }
 
   /**
+   * Atomically claim a key. Returns true only for the caller that created the
+   * row, so concurrent or replayed deliveries act on it at most once.
+   */
+  async tryClaim(
+    tweetId: string,
+    organizationId: string,
+    processedBy: ReplyBotType,
+    replyBotConfigId?: string,
+  ): Promise<boolean> {
+    try {
+      await this.prisma.processedTweet.create({
+        data: {
+          organizationId,
+          processedAt: new Date(),
+          processedBy,
+          ...(replyBotConfigId ? { replyBotConfigId } : {}),
+          tweetId,
+        },
+      });
+      return true;
+    } catch (error: unknown) {
+      if ((error as { code?: string })?.code === 'P2002') {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Bulk check if tweets have been processed
    * Returns a Set of tweet IDs that have been processed
    */
