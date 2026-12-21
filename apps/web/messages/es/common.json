@@ -2073,8 +2073,10 @@
         "codexHandoff": "Tras autorizar, se abrirá una pestaña de localhost en {host}. Vuelve a Codex y pídele que liste tus marcas de Genfeed para verificar la conexión.",
         "returnsTo": "Vuelve a {host}",
         "adminNotice": "Esta es la conexión de administración del personal de Genfeed. Este cliente también puede realizar acciones administrativas en esta organización y aprobar sus propias acciones en cola.",
-        "scopesLabel": "{clientName} puede",
-        "addHint": "{clientName} no ha solicitado los permisos sin marcar. Marca los que quieras añadir.",
+        "scopesLabel": "{clientName} tendrá acceso a",
+        "optionalLabel": "Opcional",
+        "addHint": "{clientName} no ha solicitado estos permisos. Marca los que quieras añadir.",
+        "excludedLabel": "No incluido",
         "mediaInvite": "¿Necesitas imágenes, vídeo o audio?",
         "mediaInviteAction": "Conectar todas las herramientas",
         "tiles": {

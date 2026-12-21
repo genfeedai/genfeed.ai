@@ -1,13 +1,12 @@
 'use client';
 
 import LoginBetterAuth from '@app/(public)/login/login-better-auth';
-import { ButtonVariant, CardPadding, CardVariant } from '@genfeedai/contracts';
+import { ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createOrganizationAppRoute,
   getConnectorsLandingPath,
 } from '@genfeedai/contracts/constants';
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
@@ -15,10 +14,8 @@ import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity
 import { EnvironmentService } from '@services/core/environment.service';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { OrganizationsService } from '@services/organization/organizations.service';
-import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
-import { Checkbox } from '@ui/primitives/checkbox';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { SelectField } from '@ui/primitives/select';
 import { ArrowUpRight, Building2, Lock, Sparkles } from 'lucide-react';
@@ -36,6 +33,7 @@ import type {
   OAuthDecisionResponse,
 } from '@/features/auth/props/oauth-consent-content.props';
 import OAuthConsentFallback from './consent-fallback';
+import ConsentPermissionList from './consent-permission-list';
 import {
   type AccessLevel,
   CONSENT_TILES,
@@ -139,7 +137,6 @@ export default function OAuthConsentContent() {
     'common.oauth.consent.organization',
   );
   const translateBrand = useTranslations('common.oauth.consent.brand');
-  const translateTiles = useTranslations('common.oauth.consent.request.tiles');
   const searchParams = useSearchParams();
   const { getToken, isLoaded, isSignedIn } = useAuthIdentity();
   const controllerRef = useRef<AbortController | null>(null);
@@ -201,9 +198,6 @@ export default function OAuthConsentContent() {
         accessMode,
       ),
     [accessLevels, accessLevel, requestedScopes, accessMode],
-  );
-  const hasAddableTiles = scopeTiles.some(
-    ({ addableScopes }) => addableScopes.length > 0,
   );
   // Only the staff admin endpoint carries admin standing; the server refuses
   // consent there to everyone else, so the notice is not shown elsewhere.
@@ -621,75 +615,12 @@ export default function OAuthConsentContent() {
               </OAuthConsentColumn>
 
               <OAuthConsentColumn>
-                <div className="space-y-3">
-                  <p className="text-sm font-medium">
-                    {translate('request.scopesLabel', { clientName })}
-                  </p>
-                  <ul className="grid grid-cols-3 gap-2">
-                    {scopeTiles.map(
-                      ({
-                        addableScopes,
-                        icon: Icon,
-                        isDisabled,
-                        isGranted,
-                        key,
-                      }) => {
-                        const isAddable = addableScopes.length > 0;
-                        // A label makes the whole tile tick its checkbox.
-                        const TileBody = isAddable ? 'label' : 'div';
-                        return (
-                          <Card
-                            aria-disabled={isDisabled || undefined}
-                            as="li"
-                            className={cn(isDisabled && 'opacity-40')}
-                            key={key}
-                            padding={CardPadding.SM}
-                            variant={CardVariant.BORDERED}
-                          >
-                            <TileBody
-                              className={cn(
-                                'flex flex-col gap-2',
-                                isAddable && 'cursor-pointer',
-                              )}
-                            >
-                              <span className="flex items-center justify-between">
-                                <CardIcon
-                                  as="span"
-                                  tone={isGranted ? 'primary' : 'muted'}
-                                  size="xs"
-                                  icon={
-                                    <Icon
-                                      aria-hidden="true"
-                                      className="size-3.5"
-                                    />
-                                  }
-                                />
-                                {isAddable && (
-                                  <Checkbox
-                                    isChecked={isGranted}
-                                    isDisabled={consentState.isSubmitting}
-                                    name={`consent-add-${key}`}
-                                    onChange={(event) =>
-                                      toggleAddedTile(key, event.target.checked)
-                                    }
-                                  />
-                                )}
-                              </span>
-                              <span className="text-sm">
-                                {translateTiles(key)}
-                              </span>
-                            </TileBody>
-                          </Card>
-                        );
-                      },
-                    )}
-                  </ul>
-                  {hasAddableTiles && (
-                    <p className="text-sm text-muted-foreground">
-                      {translate('request.addHint', { clientName })}
-                    </p>
-                  )}
-                </div>
+                <ConsentPermissionList
+                  clientName={clientName}
+                  isDisabled={consentState.isSubmitting}
+                  tiles={scopeTiles}
+                  onToggle={toggleAddedTile}
+                />
 
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Building2 aria-hidden="true" className="size-4 shrink-0" />
