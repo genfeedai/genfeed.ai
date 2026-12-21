@@ -54,10 +54,6 @@ export class TextToSpeechExecutor extends BaseExecutor {
     };
   }
 
-  estimateCost(_node: ExecutableNode): number {
-    return 3;
-  }
-
   async execute(input: ExecutorInput): Promise<ExecutorOutput> {
     const { inputs } = input;
     const config = { ...input.node.config };

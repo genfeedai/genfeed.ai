@@ -18,6 +18,7 @@ import { WorkflowUpscaleFundingService } from '@api/collections/workflows/servic
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { ByokService } from '@api/services/byok/byok.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
+import { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import { isReplicateSubmissionRejected } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { MediaLocalizationService } from '@api/services/media-localization/media-localization.service';
@@ -66,6 +67,8 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     private readonly upscaleFunding?: WorkflowUpscaleFundingService,
     @Optional()
     private readonly stepCharge?: WorkflowStepChargeService,
+    @Optional()
+    private readonly elevenLabsConnection?: ElevenLabsConnectionService,
   ) {}
 
   register(engine: WorkflowEngine): void {
@@ -411,42 +414,26 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
   private registerTextToSpeechExecutor(engine: WorkflowEngine): void {
     const ttsExecutor = new TextToSpeechExecutor();
 
-    if (this.elevenLabsService) {
-      const elevenLabsService = this.elevenLabsService;
-
+    const { elevenLabsConnection, elevenLabsService } = this;
+    if (elevenLabsConnection && elevenLabsService) {
       ttsExecutor.setResolver(async (text, voiceId, context, node) => {
         const brandId = this.helper.requireBrandId(
           this.helper.readConfigString(node.config, 'brandId'),
           'textToSpeech',
         );
-        const byok = await this.byokService?.resolveApiKey(
+        // Speech always runs on the organization's own account, so it is free
+        // here and refused, before an output exists, when none is connected.
+        const { apiKey } = await elevenLabsConnection.resolve(
           context.organizationId,
-          ByokProvider.ELEVENLABS,
         );
-        const generate = () =>
-          this.generateSpeech(elevenLabsService, {
-            apiKey: byok?.apiKey,
-            brandId,
-            context,
-            node,
-            text,
-            voiceId,
-          });
-        // The organization pays its own provider account for its own key.
-        if (byok) return generate();
-        if (!this.stepCharge)
-          throw new Error('Text-to-speech charging is unavailable');
-        return this.stepCharge.run(
-          'textToSpeech',
-          {
-            brandId,
-            executionId: context.executionId ?? context.runId,
-            nodeId: node.id,
-            organizationId: context.organizationId,
-            userId: context.userId,
-          },
-          generate,
-        );
+        return this.generateSpeech(elevenLabsService, {
+          apiKey,
+          brandId,
+          context,
+          node,
+          text,
+          voiceId,
+        });
       });
 
       this.loggerService.log(
@@ -463,7 +450,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
   private async generateSpeech(
     elevenLabsService: ElevenLabsService,
     params: {
-      apiKey: string | undefined;
+      apiKey: string;
       brandId: string;
       context: ExecutionContext;
       node: ExecutableNode;

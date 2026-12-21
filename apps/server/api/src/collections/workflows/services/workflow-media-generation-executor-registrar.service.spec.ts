@@ -2,6 +2,7 @@ import type { WorkflowEngineExecutorHelperService } from '@api/collections/workf
 import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-generation-executor-registrar.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import * as imageGenerationBriefRegistry from '@api/services/generation-brief/image-generation-brief-registry';
+import { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
 import { ByokProvider } from '@genfeedai/contracts';
@@ -69,6 +70,12 @@ function getActionExecutor(
           context,
         )
     : undefined;
+}
+
+function elevenLabsConnection(
+  lookupApiKeyWithIdentity: () => Promise<{ apiKey: string } | undefined>,
+): ElevenLabsConnectionService {
+  return new ElevenLabsConnectionService({ lookupApiKeyWithIdentity } as never);
 }
 
 describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
@@ -1174,7 +1181,7 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
     });
   });
 
-  it('stores speech storage keys on the ingredient and only media fields on metadata, and charges it once', async () => {
+  it('stores speech storage keys on the ingredient and only media fields on metadata, and charges nothing', async () => {
     const failOutput = vi.fn();
     const createWorkflowOutputIngredient = vi.fn().mockResolvedValue({
       ingredientId: 'ingredient-1',
@@ -1204,9 +1211,6 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
         },
       }),
     };
-    const byokService = {
-      resolveApiKey: vi.fn().mockResolvedValue(undefined),
-    };
     const ledger = createStepChargeLedger();
     const engine = new WorkflowEngine();
 
@@ -1224,13 +1228,14 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
       ),
       elevenLabsService as never,
       undefined,
-      byokService as never,
+      undefined,
       undefined,
       undefined,
       undefined,
       undefined,
       undefined,
       ledger.stepCharge,
+      elevenLabsConnection(async () => ({ apiKey: 'own-key' })),
     ).register(engine);
 
     await expect(
@@ -1252,7 +1257,7 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
         },
       ),
     ).resolves.toBeDefined();
-    expect(ledger.charges).toEqual([3]);
+    expect(ledger.charges).toEqual([]);
 
     const metadata = patchMetadata.mock.calls[0][1];
     expect(metadata).toMatchObject({
@@ -1268,7 +1273,7 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
     });
   });
 
-  it('starts and charges nothing when BYOK key resolution rejects', async () => {
+  it('starts and charges nothing when the key lookup fails', async () => {
     const failOutput = vi.fn();
     const createWorkflowOutputIngredient = vi.fn().mockResolvedValue({
       ingredientId: 'ingredient-1',
@@ -1282,9 +1287,6 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
       wrapEngineExecutor,
     } as unknown as WorkflowEngineExecutorHelperService;
     const elevenLabsService = { generateAndUploadAudio: vi.fn() };
-    const byokService = {
-      resolveApiKey: vi.fn().mockRejectedValue(new Error('BYOK unavailable')),
-    };
     const ledger = createStepChargeLedger();
     const engine = new WorkflowEngine();
 
@@ -1302,13 +1304,16 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
       ),
       elevenLabsService as never,
       undefined,
-      byokService as never,
+      undefined,
       undefined,
       undefined,
       undefined,
       undefined,
       undefined,
       ledger.stepCharge,
+      elevenLabsConnection(async () => {
+        throw new Error('BYOK unavailable');
+      }),
     ).register(engine);
 
     await expect(
@@ -1339,26 +1344,36 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
   it.each([
     {
       apiKey: 'own-key',
-      charges: [],
-      name: 'does not charge speech on the own key',
+      failedOutputs: [],
+      name: 'speaks on the own key',
+      usedKeys: ['own-key'],
+    },
+    {
+      apiKey: 'own-key',
+      error: 'voice down',
+      failedOutputs: ['ingredient-1'],
+      name: 'fails the output when the provider fails',
+      usedKeys: ['own-key'],
     },
     {
       apiKey: undefined,
-      charges: [],
-      error: 'voice down',
-      name: 'does not charge speech that fails',
+      error: 'Connect your ElevenLabs account',
+      failedOutputs: [],
+      name: 'refuses speech without an own key before creating an output',
+      usedKeys: [],
     },
-  ])('$name', async ({ apiKey, charges, error }) => {
+  ])('$name', async ({ apiKey, error, failedOutputs, usedKeys }) => {
+    const created: string[] = [];
     const failed: string[] = [];
-    const usedKeys: unknown[] = [];
+    const spokenKeys: unknown[] = [];
     const ledger = createStepChargeLedger();
     const helper = {
       buildMusicIngredientUrl: () => 'https://cdn/audio.mp3',
       completeOutput: async () => undefined,
-      createWorkflowOutputIngredient: async () => ({
-        ingredientId: 'ingredient-1',
-        metadataId: 'metadata-1',
-      }),
+      createWorkflowOutputIngredient: async () => {
+        created.push('ingredient-1');
+        return { ingredientId: 'ingredient-1', metadataId: 'metadata-1' };
+      },
       failOutput: async (id: string) => failed.push(id),
       patchMetadata: async () => undefined,
       readConfigString: () => undefined,
@@ -1378,7 +1393,7 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
       ),
       {
         generateAndUploadAudio: async (...args: unknown[]) => {
-          usedKeys.push(args[5]);
+          spokenKeys.push(args[5]);
           if (error) throw new Error(error);
           return {
             audioUrl: 'https://cdn/audio.mp3',
@@ -1388,13 +1403,14 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
         },
       } as never,
       undefined,
-      { resolveApiKey: async () => (apiKey ? { apiKey } : undefined) } as never,
+      undefined,
       undefined,
       undefined,
       undefined,
       undefined,
       undefined,
       ledger.stepCharge,
+      elevenLabsConnection(async () => (apiKey ? { apiKey } : undefined)),
     ).register(engine);
 
     const run = Promise.resolve(
@@ -1419,9 +1435,10 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
     if (error) await expect(run).rejects.toThrow(error);
     else await run;
 
-    expect(usedKeys).toEqual([apiKey]);
-    expect(failed).toEqual(error ? ['ingredient-1'] : []);
-    expect(ledger.charges).toEqual(charges);
+    expect(spokenKeys).toEqual(usedKeys);
+    expect(created).toHaveLength(usedKeys.length);
+    expect(failed).toEqual(failedOutputs);
+    expect(ledger.charges).toEqual([]);
     expect(ledger.heldCredits()).toBe(0);
   });
 });

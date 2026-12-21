@@ -42,6 +42,7 @@ const UNCHARGED_ACTION_IDS = new Set([
   'seoScore',
   'socialRead',
   'soundOverlay',
+  'textToSpeech',
   'trendHashtagInspiration',
   'trendSoundInspiration',
   'trendVideoInspiration',
