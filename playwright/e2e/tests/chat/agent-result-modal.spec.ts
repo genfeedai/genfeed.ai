@@ -510,7 +510,7 @@ test.describe('Agent result details', () => {
       });
       await page.getByRole('button', { name: 'See all' }).click();
 
-      const dialog = page.getByRole('dialog', { name: 'Trends' });
+      const dialog = page.getByRole('dialog', { exact: true, name: 'Trends' });
       await expect(
         dialog.getByRole('link', { name: 'Open Cozy gaming' }),
       ).toHaveAttribute('href', /\/discovery\/trends\/trend-1$/);
