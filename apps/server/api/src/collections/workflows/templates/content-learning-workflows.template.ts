@@ -10,18 +10,46 @@ export const CONTENT_LEARNING_ACTION_IDS = {
 } as const;
 export type ContentLearningActionId =
   (typeof CONTENT_LEARNING_ACTION_IDS)[keyof typeof CONTENT_LEARNING_ACTION_IDS];
+const CONTENT_LEARNING_COPY: Record<
+  ContentLearningActionId,
+  { name: string; description: string }
+> = {
+  [CONTENT_LEARNING_ACTION_IDS.RECONCILE]: {
+    name: 'Reconcile Content Learning',
+    description:
+      'Find posts that are missing learning checkpoints and queue them.',
+  },
+  [CONTENT_LEARNING_ACTION_IDS.CHECKPOINT]: {
+    name: 'Collect Learning Checkpoint',
+    description: 'Record how one published post performed at a set age.',
+  },
+  [CONTENT_LEARNING_ACTION_IDS.ACCOUNT_REBUILD]: {
+    name: 'Rebuild Account Learning',
+    description: 'Recalculate what one account has learned from its results.',
+  },
+  [CONTENT_LEARNING_ACTION_IDS.DATASET_TRAIN]: {
+    name: 'Train Content Learning Dataset',
+    description: 'Run one authorized training job on a learning dataset.',
+  },
+  [CONTENT_LEARNING_ACTION_IDS.EVALUATE]: {
+    name: 'Evaluate Content Learning',
+    description: 'Run one authorized evaluation of the learning results.',
+  },
+  [CONTENT_LEARNING_ACTION_IDS.RETENTION]: {
+    name: 'Clean Up Learning Evidence',
+    description: 'Remove learning evidence that has passed its expiry date.',
+  },
+};
 export const CONTENT_LEARNING_WORKFLOW_TEMPLATES: WorkflowTemplate[] =
   Object.values(CONTENT_LEARNING_ACTION_IDS).map((id) => ({
     id,
-    name: id.replace('content-learning.', 'Content Learning '),
+    ...CONTENT_LEARNING_COPY[id],
     category: 'analytics',
     version:
       id === CONTENT_LEARNING_ACTION_IDS.RECONCILE ||
       id === CONTENT_LEARNING_ACTION_IDS.CHECKPOINT
         ? 2
         : 1,
-    description:
-      'Process scoped learning evidence and durable authorized operations.',
     changeSummary:
       id === CONTENT_LEARNING_ACTION_IDS.RECONCILE ||
       id === CONTENT_LEARNING_ACTION_IDS.CHECKPOINT

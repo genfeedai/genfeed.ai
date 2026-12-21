@@ -129,7 +129,7 @@
       "imageAlt": "Beispielausgabe von {name}",
       "videoLabel": "Beispielausgabe-Video von {name}"
     },
-    "noMatches": "Kein Workflow passt zu diesen Filtern.",
+    "noMatches": "Keine Vorlage passt zu Ihrer Suche oder Ihren Filtern.",
     "retry": "Wiederholen",
     "schedule": "Zeitplan",
     "scheduled": "Geplant",
