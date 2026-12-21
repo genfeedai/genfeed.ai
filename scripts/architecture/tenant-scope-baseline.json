@@ -9,14 +9,6 @@
       "reason": "missing-organization-id"
     },
     {
-      "delegate": "activity",
-      "file": "apps/server/api/src/collections/activities/services/activities.service.ts",
-      "fingerprint": "a12e072d00132dc0d063",
-      "method": "updateMany",
-      "model": "Activity",
-      "reason": "missing-organization-id"
-    },
-    {
       "delegate": "adPerformance",
       "file": "apps/server/api/src/collections/ad-performance/services/ad-performance.service.ts",
       "fingerprint": "3ae7bcc9ea0a8a0daf66",

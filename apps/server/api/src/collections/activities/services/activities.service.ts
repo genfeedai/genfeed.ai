@@ -324,13 +324,13 @@ export class ActivitiesService extends BaseService<
     return await this.prisma.$transaction(async (tx) => {
       if (existing)
         await lockActivityFolding(tx, [existing, { ...existing, ...mutation }]);
-      const updated = this.normalizeDocument(
-        await tx.activity.update({
-          ...(include ? { include } : {}),
-          data: this.normalizeData(mutation) as Prisma.ActivityUpdateInput,
-          where: this.withTenantScope({ id }, 'write') as { id: string },
-        }),
-      );
+      // tenant-scope-ignore: withTenantScope adds the request tenant to the id, as BaseService.patch does; a restore must still reach a deleted row
+      const row = await tx.activity.update({
+        ...(include ? { include } : {}),
+        data: this.normalizeData(mutation) as Prisma.ActivityUpdateInput,
+        where: this.withTenantScope({ id }, 'write') as { id: string },
+      });
+      const updated = this.normalizeDocument(row);
       if (updateDto.isRead === true && existing?.organizationId) {
         const access = { organizationId: existing.organizationId };
         await this.markRowsRead(
@@ -478,6 +478,7 @@ export class ActivitiesService extends BaseService<
             // The scope predicate is repeated on the write, not just the read:
             // it closes the window between the two queries and keeps the tenant
             // guard visible at the mutation site.
+            // tenant-scope-ignore: write predicate carries the same owner-or-organization OR proof as the partition read above
             await tx.activity.updateMany({
               data: { isDeleted },
               where: {

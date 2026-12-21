@@ -183,39 +183,42 @@ async function foldGeneration(
  * A user's own row can belong to another organization than the one they are in,
  * so each subject is read and marked under its own organization.
  */
-export async function lockActivityFolding(
-  client: FoldingClient,
-  rows: readonly FoldableActivity[],
-): Promise<() => Promise<void>> {
-  const subjects = new Map(
-    rows.flatMap((row) => {
-      const subject = subjectOf(row);
-      return subject ? [[subjectKey(subject), subject] as const] : [];
-    }),
-  );
-  const locks = new Set<string>();
-  const folds: (() => Promise<void>)[] = [];
-  for (const { entityId, kind, organizationId } of subjects.values()) {
-    const addFold = (fold: () => Promise<void>) =>
-      folds.push(() => runWithTenantContext({ organizationId }, fold));
-    if (kind === 'charge') {
-      const assetId = await runWithTenantContext({ organizationId }, () =>
-        findPaidAsset(client, organizationId, entityId),
-      );
-      if (!assetId) continue;
-      locks.add(assetId);
-      addFold(() => foldCharge(client, organizationId, entityId, assetId));
-    } else {
-      const fold = kind === 'post' ? foldPost : foldGeneration;
-      locks.add(entityId);
-      addFold(() => fold(client, organizationId, entityId));
+export const lockActivityFolding = traced(
+  'lockActivityFolding',
+  async (
+    client: FoldingClient,
+    rows: readonly FoldableActivity[],
+  ): Promise<() => Promise<void>> => {
+    const subjects = new Map(
+      rows.flatMap((row) => {
+        const subject = subjectOf(row);
+        return subject ? [[subjectKey(subject), subject] as const] : [];
+      }),
+    );
+    const locks = new Set<string>();
+    const folds: (() => Promise<void>)[] = [];
+    for (const { entityId, kind, organizationId } of subjects.values()) {
+      const addFold = (fold: () => Promise<void>) =>
+        folds.push(() => runWithTenantContext({ organizationId }, fold));
+      if (kind === 'charge') {
+        const assetId = await runWithTenantContext({ organizationId }, () =>
+          findPaidAsset(client, organizationId, entityId),
+        );
+        if (!assetId) continue;
+        locks.add(assetId);
+        addFold(() => foldCharge(client, organizationId, entityId, assetId));
+      } else {
+        const fold = kind === 'post' ? foldPost : foldGeneration;
+        locks.add(entityId);
+        addFold(() => fold(client, organizationId, entityId));
+      }
     }
-  }
-  for (const id of [...locks].sort()) await lockSubject(client, id);
-  return async () => {
-    for (const fold of folds) await fold();
-  };
-}
+    for (const id of [...locks].sort()) await lockSubject(client, id);
+    return async () => {
+      for (const fold of folds) await fold();
+    };
+  },
+);
 
 /** Brings the marks around the given rows up to date, after they were written. */
 export const foldActivities = traced(

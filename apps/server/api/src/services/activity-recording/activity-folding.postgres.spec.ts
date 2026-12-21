@@ -284,6 +284,9 @@ describe.skipIf(!connectionString)('activity folding on PostgreSQL', () => {
           `INSERT INTO ${table} SELECT * FROM public.${table} WHERE "organizationId" = ANY ($1)`,
           [[orgId, otherOrgId]],
         );
+        // Statistics, as a table in use has: without them the planner reads
+        // every charge once per row.
+        await pool.query(`ANALYZE ${table}`);
       }
       await run({
         marks: async () =>
