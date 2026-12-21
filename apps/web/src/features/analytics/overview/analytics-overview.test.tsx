@@ -424,7 +424,7 @@ describe('AnalyticsOverview', () => {
     );
 
     expect(html).not.toContain('reporting-filters');
-    expect(renderToStaticMarkup(<>{mockToolbar.node}</>)).toContain(
+    expect(renderToStaticMarkup(<div>{mockToolbar.node}</div>)).toContain(
       'reporting-filters',
     );
   });
