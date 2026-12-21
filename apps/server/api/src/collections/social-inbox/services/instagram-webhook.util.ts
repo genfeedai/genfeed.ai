@@ -83,3 +83,88 @@ export function extractInstagramInboundMessageAccountIds(
 
   return [...accountIds];
 }
+
+export interface InstagramCommentEvent {
+  /** Instagram professional account that owns the media (the webhook `entry.id`). */
+  accountId: string;
+  commentId: string;
+  fromId: string;
+  fromUsername?: string;
+  mediaId: string;
+  /** Set when the comment is a reply to another comment. */
+  parentId?: string;
+  text: string;
+}
+
+/**
+ * New comments on an Instagram professional account's media, from the
+ * `comments` field of a webhook delivery. Entries missing the commenter, the
+ * media or the text are dropped: nothing can be matched or answered without them.
+ *
+ * @see https://developers.facebook.com/docs/instagram-platform/webhooks
+ */
+export function extractInstagramCommentEvents(
+  payload: unknown,
+): InstagramCommentEvent[] {
+  const body = readRecordOrUndefined(payload);
+  if (body?.object !== 'instagram' || !Array.isArray(body.entry)) {
+    return [];
+  }
+
+  const events: InstagramCommentEvent[] = [];
+
+  for (const rawEntry of body.entry) {
+    const entry = readRecordOrUndefined(rawEntry);
+    const accountId = entry?.id;
+    if (
+      typeof accountId !== 'string' ||
+      accountId.length === 0 ||
+      !Array.isArray(entry?.changes)
+    ) {
+      continue;
+    }
+
+    for (const rawChange of entry.changes) {
+      const change = readRecordOrUndefined(rawChange);
+      if (change?.field !== 'comments') {
+        continue;
+      }
+
+      const value = readRecordOrUndefined(change.value);
+      const from = readRecordOrUndefined(value?.from);
+      const media = readRecordOrUndefined(value?.media);
+      const commentId = value?.id;
+      const fromId = from?.id;
+      const mediaId = media?.id;
+      const text = value?.text;
+
+      if (
+        typeof commentId !== 'string' ||
+        typeof fromId !== 'string' ||
+        typeof mediaId !== 'string' ||
+        typeof text !== 'string' ||
+        commentId.length === 0 ||
+        fromId.length === 0 ||
+        mediaId.length === 0
+      ) {
+        continue;
+      }
+
+      events.push({
+        accountId,
+        commentId,
+        fromId,
+        fromUsername:
+          typeof from?.username === 'string' ? from.username : undefined,
+        mediaId,
+        parentId:
+          typeof value?.parent_id === 'string' && value.parent_id.length > 0
+            ? value.parent_id
+            : undefined,
+        text,
+      });
+    }
+  }
+
+  return events;
+}

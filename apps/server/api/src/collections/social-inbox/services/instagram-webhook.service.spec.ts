@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { InstagramWebhookService } from '@api/collections/social-inbox/services/instagram-webhook.service';
 import {
   ForbiddenException,
@@ -27,7 +28,9 @@ function createService(options: {
     INSTAGRAM_WEBHOOK_VERIFY_TOKEN: 'verify-me',
   };
   const enqueued: unknown[] = [];
+  const handleComments = vi.fn(async () => 0);
   const service = new InstagramWebhookService(
+    { handleComments } as never,
     { get: (key: string) => config[key] } as never,
     { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
     {
@@ -48,7 +51,7 @@ function createService(options: {
     } as never,
   );
 
-  return { enqueued, service };
+  return { enqueued, handleComments, service };
 }
 
 const CREDENTIAL = {
@@ -98,6 +101,7 @@ describe('InstagramWebhookService.receiveEvent', () => {
 
     await expect(service.receiveEvent(BODY, SIGNATURE)).resolves.toEqual({
       accounts: 1,
+      comments: 0,
       enqueued: 1,
     });
     expect(enqueued).toEqual([
@@ -120,6 +124,7 @@ describe('InstagramWebhookService.receiveEvent', () => {
 
     await expect(service.receiveEvent(BODY, SIGNATURE)).resolves.toEqual({
       accounts: 1,
+      comments: 0,
       enqueued: 0,
     });
     expect(enqueued).toEqual([]);
@@ -130,7 +135,64 @@ describe('InstagramWebhookService.receiveEvent', () => {
 
     await expect(service.receiveEvent(BODY, SIGNATURE)).resolves.toEqual({
       accounts: 1,
+      comments: 0,
       enqueued: 0,
+    });
+  });
+
+  describe('comments', () => {
+    const COMMENT_BODY = Buffer.from(
+      JSON.stringify({
+        entry: [
+          {
+            changes: [
+              {
+                field: 'comments',
+                value: {
+                  from: { id: 'u1', username: 'ada' },
+                  id: 'c1',
+                  media: { id: 'm1' },
+                  text: 'LINK',
+                },
+              },
+            ],
+            id: '1784',
+          },
+        ],
+        object: 'instagram',
+      }),
+    );
+
+    it('hands comments to the comment-to-DM service', async () => {
+      const { handleComments, service } = createService({
+        credentials: [CREDENTIAL],
+      });
+      const signature = `sha256=${createHmac('sha256', 'app-secret').update(COMMENT_BODY).digest('hex')}`;
+
+      await expect(
+        service.receiveEvent(COMMENT_BODY, signature),
+      ).resolves.toEqual({ accounts: 0, comments: 1, enqueued: 0 });
+      expect(handleComments).toHaveBeenCalledWith([
+        {
+          accountId: '1784',
+          commentId: 'c1',
+          fromId: 'u1',
+          fromUsername: 'ada',
+          mediaId: 'm1',
+          parentId: undefined,
+          text: 'LINK',
+        },
+      ]);
+    });
+
+    it('does not call the comment service for a message-only delivery', async () => {
+      const { handleComments, service } = createService({
+        credentials: [CREDENTIAL],
+      });
+
+      await service.receiveEvent(BODY, SIGNATURE);
+
+      expect(handleComments).not.toHaveBeenCalled();
     });
   });
 });
