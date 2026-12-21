@@ -1,5 +1,5 @@
 import type { ActionContractSchemas } from './action-contract.interface';
-import { INITIATING_ACTOR } from './initiating-actor.schema';
+import { INITIATING_ACTOR } from './knowledge-source-action-contracts';
 import {
   arraySchema,
   BOOLEAN_SCHEMA,
