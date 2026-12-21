@@ -1092,4 +1092,24 @@ describe('WorkflowApiService', () => {
       }),
     ).resolves.toMatchObject({ availableCredits: 100, totalCredits: 24 });
   });
+
+  it('asks for the price of one step, not the whole workflow', async () => {
+    mocks.get.mockResolvedValueOnce({
+      data: { data: { availableCredits: 100, totalCredits: 48 } },
+    });
+    mocks.post.mockImplementationOnce(
+      async (_url: string, body: { selectedNodeIds?: string[] }) => ({
+        data: {
+          data: {
+            availableCredits: 100,
+            totalCredits: body.selectedNodeIds?.join() === 'motion' ? 12 : 48,
+          },
+        },
+      }),
+    );
+
+    await expect(
+      service().getCreditsEstimate('workflow-1', { nodeIds: ['motion'] }),
+    ).resolves.toMatchObject({ totalCredits: 12 });
+  });
 });
