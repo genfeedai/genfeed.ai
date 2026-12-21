@@ -73,6 +73,26 @@ export const API_KEY_ACTION_ORIGIN_METADATA_KEY = 'actionOrigin';
 export const API_KEY_ACTION_ORIGIN_PROOF_METADATA_KEY = 'actionOriginProof';
 
 /**
+ * YouTube stays inside the Genfeed app: web, desktop, mobile and the in-app
+ * agent. To open YouTube to outside callers again, set this to false.
+ */
+export const IS_YOUTUBE_APP_ONLY: boolean = true;
+
+/**
+ * The website's free YouTube outlier finder runs without a Genfeed account, so
+ * it is paused with the rule above: the API refuses it, its page shows a notice
+ * and no list links to it. Set this to false to bring back the tool alone.
+ */
+export const IS_YOUTUBE_OUTLIERS_PAUSED: boolean = IS_YOUTUBE_APP_ONLY;
+
+/** The code the API refuses the paused outlier finder with. */
+export const YOUTUBE_OUTLIERS_PAUSED_ERROR_CODE = 'youtube_outliers_paused';
+
+/** What a caller of the paused outlier finder is told. */
+export const YOUTUBE_OUTLIERS_PAUSED_MESSAGE =
+  'The YouTube outlier finder is paused for now.';
+
+/**
  * The code the API refuses a YouTube read or action with when it came from
  * outside the Genfeed app: an MCP client, an API key or a linked chat app.
  */

@@ -1,3 +1,4 @@
+import { IS_YOUTUBE_OUTLIERS_PAUSED } from '@genfeedai/contracts';
 import { expect, type Page, test } from '@playwright/test';
 
 /**
@@ -43,11 +44,16 @@ const FORMS = [
     path: '/tools/youtube-clipper',
     value: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   },
-  {
-    field: /YouTube channel/,
-    path: '/tools/youtube-outliers',
-    value: 'https://www.youtube.com/@channel',
-  },
+  // The paused outlier finder shows a notice and no form.
+  ...(IS_YOUTUBE_OUTLIERS_PAUSED
+    ? []
+    : [
+        {
+          field: /YouTube channel/,
+          path: '/tools/youtube-outliers',
+          value: 'https://www.youtube.com/@channel',
+        },
+      ]),
 ] as const;
 
 test.describe('Website forms filled in before the scripts load', () => {

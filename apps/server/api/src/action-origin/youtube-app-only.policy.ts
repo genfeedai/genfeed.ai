@@ -4,6 +4,7 @@ import {
 } from '@api/action-origin/action-origin.context';
 import {
   ActionOrigin,
+  IS_YOUTUBE_APP_ONLY,
   YOUTUBE_APP_ONLY_ERROR_CODE,
   YOUTUBE_APP_ONLY_MESSAGE,
 } from '@genfeedai/contracts';
@@ -17,15 +18,11 @@ import { Prisma } from '@genfeedai/prisma';
 import { ForbiddenException } from '@nestjs/common';
 
 /**
- * YouTube stays inside the Genfeed app: web, desktop, mobile and the in-app
- * agent. An MCP client, an API key or a linked chat app neither reads YouTube
- * data nor starts a YouTube action. Every check below asks this one rule.
- *
- * To open YouTube to outside callers again, set this to false. The member
- * approval rule (`assertYoutubeMemberApproval`) still applies after it.
+ * An MCP client, an API key or a linked chat app neither reads YouTube data nor
+ * starts a YouTube action. Every check below asks the one rule,
+ * `IS_YOUTUBE_APP_ONLY` in `@genfeedai/contracts`. The member approval rule
+ * (`assertYoutubeMemberApproval`) still applies after it is lifted.
  */
-const IS_YOUTUBE_APP_ONLY = true;
-
 const OUTSIDE_ORIGINS: ReadonlySet<ActionOrigin> = new Set([
   ActionOrigin.API,
   ActionOrigin.CLI,
