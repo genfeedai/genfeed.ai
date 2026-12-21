@@ -790,6 +790,15 @@ export default function BrandSettingsSkillsPage() {
     );
   }
 
+  const isCatalogBusy =
+    isLoading || isTogglingSkill || pendingSlugs.size > 0 || isPending;
+  const updateImportFields = (
+    fields: Partial<typeof initialState.importFields>,
+  ) => {
+    if (!lifecycleRef.current.pendingId && !lifecycleRef.current.importSent)
+      dispatch({ type: 'IMPORT_FIELDS', fields });
+  };
+
   if (catalogScopeKeyRef.current !== scopeKey)
     return <Loading isFullSize={false} />;
 
@@ -830,10 +839,7 @@ export default function BrandSettingsSkillsPage() {
               variant={ButtonVariant.SECONDARY}
               label={translate('import.action')}
               isDisabled={
-                isLoading ||
-                isTogglingSkill ||
-                pendingSlugs.size > 0 ||
-                isPending ||
+                isCatalogBusy ||
                 state.isImporting ||
                 state.isImportLocked ||
                 Boolean(selectedSkillId)
@@ -878,47 +884,18 @@ export default function BrandSettingsSkillsPage() {
                   {...state.importFields}
                   labels={importLabels}
                   error={state.importError ?? undefined}
-                  isDisabled={
-                    state.isImportLocked ||
-                    isPending ||
-                    isLoading ||
-                    isTogglingSkill ||
-                    pendingSlugs.size > 0
-                  }
+                  isDisabled={state.isImportLocked || isCatalogBusy}
                   isSubmitting={state.isImporting}
                   scopeKey={scopeKey}
                   resetKey={state.importResetKey}
-                  onFilesChange={(files) => {
-                    if (
-                      !lifecycleRef.current.pendingId &&
-                      !lifecycleRef.current.importSent
-                    )
-                      dispatch({ type: 'IMPORT_FIELDS', fields: { files } });
-                  }}
-                  onSlugChange={(slug) => {
-                    if (
-                      !lifecycleRef.current.pendingId &&
-                      !lifecycleRef.current.importSent
-                    )
-                      dispatch({ type: 'IMPORT_FIELDS', fields: { slug } });
-                  }}
-                  onSourceUrlChange={(sourceUrl) => {
-                    if (
-                      !lifecycleRef.current.pendingId &&
-                      !lifecycleRef.current.importSent
-                    )
-                      dispatch({
-                        type: 'IMPORT_FIELDS',
-                        fields: { sourceUrl },
-                      });
-                  }}
-                  onChecksumChange={(checksum) => {
-                    if (
-                      !lifecycleRef.current.pendingId &&
-                      !lifecycleRef.current.importSent
-                    )
-                      dispatch({ type: 'IMPORT_FIELDS', fields: { checksum } });
-                  }}
+                  onFilesChange={(files) => updateImportFields({ files })}
+                  onSlugChange={(slug) => updateImportFields({ slug })}
+                  onSourceUrlChange={(sourceUrl) =>
+                    updateImportFields({ sourceUrl })
+                  }
+                  onChecksumChange={(checksum) =>
+                    updateImportFields({ checksum })
+                  }
                   onImport={handleImportSkill}
                 />
               </section>
