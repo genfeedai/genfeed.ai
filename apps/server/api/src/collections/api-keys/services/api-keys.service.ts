@@ -19,6 +19,10 @@ import {
 } from '@api/collections/api-keys/utils/api-key-verify-cache.util';
 import { assertBrandKitWriteGrant } from '@api/collections/api-keys/utils/brand-kit-write-grant.util';
 import {
+  isStandardMcpGrant,
+  withoutModuleScopes,
+} from '@api/collections/api-keys/utils/standard-mcp-grant.util';
+import {
   CACHE_PATTERNS,
   CACHE_TAGS,
 } from '@api/common/constants/cache-patterns.constants';
@@ -322,7 +326,12 @@ export class ApiKeysService extends BaseService<
   ): Promise<{ apiKey: ApiKeyDocument; plainKey: string }> {
     const { allowedBrandIds, ...keyFields } = createApiKeyDto;
     const scopes = keyFields.scopes ?? [...DEFAULT_API_KEY_SCOPES];
-    this.assertValidScopes(scopes);
+    // The connector consent page offers module scopes that no plain key may hold.
+    this.assertValidScopes(
+      isStandardMcpGrant(keyFields.metadata, trustedOrigin)
+        ? withoutModuleScopes(scopes)
+        : scopes,
+    );
     assertBrandKitWriteGrant(
       { ...keyFields, allowedBrandIds, scopes },
       trustedOrigin,
