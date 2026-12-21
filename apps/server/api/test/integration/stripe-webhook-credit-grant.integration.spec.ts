@@ -354,7 +354,10 @@ describe('Stripe webhook subscription credit grant (#1398 real-backend E2E)', ()
         { provide: LifecycleEmailService, useValue: {} },
         { provide: StripeCheckoutWebhookHandler, useValue: {} },
         { provide: StripeCustomerWebhookHandler, useValue: {} },
-        { provide: StripePaymentWebhookHandler, useValue: {} },
+        {
+          provide: StripePaymentWebhookHandler,
+          useValue: { applyEarlierReversals: async () => undefined },
+        },
         {
           provide: SUBSCRIPTIONS_SERVICE,
           useValue: buildSubscriptionsServiceStub(subscriptionsById),

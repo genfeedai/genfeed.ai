@@ -114,6 +114,33 @@ export class StripePaymentWebhookHandler {
     });
   }
 
+  /**
+   * Applies the refunds and disputes a payment already had when it was
+   * recorded. Stripe may deliver those events first, and they find nothing to
+   * reverse until the payment is in the ledgers; each reversal is keyed by its
+   * adjustment, so one already applied is not applied again.
+   */
+  async applyEarlierReversals(
+    payment: { invoiceId: string } | { paymentIntentId: string },
+  ): Promise<void> {
+    const charge = await this.paymentReferences.findCharge(payment);
+    if (!charge) {
+      return;
+    }
+    if (charge.amount_refunded > 0) {
+      await this.handleChargeRefunded(charge);
+    }
+    if (!charge.disputed) {
+      return;
+    }
+    for (const dispute of await this.paymentReferences.listDisputes(
+      charge.id,
+    )) {
+      await this.handleDisputeCreated(dispute);
+      await this.handleDisputeClosed(dispute);
+    }
+  }
+
   private disputedPaymentIntentId(dispute: StripeDispute): string | null {
     const paymentIntentId = resourceId(dispute.payment_intent);
     if (!paymentIntentId) {

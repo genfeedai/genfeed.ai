@@ -72,10 +72,13 @@ export type StripeSubscription = Awaited<
 export type StripeInvoice = Awaited<
   ReturnType<StripeClient['invoices']['retrieve']>
 >;
-export type StripeCharge = Awaited<
+// Charges and disputes also arrive in webhooks, lists and expansions, which
+// carry no API response metadata.
+type StripeObject<T> = Omit<Awaited<T>, 'lastResponse'>;
+export type StripeCharge = StripeObject<
   ReturnType<StripeClient['charges']['retrieve']>
 >;
-export type StripeDispute = Awaited<
+export type StripeDispute = StripeObject<
   ReturnType<StripeClient['disputes']['retrieve']>
 >;
 type StripeWebhookEvent = Awaited<
