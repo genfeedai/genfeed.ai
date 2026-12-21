@@ -9,6 +9,7 @@ import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/colle
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { SlackService } from '@api/services/integrations/slack/services/slack.service';
 import { ApiKeyScope, CredentialPlatform } from '@genfeedai/contracts';
+import { buildGrantedScopesCredentialPatch } from '@genfeedai/helpers';
 import {
   CredentialOAuthSerializer,
   CredentialSerializer,
@@ -122,6 +123,7 @@ export class SlackController {
 
     // The workspace is the identity: reconnecting it refreshes the row, and a
     // second workspace is an additional account. The channel is chosen per post.
+    // The granted scopes say whether the chat with the agent works there.
     const updatedCredential = await this.credentialsService.connectAccount(
       credential.id,
       credential.organizationId,
@@ -130,7 +132,10 @@ export class SlackController {
         id: installation.teamId,
         name: installation.teamName ?? installation.teamId,
       },
-      { accessToken: installation.accessToken },
+      {
+        accessToken: installation.accessToken,
+        ...buildGrantedScopesCredentialPatch(installation.scope),
+      },
     );
 
     return serializeSingle(request, CredentialSerializer, updatedCredential);

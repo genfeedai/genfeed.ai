@@ -137,6 +137,10 @@ describe('ChatAccountLinkPage', () => {
       '@ada is connected to another Genfeed account or workspace. Send /unlink in the chat first.',
     ],
     [403, 'You are not an active member of this workspace.'],
+    [
+      412,
+      'Reconnect Slack from one of your brands in this Slack workspace so Genfeed can chat with you there, then connect again.',
+    ],
     [500, 'The account was not connected. Try again.'],
   ])('explains a %i answer to confirming', async (status, message) => {
     state.confirm.mockRejectedValue(failure(status));

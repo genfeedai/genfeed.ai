@@ -29,8 +29,10 @@ interface LinkRow {
 }
 
 interface CredentialRow {
+  accessToken?: string | null;
   externalHandle: string | null;
   externalId: string | null;
+  grantedScopes?: string[];
   id: string;
   isConnected: boolean;
   isDeleted: boolean;
@@ -68,6 +70,26 @@ const ADA_ON_SLACK: SlackAuthorizedUser = {
   name: 'Ada Lovelace',
   teamId: 'T1',
   userId: 'U555',
+};
+
+/** Ada's organization connected the Slack workspace with the chat scopes. */
+const SLACK_T1_FOR_ADA: CredentialRow = {
+  accessToken: 'encrypted-bot-token',
+  externalHandle: 'Acme',
+  externalId: 'T1',
+  grantedScopes: [
+    'app_mentions:read',
+    'channels:read',
+    'chat:write',
+    'im:history',
+    'im:write',
+  ],
+  id: 'credential-slack',
+  isConnected: true,
+  isDeleted: false,
+  organizationId: 'org-a',
+  platform: 'SLACK',
+  userId: 'ada',
 };
 
 const ADA_ON_X: CredentialRow = {
@@ -205,6 +227,21 @@ function setup() {
         ) ?? null,
     },
     credential: {
+      findFirst: async ({
+        where: { accessToken: _hasToken, grantedScopes, ...where },
+      }: {
+        where: Record<string, unknown> & {
+          grantedScopes?: { hasEvery: string[] };
+        };
+      }) =>
+        credentials.find(
+          (row) =>
+            Boolean(row.accessToken) &&
+            (grantedScopes?.hasEvery ?? []).every((scope) =>
+              row.grantedScopes?.includes(scope),
+            ) &&
+            matches(row, where),
+        ) ?? null,
       findMany: async ({
         where: { externalId: _hasExternalId, ...where },
       }: {
@@ -740,9 +777,12 @@ describe('BotAccountLinksService', () => {
   });
 
   describe('a Slack account that signed in with Slack', () => {
-    const startSlack = async () => {
+    const startSlack = async (
+      connections: CredentialRow[] = [SLACK_T1_FOR_ADA],
+    ) => {
       const harness = setup();
       Object.assign(harness.settings, SLACK_SETTINGS);
+      harness.credentials.push(...connections);
       const start = await harness
         .signedIn(ADA)
         .startFromWeb(CredentialPlatform.SLACK);
@@ -796,6 +836,43 @@ describe('BotAccountLinksService', () => {
         null,
       );
       expect(await service.resolve(CredentialPlatform.SLACK, 'T2:U555')).toBe(
+        null,
+      );
+    });
+
+    it('asks to reconnect a workspace connected before the chat, and links once it is', async () => {
+      const { code, credentials, service, signedIn, slack } = await startSlack([
+        { ...SLACK_T1_FOR_ADA, grantedScopes: [] },
+      ]);
+      slack.approvals.set('slack-code', ADA_ON_SLACK);
+      await signedIn(ADA).claimFromApproval(code, 'slack-code');
+
+      await expect(signedIn(ADA).confirm(code)).rejects.toMatchObject({
+        message: expect.stringContaining('Reconnect Slack'),
+        status: 412,
+      });
+      expect(await service.resolve(CredentialPlatform.SLACK, 'T1:U555')).toBe(
+        null,
+      );
+
+      credentials.push({ ...SLACK_T1_FOR_ADA, id: 'credential-slack-2' });
+      await signedIn(ADA).confirm(code);
+      expect(
+        await service.resolve(CredentialPlatform.SLACK, 'T1:U555'),
+      ).toMatchObject(ADA);
+    });
+
+    it('asks to reconnect when only another organization connected the workspace', async () => {
+      const { code, service, signedIn, slack } = await startSlack([
+        { ...SLACK_T1_FOR_ADA, organizationId: 'org-b', userId: 'bob' },
+      ]);
+      slack.approvals.set('slack-code', ADA_ON_SLACK);
+      await signedIn(ADA).claimFromApproval(code, 'slack-code');
+
+      await expect(signedIn(ADA).confirm(code)).rejects.toMatchObject({
+        status: 412,
+      });
+      expect(await service.resolve(CredentialPlatform.SLACK, 'T1:U555')).toBe(
         null,
       );
     });

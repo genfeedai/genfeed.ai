@@ -67,6 +67,60 @@ describe('SlackController verify', () => {
   });
 });
 
+describe('SlackController verify scopes', () => {
+  it('saves the bot scopes Slack granted on the workspace connection', async () => {
+    const pending = {
+      brandId: 'brand-1',
+      id: 'credential-1',
+      organizationId: memberUser.organizationId,
+    };
+    const connectAccount = vi.fn(async (id: string) => ({
+      id,
+      isConnected: true,
+    }));
+    const module = await Test.createTestingModule({
+      controllers: [SlackController],
+      providers: [
+        {
+          provide: CredentialsService,
+          useValue: {
+            claimPendingOAuthCredential: async () => pending,
+            connectAccount,
+            findOne: async () => null,
+          },
+        },
+        {
+          provide: SlackService,
+          useValue: {
+            exchangeCodeForToken: async () => ({
+              accessToken: 'xoxb-test',
+              scope: 'im:history,chat:write',
+              teamId: 'T1',
+              teamName: 'Acme',
+            }),
+          },
+        },
+        { provide: BrandsService, useValue: {} },
+      ],
+    }).compile();
+    const controller = module.get(SlackController);
+    const user = { ...memberUser, allowedBrandIds: ['brand-1'] };
+
+    await controller.verify(tenantReadRequest(user), user, 'code', 'state');
+
+    expect(connectAccount).toHaveBeenCalledWith(
+      'credential-1',
+      memberUser.organizationId,
+      { handle: 'Acme', id: 'T1', name: 'Acme' },
+      {
+        accessToken: 'xoxb-test',
+        grantedScopes: ['chat:write', 'im:history'],
+        grantedScopesCapturedAt: expect.any(Date),
+      },
+    );
+  });
+});
+
 describe('SlackController channels', () => {
   async function setup() {
     // A workspace is connected only for the target organization, so a lookup

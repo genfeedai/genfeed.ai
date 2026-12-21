@@ -136,13 +136,16 @@ describe('the Slack events webhook, for the Genfeed agent', () => {
         {
           provide: PrismaService,
           useValue: {
+            botAccountLink: {
+              findFirst: async () => ({ organizationId: 'org-1' }),
+            },
             credential: {
               findFirst: async ({
                 where,
               }: {
-                where: { externalId: string };
+                where: { externalId: string; organizationId?: string };
               }) =>
-                where.externalId === 'T1'
+                where.externalId === 'T1' && where.organizationId === 'org-1'
                   ? { accessToken: 'encrypted:xoxb-t1' }
                   : null,
               findMany: async ({ where }: { where: { externalId: string } }) =>

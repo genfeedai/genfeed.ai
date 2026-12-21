@@ -55,8 +55,19 @@ function press(fields: Record<string, unknown> = {}) {
   };
 }
 
-/** The real transport and API client, over a Slack that only records. */
-function setup(installations: Record<string, string> = { T1: 'xoxb-t1' }) {
+type Installation = { organizationId: string; teamId: string; token: string };
+
+/**
+ * The real transport and API client, over a Slack that only records.
+ * Installations are listed most recently updated first; links map a chat
+ * identity to the organization it is linked to.
+ */
+function setup(
+  installations: Installation[] = [
+    { organizationId: 'org-1', teamId: 'T1', token: 'xoxb-t1' },
+  ],
+  links: Record<string, string> = {},
+) {
   const requests: Array<{ body: unknown; token?: string; url: string }> = [];
   const http = {
     post: (
@@ -86,18 +97,36 @@ function setup(installations: Record<string, string> = { T1: 'xoxb-t1' }) {
     },
   };
   const findFirst = vi.fn(
-    async ({ where }: { where: { externalId: string } }) => {
-      const token = installations[where.externalId];
-      return token ? { accessToken: `encrypted:${token}` } : null;
+    async ({
+      where,
+    }: {
+      where: { externalId: string; organizationId?: string };
+    }) => {
+      const installation = installations.find(
+        ({ organizationId, teamId }) =>
+          teamId === where.externalId &&
+          (where.organizationId === undefined ||
+            organizationId === where.organizationId),
+      );
+      return installation
+        ? { accessToken: `encrypted:${installation.token}` }
+        : null;
     },
   );
+  const findLink = async ({ where }: { where: { remoteUserId: string } }) => {
+    const organizationId = links[where.remoteUserId];
+    return organizationId ? { organizationId } : null;
+  };
   const transport = new SlackChatTransport(
     new SlackBotApiService(
       asConfigService({ get: () => undefined }),
       http as unknown as HttpService,
     ),
     cacheService as unknown as CacheService,
-    asPrismaService({ credential: { findFirst } }),
+    asPrismaService({
+      botAccountLink: { findFirst: findLink },
+      credential: { findFirst },
+    }),
     createMockLogger(),
   );
   return { findFirst, requests, transport };
@@ -177,10 +206,10 @@ describe('SlackChatTransport', () => {
 
   describe('answering', () => {
     it('writes in the person’s direct message with the token of their workspace', async () => {
-      const { findFirst, requests, transport } = setup({
-        T1: 'xoxb-t1',
-        T2: 'xoxb-t2',
-      });
+      const { findFirst, requests, transport } = setup([
+        { organizationId: 'org-1', teamId: 'T1', token: 'xoxb-t1' },
+        { organizationId: 'org-2', teamId: 'T2', token: 'xoxb-t2' },
+      ]);
 
       await transport.sendText('T2:U555', 'Ready <now> & then', {
         buttons: [{ data: 'post-abc:1', label: 'Publish' }],
@@ -232,6 +261,40 @@ describe('SlackChatTransport', () => {
       });
     });
 
+    it('answers a linked person through their own organization when several share the workspace', async () => {
+      const { requests, transport } = setup(
+        [
+          { organizationId: 'org-b', teamId: 'T1', token: 'xoxb-org-b' },
+          { organizationId: 'org-a', teamId: 'T1', token: 'xoxb-org-a' },
+        ],
+        { 'T1:U555': 'org-a', 'T1:U777': 'org-b' },
+      );
+
+      await transport.sendText('T1:U555', 'For A');
+      await transport.sendText('T1:U777', 'For B');
+
+      expect(
+        requests
+          .filter(({ url }) => url.endsWith('/chat.postMessage'))
+          .map(({ body, token }) => [token, (body as { text: string }).text]),
+      ).toEqual([
+        ['xoxb-org-a', 'For A'],
+        ['xoxb-org-b', 'For B'],
+      ]);
+    });
+
+    it('never answers a linked person through another organization in the workspace', async () => {
+      const { requests, transport } = setup(
+        [{ organizationId: 'org-b', teamId: 'T1', token: 'xoxb-org-b' }],
+        { 'T1:U555': 'org-a' },
+      );
+
+      await expect(transport.sendText('T1:U555', 'Ready')).rejects.toThrow(
+        'reconnect Slack',
+      );
+      expect(requests).toHaveLength(0);
+    });
+
     it('splits a long answer and puts the buttons on the last part only', async () => {
       const { requests, transport } = setup();
 
@@ -261,7 +324,7 @@ describe('SlackChatTransport', () => {
     });
 
     it('fails when no brand installed the app in the workspace', async () => {
-      const { requests, transport } = setup({});
+      const { requests, transport } = setup([]);
 
       await expect(transport.sendText('T1:U555', 'Ready')).rejects.toThrow(
         'No brand has installed the Slack app in this workspace',
@@ -321,7 +384,7 @@ describe('SlackChatTransport', () => {
     });
 
     it('does not fail the message when the pointer cannot be sent', async () => {
-      const { transport } = setup({});
+      const { transport } = setup([]);
 
       await expect(
         transport.pointToDirectMessages({

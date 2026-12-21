@@ -2240,6 +2240,7 @@
         "description": "Los mensajes de esta cuenta de {platform} actuarán por ti en {organization}. Conéctala solo si abriste este enlace desde tu propio chat.",
         "action": "Conectar cuenta",
         "notMember": "No eres miembro activo de este espacio de trabajo.",
+        "reconnectSlack": "Vuelve a conectar Slack desde una de tus marcas en este espacio de trabajo de Slack para que Genfeed pueda chatear contigo allí y luego conecta de nuevo.",
         "error": "La cuenta no se conectó. Inténtalo de nuevo."
       },
       "taken": {

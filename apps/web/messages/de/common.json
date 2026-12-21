@@ -2240,6 +2240,7 @@
         "description": "Nachrichten von diesem {platform}-Konto handeln für dich in {organization}. Verbinde es nur, wenn du diesen Link aus deinem eigenen Chat geöffnet hast.",
         "action": "Konto verbinden",
         "notMember": "Du bist kein aktives Mitglied dieses Arbeitsbereichs.",
+        "reconnectSlack": "Verbinde Slack erneut über eine deiner Marken in diesem Slack-Arbeitsbereich, damit Genfeed dort mit dir chatten kann, und verbinde dann noch einmal.",
         "error": "Das Konto wurde nicht verbunden. Versuche es erneut."
       },
       "taken": {
