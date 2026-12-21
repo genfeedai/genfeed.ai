@@ -8,6 +8,12 @@ import {
   toExternalToolCallMetadata,
 } from '@api/collections/agent-threads/utils/agent-thread-external-runtime.util';
 import {
+  readLatestThreadExecutions,
+  readThreadAssetCandidates,
+  readThreadListSnapshots,
+  type ThreadAssetCandidate,
+} from '@api/collections/agent-threads/utils/agent-thread-list-reads.util';
+import {
   AGENT_THREAD_MODEL_CHOICES_CONFIG_KEY,
   readAgentThreadModelChoices,
 } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
@@ -34,7 +40,6 @@ import {
   AgentThreadKind,
   AgentThreadMode,
   AgentThreadStatus,
-  IngredientCategory,
 } from '@genfeedai/contracts';
 import {
   AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
@@ -66,6 +71,7 @@ type AgentThreadSummary = Partial<{
   decisionHref: string;
   lastActivityAt: string;
   lastAssistantPreview: string;
+  lastGeneratedAssetThumbnailUrl: string;
   lastGeneratedAssetUrl: string;
   pendingInputCount: number;
   runId: string;
@@ -78,35 +84,6 @@ type AgentThreadSummary = Partial<{
   statusSequence: number;
 }>;
 
-type ThreadGeneratedAsset = {
-  createdAt: string;
-  url: string;
-};
-
-/**
- * One row of the thread -> execution join. `threadId` is the execution column
- * promoted from `result.metadata.threadId` (written by `AgentOrchestratorService`).
- */
-type ThreadExecutionRow = {
-  createdAt?: Date;
-  id: string;
-  status: string;
-  threadId: string;
-};
-
-const LIST_THUMB_INGREDIENT_CATEGORIES: IngredientCategory[] = [
-  IngredientCategory.AVATAR,
-  IngredientCategory.GIF,
-  IngredientCategory.IMAGE,
-  IngredientCategory.IMAGE_EDIT,
-];
-
-/**
- * Upper bound on the thread -> execution scan. Rows arrive newest-first, so
- * both consumers (latest run status, latest generated thumbnail) stay correct
- * under the bound; only very old executions of very chatty threads fall out.
- */
-const THREAD_EXECUTION_SCAN_LIMIT = 500;
 /** Threads evaluated per round trip while collecting agent runs. */
 const AGENT_RUN_SCAN_BATCH_SIZE = 50;
 
@@ -561,39 +538,14 @@ export class AgentThreadsService extends BaseService<
       return threads as AgentThreadWithSummary[];
     }
 
-    const snapshots = await this.prisma.agentThreadSnapshot.findMany({
-      where: scopedWhere(organizationId, { threadId: { in: threadIds } }),
-    });
-
-    const snapshotsByThreadId = new Map(
-      snapshots.map((snapshot) => [
-        String((snapshot as Record<string, unknown>).threadId),
-        this.normalizeSnapshot(snapshot as unknown as Record<string, unknown>),
-      ]),
-    );
-    const executionRows = await this.findExecutionsByThreadIds(
-      organizationId,
-      threadIds,
-    );
-    // Rows arrive newest-first, so the first row per thread is that thread's
-    // latest execution.
-    const latestExecutionsByThreadId = new Map<string, WorkflowExecutionRecord>(
-      executionRows
-        .map(
-          (row) =>
-            [
-              row.threadId,
-              { createdAt: row.createdAt, id: row.id, status: row.status },
-            ] as const,
-        )
-        .reverse(),
-    );
-    const latestAssetsByThreadId = options.includeGeneratedAssets
-      ? await this.findLatestGeneratedAssetsByThreadIds(
-          organizationId,
-          new Map(executionRows.map((row) => [row.id, row.threadId])),
-        )
-      : new Map<string, ThreadGeneratedAsset>();
+    const [snapshotsByThreadId, latestExecutionsByThreadId, assetsByThreadId] =
+      await Promise.all([
+        readThreadListSnapshots(this.prisma, organizationId, threadIds),
+        readLatestThreadExecutions(this.prisma, organizationId, threadIds),
+        options.includeGeneratedAssets
+          ? readThreadAssetCandidates(this.prisma, organizationId, threadIds)
+          : new Map<string, ThreadAssetCandidate[]>(),
+      ]);
     const brandLabelsById = options.includeBrandLabels
       ? await this.findBrandLabelsByIds(
           organizationId,
@@ -617,7 +569,7 @@ export class AgentThreadsService extends BaseService<
           String(thread.id),
           snapshot,
           latestExecution,
-          latestAssetsByThreadId.get(String(thread.id)),
+          assetsByThreadId.get(String(thread.id)),
         ),
       };
     }) as AgentThreadWithSummary[];
@@ -715,10 +667,10 @@ export class AgentThreadsService extends BaseService<
     threadId: string,
     snapshot?: AgentThreadSnapshotDocument | null,
     latestExecution?: WorkflowExecutionRecord | null,
-    latestAsset?: ThreadGeneratedAsset,
+    assets: ThreadAssetCandidate[] = [],
   ): AgentThreadSummary {
     const lastGeneratedAsset = resolveLastGeneratedAsset({
-      ingredient: latestAsset,
+      ingredient: assets[0],
       metadata: snapshot
         ? readRecordOrUndefined(snapshot.lastAssistantMessage)?.metadata
         : undefined,
@@ -729,6 +681,14 @@ export class AgentThreadsService extends BaseService<
           )
         : undefined,
     });
+
+    // Only a generated image has a thumbnail; the reply may name its original
+    // or the thumbnail itself.
+    const lastGeneratedAssetThumbnailUrl = assets.find(
+      (asset) =>
+        asset.url === lastGeneratedAsset?.url ||
+        asset.thumbnailUrl === lastGeneratedAsset?.url,
+    )?.thumbnailUrl;
 
     const {
       activeRun,
@@ -746,6 +706,7 @@ export class AgentThreadsService extends BaseService<
           runtimeState === AgentRuntimeState.RUNNING ? 'running' : null,
         decisionHref: `${APP_ROUTES.AGENT.ROOT}/${threadId}`,
         lastActivityAt: latestExecution?.createdAt?.toISOString(),
+        lastGeneratedAssetThumbnailUrl,
         lastGeneratedAssetUrl: lastGeneratedAsset?.url,
         pendingInputCount,
         runId: latestExecution?.id,
@@ -801,6 +762,7 @@ export class AgentThreadsService extends BaseService<
         ? (latestExecution?.createdAt?.toISOString() ?? lastActivityAt)
         : lastActivityAt,
       lastAssistantPreview: lastAssistantPreview?.slice(0, 280),
+      lastGeneratedAssetThumbnailUrl,
       lastGeneratedAssetUrl: lastGeneratedAsset?.url,
       pendingInputCount,
       runId: latestExecution?.id ?? readStringField(activeRun, 'runId'),
@@ -827,87 +789,13 @@ export class AgentThreadsService extends BaseService<
     organizationId: string,
     threadId: string,
   ): Promise<WorkflowExecutionRecord | null> {
-    const [row] = await this.findExecutionsByThreadIds(
-      organizationId,
-      [threadId],
-      1,
-    );
-    return row
-      ? { createdAt: row.createdAt, id: row.id, status: row.status }
-      : null;
-  }
-
-  /** Latest workflow executions for the listed threads, newest first. */
-  private async findExecutionsByThreadIds(
-    organizationId: string,
-    threadIds: string[],
-    limit = THREAD_EXECUTION_SCAN_LIMIT,
-  ): Promise<ThreadExecutionRow[]> {
-    if (threadIds.length === 0) {
-      return [];
-    }
-
-    // Served by `workflow_executions_thread_created_idx`; no `result` blob is read.
-    const rows = await this.prisma.workflowExecution.findMany({
+    const [row] = await this.prisma.workflowExecution.findMany({
       orderBy: { createdAt: 'desc' },
-      select: { createdAt: true, id: true, status: true, threadId: true },
-      take: limit,
-      where: {
-        isDeleted: false,
-        organizationId,
-        threadId: { in: threadIds },
-      },
+      select: { createdAt: true, id: true, status: true },
+      take: 1,
+      where: scopedWhere(organizationId, { threadId }),
     });
-    return rows.flatMap(({ threadId, ...row }) =>
-      threadId ? [{ ...row, threadId }] : [],
-    );
-  }
-
-  private async findLatestGeneratedAssetsByThreadIds(
-    organizationId: string,
-    threadIdByExecutionId: Map<string, string>,
-  ): Promise<Map<string, ThreadGeneratedAsset>> {
-    const executionIds = [...threadIdByExecutionId.keys()];
-    if (executionIds.length === 0) {
-      return new Map();
-    }
-
-    const ingredients = await this.prisma.ingredient.findMany({
-      orderBy: { createdAt: 'desc' },
-      select: {
-        cdnUrl: true,
-        createdAt: true,
-        workflowExecutionId: true,
-      },
-      where: scopedWhere(organizationId, {
-        category: { in: LIST_THUMB_INGREDIENT_CATEGORIES },
-        // `cdnUrl` is derived from `s3Key`, so filter on the stored key.
-        s3Key: { not: null },
-        workflowExecutionId: { in: executionIds },
-      }),
-    });
-
-    const latestByThreadId = new Map<string, ThreadGeneratedAsset>();
-
-    for (const ingredient of ingredients) {
-      const threadId = ingredient.workflowExecutionId
-        ? threadIdByExecutionId.get(ingredient.workflowExecutionId)
-        : undefined;
-      const url = ingredient.cdnUrl;
-      if (!threadId || !url || latestByThreadId.has(threadId)) {
-        continue;
-      }
-
-      latestByThreadId.set(threadId, {
-        createdAt:
-          ingredient.createdAt instanceof Date
-            ? ingredient.createdAt.toISOString()
-            : String(ingredient.createdAt),
-        url,
-      });
-    }
-
-    return latestByThreadId;
+    return row ?? null;
   }
 
   private async findBrandLabelsByIds(
@@ -974,20 +862,5 @@ export class AgentThreadsService extends BaseService<
     }
     const value = Date.parse(lastActivityAt);
     return Number.isFinite(value) && value >= cutoffMs;
-  }
-
-  private normalizeSnapshot(
-    record: Record<string, unknown>,
-  ): AgentThreadSnapshotDocument {
-    const data = readRecordOrUndefined(record.data) ?? {};
-
-    return {
-      ...(record as unknown as AgentThreadSnapshotDocument),
-      organization:
-        typeof record.organizationId === 'string'
-          ? record.organizationId
-          : undefined,
-      ...(data as Partial<AgentThreadSnapshotDocument>),
-    };
   }
 }

@@ -39,7 +39,11 @@ export default function AgentThreadPicture({
       name={title}
       shape="square"
       size="md"
-      src={asset?.kind === 'image' ? asset.url : null}
+      src={
+        asset?.kind === 'image'
+          ? (thread.lastGeneratedAssetThumbnailUrl ?? asset.url)
+          : null
+      }
     >
       {asset?.kind === 'video' ? (
         <span

@@ -13,6 +13,33 @@ import { AgentThreadStatus } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
+// The list reads are SQL, proved in agent-threads.list.postgres.spec.ts. Here
+// they answer from rows, so these tests cover what the service makes of them.
+const listReads = vi.hoisted(() => ({
+  readLatestThreadExecutions: vi.fn(),
+  readThreadAssetCandidates: vi.fn(),
+  readThreadListSnapshots: vi.fn(),
+}));
+
+vi.mock(
+  '@api/collections/agent-threads/utils/agent-thread-list-reads.util',
+  () => listReads,
+);
+
+const snapshotsByThreadId = (
+  rows: { data: Record<string, unknown>; threadId: string }[],
+) =>
+  new Map(rows.map(({ data, threadId }) => [threadId, { ...data, threadId }]));
+
+const executionsByThreadId = (
+  rows: {
+    createdAt?: Date;
+    id: string;
+    status: string;
+    threadId: string;
+  }[],
+) => new Map(rows.map(({ threadId, ...row }) => [threadId, row]));
+
 type AgentThreadDelegate = {
   count: ReturnType<typeof vi.fn>;
   create: ReturnType<typeof vi.fn>;
@@ -35,9 +62,6 @@ describe('AgentThreadsService Prisma row contract', () => {
   let brandDelegate: { findMany: ReturnType<typeof vi.fn> };
   let memoryDelegate: { findMany: ReturnType<typeof vi.fn> };
   let delegate: AgentThreadDelegate;
-  let ingredientDelegate: { findMany: ReturnType<typeof vi.fn> };
-  let executionFindMany: ReturnType<typeof vi.fn>;
-  let snapshotDelegate: { findMany: ReturnType<typeof vi.fn> };
   let service: AgentThreadsService;
 
   beforeEach(() => {
@@ -51,18 +75,18 @@ describe('AgentThreadsService Prisma row contract', () => {
       updateMany: vi.fn().mockResolvedValue({ count: 2 }),
     };
     memoryDelegate = { findMany: vi.fn().mockResolvedValue([]) };
-    ingredientDelegate = { findMany: vi.fn().mockResolvedValue([]) };
-    executionFindMany = vi.fn().mockResolvedValue([]);
-    snapshotDelegate = { findMany: vi.fn().mockResolvedValue([]) };
+    listReads.readLatestThreadExecutions.mockReset();
+    listReads.readLatestThreadExecutions.mockResolvedValue(new Map());
+    listReads.readThreadAssetCandidates.mockReset();
+    listReads.readThreadAssetCandidates.mockResolvedValue(new Map());
+    listReads.readThreadListSnapshots.mockReset();
+    listReads.readThreadListSnapshots.mockResolvedValue(new Map());
 
     service = new AgentThreadsService(
       asPrismaService({
         agentMemory: memoryDelegate,
         agentThread: delegate,
-        agentThreadSnapshot: snapshotDelegate,
         brand: brandDelegate,
-        ingredient: ingredientDelegate,
-        workflowExecution: { findMany: executionFindMany },
       }),
       createMockLogger(),
       {
@@ -189,9 +213,11 @@ describe('AgentThreadsService Prisma row contract', () => {
       }),
     });
     // Snapshots, executions and brand labels are only looked up for the page.
-    expect(snapshotDelegate.findMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({ threadId: { in: ['thread-3'] } }),
-    });
+    expect(listReads.readThreadListSnapshots).toHaveBeenCalledWith(
+      expect.anything(),
+      'org-1',
+      ['thread-3'],
+    );
     expect(result).toMatchObject({
       hasNextPage: false,
       hasPrevPage: true,
@@ -213,8 +239,8 @@ describe('AgentThreadsService Prisma row contract', () => {
     );
 
     expect(result.docs).toEqual([]);
-    expect(snapshotDelegate.findMany).not.toHaveBeenCalled();
-    expect(executionFindMany).not.toHaveBeenCalled();
+    expect(listReads.readThreadListSnapshots).not.toHaveBeenCalled();
+    expect(listReads.readLatestThreadExecutions).not.toHaveBeenCalled();
   });
 
   it('leaves the thread query unfiltered by source when source is omitted', async () => {
@@ -319,29 +345,39 @@ describe('AgentThreadsService Prisma row contract', () => {
         userId: 'user-1',
       },
     ]);
-    snapshotDelegate.findMany.mockResolvedValue([
-      {
-        data: {
-          lastAssistantMessage: {
-            content: 'Three portraits are ready',
-            createdAt: '2026-08-19T12:00:00.000Z',
-            metadata: {},
+    listReads.readThreadListSnapshots.mockResolvedValue(
+      snapshotsByThreadId([
+        {
+          data: {
+            lastAssistantMessage: {
+              content: 'Three portraits are ready',
+              createdAt: '2026-08-19T12:00:00.000Z',
+              metadata: {},
+            },
           },
+          threadId: 'thread-1',
         },
-        threadId: 'thread-1',
-      },
-    ]);
-    executionFindMany.mockResolvedValue([
-      { id: 'execution-1', status: 'COMPLETED', threadId: 'thread-1' },
-    ]);
-    ingredientDelegate.findMany.mockResolvedValue([
-      {
-        category: 'IMAGE',
-        cdnUrl: 'https://cdn.test/portrait.png',
-        createdAt: new Date('2026-08-19T11:00:00.000Z'),
-        workflowExecutionId: 'execution-1',
-      },
-    ]);
+      ]),
+    );
+    listReads.readLatestThreadExecutions.mockResolvedValue(
+      executionsByThreadId([
+        { id: 'execution-1', status: 'COMPLETED', threadId: 'thread-1' },
+      ]),
+    );
+    listReads.readThreadAssetCandidates.mockResolvedValue(
+      new Map([
+        [
+          'thread-1',
+          [
+            {
+              createdAt: '2026-08-19T11:00:00.000Z',
+              thumbnailUrl: 'https://cdn.test/portrait.webp',
+              url: 'https://cdn.test/portrait.png',
+            },
+          ],
+        ],
+      ]),
+    );
     brandDelegate.findMany.mockResolvedValue([
       { id: 'brand-curie', label: 'Curie' },
     ]);
@@ -355,47 +391,12 @@ describe('AgentThreadsService Prisma row contract', () => {
       FIRST_PAGE,
     );
 
-    expect(ingredientDelegate.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          isDeleted: false,
-          organizationId: 'org-1',
-          workflowExecutionId: { in: ['execution-1'] },
-        }),
-      }),
-    );
     expect(result.docs[0]).toEqual(
       expect.objectContaining({
         brandLabel: 'Curie',
         lastAssistantPreview: 'Three portraits are ready',
+        lastGeneratedAssetThumbnailUrl: 'https://cdn.test/portrait.webp',
         lastGeneratedAssetUrl: 'https://cdn.test/portrait.png',
-      }),
-    );
-  });
-
-  it('looks executions up by the promoted thread column, without the result blob', async () => {
-    delegate.findMany.mockResolvedValue([
-      { id: 'thread-1', organizationId: 'org-1', userId: 'user-1' },
-    ]);
-    snapshotDelegate.findMany.mockResolvedValue([]);
-
-    await service.getUserThreads(
-      'user-1',
-      'org-1',
-      undefined,
-      undefined,
-      undefined,
-      FIRST_PAGE,
-    );
-
-    expect(executionFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        select: { createdAt: true, id: true, status: true, threadId: true },
-        where: {
-          isDeleted: false,
-          organizationId: 'org-1',
-          threadId: { in: ['thread-1'] },
-        },
       }),
     );
   });
@@ -409,30 +410,32 @@ describe('AgentThreadsService Prisma row contract', () => {
         userId: 'user-1',
       },
     ]);
-    snapshotDelegate.findMany.mockResolvedValue([
-      {
-        data: {
-          lastAssistantMessage: {
-            content: '   ',
-            createdAt: '2026-08-19T12:05:00.000Z',
-            metadata: {},
-          },
-          timeline: [
-            {
-              createdAt: '2026-08-19T12:00:00.000Z',
-              detail: 'Your publish-ready draft is complete.',
-              kind: 'assistant',
-            },
-            {
+    listReads.readThreadListSnapshots.mockResolvedValue(
+      snapshotsByThreadId([
+        {
+          data: {
+            lastAssistantMessage: {
+              content: '   ',
               createdAt: '2026-08-19T12:05:00.000Z',
-              detail: '   ',
-              kind: 'assistant',
+              metadata: {},
             },
-          ],
+            timeline: [
+              {
+                createdAt: '2026-08-19T12:00:00.000Z',
+                detail: 'Your publish-ready draft is complete.',
+                kind: 'assistant',
+              },
+              {
+                createdAt: '2026-08-19T12:05:00.000Z',
+                detail: '   ',
+                kind: 'assistant',
+              },
+            ],
+          },
+          threadId: 'thread-1',
         },
-        threadId: 'thread-1',
-      },
-    ]);
+      ]),
+    );
 
     const result = await service.getUserThreads(
       'user-1',
@@ -460,20 +463,24 @@ describe('AgentThreadsService Prisma row contract', () => {
         userId: 'user-1',
       },
     ]);
-    snapshotDelegate.findMany.mockResolvedValue([
-      {
-        data: {
-          activeRun: {
-            runId: 'run-1',
-            status: 'running',
+    listReads.readThreadListSnapshots.mockResolvedValue(
+      snapshotsByThreadId([
+        {
+          data: {
+            activeRun: {
+              runId: 'run-1',
+              status: 'running',
+            },
           },
+          threadId: 'thread-1',
         },
-        threadId: 'thread-1',
-      },
-    ]);
-    executionFindMany.mockResolvedValue([
-      { id: 'execution-1', status: 'COMPLETED', threadId: 'thread-1' },
-    ]);
+      ]),
+    );
+    listReads.readLatestThreadExecutions.mockResolvedValue(
+      executionsByThreadId([
+        { id: 'execution-1', status: 'COMPLETED', threadId: 'thread-1' },
+      ]),
+    );
 
     const result = await service.getUserThreads(
       'user-1',
@@ -508,21 +515,27 @@ describe('AgentThreadsService Prisma row contract', () => {
         userId: 'user-1',
       },
     ]);
-    snapshotDelegate.findMany.mockResolvedValue([
-      {
-        data: {
-          activeRun: { runId: 'run-wait', status: 'running' },
-          pendingInputRequests: [
-            { prompt: 'Pick a format', requestId: 'input-1', title: 'Format' },
-          ],
+    listReads.readThreadListSnapshots.mockResolvedValue(
+      snapshotsByThreadId([
+        {
+          data: {
+            activeRun: { runId: 'run-wait', status: 'running' },
+            pendingInputRequests: [
+              {
+                prompt: 'Pick a format',
+                requestId: 'input-1',
+                title: 'Format',
+              },
+            ],
+          },
+          threadId: 'thread-wait',
         },
-        threadId: 'thread-wait',
-      },
-      {
-        data: { activeRun: { runId: 'run-idle', status: 'completed' } },
-        threadId: 'thread-idle',
-      },
-    ]);
+        {
+          data: { activeRun: { runId: 'run-idle', status: 'completed' } },
+          threadId: 'thread-idle',
+        },
+      ]),
+    );
 
     const runs = await service.listAgentRuns('user-1', 'org-1', undefined, 50);
 
@@ -545,12 +558,16 @@ describe('AgentThreadsService Prisma row contract', () => {
     delegate.findMany
       .mockResolvedValueOnce(batch('first'))
       .mockResolvedValueOnce(batch('second'));
-    snapshotDelegate.findMany.mockImplementation(
-      async ({ where }: { where: { threadId: { in: string[] } } }) =>
-        where.threadId.in.map((threadId) => ({
-          data: { activeRun: { runId: `run-${threadId}`, status: 'running' } },
-          threadId,
-        })),
+    listReads.readThreadListSnapshots.mockImplementation(
+      async (_prisma: unknown, _organizationId: string, threadIds: string[]) =>
+        snapshotsByThreadId(
+          threadIds.map((threadId) => ({
+            data: {
+              activeRun: { runId: `run-${threadId}`, status: 'running' },
+            },
+            threadId,
+          })),
+        ),
     );
 
     const runs = await service.listAgentRuns('user-1', 'org-1', undefined, 60);
@@ -569,7 +586,7 @@ describe('AgentThreadsService Prisma row contract', () => {
       }),
     );
     // Run rows need neither thumbnails nor every thread's brand name.
-    expect(ingredientDelegate.findMany).not.toHaveBeenCalled();
+    expect(listReads.readThreadAssetCandidates).not.toHaveBeenCalled();
   });
 
   it('labels only the returned runs with their brand', async () => {
@@ -587,16 +604,18 @@ describe('AgentThreadsService Prisma row contract', () => {
         userId: 'user-1',
       },
     ]);
-    snapshotDelegate.findMany.mockResolvedValue([
-      {
-        data: { activeRun: { runId: 'run-1', status: 'running' } },
-        threadId: 'thread-1',
-      },
-      {
-        data: { activeRun: { runId: 'run-idle', status: 'completed' } },
-        threadId: 'thread-idle',
-      },
-    ]);
+    listReads.readThreadListSnapshots.mockResolvedValue(
+      snapshotsByThreadId([
+        {
+          data: { activeRun: { runId: 'run-1', status: 'running' } },
+          threadId: 'thread-1',
+        },
+        {
+          data: { activeRun: { runId: 'run-idle', status: 'completed' } },
+          threadId: 'thread-idle',
+        },
+      ]),
+    );
     brandDelegate.findMany.mockResolvedValue([
       { id: 'brand-curie', label: 'Curie' },
     ]);
@@ -618,14 +637,16 @@ describe('AgentThreadsService Prisma row contract', () => {
     delegate.findMany.mockResolvedValue([
       { id: 'thread-queued', organizationId: 'org-1', userId: 'user-1' },
     ]);
-    executionFindMany.mockResolvedValue([
-      {
-        id: 'execution-new',
-        status: 'PENDING',
-        threadId: 'thread-queued',
-        createdAt: new Date(),
-      },
-    ]);
+    listReads.readLatestThreadExecutions.mockResolvedValue(
+      executionsByThreadId([
+        {
+          id: 'execution-new',
+          status: 'PENDING',
+          threadId: 'thread-queued',
+          createdAt: new Date(),
+        },
+      ]),
+    );
     const runs = await service.listAgentRuns('user-1', 'org-1', undefined, 50);
     expect(runs).toEqual([
       expect.objectContaining({
@@ -640,20 +661,24 @@ describe('AgentThreadsService Prisma row contract', () => {
     delegate.findMany.mockResolvedValue([
       { id: 'thread-queued', organizationId: 'org-1', userId: 'user-1' },
     ]);
-    snapshotDelegate.findMany.mockResolvedValue([
-      {
-        threadId: 'thread-queued',
-        data: { activeRun: { runId: 'execution-old', status: 'failed' } },
-      },
-    ]);
-    executionFindMany.mockResolvedValue([
-      {
-        id: 'execution-new',
-        status: 'PENDING',
-        threadId: 'thread-queued',
-        createdAt: new Date(),
-      },
-    ]);
+    listReads.readThreadListSnapshots.mockResolvedValue(
+      snapshotsByThreadId([
+        {
+          threadId: 'thread-queued',
+          data: { activeRun: { runId: 'execution-old', status: 'failed' } },
+        },
+      ]),
+    );
+    listReads.readLatestThreadExecutions.mockResolvedValue(
+      executionsByThreadId([
+        {
+          id: 'execution-new',
+          status: 'PENDING',
+          threadId: 'thread-queued',
+          createdAt: new Date(),
+        },
+      ]),
+    );
     const runs = await service.listAgentRuns('user-1', 'org-1', undefined, 50);
     expect(runs).toEqual([
       expect.objectContaining({ id: 'execution-new', runtimeState: 'running' }),
@@ -665,26 +690,30 @@ describe('AgentThreadsService Prisma row contract', () => {
       delegate.findMany.mockResolvedValue([
         { id: 'thread-stopped', organizationId: 'org-1', userId: 'user-1' },
       ]);
-      snapshotDelegate.findMany.mockResolvedValue([
-        {
-          threadId: 'thread-stopped',
-          data: {
-            activeRun: { runId: 'execution-stopped', status: 'running' },
-            pendingInputRequests: [
-              { requestId: 'obsolete', title: 'Old question' },
-            ],
-            latestProposedPlan: { awaitingApproval: true },
+      listReads.readThreadListSnapshots.mockResolvedValue(
+        snapshotsByThreadId([
+          {
+            threadId: 'thread-stopped',
+            data: {
+              activeRun: { runId: 'execution-stopped', status: 'running' },
+              pendingInputRequests: [
+                { requestId: 'obsolete', title: 'Old question' },
+              ],
+              latestProposedPlan: { awaitingApproval: true },
+            },
           },
-        },
-      ]);
-      executionFindMany.mockResolvedValue([
-        {
-          id: 'execution-stopped',
-          status,
-          threadId: 'thread-stopped',
-          createdAt: new Date(),
-        },
-      ]);
+        ]),
+      );
+      listReads.readLatestThreadExecutions.mockResolvedValue(
+        executionsByThreadId([
+          {
+            id: 'execution-stopped',
+            status,
+            threadId: 'thread-stopped',
+            createdAt: new Date(),
+          },
+        ]),
+      );
       const threads = await service.getUserThreads(
         'user-1',
         'org-1',
