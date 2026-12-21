@@ -1,6 +1,5 @@
 import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
-import { fixedStepCredits } from '@api/collections/workflows/utils/workflow-fixed-price-step.util';
 import type {
   PipelineModelCharge,
   PipelineMusicCharge,
@@ -83,24 +82,6 @@ export class PipelineChargeService {
         credits,
         description: `Music generation: ${model}`,
         source: ActivitySource.MUSIC_GENERATION,
-      },
-      work,
-    );
-  }
-
-  /** The flat price of the workflow speech step. */
-  async chargeSpeech<T>(
-    context: StepExecutionContext,
-    work: () => Promise<T>,
-  ): Promise<T> {
-    if (!usesMeteredCredits()) return work();
-
-    return this.charge(
-      context,
-      {
-        credits: fixedStepCredits('textToSpeech'),
-        description: 'Voice generation',
-        source: ActivitySource.VOICE_GENERATION,
       },
       work,
     );

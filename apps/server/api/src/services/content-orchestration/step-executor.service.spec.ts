@@ -9,6 +9,7 @@ import type {
 import { createPipelineChargeLedger } from '@api/services/content-orchestration/pipeline-charge.fixture';
 import { StepExecutorService } from '@api/services/content-orchestration/step-executor.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
+import { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
 import { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
@@ -61,6 +62,10 @@ describe('StepExecutorService', () => {
 
   beforeEach(async () => {
     mockByokService = {
+      lookupApiKeyWithIdentity: vi.fn().mockResolvedValue({
+        apiKey: 'own-key',
+        credentialId: 'credential-1',
+      }),
       resolveApiKey: vi.fn(),
     };
     mockFalService = {
@@ -106,6 +111,9 @@ describe('StepExecutorService', () => {
         mockFalService as unknown as FalService,
         mockHiggsFieldService as unknown as HiggsFieldService,
         mockElevenLabsService as unknown as ElevenLabsService,
+        new ElevenLabsConnectionService(
+          mockByokService as unknown as ByokService,
+        ),
         mockManagedInferenceRuntimeService as unknown as ManagedInferenceRuntimeService,
         mockMusicGenerationService as unknown as MusicGenerationService,
         mockMusicProviderRegistry as unknown as MusicGenerationProviderRegistryService,
@@ -370,7 +378,26 @@ describe('StepExecutorService', () => {
         'voice-1',
         'Hello world',
         'org-123',
+        undefined,
+        'own-key',
       );
+    });
+
+    it('refuses narration without the own ElevenLabs key', async () => {
+      mockByokService.lookupApiKeyWithIdentity.mockResolvedValue(undefined);
+
+      await expect(
+        service.execute(
+          {
+            model: MusicTaskModel.ELEVENLABS,
+            text: 'Hello world',
+            type: 'text-to-speech',
+            voiceId: 'voice-1',
+          },
+          baseContext,
+        ),
+      ).rejects.toThrow('Connect your ElevenLabs account');
+      expect(mockElevenLabsService.textToSpeech).not.toHaveBeenCalled();
     });
 
     it('should throw if no text provided', async () => {
@@ -795,6 +822,8 @@ describe('StepExecutorService', () => {
         'voice-1',
         'Step text',
         'org-123',
+        undefined,
+        'own-key',
       );
     });
 
@@ -816,6 +845,8 @@ describe('StepExecutorService', () => {
         'voice-1',
         'Global prompt',
         'org-123',
+        undefined,
+        'own-key',
       );
     });
   });
@@ -919,13 +950,20 @@ describe('StepExecutorService', () => {
 
     it.each([
       ['image', imageStep, 8],
-      ['speech', speechStep, 3],
       ['music', musicStep, 12],
     ])('charges one %s step once', async (_name, step, credits) => {
       await service.execute(step, baseContext);
 
       expect(ledger.charges).toEqual([credits]);
       expect(ledger.heldCredits()).toBe(0);
+    });
+
+    it('does not charge narration on the own ElevenLabs key', async () => {
+      useLedger({ balance: 0 });
+
+      await service.execute(speechStep, baseContext);
+
+      expect(ledger.charges).toEqual([]);
     });
 
     it('prices an image on the size it asks the provider for', async () => {
@@ -977,14 +1015,13 @@ describe('StepExecutorService', () => {
     it('refuses a step the balance cannot cover before calling the provider', async () => {
       useLedger({ balance: 1, catalogCredits: { [musicModel]: 12 } });
 
-      for (const step of [imageStep, speechStep, musicStep]) {
+      for (const step of [imageStep, musicStep]) {
         await expect(service.execute(step, baseContext)).rejects.toThrow(
           InsufficientCreditsException,
         );
       }
 
       expect(mockFalService.generateImage).not.toHaveBeenCalled();
-      expect(mockElevenLabsService.textToSpeech).not.toHaveBeenCalled();
       expect(mockMusicProviderRegistry.generate).not.toHaveBeenCalled();
       expect(ledger.balance()).toBe(1);
     });
