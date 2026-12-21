@@ -198,8 +198,14 @@ export class WorkflowExecutorService {
     );
   }
 
+  /**
+   * @param options.idempotencyKeyPrefix identifies the queued delivery: a
+   * redelivery finds the run it already created for each workflow and continues
+   * it instead of starting another.
+   */
   async handleTriggerEvent(
     event: TriggerEvent,
+    options: { idempotencyKeyPrefix?: string } = {},
   ): Promise<WorkflowExecutionResult[]> {
     this.logger.log(`${this.logContext} handling trigger event`, {
       organizationId: event.organizationId,
@@ -236,13 +242,21 @@ export class WorkflowExecutorService {
     const results: WorkflowExecutionResult[] = [];
 
     for (const workflow of matchingWorkflows) {
+      const workflowId = String(
+        (workflow as unknown as Record<string, unknown>).id ??
+          (workflow as unknown as { id: string }).id,
+      );
       try {
-        results.push(await this.executeTriggeredWorkflow(workflow, event));
-      } catch (error) {
-        const workflowId = String(
-          (workflow as unknown as Record<string, unknown>).id ??
-            (workflow as unknown as { id: string }).id,
+        results.push(
+          await this.executeTriggeredWorkflow(
+            workflow,
+            event,
+            options.idempotencyKeyPrefix
+              ? `${options.idempotencyKeyPrefix}:${workflowId}`
+              : undefined,
+          ),
         );
+      } catch (error) {
         this.logger.error(
           `${this.logContext} workflow execution failed`,
           error,
@@ -465,12 +479,40 @@ export class WorkflowExecutorService {
   async executeTriggeredWorkflow(
     workflowDoc: WorkflowDocument,
     event: TriggerEvent,
+    idempotencyKey?: string,
   ): Promise<WorkflowExecutionResult> {
-    return this.executeWorkflowDocument(
-      workflowDoc,
-      event,
-      WorkflowExecutionTrigger.EVENT,
+    return (
+      (await this.continueKeyedExecution(event, idempotencyKey)) ??
+      this.executeWorkflowDocument(
+        workflowDoc,
+        event,
+        WorkflowExecutionTrigger.EVENT,
+        undefined,
+        undefined,
+        idempotencyKey,
+      )
     );
+  }
+
+  /**
+   * The run already recorded under this key, resumed if it is unfinished. Two
+   * deliveries racing past this check converge on one row through the unique
+   * (organizationId, idempotencyKey) constraint.
+   */
+  private async continueKeyedExecution(
+    event: TriggerEvent,
+    idempotencyKey: string | undefined,
+  ): Promise<WorkflowExecutionResult | null> {
+    if (!idempotencyKey) return null;
+    const existing = await this.executionsService.findOneSelect(
+      {
+        idempotencyKey,
+        isDeleted: false,
+        organizationId: event.organizationId,
+      },
+      { id: true },
+    );
+    return existing ? this.continueExistingExecution(existing.id, event) : null;
   }
 
   async executeManualWorkflow(
@@ -585,28 +627,6 @@ export class WorkflowExecutorService {
       );
     }
 
-    if (idempotencyKey) {
-      const existingExecution = await this.executionsService.findOneSelect(
-        { idempotencyKey, isDeleted: false, organizationId },
-        { id: true },
-      );
-      if (existingExecution) {
-        return {
-          execution: await this.continueExistingExecution(
-            existingExecution.id,
-            {
-              data: inputValues,
-              organizationId,
-              platform: 'manual',
-              type: 'manual',
-              userId,
-            },
-          ),
-          workflowLabel: this.documentService.getWorkflowLabel(workflowDoc),
-        };
-      }
-    }
-
     return {
       execution: await this.executeManualWorkflowDocument(
         workflowDoc,
@@ -630,19 +650,23 @@ export class WorkflowExecutorService {
     trigger: WorkflowExecutionTrigger = WorkflowExecutionTrigger.MANUAL,
     idempotencyKey?: string,
   ): Promise<WorkflowExecutionResult> {
-    return this.executeWorkflowDocument(
-      this.documentService.normalizeWorkflowDocument(workflowDoc),
-      {
-        data: inputValues,
-        organizationId,
-        platform: 'manual',
-        type: 'manual',
-        userId,
-      },
-      trigger,
-      metadata,
-      undefined,
-      idempotencyKey,
+    const event: TriggerEvent = {
+      data: inputValues,
+      organizationId,
+      platform: 'manual',
+      type: 'manual',
+      userId,
+    };
+    return (
+      (await this.continueKeyedExecution(event, idempotencyKey)) ??
+      this.executeWorkflowDocument(
+        this.documentService.normalizeWorkflowDocument(workflowDoc),
+        event,
+        trigger,
+        metadata,
+        undefined,
+        idempotencyKey,
+      )
     );
   }
 

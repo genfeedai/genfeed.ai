@@ -194,6 +194,7 @@ export class WorkflowExecutionProcessor extends WorkerHost {
             failedJobId: job.id,
           },
           organizationId: systemRun.input.organizationId,
+          idempotencyKey: this.buildDeliveryKey(job, 'queued-system-failure'),
           source: `workflow-failure:${systemRun.input.canonicalId}`,
           userId: systemRun.input.userId,
         });
@@ -363,7 +364,12 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     const prior = systemRun.priorExecution;
     const result = prior
       ? await this.continuePriorSystemRun(systemRun, prior)
-      : await this.systemWorkflowRunner.startWorkflow(systemRun.input);
+      : await this.systemWorkflowRunner.startWorkflow({
+          ...systemRun.input,
+          idempotencyKey:
+            systemRun.input.idempotencyKey ??
+            this.buildDeliveryKey(job, 'queued-system-run'),
+        });
     try {
       await job.updateData({
         ...job.data,
@@ -550,6 +556,18 @@ export class WorkflowExecutionProcessor extends WorkerHost {
   }
 
   /**
+   * Identifies one queued job across all of its deliveries. Job ids restart
+   * when Redis is flushed and custom ids are reused, so the creation time is
+   * part of the identity.
+   */
+  private buildDeliveryKey(
+    job: Job<WorkflowExecutionJobData>,
+    scope: 'queued-system-failure' | 'queued-system-run' | 'queued-trigger',
+  ): string {
+    return `${scope}:${job.queueName}:${job.id}:${job.timestamp}`;
+  }
+
+  /**
    * Process a trigger event: find matching workflows and execute them.
    * If any execution pauses for a delay, schedule the resume job.
    */
@@ -561,18 +579,11 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       throw new Error('Trigger job missing triggerEvent data');
     }
 
-    // BullMQ retries re-invoke this handler. Re-running handleTriggerEvent
-    // would create *new* executions and re-fire every completed side-effect
-    // node (publish, DM, credits). When a prior attempt recorded execution
-    // ids, continue those same executionIds so durable claims + hydrated
-    // nodeResults skip completed nodes (#2359).
-    if (
-      (job.attemptsMade ?? 0) > 0 &&
-      Array.isArray(priorExecutionIds) &&
-      priorExecutionIds.length > 0
-    ) {
+    // Only jobs queued before runs were keyed by delivery carry
+    // priorExecutionIds. Their executions have no key, so continue them by id.
+    if (Array.isArray(priorExecutionIds) && priorExecutionIds.length > 0) {
       this.logger.warn(
-        `${this.logContext} continuing prior executions on job retry (no new trigger fan-out)`,
+        `${this.logContext} continuing prior executions on redelivery (no new trigger fan-out)`,
         {
           attemptsMade: job.attemptsMade,
           jobId: job.id,
@@ -618,25 +629,14 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       };
     }
 
-    const results = await this.executorService.handleTriggerEvent(triggerEvent);
-
-    const executionIds = results
-      .map((r) => r.executionId)
-      .filter((id): id is string => typeof id === 'string' && id.length > 0);
-
-    if (executionIds.length > 0) {
-      try {
-        await job.updateData({
-          ...job.data,
-          priorExecutionIds: executionIds,
-        });
-      } catch (error: unknown) {
-        this.logger.warn(
-          `${this.logContext} failed to persist priorExecutionIds on job`,
-          { error, jobId: job.id },
-        );
-      }
-    }
+    // A redelivered job (retry, stall or worker crash) continues the runs it
+    // already started instead of repeating their side effects (#2359, #14153).
+    const results = await this.executorService.handleTriggerEvent(
+      triggerEvent,
+      {
+        idempotencyKeyPrefix: this.buildDeliveryKey(job, 'queued-trigger'),
+      },
+    );
 
     // Check for delay pauses — schedule resume jobs
     for (const result of results) {

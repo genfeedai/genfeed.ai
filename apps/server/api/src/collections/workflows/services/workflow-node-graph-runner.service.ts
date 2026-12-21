@@ -6,7 +6,10 @@ import { WorkflowEngineAdapterService } from '@api/collections/workflows/service
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { WorkflowExecutionProgressService } from '@api/collections/workflows/services/workflow-execution-progress.service';
 import { MAX_EXECUTION_NODES } from '@api/collections/workflows/services/workflow-executor.constants';
-import type { TriggerEvent } from '@api/collections/workflows/services/workflow-executor.types';
+import type {
+  DelayResumeJobData,
+  TriggerEvent,
+} from '@api/collections/workflows/services/workflow-executor.types';
 import {
   type WorkflowNodeClaimLease,
   WorkflowNodeClaimLeaseLostError,
@@ -164,6 +167,10 @@ export class WorkflowNodeGraphRunnerService {
       return initialized.result;
     }
     const state = initialized.state;
+    const parked = await this.findParkedRunResult(state);
+    if (parked) {
+      return parked;
+    }
     const pending = [...state.executionOrder];
     let earlyReturnResult: ExecutionRunResult | undefined;
     for (;;) {
@@ -353,6 +360,104 @@ export class WorkflowNodeGraphRunnerService {
       state.executionOrder = partialPlan.executionOrder;
     }
     return { kind: 'ready', state };
+  }
+
+  /**
+   * Re-entering a run that is still parked on a delay or a review gate (queue
+   * redelivery, provider callback) must leave it parked: hydration reads a
+   * paused delay as completed, and pausing a gate again would notify its
+   * reviewers a second time.
+   */
+  @Traced()
+  private async findParkedRunResult(
+    state: GraphExecutionState,
+  ): Promise<
+    (ExecutionRunResult & { _delayJobData?: DelayResumeJobData }) | null
+  > {
+    for (const node of state.workflow.nodes) {
+      if (node.type === 'delay') {
+        const delayJobData = this.buildPendingDelayJobData(state, node.id);
+        if (delayJobData) {
+          return {
+            ...buildRunningGraphResult(state),
+            _delayJobData: delayJobData,
+          };
+        }
+      }
+      if (
+        node.type === 'reviewGate' &&
+        !state.nodeResults.has(node.id) &&
+        !state.skippedNodes.has(node.id) &&
+        (await this.isAwaitingApproval(state, node.id))
+      ) {
+        return buildRunningGraphResult(state);
+      }
+    }
+    return null;
+  }
+
+  private buildPendingDelayJobData(
+    state: GraphExecutionState,
+    nodeId: string,
+  ): DelayResumeJobData | null {
+    // The resume job passes the delay's own output back in; that run is the one
+    // meant to go past it.
+    if (state.options.nodeOutputCache?.[nodeId] !== undefined) return null;
+    const output = state.nodeResults.get(nodeId)?.output as
+      | { paused?: unknown; resumeAt?: unknown }
+      | undefined;
+    if (output?.paused !== true || typeof output.resumeAt !== 'string') {
+      return null;
+    }
+    const remainingMs = Date.parse(output.resumeAt) - Date.now();
+    if (!(remainingMs > 0)) return null;
+    return {
+      delayNodeId: nodeId,
+      executionId: state.executionId,
+      nodeOutputCache: {
+        ...Object.fromEntries(
+          [...state.nodeCache].filter(
+            ([id]) => state.nodeResults.get(id)?.status !== 'failed',
+          ),
+        ),
+        [nodeId]: { ...output, delayMs: remainingMs },
+      },
+      organizationId: state.workflow.organizationId,
+      remainingNodeIds: state.executionOrder
+        .slice(state.executionOrder.indexOf(nodeId) + 1)
+        .filter(
+          (id) => !state.completedNodes.has(id) && !state.skippedNodes.has(id),
+        ),
+      triggerEvent: state.triggerEvent,
+      userId: state.workflow.userId,
+      workflowId: state.workflow.id,
+    };
+  }
+
+  private async isAwaitingApproval(
+    state: GraphExecutionState,
+    nodeId: string,
+  ): Promise<boolean> {
+    const execution = await this.executionsService?.findOne({
+      id: state.executionId,
+      isDeleted: false,
+      organizationId: state.workflow.organizationId,
+    });
+    const metadata = execution?.metadata as
+      | {
+          lastApproval?: { approvedAt?: string; nodeId?: string };
+          pendingApproval?: { nodeId?: string; requestedAt?: string };
+        }
+      | null
+      | undefined;
+    const pending = metadata?.pendingApproval;
+    if (pending?.nodeId !== nodeId) return false;
+    // A decision newer than the request means this gate was already resolved.
+    const decision = metadata?.lastApproval;
+    return !(
+      decision?.nodeId === nodeId &&
+      String(decision.approvedAt) >= String(pending.requestedAt)
+    );
   }
 
   @Traced()

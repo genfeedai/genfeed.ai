@@ -640,6 +640,7 @@ export class SystemWorkflowRunnerService
             source: input.source,
           },
           input.trigger ?? WorkflowExecutionTrigger.API,
+          input.idempotencyKey,
         ),
       ),
     );
