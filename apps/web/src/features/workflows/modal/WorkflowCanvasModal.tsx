@@ -76,7 +76,7 @@ function WorkflowCanvas({ workflowId }: { workflowId: string }): ReactElement {
 /**
  * The workflow editor over whatever page the person is on, so they can change
  * a workflow without leaving the conversation. It is the same editor its page
- * renders; the page header's controls fill the dialog's header instead.
+ * renders; the page header's controls fill a toolbar under the dialog's header instead.
  */
 export default function WorkflowCanvasModal(): ReactElement | null {
   const { close, workflowId } = useWorkflowCanvasModal();
@@ -114,9 +114,33 @@ export default function WorkflowCanvasModal(): ReactElement | null {
         showCloseButton={false}
         size="full"
       >
-        <DialogHeader className="min-h-12 min-w-0 flex-row flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 pl-5 pr-2 md:h-12 md:flex-nowrap md:py-0">
+        <DialogHeader className="h-12 min-w-0 flex-row items-center gap-x-3 border-b border-border py-0 pl-5 pr-2">
           <DialogTitle className="sr-only">{translate('workflow')}</DialogTitle>
-          <div className="min-w-0 truncate" ref={refs.titleElement} />
+          <div className="min-w-0 flex-1 truncate" ref={refs.titleElement} />
+          <Button
+            asChild
+            size={ButtonSize.ICON}
+            variant={ButtonVariant.GHOST}
+            withWrapper={false}
+          >
+            <Link
+              aria-label={translatePanel('openFullPage')}
+              href={activeHref(
+                `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${encodeURIComponent(workflowId)}`,
+              )}
+              title={translatePanel('openFullPage')}
+            >
+              <ExternalLink aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
+          <DialogHeaderClose ariaLabel={translateIcon('close')} />
+        </DialogHeader>
+        {/* The editor's own buttons sit in the canvas, under the window header:
+            the header is the title, the full-page link and close. */}
+        <div
+          className="hidden min-h-12 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-5 py-2 has-[>div>*]:flex"
+          data-testid="workflow-canvas-modal-toolbar"
+        >
           <div
             className="flex items-center gap-2 empty:hidden"
             ref={refs.iconActionsElement}
@@ -139,24 +163,7 @@ export default function WorkflowCanvasModal(): ReactElement | null {
             data-testid="page-header-primary"
             ref={refs.primaryElement}
           />
-          <Button
-            asChild
-            size={ButtonSize.ICON}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          >
-            <Link
-              aria-label={translatePanel('openFullPage')}
-              href={activeHref(
-                `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${encodeURIComponent(workflowId)}`,
-              )}
-              title={translatePanel('openFullPage')}
-            >
-              <ExternalLink aria-hidden="true" className="size-4" />
-            </Link>
-          </Button>
-          <DialogHeaderClose ariaLabel={translateIcon('close')} />
-        </DialogHeader>
+        </div>
         <PageHeaderSlotContext.Provider value={slot}>
           <AppPageIntlProvider pages={messages}>
             <ContextSidebarProvider>

@@ -220,7 +220,7 @@ export default function SettingsModalFrame({
         size="window"
       >
         <DialogHeader
-          className="min-h-12 min-w-0 flex-row flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-5 pr-2 md:col-start-2 md:row-start-1 md:h-12 md:flex-nowrap md:py-0"
+          className="h-12 min-w-0 flex-row items-center gap-x-3 py-0 pl-5 pr-2 md:col-start-2 md:row-start-1"
           data-testid={ids.headerId}
         >
           <DialogTitle
@@ -304,21 +304,16 @@ interface ModalPageHeaderProps {
   testId: ModalTestId;
 }
 
-/** Settings places these slots beside the window title. Connectors keeps its drill-down trail in the page. */
-export function ModalPageHeading({
+/** The open page's name and the slot a page may title itself into. */
+function ModalPageTitle({
   label,
   refs,
   testId,
-  trail,
-}: ModalPageHeaderProps): ReactElement {
+}: Pick<ModalPageHeaderProps, 'label' | 'refs' | 'testId'>): ReactElement {
   const ids = MODAL_TEST_IDS[testId];
-  // Below md the title takes a line of its own and the page's buttons wrap
-  // under it, so a long label (German Brands) never pushes them off the window.
+
   return (
-    <div
-      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap"
-      data-testid={testId === 'settings-modal' ? ids.titleRow : undefined}
-    >
+    <>
       <div className="sr-only" ref={refs.titleElement} />
       <h1
         className={cn(
@@ -332,6 +327,48 @@ export function ModalPageHeading({
       >
         {label}
       </h1>
+    </>
+  );
+}
+
+/**
+ * The Settings window header's page crumb: the page's name and nothing else.
+ * The page's buttons live in `ModalPageToolbar`, in the page, never here: the
+ * header is the window's title and its close button.
+ */
+export function ModalPageCrumb({
+  label,
+  refs,
+  testId,
+}: Pick<ModalPageHeaderProps, 'label' | 'refs' | 'testId'>): ReactElement {
+  const ids = MODAL_TEST_IDS[testId];
+
+  return (
+    <div
+      className="flex min-w-0 flex-1 items-center gap-x-3"
+      data-testid={ids.titleRow}
+    >
+      <ModalPageTitle label={label} refs={refs} testId={testId} />
+    </div>
+  );
+}
+
+/** The Connectors page header: title, trail and the page's buttons on one row. */
+export function ModalPageHeading({
+  label,
+  refs,
+  testId,
+  trail,
+}: ModalPageHeaderProps): ReactElement {
+  const ids = MODAL_TEST_IDS[testId];
+  // Below md the title takes a line of its own and the page's buttons wrap
+  // under it, so a long label never pushes them off the window.
+  return (
+    <div
+      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap"
+      data-testid={testId === 'settings-modal' ? ids.titleRow : undefined}
+    >
+      <ModalPageTitle label={label} refs={refs} testId={testId} />
       {trail}
       <div
         className="flex flex-wrap items-center gap-1 empty:hidden"
@@ -347,6 +384,55 @@ export function ModalPageHeading({
       <div
         className="flex flex-wrap items-center gap-2 empty:hidden"
         data-modal-controls=""
+        data-testid="page-header-primary"
+        ref={refs.primaryElement}
+      />
+    </div>
+  );
+}
+
+/**
+ * The top of a Settings page: its search and filters on the left, its buttons
+ * on the right ("...", secondary actions, the main button last). It sits in the
+ * page, under the window header, and takes no room while the page has none.
+ */
+export function ModalPageToolbar({
+  refs,
+  testId,
+}: Pick<ModalPageHeaderProps, 'refs' | 'testId'>): ReactElement {
+  const ids = MODAL_TEST_IDS[testId];
+
+  // The slots are direct children, so the row takes its top padding only while
+  // one of them holds something.
+  return (
+    <div
+      className="flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 has-[>div>*]:pt-5"
+      data-testid="page-toolbar"
+    >
+      <div
+        className="flex min-w-0 flex-1 basis-60 flex-wrap items-center gap-2 empty:hidden"
+        data-modal-controls=""
+        data-testid="page-header-tools"
+        ref={refs.toolsElement}
+      />
+      <div
+        className="flex items-center gap-2 empty:hidden"
+        data-modal-controls=""
+        data-testid="page-header-controls"
+        ref={refs.controlsElement}
+      />
+      <div
+        className="flex flex-wrap items-center gap-1 empty:hidden"
+        data-testid={ids.iconActions}
+        ref={refs.iconActionsElement}
+      />
+      <div
+        className="flex flex-wrap items-center gap-2 empty:hidden"
+        data-testid="page-header-secondary"
+        ref={refs.secondaryElement}
+      />
+      <div
+        className="flex flex-wrap items-center gap-2 empty:hidden"
         data-testid="page-header-primary"
         ref={refs.primaryElement}
       />

@@ -102,6 +102,18 @@ describe('WorkflowCanvasModal', () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the editor's buttons out of the dialog header", () => {
+    render(<WorkflowCanvasModal />);
+
+    const run = screen.getByRole('button', { name: 'Run' });
+    // The close button is the last control of the header row.
+    const header = screen.getByRole('button', { name: 'Close' }).parentElement;
+    expect(header).not.toContainElement(run);
+    expect(
+      screen.getByTestId('workflow-canvas-modal-toolbar'),
+    ).toContainElement(run);
+  });
+
   it("links to the workflow's full page", () => {
     render(<WorkflowCanvasModal />);
 
