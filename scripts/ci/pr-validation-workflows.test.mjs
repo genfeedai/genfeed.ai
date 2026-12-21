@@ -1708,9 +1708,7 @@ test('dataset job freezes inspected control before the exact candidate checkout'
   const preflight = workflow.indexOf(
     'Validate control identity and freeze controller',
   );
-  const freeze = workflow.indexOf(
-    'cp scripts/ci/runtime-acceptance.mjs "$CONTROL_RUNNER"',
-  );
+  const freeze = workflow.indexOf('cp "$file" "$CONTROL_DIR/$file"');
   const candidate = workflow.indexOf('Checkout exact dataset candidate');
   const install = workflow.indexOf('Setup Bun environment');
   assert.ok(
