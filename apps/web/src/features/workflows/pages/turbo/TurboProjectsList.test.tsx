@@ -162,20 +162,30 @@ describe('TurboProjectsList load recovery', () => {
   });
 
   it.each([
-    { status: '403', title: 'Forbidden', detail: 'Brand access denied' },
     {
-      status: '503',
-      title: 'Unavailable',
-      detail: 'Turbo service temporarily unavailable',
+      error: {
+        status: '403',
+        title: 'Forbidden',
+        detail: 'Brand access denied',
+      },
+      message: 'Brand access denied',
+    },
+    {
+      error: {
+        status: '503',
+        title: 'Unavailable',
+        detail: 'Turbo service temporarily unavailable',
+      },
+      message: 'Could not load projects.',
     },
   ])(
-    'preserves the reason and explicit recovery for $status $title',
-    async (error) => {
+    'shows a plain reason and explicit recovery for $error.status $error.title',
+    async ({ error, message }) => {
       mocks.list.mockRejectedValueOnce({ errors: [error] });
       render(<TurboProjectsList />, {
         wrapper: queryClientWrapper(createTestQueryClient()),
       });
-      expect(await screen.findByRole('alert')).toHaveTextContent(error.detail);
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
       expect(
         screen.queryByRole('link', { name: 'Manage subscription' }),
       ).not.toBeInTheDocument();
