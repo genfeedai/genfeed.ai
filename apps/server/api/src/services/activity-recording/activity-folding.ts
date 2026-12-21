@@ -9,6 +9,7 @@ import {
 } from '@api/collections/activities/utils/paid-generation.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { Activity, Prisma } from '@genfeedai/prisma';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { traced } from '@libs/tracing/traced';
 
 /**
@@ -173,12 +174,19 @@ async function foldGeneration(
     });
 }
 
-/** Takes every lock in one order, so two callers never wait for each other. */
-async function foldSubjects(
+/**
+ * Locks what the rows are about and returns the folding to run once they are
+ * written. Every lock is taken in one order, so two callers never wait for each
+ * other. Call it before writing rows that others can already see: a caller that
+ * waits for a lock while holding a row can block the one that has the lock.
+ *
+ * A user's own row can belong to another organization than the one they are in,
+ * so each subject is read and marked under its own organization.
+ */
+export async function lockActivityFolding(
   client: FoldingClient,
   rows: readonly FoldableActivity[],
-  release?: () => Promise<void>,
-): Promise<void> {
+): Promise<() => Promise<void>> {
   const subjects = new Map(
     rows.flatMap((row) => {
       const subject = subjectOf(row);
@@ -188,20 +196,25 @@ async function foldSubjects(
   const locks = new Set<string>();
   const folds: (() => Promise<void>)[] = [];
   for (const { entityId, kind, organizationId } of subjects.values()) {
+    const addFold = (fold: () => Promise<void>) =>
+      folds.push(() => runWithTenantContext({ organizationId }, fold));
     if (kind === 'charge') {
-      const assetId = await findPaidAsset(client, organizationId, entityId);
+      const assetId = await runWithTenantContext({ organizationId }, () =>
+        findPaidAsset(client, organizationId, entityId),
+      );
       if (!assetId) continue;
       locks.add(assetId);
-      folds.push(() => foldCharge(client, organizationId, entityId, assetId));
+      addFold(() => foldCharge(client, organizationId, entityId, assetId));
     } else {
       const fold = kind === 'post' ? foldPost : foldGeneration;
       locks.add(entityId);
-      folds.push(() => fold(client, organizationId, entityId));
+      addFold(() => fold(client, organizationId, entityId));
     }
   }
   for (const id of [...locks].sort()) await lockSubject(client, id);
-  await release?.();
-  for (const fold of folds) await fold();
+  return async () => {
+    for (const fold of folds) await fold();
+  };
 }
 
 /** Brings the marks around the given rows up to date, after they were written. */
@@ -211,7 +224,8 @@ export const foldActivities = traced(
     client: FoldingClient,
     rows: readonly FoldableActivity[],
   ): Promise<void> => {
-    await foldSubjects(client, rows);
+    const fold = await lockActivityFolding(client, rows);
+    await fold();
   },
 );
 
@@ -230,11 +244,14 @@ export const refoldActivity = traced(
     const { id, organizationId } = after;
     const moved =
       subjectKey(subjectOf(before)) !== subjectKey(subjectOf(after));
-    await foldSubjects(client, moved ? [before, after] : [after], async () => {
-      if (moved && organizationId)
-        await markRows(client, organizationId, null, {
-          OR: [{ id }, { foldedIntoId: id }],
-        });
-    });
+    const fold = await lockActivityFolding(
+      client,
+      moved ? [before, after] : [after],
+    );
+    if (moved && organizationId)
+      await markRows(client, organizationId, null, {
+        OR: [{ id }, { foldedIntoId: id }],
+      });
+    await fold();
   },
 );

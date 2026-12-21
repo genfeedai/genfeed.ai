@@ -224,17 +224,19 @@ describe('charges behind a generation a restricted member can see', () => {
     activities = activityRows(),
   ) {
     const asset = video('video-1');
+    const client = {
+      $executeRaw: async () => 0,
+      $transaction: async (work: (tx: unknown) => unknown): Promise<unknown> =>
+        await work(client),
+      activity: table(activities),
+      creditTransaction: table([
+        charge('tx-own', 70, paidFor('video-1')),
+        charge('tx-brandless', 8, { ...paidFor('video-1'), brandId: null }),
+      ]),
+      ingredient: table([asset]),
+    };
     const service = new ActivitiesService(
-      asPrismaService({
-        $transaction: async (writes: Promise<unknown>[]) =>
-          await Promise.all(writes),
-        activity: table(activities),
-        creditTransaction: table([
-          charge('tx-own', 70, paidFor('video-1')),
-          charge('tx-brandless', 8, { ...paidFor('video-1'), brandId: null }),
-        ]),
-        ingredient: table([asset]),
-      }),
+      asPrismaService(client),
       createMockLogger(),
     );
     vi.spyOn(service, 'attachDisplayContext').mockImplementation(

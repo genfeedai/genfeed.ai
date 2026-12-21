@@ -626,6 +626,209 @@ describe.skipIf(!connectionString)('activity folding on PostgreSQL', () => {
     expect(await marks()).toEqual({ 'video-tx': 'video-row' });
   });
 
+  describe('when a write fails halfway', () => {
+    const inOrg = <T>(work: () => Promise<T>) =>
+      runWithTenantContext({ organizationId: orgId }, work);
+    const writer = () => ({ organizationId: orgId, userId });
+    const stored = (name: string) =>
+      database().activity.findUniqueOrThrow({ where: { id: idOf(name) } });
+    const isRead = async (name: string) =>
+      (await stored(name)).data as { isRead?: boolean } | null;
+
+    /** Makes the database refuse updates of one row that match `condition`. */
+    async function whileRefusing(
+      name: string,
+      condition: string,
+      work: () => Promise<void>,
+    ) {
+      const refusal = `refuse_${suffix.replaceAll('-', '')}`;
+      await database().$executeRawUnsafe(
+        `CREATE FUNCTION ${refusal}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused by test'; END $$`,
+      );
+      try {
+        await database().$executeRawUnsafe(
+          `CREATE TRIGGER ${refusal} BEFORE UPDATE ON activities FOR EACH ROW WHEN (OLD."id" = '${idOf(name)}' AND ${condition}) EXECUTE FUNCTION ${refusal}()`,
+        );
+        await work();
+      } finally {
+        await database().$executeRawUnsafe(
+          `DROP FUNCTION ${refusal}() CASCADE`,
+        );
+      }
+    }
+    const READ = `NEW."data" @> '{"isRead": true}'`;
+    const REGROUPED = `NEW."foldedIntoId" IS DISTINCT FROM OLD."foldedIntoId"`;
+
+    /** A video generated twice, whose newest row stands for its charge. */
+    async function rerunVideo() {
+      await video('video');
+      await activity(
+        'video-rerun',
+        idOf('video'),
+        ActivityKey.VIDEO_COMPLETED,
+        { createdAt: at(5) },
+      );
+      await charge('video-tx', { metadata: { assetId: idOf('video') } });
+      await foldAll();
+    }
+
+    const markRead = (service: ActivitiesService) =>
+      service.patch(idOf('video-rerun'), { isRead: true });
+    const markListRead = (service: ActivitiesService) =>
+      service.bulkUpdateScoped({
+        ids: [idOf('video-rerun')],
+        isRead: true,
+        ...writer(),
+      });
+    const remove = (service: ActivitiesService) =>
+      service.patch(idOf('video-rerun'), { isDeleted: true });
+    const removeList = (service: ActivitiesService) =>
+      service.bulkUpdateScoped({
+        ids: [idOf('video-rerun')],
+        isDeleted: true,
+        ...writer(),
+      });
+
+    it.each([
+      ['one row', markRead],
+      ['a list', markListRead],
+    ])(
+      'leaves %s unread when its charge cannot be marked',
+      async (_, write) => {
+        const service = new ActivitiesService(prisma, createMockLogger());
+        await rerunVideo();
+
+        await whileRefusing('video-tx', READ, async () => {
+          await expect(inOrg(() => write(service))).rejects.toThrow(/refused/);
+        });
+        expect((await isRead('video-rerun'))?.isRead).toBeUndefined();
+
+        await inOrg(() => write(service));
+        expect((await isRead('video-rerun'))?.isRead).toBe(true);
+        expect((await isRead('video-tx'))?.isRead).toBe(true);
+      },
+    );
+
+    it.each([
+      ['one row', remove],
+      ['a list', removeList],
+    ])('keeps %s when its charge cannot be regrouped', async (_, write) => {
+      const service = new ActivitiesService(prisma, createMockLogger());
+      await rerunVideo();
+
+      await whileRefusing('video-tx', REGROUPED, async () => {
+        await expect(inOrg(() => write(service))).rejects.toThrow(/refused/);
+      });
+      expect((await stored('video-rerun')).isDeleted).toBe(false);
+      expect(await marks()).toEqual({ 'video-tx': 'video-rerun' });
+
+      await inOrg(() => write(service));
+      expect((await stored('video-rerun')).isDeleted).toBe(true);
+      expect(await marks()).toEqual({ 'video-tx': 'video-row' });
+    });
+
+    it('keeps the rows of every organization when one cannot be regrouped', async () => {
+      const service = new ActivitiesService(prisma, createMockLogger());
+      await rerunVideo();
+      await postEvent('post-1', 1, { organizationId: otherOrgId });
+      await postEvent('post-2', 2, { organizationId: otherOrgId });
+      await foldAll();
+      const removeBoth = () =>
+        inOrg(() =>
+          service.bulkUpdateScoped({
+            ids: [idOf('video-rerun'), idOf('post-2')],
+            isDeleted: true,
+            ...writer(),
+          }),
+        );
+
+      await whileRefusing('post-1', REGROUPED, async () => {
+        await expect(removeBoth()).rejects.toThrow(/refused/);
+      });
+      expect(await marks()).toEqual({
+        'post-1': 'post-2',
+        'video-tx': 'video-rerun',
+      });
+
+      await removeBoth();
+      expect(await marks()).toEqual({ 'video-tx': 'video-row' });
+    });
+  });
+
+  it("leaves other brands' charges unread for a limited member", async () => {
+    const service = new ActivitiesService(prisma, createMockLogger());
+    await video('video');
+    for (const name of ['own-tx', 'other-tx'])
+      await charge(name, { metadata: { assetId: idOf('video') } });
+    await database().brand.create({
+      data: {
+        id: idOf('af-brand-2'),
+        label: idOf('af-brand-2'),
+        organizationId: orgId,
+        slug: idOf('af-brand-2'),
+        userId,
+      },
+    });
+    for (const [name, brand] of [
+      ['video-row', brandId],
+      ['own-tx', brandId],
+      ['other-tx', idOf('af-brand-2')],
+    ])
+      await database().activity.update({
+        data: { brandId: brand },
+        where: { id: idOf(name) },
+      });
+    await foldAll();
+    const before = await database().activity.findUnique({
+      where: { id: idOf('other-tx') },
+    });
+
+    await runWithTenantContext({ organizationId: orgId }, () =>
+      service.patch(idOf('video-row'), { isRead: true }, [], [brandId]),
+    );
+
+    const after = await database().activity.findMany({
+      where: { id: { in: [idOf('own-tx'), idOf('other-tx')] } },
+    });
+    expect(after.find(({ id }) => id === idOf('own-tx'))?.data).toMatchObject({
+      isRead: true,
+    });
+    expect(after.find(({ id }) => id === idOf('other-tx'))).toEqual(before);
+  });
+
+  it('lets a new event arrive while the one standing in is deleted', async () => {
+    const service = new ActivitiesService(prisma, createMockLogger());
+    for (let round = 0; round < 15; round += 1) {
+      const post = idOf(`post-${round}`);
+      const event = (name: string, minutes: number) => ({
+        action: ActivityKey.POST_LIFECYCLE_TRANSITION,
+        createdAt: at(minutes),
+        entityId: post,
+        entityModel: 'Post',
+        id: idOf(`${name}-${round}`),
+        organizationId: orgId,
+        userId,
+      });
+      await database().activity.createMany({
+        data: [event('first', 1), event('second', 2)],
+      });
+      await foldAll();
+
+      await Promise.all([
+        runWithTenantContext({ organizationId: orgId }, () =>
+          service.patch(idOf(`second-${round}`), { isDeleted: true }),
+        ),
+        prisma.$transaction(async (transaction) => {
+          const row = await transaction.activity.create({
+            data: event('third', 3),
+          });
+          await foldActivities(transaction, [row]);
+        }),
+      ]);
+      expect((await marks())[`first-${round}`]).toBe(`third-${round}`);
+    }
+  });
+
   it("refuses a mark that names another organization's row", async () => {
     await postEvent('post-1', 1);
     await postEvent('post-foreign', 2, { organizationId: otherOrgId });
