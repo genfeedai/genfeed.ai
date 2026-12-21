@@ -240,6 +240,7 @@ export function ThreadListRow({
   title,
 }: ThreadListRowProps): ReactElement {
   const hasActions = actions !== undefined && actions.length > 0;
+  const hasPicture = Boolean(leading);
   const isChecked = selection?.isSelected === true;
   // While something is selected every row offers its checkbox, so the next
   // pick is one click. Otherwise it appears over the picture (or the status
@@ -248,7 +249,9 @@ export function ThreadListRow({
   const checkboxYieldClassName =
     selection && (isCheckboxPinned ? 'opacity-0' : YIELDS_ON_HOVER);
   const lineStatus =
-    leading && statusLabel && !(status === 'idle' && subtitle) ? status : null;
+    hasPicture && statusLabel && !(status === 'idle' && subtitle)
+      ? status
+      : null;
 
   return (
     <li
@@ -287,7 +290,7 @@ export function ThreadListRow({
             : undefined
         }
       >
-        {leading ? (
+        {hasPicture ? (
           <span
             className={cn(
               'shrink-0 transition-opacity',
@@ -344,7 +347,7 @@ export function ThreadListRow({
             CHECKBOX_OUTLINE,
             'absolute transition-opacity',
             // Centred on what it replaces.
-            leading ? 'left-4 top-3.5' : 'left-2 top-2',
+            hasPicture ? 'left-4 top-3.5' : 'left-2 top-2',
             // Touch has no hover to reveal it: a selection starts from the menu.
             isCheckboxPinned
               ? 'opacity-100'

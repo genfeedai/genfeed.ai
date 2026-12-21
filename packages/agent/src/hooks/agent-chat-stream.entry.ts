@@ -23,6 +23,7 @@ import {
 import { attachAgentStreamSubscriptions } from '@genfeedai/agent/hooks/agent-chat-stream.subscriptions';
 import {
   type AgentStreamRunningThreadPatch,
+  applySnapshotToThreadSummary,
   markAgentStreamThreadRunning,
   updateAgentStreamThreadSummary,
 } from '@genfeedai/agent/hooks/agent-chat-stream.thread-summary';
@@ -54,7 +55,6 @@ import {
 } from '@genfeedai/agent/stores/agent-chat.store.run';
 import { toAgentRequestPageContext } from '@genfeedai/agent/utils/agent-page-context.util';
 import {
-  buildThreadSummaryFromSnapshot,
   mapSnapshotPendingInputRequest,
   mapSnapshotRunStatus,
   mapSnapshotWorkEvents,
@@ -993,16 +993,7 @@ export function createAgentStreamController(
             streamingReasoning: '',
           },
         }));
-        const { activeThreadId, threads } = useAgentChatStore.getState();
-        updateThreadSummary(
-          pending.threadId,
-          buildThreadSummaryFromSnapshot(snapshot, {
-            existingThread: threads.find(
-              (item) => item.id === pending.threadId,
-            ),
-            isVisible: activeThreadId === pending.threadId,
-          }),
-        );
+        applySnapshotToThreadSummary(entry, pending.threadId, snapshot);
         if (status === 'running') scheduleCompletionWatchdog();
         else if (presentationStore.getState().pendingInputRequest)
           clearCompletionWatchdog();
