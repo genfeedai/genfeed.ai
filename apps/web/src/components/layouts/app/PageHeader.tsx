@@ -23,9 +23,10 @@ type PageHeaderProps = {
  * `page-header-slot.context`); it paints nothing for a page without a title.
  * The title gives way first, down to a readable width; buttons that still do
  * not fit move under it and wrap, so none is ever cut off at the page's edge.
- * When the page narrows (a phone, or the side panel opens) the
- * controls row stacks: the search takes the full width and the controls sit
- * under it.
+ * When the page narrows (a phone, or the side panel opens) the groups
+ * dissolve into one flow, so each button takes the first free place: the
+ * buttons fill the title's row, then the tabs, Filters and the date range share
+ * a row. The search takes the full width and its controls sit under it.
  *
  * From `md` up (`isPinned`) the header sticks to the top of the scrolling
  * panel. On phones it stays above a page that scrolls inside the workspace
@@ -84,29 +85,33 @@ export default function PageHeader({
       )}
       data-testid="page-header"
     >
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1 basis-40" ref={onTitleElement} />
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2 @max-[640px]:justify-start @max-[640px]:gap-x-2">
         <div
-          className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2"
+          className="min-w-0 flex-1 basis-40 @max-[640px]:min-w-min @max-[640px]:max-w-full @max-[640px]:basis-32"
+          data-testid="page-header-title-slot"
+          ref={onTitleElement}
+        />
+        <div
+          className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 @max-[640px]:contents"
           data-testid="page-header-actions"
         >
           <div
-            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 empty:hidden"
+            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 empty:hidden @max-[640px]:contents"
             data-testid="page-header-icon-actions"
             ref={onIconActionsElement}
           />
           <div
-            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden"
+            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden @max-[640px]:contents"
             data-testid="page-header-secondary"
             ref={onSecondaryElement}
           />
           <div
-            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden"
+            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden @max-[640px]:order-3 @max-[640px]:justify-start"
             data-testid="page-header-controls"
             ref={onControlsElement}
           />
           <div
-            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden"
+            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden @max-[640px]:order-1"
             data-testid="page-header-primary"
             ref={onPrimaryElement}
           />

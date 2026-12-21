@@ -46,4 +46,28 @@ describe('PageHeader', () => {
 
     expect(panel.style.getPropertyValue('--pinned-topbar-height')).toBe('');
   });
+
+  it('lets every button take the first free place on a phone', () => {
+    const { getByTestId } = render(
+      <PageHeader isPinned={false} {...handlers} />,
+    );
+
+    // The groups dissolve, so one full group no longer pushes the rest down.
+    for (const group of ['actions', 'icon-actions', 'secondary']) {
+      expect(getByTestId(`page-header-${group}`)).toHaveClass(
+        '@max-[640px]:contents',
+      );
+    }
+    // The main button stays on the title's row, before the date range.
+    expect(getByTestId('page-header-primary')).toHaveClass(
+      '@max-[640px]:order-1',
+    );
+    expect(getByTestId('page-header-controls')).toHaveClass(
+      '@max-[640px]:order-3',
+    );
+    // The title gives way to the buttons without breaking a word.
+    expect(getByTestId('page-header-title-slot')).toHaveClass(
+      '@max-[640px]:min-w-min',
+    );
+  });
 });

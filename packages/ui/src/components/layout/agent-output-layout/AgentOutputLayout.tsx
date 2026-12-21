@@ -43,6 +43,11 @@ const OUTPUT_EMPTY_VIEW_SWITCH =
 // below `xl`, where the switch names the pane.
 const PANE_TITLE_HIDDEN_BELOW_XL = 'max-xl:[&_[data-pane-title]]:hidden';
 
+// Below `xl` with no output to switch to, a header whose only content is its
+// title has nothing left to show, so the empty strip goes away.
+const TITLE_ONLY_HEADER_HIDDEN_BELOW_XL =
+  'max-xl:group-has-[[data-state=active]_[data-output-empty]]/panes:has-[[data-pane-title]:only-child]:hidden';
+
 // A full-height layout runs up behind the shell's clear top bar. Each pane
 // starts below it, except the output beside the agent: that is a column of its
 // own, so its header row sits in the bar's line and clears the panel toggles.
@@ -282,7 +287,13 @@ export default function AgentOutputLayout({
           data-testid="agent-output-agent-pane"
         >
           {hasHeaders ? (
-            <header className={cn(HEADER_CLASS_NAME, paneTitleClass)}>
+            <header
+              className={cn(
+                HEADER_CLASS_NAME,
+                paneTitleClass,
+                hasViewSwitch && TITLE_ONLY_HEADER_HIDDEN_BELOW_XL,
+              )}
+            >
               {viewSwitch}
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 {agentHeader}

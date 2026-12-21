@@ -26,40 +26,47 @@ const CELL_WIDTHS = [
 const ROWS = ['a', 'b', 'c', 'd', 'e'];
 const TILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
-function GhostRows({ columns }: { columns: string[] }): ReactElement {
-  const template = {
-    gridTemplateColumns: `1.6fr repeat(${Math.max(columns.length - 1, 1)}, 1fr)`,
-  };
+/**
+ * Every row wraps inside one line of height, so a column that does not fit
+ * drops out of sight whole. Header and rows share the same cell widths, so they
+ * always keep the same columns.
+ */
+const ROW_CLASS = 'flex flex-wrap gap-x-6 overflow-hidden px-4';
+const CELL_CLASS = 'flex h-full min-w-0 basis-24 items-center';
 
+function cellGrow(column: number): string {
+  return column === 0 ? 'grow-[1.6]' : 'grow';
+}
+
+function GhostRows({ columns }: { columns: string[] }): ReactElement {
   return (
     <div data-slot="ghost-rows">
-      <div
-        className="grid gap-6 border-b border-border px-4 py-3"
-        style={template}
-      >
-        {columns.map((label) => (
-          <span
-            className="text-2xs font-medium uppercase tracking-label text-muted-foreground/60"
-            key={label}
-          >
-            {label}
+      <div className={cn(ROW_CLASS, 'h-10 border-b border-border')}>
+        {columns.map((label, column) => (
+          <span className={cn(CELL_CLASS, cellGrow(column))} key={label}>
+            <span className="truncate text-2xs font-medium uppercase tracking-label text-muted-foreground/60">
+              {label}
+            </span>
           </span>
         ))}
       </div>
       {ROWS.map((row, rowIndex) => (
         <div
-          className="grid items-center gap-6 border-b border-border/60 px-4 py-3.5 last:border-0"
+          className={cn(
+            ROW_CLASS,
+            'h-10 border-b border-border/60 last:border-0',
+          )}
           key={row}
-          style={template}
         >
           {columns.map((label, column) => (
-            <span
-              className={cn(
-                'h-2.5 rounded-full bg-muted-foreground/20',
-                CELL_WIDTHS[(column + rowIndex * 3) % CELL_WIDTHS.length],
-              )}
-              key={label}
-            />
+            <span className={cn(CELL_CLASS, cellGrow(column))} key={label}>
+              <span
+                className={cn(
+                  'h-2.5 rounded-full bg-muted-foreground/20',
+                  CELL_WIDTHS[(column + rowIndex * 3) % CELL_WIDTHS.length],
+                )}
+              />
+            </span>
           ))}
         </div>
       ))}

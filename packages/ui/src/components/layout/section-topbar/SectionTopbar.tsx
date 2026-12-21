@@ -179,7 +179,9 @@ export default function SectionTopbar({
                 {refresh}
                 {hasTitleRowTabs ? (
                   <div
-                    className="order-last ml-1 min-w-0"
+                    // On a phone they follow the page's buttons, on the row
+                    // Filters and the date range share.
+                    className="order-last ml-1 min-w-0 @max-[640px]:order-2 @max-[640px]:ml-0 @max-[640px]:max-w-full"
                     data-testid="section-topbar-tabs"
                   >
                     {tabs}
