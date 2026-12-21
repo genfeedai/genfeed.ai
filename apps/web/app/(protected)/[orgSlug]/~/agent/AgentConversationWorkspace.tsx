@@ -20,6 +20,7 @@ import { isThreadOutputsSelection } from '@/components/workspace-shell/use-outpu
 import type { AgentConversationWorkspaceProps } from '@/features/agents/props/agent-conversation-workspace.props';
 import { AgentWorkspacePageShell } from './AgentWorkspacePageShell';
 import { useAgentWorkspace } from './agent-workspace-context';
+import { publishPagePanelWidth } from './publish-page-panel-width.util';
 import { useMasterThread } from './use-master-thread';
 
 const CONTEXT_TAB_ID = 'context';
@@ -129,6 +130,7 @@ export function AgentConversationWorkspace({
               />
             )
           }
+          isFullHeight
           isOutputExpanded={isExpanded && isOpen}
           labels={{
             agent: translate('agent'),
@@ -138,6 +140,7 @@ export function AgentConversationWorkspace({
             resizePanes: translate('resizePanes'),
           }}
           narrowView={isOpen ? 'output' : 'agent'}
+          outputPaneRef={publishPagePanelWidth}
           tabs={tabs}
         />
       </AgentThreadResolutionProvider>

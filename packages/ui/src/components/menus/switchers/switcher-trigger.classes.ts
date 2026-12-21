@@ -10,7 +10,7 @@ export const SWITCHER_TRIGGER_CLASSNAME = `flex h-8 w-full min-w-0 cursor-pointe
 export const SWITCHER_TRIGGER_OPEN_CLASSNAME = 'bg-foreground/5';
 
 export const SWITCHER_LABEL_CLASSNAME =
-  'min-w-0 flex-1 truncate text-left text-sm font-semibold leading-none text-foreground';
+  'min-w-0 flex-1 truncate text-left text-sm font-semibold leading-5 text-foreground';
 
 export const SWITCHER_CHEVRON_CLASSNAME =
   'size-3.5 flex-shrink-0 text-muted-foreground transition-transform duration-200';
@@ -21,14 +21,16 @@ export const SWITCHER_CHEVRON_CLASSNAME =
  * `group` enables hover-reveal for the clear control.
  */
 export const SWITCHER_COMPOSITE_SHELL_CLASSNAME =
-  'group flex h-8 w-full min-w-0 items-center rounded-md transition-colors duration-150 hover:bg-foreground/5';
+  'group relative flex h-8 w-full min-w-0 items-center rounded-md transition-colors duration-150 hover:bg-foreground/5';
 
 /** Trigger segment inside the composite shell (no own hover fill). */
 export const SWITCHER_COMPOSITE_TRIGGER_CLASSNAME = `flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-l-md px-2.5 text-left ${SHELL_CHROME_FOCUS_CLASS}`;
 
 /**
- * Clear segment — hairline divider only, no second bordered control.
- * Fine-pointer: hidden until the chip is hovered / focused / open.
+ * Clear segment — no second bordered control.
+ * Fine-pointer: takes the chevron's place while the chip is hovered / focused /
+ * open, so the hidden control keeps no room from the brand's name.
+ * Below `md` the compact chip is only its avatar, so the clear sits beside it.
  * Touch / no-hover: always visible (can't rely on hover).
  */
 export const SWITCHER_COMPOSITE_CLEAR_CLASSNAME = [
@@ -38,13 +40,14 @@ export const SWITCHER_COMPOSITE_CLEAR_CLASSNAME = [
   SHELL_CHROME_FOCUS_CLASS,
   'disabled:cursor-not-allowed disabled:opacity-50',
   'border-foreground/10',
-  '[@media(hover:hover)]:border-transparent',
-  '[@media(hover:hover)]:group-hover:border-foreground/10',
-  '[@media(hover:hover)]:group-focus-within:border-foreground/10',
+  '[@media(hover:hover)]:border-transparent md:[@media(hover:hover)]:absolute md:[@media(hover:hover)]:right-0',
 ].join(' ');
 
+/** Chevron inside the composite shell: gives way to the clear segment. */
+export const SWITCHER_COMPOSITE_CHEVRON_CLASSNAME =
+  '[@media(hover:hover)]:group-hover:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-0';
+
 /** Force clear visible (e.g. dropdown open) on fine-pointer devices. */
-export const SWITCHER_COMPOSITE_CLEAR_VISIBLE_CLASSNAME = [
-  hoverRevealClassName({ isOpen: true }),
-  '[@media(hover:hover)]:border-foreground/10',
-].join(' ');
+export const SWITCHER_COMPOSITE_CLEAR_VISIBLE_CLASSNAME = hoverRevealClassName({
+  isOpen: true,
+});

@@ -3,8 +3,9 @@
 import { useContextSidebar } from '@contexts/ui/context-sidebar-context';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Drawer, DrawerContent } from '@ui/primitives/drawer';
+import { SHELL_PANEL_CONTROLS_WIDTH } from '@ui-constants/shell-chrome.constant';
 import { useTranslations } from 'next-intl';
-import { useLayoutEffect, useRef } from 'react';
+import { type CSSProperties, useLayoutEffect, useRef } from 'react';
 import {
   WorkspaceContextSidebarDrawerBody,
   WorkspaceContextSidebarRail,
@@ -55,25 +56,27 @@ export default function AdminContextSidebar() {
         aria-hidden={activeSidebar ? undefined : true}
         aria-label={translate('label')}
         className={cn(
-          'fixed z-30 hidden min-h-0 flex-col overflow-hidden bg-background md:flex',
+          'fixed bottom-0 right-0 top-[var(--desktop-titlebar-height)] z-30 hidden min-h-0 flex-col overflow-hidden bg-background md:flex',
           isOpen && 'border-l border-border',
         )}
         inert={!isOpen}
         ref={railRef}
-        // Inside the shell's panel, under the top bar (insets set from `md`).
-        style={{
-          bottom: 'var(--shell-panel-bottom, 0px)',
-          right: 'var(--shell-panel-right, 0px)',
-          top: 'calc(var(--desktop-titlebar-height) + var(--shell-panel-top, 0px))',
-          width: isOpen ? ADMIN_SIDEBAR_WIDTH : 0,
-        }}
+        style={
+          {
+            '--shell-panel-controls-width': SHELL_PANEL_CONTROLS_WIDTH,
+            width: isOpen ? ADMIN_SIDEBAR_WIDTH : 0,
+          } as CSSProperties
+        }
       >
         <div
           className="absolute inset-y-0 right-0 flex min-h-0 flex-col"
           style={{ width: ADMIN_SIDEBAR_WIDTH }}
         >
           <div className="flex min-h-0 flex-1 flex-col" hidden={!activeSidebar}>
-            <WorkspaceContextSidebarRail contextSidebar={contextSidebar} />
+            <WorkspaceContextSidebarRail
+              contextSidebar={contextSidebar}
+              isTopbarHosted
+            />
           </div>
         </div>
       </aside>

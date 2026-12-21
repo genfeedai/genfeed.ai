@@ -44,10 +44,12 @@ import {
   DrawerDescription,
   DrawerTitle,
 } from '@ui/primitives/drawer';
+import { SHELL_PANEL_CONTROLS_WIDTH } from '@ui-constants/shell-chrome.constant';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -1368,26 +1370,25 @@ function UniversalWorkspaceShellContent({
             </section>
           </div>
 
-          {/* The side panel fills the right of the shell's panel (insets from
-              `md`), its left border the divider. */}
+          {/* The right column: full height, its left border the divider. */}
           <aside
             // Nothing open: the empty, zero-width column is not a landmark.
             aria-hidden={isPanelOpen ? undefined : true}
             aria-label={translateSidePanel('label')}
             className={cn(
-              'fixed z-30 hidden min-h-0 flex-col overflow-hidden bg-background md:flex',
+              'fixed bottom-0 right-0 top-[var(--desktop-titlebar-height)] z-30 hidden min-h-0 flex-col overflow-hidden bg-background md:flex',
               isPanelOpen && 'border-l border-border',
             )}
             id="workspace-context-inspector"
             inert={!isPanelOpen}
             ref={inspectorRef}
-            style={{
-              bottom: 'var(--shell-panel-bottom, 0px)',
-              minWidth: inspectorRailWidth,
-              right: 'var(--shell-panel-right, 0px)',
-              top: 'calc(var(--desktop-titlebar-height) + var(--shell-panel-top, 0px))',
-              width: inspectorRailWidth,
-            }}
+            style={
+              {
+                '--shell-panel-controls-width': SHELL_PANEL_CONTROLS_WIDTH,
+                minWidth: inspectorRailWidth,
+                width: inspectorRailWidth,
+              } as CSSProperties
+            }
           >
             {isPanelOpen ? (
               <Button

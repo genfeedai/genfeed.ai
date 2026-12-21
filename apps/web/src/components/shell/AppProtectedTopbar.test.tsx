@@ -358,7 +358,7 @@ describe('AppProtectedTopbar', () => {
     };
   }
 
-  it('leads with the brand switcher and a left-aligned breadcrumb', () => {
+  it('leads with the brand switcher, then a left-aligned breadcrumb', () => {
     mountShellPanel();
     render(
       <AppProtectedTopbar
@@ -376,21 +376,9 @@ describe('AppProtectedTopbar', () => {
     const cloudSyncIndicator = screen.getByTestId('cloud-sync-indicator');
     const topbarInner = screen.getByTestId('app-protected-topbar-inner');
 
-    expect(topbarInner).toHaveClass('gap-1', 'px-2', 'md:gap-3');
-    expect(topbarInner).not.toHaveClass('md:px-3');
-    // While both sides fit around it, the breadcrumb sits in the middle
-    // column of the grid, centred in the row.
-    expect(topbarInner).toHaveAttribute('data-breadcrumb-fit', 'center');
-    expect(topbarInner).toHaveClass(
-      'md:grid',
-      'md:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]',
-    );
     expect(
       screen.getByTestId('app-protected-topbar-breadcrumb'),
     ).toContainElement(breadcrumbs);
-    expect(screen.getByTestId('app-protected-topbar-breadcrumb')).toHaveClass(
-      'md:justify-center',
-    );
     expect(topbarInner).not.toHaveClass('justify-center');
     expect(breadcrumbs).toHaveTextContent('Playground');
     expect(
@@ -420,17 +408,37 @@ describe('AppProtectedTopbar', () => {
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toHaveTextContent('Playground');
-    // In the centred grid the controls take the last column, never the
-    // middle one, so they cannot drift to the centre of the bar.
-    // A phone has no grid, so there the controls push themselves right.
     expect(screen.getByTestId('app-protected-topbar-trailing')).toHaveClass(
       'ml-auto',
-      'md:col-start-3',
-      'md:ml-0',
     );
-    expect(
-      screen.getByTestId('app-protected-topbar-trailing'),
-    ).toContainElement(screen.getByTestId('topbar-notifications-toggle'));
+  });
+
+  it("keeps the panel toggles in the side panel's header, apart from the page's controls", () => {
+    mountShellPanel();
+    render(<AppProtectedTopbar orgSlug="acme" brandSlug="brand" />);
+
+    const panelHeader = screen.getByTestId('topbar-panel-header');
+    const pageControls = screen.getByTestId('app-protected-topbar-trailing');
+    const toggles = screen.getByTestId('topbar-panel-toggles');
+    expect(panelHeader).toContainElement(toggles);
+    expect(pageControls).not.toContainElement(toggles);
+    expect(pageControls).toContainElement(
+      screen.getByTestId('topbar-apps-menu'),
+    );
+    // As wide as the open panel, the shell's or the page's own.
+    expect(panelHeader).toHaveClass(
+      'md:min-w-[max(var(--workspace-inspector-width,0px),var(--shell-page-panel-width,0px))]',
+    );
+  });
+
+  it('leaves the switchers to the menu while it is open beside the page', () => {
+    const { rerender } = render(
+      <AppProtectedTopbar orgSlug="acme" brandSlug="brand" isBesideMenu />,
+    );
+    expect(screen.queryByTestId('brand-switcher')).not.toBeInTheDocument();
+
+    rerender(<AppProtectedTopbar orgSlug="acme" brandSlug="brand" />);
+    expect(screen.getByTestId('brand-switcher')).toBeInTheDocument();
   });
 
   it('puts the Apps menu before the panel toggles', () => {
@@ -446,15 +454,14 @@ describe('AppProtectedTopbar', () => {
     ).toBeTruthy();
   });
 
-  it('leaves no slot between Apps and the panel controls without cloud sync', () => {
+  it('leaves no slot after Apps without cloud sync', () => {
     vi.mocked(CloudSyncIndicator).mockReturnValueOnce(null);
     mountShellPanel();
     render(<AppProtectedTopbar orgSlug="acme" brandSlug="brand" />);
 
-    const appsGroup = screen.getByTestId('topbar-apps-menu').parentElement;
-    expect(appsGroup?.nextElementSibling).toBe(
-      screen.getByTestId('topbar-panel-toggles'),
-    );
+    expect(
+      screen.getByTestId('app-protected-topbar-trailing').lastElementChild,
+    ).toContainElement(screen.getByTestId('topbar-apps-menu'));
   });
 
   it('gives every trailing group one gap and the panel toggle the shared icon size', () => {

@@ -80,7 +80,7 @@ async function rowsBelow(sidebar: Locator): Promise<number[]> {
 test.describe('Workspace overview — one placeholder layout', () => {
   test.setTimeout(90_000);
 
-  test('the frame placeholder lands where the real sidebar, top bar and panel are', async ({
+  test('the frame placeholder lands where the real sidebar, page and page header are', async ({
     authenticatedPage: page,
   }) => {
     await mockAnalyticsData(page);
@@ -118,7 +118,7 @@ test.describe('Workspace overview — one placeholder layout', () => {
         return { height: rect.height, width: rect.width, x: rect.x, y: rect.y };
       };
       return {
-        panel: boxOfPart('workspace-frame-skeleton-panel'),
+        page: boxOfPart('workspace-frame-skeleton-page'),
         sidebar: boxOfPart('workspace-frame-skeleton-sidebar'),
         topbar: boxOfPart('workspace-frame-skeleton-topbar'),
       };
@@ -128,12 +128,15 @@ test.describe('Workspace overview — one placeholder layout', () => {
     await expect(page.getByTestId('app-content-shell')).toBeVisible();
     await expect(page.getByTestId('workspace-frame-skeleton')).toHaveCount(0);
 
-    expectSamePlace(placeholder.topbar, await boxOf(page, 'app-topbar-shell'));
+    expectSamePlace(
+      placeholder.topbar,
+      await boxOf(page, 'app-protected-topbar-inner'),
+    );
     expectSamePlace(
       placeholder.sidebar,
       await boxOf(page, 'desktop-sidebar-rail'),
     );
-    expectSamePlace(placeholder.panel, await boxOf(page, 'app-content-panel'));
+    expectSamePlace(placeholder.page, await boxOf(page, 'app-main-content'));
     expect(
       await page.evaluate(
         () =>

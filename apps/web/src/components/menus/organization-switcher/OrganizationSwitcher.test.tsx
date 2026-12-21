@@ -567,7 +567,7 @@ describe('OrganizationSwitcher', () => {
     expect(trigger.tagName).toBe('BUTTON');
     expect(trigger).toHaveAttribute('type', 'button');
     expect(trigger).toHaveTextContent('Acme Org');
-    expect(trigger).toHaveClass('h-8', 'max-w-52');
+    expect(trigger).toHaveClass('h-8', 'max-w-full');
     expect(trigger).not.toHaveClass('size-9');
     expect(trigger).toHaveAttribute('title', 'Acme Org');
   });

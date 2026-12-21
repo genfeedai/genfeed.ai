@@ -5,6 +5,7 @@ import {
   ContextSidebarOutlet,
 } from '@contexts/ui/context-sidebar-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { ContextSidebarContextValue } from '@genfeedai/props/ui/context-sidebar.props';
 import { Button } from '@ui/primitives/button';
 import {
@@ -12,6 +13,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@ui/primitives/drawer';
+import { SHELL_PANEL_HEADER_CLASS } from '@ui-constants/shell-chrome.constant';
 import { PanelRightClose } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -75,10 +77,10 @@ export function WorkspaceContextSidebarRail({
         // left, the page's header actions on the right. The panel toggle lives
         // in the topbar only, so the icon shows once.
         <div
-          className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-2"
+          className={cn(SHELL_PANEL_HEADER_CLASS, 'justify-between')}
           data-testid="context-sidebar-header"
         >
-          <div className="min-w-0 px-2">{titleBlock}</div>
+          {titleBlock}
           <ContextSidebarHeaderOutlet
             className={HEADER_ACTIONS_CLASS_NAME}
             target={target}

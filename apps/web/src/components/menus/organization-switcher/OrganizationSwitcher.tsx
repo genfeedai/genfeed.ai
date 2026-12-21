@@ -253,7 +253,7 @@ export default function OrganizationSwitcher({
             data-testid="organization-switcher-trigger"
             title={displayLabel}
             className={cn(
-              'flex h-8 w-max max-w-52 min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left transition-colors duration-150 hover:bg-foreground/5',
+              'flex h-8 w-max max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left transition-colors duration-150 hover:bg-foreground/5',
               SHELL_CHROME_FOCUS_CLASS,
               compactOnMobile && 'gap-0 px-1 md:gap-2 md:px-1.5',
               isSwitching && 'cursor-not-allowed opacity-50',
@@ -268,7 +268,7 @@ export default function OrganizationSwitcher({
             />
             <span
               className={cn(
-                'min-w-0 truncate text-sm font-medium leading-none text-foreground',
+                'min-w-0 truncate text-sm font-medium leading-5 text-foreground',
                 compactOnMobile && 'hidden md:inline',
               )}
             >

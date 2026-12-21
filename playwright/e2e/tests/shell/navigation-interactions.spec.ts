@@ -496,7 +496,7 @@ test.describe('Shell — navigation interactions', () => {
   });
 
   for (const width of [320, 360, 1280]) {
-    test(`long organization and brand names keep topbar controls reachable at ${width}px`, async ({
+    test(`long organization and brand names keep their row's controls reachable at ${width}px`, async ({
       authenticatedPage,
     }) => {
       await authenticatedPage.setViewportSize({ height: 812, width });
@@ -505,7 +505,11 @@ test.describe('Shell — navigation interactions', () => {
         waitUntil: 'domcontentloaded',
       });
 
-      const row = authenticatedPage.getByTestId('app-protected-topbar-inner');
+      // On a phone the switchers share the top bar; beside the open menu they
+      // have the menu's first row.
+      const row = authenticatedPage.getByTestId(
+        width < 768 ? 'app-protected-topbar-inner' : 'sidebar-scope-switchers',
+      );
       const organization = row.getByTestId('organization-switcher-trigger');
       const brand = row.getByTestId('brand-switcher-trigger');
       await expect(organization).toHaveAttribute(
@@ -527,7 +531,26 @@ test.describe('Shell — navigation interactions', () => {
         .poll(() =>
           row.evaluate((element) => {
             const bounds = element.getBoundingClientRect();
+            const boxOf = (testId: string) =>
+              element
+                .querySelector(`[data-testid="${testId}"]`)
+                ?.getBoundingClientRect();
+            const brandBox = boxOf('brand-switcher-trigger');
+            const clearBox = boxOf('clear-brand-selection');
+            // Beside the open menu the clear control takes the chevron's end of
+            // the brand switcher. The rest must stay free to open the list.
+            const clearOverlaysChevron =
+              window.innerWidth >= 768 &&
+              brandBox !== undefined &&
+              clearBox !== undefined &&
+              clearBox.right <= brandBox.right &&
+              clearBox.left - brandBox.left >= 96;
             const controls = Array.from(element.querySelectorAll('button'))
+              .filter(
+                (button) =>
+                  !clearOverlaysChevron ||
+                  button.dataset.testid !== 'clear-brand-selection',
+              )
               .map((button) => button.getBoundingClientRect())
               .filter((box) => box.width > 0 && box.height > 0);
             return (

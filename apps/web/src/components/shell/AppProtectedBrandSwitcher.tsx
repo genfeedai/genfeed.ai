@@ -35,8 +35,8 @@ type AppProtectedBrandSwitcherProps = {
 };
 
 /**
- * Topbar brand switcher. The organization lives on the app rail; the
- * breadcrumb sits to the right of this control.
+ * The shell's brand switcher, beside the organization switcher (see
+ * `ShellScopeSwitchers`).
  */
 export default function AppProtectedBrandSwitcher({
   brandSlug,

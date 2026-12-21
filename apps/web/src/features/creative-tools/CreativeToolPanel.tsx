@@ -94,7 +94,7 @@ function CreativeToolFrame({
       className="@container flex min-h-0 flex-1 flex-col"
       data-testid="creative-tool-panel"
     >
-      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border py-1.5 pl-4 pr-2">
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 py-1.5 pl-4 pr-[max(0.5rem,var(--shell-panel-controls-width,0px))]">
         {/* A tool that titles its page names this header; the Editor doesn't. */}
         <div
           className="peer min-w-0 truncate empty:hidden [&_h1]:truncate [&_h1]:text-sm [&_h1]:font-medium"

@@ -6,6 +6,7 @@ import { Button } from '@ui/primitives/button';
 import {
   SHELL_ICON_BUTTON_CLASS,
   SHELL_ICON_CLASS,
+  SHELL_PANEL_HEADER_CLASS,
 } from '@ui-constants/shell-chrome.constant';
 import {
   BotMessageSquare,
@@ -64,11 +65,11 @@ export default function WorkspacePanelHeader({
 
   return (
     <div
-      className="flex h-12 shrink-0 items-center gap-0.5 border-b border-border px-2"
+      className={SHELL_PANEL_HEADER_CLASS}
       data-testid="workspace-panel-header"
     >
       <h2
-        className="min-w-0 truncate px-2 text-sm font-medium text-foreground"
+        className="min-w-0 truncate text-sm font-medium text-foreground"
         data-testid="workspace-panel-title"
       >
         {viewTitle}

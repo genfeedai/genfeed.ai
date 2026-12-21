@@ -7,7 +7,7 @@ import { APP_RAIL_WIDTH } from '@/components/layouts/app/useAppLayout';
 import type { WorkspaceFrameProps } from '@/props/layout/workspace-frame-skeleton.props';
 
 const SIDEBAR_ROW_WIDTHS = ['72%', '56%', '64%', '48%', '60%', '44%'];
-const TOPBAR_LEADING_SLOTS = ['collapse', 'search'];
+const SIDEBAR_HEADER_SLOTS = ['collapse', 'search'];
 const TOPBAR_ACTION_SLOTS = ['inbox', 'panel', 'account'];
 // The same custom properties `AppLayout` publishes, so the frame lands on its grid.
 const FRAME_STYLE = {
@@ -15,10 +15,10 @@ const FRAME_STYLE = {
 } as CSSProperties;
 
 /**
- * The protected app frame as markup: the top bar across the window, then the
- * one square frame (sidebar and page) at the same size and place as
- * `AppLayout`, holding placeholders instead of data. It takes everything it
- * draws as props and reads neither the pathname nor the session, so it can
+ * The protected app frame as markup: the sidebar and the page as two
+ * full-height columns, each with its own header row, at the same size and
+ * place as `AppLayout`, holding placeholders instead of data. It takes everything
+ * it draws as props and reads neither the pathname nor the session, so it can
  * stand in a Suspense fallback that is prerendered with the page.
  */
 export default function WorkspaceFrame({ label }: WorkspaceFrameProps) {
@@ -26,50 +26,50 @@ export default function WorkspaceFrame({ label }: WorkspaceFrameProps) {
     <div
       aria-busy="true"
       aria-label={label}
-      className="flex h-dvh flex-col overflow-hidden bg-background"
+      className="flex h-dvh overflow-hidden bg-background"
       data-testid="workspace-frame-skeleton"
       role="status"
       style={FRAME_STYLE}
     >
       <div
         aria-hidden="true"
-        className="flex h-[var(--shell-topbar-height)] shrink-0 items-center justify-between gap-3 border-b border-border px-2 md:border-b-0"
-        data-testid="workspace-frame-skeleton-topbar"
+        className="hidden shrink-0 flex-col border-r border-border bg-menu md:flex"
+        data-testid="workspace-frame-skeleton-sidebar"
+        style={{ width: SIDEBAR_DEFAULT_WIDTH }}
       >
-        <div className="flex items-center gap-2">
-          {TOPBAR_LEADING_SLOTS.map((slot) => (
-            <Skeleton
-              key={slot}
-              className="hidden size-8 rounded-md md:block"
-            />
-          ))}
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="hidden h-4 w-28 sm:block" />
-        </div>
-        <div className="flex items-center gap-1">
-          {TOPBAR_ACTION_SLOTS.map((slot) => (
+        <div className="flex h-[var(--shell-topbar-height)] shrink-0 items-center gap-0.5 px-2">
+          {SIDEBAR_HEADER_SLOTS.map((slot) => (
             <Skeleton key={slot} className="size-8 rounded-md" />
+          ))}
+        </div>
+        <div className="flex h-10 shrink-0 items-center gap-1.5 px-4">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-4 w-20" />
+        </div>
+        <div className="flex flex-col gap-3 px-4 py-3">
+          {SIDEBAR_ROW_WIDTHS.map((width) => (
+            <Skeleton key={width} className="h-4" width={width} />
           ))}
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 md:px-2 md:pb-2">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <div
-          className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background md:border md:border-border"
-          data-testid="workspace-frame-skeleton-panel"
+          aria-hidden="true"
+          className="flex h-[var(--shell-topbar-height)] shrink-0 items-center justify-between gap-3 border-b border-border px-2 md:border-b-0 md:pl-6"
+          data-testid="workspace-frame-skeleton-topbar"
         >
-          <div
-            aria-hidden="true"
-            className="hidden shrink-0 flex-col gap-3 border-r border-border bg-menu px-4 py-5 md:flex"
-            data-testid="workspace-frame-skeleton-sidebar"
-            style={{ width: SIDEBAR_DEFAULT_WIDTH }}
-          >
-            {SIDEBAR_ROW_WIDTHS.map((width) => (
-              <Skeleton key={width} className="h-4" width={width} />
+          <Skeleton className="h-4 w-28" />
+          <div className="flex items-center gap-1">
+            {TOPBAR_ACTION_SLOTS.map((slot) => (
+              <Skeleton key={slot} className="size-8 rounded-md" />
             ))}
           </div>
-          <div className="min-w-0 flex-1 overflow-hidden" />
         </div>
+        <div
+          className="min-h-0 flex-1"
+          data-testid="workspace-frame-skeleton-page"
+        />
       </div>
     </div>
   );

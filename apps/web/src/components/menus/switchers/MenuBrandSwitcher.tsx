@@ -20,6 +20,7 @@ import { UsersService } from '@genfeedai/services/organization/users.service';
 import SwitcherDropdown from '@ui/menus/switcher-dropdown/SwitcherDropdown';
 import {
   SWITCHER_CHEVRON_CLASSNAME,
+  SWITCHER_COMPOSITE_CHEVRON_CLASSNAME,
   SWITCHER_COMPOSITE_CLEAR_CLASSNAME,
   SWITCHER_COMPOSITE_CLEAR_VISIBLE_CLASSNAME,
   SWITCHER_COMPOSITE_SHELL_CLASSNAME,
@@ -210,6 +211,10 @@ export default function MenuBrandSwitcher({
       <ChevronsUpDown
         className={cn(
           SWITCHER_CHEVRON_CLASSNAME,
+          shouldShowClearSelection && SWITCHER_COMPOSITE_CHEVRON_CLASSNAME,
+          shouldShowClearSelection &&
+            isOpen &&
+            '[@media(hover:hover)]:opacity-0',
           compactOnMobile && 'hidden md:block',
         )}
       />

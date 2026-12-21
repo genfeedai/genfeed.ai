@@ -1,6 +1,7 @@
 'use client';
 
 import type { WorkspaceAgentContextProps } from '@props/ui/workspace-panel.props';
+import { SHELL_PANEL_HEADER_CLASS } from '@ui-constants/shell-chrome.constant';
 import { useTranslations } from 'next-intl';
 import { WorkspaceContextSidebarRail } from './WorkspaceContextSidebar';
 
@@ -22,9 +23,19 @@ export default function WorkspaceAgentContext({
           target={target}
         />
       ) : (
-        <p className="px-4 py-4 text-sm text-muted-foreground">
-          {translate('noSelection')}
-        </p>
+        <>
+          <div
+            className={SHELL_PANEL_HEADER_CLASS}
+            data-testid="workspace-agent-context-header"
+          >
+            <h2 className="min-w-0 truncate text-sm font-medium text-foreground">
+              {translate('context')}
+            </h2>
+          </div>
+          <p className="px-4 pb-4 text-sm text-muted-foreground">
+            {translate('noSelection')}
+          </p>
+        </>
       )}
     </div>
   );

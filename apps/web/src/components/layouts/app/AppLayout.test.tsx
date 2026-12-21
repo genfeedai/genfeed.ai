@@ -80,6 +80,10 @@ function MenuToggleTopbar({ onMenuToggle }: TopbarProps): ReactElement {
   );
 }
 
+function SwitcherTopbar({ isBesideMenu }: TopbarProps): ReactElement {
+  return <span>{isBesideMenu ? 'beside the menu' : 'alone'}</span>;
+}
+
 function TopbarMock() {
   return <div data-testid="topbar-mock" />;
 }
@@ -294,59 +298,81 @@ describe('AppLayout', () => {
       topbar,
     );
   });
-  it('puts the menu and page in one square panel under a full-width top bar', () => {
+  it('runs the menu and the page to the window edges as full-height columns', () => {
     render(
       <AppLayout
+        hasShellChrome
         menuComponent={<MenuComponent />}
-        railComponent={<RailComponent />}
         topbarComponent={MenuToggleTopbar}
       >
         <div>Content</div>
       </AppLayout>,
     );
 
-    const layoutRoot = screen.getByTestId('app-content-shell').parentElement;
-    const contentShell = screen.getByTestId('app-content-shell');
     const panel = screen.getByTestId('app-content-panel');
     const mainContent = screen.getByTestId('app-main-content');
     const sidebar = screen.getByTestId('desktop-sidebar-rail');
     const topbar = screen.getByTestId('app-topbar-shell');
 
-    expect(layoutRoot).toHaveClass(
-      'bg-background',
-      '[--shell-topbar-offset:var(--shell-topbar-height)]',
-    );
-    expect(contentShell).toHaveClass(
+    expect(screen.getByTestId('app-content-shell')).toHaveClass(
       'md:pt-[var(--desktop-titlebar-height)]',
       'md:h-dvh',
       'md:overflow-hidden',
     );
-    // One square, bordered panel holds the menu and the page.
-    expect(panel).toHaveClass('md:flex-row', 'md:overflow-hidden', 'md:border');
-    expect(panel.className).not.toContain('rounded');
+    // No box around the app: no outline, no rounded corners, no gutter.
+    for (const wrapper of [panel, panel.parentElement]) {
+      expect(wrapper?.className).not.toMatch(
+        /(?:^|\s)(?:md:)?(?:border|rounded|p[xrblt]?-)/,
+      );
+    }
     expect(panel).toContainElement(sidebar);
     expect(panel).toContainElement(mainContent);
     expect(sidebar).toHaveClass('relative', 'bg-menu');
-    expect(sidebar).not.toHaveClass('fixed');
-    // The panel starts after the rail, with an 8px gutter right and below.
-    expect(panel.parentElement).toHaveClass(
-      'md:pl-[var(--desktop-rail-width)]',
-      'md:pr-2',
-      'md:pb-2',
+    // The bar lies over the columns' header rows: it takes no height, draws no
+    // line across them and lets clicks through between its controls.
+    expect(topbar).toHaveClass(
+      'md:absolute',
+      'md:border-b-0',
+      'md:bg-transparent',
+      'md:pointer-events-none',
     );
-    // The top bar runs the full window width, above the rail and the panel.
-    expect(panel).not.toContainElement(topbar);
-    expect(topbar).toHaveClass('md:static', 'md:border-b-0');
-    expect(
-      topbar.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    // The page keeps clear of the side panel fixed over the panel's right.
+    // The page keeps clear of its header row and of the open side panel.
     expect(mainContent).toHaveClass(
+      'md:mt-[var(--shell-topbar-height)]',
       'md:mr-[var(--workspace-inspector-width,0px)]',
       'md:overflow-y-auto',
     );
     expect(mainContent.style.transition).toBe('');
     expect(mainContent).toHaveAttribute('data-scroll-container', 'shell');
+  });
+
+  it("puts the menu's header in the menu while it is open, and in the top bar once closed", () => {
+    render(
+      <AppLayout
+        hasShellChrome
+        menuComponent={<MenuComponent />}
+        sidebarHeader={<div>Switchers</div>}
+        topbarComponent={SwitcherTopbar}
+      >
+        <div>Content</div>
+      </AppLayout>,
+    );
+
+    const sidebar = screen.getByTestId('desktop-sidebar-rail');
+    const topbar = screen.getByTestId('app-topbar-shell');
+    expect(within(sidebar).getByText('Switchers')).toBeInTheDocument();
+    expect(within(topbar).getByText('beside the menu')).toBeInTheDocument();
+    expect(screen.getByTestId('topbar-menu-header')).toHaveStyle({
+      minWidth:
+        'calc(var(--desktop-rail-width) + var(--desktop-sidebar-width))',
+    });
+
+    fireEvent.click(
+      within(topbar).getByRole('button', { name: /collapse|hide|close/i }),
+    );
+
+    expect(screen.queryByText('Switchers')).not.toBeInTheDocument();
+    expect(within(topbar).getByText('alone')).toBeInTheDocument();
   });
 
   it("renders a page's title and controls in the page header instead of the top bar", () => {
