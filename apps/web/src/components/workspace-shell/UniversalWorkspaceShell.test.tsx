@@ -27,7 +27,14 @@ import {
   useAgentDock,
 } from '@contexts/ui/agent-dock-context';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
+import { isAgentDockRoute } from '@/lib/workspace-shell/agent-dock-routes';
 import { useRegisterWorkspaceSurfaceAdapter } from './WorkspaceSurfaceAdapterContext';
+
+vi.mock('@/lib/workspace-shell/agent-dock-routes', async (original) => {
+  const actual =
+    await original<typeof import('@/lib/workspace-shell/agent-dock-routes')>();
+  return { ...actual, isAgentDockRoute: vi.fn(actual.isAgentDockRoute) };
+});
 
 vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
   useAgentThreadDirectory: () => threadDirectory,
@@ -1634,6 +1641,23 @@ describe('UniversalWorkspaceShell', () => {
       expect(screen.queryByRole('region', { name: 'Agent' })).toBeNull();
       expect(dock?.panel?.activeView).toBeNull();
       expect(screen.getByTestId('dock-conversation')).toBeInTheDocument();
+    });
+
+    it('offers Chat by the route rule the topbar reserves its button with', async () => {
+      const dockRoute = vi.mocked(isAgentDockRoute);
+      const realRule = dockRoute.getMockImplementation();
+      dockRoute.mockReturnValue(false);
+      try {
+        navigation.pathname = '/acme/moonrise/workspace';
+        renderWithDock();
+
+        await waitFor(() => expect(dock).not.toBeNull());
+        expect(dock?.isAvailable).toBe(false);
+        expect(screen.queryByTestId('agent-dock')).toBeNull();
+      } finally {
+        dockRoute.mockReset();
+        if (realRule) dockRoute.mockImplementation(realRule);
+      }
     });
 
     it('opts a split page out of the dock and hosts the conversation in its left column', async () => {

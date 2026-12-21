@@ -3,10 +3,14 @@
 import { useAgentDock } from '@contexts/ui/agent-dock-context';
 import { useContextSidebar } from '@contexts/ui/context-sidebar-context';
 import { BotMessageSquare, PanelRight } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import NotificationInboxToggle from '@/components/shell/NotificationInboxToggle';
 import PanelToggle from '@/components/shell/PanelToggle';
 import { useHasShellPagePanel } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
+import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
+import { isAgentDockRoute } from '@/lib/workspace-shell/agent-dock-routes';
+import { resolveWorkspaceShellRoute } from '@/lib/workspace-shell/workspace-shell-registry';
 
 /**
  * Account chrome only: the toggles that open the right-hand side panel, one
@@ -16,6 +20,9 @@ import { useHasShellPagePanel } from '@/components/shell/topbar-leading/shell-pa
  * panel, so the panel itself has no close control. Chat is hidden wherever the
  * dock is unavailable (`/agent`, where the conversation is the page). Admin has
  * no agent or alerts, so it only shows Context.
+ *
+ * The side panel registers itself after the page mounts. Until then the toggles
+ * the page will have already hold their places, so the bar does not move.
  */
 export default function TopbarPanelToggles({
   isAdminChrome,
@@ -28,8 +35,16 @@ export default function TopbarPanelToggles({
   const translateSidePanel = useTranslations('common.sidePanel');
   const panel = agentDock?.panel ?? null;
   const hasPagePanel = useHasShellPagePanel();
+  const pathname = usePathname() ?? '';
+  const isPanelPending =
+    Boolean(agentDock) &&
+    !panel &&
+    !isAdminChrome &&
+    resolveWorkspaceShellRoute(pathname) !== null;
 
-  const isChatAvailable = agentDock?.isAvailable ?? false;
+  const isChatAvailable =
+    (agentDock?.isAvailable ?? false) ||
+    (isPanelPending && isAgentDockRoute(normalizeProtectedPathname(pathname)));
   const hasChat = Boolean(agentDock) && !isAdminChrome && isChatAvailable;
   const isChatPressed =
     isChatAvailable &&
@@ -48,7 +63,7 @@ export default function TopbarPanelToggles({
       ? panel.activeView === 'details'
       : Boolean(contextSidebar?.isOpen || contextSidebar?.isMobileOpen));
 
-  const hasNotifications = Boolean(panel) && !isAdminChrome;
+  const hasNotifications = (Boolean(panel) || isPanelPending) && !isAdminChrome;
   const isNotificationsPressed = panel?.activeView === 'notifications';
 
   const toggleNotifications = () => {
@@ -108,6 +123,7 @@ export default function TopbarPanelToggles({
     <div className="flex items-center gap-1" data-testid="topbar-panel-toggles">
       {hasNotifications ? (
         <NotificationInboxToggle
+          isDisabled={isPanelPending}
           isPressed={isNotificationsPressed}
           onToggle={toggleNotifications}
         />

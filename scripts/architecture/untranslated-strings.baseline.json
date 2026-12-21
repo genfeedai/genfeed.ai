@@ -90,7 +90,7 @@
     "apps/web/src/components/menus/sidebar-nested/SidebarNested.tsx": 1,
     "apps/web/src/components/menus/sidebar-search-trigger/SidebarSearchTrigger.tsx": 1,
     "apps/web/src/components/menus/switchers/MenuBrandSwitcher.tsx": 4,
-    "apps/web/src/components/menus/user-dropdown/UserDropdown.tsx": 6,
+    "apps/web/src/components/menus/user-dropdown/UserDropdown.tsx": 5,
     "apps/web/src/components/modals/content/repurpose/ModalPostRepurpose.tsx": 5,
     "apps/web/src/components/modals/system/export/ModalExport.tsx": 2,
     "apps/web/src/components/overview/OverviewTrendsPanel.tsx": 3,

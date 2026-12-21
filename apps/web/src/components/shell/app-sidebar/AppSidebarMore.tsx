@@ -9,11 +9,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@ui/primitives/popover';
+import { sidebarRowStateClassName } from '@ui/primitives/sidebar-active-highlight';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { Ellipsis, Lock, Pin } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
 import { useKeepRoutesPrefetched } from '@/hooks/navigation/use-keep-routes-prefetched/use-keep-routes-prefetched';
 import type {
   AppSidebarMoreLink,
@@ -102,19 +104,24 @@ export default function AppSidebarMore({
               ? `${translate('more')}, ${unreadLabels.join(', ')}`
               : translate('more')
           }
-          className="mt-px w-full"
+          className={cn(
+            SIDEBAR_ROW_CLASS,
+            sidebarRowStateClassName(false, ''),
+            'mt-px cursor-pointer',
+          )}
           data-testid="app-sidebar-more"
-          size={ButtonSize.SM}
+          textTransform="none"
           type="button"
-          variant={ButtonVariant.GHOST}
+          variant={ButtonVariant.UNSTYLED}
           withWrapper={false}
         >
-          {/* Spaced like the page rows above it. */}
           <span className="flex w-full items-center gap-3">
-            <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
+            <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground group-hover:text-foreground/80">
               <Ellipsis aria-hidden="true" className="size-4" />
             </span>
-            <span className="font-medium">{translate('more')}</span>
+            <span className="min-w-0 truncate text-sm font-medium text-foreground/90">
+              {translate('more')}
+            </span>
             {hasUnread ? (
               <Badge
                 aria-hidden="true"
