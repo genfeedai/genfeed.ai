@@ -83,7 +83,10 @@ describe('workspace shell trusted registry', () => {
 
   it.each([
     ['/acme/~/automation', 'Automation', 'Overview'],
-    ['/acme/moonrise/discovery/feed', 'Discovery', 'Feed'],
+    ['/acme/moonrise/discovery/feed', 'Discovery', 'For you'],
+    ['/acme/moonrise/analytics/links', 'Analytics', 'Short links'],
+    ['/acme/~/analytics/links', 'Analytics', 'Short links'],
+    ['/acme/~/settings/agents', 'Settings', 'Agent policies'],
     ['/acme/moonrise/discovery/ads', 'Discovery', 'Ads'],
     ['/acme/moonrise/discovery/news', 'Discovery', 'News'],
     ['/acme/moonrise/platforms/instagram', 'Platforms', 'Instagram'],
