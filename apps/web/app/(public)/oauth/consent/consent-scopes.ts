@@ -26,6 +26,7 @@ import {
   Wand2,
   Workflow,
 } from 'lucide-react';
+import type { ConsentScopeTile } from '@/features/auth/props/consent-permission-list.props';
 
 const WHITESPACE_RUN_PATTERN = /\s+/;
 
@@ -202,14 +203,6 @@ export function getAddableScopes(
   }
   const ceiling = getMcpSupportedScopes(accessMode);
   return tile.scopes.filter((scope) => ceiling.includes(scope));
-}
-
-export interface ConsentScopeTile {
-  addableScopes: string[];
-  icon: LucideIcon;
-  isDisabled: boolean;
-  isGranted: boolean;
-  key: ConsentTileKey;
 }
 
 /**

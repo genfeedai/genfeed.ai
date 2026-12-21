@@ -2,8 +2,10 @@ import { Checkbox } from '@ui/primitives/checkbox';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import type { ConsentPermissionListProps } from '@/features/auth/props/consent-permission-list.props';
-import type { ConsentScopeTile } from './consent-scopes';
+import type {
+  ConsentPermissionListProps,
+  ConsentScopeTile,
+} from '@/features/auth/props/consent-permission-list.props';
 
 const LIST_CLASS = 'grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm';
 
