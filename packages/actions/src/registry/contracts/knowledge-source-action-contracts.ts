@@ -1,4 +1,5 @@
 import type { ActionContractSchemas } from './action-contract.interface';
+import { INITIATING_ACTOR } from './initiating-actor.schema';
 import {
   arraySchema,
   BOOLEAN_SCHEMA,
@@ -9,21 +10,6 @@ import {
   STRING_SCHEMA,
 } from './schema-builders';
 
-/**
- * The authenticated identity the work runs as. The server captures it when it
- * queues the run and carries it on every request, so the contract must name it:
- * a closed request rejects it before the first node runs.
- */
-const INITIATING_ACTOR = closedObjectSchema(
-  {
-    apiKeyId: STRING_SCHEMA,
-    isApiKey: BOOLEAN_SCHEMA,
-    organizationId: STRING_SCHEMA,
-    scopes: arraySchema(STRING_SCHEMA),
-    userId: STRING_SCHEMA,
-  },
-  ['isApiKey', 'organizationId', 'scopes', 'userId'],
-);
 const INGEST_REQUEST = closedObjectSchema(
   {
     initiatingActor: INITIATING_ACTOR,
