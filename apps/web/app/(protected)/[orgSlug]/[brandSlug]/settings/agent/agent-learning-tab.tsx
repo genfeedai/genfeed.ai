@@ -19,9 +19,11 @@ import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useConnectorsModal } from '@/features/connectors/modal/use-connectors-modal';
 import type {
   AgentLearningStatusProps,
   AgentLearningTabProps,
@@ -94,6 +96,8 @@ function LearningStatus({
   isCurrent,
 }: AgentLearningStatusProps) {
   const translate = useTranslations('pages.brandHarnessSettings.learning');
+  const translateSocial = useTranslations('pages.brandSocialMedia');
+  const connectors = useConnectorsModal();
   const scope = useCollectionScope();
   const role = useUserRole();
   const canManage = role === MemberRole.OWNER || role === MemberRole.ADMIN;
@@ -295,15 +299,6 @@ function LearningStatus({
     >
       <section aria-label={translate('title')} className="grid gap-4">
         <p>{translate('description')}</p>
-        <p className="text-sm text-muted-foreground">
-          {translate('threshold')}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {translate('receivingExplanation')}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {translate('safetyExplanation')}
-        </p>
         {!canManage ? <p>{translate('readOnly')}</p> : null}
         {notice ? (
           <InlineMessage tone="muted">{translate(notice)}</InlineMessage>
@@ -331,7 +326,17 @@ function LearningStatus({
             </Button>
           </div>
         ) : accounts?.length === 0 ? (
-          <p>{translate('empty')}</p>
+          <EmptyState
+            title={translate('empty')}
+            action={
+              canManage
+                ? {
+                    label: translateSocial('connectAccount'),
+                    onClick: () => connectors.open('socials'),
+                  }
+                : undefined
+            }
+          />
         ) : (
           accounts?.map((account) => (
             <Card key={account.credentialId} bodyClassName="grid">
