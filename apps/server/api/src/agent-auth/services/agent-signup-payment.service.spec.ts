@@ -6,6 +6,8 @@ import type { StripeService } from '@api/services/integrations/stripe/services/s
 import { AGENT_SIGNUP_FEATURE_FLAG } from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { ServiceUnavailableException } from '@nestjs/common';
+import Stripe from 'stripe';
 
 vi.mock('@api/collections/credits/services/never-paid-state.util', () => ({
   isPaidStartEnforced: () => true,
@@ -40,9 +42,12 @@ const agent: AuthenticatedUser = {
 function buildService({
   appUrl = 'https://app.example.com',
   expiresInMs = 72 * HOUR_MS,
+  stripeFailure,
 }: {
   appUrl?: string;
   expiresInMs?: number;
+  /** What Stripe throws when asked for a payment link. */
+  stripeFailure?: Error;
 } = {}) {
   const signup: Signup = {
     checkoutSessionId: null,
@@ -111,6 +116,7 @@ function buildService({
     prisma,
     {
       createPaymentSession: async (...args: PaymentSessionArgs) => {
+        if (stripeFailure) throw stripeFailure;
         const id = `cs_${sessions.size + 1}`;
         offers.push(args[6]);
         redirects.push(args[4]);
@@ -267,6 +273,23 @@ describe('AgentSignupPaymentService', () => {
     await expect(service.getPayment(user)).rejects.toMatchObject({
       status: 400,
     });
+  });
+
+  it('answers unavailable, without Stripe detail, when Stripe refuses our key', async () => {
+    const expiredKey = new Stripe.errors.StripeAuthenticationError({
+      code: 'api_key_expired',
+      message: 'Expired API Key provided: sk_test_****abc123',
+      statusCode: 401,
+      type: 'invalid_request_error',
+    });
+    const { service } = buildService({ stripeFailure: expiredKey });
+
+    const refusal = await service.getPayment(agent).catch((error) => error);
+
+    expect(refusal).toBeInstanceOf(ServiceUnavailableException);
+    expect(refusal.getStatus()).toBe(503);
+    expect(JSON.stringify(refusal.getResponse())).not.toMatch(/sk_|Expired/);
+    expect(refusal.cause).toBe(expiredKey);
   });
 
   it('says so when payments are not configured', async () => {
