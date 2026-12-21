@@ -95,6 +95,7 @@ const MAX_PARALLEL_GRAPH_NODES = 4;
 type ClaimedGraphNode = {
   claim: ReturnType<typeof claimNodeOnce>;
   durableLease?: WorkflowNodeClaimLease;
+  isClaimSettled?: boolean;
 };
 
 export class WorkflowNodeGraphRunnerService {
@@ -687,6 +688,9 @@ export class WorkflowNodeGraphRunnerService {
         ? this.applyCompletedNode(state, node, settled.nodeResult)
         : this.applyFailedNode(state, node, settled.nodeResult);
     } catch (error) {
+      // The claim already holds the node's outcome; failing it again would
+      // replace this error with a lost lease.
+      if (claimed.isClaimSettled) throw error;
       await this.failClaimedNode(state, node, claimed, error);
       return { kind: 'continue' };
     }
@@ -804,6 +808,7 @@ export class WorkflowNodeGraphRunnerService {
         output: nodeResult.output,
         status: nodeResult.status === 'failed' ? 'failed' : 'completed',
       });
+      claimed.isClaimSettled = true;
     }
     if (inlineContinuationId && this.nodeContinuationService) {
       await this.nodeContinuationService.markSettlementFinished({
