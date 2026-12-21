@@ -252,7 +252,7 @@ test('Motion opens a project with the agent on the left and the project on the r
   await expectOpenProjectLayout(page);
   await expect(
     page
-      .getByTestId('agent-output-output-pane')
-      .getByRole('link', { name: 'All projects' }),
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Projects' }),
   ).toBeVisible();
 });

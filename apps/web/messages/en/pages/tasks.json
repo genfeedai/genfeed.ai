@@ -117,7 +117,6 @@
     },
     "statusLabel": "Status",
     "priorityLabel": "Priority",
-    "backToTasks": "Back to tasks",
     "fallbackTitle": "Task"
   }
 }

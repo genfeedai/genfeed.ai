@@ -40,10 +40,9 @@ vi.mock('@genfeedai/contexts/ui/sidebar-navigation-context', () => ({
   }),
 }));
 
-vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({
-    href: (path: string) => `/acme/moonrise${path}`,
-  }),
+// The scope rule has its own test; the marker proves the crumbs go through it.
+vi.mock('@genfeedai/hooks/navigation/use-crumb-href', () => ({
+  useCrumbHref: () => (path: string) => `/acme/moonrise${path}`,
 }));
 
 describe('TopbarBreadcrumbs', () => {
@@ -159,25 +158,6 @@ describe('TopbarBreadcrumbs', () => {
     expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute(
       'href',
       '/acme/moonrise/automation/runs',
-    );
-  });
-
-  it('links an admin parent outside any organization or brand', () => {
-    mockNavigationState = {
-      activeGroupId: 'Admin',
-      activePageLabel: 'Models',
-      breadcrumbPageLabel: 'Model Details',
-      breadcrumbParentHref: '/admin/automation/models',
-      breadcrumbParentLabel: 'Models',
-      breadcrumbRootLabel: 'Admin',
-      exitNestedGroup: mockExitNestedGroup,
-    };
-
-    render(<TopbarBreadcrumbs rootLabel="Admin" />);
-
-    expect(screen.getByRole('link', { name: 'Models' })).toHaveAttribute(
-      'href',
-      '/admin/automation/models',
     );
   });
 

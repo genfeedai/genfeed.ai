@@ -998,14 +998,16 @@ side), all level, with no line below:
   8px from the edge or after the macOS traffic lights. They stay at the same x
   when the sidebar closes and then start the page's row. The organization and
   brand switchers have the next row; with the sidebar closed they follow Search.
-- **Page:** the breadcrumb, then credits, apps and sync at the end.
+- **Page:** the breadcrumb, then credits, apps and sync at the end. The breadcrumb is
+  the way back from a detail page, so the page has no Back button of its own.
 - **Side panel:** the view's title and actions, then the Notifications, Chat and
   Context toggles. The toggles keep the window's corner whether the panel is open
   or shut. The toggle of the open view is pressed; pressing it again closes the
   panel. A page's own right column (the Agent's) puts its toggle there too.
 
 On phones the one top bar holds the menu button, the switchers, the page's
-controls and the toggles. The topbar element is a clear strip over the columns'
+controls and the toggles. It has no breadcrumb, so a detail page links to its parent
+above its title, or first in the pane's header row. The topbar element is a clear strip over the columns'
 header rows, so a control under it needs `pointer-events-auto`. A side panel's
 header uses `SHELL_PANEL_HEADER_CLASS`, which keeps room for the toggles.
 

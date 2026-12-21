@@ -17,7 +17,6 @@ import CollectionGrid from '@ui/collection/CollectionGrid';
 import CollectionSection from '@ui/collection/CollectionSection';
 import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import Container from '@ui/layout/container/Container';
-import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import Field from '@ui/primitives/field';
@@ -190,18 +189,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
     }
   }
   return (
-    <Container
-      label={t('title')}
-      right={
-        <SubbarControls
-          secondaryActions={
-            <Button asChild variant={ButtonVariant.SECONDARY}>
-              <Link href={href(APP_ROUTES.STUDIO.TURBO)}>{t('all')}</Link>
-            </Button>
-          }
-        />
-      }
-    >
+    <Container label={t('title')}>
       <div className="flex flex-col gap-6">
         {!isFreshIdeasDraft && (
           <Field label={t('name')}>

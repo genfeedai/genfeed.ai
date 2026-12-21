@@ -3,6 +3,7 @@ import {
   ROUTE_MANIFEST_ADMIN_CATEGORIES,
   ROUTE_MANIFEST_ADMIN_PAGES,
   ROUTE_MANIFEST_APPS,
+  ROUTE_MANIFEST_GROUPS,
 } from './route-manifest.constant';
 import { APP_ROUTE_PREFIXES } from './routes.constant';
 
@@ -47,6 +48,22 @@ describe('route manifest apps', () => {
         (app) => app.id,
       ),
     ).toEqual(expect.arrayContaining(['playground', 'ads']));
+  });
+});
+
+describe('route manifest pages', () => {
+  it.each([
+    ['/workspace/tasks/:id', '/workspace/tasks'],
+    ['/editor/:id', '/editor'],
+  ])('links %s back to its list in every scope', (path, parentHref) => {
+    const pages = ROUTE_MANIFEST_GROUPS.flatMap((group) => group.pages)
+      .map((page) => (typeof page === 'string' ? { path: page } : page))
+      .filter((page) => page.path === path);
+
+    expect(pages.length).toBeGreaterThan(0);
+    for (const page of pages) {
+      expect(page).toMatchObject({ parent: { href: parentHref } });
+    }
   });
 });
 
