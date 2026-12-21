@@ -1,10 +1,12 @@
 import { AgentSignupClaimService } from '@api/agent-auth/services/agent-signup-claim.service';
 import type { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
+import { resolveBrowserAuthActionUrl } from '@api/auth/better-auth/services/better-auth-mailer.service';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import type { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import type { RolesService } from '@api/collections/roles/services/roles.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
+import { resolveAuthContinuation } from '@genfeedai/auth-client/callback';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -267,12 +269,24 @@ describe('AgentSignupClaimService', () => {
       await expect(service.sendLink(CLAIM)).resolves.toEqual({
         email: 'p***@example.com',
       });
-      expect(sent).toEqual([
-        {
-          callbackURL: 'https://app.example.com/agent-auth/claim?session=cs_1',
-          email: 'payer@example.com',
-        },
-      ]);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.email).toBe('payer@example.com');
+
+      // The mailer rewrites any callback outside the browser auth contract to
+      // the home page, so check the link as it is actually delivered.
+      const delivered = new URL(
+        resolveBrowserAuthActionUrl(
+          `https://api.example.com/v1/auth/magic-link/verify?token=tok&callbackURL=${encodeURIComponent(sent[0]?.callbackURL ?? '')}`,
+          'https://app.example.com',
+        ),
+      );
+      const callback = new URL(
+        delivered.searchParams.get('callbackURL') ?? '',
+        'https://app.example.com',
+      );
+      expect(
+        resolveAuthContinuation(callback.searchParams.get('callbackUrl')),
+      ).toBe('/agent-auth/claim?session=cs_1');
     });
 
     it('sends one email for repeated requests, and another after the wait', async () => {

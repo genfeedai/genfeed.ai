@@ -1,3 +1,4 @@
+import { buildBrowserAuthCallbackURL } from '@genfeedai/auth-client/callback';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 
 const TRAILING_SLASHES = /\/+$/;
@@ -6,9 +7,24 @@ function claimPage(appUrl: string): string {
   return `${appUrl.replace(TRAILING_SLASHES, '')}${APP_ROUTES.AGENT_AUTH_CLAIM}`;
 }
 
+function claimPath(sessionId: string): string {
+  return `${APP_ROUTES.AGENT_AUTH_CLAIM}?session=${encodeURIComponent(sessionId)}`;
+}
+
 /** The page where the person who paid takes over the workspace. */
 export function agentSignupClaimUrl(appUrl: string, sessionId: string): string {
-  return `${claimPage(appUrl)}?session=${encodeURIComponent(sessionId)}`;
+  return `${appUrl.replace(TRAILING_SLASHES, '')}${claimPath(sessionId)}`;
+}
+
+/**
+ * Where the sign-in link returns. Browser sign-in always lands on the home
+ * page, which forwards to the claim page given as its continuation.
+ */
+export function agentSignupClaimCallbackUrl(
+  appUrl: string,
+  sessionId: string,
+): string {
+  return buildBrowserAuthCallbackURL(claimPath(sessionId), appUrl);
 }
 
 /**
