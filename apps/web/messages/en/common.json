@@ -739,6 +739,7 @@
         "description": "Messages from this {platform} account will act for you in {organization}. Connect it only if you opened this link from your own chat.",
         "action": "Connect account",
         "notMember": "You are not an active member of this workspace.",
+        "reconnectSlack": "Reconnect Slack from one of your brands in this Slack workspace so Genfeed can chat with you there, then connect again.",
         "error": "The account was not connected. Try again."
       },
       "taken": {

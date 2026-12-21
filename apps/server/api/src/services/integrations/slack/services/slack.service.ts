@@ -19,28 +19,38 @@ import { firstValueFrom } from 'rxjs';
 const SLACK_AUTHORIZE_URL = 'https://slack.com/oauth/v2/authorize';
 
 /**
+ * The bot scopes the chat with the Genfeed agent needs: read direct messages
+ * (`im:history`) and mentions (`app_mentions:read`), open a direct message to
+ * answer privately (`im:write`), and post (`chat:write`). Slack sends chat
+ * events only to an installation that holds them, so a connection made before
+ * they were asked for has to be made again.
+ */
+export const SLACK_CHAT_SCOPES = [
+  'app_mentions:read',
+  'chat:write',
+  'im:history',
+  'im:write',
+] as const;
+
+/**
  * Bot scopes: post (`chat:write`, and `chat:write.public` so a public channel
- * needs no invite), list the channels to pick from, and read channel history
- * so an unconfirmed post can be looked up before a retry. The chat with the
- * Genfeed agent reads direct messages (`im:history`) and mentions
- * (`app_mentions:read`), and opens a direct message to answer privately
- * (`im:write`).
+ * needs no invite), list the channels to pick from, read channel history so an
+ * unconfirmed post can be looked up before a retry, and chat with the agent.
  */
 const SLACK_BOT_SCOPES = [
-  'chat:write',
+  ...SLACK_CHAT_SCOPES,
   'chat:write.public',
   'channels:read',
   'groups:read',
   'channels:history',
   'groups:history',
-  'im:history',
-  'im:write',
-  'app_mentions:read',
 ];
 
 export interface SlackInstallation {
   accessToken: string;
   botUserId: string | undefined;
+  /** The bot scopes Slack granted, comma-separated as Slack sends them. */
+  scope: string | undefined;
   teamId: string;
   teamName: string | undefined;
 }
@@ -102,6 +112,7 @@ export class SlackService {
         bot_user_id?: string;
         error?: string;
         ok?: boolean;
+        scope?: string;
         team?: { id?: string; name?: string };
       }>(
         `${SLACK_API_URL}/oauth.v2.access`,
@@ -132,6 +143,7 @@ export class SlackService {
     return {
       accessToken: data.access_token,
       botUserId: data.bot_user_id,
+      scope: data.scope,
       teamId: data.team.id,
       teamName: data.team.name,
     };

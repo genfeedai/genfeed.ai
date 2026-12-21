@@ -220,9 +220,9 @@ export class SlackChatTransport implements BotChatTransport {
 
   /** Tells a person who mentioned the app where its answer is; best effort. */
   async pointToDirectMessages(mention: SlackMention): Promise<void> {
-    const { teamId, userId } = identityOf(mention.remoteUserId);
+    const { userId } = identityOf(mention.remoteUserId);
     try {
-      const botToken = await this.botTokenOf(teamId);
+      const botToken = await this.botTokenOf(mention.remoteUserId);
       await this.slackApi.postEphemeral(botToken, mention.channel, userId, {
         text: POINTER,
       });
@@ -319,8 +319,8 @@ export class SlackChatTransport implements BotChatTransport {
     remoteUserId: string,
     messages: SlackChatMessage[],
   ): Promise<void> {
-    const { teamId, userId } = identityOf(remoteUserId);
-    const botToken = await this.botTokenOf(teamId);
+    const { userId } = identityOf(remoteUserId);
+    const botToken = await this.botTokenOf(remoteUserId);
     const channel = await this.directMessageOf(botToken, remoteUserId, userId);
     for (const message of messages) {
       await this.slackApi.postMessage(botToken, channel, message);
@@ -342,9 +342,27 @@ export class SlackChatTransport implements BotChatTransport {
     return channel;
   }
 
-  /** The bot token of the brand that installed the app in the workspace. */
-  private async botTokenOf(teamId: string): Promise<string> {
-    // tenant-scope-ignore: Slack signed the event for this workspace, and its team id names the installation; the event carries no organization
+  /**
+   * The bot token of the person's own organization in their workspace. Several
+   * organizations can connect one workspace, so a linked person is answered
+   * only through a connection of the organization they linked to, never
+   * through another one's. A person who is not linked yet is only ever sent
+   * the link prompt, and no organization is known, so any connection in the
+   * workspace sends it.
+   */
+  private async botTokenOf(remoteUserId: string): Promise<string> {
+    const { teamId } = identityOf(remoteUserId);
+    // tenant-scope-ignore: the verified chat identity is what names the organization; at most one live link exists per identity
+    const link = await this.prisma.botAccountLink.findFirst({
+      select: { organizationId: true },
+      where: {
+        isDeleted: false,
+        platform: 'SLACK',
+        remoteUserId,
+        revokedAt: null,
+      },
+    });
+    // tenant-scope-ignore: Slack signed the event for this workspace; the person's link names the organization, and an unlinked person has none yet
     const credential = await this.prisma.credential.findFirst({
       orderBy: { updatedAt: 'desc' },
       select: { accessToken: true },
@@ -354,10 +372,15 @@ export class SlackChatTransport implements BotChatTransport {
         isConnected: true,
         isDeleted: false,
         platform: 'SLACK',
+        ...(link ? { organizationId: link.organizationId } : {}),
       },
     });
     if (!credential?.accessToken) {
-      throw new Error('No brand has installed the Slack app in this workspace');
+      throw new Error(
+        link
+          ? 'The organization this Slack account is linked to has no Slack connection in this workspace; reconnect Slack from a brand'
+          : 'No brand has installed the Slack app in this workspace',
+      );
     }
     return EncryptionUtil.decrypt(credential.accessToken);
   }

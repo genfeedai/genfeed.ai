@@ -14,6 +14,7 @@ import type {
 } from '@api/services/bot-account-links/interfaces/bot-account-link.interface';
 import { CacheService } from '@api/services/cache/cache.service';
 import { DiscordBotApiService } from '@api/services/integrations/discord/services/discord-bot-api.service';
+import { SLACK_CHAT_SCOPES } from '@api/services/integrations/slack/services/slack.service';
 import { SlackBotApiService } from '@api/services/integrations/slack/services/slack-bot-api.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -35,6 +36,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  PreconditionFailedException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 
@@ -399,6 +401,12 @@ export class BotAccountLinksService {
     if (!pending.sender) {
       throw new ConflictException('No chat account has opened this link yet');
     }
+    if (pending.platform === CredentialPlatform.SLACK) {
+      await this.assertSlackChatConnected(
+        pending.sender.remoteUserId,
+        actor.organizationId,
+      );
+    }
     const challenge = await this.cacheService.getdel<BotLinkChallenge>(
       challengeKey(code),
     );
@@ -409,6 +417,36 @@ export class BotAccountLinksService {
       { platform: challenge.platform, ...challenge.sender },
       actor,
     );
+  }
+
+  /**
+   * Slack sends the chat only to an installation granted the chat scopes, and
+   * answers go out through the person's own organization's connection. A link
+   * without one would stay silent, so it waits, with the code still usable,
+   * until a brand of the organization connects the workspace again.
+   */
+  private async assertSlackChatConnected(
+    remoteUserId: string,
+    organizationId: string,
+  ): Promise<void> {
+    const [teamId = ''] = remoteUserId.split(':');
+    const connection = await this.prisma.credential.findFirst({
+      select: { id: true },
+      where: {
+        accessToken: { not: null },
+        externalId: teamId,
+        grantedScopes: { hasEvery: [...SLACK_CHAT_SCOPES] },
+        isConnected: true,
+        isDeleted: false,
+        organizationId,
+        platform: 'SLACK',
+      },
+    });
+    if (!connection) {
+      throw new PreconditionFailedException(
+        'Reconnect Slack from one of your brands in this Slack workspace, so Genfeed can chat with you there. Then confirm again.',
+      );
+    }
   }
 
   /**

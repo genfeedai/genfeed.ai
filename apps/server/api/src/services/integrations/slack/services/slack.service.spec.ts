@@ -1,4 +1,7 @@
-import { SlackService } from '@api/services/integrations/slack/services/slack.service';
+import {
+  SLACK_CHAT_SCOPES,
+  SlackService,
+} from '@api/services/integrations/slack/services/slack.service';
 import { SlackApiError } from '@api/services/integrations/slack/services/slack-api.util';
 import { asConfigService } from '@libs/config/config.mock';
 import type { HttpService } from '@nestjs/axios';
@@ -64,6 +67,37 @@ describe('SlackService', () => {
     );
     expect(url.searchParams.get('state')).toBe('state-1');
     expect(url.searchParams.get('scope')).toContain('chat:write');
+  });
+
+  it('asks for the chat scopes when connecting a workspace', () => {
+    const { service } = buildService({ data: {}, status: 200 });
+
+    const scopes = new URL(service.generateAuthUrl('state-1')).searchParams
+      .get('scope')
+      ?.split(',');
+
+    expect(scopes).toEqual(expect.arrayContaining([...SLACK_CHAT_SCOPES]));
+  });
+
+  it('returns the bot scopes Slack granted with the installation', async () => {
+    const { service } = buildService({
+      data: {
+        access_token: 'xoxb-token',
+        bot_user_id: 'UBOT',
+        ok: true,
+        scope: 'chat:write,im:history',
+        team: { id: 'T1', name: 'Acme' },
+      },
+      status: 200,
+    });
+
+    await expect(service.exchangeCodeForToken('code')).resolves.toEqual({
+      accessToken: 'xoxb-token',
+      botUserId: 'UBOT',
+      scope: 'chat:write,im:history',
+      teamId: 'T1',
+      teamName: 'Acme',
+    });
   });
 
   it('returns the channel and timestamp of a posted message', async () => {

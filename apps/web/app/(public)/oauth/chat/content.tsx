@@ -24,6 +24,13 @@ import OAuthConsentLayout, {
 
 const CODE_PATTERN = /^[a-f0-9]{48}$/;
 
+/** 412: the Slack workspace was connected before the chat, so the brand has to connect it again. */
+function confirmErrorKey(status: number | null | undefined) {
+  if (status === 403) return 'confirm.notMember';
+  if (status === 412) return 'confirm.reconnectSlack';
+  return 'confirm.error';
+}
+
 /**
  * Where the private link from a chat app lands. The signed-in person sees
  * which chat account asked and connects it to the workspace they work in.
@@ -220,9 +227,7 @@ export default function ChatAccountLinkPage() {
         />
         {confirm.error ? (
           <InlineMessage tone="error">
-            {translate(
-              confirmStatus === 403 ? 'confirm.notMember' : 'confirm.error',
-            )}
+            {translate(confirmErrorKey(confirmStatus))}
           </InlineMessage>
         ) : null}
         <Button
