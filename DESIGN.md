@@ -1047,11 +1047,12 @@ switchers, from the top:
    while the page is in the sidebar, and Admin for superadmins.
 5. The body: the threads. Snoozed and Resolved hold the bottom of it, each a
    full-width row with its count and chevron, while the rest scrolls.
-6. The foot: Connectors, Settings and the account avatar, whose menu carries the
-   name, email and account actions.
+6. The foot: the account, with its avatar and name, then Connectors and Settings.
+   The account menu carries the email and account actions.
 
 A page with its own menu replaces 1 to 5: Back on top, then the section's name,
-its action and its items. Back returns to the main menu.
+its action and its items. Back returns to the main menu. Back and More use
+`SIDEBAR_ROW_CLASS`, the same row as the pages.
 
 Kept pages are stored per device. The pages scroll on a short screen, so the body
 and the foot stay in reach. In Admin the pages are Back to app and the admin

@@ -81,6 +81,10 @@ import {
   buildAgentThreadHref,
   normalizeProtectedPathname,
 } from '@/lib/navigation/operator-shell';
+import {
+  isAgentDockRoute,
+  isAgentRoute as isAgentPathname,
+} from '@/lib/workspace-shell/agent-dock-routes';
 import { isAgentOutputRoute } from '@/lib/workspace-shell/agent-output-routes';
 import {
   canLaunchComposerCanvas,
@@ -329,9 +333,7 @@ function UniversalWorkspaceShellContent({
   const canonicalSearchParamsString = canonicalSearchParams.toString();
   // The conversation is a surface, not a shell state. `/agent/*` renders it as
   // its own canvas; every other surface reaches it through the inspector.
-  const isAgentRoute =
-    normalizedPathname === APP_ROUTES.AGENT.ROOT ||
-    normalizedPathname.startsWith(`${APP_ROUTES.AGENT.ROOT}/`);
+  const isAgentRoute = isAgentPathname(normalizedPathname);
   // Pages that render `AgentOutputShell` are the conversation's other half:
   // like `/agent`, the product dock stays off and the composer sits in flow.
   const isAgentOutputSurface = isAgentOutputRoute(normalizedPathname);
@@ -661,7 +663,7 @@ function UniversalWorkspaceShellContent({
   // conversation itself, so arriving there closes the dock; it stays closed
   // on the way back until the operator reopens it.
   const isAgentDockHost =
-    Boolean(agentDock) && !isAgentRoute && !isAgentOutputSurface;
+    Boolean(agentDock) && isAgentDockRoute(normalizedPathname);
   // The split pages list threads and take attached records without the dock.
   const isConversationHost =
     isAgentDockHost || (Boolean(agentDock) && isAgentOutputSurface);

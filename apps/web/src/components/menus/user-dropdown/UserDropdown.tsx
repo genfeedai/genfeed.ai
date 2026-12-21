@@ -34,6 +34,8 @@ interface UserDropdownProps {
    */
   isOnboarding?: boolean;
   settingsScope?: 'all' | 'user';
+  /** Shows the name beside the avatar, for a full-width sidebar. */
+  showName?: boolean;
   side?: 'top' | 'bottom' | 'right';
 }
 
@@ -41,6 +43,7 @@ export default function UserDropdown({
   imageUrl,
   isOnboarding = false,
   settingsScope = 'all',
+  showName = false,
   side = 'top',
   userName,
 }: UserDropdownProps) {
@@ -82,16 +85,26 @@ export default function UserDropdown({
           withWrapper={false}
           textTransform="none"
           className={cn(
-            'shrink-0 cursor-pointer rounded-full transition-opacity hover:opacity-90',
+            'cursor-pointer',
+            showName
+              ? 'flex h-8 w-full min-w-0 items-center gap-2 rounded px-1 text-left hover:bg-foreground/5'
+              : 'shrink-0 rounded-full transition-opacity hover:opacity-90',
             SHELL_CHROME_FOCUS_CLASS,
           )}
-          ariaLabel="Open account menu"
+          ariaLabel={
+            showName ? `${userName}, Open account menu` : 'Open account menu'
+          }
         >
           <Avatar alt={userName} name={userName} size="md" src={imageUrl} />
+          {showName ? (
+            <span className="min-w-0 truncate text-sm font-medium text-foreground/90">
+              {userName}
+            </span>
+          ) : null}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        align="end"
+        align={showName ? 'start' : 'end'}
         className="w-64"
         side={side}
         sideOffset={side === 'right' ? 12 : 4}

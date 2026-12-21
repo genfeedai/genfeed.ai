@@ -325,14 +325,20 @@ vi.mock('@ui/display/table/Table', () => ({
 vi.mock('@ui/kpi/kpi-section/KPISection', () => ({
   default: ({
     title,
+    gridCols,
     isLoading,
     items,
   }: {
     title: string;
+    gridCols?: { desktop?: number };
     isLoading: boolean;
     items: Array<{ label: string }>;
   }) => (
-    <div data-testid="kpi-section" data-loading={isLoading}>
+    <div
+      data-testid="kpi-section"
+      data-loading={isLoading}
+      data-desktop-cols={gridCols?.desktop}
+    >
       {title}
       {items.map((item) => (
         <span key={item.label}>{item.label}</span>
@@ -527,6 +533,26 @@ describe('AnalyticsOverview', () => {
     expect(markup).not.toContain('/acme/brand-x/publishing');
     expect(markup).toContain('href="/publishing');
     expect(markup).toContain('/admin/customers/brands');
+  });
+
+  it('shows the six admin totals as one grid of three per row', () => {
+    const markup = renderToStaticMarkup(
+      <AnalyticsOverview scope={PageScope.SUPERADMIN} />,
+    );
+    const sections = markup.match(/data-testid="kpi-section"[^>]*/g) ?? [];
+
+    expect(sections).toHaveLength(1);
+    expect(sections[0]).toContain('data-desktop-cols="3"');
+    for (const label of [
+      'Total Subscriptions',
+      'Total Users',
+      'Total Videos',
+      'Total Images',
+      'Total Posts',
+      'Total Brands',
+    ]) {
+      expect(markup).toContain(label);
+    }
   });
 
   it('offers brand selection instead of provider settings in organization scope', () => {

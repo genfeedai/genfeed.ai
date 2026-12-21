@@ -1462,6 +1462,20 @@ describe('AppProtectedLayout', () => {
     expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument();
   });
 
+  it('keeps the main menu on Messages pages that have no menu of their own', () => {
+    mockPathname.value = '/org-123/brand-123/messages/outreach';
+
+    render(
+      <AppProtectedLayout>
+        <div>Outreach canvas</div>
+      </AppProtectedLayout>,
+    );
+
+    expect(screen.queryByTestId('messages-nav-panel')).not.toBeInTheDocument();
+    const menu = appSidebarSpy.mock.lastCall?.[0];
+    expect(menu?.sectionLabel).not.toBe('Messages');
+  });
+
   it('hands the nav column to the Library actions and folders panel', () => {
     mockPathname.value = '/org-123/brand-123/library/assets';
 

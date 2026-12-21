@@ -1,7 +1,18 @@
 import { render, screen } from '@testing-library/react';
 import { Wand2 } from 'lucide-react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import MenuItem from '@/components/menus/item/MenuItem';
+
+// Marks the shared row class so a test can tell it from a copy of it.
+vi.mock('@/components/menus/item/sidebar-row.constant', async (original) => {
+  const actual =
+    await original<
+      typeof import('@/components/menus/item/sidebar-row.constant')
+    >();
+  return {
+    SIDEBAR_ROW_CLASS: `${actual.SIDEBAR_ROW_CLASS} shared-sidebar-row`,
+  };
+});
 
 const Outline = (props: { className?: string }) => (
   <svg data-icon="outline" {...props} />
@@ -39,6 +50,15 @@ describe('MenuItem', () => {
 
     expect(screen.getByText('Inbox')).toBeInTheDocument();
     expect(screen.getByText('40')).toBeInTheDocument();
+  });
+
+  it('takes its row size from the class "More" uses, so the two cannot drift', () => {
+    render(<MenuItem href="/workspace" label="Dashboard" variant="icon" />);
+
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveClass(
+      'shared-sidebar-row',
+      'h-8',
+    );
   });
 
   it('says the count and what it counts', () => {
