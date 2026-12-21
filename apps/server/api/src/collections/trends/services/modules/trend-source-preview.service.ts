@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  youtubeExclusionKeySuffix,
+} from '@api/action-origin/youtube-app-only.policy';
 import { TrendEntity } from '@api/collections/trends/entities/trend.entity';
 import type {
   TrendContentItem,
@@ -301,13 +305,14 @@ export class TrendSourcePreviewService {
   ): Promise<TrendContentResult> {
     const limit = options.limit ?? 30;
     const platform = options.platform;
+    assertPlatformAvailable(platform);
     const refresh =
       (options.refresh ?? false) && (await this.claimRefreshCooldown(scope));
     const cacheKey = this.cacheService.generateKey(
       'trends:content:v3',
       scope.organizationId || 'global',
       scope.brandId || 'global',
-      platform || 'all',
+      `${platform || 'all'}${youtubeExclusionKeySuffix()}`,
       limit,
     );
 

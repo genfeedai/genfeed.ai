@@ -191,4 +191,26 @@ describe('PostVariationSourceGuard', () => {
       ).resolves.toBe(true);
     });
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses a YouTube trend reference for %s',
+    async (_name, caller) => {
+      prisma.trendSourceReference.findFirst.mockResolvedValue({
+        canonicalUrl: 'https://www.youtube.com/watch?v=1',
+        data: { text: 'YouTube trend content.' },
+        id: 'reference-1',
+        platform: 'youtube',
+      });
+      const { context, request } = createContext({
+        platform: 'linkedin',
+        sourceReferenceId: 'reference-1',
+        trendId: 'trend-1',
+      });
+
+      await expect(
+        runWithActionOrigin(caller, () => guard.canActivate(context)),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(request.resolvedPostVariationSource).toBeUndefined();
+    },
+  );
 });

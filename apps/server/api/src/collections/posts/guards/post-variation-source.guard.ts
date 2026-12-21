@@ -132,6 +132,8 @@ export class PostVariationSourceGuard implements CanActivate {
       throw new NotFoundException('Source post');
     }
 
+    assertPlatformAvailable(reference.platform);
+
     const data = this.asRecord(reference.data);
     const text =
       this.asString(data.text) ??

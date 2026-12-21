@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { resolveGenerationBrandIdForCaller } from '@api/collections/api-keys/utils/resolve-generation-brand-for-caller.util';
@@ -123,6 +124,7 @@ export class TrendsController {
         'Trend ideas are generated in your active organization; switch organizations instead.',
       );
     }
+    assertPlatformAvailable(query.platform);
     const organizationId = user.organizationId;
     // #5219/#5292: generation always has an explicit brand, resolved through
     // the single API-key/MCP/session resolver: query.brandId, else (API-key

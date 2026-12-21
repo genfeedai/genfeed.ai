@@ -439,6 +439,7 @@ export class BrandRemixSourceResolverService {
         selector.sourceReferenceId,
       );
     }
+    assertPlatformAvailable(reference.platform);
     const data = remixRecord(reference.data);
     const title = remixTruncate(
       remixText(data.title) ??

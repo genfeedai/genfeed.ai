@@ -369,15 +369,14 @@ export class ListeningTopicAnalysisService {
     context: IListeningScope,
   ): Promise<Record<string, unknown>> {
     if (!isYoutubeHiddenFrom()) return {};
-    // tenant-scope-ignore: bounded to this organization and brand; removed sources must count, because stored signals keep their figures
     const sources = await this.db.listeningTopicSource.findMany({
       select: { sourceId: true },
-      where: {
+      where: scopedWhere(context.organizationId, {
         brandId: context.brandId,
-        organizationId: context.organizationId,
+        isDeleted: undefined,
         platform: 'youtube',
         topicId,
-      },
+      }),
     });
     if (!sources.length) return {};
     const sourceIds = sources.map(({ sourceId }) => sourceId);

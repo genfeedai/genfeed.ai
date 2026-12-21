@@ -516,5 +516,38 @@ describe('ListeningTopicAnalysisService', () => {
         ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
       },
     );
+
+    it('counts only the YouTube sources of this organization and brand, removed ones included', async () => {
+      const own = {
+        brandId: 'brand-1',
+        isDeleted: false,
+        organizationId: 'org-1',
+        platform: 'youtube',
+        topicId: 'topic-1',
+      };
+      const rows: Array<Record<string, unknown>> = [
+        { ...own, sourceId: 'own' },
+        { ...own, isDeleted: true, sourceId: 'own-removed' },
+        { ...own, organizationId: 'org-2', sourceId: 'other-organization' },
+        { ...own, brandId: 'brand-2', sourceId: 'other-brand' },
+        { ...own, platform: 'reddit', sourceId: 'other-platform' },
+      ];
+      listeningTopicSource.findMany.mockImplementation(async ({ where }) =>
+        rows.filter((row) =>
+          Object.entries(where).every(
+            ([key, value]) => value === undefined || row[key] === value,
+          ),
+        ),
+      );
+      listeningSignal.findMany.mockResolvedValue([]);
+
+      await runWithActionOrigin(OUTSIDE_CALLERS[0][1], () =>
+        service.listSignalsScoped('topic-1', context, {} as never),
+      );
+
+      expect(listeningSignal.findMany.mock.calls[0][0].where.NOT.OR[0]).toEqual(
+        { includedSourceIds: { hasSome: ['own', 'own-removed'] } },
+      );
+    });
   });
 });

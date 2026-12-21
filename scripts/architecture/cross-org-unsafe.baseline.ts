@@ -34,7 +34,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // Historical trend analysis intentionally reads only the shared global corpus; the Prisma where remains pinned to organizationId:null.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-analysis.service.ts',
-      line: 112,
+      line: 120,
     },
     // #5217: billing account plan-limit counts run before the candidate
     // organization is linked (or, in linkOrganization, before the actor's
@@ -206,17 +206,17 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: platform-global trend refresh when no organization is named.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-analysis.service.ts',
-      line: 65,
+      line: 71,
     },
     // #6120: platform admin trend corpus health.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-corpus-freshness.service.ts',
-      line: 253,
+      line: 265,
     },
     // #6120: superadmin purge of synthetic trend rows.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-query.service.ts',
-      line: 111,
+      line: 117,
     },
     // #6120: superadmin pricing report over the platform model registry. The
     // OpenRouter token-rate comparison above it moves the hatch.

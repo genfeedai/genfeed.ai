@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import { TrendEntity } from '@api/collections/trends/entities/trend.entity';
 import type {
   ApifyTrendItem,
@@ -856,15 +857,18 @@ export class TrendFetchService {
   ): Promise<TrendEntity[]> {
     const captured = await captureTrendRefreshEvidence(
       async () => {
-        const platforms = options.platforms ?? [
-          'tiktok',
-          'instagram',
-          'linkedin',
-          'twitter',
-          'youtube',
-          'reddit',
-          'pinterest',
-        ];
+        const platforms = withoutHiddenYoutube(
+          options.platforms ?? [
+            'tiktok',
+            'instagram',
+            'linkedin',
+            'twitter',
+            'youtube',
+            'reddit',
+            'pinterest',
+          ],
+          (platform) => platform,
+        );
         const allTrends: TrendEntity[] = [];
 
         for (const platform of platforms) {

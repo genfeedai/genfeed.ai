@@ -561,4 +561,26 @@ describe('BrandRemixSourceResolverService', () => {
       ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
     },
   );
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses a YouTube trend reference for %s',
+    async (_name, caller) => {
+      vi.mocked(prisma.trendSourceReference.findFirst).mockResolvedValue({
+        canonicalUrl: 'https://www.youtube.com/watch?v=1',
+        data: { title: 'Trend' },
+        id: 'source-ref-1',
+        platform: 'youtube',
+      } as never);
+
+      await expect(
+        runWithActionOrigin(caller, () =>
+          resolver.resolveSource('org-1', 'brand-1', {
+            kind: 'trend_reference',
+            sourceReferenceId: 'source-ref-1',
+            trendId: 'trend-1',
+          }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+    },
+  );
 });
