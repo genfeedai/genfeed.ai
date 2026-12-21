@@ -64,13 +64,16 @@ function readErrorText(value: unknown): string | undefined {
  * HttpExceptions carry their status. Express body-parser failures that reach
  * the global filters unmapped (413 too large, 415 unsupported charset) are
  * http-errors objects with a client `status`; keep it rather than reporting a
- * client mistake as a 500 (#4949 review).
+ * client mistake as a 500 (#4949 review). Only http-errors' `expose` flag
+ * marks such an error: a provider SDK error (Stripe's 401 for our own expired
+ * key) also has a `statusCode`, but it is the provider's answer to us, and its
+ * message must not reach the caller.
  */
 function resolveStatus(exception: unknown): number {
   if (exception instanceof HttpException) {
     return exception.getStatus();
   }
-  if (isRecord(exception)) {
+  if (isRecord(exception) && exception.expose === true) {
     const status = exception.status ?? exception.statusCode;
     if (
       typeof status === 'number' &&
