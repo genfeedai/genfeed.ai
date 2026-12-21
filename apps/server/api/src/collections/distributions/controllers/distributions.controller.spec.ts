@@ -19,7 +19,6 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
 }));
 
 interface Distribution {
-  chatId?: string;
   id: string;
   organizationId: string;
   platform: DistributionPlatform;
@@ -36,7 +35,6 @@ const user = {
 } as unknown as User;
 const req = { originalUrl: '/distributions' } as unknown as Request;
 const message = {
-  chatId: '-1001234567890',
   contentType: DistributionContentType.TEXT,
   platform: DistributionPlatform.TELEGRAM,
 };
@@ -123,7 +121,6 @@ describe('DistributionsController', () => {
         telegramMessageId: '42',
       });
       expect(distributions.get('distribution-1')).toMatchObject({
-        chatId: '-1001234567890',
         organizationId: 'org-1',
         status: PublishStatus.PUBLISHED,
         text: 'Hello',

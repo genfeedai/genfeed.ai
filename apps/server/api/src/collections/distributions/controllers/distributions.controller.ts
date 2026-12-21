@@ -58,7 +58,6 @@ export class DistributionsController {
         const options = {
           brandId: dto.brandId,
           caption: dto.caption,
-          chatId: dto.chatId,
           contentType: dto.contentType,
           credentialId: dto.credentialId,
           mediaUrl: dto.mediaUrl,
