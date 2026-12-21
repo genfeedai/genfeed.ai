@@ -405,7 +405,7 @@ describe('DiscoveryTrends', () => {
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: 'Social Media Trends',
+        name: 'Trends',
       }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
