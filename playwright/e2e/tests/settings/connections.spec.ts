@@ -667,13 +667,11 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.READINESS));
       await expect(
-        settingsPage.canvas
-          .getByRole('table', { name: 'Readiness' })
-          .or(
-            settingsPage.canvas.getByText('No connected accounts', {
-              exact: true,
-            }),
-          ),
+        settingsPage.canvas.getByRole('table', { name: 'Readiness' }).or(
+          settingsPage.canvas.getByText('No connected accounts', {
+            exact: true,
+          }),
+        ),
       ).toBeVisible();
     });
 

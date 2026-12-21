@@ -118,6 +118,7 @@
     "completedRefreshFailed": "Die Aktion wurde abgeschlossen, aber die Statusaktualisierung ist fehlgeschlagen. Aktualisieren Sie den Status, bevor Sie eine weitere Aktion ausführen.",
     "configVersion": "Konfigurationsversion",
     "conflict": "Der Status hat sich geändert oder die Aktion stand im Konflikt. Prüfen Sie den aktualisierten Status, bevor Sie eine andere Aktion wählen.",
+    "connectAccount": "Konto verbinden",
     "consentVersion": "Version der Beitragseinwilligung",
     "decisionId": "ID der gewählten Entscheidung",
     "description": "Prüfen Sie den Lernstatus jedes verbundenen Kontos und beschränken Sie es mit seinen Sicherheitskontrollen.",

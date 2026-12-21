@@ -96,7 +96,6 @@ function LearningStatus({
   isCurrent,
 }: AgentLearningStatusProps) {
   const translate = useTranslations('pages.brandHarnessSettings.learning');
-  const translateSocial = useTranslations('pages.brandSocialMedia');
   const connectors = useConnectorsModal();
   const scope = useCollectionScope();
   const role = useUserRole();
@@ -331,7 +330,7 @@ function LearningStatus({
             action={
               canManage
                 ? {
-                    label: translateSocial('connectAccount'),
+                    label: translate('connectAccount'),
                     onClick: () => connectors.open('socials'),
                   }
                 : undefined

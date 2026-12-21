@@ -118,6 +118,7 @@
     "completedRefreshFailed": "The action completed, but status refresh failed. Refresh status before another action.",
     "configVersion": "Config version",
     "conflict": "Status changed or the action conflicted. Review refreshed status before choosing another action.",
+    "connectAccount": "Connect account",
     "consentVersion": "Contribution consent version",
     "decisionId": "Selected decision ID",
     "description": "Check the learning status of each connected account, and use its safety controls to restrict it.",

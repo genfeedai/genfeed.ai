@@ -118,6 +118,7 @@
     "completedRefreshFailed": "La acción se completó, pero falló la actualización del estado. Actualiza el estado antes de otra acción.",
     "configVersion": "Versión de la configuración",
     "conflict": "El estado cambió o la acción entró en conflicto. Revisa el estado actualizado antes de elegir otra acción.",
+    "connectAccount": "Conectar cuenta",
     "consentVersion": "Versión del consentimiento de contribución",
     "decisionId": "ID de la decisión seleccionada",
     "description": "Consulta el estado del aprendizaje de cada cuenta conectada y usa sus controles de seguridad para restringirla.",

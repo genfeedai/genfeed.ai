@@ -118,6 +118,7 @@
     "completedRefreshFailed": "L’action est terminée, mais l’actualisation de l’état a échoué. Actualisez l’état avant une autre action.",
     "configVersion": "Version de la configuration",
     "conflict": "L’état a changé ou l’action est entrée en conflit. Examinez l’état actualisé avant de choisir une autre action.",
+    "connectAccount": "Connecter un compte",
     "consentVersion": "Version du consentement de contribution",
     "decisionId": "ID de la décision retenue",
     "description": "Consultez l’état de l’apprentissage de chaque compte connecté et utilisez ses contrôles de sécurité pour le restreindre.",
