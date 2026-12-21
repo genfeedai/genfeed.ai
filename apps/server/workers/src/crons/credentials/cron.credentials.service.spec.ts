@@ -4,7 +4,12 @@ import {
 } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import type { ServerCredentialStore } from '@api/index';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import {
+  buildLoggedErrorReport,
+  SentryReportThrottle,
+} from '@libs/logger/sentry-error-reporter';
 import { CronCredentialsService } from '@workers/crons/credentials/cron.credentials.service';
+import { workerSentryBeforeSend } from '@workers/monitoring/worker-sentry-before-send';
 
 type Ctor = ConstructorParameters<typeof CronCredentialsService>;
 
@@ -33,6 +38,7 @@ describe('CronCredentialsService token refresh', () => {
   let refreshed: Array<{ args: unknown[]; refresher: string }>;
   let refreshFailures: Map<string, Error>;
   let reportedErrors: unknown[];
+  let sentToSentry: string[];
   let warnings: string[];
   let summaries: unknown[];
   let queued: QueuedJob[];
@@ -67,15 +73,21 @@ describe('CronCredentialsService token refresh', () => {
     refreshed = [];
     refreshFailures = new Map();
     reportedErrors = [];
+    sentToSentry = [];
     warnings = [];
     summaries = [];
     queued = [];
 
+    const throttle = new SentryReportThrottle();
     service = new CronCredentialsService(
       ...([
         createMockLogger({
-          error: (_message: string, error: unknown) =>
-            reportedErrors.push(error),
+          error: (message: string, trace: unknown) => {
+            reportedErrors.push(trace);
+            const report = buildLoggedErrorReport({ message, trace });
+            if (report && throttle.shouldReport(report.fingerprint, Date.now()))
+              sentToSentry.push(report.error.message);
+          },
           log: (message: string, context?: unknown) => {
             if (message.endsWith('completed')) summaries.push(context);
           },
@@ -336,6 +348,58 @@ describe('CronCredentialsService token refresh', () => {
     await sweepAndDrain();
 
     expect(reportedErrors).toHaveLength(1);
+  });
+
+  it('fails each attempt with an error that names the platform and that Sentry does not get twice', async () => {
+    credentials = [credential('cred-ads', { platform: 'GOOGLE_ADS' })];
+    const unreachable = Object.assign(new Error('connect ETIMEDOUT'), {
+      code: 'ETIMEDOUT',
+    });
+    refreshFailures.set('cred-ads', unreachable);
+
+    const thrown = await sweepAndDrain();
+
+    // Sentry's BullMQ hook captures each of these; the service's own report is
+    // the only one that may leave the process.
+    expect(thrown.map((error) => (error as Error).message)).toEqual(
+      Array(queued[0].opts.attempts).fill(
+        'GOOGLE_ADS token refresh failed: connect ETIMEDOUT',
+      ),
+    );
+    expect(thrown.map((error) => (error as Error).cause)).toEqual(
+      Array(queued[0].opts.attempts).fill(unreachable),
+    );
+    expect(
+      thrown.filter((error) =>
+        workerSentryBeforeSend(
+          { type: undefined },
+          { originalException: error },
+        ),
+      ),
+    ).toEqual([]);
+    expect(reportedErrors).toEqual([
+      {
+        credentialId: 'cred-ads',
+        error: unreachable,
+        platform: 'GOOGLE_ADS',
+      },
+    ]);
+  });
+
+  it('reports two platforms that fail together to Sentry separately', async () => {
+    credentials = [
+      credential('cred-ads', { platform: 'GOOGLE_ADS' }),
+      credential('cred-yt', { platform: 'YOUTUBE' }),
+    ];
+    refreshFailures.set('cred-ads', new Error('Refresh unavailable'));
+    refreshFailures.set('cred-yt', new Error('Refresh unavailable'));
+
+    await sweepAndDrain();
+
+    expect(sentToSentry).toEqual([
+      expect.stringContaining('GOOGLE_ADS'),
+      expect.stringContaining('YOUTUBE'),
+    ]);
   });
 
   it('only warns about a connect failure on the last attempt when the token lasts past the next sweep', async () => {
