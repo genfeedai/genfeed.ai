@@ -1,3 +1,4 @@
+import { isTrainedModelKey } from '@api/collections/models/utils/model-key.util';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { BasePromptBuilder } from '@api/services/prompt-builder/builders/base-prompt.builder';
 import {
@@ -45,7 +46,7 @@ export class ReplicatePromptBuilder extends BasePromptBuilder {
   private readonly mediaBuilder: ReplicateMediaBuilder;
   private readonly textBuilder: ReplicateTextBuilder;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(configService: ConfigService) {
     super();
     this.videoBuilder = new ReplicateVideoBuilder(configService);
     this.imageBuilder = new ReplicateImageBuilder(configService);
@@ -63,7 +64,7 @@ export class ReplicatePromptBuilder extends BasePromptBuilder {
    * Best practice:
    * - Always check for a known list first (replicateModels array for allowlist)
    * - Avoid relying on ModelKey key names, as the enum key-string may change or be minified
-   * - For custom/trained models, permit if the model string contains the configured REPLICATE_OWNER
+   * - An organization's trained model runs on Replicate
    */
   supportsModel(model: string): boolean {
     if (model === DEFAULT_TEXT_MODEL || this.textBuilder.supportsModel(model)) {
@@ -75,13 +76,8 @@ export class ReplicatePromptBuilder extends BasePromptBuilder {
       return true;
     }
 
-    // 2. Allow models where the model ID (string) includes the configured REPLICATE_OWNER (handles finetunes/custom)
-    const replicateOwner = this.configService.get('REPLICATE_OWNER');
-    if (
-      typeof replicateOwner === 'string' &&
-      replicateOwner.length > 0 &&
-      model.includes(replicateOwner)
-    ) {
+    // 2. An organization's trained model
+    if (isTrainedModelKey(model)) {
       return true;
     }
 
@@ -131,19 +127,15 @@ export class ReplicatePromptBuilder extends BasePromptBuilder {
       return this.textBuilder.buildPrompt(model, params, promptText);
     }
 
-    // Image builder is the catch-all: accepts any model and uses
-    // schema-driven generic prompt building for unknown models.
-    if (this.imageBuilder.supportsModel(model)) {
-      return this.imageBuilder.buildPrompt(model, params, promptText);
-    }
-
-    const replicateOwner = this.configService.get('REPLICATE_OWNER');
-    if (replicateOwner && model.includes(replicateOwner)) {
+    // A trained model is a fast-flux-trainer LoRA version: it takes the
+    // trainer's own input fields, not those of any catalog image model.
+    if (isTrainedModelKey(model)) {
       return this.buildTrainedModelPrompt(model, params, promptText);
     }
 
-    // Fallback: build a trained-model-style input from params
-    return this.buildTrainedModelPrompt(model, params, promptText);
+    // Image builder is the catch-all: accepts any model and uses
+    // schema-driven generic prompt building for unknown models.
+    return this.imageBuilder.buildPrompt(model, params, promptText);
   }
 
   private buildTrainedModelPrompt(
@@ -164,8 +156,11 @@ export class ReplicatePromptBuilder extends BasePromptBuilder {
       output_format: params.outputFormat ?? 'jpg',
       output_quality: 80,
       prompt: promptText,
-      seed: params.seed ?? -1,
     };
+
+    if (params.seed !== undefined) {
+      input.seed = params.seed;
+    }
 
     if (params.references && params.references.length > 0) {
       input.image = params.references[0];

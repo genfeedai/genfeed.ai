@@ -51,6 +51,8 @@ export interface ImageGenerationPersistenceParams {
   height: number;
   model: string;
   modelInputSchema?: Record<string, unknown>;
+  /** A trained model's trigger word; the provider prompt must contain it. */
+  modelTriggerWord?: string;
   promptBuilderBrand: ImageGenerationContext['promptBuilderBrand'];
   promptOriginalText: string;
   /** Character admitted for this request; the output links to it. */
@@ -76,6 +78,21 @@ export interface ImageGenerationPersistenceDependencies {
   sharedService: SharedService;
   imagesService: ImagesService;
 }
+/**
+ * A trained model draws its subject only when the prompt names the word it
+ * learned the subject by, so the provider prompt gets it when it lacks it.
+ */
+function withTriggerWord(prompt: string, triggerWord?: string): string {
+  const word = triggerWord?.trim();
+  if (!word) return prompt;
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const isNamed = new RegExp(
+    `(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`,
+    'iu',
+  ).test(prompt);
+  return isNamed ? prompt : `${word} ${prompt}`;
+}
+
 async function resolveGenerationPrompt(
   promptsService: PromptsService,
   user: User,
@@ -266,7 +283,11 @@ export async function persistImageDocuments(
   ) {
     generationHarness.enhancedPrompt = compiledPrompt;
   }
-  if (providerInput) providerInput.prompt = generationHarness.enhancedPrompt;
+  if (providerInput)
+    providerInput.prompt = withTriggerWord(
+      generationHarness.enhancedPrompt,
+      params.modelTriggerWord,
+    );
   alignVocabularyWithSubmission(generationHarness);
 
   // Keep the text the model was sent next to the slots it was rendered from,

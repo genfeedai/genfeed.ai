@@ -15,6 +15,7 @@ import {
   findModelBillablePricingProfile,
   parseContractReviewedPricing,
 } from '@api/collections/models/utils/model-billable-pricing-profile.util';
+import { isTrainedModelVersion } from '@api/collections/models/utils/model-key.util';
 import { mergeOperatorOverriddenFields } from '@api/collections/models/utils/model-operator-overrides.util';
 import { withoutUnpriceableModels } from '@api/collections/models/utils/model-pricing-attention.util';
 import {
@@ -28,6 +29,10 @@ import {
 } from '@api/collections/models/utils/model-reviewed-pricing.util';
 import { isOpenRouterTokenRateContract } from '@api/collections/models/utils/openrouter-token-rate.util';
 import { toPublicModelCatalogDocument } from '@api/collections/models/utils/public-model-catalog-document.util';
+import {
+  buildTrainedModelCreateInput,
+  type RegistryCreateInput,
+} from '@api/collections/models/utils/trained-model-registration.util';
 import type { TrainingDocument } from '@api/collections/trainings/schemas/training.schema';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
@@ -432,7 +437,7 @@ export class ModelsService extends BaseService<
   }
 
   override async create(
-    createDto: CreateModelDto,
+    createDto: RegistryCreateInput,
     populate: Parameters<BaseService<ModelDocument>['create']>[1] = [],
   ): Promise<ModelDocument> {
     void populate;
@@ -899,6 +904,13 @@ export class ModelsService extends BaseService<
     }
 
     const config = this.getTrainingConfig(training);
+    // Replicate runs a trained model by its version, not the trainer or an id.
+    const version =
+      this.readString(config.trainedModelVersion) ??
+      this.readString(config.model);
+    if (!isTrainedModelVersion(version)) {
+      throw new Error(`Training ${trainingId} has no runnable version`);
+    }
     const trainingLabel = this.readString(training.label) ?? trainingId;
     const organizationSlug = await this.resolveOrganizationSlug(organizationId);
     const trainingSlug = this.slugify(trainingLabel) || trainingId;
@@ -906,38 +918,25 @@ export class ModelsService extends BaseService<
     const parentModel = parentModelKey
       ? await this.findOne({ key: parentModelKey })
       : null;
-    const parentFeatures = this.readStringArray(parentModel?.supportsFeatures);
-    const supportsFeatures = Array.from(
-      new Set([...parentFeatures, 'lora-weights', 'trigger-word']),
-    );
-    const trainedModelVersion =
-      this.readString(config.trainedModelVersion) ??
-      this.readString(config.model) ??
-      this.readString(training.model) ??
-      this.readString(training.externalId);
-    const triggerWord =
-      this.readString(config.trigger) ?? this.readString(training.trigger);
 
-    return this.create({
-      category:
-        this.readModelCategory(parentModel?.category) ??
-        this.readModelCategory(config.category) ??
-        ModelCategory.IMAGE,
-      cost: typeof parentModel?.cost === 'number' ? parentModel.cost : 1,
-      externalId: trainedModelVersion,
-      isActive: true,
-      isDefault: false,
-      isPublic: false,
-      key: `genfeedai/${organizationSlug}/${trainingSlug}`,
-      label: trainingLabel,
-      organizationId,
-      parentModelId: parentModel?.id,
-      provider: ModelProvider.GENFEED_AI,
-      supportsFeatures,
-      trainingId,
-      trigger: triggerWord,
-      triggerWord,
-    });
+    return this.create(
+      buildTrainedModelCreateInput({
+        category:
+          this.readModelCategory(parentModel?.category) ??
+          this.readModelCategory(config.category) ??
+          ModelCategory.IMAGE,
+        label: trainingLabel,
+        organizationId,
+        organizationSlug,
+        parentFeatures: this.readStringArray(parentModel?.supportsFeatures),
+        parentModelId: parentModel?.id,
+        trainingId,
+        trainingSlug,
+        triggerWord:
+          this.readString(config.trigger) ?? this.readString(training.trigger),
+        version,
+      }),
+    );
   }
 
   /**

@@ -290,6 +290,7 @@ export class ImageGenerationService {
       modelInputSchema,
       modelProvider,
       modelSchemaFamily,
+      modelTriggerWord,
       promptOriginalText,
     } = await this.resolveAndValidate(
       user,
@@ -366,6 +367,7 @@ export class ImageGenerationService {
         height,
         model,
         modelInputSchema,
+        modelTriggerWord,
         promptBuilderBrand,
         promptOriginalText,
         user,
@@ -757,6 +759,7 @@ export class ImageGenerationService {
       modelInputSchema,
       modelProvider,
       modelSchemaFamily,
+      modelTriggerWord: registeredModel?.triggerWord ?? undefined,
       promptOriginalText,
     };
   }

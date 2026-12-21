@@ -4,6 +4,8 @@ import { BadRequestException } from '@nestjs/common';
 
 const REPLICATE_DESTINATION_PATTERN = /^(?:[\w-]+\/[\w.-]+(?::[\w.-]+)?)$/;
 const REPLICATE_VERSION_ID_PATTERN = /^[a-f0-9]{25,}$/i;
+const TRAINED_MODEL_KEY_PATTERN = /^genfeedai\/[^/:]+\/[^/:]+$/;
+const TRAINED_MODEL_VERSION_PATTERN = /^[\w-]+\/[\w.-]+:[a-f0-9]{64}$/;
 
 /**
  * A registry key, label, or endpoint is only safe to case-normalize once it is
@@ -119,4 +121,33 @@ export function isReplicateVersionId(key?: string): boolean {
   }
   // Heuristic: replicate version ids are long hex strings
   return REPLICATE_VERSION_ID_PATTERN.test(key);
+}
+
+/**
+ * The registry key of an organization's trained model:
+ * `genfeedai/<organization>/<training>`. Platform keys under `genfeedai/` have
+ * two segments (`genfeedai/clip-video`), so the third segment is what marks a
+ * trained model.
+ */
+export function buildTrainedModelKey(
+  organizationSlug: string,
+  trainingSlug: string,
+): string {
+  return `genfeedai/${organizationSlug}/${trainingSlug}`;
+}
+
+export function isTrainedModelKey(key?: string): boolean {
+  return typeof key === 'string' && TRAINED_MODEL_KEY_PATTERN.test(key);
+}
+
+/**
+ * A finished Replicate training's output version, `owner/model:<sha256>`: the
+ * only value a trained model can be run with.
+ */
+export function isTrainedModelVersion(value?: string): value is string {
+  return (
+    typeof value === 'string' &&
+    TRAINED_MODEL_VERSION_PATTERN.test(value) &&
+    !isTrainerKey(value)
+  );
 }
