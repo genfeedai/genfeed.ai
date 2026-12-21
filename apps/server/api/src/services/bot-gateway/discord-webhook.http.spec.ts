@@ -7,6 +7,7 @@ import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-
 import { WhatsappBotAdapter } from '@api/services/bot-gateway/adapters/whatsapp-bot.adapter';
 import { BotGatewayController } from '@api/services/bot-gateway/bot-gateway.controller';
 import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service';
+import { createSignedBotWebhookBodyParser } from '@api/services/bot-gateway/bot-webhook-body.util';
 import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service';
 import type {
   BotChatMessage,
@@ -27,7 +28,6 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import express from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -183,13 +183,8 @@ describe('the Discord interactions webhook, for the Genfeed agent', () => {
     transport = module.get(DiscordChatTransport);
     app = module.createNestApplication({ bodyParser: false, logger: false });
     app.setGlobalPrefix('v1');
-    app.use(
-      express.json({
-        verify: (req, _res, buffer) => {
-          (req as { rawBody?: Buffer }).rawBody = buffer;
-        },
-      }),
-    );
+    // The parser the API mounts, so the test signs what production checks.
+    app.use(createSignedBotWebhookBodyParser('v1'));
     await app.init();
   });
 
