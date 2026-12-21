@@ -1,4 +1,3 @@
-import { assertHostNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
 import { isExpectedBrandScrapeFailure } from '@api/services/brand-scraper/brand-scrape-error.util';
 import {
   BrandScraperHttp,
@@ -33,6 +32,7 @@ import {
   toXProfileScrapedData,
   toXSetupEvidence,
 } from '@api/services/brand-scraper/x-brand-data.util';
+import { assertHostNotPrivate } from '@api/shared/utils/ssrf.util';
 import type {
   IBrandKitDiagnostic,
   IExtractedBrandData,

@@ -8,7 +8,6 @@ import {
   type SystemWorkflowProvenance,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
-import { assertUrlNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
 import { scopedWhere } from '@api/index';
 import {
   MetaAdsService,
@@ -19,6 +18,7 @@ import {
   hasSameSpecialAdCategories,
 } from '@api/services/integrations/meta-ads/utils/meta-campaign.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { assertUrlNotPrivate } from '@api/shared/utils/ssrf.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type {
   BrandRemixExecution,

@@ -8,9 +8,9 @@ import {
   BrandKitDraftService,
 } from '@api/collections/brands/services/brand-kit-draft.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { assertUrlNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { assertUrlNotPrivate } from '@api/shared/utils/ssrf.util';
 import { LinkCategory } from '@genfeedai/contracts';
 import type {
   IBrandKitApplyResult,

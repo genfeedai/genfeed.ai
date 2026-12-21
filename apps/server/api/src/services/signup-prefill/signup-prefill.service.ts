@@ -7,7 +7,6 @@ import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-st
 import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import type { BrandSetupDto } from '@api/endpoints/onboarding/dto/brand-setup.dto';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { assertUrlNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
 import { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
 import { BRAND_SOCIAL_HOSTS } from '@api/services/brand-scraper/brand-social-hosts.constant';
 import { BrandWebsiteParserService } from '@api/services/brand-scraper/brand-website-parser.service';
@@ -27,6 +26,7 @@ import { normalizeOnboardingUrl } from '@api/services/signup-prefill/utils/norma
 import { toOnboardingScanSuggestions } from '@api/services/signup-prefill/utils/onboarding-scan-suggestions.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { getPersonalEmailDomainList } from '@api/shared/utils/email-class/email-class.util';
+import { assertUrlNotPrivate } from '@api/shared/utils/ssrf.util';
 import type {
   IBrandVoiceAnalysis,
   IExtractedBrandData,

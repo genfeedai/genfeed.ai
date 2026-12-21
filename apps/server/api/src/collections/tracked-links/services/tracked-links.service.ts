@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import { CreateTrackedLinkDto } from '@api/collections/tracked-links/dto/create-tracked-link.dto';
 import { TrackClickDto } from '@api/collections/tracked-links/dto/track-click.dto';
-import { isBlockedRedirectHost } from '@api/collections/tracked-links/utils/redirect-host.util';
 import { getShortLinkBaseUrl } from '@api/collections/tracked-links/utils/short-link-base-url.util';
 import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -14,6 +13,7 @@ import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-resu
 import { Prisma, type TrackedLink, toPrismaJson } from '@genfeedai/prisma';
 import { cleanYouTubeUrl, isYouTubeUrl } from '@helpers/utm/youtube-url.helper';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
+import { isBlockedLiteralHost } from '@libs/security/destination-guard';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -327,7 +327,7 @@ export class TrackedLinksService {
       throw new BadRequestException('Tracked link URL must use HTTPS');
     }
 
-    if (isBlockedRedirectHost(urlObj.hostname)) {
+    if (isBlockedLiteralHost(urlObj.hostname)) {
       throw new BadRequestException('Tracked link URL host is not allowed');
     }
 
@@ -875,13 +875,13 @@ export class TrackedLinksService {
     // geolocation URL. Without this guard an attacker-controlled
     // X-Forwarded-For value (e.g. `1.1.1.1/../v1/admin?x=`) would be
     // interpolated into the ipapi.co path and probe arbitrary endpoints on the
-    // third-party host. isBlockedRedirectHost() already covers all private /
+    // third-party host. isBlockedLiteralHost() already covers all private /
     // reserved ranges (loopback, RFC-1918, link-local, unique-local, IPv4-mapped
     // IPv6, etc.) so we reuse it here instead of maintaining a separate list.
     if (!normalizedIp || isIP(normalizedIp) === 0) {
       return undefined;
     }
-    if (isBlockedRedirectHost(normalizedIp)) {
+    if (isBlockedLiteralHost(normalizedIp)) {
       return undefined;
     }
 

@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import { assertHostNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
+import { assertHostNotPrivate } from '@api/shared/utils/ssrf.util';
 
 const DOMAIN_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 const TRAILING_PERIOD_PATTERN = /\.$/;
