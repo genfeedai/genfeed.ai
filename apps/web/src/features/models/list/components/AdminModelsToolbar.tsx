@@ -11,6 +11,7 @@ import AdminModelsFilters from './AdminModelsFilters';
 export default function AdminModelsToolbar({
   category,
   children,
+  dateRange,
   overflow,
   isRefreshing,
   onRefresh,
@@ -35,6 +36,7 @@ export default function AdminModelsToolbar({
       onRefresh={onRefresh}
       isRefreshing={isRefreshing}
       overflow={overflow}
+      dateRange={dateRange}
       primaryAction={<AdminModelsActions />}
     >
       {children}
