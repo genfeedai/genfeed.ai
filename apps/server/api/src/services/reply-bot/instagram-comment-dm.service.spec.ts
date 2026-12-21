@@ -5,7 +5,7 @@ import {
   BotActivityStatus,
   ReplyBotType,
 } from '@genfeedai/contracts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 const CREDENTIAL = {
   brandId: 'brand-1',
@@ -37,113 +37,167 @@ function rule(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function setup(options: { claims?: boolean[]; rules?: unknown[] } = {}) {
-  const claims = [...(options.claims ?? [true, true])];
-  const botActivitiesService = { create: vi.fn(async () => ({})) };
-  const instagramService = { sendPrivateReply: vi.fn(async () => 'mid-1') };
-  const prisma = {
-    credential: { findMany: vi.fn(async () => [CREDENTIAL]) },
+interface SetupOptions {
+  credentials?: unknown[];
+  rateLimit?: { allowed: boolean; reason?: string };
+  rules?: unknown[];
+  sendError?: Error;
+  claimError?: Error;
+}
+
+/**
+ * In-memory fakes that keep their state, so the specs assert on what was
+ * sent, claimed and recorded rather than on how collaborators were called.
+ */
+function setup(options: SetupOptions = {}) {
+  const state = {
+    activities: [] as Array<Record<string, unknown>>,
+    claims: new Set<string>(),
+    errors: [] as unknown[],
+    incrementedRules: [] as string[],
+    rateCounted: [] as string[],
+    ruleLookups: [] as string[],
+    sent: [] as Array<{
+      brandId: string;
+      commentId: string;
+      credentialId: string;
+      message: string;
+      organizationId: string;
+    }>,
   };
-  const processedTweetsService = {
-    tryClaim: vi.fn(async () => claims.shift() ?? true),
-  };
-  const rateLimitService = {
-    checkRateLimit: vi.fn(async () => ({ allowed: true })),
-    incrementCounter: vi.fn(),
-  };
-  const replyBotConfigsService = {
-    findActiveCommentToDmRules: vi.fn(async () => options.rules ?? [rule()]),
-    incrementDmCounter: vi.fn(async () => undefined),
-  };
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  let claimFailures = options.claimError ? 1 : 0;
 
   const service = new InstagramCommentDmService(
-    botActivitiesService as never,
-    instagramService as never,
-    logger as never,
-    prisma as never,
-    processedTweetsService as never,
-    rateLimitService as never,
-    replyBotConfigsService as never,
+    {
+      create: async (activity: Record<string, unknown>) => {
+        state.activities.push(activity);
+        return {};
+      },
+    } as never,
+    {
+      sendPrivateReply: async (
+        organizationId: string,
+        brandId: string,
+        commentId: string,
+        message: string,
+        credentialId: string,
+      ) => {
+        if (options.sendError) {
+          throw options.sendError;
+        }
+        state.sent.push({
+          brandId,
+          commentId,
+          credentialId,
+          message,
+          organizationId,
+        });
+        return 'mid-1';
+      },
+    } as never,
+    {
+      error: (...args: unknown[]) => state.errors.push(args),
+      log: () => undefined,
+      warn: () => undefined,
+    } as never,
+    {
+      credential: {
+        findMany: async () => options.credentials ?? [CREDENTIAL],
+      },
+    } as never,
+    {
+      tryClaim: async (key: string) => {
+        if (claimFailures > 0) {
+          claimFailures -= 1;
+          throw options.claimError;
+        }
+        if (state.claims.has(key)) {
+          return false;
+        }
+        state.claims.add(key);
+        return true;
+      },
+    } as never,
+    {
+      checkRateLimit: async () => options.rateLimit ?? { allowed: true },
+      incrementCounter: (ruleId: string) => {
+        state.rateCounted.push(ruleId);
+      },
+    } as never,
+    {
+      findActiveCommentToDmRules: async (
+        organizationId: string,
+        brandId: string,
+      ) => {
+        state.ruleLookups.push(`${organizationId}/${brandId}`);
+        return options.rules ?? [rule()];
+      },
+      incrementDmCounter: async (ruleId: string) => {
+        state.incrementedRules.push(ruleId);
+      },
+    } as never,
   );
 
-  return {
-    botActivitiesService,
-    instagramService,
-    logger,
-    processedTweetsService,
-    rateLimitService,
-    replyBotConfigsService,
-    service,
-  };
+  return { service, state };
 }
 
 describe('InstagramCommentDmService', () => {
-  let ctx: ReturnType<typeof setup>;
-
-  beforeEach(() => {
-    ctx = setup();
-  });
-
   it('sends one private reply for a matching comment and records it', async () => {
-    await expect(ctx.service.handleComments([EVENT])).resolves.toBe(1);
+    const { service, state } = setup();
 
-    expect(ctx.instagramService.sendPrivateReply).toHaveBeenCalledTimes(1);
-    expect(ctx.instagramService.sendPrivateReply).toHaveBeenCalledWith(
-      'org-1',
-      'brand-1',
-      'c1',
-      'Hi ada! https://example.test/guide',
-      'cred-1',
-    );
-    expect(ctx.botActivitiesService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        botType: ReplyBotType.COMMENT_TO_DM,
-        dmSent: true,
+    await expect(service.handleComments([EVENT])).resolves.toBe(1);
+
+    expect(state.sent).toEqual([
+      {
+        brandId: 'brand-1',
+        commentId: 'c1',
+        credentialId: 'cred-1',
+        message: 'Hi ada! https://example.test/guide',
         organizationId: 'org-1',
-        replyBotConfigId: 'rule-1',
-        status: BotActivityStatus.COMPLETED,
-        triggerTweetId: 'c1',
-      }),
-    );
-    expect(ctx.rateLimitService.incrementCounter).toHaveBeenCalledWith(
-      'rule-1',
-    );
-    expect(ctx.replyBotConfigsService.incrementDmCounter).toHaveBeenCalledWith(
-      'rule-1',
-      'org-1',
-    );
+      },
+    ]);
+    expect(state.activities).toHaveLength(1);
+    expect(state.activities[0]).toMatchObject({
+      botType: ReplyBotType.COMMENT_TO_DM,
+      dmSent: true,
+      organizationId: 'org-1',
+      replyBotConfigId: 'rule-1',
+      status: BotActivityStatus.COMPLETED,
+      triggerTweetId: 'c1',
+    });
+    expect(state.rateCounted).toEqual(['rule-1']);
+    expect(state.incrementedRules).toEqual(['rule-1']);
   });
 
   it('resolves the rules in the owning tenant only', async () => {
-    await ctx.service.handleComments([EVENT]);
+    const { service, state } = setup();
 
-    expect(
-      ctx.replyBotConfigsService.findActiveCommentToDmRules,
-    ).toHaveBeenCalledWith('org-1', 'brand-1');
+    await service.handleComments([EVENT]);
+
+    expect(state.ruleLookups).toEqual(['org-1/brand-1']);
   });
 
   it('does not send for a replayed comment', async () => {
-    ctx = setup({ claims: [false] });
+    const { service, state } = setup();
 
-    await expect(ctx.service.handleComments([EVENT])).resolves.toBe(0);
+    await expect(service.handleComments([EVENT])).resolves.toBe(1);
+    await expect(service.handleComments([EVENT])).resolves.toBe(0);
 
-    expect(ctx.instagramService.sendPrivateReply).not.toHaveBeenCalled();
-    expect(ctx.botActivitiesService.create).not.toHaveBeenCalled();
+    expect(state.sent).toHaveLength(1);
+    expect(state.activities).toHaveLength(1);
   });
 
   it('sends one DM per commenter per post', async () => {
-    ctx = setup({ claims: [true, false] });
+    const { service, state } = setup();
+    const again = { ...EVENT, commentId: 'c2' };
 
-    await expect(ctx.service.handleComments([EVENT])).resolves.toBe(0);
+    await expect(service.handleComments([EVENT, again])).resolves.toBe(1);
 
-    expect(ctx.instagramService.sendPrivateReply).not.toHaveBeenCalled();
-    expect(ctx.botActivitiesService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        skipReason: BotActivitySkipReason.ALREADY_PROCESSED,
-        status: BotActivityStatus.SKIPPED,
-      }),
-    );
+    expect(state.sent.map((dm) => dm.commentId)).toEqual(['c1']);
+    expect(state.activities[1]).toMatchObject({
+      skipReason: BotActivitySkipReason.ALREADY_PROCESSED,
+      status: BotActivityStatus.SKIPPED,
+    });
   });
 
   it.each([
@@ -152,29 +206,30 @@ describe('InstagramCommentDmService', () => {
     ['a reply to another comment', { ...EVENT, parentId: 'c0' }],
     ['the account’s own comment', { ...EVENT, fromId: '1784' }],
   ])('ignores %s', async (_label, event) => {
-    await expect(ctx.service.handleComments([event])).resolves.toBe(0);
+    const { service, state } = setup();
 
-    expect(ctx.instagramService.sendPrivateReply).not.toHaveBeenCalled();
-    expect(ctx.processedTweetsService.tryClaim).not.toHaveBeenCalled();
+    await expect(service.handleComments([event])).resolves.toBe(0);
+
+    expect(state.sent).toEqual([]);
+    expect([...state.claims]).toEqual([]);
+    expect(state.activities).toEqual([]);
   });
 
   it('limits a rule to its configured posts', async () => {
-    ctx = setup({
+    const other = setup({
       rules: [
         rule({ filters: { includeKeywords: ['link'], mediaIds: ['other'] } }),
       ],
     });
+    await expect(other.service.handleComments([EVENT])).resolves.toBe(0);
+    expect(other.state.sent).toEqual([]);
 
-    await expect(ctx.service.handleComments([EVENT])).resolves.toBe(0);
-    expect(ctx.instagramService.sendPrivateReply).not.toHaveBeenCalled();
-
-    ctx = setup({
+    const same = setup({
       rules: [
         rule({ filters: { includeKeywords: ['link'], mediaIds: ['m1'] } }),
       ],
     });
-
-    await expect(ctx.service.handleComments([EVENT])).resolves.toBe(1);
+    await expect(same.service.handleComments([EVENT])).resolves.toBe(1);
   });
 
   it.each([
@@ -185,63 +240,58 @@ describe('InstagramCommentDmService', () => {
       rule({ dmConfig: { enabled: true, template: '  ' } }),
     ],
   ])('skips a rule with %s', async (_label, candidate) => {
-    ctx = setup({ rules: [candidate] });
+    const { service, state } = setup({ rules: [candidate] });
 
-    await expect(ctx.service.handleComments([EVENT])).resolves.toBe(0);
-    expect(ctx.instagramService.sendPrivateReply).not.toHaveBeenCalled();
+    await expect(service.handleComments([EVENT])).resolves.toBe(0);
+    expect(state.sent).toEqual([]);
   });
 
   it('records a skipped activity and sends nothing when rate limited', async () => {
-    ctx.rateLimitService.checkRateLimit.mockResolvedValueOnce({
-      allowed: false,
-      reason: 'Hourly limit reached',
-    } as never);
+    const { service, state } = setup({
+      rateLimit: { allowed: false, reason: 'Hourly limit reached' },
+    });
 
-    await expect(ctx.service.handleComments([EVENT])).resolves.toBe(0);
+    await expect(service.handleComments([EVENT])).resolves.toBe(0);
 
-    expect(ctx.instagramService.sendPrivateReply).not.toHaveBeenCalled();
-    expect(ctx.processedTweetsService.tryClaim).not.toHaveBeenCalled();
-    expect(ctx.botActivitiesService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        skipReason: BotActivitySkipReason.RATE_LIMITED,
-        status: BotActivityStatus.SKIPPED,
-      }),
-    );
+    expect(state.sent).toEqual([]);
+    expect([...state.claims]).toEqual([]);
+    expect(state.activities).toHaveLength(1);
+    expect(state.activities[0]).toMatchObject({
+      skipReason: BotActivitySkipReason.RATE_LIMITED,
+      status: BotActivityStatus.SKIPPED,
+    });
   });
 
   it('records a failed send, keeps the claim and does not throw', async () => {
-    ctx.instagramService.sendPrivateReply.mockRejectedValueOnce(
-      new Error('Meta rejected the private reply'),
-    );
+    const { service, state } = setup({
+      sendError: new Error('Meta rejected the private reply'),
+    });
 
-    await expect(ctx.service.handleComments([EVENT])).resolves.toBe(0);
+    await expect(service.handleComments([EVENT])).resolves.toBe(0);
 
-    expect(ctx.botActivitiesService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        errorMessage: 'Meta rejected the private reply',
-        status: BotActivityStatus.FAILED,
-      }),
-    );
-    expect(ctx.rateLimitService.incrementCounter).not.toHaveBeenCalled();
+    expect(state.activities).toHaveLength(1);
+    expect(state.activities[0]).toMatchObject({
+      errorMessage: 'Meta rejected the private reply',
+      status: BotActivityStatus.FAILED,
+    });
+    expect(state.rateCounted).toEqual([]);
+    expect(state.claims.has('comment:c1')).toBe(true);
   });
 
   it('keeps going when one comment throws', async () => {
-    ctx.processedTweetsService.tryClaim.mockRejectedValueOnce(
-      new Error('db down'),
-    );
+    const { service, state } = setup({ claimError: new Error('db down') });
     const second = { ...EVENT, commentId: 'c2', fromId: 'u2' };
 
-    await expect(ctx.service.handleComments([EVENT, second])).resolves.toBe(1);
-    expect(ctx.logger.error).toHaveBeenCalledTimes(1);
+    await expect(service.handleComments([EVENT, second])).resolves.toBe(1);
+
+    expect(state.sent.map((dm) => dm.commentId)).toEqual(['c2']);
+    expect(state.errors).toHaveLength(1);
   });
 
   it('does nothing for an account no credential owns', async () => {
-    // biome-ignore lint/suspicious/noExplicitAny: test double
-    (ctx.service as any).prisma.credential.findMany.mockResolvedValueOnce([]);
+    const { service, state } = setup({ credentials: [] });
 
-    await expect(ctx.service.handleComments([EVENT])).resolves.toBe(0);
-    expect(
-      ctx.replyBotConfigsService.findActiveCommentToDmRules,
-    ).not.toHaveBeenCalled();
+    await expect(service.handleComments([EVENT])).resolves.toBe(0);
+    expect(state.ruleLookups).toEqual([]);
   });
 });

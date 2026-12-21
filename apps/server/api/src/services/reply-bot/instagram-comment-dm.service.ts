@@ -20,6 +20,8 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
+const MAX_ACCOUNT_OWNERS = 20;
+
 interface CommentOwner {
   brandId: string;
   id: string;
@@ -95,6 +97,8 @@ export class InstagramCommentDmService {
         isDeleted: false,
         platform: PrismaCredentialPlatform.INSTAGRAM,
       },
+      // One Instagram account is connected by a handful of tenants at most.
+      take: MAX_ACCOUNT_OWNERS,
     });
 
     return credentials.flatMap((credential) =>
