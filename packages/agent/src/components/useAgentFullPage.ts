@@ -620,6 +620,7 @@ export function useAgentFullPage({
                 thread.createdAt ??
                 now,
               ...buildThreadSummaryFromSnapshot(snapshot, {
+                existingThread: listedThread ?? thread,
                 isVisible: true,
                 now,
               }),

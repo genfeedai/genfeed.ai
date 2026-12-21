@@ -22,6 +22,7 @@ import {
   CircleAlert,
   CircleCheck,
   CircleX,
+  type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -35,16 +36,63 @@ import {
 } from 'react';
 import { groupThreadsByRecency } from './group-by-recency';
 
-const STATUS_ICONS: Record<ThreadListStatus, ReactElement> = {
-  attention: <CircleAlert className="size-4 text-warning" />,
-  done: <CircleCheck className="size-4 text-success" />,
-  failed: <CircleX className="size-4 text-destructive" />,
-  idle: <Circle className="size-4 text-muted-foreground" />,
-  resolved: <CircleCheck className="size-4 text-muted-foreground" />,
-  running: (
-    <Spinner aria-hidden="true" className="text-info" size={ComponentSize.SM} />
-  ),
+const STATUS_TONES: Record<ThreadListStatus, string> = {
+  attention: 'text-warning',
+  done: 'text-success',
+  failed: 'text-destructive',
+  idle: 'text-muted-foreground',
+  resolved: 'text-muted-foreground',
+  running: 'text-info',
 };
+
+const STATUS_GLYPHS: Record<
+  Exclude<ThreadListStatus, 'running'>,
+  LucideIcon
+> = {
+  attention: CircleAlert,
+  done: CircleCheck,
+  failed: CircleX,
+  idle: Circle,
+  resolved: CircleCheck,
+};
+
+/**
+ * Gives way to the control that hover or focus puts in its place. Touch has no
+ * hover, so there it stays.
+ */
+const YIELDS_ON_HOVER = cn(hoverConcealClassName(), 'opacity-100');
+
+/** The default outline is too faint to find on a hovered row. */
+const CHECKBOX_OUTLINE = 'border-muted-foreground bg-background';
+
+function ThreadListStatusIcon({
+  isSmall = false,
+  status,
+}: {
+  isSmall?: boolean;
+  status: ThreadListStatus;
+}): ReactElement {
+  if (status === 'running') {
+    return (
+      <Spinner
+        aria-hidden="true"
+        className={STATUS_TONES.running}
+        size={isSmall ? ComponentSize.XS : ComponentSize.SM}
+      />
+    );
+  }
+  const Glyph = STATUS_GLYPHS[status];
+  return (
+    <Glyph
+      aria-hidden="true"
+      className={cn(
+        'shrink-0',
+        isSmall ? 'size-3' : 'size-4',
+        STATUS_TONES[status],
+      )}
+    />
+  );
+}
 
 /**
  * One group of a flat thread list: a quiet header with the count, then plain
@@ -115,7 +163,10 @@ export function ThreadListSection({
                   ? 'indeterminate'
                   : false
             }
-            className="absolute right-2 top-1/2 -translate-y-1/2"
+            className={cn(
+              CHECKBOX_OUTLINE,
+              'absolute right-2 top-1/2 -translate-y-1/2',
+            )}
             onClick={selection.onToggle}
           />
         ) : null}
@@ -163,10 +214,15 @@ export function ThreadListSubtitle({
 }
 
 /**
- * One thread: status icon (then any thumbnail), title, a single quiet subtitle and the date on the
- * right. No border or fill until hover. On hover or keyboard focus the date
- * gives way to the ⋯ menu. The menu sits beside the link, not inside it, so
- * the row stays valid markup and a click on the menu never opens the thread.
+ * One thread: its picture, title, one quiet line and the date on the right. The
+ * line starts with the named status, then the subtitle. An idle thread leaves
+ * its status out when the subtitle has something to say. A row without a
+ * picture shows the status as an icon in the picture's place.
+ *
+ * No border or fill until hover. On hover or keyboard focus the date gives way
+ * to the ⋯ menu; touch shows both. The menu sits beside the link, not inside
+ * it, so the row stays valid markup and a click on the menu never opens the
+ * thread.
  */
 export function ThreadListRow({
   actions,
@@ -186,9 +242,13 @@ export function ThreadListRow({
   const hasActions = actions !== undefined && actions.length > 0;
   const isChecked = selection?.isSelected === true;
   // While something is selected every row offers its checkbox, so the next
-  // pick is one click. Otherwise it appears over the status icon on hover or
-  // focus and the icon yields to it.
+  // pick is one click. Otherwise it appears over the picture (or the status
+  // icon) on hover or focus, and that yields to it.
   const isCheckboxPinned = selection?.isSelecting === true;
+  const checkboxYieldClassName =
+    selection && (isCheckboxPinned ? 'opacity-0' : YIELDS_ON_HOVER);
+  const lineStatus =
+    leading && statusLabel && !(status === 'idle' && subtitle) ? status : null;
 
   return (
     <li
@@ -227,25 +287,40 @@ export function ThreadListRow({
             : undefined
         }
       >
-        {status ? (
+        {leading ? (
           <span
             className={cn(
-              'mt-0.5 shrink-0',
-              selection &&
-                (isCheckboxPinned ? 'opacity-0' : hoverConcealClassName()),
+              'shrink-0 transition-opacity',
+              checkboxYieldClassName,
             )}
+          >
+            {leading}
+          </span>
+        ) : status ? (
+          <span
+            className={cn('mt-0.5 shrink-0', checkboxYieldClassName)}
             {...(statusLabel
               ? { 'aria-label': statusLabel, role: 'img' }
               : { 'aria-hidden': true })}
           >
-            {STATUS_ICONS[status]}
+            <ThreadListStatusIcon status={status} />
           </span>
         ) : null}
-        {leading}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm text-foreground">{title}</span>
-          {subtitle ? (
+          {lineStatus || subtitle ? (
             <span className="truncate text-xs text-muted-foreground">
+              {lineStatus ? (
+                <span className={STATUS_TONES[lineStatus]}>
+                  <span className="mr-1 inline-flex align-[-0.125em]">
+                    <ThreadListStatusIcon isSmall status={lineStatus} />
+                  </span>
+                  <span>{statusLabel}</span>
+                </span>
+              ) : null}
+              {lineStatus && subtitle ? (
+                <span aria-hidden="true"> · </span>
+              ) : null}
               {subtitle}
             </span>
           ) : null}
@@ -254,10 +329,7 @@ export function ThreadListRow({
           <span
             className={cn(
               'mt-0.5 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground',
-              hasActions && [
-                hoverConcealClassName(),
-                'min-w-8 text-right [@media(hover:none)]:hidden',
-              ],
+              hasActions && [YIELDS_ON_HOVER, 'min-w-8 text-right'],
             )}
           >
             {time}
@@ -269,10 +341,17 @@ export function ThreadListRow({
           aria-label={selection.label}
           checked={isChecked}
           className={cn(
-            'absolute left-2 top-2 transition-opacity',
+            CHECKBOX_OUTLINE,
+            'absolute transition-opacity',
+            // Centred on what it replaces.
+            leading ? 'left-4 top-3.5' : 'left-2 top-2',
+            // Touch has no hover to reveal it: a selection starts from the menu.
             isCheckboxPinned
               ? 'opacity-100'
-              : hoverRevealClassName({ focus: 'group' }),
+              : [
+                  hoverRevealClassName({ focus: 'group' }),
+                  '[@media(hover:none)]:hidden',
+                ],
           )}
           onClick={(event) => selection.onToggle({ isRange: event.shiftKey })}
         />

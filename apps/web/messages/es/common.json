@@ -2451,6 +2451,7 @@
       "count": "{count, plural, one {# seleccionado} other {# seleccionados}}",
       "select": "Seleccionar {title}",
       "selectGroup": "Seleccionar todo en {group}",
+      "start": "Seleccionar",
       "toolbar": "Hilos seleccionados"
     },
     "share": {
@@ -2495,7 +2496,10 @@
       "whoCanOpen": "Quién puede abrir este hilo"
     },
     "statusDone": "Hecho",
+    "statusFailed": "Error",
     "statusIdle": "Inactivo",
+    "statusNeedsApproval": "Pendiente de aprobación",
+    "statusNeedsInput": "Necesita respuesta",
     "unsnooze": "Mostrar ahora",
     "waitForGeneration": "Esperar a que termine la generación",
     "untitled": "Sin título",

@@ -2451,6 +2451,7 @@
       "count": "{count, plural, one {# sélectionné} other {# sélectionnés}}",
       "select": "Sélectionner {title}",
       "selectGroup": "Tout sélectionner dans {group}",
+      "start": "Sélectionner",
       "toolbar": "Fils sélectionnés"
     },
     "share": {
@@ -2495,7 +2496,10 @@
       "whoCanOpen": "Qui peut ouvrir ce fil"
     },
     "statusDone": "Terminé",
+    "statusFailed": "Échec",
     "statusIdle": "Inactif",
+    "statusNeedsApproval": "À approuver",
+    "statusNeedsInput": "Attend votre réponse",
     "unsnooze": "Réafficher",
     "waitForGeneration": "Attendre la fin de la génération",
     "untitled": "Sans titre",

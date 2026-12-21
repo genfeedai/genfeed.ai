@@ -119,6 +119,9 @@ function renderPanel(
   };
 }
 
+const row = (id: string) =>
+  within(screen.getByTestId(`agent-threads-panel-thread-${id}`));
+
 const section = (name: string) =>
   screen.getByRole('button', { name: new RegExp(`^${name}`) });
 
@@ -184,9 +187,7 @@ describe('AgentThreadsPanel', () => {
       'true',
     );
     expect(screen.getByRole('link', { name: /Pick a hook/ })).toBeVisible();
-    expect(
-      screen.getByRole('img', { name: 'Needs input' }),
-    ).toBeInTheDocument();
+    expect(row('needs').getByText('Needs input')).toBeVisible();
     expect(screen.getByRole('link', { name: /Cut the trailer/ })).toBeVisible();
     expect(screen.getByRole('link', { name: /Spring captions/ })).toBeVisible();
   });
@@ -241,7 +242,7 @@ describe('AgentThreadsPanel', () => {
 
     await user.click(section('Resolved'));
     expect(screen.getByRole('link', { name: /Shipped reel/ })).toBeVisible();
-    expect(screen.getByRole('img', { name: 'Resolved' })).toBeInTheDocument();
+    expect(row('done').getByText('Resolved')).toBeVisible();
   });
 
   it('starts a new thread from the top of the list, also while selecting', async () => {
@@ -322,6 +323,7 @@ describe('AgentThreadsPanel', () => {
     const assistant = screen.getByRole('link', { name: /Assistant/ });
     expect(assistant).toHaveAttribute('href', '/acme/~/agent');
     expect(assistant).toHaveAttribute('aria-current', 'page');
+    expect(assistant).not.toHaveTextContent('Idle');
     expect(
       assistant.compareDocumentPosition(section('Needs you')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -493,16 +495,62 @@ describe('AgentThreadsPanel', () => {
   it('shows what a thread made as its picture', () => {
     renderPanel();
 
-    const picture = (id: string) =>
-      within(
-        screen.getByTestId(`agent-threads-panel-thread-${id}`),
-      ).getByTestId('agent-thread-picture');
+    const picture = (id: string) => row(id).getByTestId('agent-thread-picture');
     expect(picture('child').querySelector('video')).toHaveAttribute(
       'src',
       'https://cdn.example.com/trailer.mp4#t=0.001',
     );
-    expect(picture('ready').querySelector('video')).toBeNull();
-    expect(picture('ready').querySelector('svg')).not.toBeNull();
+    // Nothing made yet: the initials of the title, kept out of the link's name.
+    expect(picture('needs')).toHaveTextContent(/^PH$/);
+    expect(picture('ready')).toHaveTextContent(/^SC$/);
+    expect(
+      screen.getByRole('link', { name: /^Pick a hook/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows an icon for a thread whose latest work is sound', () => {
+    renderPanel({
+      threads: [
+        makeThread('song', 'Theme song', {
+          lastGeneratedAssetUrl: 'https://cdn.example.com/theme.mp3',
+          runStatus: 'running',
+        }),
+      ],
+    });
+
+    const picture = row('song').getByTestId('agent-thread-picture');
+    expect(picture.querySelector('svg')).not.toBeNull();
+    expect(picture).toHaveTextContent('');
+  });
+
+  it('names each status in the words of the list, before the preview', async () => {
+    const user = userEvent.setup();
+    renderPanel({
+      threads: [
+        makeThread('approve', 'Price a week', {
+          pendingInputCount: 1,
+          runtimeState: 'awaiting_confirmation',
+        }),
+        makeThread('answer', 'Pick a hook', { pendingInputCount: 1 }),
+        makeThread('running', 'Cut the trailer', { runStatus: 'running' }),
+        makeThread('failed', 'Podcast clips', {
+          lastAssistantPreview: 'The provider did not answer.',
+          runStatus: 'failed',
+        }),
+        makeThread('quiet', 'Old idea', {
+          lastAssistantPreview: 'Parked last week',
+        }),
+      ],
+    });
+    await user.click(section('Earlier'));
+
+    expect(row('approve').getByText('Needs approval')).toBeVisible();
+    expect(row('answer').getByText('Needs input')).toBeVisible();
+    expect(row('running').getByText('Working')).toBeVisible();
+    expect(row('failed').getByRole('link')).toHaveTextContent(
+      'Failed · The provider did not answer.',
+    );
+    expect(row('quiet').queryByText('Idle')).toBeNull();
   });
 
   describe('resolving threads', () => {
@@ -804,6 +852,29 @@ describe('AgentThreadsPanel', () => {
         expect(screen.queryByRole('toolbar')).not.toBeInTheDocument(),
       );
       expect(screen.getByLabelText('Search threads')).toBeInTheDocument();
+    });
+
+    it('starts a selection from the row menu, for a person who cannot hover', async () => {
+      const user = userEvent.setup();
+      renderPanel({ onResolveThread: vi.fn() });
+      const openMenu = () =>
+        user.click(
+          screen.getByRole('button', { name: 'Actions for Pick a hook' }),
+        );
+
+      await openMenu();
+      await user.click(await screen.findByRole('menuitem', { name: 'Select' }));
+
+      expect(
+        screen.getByRole('checkbox', { name: 'Select Pick a hook' }),
+      ).toBeChecked();
+      expect(
+        screen.getByRole('toolbar', { name: 'Selected threads' }),
+      ).toHaveTextContent('1 selected');
+
+      await openMenu();
+      await screen.findByRole('menu');
+      expect(screen.queryByRole('menuitem', { name: 'Select' })).toBeNull();
     });
 
     it('selects a range with Shift-click and a whole group with its select-all', async () => {

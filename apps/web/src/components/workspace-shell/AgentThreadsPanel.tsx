@@ -354,13 +354,20 @@ export default function AgentThreadsPanel({
       isLocallyBusy: threadUiBusyById[thread.id],
     });
     if (meta?.tone === 'warning') {
-      return { label: meta.label, status: 'attention' };
+      return {
+        label: translate(
+          thread.runtimeState === 'awaiting_confirmation'
+            ? 'statusNeedsApproval'
+            : 'statusNeedsInput',
+        ),
+        status: 'attention',
+      };
     }
     if (meta?.tone === 'running') {
-      return { label: meta.label, status: 'running' };
+      return { label: translate('groups.working'), status: 'running' };
     }
     if (meta?.tone === 'failed') {
-      return { label: meta.label, status: 'failed' };
+      return { label: translate('statusFailed'), status: 'failed' };
     }
     if (thread.attentionState === 'updated') {
       return { label: translate('groups.readyForReview'), status: 'done' };
@@ -378,6 +385,14 @@ export default function AgentThreadsPanel({
     const isResolved = thread.status === AgentThreadStatus.ARCHIVED;
     const onToggleResolved = isResolved ? onReopenThread : onResolveThread;
     const actions: CollectionOverflowAction[] = [];
+    // A selection resolves or reopens, so it needs one of those to act on.
+    if (onToggleResolved && !selectedIds.has(thread.id)) {
+      actions.push({
+        id: 'select',
+        label: translate('selection.start'),
+        onSelect: () => toggleThread(thread.id, false),
+      });
+    }
     if (status === 'running') {
       const isSnoozed = snoozedThreadIds.has(thread.id);
       actions.push({
@@ -411,7 +426,17 @@ export default function AgentThreadsPanel({
     }
     const owner =
       isShared && thread.userId ? membersById.get(thread.userId) : undefined;
-    const preview = resolveThreadListPreview(thread);
+    const subtitleParts = [
+      owner ? (
+        <span className="inline-flex items-center gap-1" key="owner">
+          <Avatar name={owner.name} size="2xs" src={owner.avatarUrl} />
+          {owner.name}
+        </span>
+      ) : null,
+      isShared ? null : resolveShareScopeLabel(thread),
+      resolveThreadListPreview(thread),
+      brandId ? null : thread.brandLabel,
+    ];
     return (
       <ThreadListRow
         actions={actions}
@@ -420,7 +445,7 @@ export default function AgentThreadsPanel({
         href={getThreadHref(thread.id)}
         key={thread.id}
         isCurrent={thread.id === openThreadId}
-        leading={<AgentThreadPicture thread={thread} />}
+        leading={<AgentThreadPicture thread={thread} title={title} />}
         onSelect={onOpenThread ? () => onOpenThread(thread.id) : undefined}
         selection={{
           isSelected: selectedIds.has(thread.id),
@@ -431,19 +456,9 @@ export default function AgentThreadsPanel({
         status={status}
         statusLabel={label}
         subtitle={
-          <ThreadListSubtitle
-            parts={[
-              owner ? (
-                <span className="inline-flex items-center gap-1" key="owner">
-                  <Avatar name={owner.name} size="2xs" src={owner.avatarUrl} />
-                  {owner.name}
-                </span>
-              ) : null,
-              isShared ? null : resolveShareScopeLabel(thread),
-              preview,
-              brandId ? null : thread.brandLabel,
-            ]}
-          />
+          subtitleParts.some(Boolean) ? (
+            <ThreadListSubtitle parts={subtitleParts} />
+          ) : undefined
         }
         time={hasMovedAt ? <AgentThreadTime value={movedAt} /> : undefined}
         title={title}

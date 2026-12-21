@@ -371,6 +371,36 @@ it.each([2049, 1])(
     });
   },
 );
+it('keeps the time and preview of a thread whose recovered snapshot has no reply', async () => {
+  const response = deferred<ReturnType<typeof accepted>>();
+  const a = entry('a', {
+    chatStream: vi.fn(() => response.promise),
+    getMessages: vi.fn().mockResolvedValue([]),
+    getThreadSnapshot: vi.fn().mockResolvedValue({
+      activeRun: null,
+      lastAssistantMessage: null,
+      pendingApprovals: [],
+      pendingInputRequests: [],
+      timeline: [],
+    }),
+  });
+  const sending = a.controller.sendMessage('A');
+  emit('agent:token', 'a', { token: 'x'.repeat(1_048_577) });
+  const lastAssistantPreview = 'Three subject lines';
+  useAgentChatStore.getState().updateThread('a', { lastAssistantPreview });
+  response.resolve(accepted('a'));
+  await sending;
+
+  await vi.waitFor(() =>
+    expect(a.owner.presentation.getState().stream.streamingContent).toBe(''),
+  );
+  expect(
+    useAgentChatStore.getState().threads.find(({ id }) => id === 'a'),
+  ).toMatchObject({
+    lastActivityAt: '2026-09-24T12:00:00Z',
+    lastAssistantPreview,
+  });
+});
 it('ignores an overflow snapshot that resolves after a same-thread replacement', async () => {
   const response = deferred<ReturnType<typeof accepted>>();
   const snapshot = deferred<never>();

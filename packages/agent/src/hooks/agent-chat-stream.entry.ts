@@ -993,11 +993,14 @@ export function createAgentStreamController(
             streamingReasoning: '',
           },
         }));
+        const { activeThreadId, threads } = useAgentChatStore.getState();
         updateThreadSummary(
           pending.threadId,
           buildThreadSummaryFromSnapshot(snapshot, {
-            isVisible:
-              useAgentChatStore.getState().activeThreadId === pending.threadId,
+            existingThread: threads.find(
+              (item) => item.id === pending.threadId,
+            ),
+            isVisible: activeThreadId === pending.threadId,
           }),
         );
         if (status === 'running') scheduleCompletionWatchdog();
