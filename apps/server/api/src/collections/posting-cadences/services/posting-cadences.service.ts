@@ -44,6 +44,7 @@ import type {
 } from './posting-cadence.types';
 import {
   assertCadenceBounds,
+  ensureReservation,
   isConsumedReservation,
   matchingTarget,
   mergeReservation,
@@ -276,21 +277,25 @@ export class PostingCadencesService {
       format: dto.format,
       instantUtc: new Date(dto.instant).toISOString(),
     });
-    const reservation = await this.ensureReservation(organizationId, {
-      brandId: dto.brandId,
-      cadenceId: null,
-      credentialId: dto.credentialId,
-      format: dto.format,
-      generatedItemId: null,
-      generatedItemType: null,
-      id: identityKey,
-      identityKey,
-      instant: new Date(dto.instant).toISOString(),
-      lastFailureReason: null,
-      resolvedBrief: '',
-      state: CalendarSlotState.MISSING,
-      timezone: dto.timezone ?? 'UTC',
-    });
+    const reservation = await ensureReservation(
+      this.reservationDelegate(),
+      organizationId,
+      {
+        brandId: dto.brandId,
+        cadenceId: null,
+        credentialId: dto.credentialId,
+        format: dto.format,
+        generatedItemId: null,
+        generatedItemType: null,
+        id: identityKey,
+        identityKey,
+        instant: new Date(dto.instant).toISOString(),
+        lastFailureReason: null,
+        resolvedBrief: '',
+        state: CalendarSlotState.MISSING,
+        timezone: dto.timezone ?? 'UTC',
+      },
+    );
     return reservationToSlot(reservation, '');
   }
 
@@ -435,8 +440,9 @@ export class PostingCadencesService {
     }
 
     const slot = await this.resolveIdentity(organizationId, identityKey);
+    const delegate = this.reservationDelegate();
     const reservation =
-      existing ?? (await this.ensureReservation(organizationId, slot));
+      existing ?? (await ensureReservation(delegate, organizationId, slot));
     const skipped = await this.transitionReservation(
       organizationId,
       reservation,
@@ -623,8 +629,9 @@ export class PostingCadencesService {
       throw new BadRequestException('This slot is already generating.');
     }
 
+    const delegate = this.reservationDelegate();
     const candidate =
-      existing ?? (await this.ensureReservation(organizationId, slot));
+      existing ?? (await ensureReservation(delegate, organizationId, slot));
     if (candidate.state === CalendarSlotState.SKIPPED) {
       throw new BadRequestException('This slot was skipped.');
     }
@@ -759,32 +766,6 @@ export class PostingCadencesService {
       throw new NotFoundException('Posting cadence', cadenceId);
     }
     return projectedSlot(toCadence(cadence), identityKey, instant);
-  }
-
-  private async ensureReservation(
-    organizationId: string,
-    slot: ICalendarSlot,
-  ): Promise<ReservationRecord> {
-    return this.reservationDelegate().upsert({
-      create: {
-        brandId: slot.brandId,
-        cadenceId: slot.cadenceId,
-        credentialId: slot.credentialId,
-        format: slot.format,
-        identityKey: slot.identityKey,
-        instant: new Date(slot.instant),
-        organizationId,
-        state: CalendarSlotState.MISSING,
-        timezone: slot.timezone,
-      },
-      update: { isDeleted: false },
-      where: {
-        organizationId_identityKey: {
-          identityKey: slot.identityKey,
-          organizationId,
-        },
-      },
-    });
   }
 
   private findReservation(

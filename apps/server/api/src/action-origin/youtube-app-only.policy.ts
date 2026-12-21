@@ -205,6 +205,23 @@ export function hiddenYoutubePerformanceWhere(): {
 }
 
 /**
+ * Leaves YouTube posts out of a report to a linked chat channel, as a list for
+ * `AND`. The delivery job has no caller, so this asks about the channel itself.
+ */
+export function hiddenYoutubeChatAppPostFilters(): Prisma.PostWhereInput[] {
+  if (!isYoutubeHiddenFromChatApps()) return [];
+  return [
+    { OR: [{ platform: null }, { platform: { notIn: YOUTUBE_SPELLINGS } }] },
+    {
+      OR: [
+        { credentialId: null },
+        { credential: { is: { platform: { not: 'YOUTUBE' } } } },
+      ],
+    },
+  ];
+}
+
+/**
  * `hiddenYoutubeWhere` for rows that keep the platform in their `data` JSON
  * column, as a list to spread into an `AND`. Rows without a platform stay in.
  */

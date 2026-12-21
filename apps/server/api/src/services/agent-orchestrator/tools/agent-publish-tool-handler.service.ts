@@ -48,11 +48,11 @@ import { assertAgentPublishingScope } from '@api/services/agent-orchestrator/too
 import {
   buildAgentPublishTargetProposals,
   collectInvalidTargetBlockers,
+  connectedPlatforms,
   formatTargetBlockersError,
   normalizePublishPlatforms,
   parseAgentPublishTargetPayloads,
   readCredentialId,
-  readDomainPlatform,
   resolvePublishMediaKind,
   resolvePublishValidationMedia,
   toCanonicalChannelTarget,
@@ -75,7 +75,6 @@ import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import {
   AgentAutonomyMode,
   AgentPublishDecision,
-  CredentialPlatform,
   PostVisibility,
   ReleaseStatus,
 } from '@genfeedai/contracts';
@@ -663,22 +662,13 @@ export class AgentPublishToolHandler {
     }
 
     const requestedPlatforms = params.platforms ?? [];
-    for (const platform of requestedPlatforms) {
+    for (const platform of requestedPlatforms)
       assertPlatformAvailable(platform);
-    }
     const credentials = await this.resolveBrandCredentials({
       brandId: ingredient.brandId,
       organizationId: ctx.organizationId,
     });
-    const availablePlatforms = Array.from(
-      new Set(
-        credentials
-          .map((credential) => readDomainPlatform(credential.platform))
-          .filter((platform): platform is CredentialPlatform =>
-            Boolean(platform),
-          ),
-      ),
-    );
+    const availablePlatforms = connectedPlatforms(credentials);
 
     if (availablePlatforms.length === 0) {
       return {

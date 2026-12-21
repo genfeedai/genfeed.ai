@@ -309,7 +309,10 @@ export class ListeningTopicsService {
           }),
         },
         include: visibleSourcesInclude(),
-        where: activeTopicWriteWhere(id, context),
+        where: scopedWhere(context.organizationId, {
+          brandId: context.brandId,
+          id,
+        }),
       })) as unknown as ListeningTopicDocument;
       await this.invalidateTopicCaches(context.organizationId, id);
       return updated;
@@ -336,7 +339,10 @@ export class ListeningTopicsService {
       removed = (await this.prisma.listeningTopic.update({
         data: { isActive: false, isDeleted: true },
         include: visibleSourcesInclude(),
-        where: activeTopicWriteWhere(id, context),
+        where: scopedWhere(context.organizationId, {
+          brandId: context.brandId,
+          id,
+        }),
       })) as unknown as ListeningTopicDocument;
     } catch (error) {
       if (isRecordNotFoundError(error)) {
@@ -398,7 +404,10 @@ export class ListeningTopicsService {
   ): Promise<ListeningTopicDocument> {
     const topic = (await this.prisma.listeningTopic.findFirst({
       include: allSourcesInclude,
-      where: activeTopicWriteWhere(id, context),
+      where: scopedWhere(context.organizationId, {
+        brandId: context.brandId,
+        id,
+      }),
     })) as unknown as ListeningTopicDocument | null;
     if (!topic) {
       throw new NotFoundException({ message: 'Listening topic not found' });
@@ -523,10 +532,6 @@ function buildTopicFingerprint(
       }),
     )
     .digest('hex');
-}
-
-function activeTopicWriteWhere(id: string, context: IListeningScope) {
-  return scopedWhere(context.organizationId, { brandId: context.brandId, id });
 }
 
 function isFingerprintUniqueViolation(error: unknown): boolean {

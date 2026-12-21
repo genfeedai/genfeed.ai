@@ -1,6 +1,7 @@
 import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { PostGroupsQueryDto } from '@api/collections/post-groups/dto/post-groups-query.dto';
 import type { SchedulerPostGroup } from '@api/collections/post-groups/services/post-group.types';
+import { getActionableRelease } from '@api/collections/post-groups/services/post-group-actionable-release.util';
 import {
   approveScheduledReleaseTargets,
   invalidateReleaseApprovals,
@@ -518,20 +519,14 @@ export class PostGroupsService {
     const scheduledDate = this.contractService.readScheduledDate(body);
     this.contractService.parseFutureScheduleDate(scheduledDate);
 
-    const existing = await this.prisma.$transaction(async (tx) => {
-      const group = await this.persistenceService.getGroupOrThrow(
+    const existing = await this.prisma.$transaction((tx) =>
+      getActionableRelease(
+        this.persistenceService,
         tx,
         organizationId,
         groupId,
-      );
-      const targets = await this.persistenceService.getTargets(
-        tx,
-        organizationId,
-        group.id,
-      );
-      assertTargetsAvailable(targets);
-      return { group, targets };
-    });
+      ),
+    );
 
     if (this.contractService.hasPublishedTarget(existing.targets)) {
       const idempotencyKey = `calendar-republish:${groupId}:${scheduledDate}`;
@@ -678,17 +673,12 @@ export class PostGroupsService {
       this.targetOperationDependencies(),
     );
     const release = await this.prisma.$transaction(async (tx) => {
-      const group = await this.persistenceService.getGroupOrThrow(
+      const { group, targets } = await getActionableRelease(
+        this.persistenceService,
         tx,
         organizationId,
         releaseId,
       );
-      const targets = await this.persistenceService.getTargets(
-        tx,
-        organizationId,
-        group.id,
-      );
-      assertTargetsAvailable(targets);
 
       /**
        * Readiness is resolved inside the write transaction, exactly as
@@ -896,17 +886,12 @@ export class PostGroupsService {
     targetIds?: readonly string[],
   ): Promise<IReleaseGroup> {
     const release = await this.prisma.$transaction(async (tx) => {
-      const group = await this.persistenceService.getGroupOrThrow(
+      const { group, targets } = await getActionableRelease(
+        this.persistenceService,
         tx,
         organizationId,
         groupId,
       );
-      const targets = await this.persistenceService.getTargets(
-        tx,
-        organizationId,
-        group.id,
-      );
-      assertTargetsAvailable(targets);
       const settle = trackStatus(tx, this.contractService, group.id, targets);
       for (const targetId of targetIds ?? []) {
         if (!targets.some((target) => target.id === targetId)) {

@@ -1031,7 +1031,7 @@ describe('SocialWarmupEnrollmentsService', () => {
           { ...enrollment, id: 'on-tiktok' },
         ].filter(
           (row) =>
-            where.credential?.platform?.not !== 'YOUTUBE' ||
+            where.credential?.is?.platform?.not !== 'YOUTUBE' ||
             row.credentialId !== 'youtube-1',
         ),
       );

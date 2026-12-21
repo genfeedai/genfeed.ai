@@ -101,13 +101,7 @@ export class TurboRunSummaryService {
         brandId: turboRun.brandId ?? '',
         completedAt: turboRunConfig.completedAt,
         completedCount: turboRunConfig.completedCount ?? 0,
-        contentMix: {
-          carouselPercent: turboRunConfig.contentMix?.carouselPercent ?? 10,
-          imagePercent: turboRunConfig.contentMix?.imagePercent ?? 60,
-          reelPercent: turboRunConfig.contentMix?.reelPercent ?? 5,
-          storyPercent: turboRunConfig.contentMix?.storyPercent ?? 0,
-          videoPercent: turboRunConfig.contentMix?.videoPercent ?? 25,
-        },
+        contentMix: this.resolveContentMix(turboRunConfig),
         createdAt: turboRun.createdAt.toISOString(),
         failedCount: turboRunConfig.failedCount ?? 0,
         id: turboRun.id,
@@ -311,6 +305,18 @@ export class TurboRunSummaryService {
           .flatMap((item) => (item.postId ? [item.postId] : [])),
       ),
     ];
+  }
+
+  private resolveContentMix({
+    contentMix,
+  }: TurboRunConfig): ITurboRunSummary['contentMix'] {
+    return {
+      carouselPercent: contentMix?.carouselPercent ?? 10,
+      imagePercent: contentMix?.imagePercent ?? 60,
+      reelPercent: contentMix?.reelPercent ?? 5,
+      storyPercent: contentMix?.storyPercent ?? 0,
+      videoPercent: contentMix?.videoPercent ?? 25,
+    };
   }
 
   private countPendingItems(turboRunItems: TurboRunItemFull[]): number {

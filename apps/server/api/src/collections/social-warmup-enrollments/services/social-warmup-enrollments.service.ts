@@ -192,7 +192,7 @@ export class SocialWarmupEnrollmentsService {
       brandId: context.brandId,
       ...(query.credential ? { credentialId: query.credential } : {}),
       ...(isYoutubeHiddenFrom()
-        ? { credential: hiddenYoutubeWhere('YOUTUBE') }
+        ? { credential: { is: hiddenYoutubeWhere('YOUTUBE') } }
         : {}),
     });
     const [docs, total] = await Promise.all([

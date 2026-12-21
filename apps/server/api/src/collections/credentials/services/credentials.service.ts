@@ -31,6 +31,7 @@ import {
   requireCredentialRelationId,
 } from '@api/collections/credentials/utils/credential-persistence.util';
 import { emitCredentialConnectionSettled } from '@api/collections/credentials/utils/credential-profile-event.util';
+import { createAndAttachCredentialTag } from '@api/collections/credentials/utils/credential-tag.util';
 import {
   buildPendingOAuthFilter,
   claimedPendingOAuthFilter,
@@ -63,7 +64,7 @@ import {
   fromPrismaCredentialPlatform,
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
-import { type Prisma, TagCategory } from '@genfeedai/prisma';
+import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -811,52 +812,13 @@ export class CredentialsService
     userId: string,
     createTagDto: CreateTagDto,
   ): Promise<CredentialDocument> {
-    return this.prisma.$transaction(async (tx) => {
-      const credential = await tx.credential.findFirst({
-        select: { brandId: true, id: true, platform: true },
-        where: {
-          id: credentialId,
-          isDeleted: false,
-          organizationId,
-        },
-      });
-
-      if (!credential) {
-        throw new NotFoundException('Credential', credentialId);
-      }
-      assertPlatformAvailable(credential.platform);
-
-      const tag = await tx.tag.create({
-        data: {
-          ...(createTagDto.backgroundColor !== undefined && {
-            backgroundColor: createTagDto.backgroundColor,
-          }),
-          brandId: credential.brandId,
-          category: TagCategory.CREDENTIAL,
-          ...(createTagDto.description !== undefined && {
-            description: createTagDto.description,
-          }),
-          ...(createTagDto.key !== undefined && { key: createTagDto.key }),
-          label: createTagDto.label,
-          organizationId,
-          ...(createTagDto.textColor !== undefined && {
-            textColor: createTagDto.textColor,
-          }),
-          userId,
-        },
-        select: { id: true },
-      });
-
-      return tx.credential.update({
-        data: { tags: { connect: { id: tag.id } } },
-        include: { tags: true },
-        where: {
-          id: credential.id,
-          isDeleted: false,
-          organizationId,
-        },
-      });
-    });
+    return createAndAttachCredentialTag(
+      this.prisma,
+      credentialId,
+      organizationId,
+      userId,
+      createTagDto,
+    );
   }
 
   /**

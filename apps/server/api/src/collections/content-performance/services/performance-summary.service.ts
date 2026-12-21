@@ -1,7 +1,9 @@
 import {
+  hiddenYoutubeNullableWhere,
   hiddenYoutubeSql,
   hiddenYoutubeWhere,
 } from '@api/action-origin/youtube-app-only.policy';
+import { mergeWeightedAverages } from '@api/collections/content-performance/utils/weighted-averages.util';
 import { DateRangeUtil } from '@api/helpers/utils/date-range/date-range.util';
 import { SERVER_TOKENS, type ServerPrisma } from '@api/server.dependencies';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -531,7 +533,7 @@ export class PerformanceSummaryService {
     return this.prisma.post.count({
       where: scopedWhere(organizationId, {
         // A post without a platform stays in; only YouTube leaves the count.
-        AND: [{ OR: [{ platform: null }, hiddenYoutubeWhere('youtube')] }],
+        AND: [hiddenYoutubeNullableWhere('youtube')],
         brandId: String(matchFilter.brandId ?? ''),
         OR: [
           { publishedAt: dateRange },
@@ -955,54 +957,4 @@ function buildDataset(
     confidence = 'medium';
   }
   return { confidence, genfeedPosts, importedPosts, totalPosts };
-}
-
-/**
- * Fold imported items into SQL-grouped averages: each bucket's average is
- * re-weighted by post count so one imported reel cannot outvote fifty
- * Genfeed posts, and buckets only imports have are added. Sorted by average
- * engagement descending, as the SQL queries are.
- */
-function mergeWeightedAverages<
-  G extends { avgEngagementRate: number; totalPosts: number },
-  R,
->(
-  genfeed: G[],
-  imported: ImportedPerformanceItem[],
-  readGenfeedKey: (row: G) => string,
-  readImportedKey: (item: ImportedPerformanceItem) => string,
-  build: (key: string, avgEngagementRate: number, totalPosts: number) => R,
-): R[] {
-  if (imported.length === 0) {
-    return genfeed.map((row) =>
-      build(readGenfeedKey(row), row.avgEngagementRate, row.totalPosts),
-    );
-  }
-  const buckets = new Map<string, { sum: number; count: number }>();
-  for (const row of genfeed) {
-    buckets.set(readGenfeedKey(row), {
-      count: row.totalPosts,
-      sum: row.avgEngagementRate * row.totalPosts,
-    });
-  }
-  for (const item of imported) {
-    const key = readImportedKey(item);
-    const bucket = buckets.get(key) ?? { count: 0, sum: 0 };
-    bucket.count += 1;
-    bucket.sum += item.engagementRate;
-    buckets.set(key, bucket);
-  }
-  return [...buckets.entries()]
-    .map(([key, bucket]) =>
-      build(
-        key,
-        bucket.count > 0 ? bucket.sum / bucket.count : 0,
-        bucket.count,
-      ),
-    )
-    .sort((a, b) => {
-      const left = (a as { avgEngagementRate: number }).avgEngagementRate;
-      const right = (b as { avgEngagementRate: number }).avgEngagementRate;
-      return right - left;
-    });
 }

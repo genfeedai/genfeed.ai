@@ -24,7 +24,7 @@ import { OutliersService } from '@api/collections/outliers/services/outliers.ser
 import { loadPostExposurePublication } from '@api/collections/outliers/services/post-exposure-observation.util';
 import { CreatePostAnalyticsDto } from '@api/collections/posts/dto/create-post-analytics.dto';
 import { PostAnalyticsEntity } from '@api/collections/posts/entities/post-analytics.entity';
-import { type PostDocument } from '@api/collections/posts/post.schema';
+import { resolvePostAnalyticsOwner } from '@api/collections/posts/services/post-analytics-owner.util';
 import {
   CREDENTIAL_PLATFORM,
   type InstagramPostMetrics,
@@ -327,7 +327,7 @@ export class PostAnalyticsService extends BaseService<
     }
 
     // Analytics ownership always comes from canonical scalar foreign keys.
-    const owner = this.resolvePostOwner(post);
+    const owner = resolvePostAnalyticsOwner(post, this.logger);
     if (!owner) {
       return null;
     }
@@ -620,28 +620,6 @@ export class PostAnalyticsService extends BaseService<
     });
 
     return results.map((doc) => new PostAnalyticsEntity(doc as PostAnalytics));
-  }
-
-  private resolvePostOwner(post: PostDocument): {
-    brandId: string;
-    organizationId: string;
-    userId: string;
-  } | null {
-    const { brandId, organizationId, userId } = post;
-
-    if (!brandId || !organizationId || !userId) {
-      this.logger.error(
-        `Post ${post.id ?? 'unknown'} is missing resolvable owner ids for analytics`,
-        {
-          hasBrandId: Boolean(brandId),
-          hasOrganizationId: Boolean(organizationId),
-          hasUserId: Boolean(userId),
-        },
-      );
-      return null;
-    }
-
-    return { brandId, organizationId, userId };
   }
 
   async processTwitterAnalytics(
