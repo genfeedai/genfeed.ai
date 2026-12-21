@@ -2,9 +2,10 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { MarketplaceInstallDto } from '@api/marketplace-integration/marketplace-install.dto';
 import { MarketplaceInstallService } from '@api/marketplace-integration/marketplace-install.service';
 import { ApiKeyScope } from '@genfeedai/contracts';
-import { Controller, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 const BEARER_PATTERN = /^Bearer (\S+)$/i;
@@ -25,6 +26,7 @@ export class MarketplaceInstallController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async install(
     @Param('listingId') listingId: string,
+    @Body() body: MarketplaceInstallDto,
     @CurrentUser() user: User,
     @Req() request: Request,
   ) {
@@ -33,9 +35,15 @@ export class MarketplaceInstallController {
 
     const result = await this.marketplaceInstallService.installToWorkspace(
       listingId,
-      user.userId ?? user.id,
-      user.organizationId,
+      {
+        apiKeyId: user.apiKeyId,
+        isApiKey: user.isApiKey,
+        organizationId: user.organizationId,
+        scopes: user.scopes,
+        userId: user.userId ?? user.id,
+      },
       buyerToken,
+      body.brandId,
     );
 
     return { data: result };

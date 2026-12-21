@@ -35,15 +35,16 @@ describe('MarketplaceInstallController', () => {
 
     const response = await controller.install(
       'listing-1',
+      { brandId: 'brand-1' },
       user,
       requestWith('Bearer buyer-token'),
     );
 
     expect(installService.installToWorkspace).toHaveBeenCalledWith(
       'listing-1',
-      'user-1',
-      'org-1',
+      expect.objectContaining({ organizationId: 'org-1', userId: 'user-1' }),
       'buyer-token',
+      'brand-1',
     );
     expect(response).toEqual({ data: installResult });
   });
@@ -56,7 +57,7 @@ describe('MarketplaceInstallController', () => {
     } as unknown as User;
 
     await expect(
-      controller.install('listing-1', user, requestWith('Bearer t')),
+      controller.install('listing-1', {}, user, requestWith('Bearer t')),
     ).rejects.toThrow('boom');
   });
 
@@ -67,12 +68,12 @@ describe('MarketplaceInstallController', () => {
       userId: 'user-1',
     } as unknown as User;
 
-    await controller.install('listing-1', user, requestWith(undefined));
+    await controller.install('listing-1', {}, user, requestWith(undefined));
 
     expect(installService.installToWorkspace).toHaveBeenCalledWith(
       'listing-1',
-      'user-1',
-      'org-1',
+      expect.objectContaining({ organizationId: 'org-1', userId: 'user-1' }),
+      undefined,
       undefined,
     );
   });

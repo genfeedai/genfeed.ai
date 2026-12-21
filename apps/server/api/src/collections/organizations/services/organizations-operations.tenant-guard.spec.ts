@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import type { BrandAccessActor } from '@api/authorization/brand-access/brand-access.service';
 import type { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { MembersService } from '@api/collections/members/services/members.service';
@@ -40,6 +41,12 @@ function guard(model: string, args: { where: Record<string, unknown> }) {
 
 describe('OrganizationsOperationsService tenant guard (CLOUD)', () => {
   const brandsService = {
+    brandAccessService: {
+      listAccessible: vi.fn(async (actor: BrandAccessActor) => {
+        guard('Brand', { where: { organizationId: actor.organizationId } });
+        return [{ id: `brand_of_${actor.organizationId}`, label: 'B' }];
+      }),
+    },
     create: vi.fn(),
     findOne: vi.fn(async (where: Record<string, unknown>) => {
       guard('Brand', { where });

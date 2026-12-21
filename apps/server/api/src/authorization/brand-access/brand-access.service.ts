@@ -204,6 +204,32 @@ export class BrandAccessService {
   }
 
   /**
+   * The brands an actor can work in, oldest first. An actor with no access to
+   * the organization has none.
+   */
+  async listAccessible(
+    actor: BrandAccessActor,
+  ): Promise<Array<{ id: string; label: string }>> {
+    let where: Prisma.BrandWhereInput;
+    try {
+      where = await this.predicate(actor);
+    } catch (error) {
+      if (error instanceof ForbiddenException) return [];
+      throw error;
+    }
+    // sql-risk-audit: ignore unbounded-read -- One organization's brands, only those this actor may open; a cap would hide a brand they can pick.
+    return this.prisma.brand.findMany({
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, label: true },
+      where: {
+        AND: [where],
+        isDeleted: false,
+        organizationId: actor.organizationId,
+      },
+    });
+  }
+
+  /**
    * The grant can borrow the live membership role for Brand Kit edits only.
    * An all-brands grant covers just the brands the acting organization's live
    * membership reaches; the brand lookup below enforces that.
