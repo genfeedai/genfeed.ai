@@ -14,6 +14,7 @@ import { CreativePatternsService } from '@genfeedai/services/analytics/creative-
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import type { PatternLabFilters } from '@/props/analytics/performance-lab.props';
 
 export interface UsePatternContextReturn {
@@ -84,9 +85,7 @@ export function usePatternContext(
   const queryError: unknown = patternsQuery.error;
   const error =
     queryError && !patternsPage
-      ? queryError instanceof Error
-        ? queryError.message
-        : 'Failed to load patterns'
+      ? getJsonApiErrorMessage(queryError, 'Failed to load patterns')
       : null;
 
   return {

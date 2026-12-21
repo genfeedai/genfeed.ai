@@ -13,6 +13,7 @@ import {
   createPublishingApprovalsRoute,
 } from '@genfeedai/contracts/constants';
 import type { AgentClipperRunIdentity } from '@genfeedai/contracts/interfaces';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { buildClipperDraftAgentHref } from '@genfeedai/utils/url/desktop-loop-url.util';
 import { useCallback, useMemo, useState } from 'react';
 
@@ -326,7 +327,7 @@ export function useClipperWorkflowRunCard({
         if (key === 'supervised_review') await runSupervisedReview();
       } catch (err: unknown) {
         setStep(key, 'failed');
-        setError(err instanceof Error ? err.message : `Failed at ${key}`);
+        setError(getJsonApiErrorMessage(err, `Failed at ${key}`));
       }
     },
     [

@@ -56,6 +56,7 @@ import {
   type ModelChoiceSelection,
   resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { resolveGenerationModelControls } from '@helpers/generation-controls.helper';
 import {
   resolveOrgAllowlistedModels,
@@ -282,10 +283,10 @@ export function useGenerationActionCard({
         if (controller.signal.aborted) {
           return;
         }
-        const message =
-          loadError instanceof Error
-            ? loadError.message
-            : 'Failed to load generation models';
+        const message = getJsonApiErrorMessage(
+          loadError,
+          'Failed to load generation models',
+        );
         setModelsError(message);
       })
       .finally(() => {
@@ -743,8 +744,7 @@ export function useGenerationActionCard({
           dispatchCard({ type: 'generation_aborted' });
           return;
         }
-        const rawMessage =
-          err instanceof Error ? err.message : 'Generation failed';
+        const rawMessage = getJsonApiErrorMessage(err, 'Generation failed');
         dispatchCard({
           message: formatGenerationError(rawMessage, { isAutoMode }),
           type: 'generation_failed',

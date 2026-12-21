@@ -2,6 +2,7 @@
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonVariant, CardPadding, Platform } from '@genfeedai/contracts';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
 import AccountPicker from '@ui/display/connected-account/AccountPicker';
@@ -68,9 +69,7 @@ export default function LivestreamChatBotPage({
     } catch (error) {
       logger.error('Restream OAuth connect failed', error);
       toast.error(
-        error instanceof Error
-          ? error.message
-          : 'Could not start Restream connect',
+        getJsonApiErrorMessage(error, 'Could not start Restream connect'),
       );
       setIsConnectingRestream(false);
     }

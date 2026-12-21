@@ -717,7 +717,8 @@
     "totalEngagement": "Interaktionen gesamt"
   },
   "insights": {
-    "analyticsInsightsUnavailable": "Analyse-Einblicke nicht verfügbar"
+    "analyticsInsightsUnavailable": "Analyse-Einblicke nicht verfügbar",
+    "retry": "Erneut versuchen"
   },
   "surface": {
     "visibleAnalyticsQuery": "Sichtbare Analyse-Abfrage"

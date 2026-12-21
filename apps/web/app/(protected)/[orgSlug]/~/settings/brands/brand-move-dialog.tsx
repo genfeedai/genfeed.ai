@@ -3,6 +3,7 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { BrandsService } from '@services/social/brands.service';
@@ -54,7 +55,7 @@ const STATUS_BADGE_VARIANTS: Record<
 };
 
 function errorReason(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
+  return getJsonApiErrorMessage(error, fallback);
 }
 
 export default function BrandMoveDialog({

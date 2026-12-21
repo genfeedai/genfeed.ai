@@ -6,6 +6,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { SocialMessageModel } from '@genfeedai/models/social/social-message.model';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { UseMessagesActionsParams } from '@/features/messages/props/messages-actions.props';
@@ -118,9 +119,7 @@ export function useMessagesActions({
       }
     } catch (error) {
       if (!controller.signal.aborted)
-        setError(
-          error instanceof Error ? error.message : translate('draftReplyError'),
-        );
+        setError(getJsonApiErrorMessage(error, translate('draftReplyError')));
     } finally {
       if (actionInFlightRef.current === actionKey) {
         actionInFlightRef.current = null;

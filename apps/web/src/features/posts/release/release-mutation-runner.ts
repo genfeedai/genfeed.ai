@@ -1,5 +1,6 @@
 import type { IReleaseGroup } from '@genfeedai/contracts/interfaces';
 import type { ReleaseGroupsService } from '@services/content/release-groups.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import type { NotificationsService } from '@services/core/notifications.service';
 
@@ -21,9 +22,10 @@ export interface ReleaseMutationRunnerDeps {
 }
 
 export function mutationErrorMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : 'The schedule change could not be saved.';
+  return getJsonApiErrorMessage(
+    error,
+    'The schedule change could not be saved.',
+  );
 }
 
 /**

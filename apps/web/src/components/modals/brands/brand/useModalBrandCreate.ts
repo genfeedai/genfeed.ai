@@ -19,6 +19,7 @@ import { NotificationsService } from '@genfeedai/services/core/notifications.ser
 import { BrandsService } from '@genfeedai/services/social/brands.service';
 import { LinksService } from '@genfeedai/services/social/links.service';
 import { hasErrorDetail } from '@genfeedai/utils/error/error-handler.util';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import type { BrandFormValues } from '@ui/modals/brands/brand/ModalBrand.types';
 import { THEME_COLORS } from '@ui-constants/theme.constant';
 import { useRouter } from 'next/navigation';
@@ -365,10 +366,10 @@ export function useModalBrandCreate(
       }
     } catch (loadError) {
       logger.error('Failed to load brand from website', loadError);
-      const message =
-        loadError instanceof Error && loadError.message
-          ? loadError.message
-          : 'Could not load brand data from that website';
+      const message = getJsonApiErrorMessage(
+        loadError,
+        'Could not load brand data from that website',
+      );
       setWebsiteLoadError(message);
       notifications.error(message);
     } finally {

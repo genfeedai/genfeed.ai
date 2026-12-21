@@ -7,6 +7,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { VoicesService } from '@services/ingredients/voices.service';
@@ -190,9 +191,7 @@ export default function ElevenLabsAccountVoicesDialog({
       } catch (error) {
         logger.error('Failed to import ElevenLabs voice', error);
         notifications.error(
-          error instanceof Error && error.message
-            ? error.message
-            : translate('importError'),
+          getJsonApiErrorMessage(error, translate('importError')),
         );
       } finally {
         setImportingId(null);

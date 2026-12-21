@@ -6,6 +6,7 @@ import { resolveQueryLoading } from '@hooks/data/query-loading/query-loading';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
 import { addBreadcrumb } from '@sentry/nextjs';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { type Task, TasksService } from '@services/management/tasks.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { WebSocketPaths } from '@utils/network/websocket.util';
@@ -435,9 +436,7 @@ export function useWorkspacePageContent({
       });
     } catch (error) {
       setWorkspaceActionError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to update the workspace task.',
+        getJsonApiErrorMessage(error, 'Failed to update the workspace task.'),
       );
     } finally {
       setBusyTaskId(null);

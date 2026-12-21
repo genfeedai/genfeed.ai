@@ -21,6 +21,7 @@ import { validateCarouselCount } from '@genfeedai/utils/carousel-validation';
 import { DATE_FORMATS, formatDate } from '@helpers/formatting/date/date.helper';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useQueryClient } from '@tanstack/react-query';
 import { Eye, Heart, MessageSquare, TrendingUp, Zap } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -179,7 +180,7 @@ export function usePostDetailState({
   const post = postQuery.data ?? null;
   const isLoading = postQuery.isPending;
   const error = postQuery.error
-    ? postQuery.error.message || 'Failed to load post'
+    ? getJsonApiErrorMessage(postQuery.error, 'Failed to load post')
     : null;
   const { refetch: refetchPost } = postQuery;
 

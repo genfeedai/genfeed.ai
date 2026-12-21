@@ -11,6 +11,7 @@ import type { BrandRemixStoryboardScene } from '@genfeedai/contracts/api-types/c
 import type { Video } from '@genfeedai/models/ingredients/video.model';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { VideosService } from '@services/ingredients/videos.service';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
@@ -158,7 +159,7 @@ export default function StoryboardRunScenes({
   });
   const libraryError =
     isPickerOpen && libraryQuery.error
-      ? libraryQuery.error.message || t('libraryError')
+      ? getJsonApiErrorMessage(libraryQuery.error, t('libraryError'))
       : undefined;
   const patch = (index: number, edit: Partial<BrandRemixStoryboardScene>) =>
     setStoryboard((current) =>

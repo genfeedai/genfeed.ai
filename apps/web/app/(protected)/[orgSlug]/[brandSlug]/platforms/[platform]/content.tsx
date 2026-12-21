@@ -6,6 +6,7 @@ import {
 } from '@genfeedai/contracts';
 import type { OverviewCard } from '@genfeedai/contracts/interfaces/ui/overview-card.interface';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Container from '@ui/layout/container/Container';
@@ -83,9 +84,10 @@ export default function PlatformHomePage({
     } catch (error) {
       logger.error('Platform home OAuth connect failed', error);
       toast.error(
-        error instanceof Error
-          ? error.message
-          : translate('empty.connect', { platform: platformLabel }),
+        getJsonApiErrorMessage(
+          error,
+          translate('empty.connect', { platform: platformLabel }),
+        ),
       );
       setIsConnecting(false);
     }

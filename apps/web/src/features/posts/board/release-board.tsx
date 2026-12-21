@@ -14,6 +14,7 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { ReleaseGroupsService } from '@services/content/release-groups.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { CredentialsService } from '@services/organization/credentials.service';
@@ -84,9 +85,7 @@ function columnForRelease(release: IReleaseGroup): ReleaseBoardColumnId {
 }
 
 function mutationErrorMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : 'The board could not save that change.';
+  return getJsonApiErrorMessage(error, 'The board could not save that change.');
 }
 
 export default function ReleaseBoard({

@@ -1,5 +1,6 @@
 'use client';
 import { ButtonVariant } from '@genfeedai/contracts';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -93,9 +94,7 @@ export default function StoryboardConflictReview({
                 void resolve()
                   .catch((caught: unknown) =>
                     setError(
-                      caught instanceof Error
-                        ? caught.message
-                        : translate('saveFailed'),
+                      getJsonApiErrorMessage(caught, translate('saveFailed')),
                     ),
                   )
                   .finally(() => setWorking(false));

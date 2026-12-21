@@ -14,6 +14,7 @@ import { readString } from '@genfeedai/utils/data/extract.util';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useDocumentVisibility } from '@hooks/ui/use-document-visibility/use-document-visibility';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useRouter } from 'next/navigation';
 import {
   useCallback,
@@ -420,9 +421,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
           return;
         }
 
-        setError(
-          err instanceof Error ? err.message : 'Could not load this project.',
-        );
+        setError(getJsonApiErrorMessage(err, 'Could not load this project.'));
       })
       .finally(() => {
         if (!cancelled) {
@@ -703,7 +702,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
         'review',
       );
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
+      setError(getJsonApiErrorMessage(err, 'Something went wrong'));
     } finally {
       setIsSubmitting(false);
     }
@@ -805,7 +804,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
         generationType: GenerationType.CLIP,
         outcome: 'failure',
       });
-      setError(err instanceof Error ? err.message : 'Something went wrong');
+      setError(getJsonApiErrorMessage(err, 'Something went wrong'));
     } finally {
       setIsSubmitting(false);
     }
@@ -998,9 +997,10 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
         setFailedReferenceFrameId(null);
       } catch (err: unknown) {
         setReferenceFrameError(
-          err instanceof Error && err.message
-            ? err.message
-            : 'Reference frame selection could not be saved. Try again.',
+          getJsonApiErrorMessage(
+            err,
+            'Reference frame selection could not be saved. Try again.',
+          ),
         );
       } finally {
         setPendingReferenceFrameId(null);
@@ -1049,9 +1049,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
       );
     } catch (retryError: unknown) {
       setError(
-        retryError instanceof Error
-          ? retryError.message
-          : 'The source could not be retried.',
+        getJsonApiErrorMessage(retryError, 'The source could not be retried.'),
       );
     } finally {
       setIsSubmitting(false);
@@ -1074,9 +1072,10 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
       );
     } catch (retryError: unknown) {
       setError(
-        retryError instanceof Error
-          ? retryError.message
-          : 'Failed clips could not be retried.',
+        getJsonApiErrorMessage(
+          retryError,
+          'Failed clips could not be retried.',
+        ),
       );
     } finally {
       setIsSubmitting(false);
@@ -1153,7 +1152,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
           generationType: GenerationType.CLIP,
           outcome: 'failure',
         });
-        setError(err instanceof Error ? err.message : 'Something went wrong');
+        setError(getJsonApiErrorMessage(err, 'Something went wrong'));
       } finally {
         setIsSubmitting(false);
       }

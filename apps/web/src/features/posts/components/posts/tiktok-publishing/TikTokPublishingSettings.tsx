@@ -19,6 +19,7 @@ import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-a
 import { ReleaseGroupsService } from '@genfeedai/services/content/release-groups.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import { ServicesService } from '@genfeedai/services/external/services.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
@@ -85,9 +86,7 @@ export default function TikTokPublishingSettings({
   const error =
     saveError ??
     (capabilitiesQuery.isError
-      ? capabilitiesQuery.error instanceof Error
-        ? capabilitiesQuery.error.message
-        : translate('loadFailed')
+      ? getJsonApiErrorMessage(capabilitiesQuery.error, translate('loadFailed'))
       : null);
   function refreshCapabilities() {
     setSaveError(null);
@@ -188,9 +187,7 @@ export default function TikTokPublishingSettings({
       await onSaved?.();
       NotificationsService.getInstance().success(translate('saved'));
     } catch (failure) {
-      setSaveError(
-        failure instanceof Error ? failure.message : translate('saveFailed'),
-      );
+      setSaveError(getJsonApiErrorMessage(failure, translate('saveFailed')));
     } finally {
       setIsSaving(false);
     }

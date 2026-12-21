@@ -19,7 +19,10 @@ import type {
 import { getIngredientDisplayLabel } from '@genfeedai/utils/media/ingredient-type.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
-import { getJsonApiErrorMember } from '@services/core/json-api-error-message';
+import {
+  getJsonApiErrorMember,
+  getJsonApiErrorMessage,
+} from '@services/core/json-api-error-message';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -234,9 +237,7 @@ export function useMotionComposer({ projectId }: UseMotionComposerOptions) {
       setError(
         isStale
           ? t('staleRevision')
-          : cause instanceof Error
-            ? cause.message
-            : t('failed'),
+          : getJsonApiErrorMessage(cause, t('failed')),
       );
     } finally {
       setIsBusy(false);
