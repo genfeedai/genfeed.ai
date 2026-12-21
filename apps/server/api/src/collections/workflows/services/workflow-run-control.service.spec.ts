@@ -21,14 +21,12 @@ describe('WorkflowRunControlService.validateCredits', () => {
   const getBalance = vi.fn();
   const quoteRun = vi.fn();
   const findRun = vi.fn();
-  const resolveApiKey = vi.fn();
   const service = new WorkflowRunControlService(
     { findOne } as never,
     {} as never,
     { findOne: findRun } as never,
     { getOrganizationCreditsBalance: getBalance } as never,
     { quoteRun } as never,
-    { resolveApiKey } as never,
   );
   const estimate = (nodeIds?: string[]) =>
     service.validateCredits({
@@ -114,7 +112,6 @@ describe('WorkflowRunControlService.validateCredits', () => {
       userId: 'user-1',
     };
     const work = async () => undefined;
-    await ledger.stepCharge.run('textToSpeech', scope, work);
     await ledger.stepCharge.run('talkingHeadScript', scope, work);
     await ledger.stepCharge.run('iterativeSeoRefine', scope, work);
     const reframe = await ledger.stepCharge.fundReframe({
@@ -124,7 +121,7 @@ describe('WorkflowRunControlService.validateCredits', () => {
     await reframe.bind('output-1');
 
     expect(breakdown.map(({ credits }) => credits)).toEqual([
-      3, 3, 3, 15, 0, 0,
+      0, 3, 3, 15, 0, 0,
     ]);
     expect(totalCredits).toBe(
       100 - ledger.balance() + ledger.outputHolds()['output-1'],
@@ -151,13 +148,6 @@ describe('WorkflowRunControlService.validateCredits', () => {
 
     saveWorkflow(nodes);
     expect((await estimate()).totalCredits).toBe(0);
-  });
-
-  it('shows 0 for speech on the own ElevenLabs key', async () => {
-    resolveApiKey.mockResolvedValue({ apiKey: 'own-key' });
-    saveWorkflow([step('speech', 'textToSpeech'), step('reframe', 'reframe')]);
-
-    expect(await estimate()).toMatchObject({ totalCredits: 3 });
   });
 
   it('gives no total when the workflow is not ready to be priced', async () => {

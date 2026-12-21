@@ -89,8 +89,8 @@ describe('TextToSpeechExecutor', () => {
   });
 
   describe('estimateCost', () => {
-    it('should return 3 credits', () => {
-      expect(executor.estimateCost(makeNode())).toBe(3);
+    it('is free, as speech runs on the organization key', () => {
+      expect(executor.estimateCost(makeNode())).toBe(0);
     });
   });
 

@@ -23,10 +23,6 @@ const STEP_CHARGES = {
     description: 'Workflow talking-head script',
     source: ActivitySource.SCRIPT,
   },
-  textToSpeech: {
-    description: 'Workflow text to speech',
-    source: ActivitySource.VOICE_GENERATION,
-  },
 } as const satisfies Record<
   Exclude<FixedPriceStepId, 'reframe'>,
   { description: string; source: ActivitySource }

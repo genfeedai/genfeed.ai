@@ -12,7 +12,9 @@ import {
   CONNECT_GENFEED_VERIFICATION_METADATA_KEY,
   MCP_ACTIVE_ORGANIZATION_METADATA_KEY,
   MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY,
+  MCP_MODULE_SCOPES,
 } from '@genfeedai/contracts/constants';
+import { getMcpSupportedScopes } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import {
   BadRequestException,
   InternalServerErrorException,
@@ -323,6 +325,94 @@ describe('ApiKeysService', () => {
       expect(service.create).toHaveBeenCalledWith(
         expect.objectContaining({ scopes: ['videos:read', 'images:create'] }),
       );
+    });
+
+    describe('connector permissions', () => {
+      const standardSession = {
+        kind: 'mcp-oauth-session',
+        mcpAccessMode: 'standard',
+        resource: 'https://mcp.genfeed.ai/mcp',
+      };
+
+      function issue(
+        service: ApiKeysValidationHarness,
+        scopes: readonly string[],
+        metadata: Record<string, unknown>,
+        origin?: ActionOrigin.CLI | ActionOrigin.MCP | ActionOrigin.UI,
+      ) {
+        return service.createWithKey(
+          {
+            category: ApiKeyCategory.GENFEEDAI,
+            label: 'k',
+            metadata,
+            organizationId: 'org-1',
+            scopes: [...scopes],
+            userId: 'user-1',
+          },
+          origin,
+        );
+      }
+
+      it('stores every permission the standard endpoint offers', async () => {
+        const service = createValidationHarness();
+        const scopes = getMcpSupportedScopes('standard');
+        expect(scopes).toEqual(expect.arrayContaining([...MCP_MODULE_SCOPES]));
+
+        await issue(service, scopes, standardSession, ActionOrigin.MCP);
+
+        expect(service.create).toHaveBeenCalledWith(
+          expect.objectContaining({ scopes }),
+        );
+      });
+
+      it.each([
+        ['an untrusted caller', standardSession, undefined],
+        ['the app', standardSession, ActionOrigin.UI],
+        ['the CLI', standardSession, ActionOrigin.CLI],
+        ['a plain key', {}, ActionOrigin.MCP],
+        [
+          'the Claude connector endpoint',
+          {
+            ...standardSession,
+            mcpAccessMode: 'claude',
+            resource: 'https://mcp.genfeed.ai/mcp/claude',
+          },
+          ActionOrigin.MCP,
+        ],
+        [
+          'the admin endpoint',
+          {
+            ...standardSession,
+            mcpAccessMode: 'admin',
+            resource: 'https://mcp.genfeed.ai/mcp/admin',
+          },
+          ActionOrigin.MCP,
+        ],
+      ] as const)(
+        'refuses module permissions for %s',
+        async (_name, metadata, origin) => {
+          for (const scope of MCP_MODULE_SCOPES) {
+            const service = createValidationHarness();
+            await expect(
+              issue(service, ['videos:read', scope], metadata, origin),
+            ).rejects.toThrow(scope);
+            expect(service.create).not.toHaveBeenCalled();
+          }
+        },
+      );
+
+      it('still refuses an unknown scope on a standard session', async () => {
+        const service = createValidationHarness();
+        await expect(
+          issue(
+            service,
+            ['workflows:read', 'made-up:scope'],
+            standardSession,
+            ActionOrigin.MCP,
+          ),
+        ).rejects.toThrow(/: made-up:scope$/);
+        expect(service.create).not.toHaveBeenCalled();
+      });
     });
 
     it('keeps the last 4 characters of the key it returns, never the key itself', async () => {

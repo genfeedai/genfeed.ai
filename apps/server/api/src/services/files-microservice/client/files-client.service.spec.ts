@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 import { FILES_REQUEST_TIMEOUT_MS } from '@api/services/files-microservice/client/files-request-retry.util';
 import { FileInputType } from '@genfeedai/contracts';
+import { LABEL_LOCK_PROCESS_TIMEOUT_MS } from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
@@ -148,6 +149,16 @@ describe('FilesClientService', () => {
         'text-overlay',
         (s) =>
           s.textOverlay({ text: 'Kling', videoUrl: 'https://cdn.test/a.mp4' }),
+      ],
+      [
+        'label-composite',
+        (s) =>
+          s.labelComposite({
+            labelUrl: 'https://cdn.test/label.png',
+            markerUrl: 'https://cdn.test/marker.png',
+            shape: 'can',
+            videoUrl: 'https://cdn.test/a.mp4',
+          }),
       ],
       [
         'video-qa',
@@ -773,7 +784,7 @@ describe('FilesClientService', () => {
         }),
       ).rejects.toThrowError('502');
       expect(loggerService.error).toHaveBeenCalledWith(
-        'Failed to overlay audio',
+        'Failed to run audio-overlay',
         expect.any(Error),
       );
     });
@@ -816,6 +827,40 @@ describe('FilesClientService', () => {
       expect(loggerService.error).toHaveBeenCalledWith(
         'Failed to run text-overlay',
         expect.any(Error),
+      );
+    });
+  });
+
+  describe('labelComposite', () => {
+    it('posts the clip, label, marker and shape with the label-lock timeout', async () => {
+      const { post, service } = createHarness();
+      post.mockReturnValue(
+        of({ data: { publicUrl: 'https://cdn/l.mp4', s3Key: 'k' } }),
+      );
+      const params = {
+        labelUrl: 'https://cdn/label.png',
+        markerUrl: 'https://cdn/marker.png',
+        outputKey: 'ingredient-1.mp4',
+        shape: 'box' as const,
+        videoUrl: 'https://cdn/a.mp4',
+      };
+
+      await expect(service.labelComposite(params)).resolves.toEqual({
+        publicUrl: 'https://cdn/l.mp4',
+        s3Key: 'k',
+      });
+      expect(post).toHaveBeenCalledWith(
+        `${BASE}/v1/files/processing/label-composite`,
+        params,
+        expect.objectContaining({
+          timeout: FILES_REQUEST_TIMEOUT_MS.LABEL_COMPOSITE,
+        }),
+      );
+    });
+
+    it('waits longer than one label-lock run', () => {
+      expect(FILES_REQUEST_TIMEOUT_MS.LABEL_COMPOSITE).toBeGreaterThan(
+        LABEL_LOCK_PROCESS_TIMEOUT_MS,
       );
     });
   });

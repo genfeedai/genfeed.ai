@@ -14,6 +14,7 @@ import type {
 } from '@api/services/content-orchestration/pipeline.interfaces';
 import { PipelineChargeService } from '@api/services/content-orchestration/pipeline-charge.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
+import { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
 import { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
@@ -65,6 +66,7 @@ export class StepExecutorService {
     private readonly falService: FalService,
     private readonly higgsFieldService: HiggsFieldService,
     private readonly elevenLabsService: ElevenLabsService,
+    private readonly elevenLabsConnection: ElevenLabsConnectionService,
     private readonly managedInferenceRuntimeService: ManagedInferenceRuntimeService,
     private readonly musicGenerationService: MusicGenerationService,
     private readonly musicProviderRegistry: MusicGenerationProviderRegistryService,
@@ -265,14 +267,15 @@ export class StepExecutorService {
 
     switch (step.model) {
       case MusicTaskModel.ELEVENLABS: {
-        const { audioBase64 } = await this.pipelineChargeService.chargeSpeech(
-          context,
-          () =>
-            this.elevenLabsService.textToSpeech(
-              step.voiceId,
-              text,
-              context.organizationId,
-            ),
+        const { apiKey } = await this.elevenLabsConnection.resolve(
+          context.organizationId,
+        );
+        const { audioBase64 } = await this.elevenLabsService.textToSpeech(
+          step.voiceId,
+          text,
+          context.organizationId,
+          undefined,
+          apiKey,
         );
         return {
           contentType: 'audio/mpeg',

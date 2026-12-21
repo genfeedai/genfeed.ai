@@ -1,0 +1,243 @@
+{
+  "key": "product-label-video",
+  "label": "Product Label Video",
+  "category": "generation",
+  "version": 1,
+  "description": "Turn a still of your product into a short video in which its label stays sharp and readable. Print a marker where the label goes, photograph or render the product with it, and give the marker and the label artwork as separate images. The video model animates the still, then the marker is found in every frame and the real label artwork is painted over it, so the label never smears or changes the way generated text does. Works on cans and other cylinders, and on boxes.",
+  "icon": "video",
+  "inputVariables": [
+    {
+      "key": "productImage",
+      "label": "Product Still",
+      "description": "A still of the product with the marker printed where the label goes. It becomes the first frame.",
+      "type": "image",
+      "required": true
+    },
+    {
+      "key": "markerImage",
+      "label": "Marker",
+      "description": "The marker printed on the product, flat and exactly as printed.",
+      "type": "image",
+      "required": true
+    },
+    {
+      "key": "labelImage",
+      "label": "Label Artwork",
+      "description": "The label to show, flat, with the same proportions as the marker.",
+      "type": "image",
+      "required": true
+    },
+    {
+      "key": "shape",
+      "label": "Product Shape",
+      "description": "can for a can, bottle or other cylinder; box for a flat face.",
+      "type": "select",
+      "required": true,
+      "defaultValue": "can",
+      "validation": {
+        "options": [
+          "can",
+          "box"
+        ]
+      }
+    },
+    {
+      "key": "motionPrompt",
+      "label": "Motion",
+      "description": "How the product moves. Keep the camera still and the product rigid: the label is tracked on the product's own surface.",
+      "type": "text",
+      "required": false,
+      "defaultValue": "Product shot. The product turns slowly a quarter turn on its own vertical axis, centred in frame. Static locked-off camera, no zoom, no camera movement. The product stays rigid and the same size; its printed pattern keeps its exact look and does not change, morph or flicker. Soft even studio light, plain backdrop."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "workflow-input-product-image",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Product Still",
+        "config": {
+          "inputName": "productImage",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "workflow-input-motion-prompt",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 150
+      },
+      "data": {
+        "label": "Motion",
+        "config": {
+          "inputName": "motionPrompt",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Product shot. The product turns slowly a quarter turn on its own vertical axis, centred in frame. Static locked-off camera, no zoom, no camera movement. The product stays rigid and the same size; its printed pattern keeps its exact look and does not change, morph or flicker. Soft even studio light, plain backdrop."
+        }
+      }
+    },
+    {
+      "id": "workflow-input-marker-image",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 300
+      },
+      "data": {
+        "label": "Marker",
+        "config": {
+          "inputName": "markerImage",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "workflow-input-label-image",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 450
+      },
+      "data": {
+        "label": "Label Artwork",
+        "config": {
+          "inputName": "labelImage",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "workflow-input-shape",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "data": {
+        "label": "Product Shape",
+        "config": {
+          "inputName": "shape",
+          "inputType": "text",
+          "required": true,
+          "defaultValue": "can"
+        }
+      }
+    },
+    {
+      "id": "product-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": 75
+      },
+      "data": {
+        "label": "Product Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "wan-video/wan-2.2-i2v-fast",
+            "aspectRatio": "1:1",
+            "duration": 5,
+            "resolution": "720p",
+            "negativePrompt": "label text changing, morphing pattern, flicker, camera movement, zoom, blurry, distorted"
+          }
+        }
+      }
+    },
+    {
+      "id": "label-composite",
+      "type": "genfeedAction",
+      "position": {
+        "x": 700,
+        "y": 300
+      },
+      "data": {
+        "label": "Sharp Label",
+        "config": {
+          "actionId": "effect-label-composite",
+          "parameters": {
+            "shape": "can"
+          }
+        }
+      }
+    },
+    {
+      "id": "output-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1050,
+        "y": 300
+      },
+      "data": {
+        "label": "Final Video",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-product-image",
+      "source": "workflow-input-product-image",
+      "target": "product-clip",
+      "sourceHandle": "value",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-motion-prompt",
+      "source": "workflow-input-motion-prompt",
+      "target": "product-clip",
+      "sourceHandle": "value",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-clip",
+      "source": "product-clip",
+      "target": "label-composite",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "edge-marker",
+      "source": "workflow-input-marker-image",
+      "target": "label-composite",
+      "sourceHandle": "value",
+      "targetHandle": "marker"
+    },
+    {
+      "id": "edge-label",
+      "source": "workflow-input-label-image",
+      "target": "label-composite",
+      "sourceHandle": "value",
+      "targetHandle": "label"
+    },
+    {
+      "id": "edge-shape",
+      "source": "workflow-input-shape",
+      "target": "label-composite",
+      "sourceHandle": "value",
+      "targetHandle": "shape"
+    },
+    {
+      "id": "edge-output",
+      "source": "label-composite",
+      "target": "output-video",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    }
+  ]
+}

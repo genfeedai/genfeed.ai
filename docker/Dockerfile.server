@@ -322,6 +322,17 @@ RUN python3 -m venv /opt/yt-dlp \
     && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp \
     && rm /tmp/yt-dlp.requirements.txt
 
+# The label-lock compositor (apps/server/files/label-lock): the files service
+# runs it to paint label artwork over the product in a generated video. NumPy
+# and OpenCV are pinned with their hashes in docker/label-lock.requirements.txt.
+COPY docker/label-lock.requirements.txt /tmp/label-lock.requirements.txt
+COPY apps/server/files/label-lock/label_lock.py /opt/label-lock/label_lock.py
+RUN python3 -m venv /opt/label-lock \
+    && /opt/label-lock/bin/pip install --no-cache-dir --require-hashes --only-binary=:all: -r /tmp/label-lock.requirements.txt \
+    && printf '#!/bin/sh\nexec /opt/label-lock/bin/python -I /opt/label-lock/label_lock.py "$@"\n' > /usr/local/bin/label-lock \
+    && chmod 755 /usr/local/bin/label-lock \
+    && rm /tmp/label-lock.requirements.txt
+
 # This stage is a fresh `FROM node` image — it does NOT inherit the base
 # stage's ENV. The ffmpeg-static export honors $FFMPEG_BIN at module-eval time,
 # and the download was skipped in the builder, so the bundled binary is absent
@@ -397,7 +408,7 @@ RUN mkdir -p /certs && \
 # Switch to non-root user
 USER appuser
 ENV HOME=/home/appuser
-RUN yt-dlp --version && ffmpeg -version > /dev/null
+RUN yt-dlp --version && ffmpeg -version > /dev/null && label-lock --self-test > /dev/null
 
 # No EXPOSE or HEALTHCHECK — each compose service defines its own
 # Default CMD prints usage — each compose service overrides with command:
