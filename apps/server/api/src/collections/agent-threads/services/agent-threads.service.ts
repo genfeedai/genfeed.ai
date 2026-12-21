@@ -8,6 +8,7 @@ import {
   toExternalToolCallMetadata,
 } from '@api/collections/agent-threads/utils/agent-thread-external-runtime.util';
 import {
+  readAgentRunCandidateThreadIds,
   readLatestThreadExecutions,
   readThreadAssetCandidates,
   readThreadListSnapshots,
@@ -18,6 +19,7 @@ import {
   readAgentThreadModelChoices,
 } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
 import {
+  AGENT_RUN_STOPPED_STATES,
   readStringField,
   resolveRunState,
   type WorkflowExecutionRecord,
@@ -84,8 +86,8 @@ type AgentThreadSummary = Partial<{
   statusSequence: number;
 }>;
 
-/** Threads evaluated per round trip while collecting agent runs. */
-const AGENT_RUN_SCAN_BATCH_SIZE = 50;
+/** Candidate threads summarized per round trip while collecting agent runs. */
+const AGENT_RUN_BATCH_SIZE = 50;
 
 type AgentThreadWithSummary = AgentRoomDocument & AgentThreadSummary;
 
@@ -579,11 +581,11 @@ export class AgentThreadsService extends BaseService<
    * The latest agent runs across the user's active threads (newest thread
    * first), at most `limit` of them.
    *
-   * Run state is derived from each thread's snapshot and latest execution, so
-   * the threads are evaluated in small batches until `limit` runs are found
-   * rather than loading and summarising every thread. Thumbnails and brand
-   * names are not part of a run row, so only the returned runs get a brand
-   * label.
+   * The database picks the threads that can be a run, so idle threads are
+   * never loaded; run state is then derived from each candidate's snapshot and
+   * latest execution, in small batches until `limit` runs are found.
+   * Thumbnails and brand names are not part of a run row, so only the returned
+   * runs get a brand label.
    */
   async listAgentRuns(
     userId: string,
@@ -599,17 +601,23 @@ export class AgentThreadsService extends BaseService<
     );
     const projectedAt = new Date().toISOString();
     const recentCutoff = Date.now() - 24 * 60 * 60 * 1000;
+    const candidateIds = await readAgentRunCandidateThreadIds(this.prisma, {
+      brandId,
+      organizationId,
+      recentSince: new Date(recentCutoff),
+      userId,
+    });
     const runs: IAgentRunProjection[] = [];
 
-    for (let skip = 0; runs.length < limit; skip += AGENT_RUN_SCAN_BATCH_SIZE) {
-      const batch = await this.findThreadDocuments(organizationId, where, {
-        limit: AGENT_RUN_SCAN_BATCH_SIZE,
-        skip,
+    for (
+      let start = 0;
+      runs.length < limit && start < candidateIds.length;
+      start += AGENT_RUN_BATCH_SIZE
+    ) {
+      const batch = await this.findThreadDocuments(organizationId, {
+        ...where,
+        id: { in: candidateIds.slice(start, start + AGENT_RUN_BATCH_SIZE) },
       });
-      if (batch.length === 0) {
-        break;
-      }
-
       const threads = await this.attachThreadSummaries(organizationId, batch, {
         includeBrandLabels: false,
         includeGeneratedAssets: false,
@@ -617,9 +625,7 @@ export class AgentThreadsService extends BaseService<
       for (const thread of threads) {
         const runtimeState = thread.runtimeState ?? AgentRuntimeState.READY;
         const isRecentFailure =
-          (runtimeState === AgentRuntimeState.FAILED ||
-            runtimeState === AgentRuntimeState.INTERRUPTED ||
-            runtimeState === AgentRuntimeState.CANCELLED) &&
+          AGENT_RUN_STOPPED_STATES.has(runtimeState) &&
           this.isRecentActivity(thread.lastActivityAt, recentCutoff);
         if (
           !AGENT_RUNTIME_ACTIVE_STATES.has(runtimeState) &&
@@ -642,10 +648,6 @@ export class AgentThreadsService extends BaseService<
           threadId: thread.id,
           threadTitle: thread.title ?? null,
         });
-      }
-
-      if (batch.length < AGENT_RUN_SCAN_BATCH_SIZE) {
-        break;
       }
     }
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
-import { PrismaClient } from '@genfeedai/prisma';
+import { type Prisma, PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { createMediaUrlExtension } from '@libs/prisma/media-url.extension';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -75,6 +75,7 @@ describe.skipIf(!connectionString)(
       threadId: string,
       createdAt: Date,
       orgId = organizationId,
+      status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' = 'RUNNING',
     ) {
       await database().workflowExecution.create({
         data: {
@@ -82,7 +83,7 @@ describe.skipIf(!connectionString)(
           id: executionId,
           organizationId: orgId,
           result: promotedThread(threadId),
-          status: 'RUNNING',
+          status,
           userId,
           workflowId,
           workflowVersionId,
@@ -353,6 +354,180 @@ describe.skipIf(!connectionString)(
       expect(summary?.lastGeneratedAssetUrl).toBeUndefined();
       expect(summary?.runId).toBeUndefined();
       expect(summary?.statusSequence).toBe(0);
+    });
+
+    describe('agent runs', () => {
+      const hourAgo = () => new Date(Date.now() - 60 * 60 * 1000);
+      const daysAgo = () => new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+
+      async function createRunThread(
+        label: string,
+        run: {
+          execution?: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+          executionAt?: Date;
+          snapshot?: Record<string, unknown>;
+        },
+      ) {
+        const threadId = await createThread(label);
+        if (run.execution) {
+          await createExecution(
+            id(`${label}-run`),
+            threadId,
+            run.executionAt ?? hourAgo(),
+            organizationId,
+            run.execution,
+          );
+        }
+        if (run.snapshot) {
+          await database().agentThreadSnapshot.create({
+            data: {
+              data: run.snapshot as Prisma.InputJsonValue,
+              organizationId,
+              threadId,
+            },
+          });
+        }
+        return threadId;
+      }
+
+      const activeRun = (
+        label: string,
+        status: string,
+        completedAt?: Date,
+      ) => ({
+        completedAt: completedAt?.toISOString(),
+        runId: id(`${label}-run`),
+        status,
+      });
+
+      it('never loads an idle thread to find the running one', async () => {
+        const idleIds = Array.from({ length: 200 }, (_, index) =>
+          id(`idle-${index}`),
+        );
+        await database().agentThread.createMany({
+          data: idleIds.map((threadId) => ({
+            id: threadId,
+            organizationId,
+            userId,
+          })),
+        });
+        const running = await createRunThread('running', {
+          execution: 'RUNNING',
+        });
+        const idle = new Set(idleIds);
+        const guarded = database().$extends({
+          query: {
+            agentThread: {
+              async findMany({ args, query }) {
+                const rows = await query(args);
+                if (rows.some((row) => idle.has(String(row.id)))) {
+                  throw new Error('loaded an idle thread');
+                }
+                return rows;
+              },
+            },
+          },
+        });
+
+        const runs = await new AgentThreadsService(
+          asPrismaService(guarded),
+          createMockLogger(),
+          {} as unknown as AgentMessagesService,
+        ).listAgentRuns(userId, organizationId, undefined, 50);
+
+        expect(runs.map((run) => run.threadId)).toEqual([running]);
+      });
+
+      it('lists every waiting, running and recently failed run', async () => {
+        const expected = new Map<string, string>();
+        const expectRun = (threadId: string, state: string) =>
+          expected.set(threadId, state);
+
+        expectRun(
+          await createRunThread('queued', { execution: 'PENDING' }),
+          'running',
+        );
+        expectRun(
+          await createRunThread('local', {
+            snapshot: { activeRun: activeRun('local', 'running') },
+          }),
+          'running',
+        );
+        expectRun(
+          await createRunThread('asking', {
+            snapshot: {
+              pendingInputRequests: [{ requestId: 'request-1' }],
+            },
+          }),
+          'awaiting_input',
+        );
+        expectRun(
+          await createRunThread('approving', {
+            snapshot: { pendingApprovals: [{ requestId: 'approval-1' }] },
+          }),
+          'awaiting_confirmation',
+        );
+        expectRun(
+          await createRunThread('planning', {
+            snapshot: { latestProposedPlan: { awaitingApproval: true } },
+          }),
+          'awaiting_confirmation',
+        );
+        expectRun(
+          await createRunThread('failed', { execution: 'FAILED' }),
+          'failed',
+        );
+        // Started days ago and failed an hour ago: the snapshot says when.
+        expectRun(
+          await createRunThread('long-run', {
+            execution: 'FAILED',
+            executionAt: daysAgo(),
+            snapshot: {
+              activeRun: activeRun('long-run', 'failed', hourAgo()),
+            },
+          }),
+          'failed',
+        );
+
+        await createRunThread('old-failure', {
+          execution: 'FAILED',
+          executionAt: daysAgo(),
+        });
+        await createRunThread('done', {
+          execution: 'COMPLETED',
+          snapshot: { activeRun: activeRun('done', 'completed') },
+        });
+        // A finished execution wins over a snapshot that still says running.
+        await createRunThread('stale', {
+          execution: 'COMPLETED',
+          snapshot: { activeRun: activeRun('stale', 'running') },
+        });
+        const archived = await createRunThread('archived', {
+          execution: 'RUNNING',
+        });
+        await database().agentThread.update({
+          data: { status: 'archived' },
+          where: { id: archived },
+        });
+        const foreign = await createThread('foreign');
+        await createExecution(
+          id('foreign-only-run'),
+          foreign,
+          hourAgo(),
+          otherOrganizationId,
+        );
+
+        const runs = await service().listAgentRuns(
+          userId,
+          organizationId,
+          undefined,
+          50,
+        );
+
+        expect(
+          new Map(runs.map((run) => [run.threadId, run.runtimeState])),
+        ).toEqual(expected);
+      });
     });
   },
 );

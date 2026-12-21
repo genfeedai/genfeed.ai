@@ -1,14 +1,24 @@
-import type { WorkflowExecutionRecord } from '@api/collections/agent-threads/utils/agent-thread-run-state.util';
+import {
+  AGENT_RUN_STOPPED_STATES,
+  type WorkflowExecutionRecord,
+} from '@api/collections/agent-threads/utils/agent-thread-run-state.util';
 import { scopedWhere } from '@api/index';
 import type { AgentThreadSnapshotDocument } from '@api/services/agent-threading/schemas/agent-thread-snapshot.schema';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { IngredientCategory } from '@genfeedai/contracts';
+import {
+  AGENT_RUNTIME_ACTIVE_STATES,
+  AGENT_RUNTIME_SOURCE_STATES,
+  type AgentRuntimeState,
+  AgentThreadStatus,
+  IngredientCategory,
+} from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
 
 /**
  * What the thread list reads for a page of threads: one row per thread, and only
  * the columns and snapshot keys a list row is built from. A snapshot's `data`
  * holds the whole timeline with its event payloads, so the list never loads it.
+ * The run list also picks its candidate threads here, in the database.
  */
 
 const LIST_THUMB_INGREDIENT_CATEGORIES: IngredientCategory[] = [
@@ -20,6 +30,17 @@ const LIST_THUMB_INGREDIENT_CATEGORIES: IngredientCategory[] = [
 
 /** Newest pictures per thread that a reply's picture is matched against. */
 const THREAD_ASSET_CANDIDATE_LIMIT = 10;
+
+function sourceStatusesMeaning(
+  states: ReadonlySet<AgentRuntimeState>,
+): string[] {
+  return [...AGENT_RUNTIME_SOURCE_STATES]
+    .filter(([, state]) => states.has(state))
+    .map(([status]) => status);
+}
+
+const LIVE_SOURCE_STATUSES = sourceStatusesMeaning(AGENT_RUNTIME_ACTIVE_STATES);
+const STOPPED_SOURCE_STATUSES = sourceStatusesMeaning(AGENT_RUN_STOPPED_STATES);
 
 export type ThreadAssetCandidate = {
   createdAt: string;
@@ -163,4 +184,67 @@ export async function readThreadAssetCandidates(
     ]);
   }
   return candidatesByThreadId;
+}
+
+/**
+ * The user's active threads that can be an agent run: waiting or live, or
+ * stopped unfinished since `recentSince`. A superset, newest thread first;
+ * `resolveRunState` decides which of them are runs.
+ */
+export async function readAgentRunCandidateThreadIds(
+  prisma: PrismaService,
+  {
+    brandId,
+    organizationId,
+    recentSince,
+    userId,
+  }: {
+    brandId?: string | null;
+    organizationId: string;
+    recentSince: Date;
+    userId: string;
+  },
+): Promise<string[]> {
+  // sql-risk-audit: ignore raw-sql-review -- filters on snapshot JSON keys and each thread's newest execution; every value is a bound parameter and all three tables are organization-scoped.
+  const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+    SELECT thread."id"
+    FROM "agent_threads" AS thread
+    LEFT JOIN "agent_thread_snapshots" AS snapshot
+      ON snapshot."organizationId" = ${organizationId}
+      AND snapshot."threadId" = thread."id"
+      AND snapshot."isDeleted" = false
+    LEFT JOIN LATERAL (
+      SELECT "status"::text AS "status", "createdAt"
+      FROM "workflow_executions"
+      WHERE "organizationId" = ${organizationId}
+        AND "isDeleted" = false
+        AND "threadId" = thread."id"
+      ORDER BY "createdAt" DESC, "id" DESC
+      LIMIT 1
+    ) AS execution ON TRUE
+    WHERE thread."organizationId" = ${organizationId}
+      AND thread."isDeleted" = false
+      AND thread."userId" = ${userId}
+      AND thread."status" = ${AgentThreadStatus.ACTIVE}
+      ${brandId ? Prisma.sql`AND thread."brandId" = ${brandId}` : Prisma.empty}
+      AND (
+        execution."status" IN (${Prisma.join(LIVE_SOURCE_STATUSES)})
+        OR snapshot."data" #>> '{activeRun,status}' IN (${Prisma.join(LIVE_SOURCE_STATUSES)})
+        OR snapshot."data" -> 'pendingInputRequests' <> '[]'::jsonb
+        OR snapshot."data" -> 'pendingApprovals' <> '[]'::jsonb
+        OR snapshot."data" #>> '{latestProposedPlan,awaitingApproval}' <> 'false'
+        OR (
+          (
+            execution."status" IN (${Prisma.join(STOPPED_SOURCE_STATUSES)})
+            OR snapshot."data" #>> '{activeRun,status}' IN (${Prisma.join(STOPPED_SOURCE_STATUSES)})
+          )
+          AND (
+            execution."createdAt" >= ${recentSince}
+            OR snapshot."updatedAt" >= ${recentSince}
+          )
+        )
+      )
+    ORDER BY thread."updatedAt" DESC, thread."id" DESC`);
+
+  return rows.map((row) => row.id);
 }

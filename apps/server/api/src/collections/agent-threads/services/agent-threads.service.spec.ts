@@ -16,6 +16,7 @@ import { asPrismaService } from '@libs/prisma/prisma.mock';
 // The list reads are SQL, proved in agent-threads.list.postgres.spec.ts. Here
 // they answer from rows, so these tests cover what the service makes of them.
 const listReads = vi.hoisted(() => ({
+  readAgentRunCandidateThreadIds: vi.fn(),
   readLatestThreadExecutions: vi.fn(),
   readThreadAssetCandidates: vi.fn(),
   readThreadListSnapshots: vi.fn(),
@@ -75,6 +76,15 @@ describe('AgentThreadsService Prisma row contract', () => {
       updateMany: vi.fn().mockResolvedValue({ count: 2 }),
     };
     memoryDelegate = { findMany: vi.fn().mockResolvedValue([]) };
+    // The database picks the candidates (proved by the PostgreSQL spec); here
+    // every thread the delegate holds is one.
+    listReads.readAgentRunCandidateThreadIds.mockReset();
+    listReads.readAgentRunCandidateThreadIds.mockImplementation(async () => {
+      const findThreads = delegate.findMany as () => Promise<
+        { id: string }[] | undefined
+      >;
+      return ((await findThreads()) ?? []).map((thread) => thread.id);
+    });
     listReads.readLatestThreadExecutions.mockReset();
     listReads.readLatestThreadExecutions.mockResolvedValue(new Map());
     listReads.readThreadAssetCandidates.mockReset();
@@ -548,16 +558,17 @@ describe('AgentThreadsService Prisma row contract', () => {
       }),
     ]);
   });
-  it('scans active threads in batches and stops once the limit is filled', async () => {
-    const batch = (prefix: string) =>
-      Array.from({ length: 50 }, (_, index) => ({
-        id: `${prefix}-${index}`,
-        organizationId: 'org-1',
-        userId: 'user-1',
-      }));
-    delegate.findMany
-      .mockResolvedValueOnce(batch('first'))
-      .mockResolvedValueOnce(batch('second'));
+  it('keeps candidate order across batches and stops at the limit', async () => {
+    const ids = Array.from({ length: 120 }, (_, index) => `thread-${index}`);
+    listReads.readAgentRunCandidateThreadIds.mockResolvedValue(ids);
+    delegate.findMany.mockImplementation(
+      async (args: { where: { id: { in: string[] } } }) =>
+        args.where.id.in.map((id) => ({
+          id,
+          organizationId: 'org-1',
+          userId: 'user-1',
+        })),
+    );
     listReads.readThreadListSnapshots.mockImplementation(
       async (_prisma: unknown, _organizationId: string, threadIds: string[]) =>
         snapshotsByThreadId(
@@ -572,14 +583,12 @@ describe('AgentThreadsService Prisma row contract', () => {
 
     const runs = await service.listAgentRuns('user-1', 'org-1', undefined, 60);
 
-    expect(runs).toHaveLength(60);
-    expect(delegate.findMany).toHaveBeenCalledTimes(2);
-    expect(
-      (delegate.findMany.mock.calls[1]?.[0] as FindManyArgs | undefined)?.skip,
-    ).toBe(50);
+    expect(runs.map((run) => run.threadId)).toEqual(ids.slice(0, 60));
+    // The candidates are re-read through the same owner and status filters.
     expect(delegate.findMany.mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({
         where: expect.objectContaining({
+          organizationId: 'org-1',
           status: AgentThreadStatus.ACTIVE,
           userId: 'user-1',
         }),
