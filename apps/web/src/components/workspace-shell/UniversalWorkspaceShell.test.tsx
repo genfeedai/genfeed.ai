@@ -788,7 +788,7 @@ describe('UniversalWorkspaceShell', () => {
     // One 48px header row holds the title. The topbar's Context toggle opens
     // and closes the panel, so the row has no toggle or collapse control.
     const header = within(sidebar).getByTestId('context-sidebar-header');
-    expect(header).toHaveClass('h-12', 'border-b');
+    expect(header).toHaveClass('h-12');
     expect(
       within(header).queryByRole('button', { name: 'Close details' }),
     ).toBeNull();
@@ -843,7 +843,6 @@ describe('UniversalWorkspaceShell', () => {
     expect(aside).toHaveStyle({
       minWidth: '0px',
       width: '0px',
-      right: 'var(--shell-panel-right, 0px)',
     });
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.queryByRole('separator')).not.toBeInTheDocument();
@@ -888,20 +887,21 @@ describe('UniversalWorkspaceShell', () => {
 
     const layoutRoot = screen.getByTestId('layout-root');
     const aside = container.querySelector('#workspace-context-inspector');
-    // Open: inside the shell's panel under the top bar (the shell sets the
-    // insets), its left border the divider from the page.
+    // Open: a column of its own on the window's right edge, from the top of the
+    // window to the bottom, its left border the divider from the page.
     expect(
       layoutRoot.style.getPropertyValue('--workspace-inspector-width'),
     ).toBe('400px');
     expect(aside).toHaveClass('bg-background', 'border-l', 'border-border');
     expect(aside).not.toHaveClass('rounded-lg', 'rounded-l-none');
     expect(aside?.getAttribute('style')).not.toContain('radius');
-    expect(aside).toHaveStyle({
-      bottom: 'var(--shell-panel-bottom, 0px)',
-      right: 'var(--shell-panel-right, 0px)',
-      top: 'calc(var(--desktop-titlebar-height) + var(--shell-panel-top, 0px))',
-      width: '400px',
-    });
+    expect(aside).toHaveClass(
+      'fixed',
+      'right-0',
+      'bottom-0',
+      'top-[var(--desktop-titlebar-height)]',
+    );
+    expect(aside).toHaveStyle({ width: '400px' });
     const content = screen.getByTestId('workspace-inspector-content');
     expect(aside).not.toHaveAttribute('data-motion');
     expect((aside as HTMLElement).style.transition).toBe('');

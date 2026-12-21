@@ -86,7 +86,7 @@ describe('WorkspaceContextSidebarRail', () => {
     const title = screen.getByTestId('context-sidebar-title');
     expect(title).toHaveTextContent('Launch still');
     const header = screen.getByTestId('context-sidebar-header');
-    expect(header).toHaveClass('h-12', 'border-b');
+    expect(header).toHaveClass('h-12');
     expect(header).toContainElement(title);
 
     // The topbar's Context toggle is the only one: the row repeats nothing.

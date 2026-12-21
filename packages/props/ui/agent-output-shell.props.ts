@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 export interface AgentOutputTabDefinition {
   readonly content: ReactNode;
@@ -53,12 +53,16 @@ export interface AgentOutputLayoutProps {
    * expand icon, which a page that sets it leaves out.
    */
   readonly isOutputExpanded?: boolean;
+  /** The panes run up behind the shell's top bar, so each is a full column. */
+  readonly isFullHeight?: boolean;
   readonly labels: AgentOutputLayoutLabels;
   /**
    * The pane shown below `xl`, for a page that switches panes from its own
    * control. Set, the layout draws no Agent / Output switch.
    */
   readonly narrowView?: 'agent' | 'output';
+  /** The output pane's element, for a page that follows its width. */
+  readonly outputPaneRef?: Ref<HTMLElement>;
   /** Docked third pane, shown from the `2xl` breakpoint. */
   readonly preview?: AgentOutputPreviewDefinition;
   /**

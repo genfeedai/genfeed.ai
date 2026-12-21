@@ -43,6 +43,13 @@ const OUTPUT_EMPTY_VIEW_SWITCH =
 // below `xl`, where the switch names the pane.
 const PANE_TITLE_HIDDEN_BELOW_XL = 'max-xl:[&_[data-pane-title]]:hidden';
 
+// A full-height layout runs up behind the shell's clear top bar. Each pane
+// starts below it, except the output beside the agent: that is a column of its
+// own, so its header row sits in the bar's line and clears the panel toggles.
+const TOPBAR_CLEARANCE = 'md:pt-[var(--shell-page-clearance,0px)]';
+const OUTPUT_PANE_OWN_HEADER =
+  'xl:pt-0 xl:[--shell-panel-controls-width:7.5rem]';
+
 // The agent pane's share of the two-pane width when the divider is draggable.
 const AGENT_SHARE_DEFAULT = 0.5;
 const AGENT_SHARE_MIN = 0.3;
@@ -92,10 +99,12 @@ export default function AgentOutputLayout({
   agentHeader,
   className,
   headerActions,
+  isFullHeight = false,
   isOutputExpandable = false,
   isOutputExpanded: controlledExpanded,
   labels,
   narrowView,
+  outputPaneRef,
   preview,
   resizeStorageKey = AGENT_OUTPUT_SPLIT_STORAGE_KEY,
   tabs,
@@ -229,6 +238,7 @@ export default function AgentOutputLayout({
         'flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background',
         className,
       )}
+      data-full-height={isFullHeight ? 'true' : undefined}
       data-mobile-view={mobileView}
       data-testid="agent-output-layout"
     >
@@ -264,6 +274,7 @@ export default function AgentOutputLayout({
           className={cn(
             'relative flex min-h-0 min-w-0 flex-col border-border',
             'xl:border-r',
+            isFullHeight && TOPBAR_CLEARANCE,
             OUTPUT_EMPTY_AGENT_PANE,
             mobileView === 'output' && 'max-xl:hidden',
             isAgentHidden && 'xl:hidden',
@@ -321,9 +332,12 @@ export default function AgentOutputLayout({
           className={cn(
             'flex min-h-0 min-w-0 flex-col',
             OUTPUT_EMPTY_OUTPUT_PANE,
+            isFullHeight && TOPBAR_CLEARANCE,
+            isFullHeight && !isAgentHidden && OUTPUT_PANE_OWN_HEADER,
             mobileView === 'agent' && 'max-xl:hidden',
           )}
           data-testid="agent-output-output-pane"
+          ref={outputPaneRef}
         >
           {hasHeaders ? (
             <header

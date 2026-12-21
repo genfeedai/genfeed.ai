@@ -74,7 +74,10 @@ export default function TopbarBreadcrumbs({
   );
 
   return (
-    <nav className="flex items-center gap-1.5 text-sm" aria-label="Breadcrumb">
+    <nav
+      className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-sm"
+      aria-label="Breadcrumb"
+    >
       {groupLabel && breadcrumbPageLabel && canExitNestedGroup ? (
         <Button
           variant={ButtonVariant.UNSTYLED}

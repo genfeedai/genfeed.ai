@@ -14,6 +14,7 @@ import { classifyGenerationFailure } from '@genfeedai/utils/media/generation-fai
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
+import { SHELL_PANEL_HEADER_CLASS } from '@ui-constants/shell-chrome.constant';
 import {
   CircleAlert,
   CircleCheck,
@@ -103,7 +104,7 @@ export default function NotificationInboxPanel({
       hidden={!isActive}
       id="workspace-notifications-panel"
     >
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+      <div className={SHELL_PANEL_HEADER_CLASS}>
         <h2 className="flex-1 text-sm font-medium">{translate('title')}</h2>
         <Button
           variant={showRead ? ButtonVariant.SECONDARY : ButtonVariant.GHOST}

@@ -22,7 +22,7 @@ type DesktopSidebarProps = {
   children: ReactNode;
   collapsedWidth?: number;
   /**
-   * In-flow column of the shell's panel, beside the page. Without a rail it
+   * In-flow column of the shell, beside the page. Without a rail it
    * is fixed instead.
    */
   embedded?: boolean;

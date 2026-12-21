@@ -97,3 +97,14 @@ import { controlHeightClassName } from '@ui/primitives/field-control';
 
 /** Compact control row height used by toolbars and filter triggers. */
 export const SHELL_CONTROL_HEIGHT_CLASS = controlHeightClassName;
+
+/**
+ * The header row of a side panel, level with the page's header row. The
+ * panel's toggles float in the window's corner over its end, so a panel that
+ * reaches that corner sets `--shell-panel-controls-width` to keep it clear.
+ */
+export const SHELL_PANEL_HEADER_CLASS =
+  'flex h-12 shrink-0 items-center gap-2 pl-4 pr-[max(0.5rem,var(--shell-panel-controls-width,0px))]';
+
+/** Room for the three panel toggles in the window's corner. */
+export const SHELL_PANEL_CONTROLS_WIDTH = '7.5rem';

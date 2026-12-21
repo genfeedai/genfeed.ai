@@ -720,8 +720,8 @@ corner bulges.
 
 Conversation workspace geometry uses two scoped aliases —
 `--radius-workspace-composer` (`xl`, 10px) and `--radius-workspace-overlay`
-(`2xl`, 12px) — applied only inside `[data-workspace-shell="true"]`. The shell
-block itself is `rounded-lg` like every content panel.
+(`2xl`, 12px) — applied only inside `[data-workspace-shell="true"]`. The shell's
+own columns are square.
 
 ## Elevation & Depth
 
@@ -985,40 +985,46 @@ the same overlay surface — never `bg-hover`, never the page canvas.
 
 ### Shell Layout
 
-One top bar runs across the window. Under it, one square panel holds the menu
-(the sidebar), the page and the side panel, split by single 1px `border-border`
-lines. From `md` the panel has square corners, a `border-border` outline and an 8px
-gutter on its left, right and bottom, on `bg-background`. Below `md` there is no
-panel: the page fills the screen.
+From `md` the window is up to three columns: the menu (the sidebar), the page and,
+while it is open, the side panel. Each runs from the top of the window to the
+bottom and reaches the window's edges. There is no box around them and no gutter:
+the menu's `bg-menu` tone and a single 1px `border-border` line tell them apart.
+Below `md` the page fills the screen under one top bar with a bottom line.
 
-The topbar is a 48px row on the page plane (`bg-background`): a 32px control plus
-8px on each side. It has a bottom line on phones only, since the panel's outline
-divides it on desktop. The leading edge holds the sidebar toggle, back and forward
-(desktop client only) and Search, then the organization and brand switchers. The
-first three start 8px from the edge, or after the macOS traffic lights, and stay
-at the same x when the sidebar closes. The breadcrumb is centred while both sides
-leave room, then follows the switchers, then hides. The trailing edge holds
-credits, apps, sync, and the Notifications, Chat and Context toggles. The toggle
-of the open view is pressed; pressing it again closes the side panel. On phones
-the leading edge starts with the menu button.
+Each column starts with its own 48px header row (a 32px control plus 8px on each
+side), all level, with no line below:
+
+- **Menu:** the sidebar toggle, back and forward (desktop client only) and Search,
+  8px from the edge or after the macOS traffic lights. They stay at the same x
+  when the sidebar closes and then start the page's row. The organization and
+  brand switchers have the next row; with the sidebar closed they follow Search.
+- **Page:** the breadcrumb, then credits, apps and sync at the end.
+- **Side panel:** the view's title and actions, then the Notifications, Chat and
+  Context toggles. The toggles keep the window's corner whether the panel is open
+  or shut. The toggle of the open view is pressed; pressing it again closes the
+  panel. A page's own right column (the Agent's) puts its toggle there too.
+
+On phones the one top bar holds the menu button, the switchers, the page's
+controls and the toggles. The topbar element is a clear strip over the columns'
+header rows, so a control under it needs `pointer-events-auto`. A side panel's
+header uses `SHELL_PANEL_HEADER_CLASS`, which keeps room for the toggles.
 
 The sidebar sits on `bg-menu`, one step off the page. It is 280px wide, resizes
 between 220px and 420px by drag or keyboard, and keeps its width per device.
 Closed, it takes no width and its divider goes with it.
 
-The side panel opens on the right of the same panel, behind a `border-l`, and the
-page keeps clear of it. It resizes too. Chat and its History have a 48px header
-row with the title, History (or Back to chat), New thread and Open full page.
-Context and Notifications have no such row, and no view has tabs or a Close
-button: the topbar toggles do both jobs. Switching views keeps the conversation,
+The side panel opens on the right behind a `border-l`, and the page keeps clear of
+it. It resizes too. The header row of Chat and its History holds the title,
+History (or Back to chat), New thread and Open full page. No view has tabs or a
+Close button: the toggles do both jobs. Switching views keeps the conversation,
 the draft and running work.
 
-From `md` the page owns scrolling, so `sticky top-0` inside a page sticks to the
-panel's top edge. Every route starts at the top of the page scroll. Every page
-starts with `PageHeader`, pinned from `md`: the title and actions, with the main
-button last, then a second row for search and filters on pages that have them.
-Below `md` the document scrolls under a fixed topbar, the header scrolls with the
-page, and the sidebar opens as a drawer from the left.
+From `md` the page owns scrolling, so `sticky top-0` inside a page sticks right
+below the page's header row. Every route starts at the top of the page scroll.
+Every page starts with `PageHeader`, pinned from `md`: the title and actions, with
+the main button last, then a second row for search and filters on pages that have
+them. Below `md` the document scrolls under a fixed topbar, the header scrolls
+with the page, and the sidebar opens as a drawer from the left.
 
 **Focus on shell chrome is a quiet fill.** Sidebar rows, topbar switchers and icon
 buttons, the sidebar toggle and switcher menu rows mark keyboard focus with
@@ -1029,7 +1035,8 @@ stays for buttons, links and other non-field controls in content.
 
 ### Sidebar
 
-The app's one navigation column (see Shell Layout). From the top:
+The app's one navigation column (see Shell Layout). Below its header row and the
+switchers, from the top:
 
 1. The assistant, with the number of threads that need the person.
 2. New thread.

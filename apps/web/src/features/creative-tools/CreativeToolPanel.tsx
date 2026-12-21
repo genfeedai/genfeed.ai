@@ -13,6 +13,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import { Button } from '@ui/primitives/button';
 import { PageHeaderSlotContext } from '@ui/primitives/page-header-slot.context';
+import { SHELL_PANEL_HEADER_CLASS } from '@ui-constants/shell-chrome.constant';
 import { ExternalLink, PanelRight, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -94,7 +95,7 @@ function CreativeToolFrame({
       className="@container flex min-h-0 flex-1 flex-col"
       data-testid="creative-tool-panel"
     >
-      <div className="flex h-12 shrink-0 items-center gap-x-2 border-b border-border pl-4 pr-2">
+      <div className={SHELL_PANEL_HEADER_CLASS}>
         {/* A tool that titles its page names this header; the Editor doesn't. */}
         <div
           className="peer min-w-0 flex-1 truncate empty:hidden [&_h1]:truncate [&_h1]:text-sm [&_h1]:font-medium"

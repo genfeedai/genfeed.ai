@@ -37,6 +37,7 @@ import AppProtectedTopbar from '@/components/shell/AppProtectedTopbar';
 import AppProtectedSidebar from '@/components/shell/app-sidebar/AppProtectedSidebar';
 import { InstalledAppsProvider } from '@/components/shell/installed-apps.provider';
 import { RailPreferencesProvider } from '@/components/shell/rail-preferences.provider';
+import SidebarScopeSwitchers from '@/components/shell/SidebarScopeSwitchers';
 import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/WorkspaceFrameSkeleton';
 import WorkspacePagePending from '@/components/shell/workspace-frame-skeleton/WorkspacePagePending';
 import { AgentThreadDirectoryProvider } from '@/components/workspace-shell/agent-thread-directory.provider';
@@ -498,6 +499,11 @@ function AppLayoutWithDynamicMenu({
           topbarComponent={topbarComponent}
           menuItems={navigationMenuItems}
           orgSlug={orgSlug}
+          sidebarHeader={
+            isAdminRoute ? null : (
+              <SidebarScopeSwitchers brandSlug={brandSlug} orgSlug={orgSlug} />
+            )
+          }
           isWorkspaceShell={isWorkspaceShellMounted}
           // Pages in the workspace shell scroll inside it. Lock the frame to
           // the screen so a banner or the page header cannot push the bottom

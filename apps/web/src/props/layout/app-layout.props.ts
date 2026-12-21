@@ -15,8 +15,13 @@ export interface AppLayoutProps {
    */
   railComponent?: ReactNode | null;
   /**
-   * Frames the page as one panel under a full-width top bar, with the menu
-   * inside the panel. On by default when there is a rail.
+   * Shown at the top of the open desktop menu (the organization and brand
+   * switchers). The top bar shows them instead when the menu is closed.
+   */
+  sidebarHeader?: ReactNode;
+  /**
+   * Lays the menu, the page and the side panel out as full-height columns with
+   * one shared header row. On by default when there is a rail.
    */
   hasShellChrome?: boolean;
   topbarComponent?: ComponentType<TopbarProps> | null;

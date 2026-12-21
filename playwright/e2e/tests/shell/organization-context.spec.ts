@@ -13,13 +13,11 @@ const ROUTED_ORGANIZATION_STORAGE_KEY =
   'genfeed:routed-organization-context:v1';
 
 /**
- * The organization switcher lives in the topbar (#5777) and renders the
- * active organization as an initial tile; its full name is the accessible name.
+ * The organization switcher starts the open menu and moves to the topbar with
+ * the menu closed. The active organization's full name is its accessible name.
  */
 function organizationSwitcher(page: Page) {
-  return page
-    .getByTestId('app-topbar-shell')
-    .getByTestId('organization-switcher-trigger');
+  return page.getByTestId('organization-switcher-trigger');
 }
 
 /**
