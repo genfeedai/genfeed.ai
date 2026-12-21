@@ -240,7 +240,7 @@ describe('SettingsModal', () => {
     );
   });
 
-  it('keeps the active page, actions and a single close button in the window header', () => {
+  it('keeps only the active page and a single close button in the window header, the page actions in the page', () => {
     modal.pageId = 'brand/profile';
     render(<SettingsModal />);
 
@@ -249,9 +249,14 @@ describe('SettingsModal', () => {
     expect(header.getByTestId('settings-modal-title')).toHaveTextContent(
       'Profile',
     );
-    expect(
-      header.getByTestId('settings-modal-icon-actions'),
-    ).toBeInTheDocument();
+    // The page's buttons never sit in the window header.
+    expect(header.queryByTestId('settings-modal-icon-actions')).toBeNull();
+    expect(header.queryByTestId('page-header-primary')).toBeNull();
+    expect(header.queryByTestId('page-header-secondary')).toBeNull();
+    expect(header.queryByTestId('page-header-tools')).toBeNull();
+    const page = within(screen.getByTestId('settings-modal-page'));
+    expect(page.getByTestId('settings-modal-icon-actions')).toBeInTheDocument();
+    expect(page.getByTestId('page-header-primary')).toBeInTheDocument();
     const close = screen.getByRole('button', { name: 'Close' });
     expect(header.getByRole('button', { name: 'Close' })).toBe(close);
     fireEvent.click(close);
@@ -312,18 +317,9 @@ describe('SettingsModal', () => {
       'min-w-0',
       'flex-1',
     );
-    expect(screen.getByTestId('settings-modal-header')).toHaveClass(
-      'flex-wrap',
-      'md:flex-nowrap',
-    );
-    // A long title and the page's buttons share the row only from md up.
-    expect(screen.getByTestId('settings-modal-title-row')).toHaveClass(
-      'flex-wrap',
-      'md:flex-nowrap',
-    );
-    expect(screen.getByTestId('settings-modal-title')).toHaveClass(
-      'max-md:basis-full',
-    );
+    // The page's buttons wrap in their toolbar, so a long label never pushes
+    // them off the window.
+    expect(screen.getByTestId('page-toolbar')).toHaveClass('flex-wrap');
     expect(screen.getByTestId('page-header-primary')).toHaveClass('flex-wrap');
   });
 

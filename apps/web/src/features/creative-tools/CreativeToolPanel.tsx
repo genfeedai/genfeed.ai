@@ -94,15 +94,29 @@ function CreativeToolFrame({
       className="@container flex min-h-0 flex-1 flex-col"
       data-testid="creative-tool-panel"
     >
-      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border py-1.5 pl-4 pr-2">
+      <div className="flex h-12 shrink-0 items-center gap-x-2 border-b border-border pl-4 pr-2">
         {/* A tool that titles its page names this header; the Editor doesn't. */}
         <div
-          className="peer min-w-0 truncate empty:hidden [&_h1]:truncate [&_h1]:text-sm [&_h1]:font-medium"
+          className="peer min-w-0 flex-1 truncate empty:hidden [&_h1]:truncate [&_h1]:text-sm [&_h1]:font-medium"
           ref={refs.titleElement}
         />
-        <h2 className="hidden shrink-0 text-sm font-medium text-foreground peer-empty:block">
+        <h2 className="hidden min-w-0 flex-1 truncate text-sm font-medium text-foreground peer-empty:block">
           {translateApp(`${project.tool}.label`)}
         </h2>
+        <Button
+          ariaLabel={translateIcon('close')}
+          icon={<X className="size-4" />}
+          onClick={close}
+          size={ButtonSize.ICON}
+          tooltip={translateIcon('close')}
+          variant={ButtonVariant.GHOST}
+          withWrapper={false}
+        />
+      </div>
+      <div
+        className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-4 py-1.5"
+        data-testid="creative-tool-panel-toolbar"
+      >
         <div
           className="flex items-center gap-2 empty:hidden"
           ref={refs.iconActionsElement}
@@ -155,15 +169,6 @@ function CreativeToolFrame({
               <ExternalLink aria-hidden="true" className="size-4" />
             </Link>
           </Button>
-          <Button
-            ariaLabel={translateIcon('close')}
-            icon={<X className="size-4" />}
-            onClick={close}
-            size={ButtonSize.ICON}
-            tooltip={translateIcon('close')}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          />
         </div>
       </div>
       <PageHeaderSlotContext.Provider value={slot}>
@@ -193,7 +198,7 @@ function CreativeToolFrame({
 
 /**
  * A creative tool on the right of a conversation. It is the same surface the
- * tool's own page renders; the page header's controls fill this header, and
+ * tool's own page renders; the page header's controls fill a toolbar under its title, and
  * the conversation keeps its place beside it.
  */
 export default function CreativeToolPanel(): ReactElement | null {

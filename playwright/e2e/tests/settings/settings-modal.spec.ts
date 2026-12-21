@@ -51,7 +51,7 @@ test.describe('Settings modal', () => {
     ).toHaveText('General');
   });
 
-  test('aligns the Usage heading, sections, export and close controls in one row', async ({
+  test('keeps the Usage controls in the page toolbar, not the window header', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ width: 1716, height: 1100 });
@@ -63,25 +63,22 @@ test.describe('Settings modal', () => {
     const header = authenticatedPage.getByTestId('settings-modal-header');
     const title = header.getByTestId('settings-modal-title');
     await expect(title).toHaveText('Usage');
-    const exportButton = header.getByRole('button', {
-      name: /export credits/i,
-    });
-    await expect(exportButton).toBeVisible();
     const close = header.getByRole('button', { name: 'Close', exact: true });
-    const center = (node: Element) => {
-      const { top, height } = node.getBoundingClientRect();
-      return top + height / 2;
-    };
+    await expect(close).toBeVisible();
+
     const page = authenticatedPage.getByTestId('settings-modal-page');
     await expect(page.getByTestId('metric-card-grid')).toBeVisible();
-    const tabs = header.getByRole('radiogroup', { name: 'Sections' });
-    await expect(tabs).toBeVisible();
-    const midpoint = await header.evaluate(center);
-    for (const control of [title, tabs, exportButton, close]) {
-      expect(
-        Math.abs((await control.evaluate(center)) - midpoint),
-      ).toBeLessThanOrEqual(1);
-    }
+    const toolbar = page.getByTestId('page-toolbar');
+    await expect(
+      toolbar.getByRole('button', { name: /export credits/i }),
+    ).toBeVisible();
+    await expect(
+      toolbar.getByRole('radiogroup', { name: 'Sections' }),
+    ).toBeVisible();
+    // The header holds the window's title and close, nothing else.
+    await expect(header.getByRole('button')).toHaveCount(1);
+    await expect(header.getByRole('radiogroup')).toHaveCount(0);
+
     await close.click();
     await expect(authenticatedPage.getByTestId('settings-modal')).toHaveCount(
       0,

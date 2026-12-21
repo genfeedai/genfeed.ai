@@ -35,8 +35,8 @@ import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail
 import { translateMenuLabel } from '@/config/menu-labels';
 import { buildSettingsMenuItems } from '@/config/settings-menu-items.config';
 import SettingsModalFrame, {
-  ModalPageHeading,
-  ModalPageTools,
+  ModalPageCrumb,
+  ModalPageToolbar,
   useModalHeaderSlot,
 } from './SettingsModalFrame';
 import { SETTINGS_MODAL_PAGE_IDS } from './settings-modal-page-ids';
@@ -162,7 +162,7 @@ function ScopePage({
  * organization's gear its organization pages, a brand's gear its brand pages,
  * the avatar menu the account pages. The modal never switches scope and never
  * changes the app behind it; pick another organization or brand with its own
- * gear. Each page is the component its route renders, with its actions in the window header.
+ * gear. Each page is the component its route renders, with its actions in a toolbar at the top of the page.
  */
 export default function SettingsModal(): ReactElement | null {
   const { close, pageId, select } = useSettingsModal();
@@ -266,7 +266,7 @@ function SettingsModalDialog({
           <span aria-hidden="true" className="text-sm text-muted-foreground">
             /
           </span>
-          <ModalPageHeading
+          <ModalPageCrumb
             label={translateMenuLabel(activeItem.label, translateMenu)}
             refs={refs}
             testId="settings-modal"
@@ -321,9 +321,7 @@ function SettingsModalDialog({
       <ContextSidebarProvider>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className="mx-auto w-full max-w-[1280px]">
-            <div className="flex flex-col gap-3 px-5 sm:px-6 has-[>div>*]:pt-5">
-              <ModalPageTools refs={refs} />
-            </div>
+            <ModalPageToolbar refs={refs} testId="settings-modal" />
             <MultiOrgScopeBanner />
             <DialogInlineProvider>
               <Suspense fallback={null}>
