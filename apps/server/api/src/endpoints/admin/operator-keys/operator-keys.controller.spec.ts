@@ -136,6 +136,7 @@ function createController() {
     { isProduction: false } as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   const service = new AdminOperatorKeysService(
     database.prisma as never,

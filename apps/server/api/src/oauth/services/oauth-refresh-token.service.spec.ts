@@ -2,6 +2,7 @@ import 'reflect-metadata';
 
 import { hashToken } from '@api/auth/shared/pkce.util';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
+import { MCP_ACTIVE_ORGANIZATION_METADATA_KEY } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { plainToInstance } from 'class-transformer';
@@ -79,6 +80,8 @@ function buildHarness() {
   const refreshTokens = new Map<string, RefreshTokenRow>();
   const apiKeys = new Map<string, ApiKeyRow>();
   const hooks: PersistenceHooks = {};
+  /** `userId:organizationId` pairs of the active memberships. */
+  const activeMemberships = new Set(['user-1:org-1']);
   let keySequence = 0;
   let refreshSequence = 0;
 
@@ -145,9 +148,19 @@ function buildHarness() {
       const row = match ? apiKeys.get(match[1]) : undefined;
       return row && !row.isRevoked ? row : null;
     }),
+    isActiveMember: vi.fn(async (userId: string, organizationId: string) =>
+      activeMemberships.has(`${userId}:${organizationId}`),
+    ),
     isMcpOAuthSession: vi.fn(
       (row: ApiKeyRow) => row.metadata.kind === 'mcp-oauth-session',
     ),
+    resolveEffectiveOrganizationId: vi.fn(async (row: ApiKeyRow) => {
+      const active = row.metadata[MCP_ACTIVE_ORGANIZATION_METADATA_KEY];
+      return typeof active === 'string' &&
+        activeMemberships.has(`${row.userId}:${active}`)
+        ? active
+        : row.organizationId;
+    }),
     revoke: vi.fn(async (id: string) => {
       const row = apiKeys.get(id);
       if (row) row.isRevoked = true;
@@ -278,6 +291,7 @@ function buildHarness() {
   });
 
   return {
+    activeMemberships,
     apiKeys,
     apiKeysService,
     clientService,
@@ -825,6 +839,40 @@ describe('OAuthRefreshTokenService', () => {
       service.refresh(refreshGrant('refresh-plain-token-user')),
     ).rejects.toMatchObject(invalidGrant);
     expect(apiKeysService.rotateWithKey).not.toHaveBeenCalled();
+  });
+
+  it('refuses to refresh once the owner is no longer a member, and keeps the token unspent', async () => {
+    const harness = buildHarness();
+    const { activeMemberships, refreshTokens, service } = harness;
+    harness.seedApiKey();
+    harness.seedRefreshToken('plain-token');
+    activeMemberships.clear();
+
+    await expect(
+      service.refresh(refreshGrant('plain-token')),
+    ).rejects.toMatchObject(invalidGrant);
+
+    expect(refreshTokens.size).toBe(1);
+    expect(refreshTokens.get(hashToken('plain-token'))?.consumedAt).toBeNull();
+  });
+
+  it('refreshes a switched session whose owner is a member only of the active organization', async () => {
+    const harness = buildHarness();
+    const { activeMemberships, service } = harness;
+    harness.seedApiKey({
+      metadata: {
+        [MCP_ACTIVE_ORGANIZATION_METADATA_KEY]: 'org-2',
+        kind: 'mcp-oauth-session',
+        resource,
+      },
+    });
+    harness.seedRefreshToken('plain-token');
+    activeMemberships.clear();
+    activeMemberships.add('user-1:org-2');
+
+    await expect(
+      service.refresh(refreshGrant('plain-token')),
+    ).resolves.toMatchObject({ token_type: 'Bearer' });
   });
 
   it('narrows scopes on request and rejects widening', async () => {

@@ -10,6 +10,7 @@ import { UserOnboardingCompletionService } from '@api/collections/users/services
 import type { UsersService } from '@api/collections/users/services/users.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import type { BetterAuthIdentityCacheService } from '@api/common/services/better-auth-identity-cache.service';
+import type { MembershipAccessCacheService } from '@api/common/services/membership-access-cache.service';
 import type { RequestContextCacheService } from '@api/common/services/request-context-cache.service';
 import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
@@ -156,6 +157,9 @@ describe('UsersController', () => {
       requestContextCacheService as unknown as RequestContextCacheService,
       accessBootstrapCacheService as unknown as AccessBootstrapCacheService,
       betterAuthIdentityCacheService as unknown as BetterAuthIdentityCacheService,
+      {
+        invalidateForUser: vi.fn().mockResolvedValue(undefined),
+      } as unknown as MembershipAccessCacheService,
     );
     controller = new UsersController(
       brandsService as unknown as BrandsService,
