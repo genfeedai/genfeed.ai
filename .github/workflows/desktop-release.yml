@@ -301,20 +301,26 @@ jobs:
             release/genfeed-desktop-release.json \
             --out "$RUNNER_TEMP/genfeed.rb"
 
-      # A missing token skips the tap rather than failing the run: the GitHub
-      # release is already published at this point, and Homebrew is an extra
-      # distribution channel, not a release gate.
+      # GITHUB_TOKEN cannot write to another repository. The Genfeed bot App
+      # can, and the tap's ruleset lets it push to main without a pull request.
+      - name: Mint Homebrew tap token (Genfeed bot App)
+        id: tap-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.GENFEED_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.GENFEED_BOT_PRIVATE_KEY }}
+          owner: genfeedai
+          repositories: homebrew-tap
+          permission-contents: write
+
+      # The GitHub release is already published at this point, so a failure here
+      # leaves only the cask behind, and this job can be re-run on its own.
       - name: Push the cask to genfeedai/homebrew-tap
         env:
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAP_TOKEN: ${{ steps.tap-token.outputs.token }}
         run: |
-          if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
-            echo "::warning::HOMEBREW_TAP_TOKEN is not set — skipping the Homebrew tap update."
-            exit 0
-          fi
-
           git clone --depth 1 \
-            "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/genfeedai/homebrew-tap.git" \
+            "https://x-access-token:${TAP_TOKEN}@github.com/genfeedai/homebrew-tap.git" \
             "$RUNNER_TEMP/tap"
 
           mkdir -p "$RUNNER_TEMP/tap/Casks"

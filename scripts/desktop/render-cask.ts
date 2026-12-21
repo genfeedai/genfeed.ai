@@ -67,8 +67,7 @@ export function renderCask(manifest: DesktopReleaseManifest): string {
   version "${manifest.version}"
   sha256 "${artifact.sha256}"
 
-  url "https://github.com/genfeedai/genfeed.ai/releases/download/desktop-v#{version}/Genfeed-#{version}-arm64.dmg",
-      verified: "github.com/genfeedai/genfeed.ai/"
+  url "https://github.com/genfeedai/genfeed.ai/releases/download/desktop-v#{version}/Genfeed-#{version}-arm64.dmg"
   name "Genfeed"
   desc "AI content studio: generate, review, schedule, and publish from one workspace"
   homepage "https://genfeed.ai/"
@@ -85,15 +84,16 @@ export function renderCask(manifest: DesktopReleaseManifest): string {
   # electron-updater installs its own updates in the background; without this
   # Homebrew reports the self-updated app as an outdated cask forever.
   auto_updates true
-
   depends_on arch: :arm64
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   app "Genfeed.app"
 
   zap trash: [
     "~/Library/Application Support/Genfeed",
+    "~/Library/Caches/@genfeedaidesktop-updater",
     "~/Library/Caches/ai.genfeed.desktop",
+    "~/Library/Caches/ai.genfeed.desktop.ShipIt",
     "~/Library/HTTPStorages/ai.genfeed.desktop",
     "~/Library/Preferences/ai.genfeed.desktop.plist",
     "~/Library/Saved Application State/ai.genfeed.desktop.savedState",
