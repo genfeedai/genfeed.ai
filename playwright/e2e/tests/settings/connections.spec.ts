@@ -669,7 +669,11 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await expect(
         settingsPage.canvas
           .getByRole('table', { name: 'Readiness' })
-          .or(settingsPage.canvas.getByText('No connected accounts')),
+          .or(
+            settingsPage.canvas.getByText('No connected accounts', {
+              exact: true,
+            }),
+          ),
       ).toBeVisible();
     });
 
