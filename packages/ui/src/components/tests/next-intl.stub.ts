@@ -583,6 +583,8 @@ const UI_TEST_MESSAGES = {
     usageCostNote: {
       large: 'Uses about {percent}% of your remaining usage',
       notEnough: 'Not enough usage left',
+      largeEstimate: 'Estimate: uses about {percent}% of your remaining usage',
+      notEnoughEstimate: 'Estimate: may use more than you have left',
     },
     modelChoice: {
       auto: 'Auto',

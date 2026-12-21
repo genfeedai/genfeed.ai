@@ -12,7 +12,8 @@ import { createWorkflowApiService } from '@/features/workflows/services/workflow
 /**
  * Asks before a run starts, because a run spends credits. With a `workflowId`
  * the question names the share of what is left when the run takes a large one,
- * and a run the balance does not cover never starts.
+ * and a run the balance does not cover never starts. An estimated price is
+ * labelled and never stops a run: each step holds its real price itself.
  */
 export function useConfirmWorkflowRun() {
   const translate = useTranslations('common.automation.workflows.runConfirm');
@@ -44,7 +45,7 @@ export function useConfirmWorkflowRun() {
             const totalCredits = estimate.totalCredits * runs;
             if (
               estimate.hasInsufficientCredits ||
-              totalCredits > estimate.availableCredits
+              (!estimate.isEstimate && totalCredits > estimate.availableCredits)
             ) {
               NotificationsService.getInstance().error(
                 translate('insufficient', { name }),
@@ -60,6 +61,11 @@ export function useConfirmWorkflowRun() {
               message = translate('free', { name });
             } else if (notice?.kind === 'large') {
               message = translate('large', { name, percent: notice.percent });
+            } else if (notice?.kind === 'notEnough') {
+              message = translate('mayExceed', { name });
+            }
+            if (estimate.isEstimate) {
+              message = `${message} ${translate('estimate')}`;
             }
           }
         } catch {

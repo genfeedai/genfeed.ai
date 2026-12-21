@@ -1,6 +1,5 @@
 import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
-import { fixedStepCredits } from '@api/collections/workflows/utils/workflow-fixed-price-step.util';
 import type {
   PipelineModelCharge,
   PipelineMusicCharge,
@@ -13,6 +12,7 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const PIPELINE_STEP_WORKLOAD_TYPE = 'content-pipeline-step';
+const PIPELINE_SPEECH_CREDITS = 3;
 
 /**
  * Charges the organization for what a pipeline step generates. A step on the
@@ -88,7 +88,7 @@ export class PipelineChargeService {
     );
   }
 
-  /** The flat price of the workflow speech step. */
+  /** The flat price of pipeline narration. */
   async chargeSpeech<T>(
     context: StepExecutionContext,
     work: () => Promise<T>,
@@ -98,7 +98,7 @@ export class PipelineChargeService {
     return this.charge(
       context,
       {
-        credits: fixedStepCredits('textToSpeech'),
+        credits: PIPELINE_SPEECH_CREDITS,
         description: 'Voice generation',
         source: ActivitySource.VOICE_GENERATION,
       },

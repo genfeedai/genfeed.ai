@@ -62,7 +62,8 @@ export function resolveWorkflowCreditCosts(
 
 /**
  * How a step is priced before a run: `0` is known to be free, `'quoted'` has a
- * price from the funding quote, and `null` has no price that can be promised.
+ * price from the funding quote, `'speech'` is priced by its text length, and
+ * `null` has no price that can be promised.
  * An AI or automation step the catalog lists at 0 is only free when it is known
  * to never charge; the others can still spend credits.
  */
@@ -80,6 +81,10 @@ export function resolveWorkflowStepPricing(
       : undefined;
   if (!action) {
     return { nodeType: node.type, pricing: null };
+  }
+  // Speech is always priced by its text length, whatever the workflow lists.
+  if (action.id === 'textToSpeech') {
+    return { nodeType: action.id, pricing: 'speech' };
   }
   const workflowPrice = creditCosts?.[action.id];
   if (workflowPrice !== undefined) {

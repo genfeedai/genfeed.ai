@@ -537,7 +537,9 @@
   },
   "usageCostNote": {
     "large": "Verbraucht etwa {percent} % Ihres restlichen Kontingents",
-    "notEnough": "Nicht genug Kontingent übrig"
+    "notEnough": "Nicht genug Kontingent übrig",
+    "largeEstimate": "Schätzung: verbraucht etwa {percent} % Ihres restlichen Kontingents",
+    "notEnoughEstimate": "Schätzung: kann Ihr restliches Kontingent übersteigen"
   },
   "postBatch": {
     "asset": {

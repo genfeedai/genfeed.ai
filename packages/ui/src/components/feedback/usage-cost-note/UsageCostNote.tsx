@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 export default function UsageCostNote({
   credits,
   remaining,
+  isEstimate = false,
   className,
 }: UsageCostNoteProps) {
   const translate = useTranslations('ui.usageCostNote');
@@ -26,11 +27,13 @@ export default function UsageCostNote({
       as="span"
       className={className}
       size="xs"
-      tone={notice.kind === 'notEnough' ? 'error' : 'muted'}
+      tone={notice.kind === 'notEnough' && !isEstimate ? 'error' : 'muted'}
     >
       {notice.kind === 'notEnough'
-        ? translate('notEnough')
-        : translate('large', { percent: notice.percent })}
+        ? translate(isEstimate ? 'notEnoughEstimate' : 'notEnough')
+        : translate(isEstimate ? 'largeEstimate' : 'large', {
+            percent: notice.percent,
+          })}
     </InlineMessage>
   );
 }

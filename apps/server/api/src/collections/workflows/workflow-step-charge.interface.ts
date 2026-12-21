@@ -1,4 +1,5 @@
 import type { FundedSubmission } from '@api/collections/workflows/services/workflow-funded-dispatch.util';
+import type { ActivitySource } from '@genfeedai/contracts';
 
 /** Who pays for a step. */
 export interface WorkflowStepChargeScope {
@@ -11,6 +12,13 @@ export interface WorkflowStepChargeScope {
 export interface WorkflowStepRunScope extends WorkflowStepChargeScope {
   executionId: string;
   nodeId: string;
+}
+
+/** What a step costs and how the charge is listed. */
+export interface WorkflowStepPrice {
+  credits: number;
+  description: string;
+  source: ActivitySource;
 }
 
 /** The hold behind one provider-callback step. */

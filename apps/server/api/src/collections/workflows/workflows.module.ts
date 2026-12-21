@@ -3,6 +3,7 @@ import { AgentStrategiesCoreModule } from '@api/collections/agent-strategies/age
 import { AgentStrategyPerformanceModule } from '@api/collections/agent-strategies/agent-strategy-performance.module';
 import { ModelsModule } from '@api/collections/models/models.module';
 import { PersonasCoreModule } from '@api/collections/personas/personas-core.module';
+import { VoicesModule } from '@api/collections/voices/voices.module';
 import { DailyPublishingService } from '@api/collections/workflows/services/daily-publishing.service';
 import { WorkflowFalOutputFinalizationService } from '@api/collections/workflows/services/workflow-fal-output-finalization.service';
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
@@ -10,6 +11,7 @@ import { WorkflowMediaBillingPlanService } from '@api/collections/workflows/serv
 import { WorkflowMediaCredentialRouteService } from '@api/collections/workflows/services/workflow-media-credential-route.service';
 import { WorkflowMediaDispatchAdmissionService } from '@api/collections/workflows/services/workflow-media-dispatch-admission.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
+import { WorkflowSpeechService } from '@api/collections/workflows/services/workflow-speech.service';
 import { WorkflowStoryExecutorRegistrarService } from '@api/collections/workflows/services/workflow-story-executor-registrar.service';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
@@ -18,6 +20,7 @@ import { ActivityRecordingModule } from '@api/services/activity-recording/activi
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
 import { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
+import { ApiKeyHelperModule } from '@api/services/api-key/api-key-helper.module';
 import { BrandPublishPolicyModule } from '@api/services/brand-publish-policy/brand-publish-policy.module';
 import { BrandedTextGenerationModule } from '@api/services/branded-text-generation/branded-text-generation.module';
 import { ByokModule } from '@api/services/byok/byok.module';
@@ -220,6 +223,8 @@ import { Module } from '@nestjs/common';
     FeaturedWorkflowsModule,
     MediaLocalizationModule,
     ByokModule,
+    ApiKeyHelperModule,
+    VoicesModule,
     FalModule,
     ModelsModule,
     AdOptimizationAuditLogsModule,
@@ -307,6 +312,7 @@ import { Module } from '@nestjs/common';
     WorkflowMediaGenerationExecutorRegistrarService,
     WorkflowLipSyncFundingService,
     WorkflowLipSyncExecutorRegistrarService,
+    WorkflowSpeechService,
     WorkflowStepChargeService,
     WorkflowUpscaleFundingService,
     WorkflowKnowledgeGroundingService,

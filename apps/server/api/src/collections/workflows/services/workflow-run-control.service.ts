@@ -4,14 +4,17 @@ import { WorkflowExecutionsService } from '@api/collections/workflow-executions/
 import { type WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
+import { WorkflowSpeechService } from '@api/collections/workflows/services/workflow-speech.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import {
   resolveWorkflowCreditCosts,
   resolveWorkflowStepPricing,
 } from '@api/collections/workflows/utils/workflow-credit-estimate.util';
 import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
+import { resolveStepText } from '@api/collections/workflows/utils/workflow-step-text.util';
 import type {
   WorkflowCreditEstimateInput,
+  WorkflowSpeechEstimate,
   WorkflowStepCredits,
   WorkflowStepPricing,
 } from '@api/collections/workflows/workflow-credit-estimate.interface';
@@ -49,6 +52,8 @@ export class WorkflowRunControlService {
     private readonly workflowAdmissionPlan?: WorkflowGenerationAdmissionPlanService,
     @Optional()
     private readonly byokService?: ByokService,
+    @Optional()
+    private readonly workflowSpeech?: WorkflowSpeechService,
   ) {}
 
   /**
@@ -220,40 +225,32 @@ export class WorkflowRunControlService {
       ({ id }) => nodeIds.length === 0 || nodeIds.includes(id),
     );
     const creditCosts = resolveWorkflowCreditCosts(workflow.metadata);
-    const pricedSteps = nodes.map((node) => ({
+    const steps = nodes.map((node) => ({
       nodeId: node.id,
       ...resolveWorkflowStepPricing(node, creditCosts),
     }));
-    // Speech on the organization's own ElevenLabs key is not charged.
-    const isSpeechOnOwnKey =
-      pricedSteps.some(({ nodeType }) => nodeType === 'textToSpeech') &&
-      Boolean(
-        await this.byokService?.resolveApiKey(
-          organizationId,
-          ByokProvider.ELEVENLABS,
-        ),
-      );
-    const steps = pricedSteps.map((step) =>
-      isSpeechOnOwnKey && step.nodeType === 'textToSpeech'
-        ? { ...step, pricing: 0 }
-        : step,
+    const inputValues = input.inputValues ?? savedRun?.inputValues ?? {};
+    const speechPrices = await this.priceSpeechSteps(
+      workflow,
+      steps.filter(({ pricing }) => pricing === 'speech'),
+      inputValues,
+      organizationId,
     );
 
     // One step without a known price already makes the total unknown.
     const quotedCredits =
       steps.some(({ pricing }) => pricing === 'quoted') &&
       steps.every(({ pricing }) => pricing !== null)
-        ? await this.quoteStepCredits(
-            workflow,
-            input,
-            input.inputValues ?? savedRun?.inputValues ?? {},
-          )
+        ? await this.quoteStepCredits(workflow, input, inputValues)
         : null;
 
     const resolveCredits = (
       nodeId: string,
       pricing: WorkflowStepPricing['pricing'],
     ): WorkflowStepCredits => {
+      if (pricing === 'speech') {
+        return speechPrices.get(nodeId)?.credits ?? null;
+      }
       if (pricing !== 'quoted') {
         return pricing;
       }
@@ -263,6 +260,7 @@ export class WorkflowRunControlService {
     };
     const breakdown = steps.map(({ nodeId, nodeType, pricing }) => ({
       credits: resolveCredits(nodeId, pricing),
+      ...(speechPrices.get(nodeId)?.isEstimate ? { isEstimate: true } : {}),
       nodeId,
       nodeType,
     }));
@@ -271,14 +269,56 @@ export class WorkflowRunControlService {
         total === null || credits === null ? null : total + credits,
       0,
     );
+    // A guessed length never stops a run; the step holds its real price itself.
+    const estimatedCredits = breakdown.reduce(
+      (total, { credits, isEstimate }) =>
+        isEstimate ? total + (credits ?? 0) : total,
+      0,
+    );
 
     return {
       availableCredits,
       breakdown,
       hasInsufficientCredits:
-        totalCredits !== null && totalCredits > availableCredits,
+        totalCredits !== null &&
+        totalCredits - estimatedCredits > availableCredits,
+      ...(breakdown.some(({ isEstimate }) => isEstimate)
+        ? { isEstimate: true }
+        : {}),
       totalCredits,
     };
+  }
+
+  /** Speech is free on the organization's own key, else priced by its text. */
+  private async priceSpeechSteps(
+    workflow: WorkflowDocument,
+    steps: { nodeId: string }[],
+    inputValues: Record<string, unknown>,
+    organizationId: string,
+  ): Promise<Map<string, WorkflowSpeechEstimate>> {
+    const prices = new Map<string, WorkflowSpeechEstimate>();
+    if (steps.length === 0) return prices;
+    const ownKey = await this.byokService?.resolveApiKey(
+      organizationId,
+      ByokProvider.ELEVENLABS,
+    );
+    for (const { nodeId } of steps) {
+      prices.set(
+        nodeId,
+        ownKey || !this.workflowSpeech
+          ? { credits: ownKey ? 0 : null, isEstimate: false }
+          : await this.workflowSpeech.estimate({
+              brandId:
+                resolveStepText(workflow, nodeId, 'brandId', inputValues) ??
+                workflow.brandId ??
+                undefined,
+              model: resolveStepText(workflow, nodeId, 'model', inputValues),
+              organizationId,
+              text: resolveStepText(workflow, nodeId, 'text', inputValues),
+            }),
+      );
+    }
+    return prices;
   }
 
   /** Credits per media step from the funding quote, or `null` if it cannot be quoted. */

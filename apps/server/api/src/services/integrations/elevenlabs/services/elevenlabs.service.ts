@@ -72,8 +72,9 @@ export class ElevenLabsService {
   ) {}
 
   /**
-   * The client for speech, cloning and alignment: always the caller's own
-   * ElevenLabs key. Only the shared voice catalog reads use the platform key.
+   * The client for speech, cloning and alignment: only ever the key the caller
+   * names. The platform key is never a silent fallback here, so a caller that
+   * speaks on it, such as the workflow speech step, names it and charges for it.
    */
   private async getCustomerClient(apiKey?: string): Promise<ElevenLabsClient> {
     if (!apiKey) {

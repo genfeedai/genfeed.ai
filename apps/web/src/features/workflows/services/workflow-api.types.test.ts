@@ -256,6 +256,7 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
   WorkflowCreditsEstimate: [
     'availableCredits',
     'hasInsufficientCredits',
+    'isEstimate',
     'totalCredits',
   ],
   WorkflowCreditsEstimateOptions: ['inputValues', 'nodeIds', 'runId', 'signal'],

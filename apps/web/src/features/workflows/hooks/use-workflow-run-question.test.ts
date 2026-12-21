@@ -5,6 +5,7 @@ import { useWorkflowRunQuestion } from './use-workflow-run-question';
 const mocks = vi.hoisted(() => ({
   availableCredits: 100,
   errors: [] as string[],
+  isEstimate: false,
   questions: [] as Array<{
     message: string;
     onClose?: () => void;
@@ -45,6 +46,7 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => {
     ) => ({
       availableCredits: mocks.availableCredits,
       hasInsufficientCredits: false,
+      isEstimate: mocks.isEstimate,
       totalCredits: 12 * inputValues.count,
     }),
   });
@@ -56,6 +58,7 @@ const request = { inputValues: { count: 2 }, runs: 3, workflowId: 'wf-1' };
 beforeEach(() => {
   mocks.availableCredits = 100;
   mocks.errors.length = 0;
+  mocks.isEstimate = false;
   mocks.questions.length = 0;
 });
 
@@ -87,4 +90,24 @@ it('answers no when the balance covers one run but not the batch', async () => {
   await expect(result.current(request)).resolves.toBe(false);
   expect(mocks.questions).toEqual([]);
   expect(mocks.errors[0]).toBe('insufficient Teaser');
+});
+
+it('labels an estimated price', async () => {
+  mocks.isEstimate = true;
+  const { result } = renderHook(() => useWorkflowRunQuestion());
+
+  void result.current(request);
+  await waitFor(() => expect(mocks.questions).toHaveLength(1));
+  expect(mocks.questions[0].message).toBe('large Teaser 72 estimate');
+});
+
+it('still asks when only an estimate exceeds the balance', async () => {
+  mocks.availableCredits = 71;
+  mocks.isEstimate = true;
+  const { result } = renderHook(() => useWorkflowRunQuestion());
+
+  void result.current(request);
+  await waitFor(() => expect(mocks.questions).toHaveLength(1));
+  expect(mocks.questions[0].message).toBe('mayExceed Teaser estimate');
+  expect(mocks.errors).toEqual([]);
 });

@@ -44,6 +44,7 @@ function SavedWorkflowPrice() {
   return (
     <UsageCostNote
       credits={data.totalCredits}
+      isEstimate={data.isEstimate}
       remaining={data.availableCredits}
     />
   );

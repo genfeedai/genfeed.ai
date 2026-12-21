@@ -86,7 +86,11 @@ export interface CreditEstimate {
     nodeId: string;
     nodeType: string;
     credits: number | null;
+    /** The price depends on a text that an earlier step still has to write. */
+    isEstimate?: boolean;
   }>;
+  /** At least one step's price is an estimate, so the total is one too. */
+  isEstimate?: boolean;
   hasInsufficientCredits: boolean;
   availableCredits: number;
 }

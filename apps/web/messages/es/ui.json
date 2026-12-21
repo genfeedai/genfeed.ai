@@ -537,7 +537,9 @@
   },
   "usageCostNote": {
     "large": "Usa cerca del {percent} % de tu uso restante",
-    "notEnough": "No te queda uso suficiente"
+    "notEnough": "No te queda uso suficiente",
+    "largeEstimate": "Estimación: usa cerca del {percent} % de tu uso restante",
+    "notEnoughEstimate": "Estimación: puede usar más de lo que te queda"
   },
   "postBatch": {
     "asset": {

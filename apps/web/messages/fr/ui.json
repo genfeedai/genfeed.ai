@@ -537,7 +537,9 @@
   },
   "usageCostNote": {
     "large": "Utilise environ {percent} % de votre quota restant",
-    "notEnough": "Quota restant insuffisant"
+    "notEnough": "Quota restant insuffisant",
+    "largeEstimate": "Estimation : utilise environ {percent} % de votre quota restant",
+    "notEnoughEstimate": "Estimation : peut dépasser votre quota restant"
   },
   "postBatch": {
     "asset": {

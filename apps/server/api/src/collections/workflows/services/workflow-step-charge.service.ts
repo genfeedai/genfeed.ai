@@ -7,6 +7,7 @@ import {
 import type {
   WorkflowStepChargeScope,
   WorkflowStepOutputFunding,
+  WorkflowStepPrice,
   WorkflowStepRunScope,
 } from '@api/collections/workflows/workflow-step-charge.interface';
 import { ActivitySource, ByokProvider } from '@genfeedai/contracts';
@@ -23,16 +24,12 @@ const STEP_CHARGES = {
     description: 'Workflow talking-head script',
     source: ActivitySource.SCRIPT,
   },
-  textToSpeech: {
-    description: 'Workflow text to speech',
-    source: ActivitySource.VOICE_GENERATION,
-  },
 } as const satisfies Record<
   Exclude<FixedPriceStepId, 'reframe'>,
   { description: string; source: ActivitySource }
 >;
 
-/** Charges the workflow steps that have a fixed catalog price. */
+/** Charges the workflow steps that settle their own price. */
 @Traced()
 @Injectable()
 export class WorkflowStepChargeService {
@@ -48,11 +45,42 @@ export class WorkflowStepChargeService {
     scope: WorkflowStepRunScope,
     work: () => Promise<T>,
   ): Promise<T> {
+    return this.charge(
+      actionId,
+      scope,
+      { ...STEP_CHARGES[actionId], credits: fixedStepCredits(actionId) },
+      work,
+    );
+  }
+
+  /** Holds the quote of the exact text, and charges it once the audio exists. */
+  async runSpeech<T>(
+    scope: WorkflowStepRunScope,
+    credits: number,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    return this.charge(
+      'textToSpeech',
+      scope,
+      {
+        credits,
+        description: 'Workflow text to speech',
+        source: ActivitySource.VOICE_GENERATION,
+      },
+      work,
+    );
+  }
+
+  private charge<T>(
+    actionId: string,
+    scope: WorkflowStepRunScope,
+    price: WorkflowStepPrice,
+    work: () => Promise<T>,
+  ): Promise<T> {
     return this.workCharge.run(
       {
-        ...STEP_CHARGES[actionId],
+        ...price,
         brandId: scope.brandId,
-        credits: fixedStepCredits(actionId),
         organizationId: scope.organizationId,
         userId: scope.userId,
         workloadId: `${scope.executionId}:${scope.nodeId}`,
