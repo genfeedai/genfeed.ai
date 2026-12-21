@@ -37,3 +37,32 @@ describe('extractRssText', () => {
     ).toThrow('200-entry');
   });
 });
+
+describe('extractRssText whitespace', () => {
+  function bestOfThree(padding: number): number {
+    const xml = `<rss><channel><title>Feed${' '.repeat(padding)}end</title><item><guid>1</guid></item></channel></rss>`;
+    let best = Number.POSITIVE_INFINITY;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const startedAt = performance.now();
+      extractRssText(xml);
+      best = Math.min(best, performance.now() - startedAt);
+    }
+    return best;
+  }
+
+  it('collapses whitespace before a line break and keeps the rest', () => {
+    expect(
+      extractRssText(
+        '<rss><channel><title>A  \n\n  B  </title><item><guid>1</guid></item></channel></rss>',
+      ),
+    ).toBe('A\n  B\n1');
+  });
+
+  it('stays linear on a long run of spaces', () => {
+    const small = bestOfThree(8_000);
+    const large = bestOfThree(32_000);
+
+    // Quadratic work grows 16x between these sizes; linear work grows 4x.
+    expect(large).toBeLessThan(Math.max(small, 25) * 10);
+  }, 120_000);
+});

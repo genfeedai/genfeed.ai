@@ -467,3 +467,47 @@ describe('extractSourceText', () => {
     ).rejects.toBeInstanceOf(DestinationGuardError);
   });
 });
+
+describe('extractPdfText on malformed operators', () => {
+  function bestOfThree(payload: string): number {
+    const pdf = Buffer.from(payload, 'latin1');
+    let best = Number.POSITIVE_INFINITY;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const startedAt = performance.now();
+      try {
+        extractPdfText(pdf);
+      } catch {
+        // Nothing to extract; only the time matters here.
+      }
+      best = Math.min(best, performance.now() - startedAt);
+    }
+    return best;
+  }
+
+  it.each(['(', '(\\', '[', 'stream\n'])(
+    'stays linear on repeated unclosed %j',
+    (opening) => {
+      const small = bestOfThree(opening.repeat(8_000));
+      const large = bestOfThree(opening.repeat(32_000));
+
+      // Quadratic work grows 16x between these sizes; linear work grows 4x.
+      expect(large).toBeLessThan(Math.max(small, 25) * 10);
+    },
+    120_000,
+  );
+
+  it('reads escaped, nested and array literals', () => {
+    const pdf = Buffer.from(
+      [
+        'BT (Price \\(net\\)) Tj',
+        '(outer (inner) Tj',
+        '[(Ker) -20 (ning)] TJ',
+        '(not shown) Td',
+        'ET',
+      ].join('\n'),
+      'latin1',
+    );
+
+    expect(extractPdfText(pdf)).toBe('Price (net) outer (inner Ker ning');
+  });
+});

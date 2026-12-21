@@ -1,3 +1,4 @@
+import { findHtmlBlocks } from '@genfeedai/contracts/constants';
 import type { IMetadata } from '@genfeedai/contracts/interfaces';
 import type { Ingredient } from '@models/content/ingredient.model';
 import type {
@@ -9,14 +10,13 @@ import type {
 export type ArticleReferral = { referralCode?: string | null };
 
 /** A whole generation block as the sanitizer serializes it. */
-const GENERATION_BLOCK_PATTERN =
-  /<figure\b[^>]*\bdata-genfeed-generation="(?:image|video)"[^>]*>[\s\S]*?<\/figure>/gi;
+const GENERATION_OPENING_PATTERN =
+  /<figure\b(?=[^<>]*\bdata-genfeed-generation="(?:image|video)")/gi;
 const INGREDIENT_ID_PATTERN = /\bdata-ingredient-id="([\w-]+)"/i;
 /** A before/after figure as the sanitizer serializes it. */
-const COMPARE_BLOCK_PATTERN =
-  /<figure\b[^>]*\bdata-genfeed-compare\b[^>]*>[\s\S]*?<\/figure>/gi;
-const IMG_TAG_PATTERN = /<img\b[^>]*>/gi;
-const FIGCAPTION_PATTERN = /<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i;
+const COMPARE_OPENING_PATTERN = /<figure\b(?=[^<>]*\bdata-genfeed-compare\b)/gi;
+const IMG_TAG_PATTERN = /<img\b[^<>]*>/gi;
+const FIGCAPTION_OPENING_PATTERN = /<figcaption\b/gi;
 /** The metadata column's default: not something the author wrote. */
 const PLACEHOLDER_DESCRIPTION = 'Default Description';
 
@@ -47,6 +47,16 @@ function readDimension(tag: string, name: 'height' | 'width') {
   return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
+/** Each block `opening` starts, up to the next `closingTag`, with its source. */
+function findElements(html: string, opening: RegExp, closingTag: string) {
+  return findHtmlBlocks(html, opening, () => new RegExp(closingTag, 'gi')).map(
+    (block) => ({
+      ...block,
+      source: html.slice(block.start, block.end),
+    }),
+  );
+}
+
 /**
  * A before/after figure holds exactly two images, the "before" first. Anything
  * else (one image, three images, an image without a source) is not a
@@ -65,7 +75,12 @@ function parseCompareBlock(figure: string): ArticleCompareData | null {
   return {
     after: { alt: readAttribute(after, 'alt') ?? 'After', src: afterSrc },
     before: { alt: readAttribute(before, 'alt') ?? 'Before', src: beforeSrc },
-    captionHtml: figure.match(FIGCAPTION_PATTERN)?.[1]?.trim() || null,
+    captionHtml:
+      findElements(
+        figure,
+        FIGCAPTION_OPENING_PATTERN,
+        '</figcaption>',
+      )[0]?.inner.trim() || null,
     height: readDimension(before, 'height'),
     width: readDimension(before, 'width'),
   };
@@ -78,35 +93,37 @@ interface ArticleBlockMatch {
 }
 
 function findBlocks(html: string): ArticleBlockMatch[] {
-  const generations = [...html.matchAll(GENERATION_BLOCK_PATTERN)].map(
-    (match): ArticleBlockMatch => {
-      const start = match.index ?? 0;
-      const ingredientId = match[0].match(INGREDIENT_ID_PATTERN)?.[1];
-      return {
-        end: start + match[0].length,
-        // A block without an asset id is dropped.
-        segment: ingredientId
-          ? { ingredientId, key: `generation-${start}`, kind: 'generation' }
-          : null,
-        start,
-      };
-    },
-  );
-  const compares = [...html.matchAll(COMPARE_BLOCK_PATTERN)].flatMap(
-    (match): ArticleBlockMatch[] => {
-      const start = match.index ?? 0;
-      const compare = parseCompareBlock(match[0]);
-      return compare
-        ? [
-            {
-              end: start + match[0].length,
-              segment: { compare, key: `compare-${start}`, kind: 'compare' },
-              start,
-            },
-          ]
-        : [];
-    },
-  );
+  const generations = findElements(
+    html,
+    GENERATION_OPENING_PATTERN,
+    '</figure>',
+  ).map(({ end, source, start }): ArticleBlockMatch => {
+    const ingredientId = source.match(INGREDIENT_ID_PATTERN)?.[1];
+    return {
+      end,
+      // A block without an asset id is dropped.
+      segment: ingredientId
+        ? { ingredientId, key: `generation-${start}`, kind: 'generation' }
+        : null,
+      start,
+    };
+  });
+  const compares = findElements(
+    html,
+    COMPARE_OPENING_PATTERN,
+    '</figure>',
+  ).flatMap(({ end, source, start }): ArticleBlockMatch[] => {
+    const compare = parseCompareBlock(source);
+    return compare
+      ? [
+          {
+            end,
+            segment: { compare, key: `compare-${start}`, kind: 'compare' },
+            start,
+          },
+        ]
+      : [];
+  });
   return [...generations, ...compares].sort((a, b) => a.start - b.start);
 }
 

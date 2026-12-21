@@ -19,7 +19,7 @@
  */
 import { logger } from '@services/core/logger.service';
 
-const ANGLE_BRACKETED_URL_PATTERN = /^<([^>]+)>$/;
+const ANGLE_BRACKETED_URL_PATTERN = /^<([^<>]+)>$/;
 const LINK_REL_PATTERN = /^rel=(?:"([^"]+)"|([^\s]+))$/i;
 const WHITESPACE_RUN_PATTERN = /\s+/;
 

@@ -26,10 +26,10 @@ import {
   resolveChannelTargetSettings,
 } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { resolveDefaultTargetExecutionState } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
 /** Drafts an agent may save before a person claims its workspace (#6760). */
@@ -55,8 +55,7 @@ function extractLabelFromText(text: string, maxLength: number = 50): string {
     return '';
   }
 
-  const trimmed = text
-    .replace(HTML_TAGS_PATTERN, ' ')
+  const trimmed = stripHtmlTags(text, ' ')
     .replace(WHITESPACE_RUNS_PATTERN, ' ')
     .trim();
   if (!trimmed) {

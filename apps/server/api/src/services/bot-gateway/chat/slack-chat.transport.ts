@@ -86,14 +86,16 @@ function buttonsOf(
  */
 function readableText(text: string, botUserId?: string): string {
   return text
-    .replace(/<@([A-Z0-9]+)(?:\|([^>]*))?>/g, (_, id: string, name?: string) =>
-      id === botUserId ? '' : `@${name || id}`,
+    .replace(
+      /<@([A-Z0-9]+)(?:\|([^<>]*))?>/g,
+      (_, id: string, name?: string) =>
+        id === botUserId ? '' : `@${name || id}`,
     )
-    .replace(/<#[A-Z0-9]+(?:\|([^>]*))?>/g, (_, name?: string) =>
+    .replace(/<#[A-Z0-9]+(?:\|([^<>]*))?>/g, (_, name?: string) =>
       name ? `#${name}` : '#channel',
     )
-    .replace(/<!(here|channel|everyone)(?:\|[^>]*)?>/g, '@$1')
-    .replace(/<((?:https?|mailto):[^|>]+)(?:\|[^>]*)?>/g, '$1')
+    .replace(/<!(here|channel|everyone)(?:\|[^<>]*)?>/g, '@$1')
+    .replace(/<((?:https?|mailto):[^<|>]+)(?:\|[^<>]*)?>/g, '$1')
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
     .replaceAll('&amp;', '&')

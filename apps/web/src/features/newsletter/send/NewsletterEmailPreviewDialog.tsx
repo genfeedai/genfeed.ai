@@ -23,7 +23,7 @@ import type {
   NewsletterPreviewViewport,
 } from '@/features/newsletter/props/newsletter.props';
 
-const HTML_OPEN_TAG_PATTERN = /<html\b([^>]*)>/i;
+const HTML_OPEN_TAG_PATTERN = /<html\b([^<>]*)>/i;
 const THEME_ATTR_PATTERN = /\s+data-gf-theme\s*=\s*(?:"[^"]*"|'[^']*')/gi;
 
 /**

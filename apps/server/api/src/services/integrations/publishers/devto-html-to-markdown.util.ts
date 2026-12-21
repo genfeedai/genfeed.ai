@@ -4,7 +4,7 @@ import TurndownService from 'turndown';
 
 const NON_ALPHANUMERIC_CHARS_PATTERN = /[^a-z0-9]/g;
 const FENCED_CODE_BLOCKS_PATTERN = /(```[\s\S]*?```)/g;
-const HTML_TAGS_PATTERN = /<\/?[a-zA-Z][^>\n]*>/g;
+const HTML_TAGS_PATTERN = /<\/?[a-zA-Z][^<>\n]*>/g;
 
 /** Dev.to accepts at most four tags on `POST /articles`. */
 const DEVTO_TAG_LIMIT = 4;

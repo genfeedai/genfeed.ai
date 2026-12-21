@@ -28,13 +28,14 @@ import {
   SystemPromptKey,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { GENFEED_YOUTUBE_LINK_RULE } from '@genfeedai/contracts/constants';
+import {
+  GENFEED_YOUTUBE_LINK_RULE,
+  stripHtmlTags,
+} from '@genfeedai/contracts/constants';
 import type { AccountPublishingConstraints } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 
 type ThreadGenerationMetadata = Pick<
   AuthenticatedUser,
@@ -174,8 +175,10 @@ export class PostThreadGenerationService {
     dispatch: TextDispatch,
   ): Promise<ThreadLines> {
     const additionalCount = dto.count - 1;
-    const originalContent =
-      originalPost.description?.replace(HTML_TAGS_PATTERN, ' ').trim() || '';
+    const originalContent = stripHtmlTags(
+      originalPost.description ?? '',
+      ' ',
+    ).trim();
     const [template, brief] = await Promise.all([
       this.templatesService.getRenderedPrompt(
         PromptTemplateKey.THREAD_EXPAND,

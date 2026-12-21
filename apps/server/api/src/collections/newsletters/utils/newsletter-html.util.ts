@@ -1,7 +1,7 @@
 import { sanitizeHtml } from '@genfeedai/helpers';
 import { marked } from 'marked';
 
-const IMG_TAG_PATTERN = /<img\b[^>]*>/gi;
+const IMG_TAG_PATTERN = /<img\b[^<>]*>/gi;
 const SRC_ATTR_PATTERN = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
 const SRCSET_ATTR_PATTERN = /\s*\bsrcset\s*=\s*(?:"[^"]*"|'[^']*')/gi;
 

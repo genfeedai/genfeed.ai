@@ -1,10 +1,11 @@
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
+
 const HTML_ENTITIES_PATTERN = /&(#x?[0-9a-f]+|[a-z]+);/gi;
 const HEX_DIGITS_PATTERN = /^[0-9a-f]+$/i;
 const DIGITS_ONLY_PATTERN = /^[0-9]+$/;
-const HTML_TAGS_PATTERN = /<[^>]*>/g;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
-const HTML_TITLE_PATTERN = /<title[^>]*>([\s\S]*?)<\/title>/i;
-const HTML_BODY_PATTERN = /<body\b[^>]*>([\s\S]*?)<\/body>/i;
+const HTML_TITLE_PATTERN = /<title[^<>]*>([\s\S]*?)<\/title>/i;
+const HTML_BODY_PATTERN = /<body\b[^<>]*>([\s\S]*?)<\/body>/i;
 const WHITESPACE_RUN_PATTERN = /\s+/;
 
 /**
@@ -38,7 +39,7 @@ export interface PageFacts {
 }
 
 const VOID_BLOCK_TAGS =
-  /<(script|style|noscript|svg|template)\b[^>]*>[\s\S]*?<\/\1>/gi;
+  /<(script|style|noscript|svg|template)\b[^<>]*>[\s\S]*?<\/\1>/gi;
 
 const HTML_ENTITIES: Record<string, string> = {
   amp: '&',
@@ -77,7 +78,7 @@ export function decodeEntities(text: string): string {
 
 /** Collapse a fragment of markup down to its visible text. */
 function toText(html: string): string {
-  return decodeEntities(html.replace(HTML_TAGS_PATTERN, ' '))
+  return decodeEntities(stripHtmlTags(html, ' '))
     .replace(WHITESPACE_RUNS_PATTERN, ' ')
     .trim();
 }
@@ -98,7 +99,7 @@ function parseAttributes(tag: string): Record<string, string> {
 
 function matchAllTags(html: string, tagName: string): string[] {
   const tags: string[] = [];
-  const pattern = new RegExp(`<${tagName}\\b[^>]*>`, 'gi');
+  const pattern = new RegExp(`<${tagName}\\b[^<>]*>`, 'gi');
   let match: RegExpExecArray | null = pattern.exec(html);
   while (match !== null) {
     tags.push(match[0]);
@@ -144,7 +145,7 @@ export function parsePage(html: string): PageFacts {
   }
 
   const h1s: string[] = [];
-  const h1Pattern = /<h1\b[^>]*>([\s\S]*?)<\/h1>/gi;
+  const h1Pattern = /<h1\b[^<>]*>([\s\S]*?)<\/h1>/gi;
   let h1Match: RegExpExecArray | null = h1Pattern.exec(html);
   while (h1Match !== null) {
     h1s.push(toText(h1Match[1] ?? ''));
@@ -153,7 +154,7 @@ export function parsePage(html: string): PageFacts {
 
   const jsonLd: JsonLdBlock[] = [];
   const scriptPattern =
-    /<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+    /<script\b[^<>]*type\s*=\s*["']application\/ld\+json["'][^<>]*>([\s\S]*?)<\/script>/gi;
   let scriptMatch: RegExpExecArray | null = scriptPattern.exec(html);
   while (scriptMatch !== null) {
     const raw = (scriptMatch[1] ?? '').trim();

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { RssApprovalMode, RssImportPolicy } from '../..';
+import { findHtmlBlocks } from '../../constants/html-markup.constant';
 
 const LT_ENTITIES_PATTERN = /&lt;/g;
 const GT_ENTITIES_PATTERN = /&gt;/g;
@@ -76,11 +77,18 @@ function decodeXmlEntities(value: string): string {
     .trim();
 }
 
+/** The body of every `<tag …>…</tag>`, in document order. */
+function collectBlocks(xml: string, tag: string): string[] {
+  return findHtmlBlocks(
+    xml,
+    new RegExp(`<${tag}(?=[\\s>])`, 'gi'),
+    () => new RegExp(`</${tag}>`, 'gi'),
+  ).map((block) => block.inner);
+}
+
 function firstTag(xml: string, tag: string): string | null {
-  const match = xml.match(
-    new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i'),
-  );
-  return match?.[1] ? decodeXmlEntities(match[1]) : null;
+  const [body] = collectBlocks(xml, tag);
+  return body ? decodeXmlEntities(body) : null;
 }
 
 function firstAttribute(
@@ -88,24 +96,14 @@ function firstAttribute(
   tag: string,
   attribute: string,
 ): string | null {
-  const match = xml.match(
-    new RegExp(`<${tag}[^>]*\\s${attribute}=["']([^"']+)["'][^>]*\\/?>`, 'i'),
-  );
-  return match?.[1] ? decodeXmlEntities(match[1]) : null;
-}
-
-function collectBlocks(xml: string, tag: string): string[] {
-  const blocks: string[] = [];
-  const pattern = new RegExp(
-    `<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`,
-    'gi',
-  );
-  let match = pattern.exec(xml);
-  while (match) {
-    blocks.push(match[1] ?? '');
-    match = pattern.exec(xml);
+  const value = new RegExp(`\\s${attribute}=["']([^"']+)["']`, 'i');
+  for (const [openingTag] of xml.matchAll(new RegExp(`<${tag}[^<>]*>`, 'gi'))) {
+    const match = value.exec(openingTag);
+    if (match?.[1]) {
+      return decodeXmlEntities(match[1]);
+    }
   }
-  return blocks;
+  return null;
 }
 
 function toIsoDate(value: string | null): string | null {
