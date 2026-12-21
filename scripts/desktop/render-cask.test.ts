@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assertNotDowngrade,
   type DesktopReleaseManifest,
   findMacArm64Artifact,
   renderCask,
@@ -112,5 +113,37 @@ describe('renderCask', () => {
         }),
       ),
     ).toThrow(/does not carry the release version 0\.2\.0/);
+  });
+});
+
+describe('assertNotDowngrade', () => {
+  const published = renderCask(manifest());
+
+  it('refuses to replace a newer cask when an old release job is re-run', () => {
+    expect(() => assertNotDowngrade(published, '0.1.9')).toThrow(
+      /already serves 0\.2\.0, newer than 0\.1\.9/,
+    );
+  });
+
+  it('allows the same version and newer ones, compared as numbers', () => {
+    expect(() => assertNotDowngrade(published, '0.2.0')).not.toThrow();
+    expect(() => assertNotDowngrade(published, '0.10.0')).not.toThrow();
+  });
+
+  it('orders a prerelease before the final release of the same version', () => {
+    const beta = published.replace('version "0.2.0"', 'version "0.2.0-beta.2"');
+
+    expect(() => assertNotDowngrade(beta, '0.2.0')).not.toThrow();
+    expect(() => assertNotDowngrade(beta, '0.2.0-beta.10')).not.toThrow();
+    expect(() => assertNotDowngrade(beta, '0.2.0-beta.1')).toThrow(/newer/);
+    expect(() => assertNotDowngrade(published, '0.2.0-beta.2')).toThrow(
+      /newer/,
+    );
+  });
+
+  it('fails when the published cask has no readable version', () => {
+    expect(() => assertNotDowngrade('cask "genfeed" do', '0.2.0')).toThrow(
+      /no version/,
+    );
   });
 });

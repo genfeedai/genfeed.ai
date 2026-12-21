@@ -15,13 +15,15 @@
  *     bun run scripts/desktop/render-cask.ts <manifest.json> [--out <cask.rb>]
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 /** Cask token — the name users type: `brew install genfeedai/tap/genfeed`. */
 export const CASK_TOKEN = 'genfeed';
 
 /** The release runner is Apple Silicon, so arm64 is the only artifact built. */
 export const MAC_ARM64_ASSET_PATTERN = /^Genfeed-.+-arm64\.dmg$/i;
+
+const CASK_VERSION_PATTERN = /^\s*version "([^"]+)"/m;
 
 export interface DesktopReleaseArtifact {
   name: string;
@@ -102,6 +104,46 @@ end
 `;
 }
 
+function compareReleaseVersions(left: string, right: string): number {
+  const [leftCore, ...leftPrerelease] = left.split('-');
+  const [rightCore, ...rightPrerelease] = right.split('-');
+  const byCore = leftCore.localeCompare(rightCore, 'en', { numeric: true });
+
+  if (byCore !== 0) {
+    return byCore;
+  }
+
+  // A prerelease comes before the final release of the same version.
+  if (leftPrerelease.length === 0 || rightPrerelease.length === 0) {
+    return rightPrerelease.length - leftPrerelease.length;
+  }
+
+  return leftPrerelease
+    .join('-')
+    .localeCompare(rightPrerelease.join('-'), 'en', { numeric: true });
+}
+
+/**
+ * Re-running the cask job of an older release must not put that release back
+ * on the tap once a newer one is published there.
+ */
+export function assertNotDowngrade(
+  publishedCask: string,
+  version: string,
+): void {
+  const published = publishedCask.match(CASK_VERSION_PATTERN)?.[1];
+
+  if (published === undefined) {
+    throw new Error('The published cask has no version to compare against.');
+  }
+
+  if (compareReleaseVersions(published, version) > 0) {
+    throw new Error(
+      `The tap already serves ${published}, newer than ${version}. Refusing to downgrade the cask.`,
+    );
+  }
+}
+
 function main(): void {
   const [manifestPath, ...rest] = process.argv.slice(2);
 
@@ -122,6 +164,10 @@ function main(): void {
   if (outPath === undefined) {
     process.stdout.write(cask);
     return;
+  }
+
+  if (existsSync(outPath)) {
+    assertNotDowngrade(readFileSync(outPath, 'utf8'), manifest.version);
   }
 
   writeFileSync(outPath, cask);
