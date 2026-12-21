@@ -17,8 +17,8 @@ test.describe('Persisted Turbo projects', () => {
     await expectOpenProjectLayout(page);
     await expect(
       page
-        .getByTestId('agent-output-output-pane')
-        .getByRole('link', { name: 'All projects' }),
+        .getByRole('navigation', { name: 'Breadcrumb' })
+        .getByRole('link', { name: 'Projects' }),
     ).toBeVisible();
   });
 
@@ -156,7 +156,10 @@ test.describe('Persisted Turbo projects', () => {
     await expect(
       page.getByRole('textbox', { name: 'Project name' }),
     ).toHaveValue('Launch collection');
-    await page.getByRole('link', { name: 'All projects', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Projects' })
+      .click();
     await expect(page).toHaveURL(new RegExp(`${base}/?$`));
     await expect(
       page.getByRole('link', { name: /Launch collection/ }),

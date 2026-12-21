@@ -719,7 +719,11 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/workspace/inbox', help: 'workspaceInbox' },
       { path: '/workspace/activity', help: 'workspaceActivity' },
       { path: '/workspace/tasks', help: 'workspaceTasks' },
-      '/workspace/tasks/:id',
+      {
+        path: '/workspace/tasks/:id',
+        title: 'Task',
+        parent: { label: 'Tasks', href: '/workspace/tasks' },
+      },
     ],
   },
   {
@@ -1103,7 +1107,12 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
         scopes: ['organization'],
         isAgentOutput: true,
       },
-      { path: '/editor/:id', title: 'Project', isAgentOutput: true },
+      {
+        path: '/editor/:id',
+        title: 'Project',
+        parent: { label: 'Projects', href: '/editor' },
+        isAgentOutput: true,
+      },
     ],
   },
   {
@@ -1141,7 +1150,11 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/workspace/inbox', help: 'workspaceInbox' },
       { path: '/workspace/activity', help: 'workspaceActivity' },
       { path: '/workspace/tasks', help: 'workspaceTasks' },
-      { path: '/workspace/tasks/:id', title: 'Task' },
+      {
+        path: '/workspace/tasks/:id',
+        title: 'Task',
+        parent: { label: 'Tasks', href: '/workspace/tasks' },
+      },
     ],
   },
   {

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -65,7 +65,18 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@ui/layout/container/Container', () => ({
-  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  default: ({
+    children,
+    right,
+  }: {
+    children: ReactNode;
+    right?: ReactElement<{ secondaryActions?: ReactNode }>;
+  }) => (
+    <div>
+      {right?.props.secondaryActions}
+      {children}
+    </div>
+  ),
 }));
 vi.mock('@ui/primitives/button', () => ({
   Button: ({
@@ -235,6 +246,8 @@ describe('Motion project view', () => {
     };
     render(<MotionProjectView projectId="saved" />);
     expect(screen.getByText('Saved motion')).toBeInTheDocument();
+    // The shell breadcrumb is the one way out of the project.
+    expect(screen.queryByText('allProjects')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'download' })).toHaveAttribute(
       'href',
       '/retained.png',

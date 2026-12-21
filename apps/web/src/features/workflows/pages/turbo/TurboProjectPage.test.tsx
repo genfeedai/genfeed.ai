@@ -96,6 +96,15 @@ it('quotes a batch without credits or a model name', () => {
   expect(container.textContent).not.toMatch(/credits|nano-banana|usage/i);
 });
 
+it('leaves the way back to the shell breadcrumb', () => {
+  state.project = quoted;
+  render(<TurboProjectPage projectId="project-1" />);
+
+  expect(
+    screen.queryByRole('link', { name: 'All projects' }),
+  ).not.toBeInTheDocument();
+});
+
 it('warns on a batch that takes a large share of what is left', () => {
   state.genfeedBalance = 60;
   state.project = quoted;

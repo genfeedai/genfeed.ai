@@ -682,7 +682,7 @@ test.describe('Tasks', () => {
     // Container's screen-reader-only heading carries it for the page.
     await expect(
       authenticatedPage.getByRole('heading', {
-        level: 2,
+        level: 1,
         name: 'Regression in task orchestration',
       }),
     ).toHaveCount(1);
@@ -741,10 +741,31 @@ test.describe('Tasks', () => {
     await expect(composer).toBeEmpty();
   });
 
-  test('following "Back to tasks" from the detail page returns to the list and opens the modal', async ({
+  test('shows the whole task title and a link back to the list on a phone', async ({
     authenticatedPage,
   }) => {
-    // The back link is scoped by `useOrgUrl()`'s `href()`, so it returns to the
+    await authenticatedPage.setViewportSize({ height: 844, width: 390 });
+    const detailRoute = orgPath(`${APP_ROUTES.WORKSPACE.TASKS}/GEN-101`);
+    await authenticatedPage.goto(detailRoute, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    const title = authenticatedPage.getByTestId('page-header-title');
+    await expect(title).toHaveText('Regression in task orchestration');
+    expect(
+      await title.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
+
+    await authenticatedPage.getByTestId('parent-page-link').click();
+    await expect(authenticatedPage).toHaveURL(
+      new RegExp(`${orgPath(APP_ROUTES.WORKSPACE.TASKS)}$`),
+    );
+  });
+
+  test('following the "Tasks" breadcrumb from the detail page returns to the list and opens the modal', async ({
+    authenticatedPage,
+  }) => {
+    // The breadcrumb is scoped by `useOrgUrl()`'s `href()`, so it returns to the
     // org-scoped list rather than a bare path.
     const detailRoute = orgPath(`${APP_ROUTES.WORKSPACE.TASKS}/GEN-101`);
     await authenticatedPage.goto(detailRoute, {
@@ -753,7 +774,8 @@ test.describe('Tasks', () => {
     await assertNoErrorBoundaryFallback(authenticatedPage, detailRoute);
 
     await authenticatedPage
-      .getByRole('link', { name: 'Back to tasks' })
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Tasks' })
       .click();
 
     const tasksUrl = orgPath(APP_ROUTES.WORKSPACE.TASKS);

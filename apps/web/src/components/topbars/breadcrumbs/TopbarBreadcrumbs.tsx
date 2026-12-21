@@ -2,9 +2,8 @@
 
 import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-context';
 import { ButtonVariant } from '@genfeedai/contracts';
-import { APP_ROUTE_PREFIXES, APP_ROUTES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { useCrumbHref } from '@genfeedai/hooks/navigation/use-crumb-href';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 
@@ -35,7 +34,7 @@ export default function TopbarBreadcrumbs({
     exitNestedGroup,
     nestedGroupId,
   } = useSidebarNavigation();
-  const { href } = useOrgUrl();
+  const getCrumbHref = useCrumbHref();
 
   const rootSegmentLabel =
     rootLabel || breadcrumbRootLabel || fallbackRootLabel;
@@ -48,12 +47,6 @@ export default function TopbarBreadcrumbs({
     !canExitNestedGroup &&
     breadcrumbPageLabel === rootSegmentLabel;
   const groupLabel = isSinglePageSection ? undefined : rootSegmentLabel;
-  // Admin pages live outside any organization or brand.
-  const getCrumbHref = (path: string) =>
-    path === APP_ROUTES.ADMIN.ROOT ||
-    path.startsWith(`${APP_ROUTE_PREFIXES.ADMIN}/`)
-      ? path
-      : href(path);
   const rootLinkHref = breadcrumbRootHref
     ? getCrumbHref(breadcrumbRootHref)
     : undefined;

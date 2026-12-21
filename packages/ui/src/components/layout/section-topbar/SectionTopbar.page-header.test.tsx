@@ -12,6 +12,10 @@ vi.mock('@genfeedai/contexts/ui/sidebar-navigation-context', () => ({
   useSidebarNavigation: () => ({ hasCanonicalBreadcrumb: true }),
 }));
 
+vi.mock('@ui/navigation/parent-page-link/ParentPageLink', () => ({
+  default: () => <a href="/parent">Parent page</a>,
+}));
+
 type Slots = {
   controls: HTMLElement | null;
   icons: HTMLElement | null;
@@ -75,6 +79,30 @@ describe('SectionTopbar in the page header', () => {
     for (const element of Object.values(slots)) {
       element.remove();
     }
+  });
+
+  it('puts the link to the parent page above the title', () => {
+    renderInPageHeader(<SectionTopbar title="Posts" />, slots);
+
+    const link = within(slots.title).getByRole('link', { name: 'Parent page' });
+    expect(link.nextElementSibling).toBe(
+      within(slots.title).getByRole('heading', { level: 1 }),
+    );
+  });
+
+  it('puts the link to the parent page first in an output pane header', () => {
+    renderInPageHeader(
+      <OutputPaneHeaderContext.Provider value={{ slot: slots.tools }}>
+        <SectionTopbar actions={<button type="button">Save</button>} title="" />
+      </OutputPaneHeaderContext.Provider>,
+      slots,
+    );
+
+    expect(slots.tools.firstElementChild).toBe(
+      within(slots.tools).getByRole('link', { name: 'Parent page' }),
+    );
+    expect(within(slots.tools).getByRole('button')).toBeInTheDocument();
+    expect(slots.title).toBeEmptyDOMElement();
   });
 
   it('shows the page title in the header and paints no bar of its own', () => {

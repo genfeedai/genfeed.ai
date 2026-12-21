@@ -849,8 +849,7 @@
       "fileTooLarge": "That file is larger than 5 MB.",
       "importFailed": "The import did not finish. Check the file and try again.",
       "consentImport": "Everyone in this file agreed to get this newsletter.",
-      "importConfirm": "Import {count, plural, one {# subscriber} other {# subscribers}}",
-      "settings": "Settings"
+      "importConfirm": "Import {count, plural, one {# subscriber} other {# subscribers}}"
     },
     "analytics": {
       "title": "Newsletter",
