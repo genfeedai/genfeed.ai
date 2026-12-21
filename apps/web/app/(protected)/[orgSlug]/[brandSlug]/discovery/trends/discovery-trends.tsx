@@ -36,6 +36,7 @@ import ResearchScanLimitAlert from '@/features/research/scans/ResearchScanLimitA
 import { useNicheScan } from '@/features/trends/desk/use-niche-scan';
 import HookRemixModal from '@/features/trends/list/components/HookRemixModal';
 import CorpusHealthButton from '@/features/trends/shared/corpus-health-button';
+import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 import TrendingTopicsSection from './TrendingTopicsSection';
 import { useDiscoveryTrends } from './useDiscoveryTrends';
 
@@ -44,6 +45,8 @@ const LEADING_HASH_PATTERN = /^#/;
 export default function DiscoveryTrends() {
   const { href } = useOrgUrl();
   const translate = useTranslations('pages.analytics.trends.page');
+  // On a phone source health moves into a "..." menu unless it warns.
+  const isDesktopNavigation = useIsDesktopNavigation();
   const discovery = useTranslations('ui.discovery');
   const {
     PLATFORM_CONFIG_LOOKUP,
@@ -116,6 +119,7 @@ export default function DiscoveryTrends() {
             secondaryActions={
               <CorpusHealthButton
                 health={corpusHealth}
+                isInMenu={!isDesktopNavigation}
                 isUnavailable={isCorpusHealthUnavailable}
                 scope={relevance === 'market' ? 'global' : 'all'}
               />

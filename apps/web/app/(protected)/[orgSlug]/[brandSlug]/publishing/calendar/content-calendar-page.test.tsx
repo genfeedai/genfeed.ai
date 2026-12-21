@@ -160,6 +160,14 @@ const calendarRenderProps: Array<{
 
 // The calendar page resolves the repurpose modal from the global-modals
 // provider, which this suite renders outside of.
+const isDesktopNavigationMock = vi.fn(() => true);
+vi.mock(
+  '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation',
+  () => ({
+    useIsDesktopNavigation: () => isDesktopNavigationMock(),
+  }),
+);
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return {
@@ -842,6 +850,36 @@ describe('ContentCalendarPage', () => {
     expect(pushMock).toHaveBeenCalledWith(
       '/acme-org/acme-creator/publishing/posts/article-created',
     );
+  });
+
+  it('moves New cadence into the "..." menu on a phone', async () => {
+    isDesktopNavigationMock.mockReturnValue(false);
+    const user = userEvent.setup();
+    await renderLoaded();
+
+    expect(
+      screen.queryByRole('button', { name: 'New cadence' }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'New cadence' }),
+    );
+    expect(
+      within(await screen.findByRole('dialog')).getByRole('heading', {
+        name: 'New cadence',
+      }),
+    ).toBeInTheDocument();
+    isDesktopNavigationMock.mockReturnValue(true);
+  });
+
+  it('keeps New cadence as a button in a campaign on a phone', async () => {
+    isDesktopNavigationMock.mockReturnValue(false);
+    renderCalendarPage(false, undefined, undefined, 'campaign-1');
+
+    expect(
+      await screen.findByRole('button', { name: 'New cadence' }),
+    ).toBeInTheDocument();
+    isDesktopNavigationMock.mockReturnValue(true);
   });
 
   it('leaves the "..." menu to the campaign shell inside a campaign', async () => {

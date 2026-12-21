@@ -52,6 +52,14 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
+const isDesktopNavigationMock = vi.fn(() => true);
+vi.mock(
+  '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation',
+  () => ({
+    useIsDesktopNavigation: () => isDesktopNavigationMock(),
+  }),
+);
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
     href: (path: string) => `/org-1/brand-1${path}`,
@@ -673,6 +681,26 @@ describe('DiscoveryTrends', () => {
     expect(
       screen.getByText('No saved collection attempts for this scope.'),
     ).toBeInTheDocument();
+  });
+
+  it('moves calm source health into the "..." menu on a phone', async () => {
+    isDesktopNavigationMock.mockReturnValue(false);
+    const user = userEvent.setup();
+    renderDiscoveryTrends();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'More actions' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Source health' }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Source health' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'No collection recorded' }),
+    ).not.toBeInTheDocument();
+    isDesktopNavigationMock.mockReturnValue(true);
   });
 
   it('shows corpus health as unavailable when its request fails', async () => {
