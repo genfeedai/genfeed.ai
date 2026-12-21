@@ -444,6 +444,14 @@ describe('resolveReviewedPlan', () => {
     ).toMatchObject({ awaitingApproval: false, status: 'superseded' });
   });
 
+  // A revision keeps the plan's id: once its run completes, the plan in hand
+  // is the revision, and it awaits its own decision.
+  it('offers the revised plan for review once its revision run completes', () => {
+    expect(
+      resolveReviewedPlan(plan, review('revise_plan', 'completed'), null),
+    ).toBe(plan);
+  });
+
   it.each(['failed', 'cancelled'] as const)(
     'offers the review again when the run %s',
     (status) => {

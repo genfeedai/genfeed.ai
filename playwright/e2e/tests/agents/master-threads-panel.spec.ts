@@ -749,13 +749,16 @@ test.describe('Agent assistant and thread list', () => {
     await expect(conversation).toContainText(
       'Price ten posts and two videos, then reply with a total.',
     );
-    const approve = conversation
-      .getByRole('group', { name: 'Plan decision' })
-      .getByRole('button', { name: 'Approve' });
-    await approve.click();
+    const decision = conversation.getByRole('group', { name: 'Plan decision' });
+    await decision.getByRole('button', { name: 'Approve' }).click();
 
-    // The decision locks while the run carries the plan out.
-    await expect(approve).toBeDisabled();
+    // The approved plan leaves the prompt bar and reads Approved in the
+    // conversation, with no decision left to take.
+    await expect(decision).toHaveCount(0);
+    await expect(conversation.getByTestId('agent-plan-dock')).toHaveCount(0);
+    await expect(conversation.getByTestId('agent-plan-card')).toContainText(
+      'Approved',
+    );
     await expect.poll(() => mock.planDecisions).toHaveLength(1);
     expect(mock.planDecisions).toEqual([
       expect.objectContaining({

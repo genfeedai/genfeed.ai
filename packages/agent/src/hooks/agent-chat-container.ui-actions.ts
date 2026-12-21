@@ -83,11 +83,14 @@ function findPlanReviewAction(
   if (activeUiAction && PLAN_REVIEW_ACTIONS.has(activeUiAction)) {
     return activeUiAction;
   }
+  // A revision keeps the plan's id, so a completed one has already delivered
+  // the plan in hand, which awaits its own decision.
   const review = Object.values(states ?? {}).find(
     (state) =>
       PLAN_REVIEW_ACTIONS.has(state.action) &&
       state.sourceId === plan.id &&
-      (state.status === 'pending' || state.status === 'completed'),
+      (state.status === 'pending' ||
+        (state.status === 'completed' && state.action === 'approve_plan')),
   );
   return review?.action ?? null;
 }
@@ -97,7 +100,8 @@ function findPlanReviewAction(
  * approved from the reply of the run that executes it, so for the whole run
  * the plan stayed docked on the prompt bar, awaiting a decision already made.
  * A review that was sent (or whose run is still going) decides it now: an
- * approval reads as approved, a revision as superseded by the plan it drafts.
+ * approval reads as approved, a revision as superseded until the plan it
+ * drafts arrives.
  * A request that fails, or a run that fails or is stopped, leaves no review,
  * so the plan awaits its decision again.
  */
