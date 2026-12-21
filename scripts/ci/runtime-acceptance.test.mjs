@@ -1392,10 +1392,10 @@ test('timeout terminates owned descendants before cleanup and retains the timeou
   const root = await fixture(t);
   const pidFile = path.join(root, 'descendant.pid');
   let cleaned = false;
-  const source = `const {spawn}=require('node:child_process');const fs=require('node:fs');const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'inherit'});fs.writeFileSync(process.argv[1],String(child.pid));setInterval(()=>{},1000);`;
+  // Start the descendant before the 500 ms deadline even on a busy runner.
   const result = await runBounded({
-    executable: process.execPath,
-    args: ['-e', source, pidFile],
+    executable: '/bin/sh',
+    args: ['-c', 'sleep 60 & echo $! > "$1"; wait', 'fixture', pidFile],
     cwd: root,
     env: process.env,
     stdoutPath: path.join(root, 'stdout'),
