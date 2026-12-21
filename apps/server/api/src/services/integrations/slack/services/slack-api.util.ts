@@ -3,6 +3,7 @@ import type {
   SlackResponse,
 } from '@api/services/integrations/slack/services/slack-api.types';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
+import { traced } from '@libs/tracing/traced';
 import type { AxiosResponse } from 'axios';
 import { firstValueFrom, type Observable } from 'rxjs';
 
@@ -65,53 +66,56 @@ function readRetryAfterMs(headers: unknown): number | undefined {
  * `SlackApiError`. The request must accept every HTTP status
  * (`validateStatus: () => true`), so the answer is read here.
  */
-export async function sendSlackRequest<T extends SlackResponse>(
-  method: string,
-  request: () => Observable<AxiosResponse<T>>,
-): Promise<T> {
-  let statusCode: number | undefined;
-  let data: T | undefined;
-  let retryAfterMs: number | undefined;
-  try {
-    const response = await firstValueFrom(request());
-    statusCode = response.status;
-    data = response.data;
-    retryAfterMs = readRetryAfterMs(response.headers);
-  } catch (error: unknown) {
-    throw new SlackApiError(
-      `Slack ${method} did not answer: ${error instanceof Error ? error.name : 'request failed'}`,
-      'unavailable',
-      undefined,
-    );
-  }
+export const sendSlackRequest = traced(
+  'sendSlackRequest',
+  async <T extends SlackResponse>(
+    method: string,
+    request: () => Observable<AxiosResponse<T>>,
+  ): Promise<T> => {
+    let statusCode: number | undefined;
+    let data: T | undefined;
+    let retryAfterMs: number | undefined;
+    try {
+      const response = await firstValueFrom(request());
+      statusCode = response.status;
+      data = response.data;
+      retryAfterMs = readRetryAfterMs(response.headers);
+    } catch (error: unknown) {
+      throw new SlackApiError(
+        `Slack ${method} did not answer: ${error instanceof Error ? error.name : 'request failed'}`,
+        'unavailable',
+        undefined,
+      );
+    }
 
-  if (statusCode === 429) {
+    if (statusCode === 429) {
+      throw new SlackApiError(
+        `Slack rate limit on ${method}`,
+        'rate_limited',
+        429,
+        retryAfterMs,
+      );
+    }
+    if (statusCode !== undefined && statusCode >= 500) {
+      throw new SlackApiError(
+        `Slack ${method} is unavailable`,
+        'unavailable',
+        statusCode,
+      );
+    }
+    if (data?.ok) {
+      return data;
+    }
+
+    const kind = classifyError(data?.error);
     throw new SlackApiError(
-      `Slack rate limit on ${method}`,
-      'rate_limited',
-      429,
-      retryAfterMs,
-    );
-  }
-  if (statusCode !== undefined && statusCode >= 500) {
-    throw new SlackApiError(
-      `Slack ${method} is unavailable`,
-      'unavailable',
+      kind === 'rate_limited'
+        ? `Slack rate limit on ${method}`
+        : `Slack ${method} failed: ${data?.error ?? `HTTP ${statusCode ?? 'unknown'}`}`,
+      kind,
       statusCode,
+      kind === 'rate_limited' ? retryAfterMs : undefined,
+      data?.error,
     );
-  }
-  if (data?.ok) {
-    return data;
-  }
-
-  const kind = classifyError(data?.error);
-  throw new SlackApiError(
-    kind === 'rate_limited'
-      ? `Slack rate limit on ${method}`
-      : `Slack ${method} failed: ${data?.error ?? `HTTP ${statusCode ?? 'unknown'}`}`,
-    kind,
-    statusCode,
-    kind === 'rate_limited' ? retryAfterMs : undefined,
-    data?.error,
-  );
-}
+  },
+);

@@ -7,9 +7,9 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
 import { SlackChatTransport } from '@api/services/bot-gateway/chat/slack-chat.transport';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { SlackBotApiService } from '@api/services/integrations/slack/services/slack-bot-api.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -97,7 +97,7 @@ function setup(installations: Record<string, string> = { T1: 'xoxb-t1' }) {
       http as unknown as HttpService,
     ),
     cacheService as unknown as CacheService,
-    { credential: { findFirst } } as unknown as PrismaService,
+    asPrismaService({ credential: { findFirst } }),
     createMockLogger(),
   );
   return { findFirst, requests, transport };

@@ -28,9 +28,8 @@ type OpenIdUserResponse = SlackResponse & Record<string, unknown>;
 /**
  * Talks to Slack as Genfeed's app for the chat with the Genfeed agent. Each
  * workspace has its own bot token, from the brand that installed the app.
- *
- * @see https://docs.slack.dev/reference/methods/chat.postMessage
- * @see https://docs.slack.dev/authentication/sign-in-with-slack
+ * Follows Slack's Web API method references and its Sign in with Slack
+ * (OpenID Connect) guide.
  */
 @Traced()
 @Injectable()

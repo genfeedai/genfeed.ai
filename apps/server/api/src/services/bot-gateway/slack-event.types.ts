@@ -2,12 +2,10 @@ import type { SlackBlock } from '@api/services/integrations/slack/services/slack
 
 /**
  * A message the app receives: one in its direct messages (`message.im`) or
- * a mention in a channel (`app_mention`).
- *
- * @see https://docs.slack.dev/reference/events/message.im
- * @see https://docs.slack.dev/reference/events/app_mention
+ * a mention in a channel (`app_mention`), as Slack's event reference
+ * describes them.
  */
-export interface SlackMessageEvent {
+interface SlackMessageEvent {
   bot_id?: string;
   channel?: string;
   channel_type?: string;
@@ -20,7 +18,7 @@ export interface SlackMessageEvent {
   user_team?: string;
 }
 
-/** @see https://docs.slack.dev/apis/events-api/#callback-field */
+/** The Events API envelope Slack posts, its `event` field included. */
 export interface SlackEventEnvelope {
   authorizations?: Array<{ is_bot?: boolean; user_id?: string }>;
   challenge?: string;
@@ -31,9 +29,8 @@ export interface SlackEventEnvelope {
 }
 
 /**
- * A button press, from the form field `payload`.
- *
- * @see https://docs.slack.dev/reference/interaction-payloads/block_actions-payload
+ * A button press, from the form field `payload`: Slack's `block_actions`
+ * interaction payload.
  */
 export interface SlackBlockActions {
   actions?: Array<{ action_id?: string; value?: string }>;
