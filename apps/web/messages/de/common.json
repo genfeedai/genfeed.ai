@@ -188,6 +188,7 @@
         "connect": "Verbinden",
         "newCode": "Neuen Code holen",
         "scanDescription": "Scanne den Code mit deinem Handy oder öffne {platform} auf diesem Gerät und drücke dann im Chat auf Start oder sende die Nachricht, die dort schon steht.",
+        "approveDescription": "Scanne den Code mit deinem Handy oder öffne {platform} auf diesem Gerät und erlaube Genfeed dort den Zugriff.",
         "qr": "QR-Code, der Genfeed in {platform} öffnet",
         "open": "{platform} öffnen",
         "waiting": "Warten auf {platform}. Der Code gilt bis {time}.",
@@ -2227,7 +2228,8 @@
       },
       "expired": {
         "title": "Dieser Link funktioniert nicht mehr",
-        "description": "Links gelten einmal und nur kurze Zeit. Sende /link in deinem privaten Chat mit Genfeed, um einen neuen zu erhalten."
+        "description": "Links gelten einmal und nur kurze Zeit. Sende /link in deinem privaten Chat mit Genfeed, um einen neuen zu erhalten.",
+        "discordDescription": "Links gelten einmal und nur kurze Zeit. Verbinde Discord erneut in deinen persönlichen Einstellungen in Genfeed."
       },
       "loadError": {
         "title": "Der Link wurde nicht geladen",

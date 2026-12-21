@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bot.adapter';
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
@@ -8,6 +9,7 @@ import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service
 import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service';
 import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
 import { WhatsappChatTransport } from '@api/services/bot-gateway/chat/whatsapp-chat.transport';
+import { DiscordChatInteractionsService } from '@api/services/bot-gateway/services/discord-chat-interactions.service';
 import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import {
   BotCommandType,
@@ -23,7 +25,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException, HttpException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 
 type MockAdapter = {
   [K in keyof IBotPlatformAdapter]: IBotPlatformAdapter[K] extends (
@@ -68,6 +70,9 @@ describe('BotGatewayController', () => {
     readMessage: ReturnType<typeof vi.fn>;
     readPress: ReturnType<typeof vi.fn>;
   };
+  let discordChat: { answer: ReturnType<typeof vi.fn> };
+  let response: Response;
+  let logger: { error: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     discordAdapter = createMockAdapter();
@@ -77,6 +82,8 @@ describe('BotGatewayController', () => {
       parseGroupStart: vi.fn().mockReturnValue(null),
     };
     groupConnect = { connect: vi.fn() };
+    discordChat = { answer: vi.fn().mockResolvedValue(null) };
+    response = new EventEmitter() as unknown as Response;
     botChat = { handleMessage: vi.fn(), handlePress: vi.fn() };
     telegramChat = {
       readMessage: vi.fn().mockReturnValue(null),
@@ -104,6 +111,7 @@ describe('BotGatewayController', () => {
         },
         { provide: BotGatewayService, useValue: mockService },
         { provide: DiscordBotAdapter, useValue: discordAdapter },
+        { provide: DiscordChatInteractionsService, useValue: discordChat },
         { provide: SlackBotAdapter, useValue: slackAdapter },
         { provide: TelegramBotAdapter, useValue: telegramAdapter },
         { provide: TelegramGroupConnectService, useValue: groupConnect },
@@ -118,6 +126,7 @@ describe('BotGatewayController', () => {
       .compile();
 
     controller = module.get<BotGatewayController>(BotGatewayController);
+    logger = module.get(LoggerService);
     botGatewayService = module.get(BotGatewayService);
   });
 
@@ -140,6 +149,7 @@ describe('BotGatewayController', () => {
           {},
           'sig',
           'ts',
+          response,
         ),
       ).rejects.toThrow(BadRequestException);
     });
@@ -151,6 +161,7 @@ describe('BotGatewayController', () => {
           {},
           '',
           '',
+          response,
         ),
       ).rejects.toThrow(BadRequestException);
     });
@@ -164,6 +175,7 @@ describe('BotGatewayController', () => {
           {},
           'bad-sig',
           '12345',
+          response,
         ),
       ).rejects.toThrow(HttpException);
     });
@@ -179,6 +191,7 @@ describe('BotGatewayController', () => {
         { type: 1 },
         'valid-sig',
         '12345',
+        response,
       );
 
       expect(botGatewayService.handlePing).toHaveBeenCalledWith('discord');
@@ -203,6 +216,7 @@ describe('BotGatewayController', () => {
         { type: 2 },
         'valid-sig',
         '12345',
+        response,
       );
 
       expect(discordAdapter.buildImmediateResponse).toHaveBeenCalledWith(
@@ -232,6 +246,7 @@ describe('BotGatewayController', () => {
         { type: 2 },
         'valid-sig',
         '12345',
+        response,
       );
 
       expect(discordAdapter.buildImmediateResponse).toHaveBeenCalledWith(
@@ -261,6 +276,7 @@ describe('BotGatewayController', () => {
         { type: 2 },
         'valid-sig',
         '12345',
+        response,
       );
 
       expect(result).toEqual({
@@ -281,6 +297,7 @@ describe('BotGatewayController', () => {
         { type: 99 },
         'valid-sig',
         '12345',
+        response,
       );
 
       expect(discordAdapter.buildImmediateResponse).toHaveBeenCalledWith(
@@ -466,6 +483,104 @@ describe('BotGatewayController', () => {
         controller.handleTelegramEvent(request, {}, 'wrong'),
       ).rejects.toThrow(HttpException);
       expect(groupConnect.connect).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('talking to the agent in Discord', () => {
+    const signed = () =>
+      ({
+        rawBody: Buffer.from('body'),
+      }) as unknown as import('@nestjs/common').RawBodyRequest<Request>;
+
+    beforeEach(() => {
+      discordAdapter.validateSignature.mockResolvedValue(true);
+      discordAdapter.getInteractionType.mockReturnValue(
+        BotInteractionType.APPLICATION_COMMAND,
+      );
+    });
+
+    it('answers Discord first and only then asks the agent', async () => {
+      const steps: string[] = [];
+      discordChat.answer.mockResolvedValue({
+        afterReply: async () => {
+          steps.push('agent');
+        },
+        reply: { data: { flags: 64 }, type: 5 },
+      });
+
+      const reply = await controller.handleDiscordInteraction(
+        signed(),
+        { type: 2 },
+        'valid-sig',
+        '12345',
+        response,
+      );
+      steps.push('answered');
+      response.emit('finish');
+      await Promise.resolve();
+
+      expect(reply).toEqual({ data: { flags: 64 }, type: 5 });
+      expect(steps).toEqual(['answered', 'agent']);
+      expect(botGatewayService.handleInteraction).not.toHaveBeenCalled();
+    });
+
+    it('keeps the answer when the agent fails afterwards', async () => {
+      discordChat.answer.mockResolvedValue({
+        afterReply: () => Promise.reject(new Error('agent down')),
+        reply: { type: 6 },
+      });
+
+      await expect(
+        controller.handleDiscordInteraction(
+          signed(),
+          { type: 3 },
+          'valid-sig',
+          '12345',
+          response,
+        ),
+      ).resolves.toEqual({ type: 6 });
+      response.emit('finish');
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('Discord chat failed'),
+        expect.any(Error),
+      );
+    });
+
+    it('reads nothing when the signature is wrong', async () => {
+      discordAdapter.validateSignature.mockResolvedValue(false);
+
+      await expect(
+        controller.handleDiscordInteraction(
+          signed(),
+          { type: 2 },
+          'bad-sig',
+          '12345',
+          response,
+        ),
+      ).rejects.toThrow(HttpException);
+      expect(discordChat.answer).not.toHaveBeenCalled();
+    });
+
+    it('leaves the other commands to the old Discord commands', async () => {
+      botGatewayService.handleInteraction.mockResolvedValue({
+        message: 'Hello',
+        type: 'text',
+      });
+
+      await controller.handleDiscordInteraction(
+        signed(),
+        { type: 2 },
+        'valid-sig',
+        '12345',
+        response,
+      );
+
+      expect(botGatewayService.handleInteraction).toHaveBeenCalledWith(
+        CredentialPlatform.DISCORD,
+        { type: 2 },
+      );
     });
   });
 

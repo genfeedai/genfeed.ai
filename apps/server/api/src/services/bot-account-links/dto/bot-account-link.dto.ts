@@ -1,11 +1,12 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { CredentialPlatform } from '@genfeedai/contracts';
-import { IsIn, Matches } from 'class-validator';
+import { IsIn, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 const LINK_CODE_PATTERN = /^[a-f0-9]{48}$/;
 
 export class StartBotAccountLinkDto {
   @IsIn([
+    CredentialPlatform.DISCORD,
     CredentialPlatform.FACEBOOK,
     CredentialPlatform.TELEGRAM,
     CredentialPlatform.WHATSAPP,
@@ -22,4 +23,12 @@ export class ConnectXAccountDto {
 export class BotAccountLinkCodeDto {
   @Matches(LINK_CODE_PATTERN)
   code!: string;
+}
+
+/** The code Discord sent back after the person approved the app. */
+export class ClaimDiscordAccountDto extends BotAccountLinkCodeDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  authorizationCode!: string;
 }

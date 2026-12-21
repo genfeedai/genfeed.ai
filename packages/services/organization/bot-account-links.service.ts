@@ -63,6 +63,21 @@ export class BotAccountLinksService extends HTTPBaseService {
     await this.instance.post('confirm', { code }, SURFACE_HANDLED_ERRORS);
   }
 
+  /**
+   * Discord sent the person back with its one-time code; the server asks
+   * Discord which account approved and attaches it to the link.
+   */
+  async claimDiscordAccount(
+    code: string,
+    authorizationCode: string,
+  ): Promise<void> {
+    await this.instance.post(
+      'discord',
+      { authorizationCode, code },
+      SURFACE_HANDLED_ERRORS,
+    );
+  }
+
   /** Names the person's own X connection; the server knows the X account. */
   async connectXAccount(credentialId: string): Promise<void> {
     await this.instance.post(

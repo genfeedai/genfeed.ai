@@ -1,6 +1,10 @@
 'use client';
 
-import { ButtonVariant, formatChatAppLabel } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CredentialPlatform,
+  formatChatAppLabel,
+} from '@genfeedai/contracts';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { BotAccountLinksService } from '@services/organization/bot-account-links.service';
@@ -127,7 +131,13 @@ export default function SettingsChatAppConnect({
 
   return (
     <SettingsRow
-      description={translate('scanDescription', { platform: label })}
+      description={translate(
+        // Discord asks the person to approve Genfeed instead of opening a chat.
+        platform === CredentialPlatform.DISCORD
+          ? 'approveDescription'
+          : 'scanDescription',
+        { platform: label },
+      )}
       isStacked
       label={label}
     >

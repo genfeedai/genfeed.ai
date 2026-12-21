@@ -53,6 +53,7 @@ export {
 // Social platforms
 export {
   allSocialSchema,
+  discordSchema,
   facebookSchema,
   fanvueSchema,
   googleSearchConsoleSchema,

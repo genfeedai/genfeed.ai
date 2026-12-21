@@ -727,7 +727,8 @@
       },
       "expired": {
         "title": "This link no longer works",
-        "description": "Links work once and for a short time. Send /link in your private chat with Genfeed to get a new one."
+        "description": "Links work once and for a short time. Send /link in your private chat with Genfeed to get a new one.",
+        "discordDescription": "Links work once and for a short time. Connect Discord again from your personal settings in Genfeed."
       },
       "loadError": {
         "title": "The link did not load",
@@ -1492,6 +1493,7 @@
         "connect": "Connect",
         "newCode": "Get a new code",
         "scanDescription": "Scan the code with your phone, or open {platform} on this device, then press Start in the chat or send the message that is already written there.",
+        "approveDescription": "Scan the code with your phone, or open {platform} on this device, then approve Genfeed there.",
         "qr": "QR code that opens Genfeed in {platform}",
         "open": "Open {platform}",
         "waiting": "Waiting for {platform}. The code works until {time}.",

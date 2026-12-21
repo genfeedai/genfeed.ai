@@ -137,6 +137,15 @@ export const mediumSchema = {
 };
 
 /**
+ * Genfeed's own Discord app, which people write to with /genfeed (optional).
+ * Its bot token and application id are in discordBotSchema.
+ */
+export const discordSchema = {
+  DISCORD_CLIENT_SECRET: Joi.string().optional().allow(''),
+  DISCORD_PUBLIC_KEY: Joi.string().optional().allow(''),
+};
+
+/**
  * Genfeed's own Facebook Page, which people write to on Messenger (optional)
  */
 export const messengerSchema = {
@@ -246,6 +255,7 @@ export const unipileSchema = {
  * All social platforms combined (for API service)
  */
 export const allSocialSchema = {
+  ...discordSchema,
   ...youtubeSchema,
   ...tiktokSchema,
   ...instagramSchema,

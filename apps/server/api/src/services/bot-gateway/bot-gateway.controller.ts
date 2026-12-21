@@ -9,6 +9,7 @@ import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service
 import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service';
 import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
 import { WhatsappChatTransport } from '@api/services/bot-gateway/chat/whatsapp-chat.transport';
+import { DiscordChatInteractionsService } from '@api/services/bot-gateway/services/discord-chat-interactions.service';
 import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import { readWhatsappSender } from '@api/services/bot-gateway/whatsapp-inbound.util';
 import {
@@ -32,8 +33,9 @@ import {
   Post,
   type RawBodyRequest,
   Req,
+  Res,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 
 const EMPTY_TWIML = '<Response/>';
 
@@ -48,6 +50,7 @@ export class BotGatewayController {
     private readonly loggerService: LoggerService,
     private readonly botGatewayService: BotGatewayService,
     private readonly discordAdapter: DiscordBotAdapter,
+    private readonly discordChat: DiscordChatInteractionsService,
     private readonly slackAdapter: SlackBotAdapter,
     private readonly telegramAdapter: TelegramBotAdapter,
     private readonly telegramGroupConnect: TelegramGroupConnectService,
@@ -64,6 +67,7 @@ export class BotGatewayController {
     @Body() body: unknown, // body-validation-audit: ignore - the Ed25519 signature over the raw body is verified before the adapter reads the interaction
     @Headers('x-signature-ed25519') signature: string,
     @Headers('x-signature-timestamp') timestamp: string,
+    @Res({ passthrough: true }) httpResponse: Response,
   ): Promise<Record<string, unknown>> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -101,6 +105,17 @@ export class BotGatewayController {
     if (interactionType === BotInteractionType.PING) {
       this.loggerService.log(`${url} responding to PING`);
       return this.botGatewayService.handlePing(CredentialPlatform.DISCORD);
+    }
+
+    const answer = await this.discordChat.answer(body);
+    if (answer) {
+      // Follow-ups to an interaction fail until Discord has the first answer.
+      httpResponse.once('finish', () => {
+        answer.afterReply().catch((error: unknown) => {
+          this.loggerService.error(`${url} Discord chat failed`, error);
+        });
+      });
+      return answer.reply;
     }
 
     if (interactionType === BotInteractionType.APPLICATION_COMMAND) {

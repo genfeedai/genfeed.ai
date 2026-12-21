@@ -188,6 +188,7 @@
         "connect": "Conectar",
         "newCode": "Obtener otro código",
         "scanDescription": "Escanea el código con tu teléfono o abre {platform} en este dispositivo y pulsa Iniciar en el chat o envía el mensaje que ya aparece escrito.",
+        "approveDescription": "Escanea el código con tu teléfono o abre {platform} en este dispositivo y autoriza a Genfeed allí.",
         "qr": "Código QR que abre Genfeed en {platform}",
         "open": "Abrir {platform}",
         "waiting": "Esperando a {platform}. El código funciona hasta las {time}.",
@@ -2227,7 +2228,8 @@
       },
       "expired": {
         "title": "Este enlace ya no funciona",
-        "description": "Los enlaces sirven una vez y por poco tiempo. Envía /link en tu chat privado con Genfeed para obtener otro."
+        "description": "Los enlaces sirven una vez y por poco tiempo. Envía /link en tu chat privado con Genfeed para obtener otro.",
+        "discordDescription": "Los enlaces sirven una vez y por poco tiempo. Vuelve a conectar Discord desde tus ajustes personales en Genfeed."
       },
       "loadError": {
         "title": "El enlace no se cargó",

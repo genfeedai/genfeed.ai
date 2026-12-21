@@ -5,6 +5,7 @@ import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-conte
 import { BotAccountLinksController } from '@api/services/bot-account-links/bot-account-links.controller';
 import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
 import type { CacheService } from '@api/services/cache/cache.service';
+import type { DiscordBotApiService } from '@api/services/integrations/discord/services/discord-bot-api.service';
 import { testId } from '@helpers/testing/test-id.helper';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -41,6 +42,7 @@ async function requestList(query: Record<string, string>) {
       {} as unknown as BrandAccessService,
       {} as unknown as CacheService,
       asConfigService({ get: () => undefined }),
+      {} as unknown as DiscordBotApiService,
       {
         getFeatureSettingsState: async () => ({ settings: { flags: {} } }),
       } as unknown as PlatformSettingsService,
