@@ -37,6 +37,12 @@ vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
 const service = { accounts: mocks.accounts, control: mocks.control };
 const getService = vi.fn(async () => service);
 const getNextService = vi.fn(async () => service);
+const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/org/brand/settings/agent/learning',
+  useRouter: () => navigation,
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => (mocks.authEpoch === 0 ? getService : getNextService),
 }));
@@ -106,6 +112,43 @@ describe('Harness Learning status and safety controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }));
     await waitFor(() => expect(mocks.accounts).toHaveBeenCalledTimes(2));
   });
+  it('explains the tab in one sentence and keeps the read-only note for viewers', async () => {
+    mocks.role = MemberRole.USER;
+    render(<AgentLearningTab brandId="brand-1" />);
+    await loaded();
+    const section = screen.getByRole('region', { name: 'Learning' });
+    expect(
+      within(section).getByText(
+        'Check the learning status of each connected account, and use its safety controls to restrict it.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByText('Learning status is read-only for your role.'),
+    ).toBeInTheDocument();
+    expect(within(section).queryByText(/20-sample/)).not.toBeInTheDocument();
+    expect(
+      within(section).queryByText(/does not grant contribution consent/),
+    ).not.toBeInTheDocument();
+  });
+  it('shows an empty state that opens the account connector when nothing is connected', async () => {
+    mocks.accounts.mockResolvedValue([]);
+    render(<AgentLearningTab brandId="brand-1" />);
+    await screen.findByText('No connected accounts');
+    fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
+    expect(navigation.push).toHaveBeenCalledWith(
+      '/org/brand/settings/agent/learning?connectors=socials',
+      { scroll: false },
+    );
+  });
+  it('hides Connect account from roles that cannot manage learning', async () => {
+    mocks.role = MemberRole.USER;
+    mocks.accounts.mockResolvedValue([]);
+    render(<AgentLearningTab brandId="brand-1" />);
+    await screen.findByText('No connected accounts');
+    expect(
+      screen.queryByRole('button', { name: 'Connect account' }),
+    ).not.toBeInTheDocument();
+  });
   it('keeps other accounts mounted while reconciling Pause', async () => {
     const read = deferred<LearningAccountView[]>();
     const accounts = [
@@ -160,7 +203,7 @@ describe('Harness Learning status and safety controls', () => {
     expect(screen.queryByText('PRIVATE_FAILURE')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
     expect(
-      await screen.findByText('No connected accounts.'),
+      await screen.findByText('No connected accounts'),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }));
     await loaded();
@@ -423,7 +466,7 @@ describe('Harness Learning status and safety controls', () => {
       await waitFor(() => expect(mocks.accounts).toHaveBeenCalledTimes(2));
       mocks.scope.organizationId = 'org-3';
       view.rerender(<AgentLearningTab brandId={mocks.scope.brandId} />);
-      await screen.findByText('No connected accounts.');
+      await screen.findByText('No connected accounts');
       await act(async () => {
         lateRead.resolve([account()]);
         write.resolve({ status: 'completed' });
@@ -451,7 +494,7 @@ describe('Harness Learning status and safety controls', () => {
       else mocks.authEpoch = 1;
       view.rerender(<AgentLearningTab brandId="brand-1" />);
       expect(screen.queryByText('credential-1')).not.toBeInTheDocument();
-      await screen.findByText('No connected accounts.');
+      await screen.findByText('No connected accounts');
       await act(async () => token.resolve(service));
       expect(mocks.control).not.toHaveBeenCalled();
       expect(mocks.accounts).toHaveBeenCalledTimes(2);
@@ -479,7 +522,7 @@ describe('Harness Learning status and safety controls', () => {
       mocks.accounts.mockResolvedValueOnce([]);
       view.rerender(<AgentLearningTab brandId="brand-1" />);
       expect(screen.queryByText('credential-1')).not.toBeInTheDocument();
-      await screen.findByText('No connected accounts.');
+      await screen.findByText('No connected accounts');
       await act(async () => {
         if (outcome === 'completed') write.resolve({ status: 'completed' });
         else
@@ -507,7 +550,7 @@ describe('Harness Learning status and safety controls', () => {
     await waitFor(() => expect(mocks.accounts).toHaveBeenCalledTimes(1));
     mocks.authEpoch = 1;
     view.rerender(<AgentLearningTab brandId="brand-1" />);
-    await screen.findByText('No connected accounts.');
+    await screen.findByText('No connected accounts');
     await act(async () => read.resolve([account()]));
     expect(screen.queryByText('credential-1')).not.toBeInTheDocument();
   });
@@ -522,7 +565,7 @@ describe('Harness Learning status and safety controls', () => {
     mocks.accounts.mockResolvedValue([]);
     mocks.authEpoch = 1;
     view.rerender(<AgentLearningTab brandId="brand-1" />);
-    await screen.findByText('No connected accounts.');
+    await screen.findByText('No connected accounts');
     mocks.authEpoch = 0;
     view.rerender(<AgentLearningTab brandId="brand-1" />);
     await waitFor(() => expect(mocks.accounts).toHaveBeenCalledTimes(3));
