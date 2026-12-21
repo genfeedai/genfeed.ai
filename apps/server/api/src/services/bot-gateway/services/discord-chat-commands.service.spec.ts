@@ -11,7 +11,12 @@ import { describe, expect, it } from 'vitest';
 const CONFIGURED: Record<string, string> = {
   DISCORD_BOT_TOKEN: 'bot-token',
   DISCORD_CLIENT_ID: '1100',
+  DISCORD_CLIENT_SECRET: 'client-secret',
+  DISCORD_PUBLIC_KEY: 'public-key',
 };
+
+/** The saving runs after startup, on faked calls that each settle at once. */
+const saving = () => new Promise((resolve) => setImmediate(resolve));
 
 /** Discord as it lists commands: in its own order, with its own fields. */
 function asListed(command: DiscordCommand): DiscordCommand {
@@ -25,10 +30,11 @@ function asListed(command: DiscordCommand): DiscordCommand {
 function setup(listed: DiscordCommand[], settings = CONFIGURED) {
   const saved: string[] = [];
   const logger = createMockLogger();
-  let isDown = false;
+  let state: 'up' | 'down' | 'hanging' = 'up';
   const discordApi = {
     listCommands: async () => {
-      if (isDown) throw new Error('Discord is down');
+      if (state === 'down') throw new Error('Discord is down');
+      if (state === 'hanging') return new Promise<DiscordCommand[]>(() => {});
       return listed;
     },
     saveCommand: async (command: DiscordCommand) => {
@@ -42,7 +48,10 @@ function setup(listed: DiscordCommand[], settings = CONFIGURED) {
   );
   return {
     goDown: () => {
-      isDown = true;
+      state = 'down';
+    },
+    hang: () => {
+      state = 'hanging';
     },
     logger,
     saved,
@@ -56,7 +65,8 @@ describe('DiscordChatCommandsService', () => {
       { description: 'Something of the app’s own', name: 'status' },
     ]);
 
-    await service.onApplicationBootstrap();
+    service.onApplicationBootstrap();
+    await saving();
 
     expect(saved).toEqual(['genfeed', 'unlink']);
   });
@@ -64,7 +74,8 @@ describe('DiscordChatCommandsService', () => {
   it('sends nothing when the commands are already there', async () => {
     const { saved, service } = setup(DISCORD_CHAT_COMMANDS.map(asListed));
 
-    await service.onApplicationBootstrap();
+    service.onApplicationBootstrap();
+    await saving();
 
     expect(saved).toEqual([]);
   });
@@ -76,24 +87,38 @@ describe('DiscordChatCommandsService', () => {
       unlink,
     ]);
 
-    await service.onApplicationBootstrap();
+    service.onApplicationBootstrap();
+    await saving();
 
     expect(saved).toEqual(['genfeed']);
   });
 
-  it('stays off until Discord is set up', async () => {
-    const { saved, service } = setup([], { DISCORD_CLIENT_ID: '1100' });
+  it.each(Object.keys(CONFIGURED))(
+    'stays off while %s is missing',
+    async (missing) => {
+      const { [missing]: _, ...settings } = CONFIGURED;
+      const { saved, service } = setup([], settings);
 
-    await service.onApplicationBootstrap();
+      service.onApplicationBootstrap();
+      await saving();
 
-    expect(saved).toEqual([]);
+      expect(saved).toEqual([]);
+    },
+  );
+
+  it('does not hold up the API start while Discord does not answer', () => {
+    const { hang, service } = setup([]);
+    hang();
+
+    expect(service.onApplicationBootstrap()).toBeUndefined();
   });
 
   it('lets the API start when Discord cannot be reached', async () => {
     const { goDown, logger, saved, service } = setup([]);
     goDown();
 
-    await expect(service.onApplicationBootstrap()).resolves.toBeUndefined();
+    service.onApplicationBootstrap();
+    await saving();
 
     expect(saved).toEqual([]);
     expect(logger.error).toHaveBeenCalledWith(

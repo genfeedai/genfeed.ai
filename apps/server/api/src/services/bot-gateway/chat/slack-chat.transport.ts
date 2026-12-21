@@ -154,6 +154,21 @@ export class SlackChatTransport implements BotChatTransport {
     };
   }
 
+  /**
+   * The workspace that removed the app, or null for anything else. Slack
+   * sends `app_uninstalled` and `tokens_revoked` in either order; a revoked
+   * person's own token leaves the app's bot token, so the app stays.
+   */
+  readUninstall(body: unknown): string | null {
+    const envelope = body as SlackEventEnvelope;
+    const event = envelope?.event;
+    if (envelope?.type !== 'event_callback' || !envelope.team_id) return null;
+    const isUninstalled =
+      event?.type === 'app_uninstalled' ||
+      (event?.type === 'tokens_revoked' && Boolean(event.tokens?.bot?.length));
+    return isUninstalled ? envelope.team_id : null;
+  }
+
   /** The channel of a mention, which gets a pointer to the direct messages. */
   readMention(body: unknown): SlackMention | null {
     const envelope = body as SlackEventEnvelope;

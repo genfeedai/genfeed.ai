@@ -132,12 +132,20 @@ export class BotChatService {
     press: BotChatPress,
   ): Promise<void> {
     const target = this.buttons.read(press.data);
-    const card = target ? await this.buttons.take(target.token) : null;
-    const action = target ? card?.actions[target.index] : undefined;
-    const link = card
+    const seen = target ? await this.buttons.peek(target.token) : null;
+    const link = seen
       ? await this.accountLinks.resolve(press.platform, press.remoteUserId)
       : null;
-    if (!target || !card || !action || !this.isOwnCard(card, link)) {
+    if (seen && !this.isOwnCard(seen, link)) {
+      // The card and its buttons stay for the person they were sent to.
+      await this.bestEffort(() =>
+        transport.acknowledgePress(press, DEAD_BUTTON),
+      );
+      return;
+    }
+    const card = target && seen ? await this.buttons.take(target.token) : null;
+    const action = target ? card?.actions[target.index] : undefined;
+    if (!target || !card || !action) {
       await this.closeCard(transport, press, DEAD_BUTTON);
       return;
     }

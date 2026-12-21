@@ -72,7 +72,10 @@ describe('BotGatewayController', () => {
     readPress: ReturnType<typeof vi.fn>;
   };
   let discordChat: { answer: ReturnType<typeof vi.fn> };
-  let slackChat: { answer: ReturnType<typeof vi.fn> };
+  let slackChat: {
+    answer: ReturnType<typeof vi.fn>;
+    removeInstallation: ReturnType<typeof vi.fn>;
+  };
   let response: Response;
   let logger: { error: ReturnType<typeof vi.fn> };
 
@@ -85,7 +88,10 @@ describe('BotGatewayController', () => {
     };
     groupConnect = { connect: vi.fn() };
     discordChat = { answer: vi.fn().mockResolvedValue(null) };
-    slackChat = { answer: vi.fn().mockResolvedValue(null) };
+    slackChat = {
+      answer: vi.fn().mockResolvedValue(null),
+      removeInstallation: vi.fn().mockResolvedValue(false),
+    };
     response = new EventEmitter() as unknown as Response;
     botChat = { handleMessage: vi.fn(), handlePress: vi.fn() };
     telegramChat = {

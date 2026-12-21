@@ -64,7 +64,12 @@ describe('BotChatService', () => {
   const agentTurns = { accept: vi.fn() };
   const agent = { handleThreadUiAction: vi.fn() };
   const answers = { answer: vi.fn(), findOpenQuestion: vi.fn() };
-  const buttons = { read: vi.fn(), restore: vi.fn(), take: vi.fn() };
+  const buttons = {
+    peek: vi.fn(),
+    read: vi.fn(),
+    restore: vi.fn(),
+    take: vi.fn(),
+  };
   const threads = { find: vi.fn(), findStartedTurn: vi.fn() };
   const transport = {
     acknowledgePress: vi.fn(),
@@ -143,6 +148,7 @@ describe('BotChatService', () => {
       received.push(sent);
     });
     buttons.read.mockReturnValue({ index: 0, token: 'abcdefghijkl' });
+    buttons.peek.mockResolvedValue(card);
     buttons.take.mockResolvedValue(card);
     cache.withLock.mockImplementation(
       (_key: string, run: () => Promise<unknown>) => run(),
@@ -412,20 +418,37 @@ describe('BotChatService', () => {
       ['an account linked anew', { ...link, linkId: 'link-2' }],
       ['another person', { ...link, userId: 'user-2' }],
       ['another organization', { ...link, organizationId: 'org-2' }],
-    ])('does nothing for %s', async (_, current) => {
-      accountLinks.resolve.mockResolvedValue(current);
+    ])(
+      'does nothing for %s, and keeps the card for its owner',
+      async (_, current) => {
+        let kept: BotChatPendingCard | null = card;
+        buttons.peek.mockImplementation(async () => kept);
+        buttons.take.mockImplementation(async () => {
+          const taken = kept;
+          kept = null;
+          return taken;
+        });
+        accountLinks.resolve.mockResolvedValue(current);
 
-      await service.handlePress(press);
+        await service.handlePress(press);
 
-      expect(approvals).toEqual([]);
-      expect(notices).toEqual([
-        'This button no longer works. Write to me to go on.',
-      ]);
-    });
+        expect(approvals).toEqual([]);
+        expect(notices).toEqual([
+          'This button no longer works. Write to me to go on.',
+        ]);
+        expect(closed).toEqual([]);
+
+        accountLinks.resolve.mockResolvedValue(link);
+        await service.handlePress(press);
+
+        expect(approvals).toHaveLength(1);
+      },
+    );
 
     it.each([
       ['a made-up token', () => buttons.read.mockReturnValue(null)],
-      ['a used card', () => buttons.take.mockResolvedValue(null)],
+      ['a used card', () => buttons.peek.mockResolvedValue(null)],
+      ['a card used meanwhile', () => buttons.take.mockResolvedValue(null)],
       [
         'an unknown button',
         () => buttons.read.mockReturnValue({ index: 9, token: 'abcdefghijkl' }),

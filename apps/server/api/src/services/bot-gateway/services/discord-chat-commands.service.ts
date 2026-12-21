@@ -15,6 +15,13 @@ const STRING_OPTION = 3;
 const EVERY_CONTEXT = [0, 1, 2];
 /** Added to a server, and added by a person to their own account. */
 const EVERY_INSTALL = [0, 1];
+/** Discord is off unless every one of these is set. */
+const DISCORD_SETTINGS = [
+  'DISCORD_BOT_TOKEN',
+  'DISCORD_CLIENT_ID',
+  'DISCORD_CLIENT_SECRET',
+  'DISCORD_PUBLIC_KEY',
+] as const;
 
 export const DISCORD_CHAT_COMMANDS: DiscordCommand[] = [
   {
@@ -59,6 +66,8 @@ function shapeOf(command: DiscordCommand): string {
  * Adds the chat's commands to Genfeed's Discord app when the API starts.
  * Only a missing or changed command is sent, one at a time, so the app's other
  * commands stay and the daily limit on creating commands is not reached.
+ * Saving by name replaces a command, so API instances starting together agree.
+ * The API does not wait for Discord to start.
  */
 @Traced()
 @Injectable()
@@ -69,13 +78,12 @@ export class DiscordChatCommandsService implements OnApplicationBootstrap {
     private readonly logger: LoggerService,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
-    if (
-      !this.configService.get('DISCORD_CLIENT_ID') ||
-      !this.configService.get('DISCORD_BOT_TOKEN')
-    ) {
-      return;
-    }
+  onApplicationBootstrap(): void {
+    if (DISCORD_SETTINGS.some((key) => !this.configService.get(key))) return;
+    void this.saveCommands();
+  }
+
+  private async saveCommands(): Promise<void> {
     try {
       const saved = new Map(
         (await this.discordApi.listCommands()).map((command) => [

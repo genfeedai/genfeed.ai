@@ -1,8 +1,9 @@
 import type { SlackBlock } from '@api/services/integrations/slack/services/slack-bot-api.types';
 
 /**
- * A message the app receives: one in its direct messages (`message.im`) or
- * a mention in a channel (`app_mention`), as Slack's event reference
+ * An event the app receives: a message in its direct messages
+ * (`message.im`), a mention in a channel (`app_mention`), or the app's
+ * removal (`app_uninstalled`, `tokens_revoked`), as Slack's event reference
  * describes them.
  */
 interface SlackMessageEvent {
@@ -11,6 +12,8 @@ interface SlackMessageEvent {
   channel_type?: string;
   subtype?: string;
   text?: string;
+  /** For `tokens_revoked`: the users whose tokens went, by token kind. */
+  tokens?: { bot?: string[]; oauth?: string[] };
   ts?: string;
   type: string;
   user?: string;
