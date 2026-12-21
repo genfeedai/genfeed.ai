@@ -1,6 +1,7 @@
 import { paginatedResponse } from '@app-tests/paginated-response';
 import '@testing-library/jest-dom/vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AnnouncementsPage from './announcements-page';
 
@@ -8,6 +9,15 @@ const mocks = vi.hoisted(() => ({
   getAnnouncements: vi.fn(),
   notifications: { error: vi.fn(), success: vi.fn() },
 }));
+
+const isDesktopNavigationMock = vi.fn(() => true);
+
+vi.mock(
+  '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation',
+  () => ({
+    useIsDesktopNavigation: () => isDesktopNavigationMock(),
+  }),
+);
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -35,8 +45,19 @@ vi.mock('@services/core/logger.service', () => ({
 }));
 
 vi.mock('@ui/layout/admin-page-shell/AdminPageShell', () => ({
-  default: ({ children }: { children: React.ReactNode }) => (
-    <main>{children}</main>
+  default: ({
+    children,
+    tabs,
+  }: {
+    children: React.ReactNode;
+    tabs?: { tabs: { label: string }[] };
+  }) => (
+    <main>
+      <header data-testid="page-header">
+        {tabs?.tabs.map((tab) => tab.label).join(',')}
+      </header>
+      {children}
+    </main>
   ),
 }));
 
@@ -82,5 +103,37 @@ describe('AnnouncementsPage history', () => {
     expect(
       screen.getByRole('navigation', { name: 'pagination' }),
     ).toHaveAttribute('data-total-pages', '5');
+  });
+});
+
+describe('AnnouncementsPage tabs', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    isDesktopNavigationMock.mockReturnValue(true);
+    mocks.getAnnouncements.mockResolvedValue(
+      paginatedResponse([], { totalDocs: 0, totalPages: 1 }),
+    );
+  });
+
+  it('keeps the tabs in the page header on a wide screen', () => {
+    render(<AnnouncementsPage />);
+
+    expect(screen.getByTestId('page-header')).toHaveTextContent(
+      'Compose,History',
+    );
+    expect(screen.queryByRole('radio', { name: 'History' })).toBeNull();
+  });
+
+  it('puts the tabs under the title on a phone', async () => {
+    isDesktopNavigationMock.mockReturnValue(false);
+    render(<AnnouncementsPage />);
+
+    expect(screen.getByTestId('page-header')).toBeEmptyDOMElement();
+    expect(screen.getByRole('radio', { name: 'Compose' })).toBeChecked();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'History' }));
+
+    await waitFor(() => expect(mocks.getAnnouncements).toHaveBeenCalled());
+    expect(screen.getByRole('radio', { name: 'History' })).toBeChecked();
   });
 });

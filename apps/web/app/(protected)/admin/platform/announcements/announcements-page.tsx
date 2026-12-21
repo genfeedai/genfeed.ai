@@ -10,6 +10,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import SearchField from '@ui/content/search-field/SearchField';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
+import HeaderTabs from '@ui/layout/container/header-tabs';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Megaphone } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -22,6 +23,7 @@ import type {
   AnnouncementsPageAction as PageAction,
   AnnouncementsPageState as PageState,
 } from '@/features/admin/props/announcements.props';
+import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 import AnnouncementComposeForm from './announcement-compose-form';
 import AnnouncementHistoryList from './announcement-history-list';
 
@@ -221,6 +223,17 @@ export default function AnnouncementsPage({
   const tweetCharCount = form.tweetText.length;
   const tweetOverLimit = tweetCharCount > TWEET_MAX_CHARS;
 
+  // On a phone the title takes the whole header row, so the tabs sit under it.
+  const isDesktopNavigation = useIsDesktopNavigation();
+  const tabs = {
+    activeTab,
+    onTabChange: handleTabChange,
+    tabs: [
+      { id: 'compose', label: translate('tabs.compose') },
+      { id: 'history', label: translate('tabs.history') },
+    ],
+  };
+
   return (
     <AdminPageShell
       title={translate('title')}
@@ -235,15 +248,10 @@ export default function AnnouncementsPage({
           />
         ) : undefined
       }
-      tabs={{
-        activeTab,
-        onTabChange: handleTabChange,
-        tabs: [
-          { id: 'compose', label: translate('tabs.compose') },
-          { id: 'history', label: translate('tabs.history') },
-        ],
-      }}
+      tabs={isDesktopNavigation ? tabs : undefined}
     >
+      {isDesktopNavigation ? null : <HeaderTabs {...tabs} className="mb-4" />}
+
       {activeTab === 'compose' && (
         <AnnouncementComposeForm
           form={form}
