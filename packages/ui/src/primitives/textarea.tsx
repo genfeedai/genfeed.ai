@@ -108,6 +108,68 @@ export function useTextareaSizing(
   }, [maxHeight, textareaRef]);
 }
 
+/**
+ * Keeps the cursor where it was when the text is set from outside (an AI
+ * rewrite, a form reset). Call the returned function for each typed change.
+ */
+export function useKeptCursor(
+  textareaRef: RefObject<HTMLTextAreaElement | null>,
+  currentValue: string,
+  adjustHeight: () => void,
+): () => void {
+  const isUserInputRef = useRef(false);
+  const previousValueRef = useRef(currentValue);
+
+  // use-effect-audit: ignore drives a DOM element or browser API
+  useEffect(() => {
+    const previousValue = previousValueRef.current;
+    const textarea = textareaRef.current;
+
+    if (
+      !textarea ||
+      currentValue === previousValue ||
+      isUserInputRef.current ||
+      previousValue === ''
+    ) {
+      previousValueRef.current = currentValue;
+      return;
+    }
+
+    const cursorPosition = textarea.selectionStart;
+    const selectionEnd = textarea.selectionEnd;
+
+    if (textarea.value !== currentValue) {
+      requestAnimationFrame(() => {
+        const element = textareaRef.current;
+
+        if (!element) {
+          return;
+        }
+
+        if (element.value !== currentValue) {
+          element.value = currentValue;
+          adjustHeight();
+        }
+
+        const maxPos = currentValue.length;
+        element.setSelectionRange(
+          Math.min(cursorPosition, maxPos),
+          Math.min(selectionEnd, maxPos),
+        );
+      });
+    }
+
+    previousValueRef.current = currentValue;
+  }, [adjustHeight, currentValue, textareaRef]);
+
+  return useCallback(() => {
+    isUserInputRef.current = true;
+    setTimeout(() => {
+      isUserInputRef.current = false;
+    }, 0);
+  }, []);
+}
+
 /** The field itself; `Textarea` and `FormTextarea` own its ref and value. */
 export function TextareaView({
   className,

@@ -1,4 +1,4 @@
-import { type ReactElement, useEffect, useMemo, useRef } from 'react';
+import { type ReactElement, useMemo, useRef } from 'react';
 import {
   type Control,
   type FieldValues,
@@ -9,6 +9,7 @@ import { assignRef } from './assign-ref';
 import {
   type TextareaProps,
   TextareaView,
+  useKeptCursor,
   useTextareaSizing,
 } from './textarea';
 
@@ -42,54 +43,12 @@ export function FormTextarea<T extends FieldValues = FieldValues>({
     () => textareaRef || fallbackRef,
     [textareaRef],
   );
-  const isUserInputRef = useRef(false);
-  const previousValueRef = useRef(currentValue);
   const adjustHeight = useTextareaSizing(stableTextareaRef, maxHeight);
-
-  // use-effect-audit: ignore drives a DOM element or browser API
-  useEffect(() => {
-    const previousValue = previousValueRef.current;
-    const textarea = stableTextareaRef.current;
-
-    if (
-      !textarea ||
-      currentValue === previousValue ||
-      isUserInputRef.current ||
-      previousValue === ''
-    ) {
-      previousValueRef.current = currentValue;
-      return;
-    }
-
-    const cursorPosition = textarea.selectionStart;
-    const selectionEnd = textarea.selectionEnd;
-
-    if (textarea.value !== currentValue) {
-      const savedCursorPos = cursorPosition;
-      const savedSelectionEnd = selectionEnd;
-
-      requestAnimationFrame(() => {
-        const element = stableTextareaRef.current;
-
-        if (!element) {
-          return;
-        }
-
-        if (element.value !== currentValue) {
-          element.value = currentValue;
-          adjustHeight();
-        }
-
-        const maxPos = currentValue.length;
-        element.setSelectionRange(
-          Math.min(savedCursorPos, maxPos),
-          Math.min(savedSelectionEnd, maxPos),
-        );
-      });
-    }
-
-    previousValueRef.current = currentValue;
-  }, [adjustHeight, currentValue, stableTextareaRef]);
+  const markTyped = useKeptCursor(
+    stableTextareaRef,
+    currentValue,
+    adjustHeight,
+  );
 
   return (
     <TextareaView
@@ -105,13 +64,10 @@ export function FormTextarea<T extends FieldValues = FieldValues>({
         onBlur?.(event);
       }}
       onChange={(event) => {
-        isUserInputRef.current = true;
+        markTyped();
         field.onChange(event);
         onChange?.(event);
         adjustHeight();
-        setTimeout(() => {
-          isUserInputRef.current = false;
-        }, 0);
       }}
       value={currentValue}
     />

@@ -12,7 +12,8 @@ export type FormSelectFieldProps<T extends FieldValues = FieldValues> = Omit<
   'inputRef' | 'name' | 'onBlur' | 'value'
 > & {
   control: Control<T>;
-  name: Path<T>;
+  /** A select may also hold a field that the schema of the form does not list. */
+  name: Path<T> | string;
 };
 
 /** A `SelectField` bound to a react-hook-form field. */
@@ -22,7 +23,7 @@ export function FormSelectField<T extends FieldValues = FieldValues>({
   onChange,
   ...props
 }: FormSelectFieldProps<T>): ReactElement {
-  const { field } = useController({ control, name });
+  const { field } = useController({ control, name: name as Path<T> });
 
   return (
     <SelectField
