@@ -137,9 +137,16 @@ test('list to detail navigation preserves resolved record parameters', async ({
   await test.step('navigate to the brand analytics detail', async () => {
     await link.click();
     await adminPage.waitForURL((url) => url.pathname === destination);
+    await expect(adminPage.getByTestId('page-header-title')).toHaveText(
+      'Brand Analytics',
+    );
+    // Named after the record that was opened, not a placeholder.
     await expect(
-      adminPage.getByRole('heading', { name: /^(Brand|Brand 1) Analytics$/ }),
-    ).toBeVisible();
+      adminPage.getByRole('heading', {
+        exact: true,
+        name: 'Brand 1 Analytics',
+      }),
+    ).toBeAttached();
   });
   await expectResolvedLinks(adminPage);
   expect(placeholderRequests).toEqual([]);

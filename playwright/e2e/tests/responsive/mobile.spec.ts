@@ -5,7 +5,7 @@ import {
   mockBrandsData,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { brandPath, orgPath } from '../../utils/app-chrome';
+import { brandPath, openMainMenu, orgPath } from '../../utils/app-chrome';
 
 /**
  * E2E Tests for Mobile Responsive Design
@@ -116,6 +116,8 @@ test.describe('Mobile Responsive', () => {
 
       await menuButton.click();
       const menu = page.getByRole('dialog', { name: 'Navigation' });
+      // The Library menu takes the place of the main menu, where Search is.
+      await openMainMenu(menu);
       await menu.getByRole('button', { name: 'Open command palette' }).click();
       await expect(searchField).toBeFocused();
       await page.keyboard.type('Go to Analytics');
