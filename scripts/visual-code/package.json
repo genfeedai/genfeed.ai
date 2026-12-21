@@ -11,6 +11,9 @@
     "three": "0.187.0"
   },
   "overrides": {
-    "cross-spawn": "7.1.2"
+    "cross-spawn": "7.1.2",
+    "ws": "8.23.1",
+    "zod": "4.6.6",
+    "@remotion/studio>semver": "7.8.6"
   }
 }
