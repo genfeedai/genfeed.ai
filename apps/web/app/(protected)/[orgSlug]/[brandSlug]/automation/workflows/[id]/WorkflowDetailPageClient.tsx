@@ -25,6 +25,7 @@ import { useTranslations } from 'next-intl';
 import { WorkflowCanvasTools } from '@/features/workflows/components/editor/WorkflowCanvasTools';
 import { WorkflowEditorContextPanel } from '@/features/workflows/components/editor/WorkflowEditorContextPanel';
 import { WorkflowEditorSectionTopbar } from '@/features/workflows/components/editor/WorkflowEditorSectionTopbar';
+import { WorkflowStepPrice } from '@/features/workflows/components/editor/WorkflowStepPrice';
 import { WorkflowScheduleDialog } from '@/features/workflows/components/schedule/WorkflowScheduleDialog';
 import { useWorkflowRunQuestion } from '@/features/workflows/hooks/use-workflow-run-question';
 import { useCloudWorkflow } from '@/features/workflows/hooks/useCloudWorkflow';
@@ -153,6 +154,7 @@ export default function WorkflowDetailPageClient({
 
   const workflowUiConfig = useMemo<WorkflowUIConfig>(
     () => ({
+      StepPrice: WorkflowStepPrice,
       actionParameterDefaults,
       applyEditOperations,
       confirmRun: askToRun,

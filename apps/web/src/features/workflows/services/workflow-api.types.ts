@@ -241,7 +241,7 @@ export interface WorkflowCreditsEstimate {
 export interface WorkflowCreditsEstimateOptions {
   /** Price a run that starts with these inputs. */
   inputValues?: Record<string, unknown>;
-  /** Price only these steps. Needs `inputValues`. */
+  /** Price only these steps. */
   nodeIds?: string[];
   /** Price the inputs of this saved run, for running it again. */
   runId?: string;

@@ -7,6 +7,8 @@ import {
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WorkflowUIStepPriceProps } from '../provider/types';
+import { WorkflowUIProvider } from '../provider/WorkflowUIProvider';
 import { BaseNode } from './BaseNode';
 
 // Mock ReactFlow
@@ -157,7 +159,8 @@ vi.mock('@genfeedai/ui/primitives/button', () => ({
 }));
 
 // Mock NODE_DEFINITIONS and NodeStatusEnum
-vi.mock('@genfeedai/contracts/types', () => ({
+vi.mock('@genfeedai/contracts/types', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/contracts/types')>()),
   NODE_DEFINITIONS: {
     imageGen: {
       category: 'ai',
@@ -189,6 +192,10 @@ vi.mock('@genfeedai/contracts/types', () => ({
     PROCESSING: 'processing',
   },
 }));
+
+const StepPrice = ({ nodeId }: WorkflowUIStepPriceProps) => (
+  <span>price of {nodeId}</span>
+);
 
 describe('BaseNode', () => {
   const defaultProps = {
@@ -547,6 +554,25 @@ describe('BaseNode', () => {
         error: undefined,
         status: 'processing',
       });
+      expect(mockExecuteNode).toHaveBeenCalledWith('node-1');
+    });
+
+    it('shows the price of the step next to Retry, and still starts on one click', () => {
+      render(
+        <WorkflowUIProvider config={{ StepPrice }}>
+          <BaseNode
+            {...defaultProps}
+            data={{
+              error: 'Transient failure',
+              label: 'Test',
+              status: 'error',
+            }}
+          />
+        </WorkflowUIProvider>,
+      );
+
+      expect(screen.getByText('price of node-1')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(mockExecuteNode).toHaveBeenCalledWith('node-1');
     });
 

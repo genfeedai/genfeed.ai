@@ -1,4 +1,5 @@
 {
+  "stepPrice": "{count, plural, one {{amount} crédit} other {{amount} crédits}}",
   "actionInspector": {
     "account": "Compte",
     "accounts": "Comptes",
