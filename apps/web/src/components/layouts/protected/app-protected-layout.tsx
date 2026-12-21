@@ -172,7 +172,6 @@ function AppLayoutWithDynamicMenu({
     isEditorCanvasRoute,
     isLibraryRoute,
     isMessagesRoute,
-    isOrgRoute,
     isDiscoveryRoute,
     isSettingsRoute,
     isStudioRoute,
@@ -189,7 +188,6 @@ function AppLayoutWithDynamicMenu({
     analyticsMenuItems,
     libraryMenuItems,
     menuItems,
-    orgMenuItems,
     publishingMenuItems,
     discoveryMenuItems,
     secondaryMenuItems,
@@ -309,7 +307,6 @@ function AppLayoutWithDynamicMenu({
         isAnalyticsRoute={isAnalyticsRoute}
         isLibraryRoute={isLibraryRoute}
         isMessagesRoute={isMessagesRoute}
-        isOrgRoute={isOrgRoute}
         isPublishingRoute={isPublishingRoute}
         isDiscoveryRoute={isDiscoveryRoute}
         isSettingsRoute={isSettingsRoute}
@@ -320,7 +317,6 @@ function AppLayoutWithDynamicMenu({
         analyticsMenuItems={analyticsMenuItems}
         libraryMenuItems={libraryMenuItems}
         menuItems={menuItems}
-        orgMenuItems={orgMenuItems}
         publishingMenuItems={publishingMenuItems}
         discoveryMenuItems={discoveryMenuItems}
         secondaryMenuItems={secondaryMenuItems}
@@ -342,7 +338,6 @@ function AppLayoutWithDynamicMenu({
     isLibraryRoute,
     isMessagesInboxRoute,
     isMessagesRoute,
-    isOrgRoute,
     isPublishingRoute,
     isDiscoveryRoute,
     isSettingsRoute,
@@ -352,7 +347,6 @@ function AppLayoutWithDynamicMenu({
     libraryMenuItems,
     menuItems,
     messagesMenuItems,
-    orgMenuItems,
     publishingMenuItems,
     discoveryMenuItems,
     secondaryMenuItems,
@@ -395,9 +389,7 @@ function AppLayoutWithDynamicMenu({
                 ? analyticsMenuItems
                 : isDiscoveryRoute
                   ? discoveryMenuItems
-                  : isOrgRoute
-                    ? orgMenuItems
-                    : menuItems;
+                  : menuItems;
   const shellBanner = (
     <>
       {/* Unconditional: the "Viewing as {user}" state must survive every

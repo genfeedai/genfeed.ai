@@ -12,7 +12,6 @@ import { DISCOVERY_MENU_ITEMS } from './discovery-menu-items.config';
 import { LIBRARY_MENU_ITEMS } from './library-menu-items.config';
 import { APP_MENU_ITEMS } from './menu-items.config';
 import { translateMenuItems, translateMenuLabel } from './menu-labels';
-import { ORG_MENU_ITEMS } from './org-menu-items.config';
 import { PUBLISHING_MENU_ITEMS } from './publishing-menu-items.config';
 import { buildSettingsMenuItems } from './settings-menu-items.config';
 
@@ -29,7 +28,6 @@ const SHELL_MENUS: Record<string, readonly MenuItemConfig[]> = {
   connectors: CONNECTORS_MENU_ITEMS,
   discovery: DISCOVERY_MENU_ITEMS,
   library: LIBRARY_MENU_ITEMS,
-  org: ORG_MENU_ITEMS,
   publishing: PUBLISHING_MENU_ITEMS,
   settingsBrand: buildSettingsMenuItems({
     ...SETTINGS_OPTIONS,
