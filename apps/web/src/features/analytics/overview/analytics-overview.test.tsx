@@ -213,8 +213,13 @@ const mockDataHookOptions = vi.hoisted(() => ({
   topPosts: vi.fn(),
 }));
 
+const mockToolbar = vi.hoisted(() => ({ node: undefined as ReactNode }));
+
 vi.mock('@contexts/analytics/analytics-context', () => ({
   useAnalyticsContext: () => mockAnalyticsContext,
+  useAnalyticsToolbar: (node: ReactNode) => {
+    mockToolbar.node = node;
+  },
 }));
 
 vi.mock('@contexts/user/user-context/user-context', () => ({
@@ -291,7 +296,7 @@ vi.mock('@services/organization/users.service', () => ({
 }));
 
 vi.mock('@/features/analytics/components/AnalyticsReportingFilters', () => ({
-  default: () => null,
+  default: () => <div data-testid="reporting-filters" />,
 }));
 
 vi.mock('@/features/analytics/accounts/analytics-top-accounts', () => ({
@@ -411,6 +416,23 @@ describe('AnalyticsOverview', () => {
     mockDataHookOptions.leaderboards.mockClear();
     mockDataHookOptions.timeseries.mockClear();
     mockDataHookOptions.topPosts.mockClear();
+  });
+
+  it('shows the reporting filters in the page header, not in the content', () => {
+    const html = renderToStaticMarkup(
+      <AnalyticsOverview scope={PageScope.BRAND} />,
+    );
+
+    expect(html).not.toContain('reporting-filters');
+    expect(renderToStaticMarkup(<div>{mockToolbar.node}</div>)).toContain(
+      'reporting-filters',
+    );
+  });
+
+  it('keeps the header free of reporting filters for superadmins', () => {
+    renderToStaticMarkup(<AnalyticsOverview scope={PageScope.SUPERADMIN} />);
+
+    expect(mockToolbar.node).toBeNull();
   });
 
   it('scopes top posts to the selected brand on a brand page', () => {

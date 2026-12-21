@@ -34,6 +34,7 @@ export default function ModelsList({
   rowActions,
   isModelPinned,
   beforeList,
+  dateRange,
   onRefresh,
   usage,
 }: ModelsListProps) {
@@ -321,6 +322,7 @@ export default function ModelsList({
     <AdminModelsToolbar
       category={category}
       overflow={renderOverflow?.(models)}
+      dateRange={dateRange}
       isRefreshing={isRefreshing}
       onRefresh={() => void handleRefresh()}
       onSearch={handleSearchChange}
