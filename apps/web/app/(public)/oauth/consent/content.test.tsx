@@ -3,7 +3,13 @@
 import '@testing-library/jest-dom/vitest';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { getMcpSupportedScopes } from '@genfeedai/helpers/integrations/mcp-resource.helper';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OAuthConsentPage from './page';
@@ -465,7 +471,7 @@ describe('OAuthConsentPage', () => {
     expect(screen.queryByLabelText('Access level')).not.toBeInTheDocument();
   });
 
-  it('always lists the same tiles and greys out what the access level does not grant', async () => {
+  it('groups every permission into what the client gets, what can be added and what is left out', async () => {
     useSearchParamsMock.mockReturnValue(
       oauthParams({ scope: 'videos:read posts:draft' }),
     );
@@ -480,9 +486,30 @@ describe('OAuthConsentPage', () => {
     expect(
       screen.getByRole('checkbox', { name: 'Scheduling' }),
     ).not.toBeChecked();
+    const granted = screen.getByRole('region', {
+      name: 'Claude will have access to',
+    });
+    expect(
+      within(granted)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Videos', 'Drafts']);
+    expect(
+      within(screen.getByRole('region', { name: 'Optional' })).getByRole(
+        'checkbox',
+        { name: 'Scheduling' },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Not included' })).toBeNull();
+
     fireEvent.change(screen.getByLabelText('Access level'), {
       target: { value: 'read' },
     });
+    expect(
+      within(screen.getByRole('region', { name: 'Not included' })).getByText(
+        'Drafts',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText('Scheduling').closest('li')).toHaveAttribute(
       'aria-disabled',
       'true',

@@ -26,6 +26,7 @@ import {
   Wand2,
   Workflow,
 } from 'lucide-react';
+import type { ConsentScopeTile } from '@/features/auth/props/consent-permission-list.props';
 
 const WHITESPACE_RUN_PATTERN = /\s+/;
 
@@ -205,21 +206,15 @@ export function getAddableScopes(
 }
 
 /**
- * Every tile always shows, so the card keeps one size: a tile the chosen
- * access level or endpoint cannot grant is greyed out instead of removed.
+ * Every tile is always returned: one the chosen access level or endpoint
+ * cannot grant is marked disabled instead of removed.
  */
 export function getScopeTiles(
   granted: string[],
   requested: string[],
   accessLevel: AccessLevel,
   accessMode: ReturnType<typeof resolveMcpAccessModeForResource>,
-): {
-  addableScopes: string[];
-  icon: LucideIcon;
-  isDisabled: boolean;
-  isGranted: boolean;
-  key: ConsentTileKey;
-}[] {
+): ConsentScopeTile[] {
   return CONSENT_TILES.map((tile) => {
     const addableScopes = getAccessLevels(
       getAddableScopes(tile, requested, accessMode),
