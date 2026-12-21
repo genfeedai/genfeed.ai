@@ -73,7 +73,7 @@ describe('renderCask', () => {
     const cask = renderCask(manifest());
 
     expect(cask).toContain('strategy :github_releases');
-    expect(cask).not.toContain(':github_latest');
+    expect(cask).not.toContain('strategy :github_latest');
   });
 
   it('restricts the cask to Apple Silicon, matching the only artifact built', () => {
@@ -82,6 +82,20 @@ describe('renderCask', () => {
 
   it('installs the app under its packaged name', () => {
     expect(renderCask(manifest())).toContain('app "Genfeed.app"');
+  });
+
+  it('uses only settings Homebrew still supports', () => {
+    const cask = renderCask(manifest());
+
+    expect(cask).toContain('depends_on macos: :ventura\n');
+    expect(cask).not.toContain('verified:');
+  });
+
+  it('removes the updater caches on zap', () => {
+    const zap = renderCask(manifest()).split('zap trash: [')[1];
+
+    expect(zap).toContain('"~/Library/Caches/@genfeedaidesktop-updater"');
+    expect(zap).toContain('"~/Library/Caches/ai.genfeed.desktop.ShipIt"');
   });
 
   it('rejects an artifact whose filename disagrees with the release version', () => {
