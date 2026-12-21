@@ -8,10 +8,8 @@ import type {
   PublishResult,
 } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { verifyProviderPublish } from '@api/services/integrations/publishers/publisher-verification.util';
-import {
-  SlackApiError,
-  SlackService,
-} from '@api/services/integrations/slack/services/slack.service';
+import { SlackService } from '@api/services/integrations/slack/services/slack.service';
+import { SlackApiError } from '@api/services/integrations/slack/services/slack-api.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { readChannelSettingString } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { ConfigService } from '@libs/config/config.service';

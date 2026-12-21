@@ -10,7 +10,7 @@ import ChatAccountLinkPage from './content';
 
 const CODE = 'a1'.repeat(24);
 const state = vi.hoisted(() => ({
-  claimDiscordAccount: vi.fn(),
+  claimApprovedAccount: vi.fn(),
   code: '',
   confirm: vi.fn(),
   isSignedIn: true,
@@ -35,7 +35,7 @@ vi.mock('@hooks/auth/use-auth-user/use-auth-user', () => ({
 }));
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({
-    claimDiscordAccount: state.claimDiscordAccount,
+    claimApprovedAccount: state.claimApprovedAccount,
     confirm: state.confirm,
     readChallenge: state.readChallenge,
   }),
@@ -71,7 +71,7 @@ describe('ChatAccountLinkPage', () => {
     state.code = CODE;
     state.state = '';
     state.isSignedIn = true;
-    state.claimDiscordAccount.mockReset().mockResolvedValue(undefined);
+    state.claimApprovedAccount.mockReset().mockResolvedValue(undefined);
     state.replace.mockReset();
     state.confirm.mockReset().mockResolvedValue(undefined);
     state.readChallenge.mockReset().mockResolvedValue({
@@ -166,7 +166,7 @@ describe('ChatAccountLinkPage', () => {
       renderPage();
 
       expect(await screen.findByText('Ada')).toBeVisible();
-      expect(state.claimDiscordAccount).toHaveBeenCalledWith(
+      expect(state.claimApprovedAccount).toHaveBeenCalledWith(
         CODE,
         'discord-code',
       );
@@ -181,7 +181,7 @@ describe('ChatAccountLinkPage', () => {
     });
 
     it('reads the link only after Discord named the account', async () => {
-      state.claimDiscordAccount.mockReturnValue(new Promise(() => undefined));
+      state.claimApprovedAccount.mockReturnValue(new Promise(() => undefined));
       renderPage();
 
       expect(await screen.findByText('Checking the link')).toBeVisible();
@@ -198,14 +198,14 @@ describe('ChatAccountLinkPage', () => {
           `/oauth/chat?code=discord-code&state=${CODE}`,
         )}`,
       );
-      expect(state.claimDiscordAccount).not.toHaveBeenCalled();
+      expect(state.claimApprovedAccount).not.toHaveBeenCalled();
     });
 
     it.each([
       ['the person declined in Discord', () => (state.code = '')],
       [
         'a spent link',
-        () => state.claimDiscordAccount.mockRejectedValue(failure(404)),
+        () => state.claimApprovedAccount.mockRejectedValue(failure(404)),
       ],
     ])('says the link no longer works when %s', async (_name, arrange) => {
       arrange();
@@ -213,7 +213,7 @@ describe('ChatAccountLinkPage', () => {
 
       expect(
         await screen.findByText(
-          'Links work once and for a short time. Connect Discord again from your personal settings in Genfeed.',
+          'Links work once and for a short time. Connect the app again from your personal settings in Genfeed.',
         ),
       ).toBeVisible();
       expect(state.readChallenge).not.toHaveBeenCalled();
@@ -221,13 +221,13 @@ describe('ChatAccountLinkPage', () => {
     });
 
     it('offers another try when Discord did not answer', async () => {
-      state.claimDiscordAccount.mockRejectedValueOnce(failure(502));
+      state.claimApprovedAccount.mockRejectedValueOnce(failure(502));
       renderPage();
 
       fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 
       expect(await screen.findByText('Ada')).toBeVisible();
-      expect(state.claimDiscordAccount).toHaveBeenCalledTimes(2);
+      expect(state.claimApprovedAccount).toHaveBeenCalledTimes(2);
     });
   });
 });

@@ -50,6 +50,34 @@ messaging paths.
 When reinstalling a Slack application, validate the resulting workspace and
 channel identities before re-enabling automated sends.
 
+People talk to the Genfeed agent on Slack through the same Slack app. Chat
+needs `SLACK_SIGNING_SECRET` besides the OAuth values:
+
+```dotenv
+SLACK_CLIENT_ID=your_client_id
+SLACK_CLIENT_SECRET=your_client_secret
+SLACK_SIGNING_SECRET=your_signing_secret
+```
+
+Slack delivers events and button presses to `POST /v1/webhooks/bot/slack` on
+the API. Enter that address, starting with the value of
+`GENFEEDAI_WEBHOOKS_URL`, as both the Event Subscriptions Request URL and the
+Interactivity Request URL. Genfeed checks Slack's signature with the signing
+secret and rejects every request that does not match, the URL check included.
+Subscribe to the `message.im` and `app_mention` bot events, add the
+`im:history`, `im:write` and `app_mentions:read` bot scopes, and allow
+messages in the App Home's Messages tab. For linking, add `GENFEEDAI_APP_URL`
+followed by `/oauth/chat` as a redirect URL; Genfeed signs the person in with
+Slack using the `openid` and `profile` scopes.
+
+A workspace can chat once a brand has connected Slack in it: Genfeed answers
+with that installation's bot token. To talk to the Genfeed agent, connect Slack
+under Chat apps in your settings and sign in with Slack, then write to the app
+in its direct messages. When you mention the app in a channel, only you see a
+note pointing you to your direct messages, where your answers and their
+buttons arrive. Guests from another workspace in a shared channel cannot use
+it. The conversation also appears in your Genfeed threads.
+
 ## Telegram
 
 Telegram uses `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and

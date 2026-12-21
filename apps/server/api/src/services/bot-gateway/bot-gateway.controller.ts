@@ -10,6 +10,7 @@ import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service'
 import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
 import { WhatsappChatTransport } from '@api/services/bot-gateway/chat/whatsapp-chat.transport';
 import { DiscordChatInteractionsService } from '@api/services/bot-gateway/services/discord-chat-interactions.service';
+import { SlackChatEventsService } from '@api/services/bot-gateway/services/slack-chat-events.service';
 import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import { readWhatsappSender } from '@api/services/bot-gateway/whatsapp-inbound.util';
 import {
@@ -52,6 +53,7 @@ export class BotGatewayController {
     private readonly discordAdapter: DiscordBotAdapter,
     private readonly discordChat: DiscordChatInteractionsService,
     private readonly slackAdapter: SlackBotAdapter,
+    private readonly slackChat: SlackChatEventsService,
     private readonly telegramAdapter: TelegramBotAdapter,
     private readonly telegramGroupConnect: TelegramGroupConnectService,
     private readonly telegramChat: TelegramChatTransport,
@@ -320,17 +322,12 @@ export class BotGatewayController {
   @Post('slack')
   async handleSlackEvent(
     @Req() request: RawBodyRequest<Request>,
-    @Body() body: Record<string, unknown>, // body-validation-audit: ignore - the Slack signature is verified before the adapter reads the command; only the URL challenge is answered earlier
+    @Body() body: Record<string, unknown>, // body-validation-audit: ignore - the Slack signature over the raw body is verified before anything reads the event, the press or the command
     @Headers('x-slack-signature') signature: string,
     @Headers('x-slack-request-timestamp') timestamp: string,
+    @Res({ passthrough: true }) httpResponse: Response,
   ): Promise<Record<string, unknown>> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    // Handle URL verification challenge
-    if (body.type === 'url_verification') {
-      this.loggerService.log(`${url} responding to Slack URL verification`);
-      return { challenge: body.challenge };
-    }
 
     const rawBody = request.rawBody;
     if (!rawBody) {
@@ -357,9 +354,29 @@ export class BotGatewayController {
       );
     }
 
+    // Slack signs the URL challenge too, so it is answered once verified.
+    if (body.type === 'url_verification') {
+      this.loggerService.log(`${url} responding to Slack URL verification`);
+      return { challenge: body.challenge };
+    }
+
     this.loggerService.log(`${url} received Slack event`, {
       type: body.type || body.command,
     });
+
+    // A button press comes as a form whose `payload` field holds the JSON.
+    const event =
+      typeof body.payload === 'string' ? this.readSlackPayload(body) : body;
+    const answer = await this.slackChat.answer(event);
+    if (answer) {
+      // Slack sends the event again unless it has a 200 within 3 seconds.
+      httpResponse.once('finish', () => {
+        answer.afterReply().catch((error: unknown) => {
+          this.loggerService.error(`${url} Slack chat failed`, error);
+        });
+      });
+      return { ok: true };
+    }
 
     const interactionType = this.slackAdapter.getInteractionType(body);
 
@@ -392,5 +409,13 @@ export class BotGatewayController {
     }
 
     return { ok: true };
+  }
+
+  private readSlackPayload(body: Record<string, unknown>): unknown {
+    try {
+      return JSON.parse(String(body.payload));
+    } catch {
+      throw new BadRequestException('Invalid request: unreadable payload');
+    }
   }
 }

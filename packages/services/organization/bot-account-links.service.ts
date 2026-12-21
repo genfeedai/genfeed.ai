@@ -64,15 +64,15 @@ export class BotAccountLinksService extends HTTPBaseService {
   }
 
   /**
-   * Discord sent the person back with its one-time code; the server asks
-   * Discord which account approved and attaches it to the link.
+   * Discord or Slack sent the person back with its one-time code; the server
+   * asks the chat app which account approved and attaches it to the link.
    */
-  async claimDiscordAccount(
+  async claimApprovedAccount(
     code: string,
     authorizationCode: string,
   ): Promise<void> {
     await this.instance.post(
-      'discord',
+      'approvals',
       { authorizationCode, code },
       SURFACE_HANDLED_ERRORS,
     );

@@ -1,7 +1,5 @@
-import {
-  SlackApiError,
-  SlackService,
-} from '@api/services/integrations/slack/services/slack.service';
+import { SlackService } from '@api/services/integrations/slack/services/slack.service';
+import { SlackApiError } from '@api/services/integrations/slack/services/slack-api.util';
 import { asConfigService } from '@libs/config/config.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';

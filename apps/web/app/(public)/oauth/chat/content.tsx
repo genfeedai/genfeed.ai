@@ -28,17 +28,18 @@ const CODE_PATTERN = /^[a-f0-9]{48}$/;
  * Where the private link from a chat app lands. The signed-in person sees
  * which chat account asked and connects it to the workspace they work in.
  *
- * Discord comes back here too, after the person approved Genfeed there: the
- * link code is then in `state` and Discord's own one-time code in `code`.
+ * Discord and Slack come back here too, after the person approved Genfeed
+ * there: the link code is then in `state` and the chat app's own one-time
+ * code in `code`.
  */
 export default function ChatAccountLinkPage() {
   const translate = useTranslations('common.oauth.chat');
   const router = useRouter();
   const params = useSearchParams();
-  const discordState = params.get('state') ?? '';
-  const isFromDiscord = CODE_PATTERN.test(discordState);
-  const code = isFromDiscord ? discordState : (params.get('code') ?? '');
-  const discordCode = isFromDiscord ? (params.get('code') ?? '') : '';
+  const approvalState = params.get('state') ?? '';
+  const isFromApproval = CODE_PATTERN.test(approvalState);
+  const code = isFromApproval ? approvalState : (params.get('code') ?? '');
+  const approvalCode = isFromApproval ? (params.get('code') ?? '') : '';
   const isCodeValid = CODE_PATTERN.test(code);
   const { isLoaded, isSignedIn, userId } = useAuthIdentity();
   const { user } = useAuthUser();
@@ -46,30 +47,30 @@ export default function ChatAccountLinkPage() {
     BotAccountLinksService.getInstance(token),
   );
 
-  const discordClaim = useQuery({
+  const approvalClaim = useQuery({
     enabled:
-      isLoaded && Boolean(isSignedIn) && isCodeValid && Boolean(discordCode),
+      isLoaded && Boolean(isSignedIn) && isCodeValid && Boolean(approvalCode),
     gcTime: 0,
     queryFn: async () => {
-      await (await getService()).claimDiscordAccount(code, discordCode);
-      // Discord's code is spent: a reload now reads the link like any other.
+      await (await getService()).claimApprovedAccount(code, approvalCode);
+      // The chat app's code is spent: a reload now reads the link like any other.
       router.replace(`${APP_ROUTES.OAUTH_CHAT}?code=${code}`);
       return true;
     },
-    queryKey: ['bot-account-link-discord', userId, code, discordCode],
-    // Discord's code works once.
+    queryKey: ['bot-account-link-approval', userId, code, approvalCode],
+    // The chat app's code works once.
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
     retry: false,
   });
-  const isDiscordClaimed = discordClaim.isSuccess;
+  const isApprovalClaimed = approvalClaim.isSuccess;
 
   const challenge = useQuery({
     enabled:
       isLoaded &&
       Boolean(isSignedIn) &&
       isCodeValid &&
-      (!isFromDiscord || isDiscordClaimed),
+      (!isFromApproval || isApprovalClaimed),
     gcTime: 0,
     queryFn: async ({ signal }) =>
       (await getService()).readChallenge(code, signal),
@@ -87,13 +88,13 @@ export default function ChatAccountLinkPage() {
   const platform = formatChatAppLabel(challenge.data?.platform) ?? '';
   const email = user?.primaryEmailAddress?.emailAddress;
   const confirmStatus = confirm.error ? getErrorStatus(confirm.error) : null;
-  const claimStatus = discordClaim.error
-    ? getErrorStatus(discordClaim.error)
+  const claimStatus = approvalClaim.error
+    ? getErrorStatus(approvalClaim.error)
     : null;
   const isLinkSpent =
     !isCodeValid ||
-    // The person did not approve Genfeed in Discord.
-    (isFromDiscord && !discordCode) ||
+    // The person did not approve Genfeed in the chat app.
+    (isFromApproval && !approvalCode) ||
     claimStatus === 404 ||
     confirmStatus === 404 ||
     (challenge.error && getErrorStatus(challenge.error) === 404) ||
@@ -113,8 +114,8 @@ export default function ChatAccountLinkPage() {
       return (
         <OAuthConsentStep
           description={translate(
-            isFromDiscord
-              ? 'expired.discordDescription'
+            isFromApproval
+              ? 'expired.approvalDescription'
               : 'expired.description',
           )}
           icon={<CircleX className="size-4 text-destructive" />}
@@ -123,8 +124,8 @@ export default function ChatAccountLinkPage() {
       );
     }
     if (!isSignedIn) {
-      const query = isFromDiscord
-        ? `code=${encodeURIComponent(discordCode)}&state=${code}`
+      const query = isFromApproval
+        ? `code=${encodeURIComponent(approvalCode)}&state=${code}`
         : `code=${code}`;
       const callbackUrl = encodeURIComponent(
         `${APP_ROUTES.OAUTH_CHAT}?${query}`,
@@ -143,7 +144,7 @@ export default function ChatAccountLinkPage() {
         </>
       );
     }
-    if (discordClaim.error) {
+    if (approvalClaim.error) {
       return (
         <>
           <OAuthConsentStep
@@ -153,8 +154,8 @@ export default function ChatAccountLinkPage() {
           />
           <Button
             className="w-full"
-            isLoading={discordClaim.isFetching}
-            onClick={() => void discordClaim.refetch()}
+            isLoading={approvalClaim.isFetching}
+            onClick={() => void approvalClaim.refetch()}
             withWrapper={false}
           >
             {translate('tryAgain')}

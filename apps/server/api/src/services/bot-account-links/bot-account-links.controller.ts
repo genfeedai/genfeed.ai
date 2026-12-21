@@ -8,7 +8,7 @@ import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenan
 import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
 import {
   BotAccountLinkCodeDto,
-  ClaimDiscordAccountDto,
+  ClaimApprovedAccountDto,
   ConnectXAccountDto,
   StartBotAccountLinkDto,
 } from '@api/services/bot-account-links/dto/bot-account-link.dto';
@@ -101,19 +101,19 @@ export class BotAccountLinksController {
     return this.links.confirm(dto.code, ownerOf(user));
   }
 
-  @Post('discord')
+  @Post('approvals')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 8, scope: 'ip', windowMs: 60000 })
   @ApiOperation({
-    summary: 'Answer a one-time link with the Discord account that approved it',
+    summary: 'Answer a one-time link with the chat account that approved it',
   })
   @LogMethod({ logEnd: false, logError: true, logStart: false })
-  claimDiscordAccount(
+  claimApprovedAccount(
     @CurrentUser() user: User,
-    @Body() dto: ClaimDiscordAccountDto,
+    @Body() dto: ClaimApprovedAccountDto,
   ): Promise<void> {
-    return this.links.claimFromDiscord(
+    return this.links.claimFromApproval(
       dto.code,
       dto.authorizationCode,
       ownerOf(user),

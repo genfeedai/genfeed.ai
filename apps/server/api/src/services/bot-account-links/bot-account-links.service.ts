@@ -14,6 +14,7 @@ import type {
 } from '@api/services/bot-account-links/interfaces/bot-account-link.interface';
 import { CacheService } from '@api/services/cache/cache.service';
 import { DiscordBotApiService } from '@api/services/integrations/discord/services/discord-bot-api.service';
+import { SlackBotApiService } from '@api/services/integrations/slack/services/slack-bot-api.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
@@ -66,6 +67,15 @@ const START_SETTINGS = new Map([
       'DISCORD_CLIENT_SECRET',
       'DISCORD_PUBLIC_KEY',
       'GENFEEDAI_APP_URL',
+    ] as const,
+  ],
+  [
+    CredentialPlatform.SLACK,
+    [
+      'GENFEEDAI_APP_URL',
+      'SLACK_CLIENT_ID',
+      'SLACK_CLIENT_SECRET',
+      'SLACK_SIGNING_SECRET',
     ] as const,
   ],
   [
@@ -134,6 +144,7 @@ export class BotAccountLinksService {
     private readonly configService: ConfigService,
     private readonly discordApi: DiscordBotApiService,
     private readonly platformSettings: PlatformSettingsService,
+    private readonly slackApi: SlackBotApiService,
   ) {}
 
   /**
@@ -230,12 +241,23 @@ export class BotAccountLinksService {
         client_id: String(this.configService.get('DISCORD_CLIENT_ID')),
         integration_type: '1',
         prompt: 'consent',
-        redirect_uri: this.discordRedirectUri(),
+        redirect_uri: this.approvalRedirectUri(),
         response_type: 'code',
         scope: 'identify applications.commands',
         state: code,
       });
       return `https://discord.com/oauth2/authorize?${query.toString()}`;
+    }
+    if (platform === CredentialPlatform.SLACK) {
+      // Sign in with Slack names the person and their workspace.
+      const query = new URLSearchParams({
+        client_id: String(this.configService.get('SLACK_CLIENT_ID')),
+        redirect_uri: this.approvalRedirectUri(),
+        response_type: 'code',
+        scope: 'openid profile',
+        state: code,
+      });
+      return `https://slack.com/openid/connect/authorize?${query.toString()}`;
     }
     if (platform === CredentialPlatform.WHATSAPP) {
       const number = String(
@@ -265,37 +287,59 @@ export class BotAccountLinksService {
   }
 
   /**
-   * Discord sent the person back from approving the app. Discord itself names
-   * the account, and only the person who started the link can answer it, so a
-   * page opened with someone else's approval links nothing. This runs in the
-   * person's own workspace, so a Discord account linked in another one is
-   * refused when they confirm, as for X.
+   * Discord or Slack sent the person back from approving the app. The chat
+   * app itself names the account, and only the person who started the link
+   * can answer it, so a page opened with someone else's approval links
+   * nothing. This runs in the person's own workspace, so a chat account
+   * linked in another one is refused when they confirm, as for X.
    */
-  async claimFromDiscord(
+  async claimFromApproval(
     code: string,
     authorizationCode: string,
     actor: BotAccountOwner,
   ): Promise<void> {
     const challenge = this.assertReadable(await this.readPending(code), actor);
-    if (
-      !challenge.issuer ||
-      challenge.sender ||
-      challenge.platform !== CredentialPlatform.DISCORD
-    ) {
+    if (!challenge.issuer || challenge.sender) {
       throw new NotFoundException('Link');
     }
-    const user = await this.discordApi.readAuthorizingUser(
+    const identity = await this.readApprovingAccount(
+      challenge.platform,
       authorizationCode,
-      this.discordRedirectUri(),
     );
-    const isAnswered = await this.answer(code, challenge, {
-      platform: CredentialPlatform.DISCORD,
-      remoteLabel: user.globalName || user.username,
-      remoteUserId: user.id,
-    });
+    const isAnswered = await this.answer(code, challenge, identity);
     if (!isAnswered) {
       throw new NotFoundException('Link');
     }
+  }
+
+  private async readApprovingAccount(
+    platform: CredentialPlatform,
+    authorizationCode: string,
+  ): Promise<BotChatIdentity> {
+    if (platform === CredentialPlatform.DISCORD) {
+      const user = await this.discordApi.readAuthorizingUser(
+        authorizationCode,
+        this.approvalRedirectUri(),
+      );
+      return {
+        platform,
+        remoteLabel: user.globalName || user.username,
+        remoteUserId: user.id,
+      };
+    }
+    if (platform === CredentialPlatform.SLACK) {
+      const user = await this.slackApi.readAuthorizingUser(
+        authorizationCode,
+        this.approvalRedirectUri(),
+      );
+      return {
+        platform,
+        ...(user.name ? { remoteLabel: user.name } : {}),
+        // A Slack user id is only unique in its workspace.
+        remoteUserId: `${user.teamId}:${user.userId}`,
+      };
+    }
+    throw new NotFoundException('Link');
   }
 
   /** The chat answered a code from Genfeed. Only its first answer counts. */
@@ -536,8 +580,8 @@ export class BotAccountLinksService {
     );
   }
 
-  /** The page Discord sends the person back to; it must match exactly. */
-  private discordRedirectUri(): string {
+  /** The page Discord and Slack send the person back to; it must match exactly. */
+  private approvalRedirectUri(): string {
     return `${this.appUrl()}/oauth/chat`;
   }
 

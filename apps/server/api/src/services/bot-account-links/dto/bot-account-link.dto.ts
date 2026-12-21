@@ -8,6 +8,7 @@ export class StartBotAccountLinkDto {
   @IsIn([
     CredentialPlatform.DISCORD,
     CredentialPlatform.FACEBOOK,
+    CredentialPlatform.SLACK,
     CredentialPlatform.TELEGRAM,
     CredentialPlatform.WHATSAPP,
   ])
@@ -25,8 +26,8 @@ export class BotAccountLinkCodeDto {
   code!: string;
 }
 
-/** The code Discord sent back after the person approved the app. */
-export class ClaimDiscordAccountDto extends BotAccountLinkCodeDto {
+/** The code Discord or Slack sent back after the person approved the app. */
+export class ClaimApprovedAccountDto extends BotAccountLinkCodeDto {
   @IsString()
   @MinLength(1)
   @MaxLength(200)

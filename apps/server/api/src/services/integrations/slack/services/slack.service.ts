@@ -3,21 +3,28 @@ import type {
   ProviderVerificationPage,
 } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import { PROVIDER_VERIFICATION_PAGE_SIZE } from '@api/services/integrations/publishers/publisher-verification.util';
+import type { SlackResponse } from '@api/services/integrations/slack/services/slack-api.types';
+import {
+  SLACK_API_URL,
+  SlackApiError,
+  sendSlackRequest,
+} from '@api/services/integrations/slack/services/slack-api.util';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import type { AxiosResponse } from 'axios';
-import { firstValueFrom, type Observable } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 
 const SLACK_AUTHORIZE_URL = 'https://slack.com/oauth/v2/authorize';
-const SLACK_API_URL = 'https://slack.com/api';
 
 /**
  * Bot scopes: post (`chat:write`, and `chat:write.public` so a public channel
  * needs no invite), list the channels to pick from, and read channel history
- * so an unconfirmed post can be looked up before a retry.
+ * so an unconfirmed post can be looked up before a retry. The chat with the
+ * Genfeed agent reads direct messages (`im:history`) and mentions
+ * (`app_mentions:read`), and opens a direct message to answer privately
+ * (`im:write`).
  */
 const SLACK_BOT_SCOPES = [
   'chat:write',
@@ -26,6 +33,9 @@ const SLACK_BOT_SCOPES = [
   'groups:read',
   'channels:history',
   'groups:history',
+  'im:history',
+  'im:write',
+  'app_mentions:read',
 ];
 
 export interface SlackInstallation {
@@ -39,83 +49,6 @@ export interface SlackChannel {
   id: string;
   isPrivate: boolean;
   name: string;
-}
-
-/**
- * What a failed Slack call means. Slack answers most failures with HTTP 200
- * and a documented `error` code; a rate limit is HTTP 429 with `Retry-After`.
- */
-export type SlackApiFailureKind =
-  /** `token_revoked`, `account_inactive`, `invalid_auth`. */
-  | 'token_revoked'
-  /** `not_in_channel`, `channel_not_found`, `is_archived`. */
-  | 'channel_unavailable'
-  /** HTTP 429 (or `ratelimited`): wait `retryAfterMs`. */
-  | 'rate_limited'
-  /** Any other documented error: Slack refused this message. */
-  | 'rejected'
-  /** 5xx or no answer: the message may or may not have been posted. */
-  | 'unavailable';
-
-const FAILURE_CODES: Record<SlackApiFailureKind, string> = {
-  channel_unavailable: 'channel_disconnected',
-  rate_limited: 'rate_limited',
-  rejected: 'content_rejected',
-  token_revoked: 'channel_disconnected',
-  unavailable: 'provider_unavailable',
-};
-
-const TOKEN_ERRORS = new Set([
-  'token_revoked',
-  'account_inactive',
-  'invalid_auth',
-]);
-const CHANNEL_ERRORS = new Set([
-  'not_in_channel',
-  'channel_not_found',
-  'is_archived',
-]);
-
-export class SlackApiError extends Error {
-  readonly code: string;
-  readonly isRetryable: boolean;
-
-  constructor(
-    message: string,
-    readonly kind: SlackApiFailureKind,
-    readonly statusCode: number | undefined,
-    readonly retryAfterMs?: number,
-  ) {
-    super(message);
-    this.name = 'SlackApiError';
-    this.code = FAILURE_CODES[kind];
-    this.isRetryable = kind === 'rate_limited' || kind === 'unavailable';
-  }
-}
-
-interface SlackResponse {
-  channel?: unknown;
-  channels?: unknown;
-  error?: string;
-  messages?: unknown;
-  ok?: boolean;
-  permalink?: string;
-  response_metadata?: { next_cursor?: string };
-  ts?: string;
-}
-
-function classifyError(error: string | undefined): SlackApiFailureKind {
-  if (error === 'ratelimited' || error === 'rate_limited')
-    return 'rate_limited';
-  if (error && TOKEN_ERRORS.has(error)) return 'token_revoked';
-  if (error && CHANNEL_ERRORS.has(error)) return 'channel_unavailable';
-  return 'rejected';
-}
-
-function readRetryAfterMs(headers: unknown): number | undefined {
-  if (!isRecord(headers)) return undefined;
-  const seconds = Number(headers['retry-after']);
-  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
 }
 
 @Traced()
@@ -337,7 +270,7 @@ export class SlackService {
     method: string,
     params: Record<string, unknown>,
   ): Promise<SlackResponse> {
-    return this.send(method, () =>
+    return sendSlackRequest(method, () =>
       this.httpService.get<SlackResponse>(`${SLACK_API_URL}/${method}`, {
         headers: { Authorization: `Bearer ${botToken}` },
         params,
@@ -351,7 +284,7 @@ export class SlackService {
     method: string,
     params: Record<string, unknown>,
   ): Promise<SlackResponse> {
-    return this.send(method, () =>
+    return sendSlackRequest(method, () =>
       this.httpService.post<SlackResponse>(
         `${SLACK_API_URL}/${method}`,
         params,
@@ -363,56 +296,6 @@ export class SlackService {
           validateStatus: () => true,
         },
       ),
-    );
-  }
-
-  private async send(
-    method: string,
-    request: () => Observable<AxiosResponse<SlackResponse>>,
-  ): Promise<SlackResponse> {
-    let statusCode: number | undefined;
-    let data: SlackResponse | undefined;
-    let retryAfterMs: number | undefined;
-    try {
-      const response = await firstValueFrom(request());
-      statusCode = response.status;
-      data = response.data;
-      retryAfterMs = readRetryAfterMs(response.headers);
-    } catch (error: unknown) {
-      throw new SlackApiError(
-        `Slack ${method} did not answer: ${error instanceof Error ? error.name : 'request failed'}`,
-        'unavailable',
-        undefined,
-      );
-    }
-
-    if (statusCode === 429) {
-      throw new SlackApiError(
-        `Slack rate limit on ${method}`,
-        'rate_limited',
-        429,
-        retryAfterMs,
-      );
-    }
-    if (statusCode !== undefined && statusCode >= 500) {
-      throw new SlackApiError(
-        `Slack ${method} is unavailable`,
-        'unavailable',
-        statusCode,
-      );
-    }
-    if (data?.ok) {
-      return data;
-    }
-
-    const kind = classifyError(data?.error);
-    throw new SlackApiError(
-      kind === 'rate_limited'
-        ? `Slack rate limit on ${method}`
-        : `Slack ${method} failed: ${data?.error ?? `HTTP ${statusCode ?? 'unknown'}`}`,
-      kind,
-      statusCode,
-      kind === 'rate_limited' ? retryAfterMs : undefined,
     );
   }
 }
