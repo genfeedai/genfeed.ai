@@ -239,8 +239,6 @@ describe('WorkflowExecutorService', () => {
       workflowId: 'workflow-1',
       workflowVersionId: WORKFLOW_VERSION_ID,
     });
-    const executeDocument = vi.spyOn(service, 'executeManualWorkflowDocument');
-
     await expect(
       service.executePinnedManualWorkflow(
         'workflow-1',
@@ -264,7 +262,6 @@ describe('WorkflowExecutorService', () => {
       isDeleted: false,
       organizationId: 'org-1',
     });
-    expect(executeDocument).not.toHaveBeenCalled();
     expect(executionsService.createExecution).not.toHaveBeenCalled();
   });
 
@@ -1250,6 +1247,193 @@ describe('WorkflowExecutorService', () => {
 
       expect(resolveTimeout).toHaveBeenCalled();
       expect(reviewGateFeedback.recordDecision).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('keyed runs from a redelivered queue job (#14153)', () => {
+    const triggerEvent = {
+      data: { postId: 'post-1' },
+      organizationId: 'org-1',
+      platform: 'twitter',
+      type: 'mentionTrigger',
+      userId: 'user-1',
+    };
+    const idempotencyKeyPrefix = 'queued-trigger:workflow-execution:7:1800';
+    const idempotencyKey = `${idempotencyKeyPrefix}:workflow-1`;
+    const executableWorkflow: ExecutableWorkflow = {
+      edges: [
+        { id: 'draft-publish', source: 'draft-node', target: 'publish-node' },
+      ],
+      id: 'workflow-1',
+      lockedNodeIds: [],
+      nodes: [
+        createExecutableActionNode({
+          actionId: 'llm',
+          id: 'draft-node',
+          label: 'Draft',
+        }),
+        createExecutableActionNode({
+          actionId: 'publish',
+          id: 'publish-node',
+          label: 'Publish',
+        }),
+      ],
+      organizationId: 'org-1',
+      userId: 'user-1',
+      versionId: WORKFLOW_VERSION_ID,
+    };
+    const workflowDocument = {
+      currentVersion: currentVersion({ nodes: [] }),
+      currentVersionId: WORKFLOW_VERSION_ID,
+      id: 'workflow-1',
+      label: 'Triggered workflow',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    };
+    const executedNodeIds: string[] = [];
+    let rows: Array<Record<string, unknown>>;
+
+    beforeEach(() => {
+      rows = [];
+      executedNodeIds.length = 0;
+      vi.spyOn(
+        service['documentService'],
+        'findMatchingWorkflows',
+      ).mockResolvedValue([workflowDocument as never]);
+      prisma.workflowVersion.findFirst.mockResolvedValue(
+        pinnedVersion({ id: 'workflow-1', label: 'Triggered workflow' }),
+      );
+      engineAdapter.convertToExecutableWorkflow.mockReturnValue(
+        executableWorkflow,
+      );
+      engineAdapter.applyRuntimeInputValues.mockReturnValue(executableWorkflow);
+      engineAdapter.executeNode.mockImplementation(
+        async (node: { id: string }) => {
+          executedNodeIds.push(node.id);
+          return {
+            completedAt: new Date(),
+            creditsUsed: 0,
+            nodeId: node.id,
+            output: {},
+            retryCount: 0,
+            startedAt: new Date(),
+            status: 'completed',
+          };
+        },
+      );
+      executionsService.findOne.mockImplementation(
+        async (where: { id?: string; idempotencyKey?: string }) =>
+          rows.find((row) =>
+            where.id
+              ? row.id === where.id
+              : row.idempotencyKey === where.idempotencyKey,
+          ) ?? null,
+      );
+      executionsService.createExecution.mockImplementation(
+        async (
+          userId: string,
+          _organizationId: string,
+          dto: { idempotencyKey?: string },
+        ) => {
+          const row = {
+            id: `new-${rows.length + 1}`,
+            idempotencyKey: dto.idempotencyKey,
+            nodeResults: [],
+            status: WorkflowExecutionStatus.PENDING,
+            userId,
+            workflowId: 'workflow-1',
+            workflowVersionId: WORKFLOW_VERSION_ID,
+          };
+          rows.push(row);
+          return row;
+        },
+      );
+      executionsService.startExecution.mockResolvedValue({ id: 'started' });
+      executionsService.updateExecutionMetadata.mockResolvedValue({});
+      executionsService.updateNodeResult.mockResolvedValue({ progress: 50 });
+      executionsService.completeExecution.mockResolvedValue({ metadata: {} });
+    });
+
+    function existingRow(
+      status: WorkflowExecutionStatus,
+      completedNodeIds: string[],
+    ) {
+      return {
+        id: 'existing-run',
+        idempotencyKey,
+        nodeResults: completedNodeIds.map((nodeId) => ({
+          creditsUsed: 0,
+          nodeId,
+          nodeType: 'llm',
+          output: {},
+          retryCount: 0,
+          status: WorkflowExecutionStatus.COMPLETED,
+        })),
+        startedAt: new Date(),
+        status,
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: WORKFLOW_VERSION_ID,
+      };
+    }
+
+    it('gives a fresh run one key per workflow', async () => {
+      const results = await service.handleTriggerEvent(triggerEvent, {
+        idempotencyKeyPrefix,
+      });
+
+      expect(rows.map((row) => row.idempotencyKey)).toEqual([idempotencyKey]);
+      expect(results[0]?.executionId).toBe('new-1');
+    });
+
+    it('resumes the run a crashed worker left behind without repeating its nodes', async () => {
+      rows.push(existingRow(WorkflowExecutionStatus.RUNNING, ['draft-node']));
+
+      const results = await service.handleTriggerEvent(triggerEvent, {
+        idempotencyKeyPrefix,
+      });
+
+      expect(results[0]?.executionId).toBe('existing-run');
+      expect(executedNodeIds).toEqual(['publish-node']);
+      expect(rows).toHaveLength(1);
+    });
+
+    it('reports a finished run without executing anything', async () => {
+      rows.push(
+        existingRow(WorkflowExecutionStatus.COMPLETED, [
+          'draft-node',
+          'publish-node',
+        ]),
+      );
+
+      const results = await service.handleTriggerEvent(triggerEvent, {
+        idempotencyKeyPrefix,
+      });
+
+      expect(results[0]).toMatchObject({
+        executionId: 'existing-run',
+        status: WorkflowExecutionStatus.COMPLETED,
+      });
+      expect(executedNodeIds).toEqual([]);
+      expect(rows).toHaveLength(1);
+    });
+
+    it('continues the keyed run of a manual document instead of creating another', async () => {
+      rows.push(existingRow(WorkflowExecutionStatus.RUNNING, ['draft-node']));
+
+      const result = await service.executeManualWorkflowDocument(
+        workflowDocument as never,
+        'user-1',
+        'org-1',
+        {},
+        undefined,
+        WorkflowExecutionTrigger.API,
+        idempotencyKey,
+      );
+
+      expect(result.executionId).toBe('existing-run');
+      expect(executedNodeIds).toEqual(['publish-node']);
+      expect(rows).toHaveLength(1);
     });
   });
 

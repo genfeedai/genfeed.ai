@@ -36,6 +36,7 @@ import {
   reopenRetryableFailedNodes,
   restorePersistedGraphBranches,
 } from '@api/collections/workflows/utils/workflow-node-retry-eligibility.util';
+import { findParkedRunResult } from '@api/collections/workflows/utils/workflow-parked-run.util';
 import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
 import { workflowGenerationOperationId } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
@@ -164,6 +165,10 @@ export class WorkflowNodeGraphRunnerService {
       return initialized.result;
     }
     const state = initialized.state;
+    const parked = await findParkedRunResult(state, this.executionsService);
+    if (parked) {
+      return parked;
+    }
     const pending = [...state.executionOrder];
     let earlyReturnResult: ExecutionRunResult | undefined;
     for (;;) {
