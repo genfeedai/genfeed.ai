@@ -330,6 +330,23 @@ describe('AgentThreadEngineService', () => {
       );
     });
 
+    it('reads no more events than the page asks for', async () => {
+      mockPrisma.agentThreadEvent.findMany.mockImplementationOnce(
+        async ({ take }: { take?: number }) =>
+          [1, 2, 3].map((sequence) => ({ sequence, data: {} })).slice(0, take),
+      );
+
+      const result = await service.listEvents(
+        threadId,
+        orgId,
+        undefined,
+        userId,
+        2,
+      );
+
+      expect(result.map((event) => event.sequence)).toEqual([1, 2]);
+    });
+
     it('throws BadRequestException for invalid threadId', async () => {
       await expect(
         service.listEvents('bad', orgId, undefined, userId),

@@ -30,6 +30,10 @@ import {
   resolveInputContinuationContent,
   toInputRequestResponse,
 } from '@api/services/agent-threading/utils/agent-input-request-response.util';
+import {
+  AGENT_THREAD_EVENTS_HAS_MORE_HEADER,
+  AGENT_THREAD_EVENTS_MAX_PAGE_SIZE,
+} from '@genfeedai/contracts/constants/agent-thread-events.constant';
 import { AgentThreadSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -40,10 +44,19 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+
+/** A requested page is never larger than the maximum; anything else means it. */
+function resolveEventPageSize(limit: string): number {
+  const requested = Number.parseInt(limit, 10);
+  return requested > 0
+    ? Math.min(requested, AGENT_THREAD_EVENTS_MAX_PAGE_SIZE)
+    : AGENT_THREAD_EVENTS_MAX_PAGE_SIZE;
+}
 
 @ApiTags('Agent Threads')
 @FeatureFlag('agent')
@@ -196,7 +209,9 @@ export class AgentThreadRuntimeController {
   async listEvents(
     @Param('threadId') threadId: string,
     @CurrentUser() user: User,
+    @Res({ passthrough: true }) response: Response,
     @Query('afterSequence') afterSequence?: string,
+    @Query('limit') limit?: string,
   ) {
     try {
       const organizationId = this.resolveOrganizationId(user);
@@ -205,14 +220,26 @@ export class AgentThreadRuntimeController {
         organizationId,
         threadId,
       );
+      // Paging is opt-in: a caller that sends no `limit` does not read the
+      // has-more header, so it keeps receiving the whole log.
+      const pageSize =
+        limit === undefined ? undefined : resolveEventPageSize(limit);
       const events = await this.agentThreadEngineService.listEvents(
         threadId,
         organizationId,
         afterSequence ? Number.parseInt(afterSequence, 10) : undefined,
         ownerUserId,
+        // One extra row says whether another page follows.
+        pageSize === undefined ? undefined : pageSize + 1,
       );
+      if (pageSize !== undefined) {
+        response.setHeader(
+          AGENT_THREAD_EVENTS_HAS_MORE_HEADER,
+          String(events.length > pageSize),
+        );
+      }
 
-      return events.map((event) => ({
+      return events.slice(0, pageSize).map((event) => ({
         commandId: event.commandId,
         eventId: event.eventId,
         metadata: event.metadata ?? {},
