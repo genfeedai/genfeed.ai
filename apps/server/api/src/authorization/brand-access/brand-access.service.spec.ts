@@ -54,6 +54,64 @@ function fixture() {
   };
 }
 
+describe('listing the brands an actor can work in', () => {
+  function listFixture(member: unknown) {
+    const brands = [
+      { id: 'brand-a', label: 'Alpha', organizationId: 'org-a' },
+      { id: 'brand-b', label: 'Beta', organizationId: 'org-a' },
+      { id: 'brand-c', label: 'Other org', organizationId: 'org-b' },
+    ];
+    return new BrandAccessService(
+      asPrismaService({
+        brand: {
+          findMany: async ({ where }: Prisma.BrandFindManyArgs) => {
+            const [scope] = (where?.AND ?? []) as Prisma.BrandWhereInput[];
+            const allowed =
+              typeof scope.id === 'object' ? scope.id?.in : undefined;
+            return brands
+              .filter(
+                (brand) =>
+                  brand.organizationId === where?.organizationId &&
+                  (!Array.isArray(allowed) || allowed.includes(brand.id)),
+              )
+              .map(({ id, label }) => ({ id, label }));
+          },
+        },
+        member: { findFirst: async () => member },
+      }),
+    );
+  }
+
+  beforeEach(() => {
+    runtime.cloud = true;
+  });
+
+  it('gives an ordinary member only their assigned brands', async () => {
+    const service = listFixture({
+      brands: [{ id: 'brand-b' }],
+      role: { key: MemberRole.USER },
+    });
+    expect(await service.listAccessible(actor)).toEqual([
+      { id: 'brand-b', label: 'Beta' },
+    ]);
+  });
+
+  it('gives an owner every brand of that organization only', async () => {
+    const service = listFixture({
+      brands: [],
+      role: { key: MemberRole.OWNER },
+    });
+    expect(await service.listAccessible(actor)).toEqual([
+      { id: 'brand-a', label: 'Alpha' },
+      { id: 'brand-b', label: 'Beta' },
+    ]);
+  });
+
+  it('gives someone outside the organization none', async () => {
+    expect(await listFixture(null).listAccessible(actor)).toEqual([]);
+  });
+});
+
 describe('live Cloud member brand policy', () => {
   beforeEach(() => {
     runtime.cloud = true;

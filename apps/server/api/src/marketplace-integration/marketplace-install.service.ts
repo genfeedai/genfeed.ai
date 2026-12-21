@@ -1,3 +1,7 @@
+import {
+  type BrandAccessActor,
+  BrandAccessService,
+} from '@api/authorization/brand-access/brand-access.service';
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
 import { SkillsService } from '@api/collections/skills/services/skills.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
@@ -47,6 +51,7 @@ export class MarketplaceInstallService {
     private readonly workflowsService: WorkflowsService,
     private readonly promptsService: PromptsService,
     private readonly skillsService: SkillsService,
+    private readonly brandAccessService: BrandAccessService,
   ) {}
 
   /**
@@ -54,14 +59,15 @@ export class MarketplaceInstallService {
    *
    * The payload is read from a marketplace route that checks the buyer's own
    * signed token and a completed purchase, so a caller without a purchase
-   * never receives the payload and nothing is created.
+   * never receives the payload and nothing is created. A workflow starts with
+   * the brand the caller picked, which must be one they can access.
    */
   @HandleErrors('install to workspace', 'marketplace-install')
   async installToWorkspace(
     listingId: string,
-    userId: string,
-    organizationId: string,
+    actor: BrandAccessActor,
     buyerToken: string | undefined,
+    brandId?: string,
   ): Promise<InstallResult> {
     if (!buyerToken) {
       throw new UnauthorizedException(
@@ -94,6 +100,7 @@ export class MarketplaceInstallService {
     }
 
     const { downloadData, title, type } = result.payload;
+    const { organizationId, userId } = actor;
 
     switch (type) {
       case ListingType.WORKFLOW:
@@ -101,8 +108,8 @@ export class MarketplaceInstallService {
           downloadData,
           listingId,
           title,
-          userId,
-          organizationId,
+          actor,
+          brandId,
         );
 
       case ListingType.PROMPT:
@@ -127,9 +134,14 @@ export class MarketplaceInstallService {
     downloadData: Record<string, unknown>,
     listingId: string,
     title: string,
-    userId: string,
-    organizationId: string,
+    actor: BrandAccessActor,
+    brandId: string | undefined,
   ): Promise<InstallResult> {
+    const { organizationId, userId } = actor;
+    if (brandId) {
+      await this.brandAccessService.assert(actor, brandId);
+    }
+
     this.logger.log(
       `Installing workflow "${title}" for user ${userId}`,
       'MarketplaceInstallService',
@@ -150,6 +162,7 @@ export class MarketplaceInstallService {
       userId,
       organizationId,
       {
+        ...(brandId ? { brandId } : {}),
         description: pinned?.description ?? listing.description,
         label: listing.name || title,
         metadata: {

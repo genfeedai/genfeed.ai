@@ -1,3 +1,4 @@
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { PromptsService } from '@api/collections/prompts/services/prompts.service';
 import type { SkillsService } from '@api/collections/skills/services/skills.service';
 import type { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
@@ -7,15 +8,17 @@ import type {
   MarketplaceInstallPayloadResult,
 } from '@api/marketplace-integration/marketplace-api-client';
 import { MarketplaceInstallService } from '@api/marketplace-integration/marketplace-install.service';
-import { ListingType, PromptCategory } from '@genfeedai/contracts';
+import { ListingType, MemberRole, PromptCategory } from '@genfeedai/contracts';
+import type { Prisma } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   BadRequestException,
   ForbiddenException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface ListingDownload {
   downloadData: Record<string, unknown>;
@@ -33,9 +36,22 @@ interface Workspace {
   }>;
 }
 
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => true,
+}));
+
+/** The member is assigned to brand-1 only. */
+const BRAND_ORGANIZATIONS: Record<string, string> = {
+  'brand-1': 'org-1',
+  'brand-elsewhere': 'org-2',
+  'brand-unassigned': 'org-1',
+};
+
 describe('MarketplaceInstallService', () => {
   const userId = 'user-1';
   const orgId = 'org-1';
+  const actor = { organizationId: orgId, userId };
   const listingId = 'listing-1';
   const buyerToken = 'buyer-token';
 
@@ -111,12 +127,37 @@ describe('MarketplaceInstallService', () => {
           return { id: `s-${workspace.skills.length}` };
         },
       } as unknown as SkillsService,
+      new BrandAccessService(
+        asPrismaService({
+          brand: {
+            findFirst: async ({ where }: Prisma.BrandFindFirstArgs) => {
+              const [scope, picked] = (where?.AND ??
+                []) as Prisma.BrandWhereInput[];
+              const allowed =
+                typeof scope.id === 'object' ? scope.id?.in : undefined;
+              const id = String(picked.id);
+              const owner = BRAND_ORGANIZATIONS[id];
+              return owner !== undefined &&
+                owner === scope.organizationId &&
+                (!Array.isArray(allowed) || allowed.includes(id))
+                ? { id }
+                : null;
+            },
+          },
+          member: {
+            findFirst: async () => ({
+              brands: [{ id: 'brand-1' }],
+              role: { key: MemberRole.USER },
+            }),
+          },
+        }),
+      ),
     );
   });
 
   it('throws NotFoundException when the listing does not exist', async () => {
     await expect(
-      service.installToWorkspace(listingId, userId, orgId, buyerToken),
+      service.installToWorkspace(listingId, actor, buyerToken),
     ).rejects.toBeInstanceOf(NotFoundException);
     // @HandleErrors logs before re-throwing
     expect(errors).toHaveLength(1);
@@ -134,21 +175,21 @@ describe('MarketplaceInstallService', () => {
 
     it('refuses a buyer with no completed purchase and creates nothing', async () => {
       await expect(
-        service.installToWorkspace(listingId, userId, orgId, 'other-buyer'),
+        service.installToWorkspace(listingId, actor, 'other-buyer'),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(workspace).toEqual({ prompts: [], skills: [], workflows: [] });
     });
 
     it('refuses a call that carries no buyer token', async () => {
       await expect(
-        service.installToWorkspace(listingId, userId, orgId, undefined),
+        service.installToWorkspace(listingId, actor, undefined),
       ).rejects.toBeInstanceOf(UnauthorizedException);
       expect(workspace).toEqual({ prompts: [], skills: [], workflows: [] });
     });
 
     it('refuses a token the marketplace rejects', async () => {
       await expect(
-        service.installToWorkspace(listingId, userId, orgId, 'expired'),
+        service.installToWorkspace(listingId, actor, 'expired'),
       ).rejects.toBeInstanceOf(UnauthorizedException);
       expect(workspace).toEqual({ prompts: [], skills: [], workflows: [] });
     });
@@ -156,7 +197,7 @@ describe('MarketplaceInstallService', () => {
     it('reports an unreachable marketplace as unavailable and creates nothing', async () => {
       marketplaceIsDown = true;
       await expect(
-        service.installToWorkspace(listingId, userId, orgId, buyerToken),
+        service.installToWorkspace(listingId, actor, buyerToken),
       ).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(workspace).toEqual({ prompts: [], skills: [], workflows: [] });
     });
@@ -170,7 +211,7 @@ describe('MarketplaceInstallService', () => {
     });
 
     await expect(
-      service.installToWorkspace(listingId, userId, orgId, buyerToken),
+      service.installToWorkspace(listingId, actor, buyerToken),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(workspace).toEqual({ prompts: [], skills: [], workflows: [] });
   });
@@ -197,8 +238,7 @@ describe('MarketplaceInstallService', () => {
 
       const result = await service.installToWorkspace(
         listingId,
-        userId,
-        orgId,
+        actor,
         buyerToken,
       );
 
@@ -228,6 +268,35 @@ describe('MarketplaceInstallService', () => {
       ]);
     });
 
+    it('starts the workflow with the picked brand', async () => {
+      publish({
+        downloadData: { nodes: [node] },
+        title: 'Flow Listing',
+        type: ListingType.WORKFLOW,
+      });
+
+      await service.installToWorkspace(listingId, actor, buyerToken, 'brand-1');
+
+      expect(workspace.workflows[0]?.input.brandId).toBe('brand-1');
+    });
+
+    it.each([
+      ['belongs to another organization', 'brand-elsewhere'],
+      ['the member is not assigned to', 'brand-unassigned'],
+      ['does not exist', 'brand-missing'],
+    ])('refuses a brand that %s and creates nothing', async (_, brandId) => {
+      publish({
+        downloadData: { nodes: [node] },
+        title: 'Flow Listing',
+        type: ListingType.WORKFLOW,
+      });
+
+      await expect(
+        service.installToWorkspace(listingId, actor, buyerToken, brandId),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(workspace).toEqual({ prompts: [], skills: [], workflows: [] });
+    });
+
     it('keeps the input variables, description, icon and category of the listing', async () => {
       const inputVariables = [
         {
@@ -251,7 +320,7 @@ describe('MarketplaceInstallService', () => {
         type: ListingType.WORKFLOW,
       });
 
-      await service.installToWorkspace(listingId, userId, orgId, buyerToken);
+      await service.installToWorkspace(listingId, actor, buyerToken);
 
       expect(workspace.workflows[0]?.input).toMatchObject({
         description: 'Animate a still',
@@ -274,7 +343,7 @@ describe('MarketplaceInstallService', () => {
         type: ListingType.WORKFLOW,
       });
 
-      await service.installToWorkspace(listingId, userId, orgId, buyerToken);
+      await service.installToWorkspace(listingId, actor, buyerToken);
 
       const input = workspace.workflows[0]?.input;
       expect(input).toMatchObject({ templateId: 'image-to-video' });
@@ -294,7 +363,7 @@ describe('MarketplaceInstallService', () => {
         type: ListingType.WORKFLOW,
       });
 
-      await service.installToWorkspace(listingId, userId, orgId, buyerToken);
+      await service.installToWorkspace(listingId, actor, buyerToken);
 
       expect(workspace.workflows[0]?.input).toMatchObject({ nodes: [node] });
       expect(workspace.workflows[0]?.input).not.toHaveProperty('templateId');
@@ -308,7 +377,7 @@ describe('MarketplaceInstallService', () => {
       });
 
       await expect(
-        service.installToWorkspace(listingId, userId, orgId, buyerToken),
+        service.installToWorkspace(listingId, actor, buyerToken),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(workspace.workflows).toEqual([]);
     });
@@ -322,8 +391,7 @@ describe('MarketplaceInstallService', () => {
 
       const result = await service.installToWorkspace(
         listingId,
-        userId,
-        orgId,
+        actor,
         buyerToken,
       );
 
@@ -355,8 +423,7 @@ describe('MarketplaceInstallService', () => {
 
         const result = await service.installToWorkspace(
           listingId,
-          userId,
-          orgId,
+          actor,
           buyerToken,
         );
 
@@ -385,7 +452,7 @@ describe('MarketplaceInstallService', () => {
         type: ListingType.PRESET,
       });
 
-      await service.installToWorkspace(listingId, userId, orgId, buyerToken);
+      await service.installToWorkspace(listingId, actor, buyerToken);
 
       expect(workspace.prompts[0]).toEqual(
         expect.objectContaining({
@@ -410,8 +477,7 @@ describe('MarketplaceInstallService', () => {
 
       const result = await service.installToWorkspace(
         listingId,
-        userId,
-        orgId,
+        actor,
         buyerToken,
       );
 
@@ -441,7 +507,7 @@ describe('MarketplaceInstallService', () => {
         type: ListingType.SKILL,
       });
 
-      await service.installToWorkspace(listingId, userId, orgId, buyerToken);
+      await service.installToWorkspace(listingId, actor, buyerToken);
 
       expect(workspace.skills[0]?.input).toEqual(
         expect.objectContaining({ files: [], slug: 'my-cool-skill' }),

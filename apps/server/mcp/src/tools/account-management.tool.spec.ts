@@ -12,6 +12,7 @@ function textOf(part: McpMediaContentPart | undefined): string {
 function organization(id: string, label: string, isActive: boolean) {
   return {
     brand: null,
+    brands: [],
     id,
     isActive,
     isOwner: true,

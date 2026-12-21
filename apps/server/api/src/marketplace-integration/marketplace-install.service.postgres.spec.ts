@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { PromptsService } from '@api/collections/prompts/services/prompts.service';
 import type { SkillsService } from '@api/collections/skills/services/skills.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
@@ -37,6 +38,7 @@ describe.skipIf(!connectionString)(
     const suffix = randomUUID();
     const userId = `install-user-${suffix}`;
     const orgId = `install-org-${suffix}`;
+    const brandId = `install-brand-${suffix}`;
     const buyerToken = 'buyer-token';
     const prisma = new PrismaClient({
       adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
@@ -72,6 +74,7 @@ describe.skipIf(!connectionString)(
       workflows,
       {} as PromptsService,
       {} as SkillsService,
+      new BrandAccessService(asPrismaService(prisma)),
     );
 
     // A registered action node, taken from a catalog workflow: the version writer refuses unknown ones.
@@ -84,6 +87,7 @@ describe.skipIf(!connectionString)(
         where: { id: workflowId },
       });
       return {
+        brandId: row.brandId,
         description: row.description,
         inputs: row.currentVersion?.inputSchema,
         metadata: row.metadata,
@@ -96,6 +100,9 @@ describe.skipIf(!connectionString)(
       await prisma.$executeRaw`
         INSERT INTO organizations (id, "userId", label, slug, "updatedAt")
         VALUES (${orgId}, ${userId}, 'Install fixture', ${orgId}, now())`;
+      await prisma.$executeRaw`
+        INSERT INTO brands (id, "userId", "organizationId", slug, label, "updatedAt")
+        VALUES (${brandId}, ${userId}, ${orgId}, ${brandId}, 'Install brand', now())`;
     });
 
     afterAll(async () => {
@@ -133,12 +140,13 @@ describe.skipIf(!connectionString)(
 
       const installed = await installer.installToWorkspace(
         'seller-listing',
-        userId,
-        orgId,
+        { organizationId: orgId, userId },
         buyerToken,
+        brandId,
       );
       const stored = await declaredInputs(installed.resourceId);
 
+      expect(stored.brandId).toBe(brandId);
       expect(stored.inputs).toEqual(inputVariables);
       expect(stored.description).toBe('Animate a still');
       expect(stored.metadata).toMatchObject({
@@ -157,9 +165,9 @@ describe.skipIf(!connectionString)(
 
       const installed = await installer.installToWorkspace(
         'catalog-listing',
-        userId,
-        orgId,
+        { organizationId: orgId, userId },
         buyerToken,
+        brandId,
       );
       const stored = await declaredInputs(installed.resourceId);
       const keys = Array.isArray(stored.inputs)

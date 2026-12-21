@@ -29,6 +29,7 @@ import type { EventEmitter2 } from '@nestjs/event-emitter';
 
 describe('OrganizationsOperationsService', () => {
   const brandsService = {
+    brandAccessService: { listAccessible: vi.fn().mockResolvedValue([]) },
     create: vi.fn(),
     findOne: vi.fn(),
     findOneSelect: delegateFindOneSelect(),
@@ -158,10 +159,18 @@ describe('OrganizationsOperationsService', () => {
         id: 'brand_a',
         label: 'Brand A',
       });
+      brandsService.brandAccessService.listAccessible.mockResolvedValue([
+        { id: 'brand_a', label: 'Brand A' },
+        { id: 'brand_b', label: 'Brand B' },
+      ]);
 
       await expect(service.findMine(user)).resolves.toEqual([
         {
           brand: { id: 'brand_a', label: 'Brand A' },
+          brands: [
+            { id: 'brand_a', label: 'Brand A' },
+            { id: 'brand_b', label: 'Brand B' },
+          ],
           id: 'org_a',
           isActive: false,
           isOwner: true,

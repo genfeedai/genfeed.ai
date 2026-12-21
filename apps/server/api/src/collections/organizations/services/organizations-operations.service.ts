@@ -139,24 +139,35 @@ export class OrganizationsOperationsService {
         .map(async (organization) => {
           // Each organization comes from the user's own active memberships
           // (findActiveForUserAccess), so scope the lookup to that org.
-          const brand = await runWithTenantContext(
-            { organizationId: organization.id.toString() },
+          const organizationId = organization.id.toString();
+          const [brand, brands] = await runWithTenantContext(
+            { organizationId },
             () =>
-              this.brandsService.findOne({
-                isDeleted: false,
-                organizationId: organization.id,
-              }),
+              Promise.all([
+                this.brandsService.findOne({
+                  isDeleted: false,
+                  organizationId,
+                }),
+                this.brandsService.brandAccessService.listAccessible({
+                  apiKeyId: user.apiKeyId,
+                  isApiKey: user.isApiKey,
+                  organizationId,
+                  scopes: user.scopes,
+                  userId,
+                }),
+              ]),
           );
 
           return {
             brand: brand
               ? { id: brand.id.toString(), label: brand.label }
               : null,
-            id: organization.id.toString(),
-            isActive: user.organizationId === organization.id.toString(),
+            brands,
+            id: organizationId,
+            isActive: user.organizationId === organizationId,
             isOwner: this.isOrganizationOwner(organization, userId),
             label: organization.label,
-            logoUrl: logoUrls.get(organization.id.toString()) ?? null,
+            logoUrl: logoUrls.get(organizationId) ?? null,
             slug: organization.slug ?? '',
           };
         }),
