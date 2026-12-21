@@ -15,7 +15,6 @@ import { CircleCheck, CircleX, MessageCircle, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect } from 'react';
 import OAuthConsentLayout, {
   OAuthClientCard,
   OAuthConsentColumn,
@@ -53,6 +52,8 @@ export default function ChatAccountLinkPage() {
     gcTime: 0,
     queryFn: async () => {
       await (await getService()).claimDiscordAccount(code, discordCode);
+      // Discord's code is spent: a reload now reads the link like any other.
+      router.replace(`${APP_ROUTES.OAUTH_CHAT}?code=${code}`);
       return true;
     },
     queryKey: ['bot-account-link-discord', userId, code, discordCode],
@@ -62,13 +63,6 @@ export default function ChatAccountLinkPage() {
     retry: false,
   });
   const isDiscordClaimed = discordClaim.isSuccess;
-
-  useEffect(() => {
-    // Discord's code is spent: a reload now reads the link like any other.
-    if (isDiscordClaimed) {
-      router.replace(`${APP_ROUTES.OAUTH_CHAT}?code=${code}`);
-    }
-  }, [code, isDiscordClaimed, router]);
 
   const challenge = useQuery({
     enabled:
