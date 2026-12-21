@@ -1,6 +1,9 @@
-import { isStandardMcpGrant } from '@api/collections/api-keys/utils/standard-mcp-grant.util';
-import { type ActionOrigin, ApiKeyScope } from '@genfeedai/contracts';
-import { MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY } from '@genfeedai/contracts/constants';
+import { ActionOrigin, ApiKeyScope } from '@genfeedai/contracts';
+import {
+  MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY,
+  MCP_OAUTH_SESSION_KIND,
+} from '@genfeedai/contracts/constants';
+import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import { BadRequestException } from '@nestjs/common';
 
 type BrandKitWriteGrantInput = {
@@ -44,8 +47,13 @@ export function assertBrandKitWriteGrant(
   if (!input.scopes.includes(ApiKeyScope.BRAND_KIT_WRITE)) {
     return;
   }
+  const { metadata } = input;
   if (
-    !isStandardMcpGrant(input.metadata, trustedOrigin) ||
+    trustedOrigin !== ActionOrigin.MCP ||
+    metadata?.kind !== MCP_OAUTH_SESSION_KIND ||
+    metadata.mcpAccessMode !== 'standard' ||
+    typeof metadata.resource !== 'string' ||
+    resolveMcpAccessModeForResource(metadata.resource) !== 'standard' ||
     (!isOneBrandGrant(input) && !isAllBrandsGrant(input))
   ) {
     throw new BadRequestException(
