@@ -1,3 +1,4 @@
+import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { AgentGenerationGatewayModule } from '@api/services/agent-generation-gateway/agent-generation-gateway.module';
 import { AgentOrchestratorModule } from '@api/services/agent-orchestrator/agent-orchestrator.module';
@@ -41,6 +42,7 @@ import { Module } from '@nestjs/common';
     BotAccountLinksModule,
     BotCallbackModule,
     CacheModule,
+    CredentialsCoreModule,
     CreditsModule,
     DiscordBotApiModule,
     MediaUrlsModule,

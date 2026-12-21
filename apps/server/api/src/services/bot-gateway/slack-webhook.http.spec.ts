@@ -7,6 +7,7 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
 }));
 
 import { createHmac } from 'node:crypto';
+import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bot.adapter';
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
@@ -70,6 +71,8 @@ describe('the Slack events webhook, for the Genfeed agent', () => {
   let presses: BotChatPress[];
   let isAgentDown: boolean;
   let legacy: unknown[];
+  /** The connections a disconnect removed. */
+  let removed: string[];
 
   const send = (
     body: string,
@@ -92,6 +95,7 @@ describe('the Slack events webhook, for the Genfeed agent', () => {
     messages = [];
     presses = [];
     legacy = [];
+    removed = [];
     isAgentDown = false;
     const settings: Record<string, string> = {
       SLACK_SIGNING_SECRET: SIGNING_SECRET,
@@ -121,6 +125,15 @@ describe('the Slack events webhook, for the Genfeed agent', () => {
         { provide: LoggerService, useValue: createMockLogger() },
         { provide: HttpService, useValue: {} },
         {
+          provide: CredentialsService,
+          useValue: {
+            remove: async (id: string) => {
+              removed.push(id);
+              return null;
+            },
+          },
+        },
+        {
           provide: PrismaService,
           useValue: {
             credential: {
@@ -132,6 +145,8 @@ describe('the Slack events webhook, for the Genfeed agent', () => {
                 where.externalId === 'T1'
                   ? { accessToken: 'encrypted:xoxb-t1' }
                   : null,
+              findMany: async ({ where }: { where: { externalId: string } }) =>
+                where.externalId === 'T1' ? [{ id: 'brand-slack' }] : [],
             },
           },
         },
@@ -376,6 +391,46 @@ describe('the Slack events webhook, for the Genfeed agent', () => {
     expect(response.status).toBe(200);
     expect(messages).toEqual([]);
     expect(legacy).toEqual([]);
+  });
+
+  it('disconnects the workspace once the app is uninstalled from it', async () => {
+    const response = await post(eventCallback({ type: 'app_uninstalled' }));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ok: true });
+    expect(removed).toEqual(['brand-slack']);
+    expect(messages).toEqual([]);
+    expect(legacy).toEqual([]);
+  });
+
+  it('disconnects the workspace once its bot token is revoked', async () => {
+    await post(
+      eventCallback({
+        tokens: { bot: ['UBOT'], oauth: [] },
+        type: 'tokens_revoked',
+      }),
+    );
+
+    expect(removed).toEqual(['brand-slack']);
+  });
+
+  it('keeps the workspace when only a person’s own token is revoked', async () => {
+    const response = await post(
+      eventCallback({ tokens: { oauth: ['U555'] }, type: 'tokens_revoked' }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(removed).toEqual([]);
+  });
+
+  it('disconnects nothing on an uninstall Slack did not sign', async () => {
+    const response = await post(
+      eventCallback({ type: 'app_uninstalled' }),
+      'v0=forged',
+    );
+
+    expect(response.status).toBe(401);
+    expect(removed).toEqual([]);
   });
 
   it('leaves a slash command to the old Slack commands', async () => {

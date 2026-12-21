@@ -367,6 +367,7 @@ export class BotGatewayController {
     // A button press comes as a form whose `payload` field holds the JSON.
     const event =
       typeof body.payload === 'string' ? this.readSlackPayload(body) : body;
+    if (await this.slackChat.removeInstallation(event)) return { ok: true };
     const answer = await this.slackChat.answer(event);
     if (answer) {
       // Slack sends the event again unless it has a 200 within 3 seconds.

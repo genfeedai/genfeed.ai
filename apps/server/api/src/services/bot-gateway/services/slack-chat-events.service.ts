@@ -1,6 +1,8 @@
+import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service';
 import { SlackChatTransport } from '@api/services/bot-gateway/chat/slack-chat.transport';
 import type { SlackChatAnswer } from '@api/services/bot-gateway/services/slack-chat-events.types';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -19,8 +21,33 @@ export class SlackChatEventsService {
   constructor(
     private readonly botChat: BotChatService,
     private readonly chat: SlackChatTransport,
+    private readonly credentials: CredentialsService,
     private readonly logger: LoggerService,
+    private readonly prisma: PrismaService,
   ) {}
+
+  /**
+   * Once a workspace removes the app, every brand that installed it there is
+   * disconnected as if from Genfeed: the token goes, the posts stay. False
+   * for any other event. A failure answers Slack with an error, so Slack
+   * sends the event again.
+   */
+  async removeInstallation(body: unknown): Promise<boolean> {
+    const teamId = this.chat.readUninstall(body);
+    if (!teamId) return false;
+    // sql-risk-audit: ignore unbounded-read -- Bounded by the brands that installed the app in one Slack workspace.
+    // tenant-scope-ignore: Slack signed the removal for this workspace, and its team id names the installations; the event carries no organization
+    const installations = await this.prisma.credential.findMany({
+      select: { id: true },
+      where: { externalId: teamId, isDeleted: false, platform: 'SLACK' },
+    });
+    for (const { id } of installations) await this.credentials.remove(id);
+    this.logger.log('The Slack app was removed from a workspace', {
+      disconnected: installations.length,
+      service: SlackChatEventsService.name,
+    });
+    return true;
+  }
 
   /** Null for an event or a press the chat does not handle. */
   async answer(body: unknown): Promise<SlackChatAnswer | null> {
