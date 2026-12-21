@@ -50,6 +50,19 @@ describe('BotAccountLinksService', () => {
     }
   });
 
+  it('sends both codes in the body when Discord sends the person back', async () => {
+    const { sent, service } = createService(undefined);
+
+    await service.claimDiscordAccount(CODE, 'discord-code');
+
+    expect(sent[0]?.url).toBe('discord');
+    expect(`${sent[0]?.baseURL}${sent[0]?.url}`).not.toContain(CODE);
+    expect(JSON.parse(String(sent[0]?.data))).toEqual({
+      authorizationCode: 'discord-code',
+      code: CODE,
+    });
+  });
+
   it('names the connection, not an X account, when connecting X', async () => {
     const { sent, service } = createService(undefined);
 

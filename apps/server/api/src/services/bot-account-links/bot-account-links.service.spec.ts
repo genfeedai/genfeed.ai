@@ -2,6 +2,8 @@ import type { BrandAccessService } from '@api/authorization/brand-access/brand-a
 import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
 import type { CacheService } from '@api/services/cache/cache.service';
+import type { DiscordBotApiService } from '@api/services/integrations/discord/services/discord-bot-api.service';
+import type { DiscordAuthorizedUser } from '@api/services/integrations/discord/services/discord-bot-api.types';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { X_MENTIONS_FEATURE_FLAG } from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
@@ -42,6 +44,18 @@ const TELEGRAM_42 = {
   platform: CredentialPlatform.TELEGRAM,
   remoteLabel: '@ada',
   remoteUserId: '42',
+};
+
+const DISCORD_SETTINGS = {
+  DISCORD_BOT_TOKEN: 'bot-token',
+  DISCORD_CLIENT_ID: '1100',
+  DISCORD_CLIENT_SECRET: 'client-secret',
+  DISCORD_PUBLIC_KEY: 'public-key',
+};
+const ADA_ON_DISCORD: DiscordAuthorizedUser = {
+  globalName: 'Ada',
+  id: '555',
+  username: 'ada.l',
 };
 
 const ADA_ON_X: CredentialRow = {
@@ -102,6 +116,11 @@ function setup() {
   };
   const cache = new Map<string, { expiresAt: number; value: unknown }>();
   const cacheState = { isDown: false };
+  /** Who Discord says approved Genfeed, for each one-time code it handed out. */
+  const discord = {
+    approvals: new Map<string, DiscordAuthorizedUser>(),
+    redirectUris: [] as string[],
+  };
 
   const matches = (row: object, where: Record<string, unknown>) =>
     Object.entries(where).every(
@@ -251,6 +270,17 @@ function setup() {
     } as unknown as CacheService,
     asConfigService({ get: (key: string) => settings[key] }),
     {
+      readAuthorizingUser: async (code: string, redirectUri: string) => {
+        discord.redirectUris.push(redirectUri);
+        const user = discord.approvals.get(code);
+        discord.approvals.delete(code);
+        if (!user) {
+          throw new Error('Discord refused the code');
+        }
+        return user;
+      },
+    } as unknown as DiscordBotApiService,
+    {
       getFeatureSettingsState: async () => ({
         settings: { flags: { [X_MENTIONS_FEATURE_FLAG]: xMentions.isOn } },
       }),
@@ -265,6 +295,8 @@ function setup() {
         async () => await run(),
       );
     return {
+      claimFromDiscord: (code: string, authorizationCode: string) =>
+        request(() => service.claimFromDiscord(code, authorizationCode, owner)),
       confirm: (code: string) => request(() => service.confirm(code, owner)),
       connectXAccount: (credentialId: string) =>
         request(() => service.connectXAccount(credentialId, owner)),
@@ -288,6 +320,7 @@ function setup() {
     cacheState,
     connect,
     credentials,
+    discord,
     inactive,
     links,
     reachable,
@@ -297,6 +330,20 @@ function setup() {
     signedIn,
     xMentions,
   };
+}
+
+/** Someone connects Ada's Discord account from Discord itself. */
+async function connectDiscordTo(
+  service: ReturnType<typeof setup>['service'],
+  signedIn: ReturnType<typeof setup>['signedIn'],
+  owner: typeof ADA,
+) {
+  const { code } = await service.startFromChat({
+    platform: CredentialPlatform.DISCORD,
+    remoteLabel: 'Ada',
+    remoteUserId: ADA_ON_DISCORD.id,
+  });
+  await signedIn(owner).confirm(code);
 }
 
 describe('BotAccountLinksService', () => {
@@ -534,6 +581,130 @@ describe('BotAccountLinksService', () => {
         CredentialPlatform.FACEBOOK,
       );
       expect(url).toBe(`https://m.me/1234567890?ref=${code}`);
+    });
+  });
+
+  describe('a Discord account approved in Discord', () => {
+    const startDiscord = async () => {
+      const harness = setup();
+      Object.assign(harness.settings, DISCORD_SETTINGS);
+      const start = await harness
+        .signedIn(ADA)
+        .startFromWeb(CredentialPlatform.DISCORD);
+      return { ...harness, ...start };
+    };
+
+    it("opens Discord's approval with the code, once Discord is set up", async () => {
+      const { settings, signedIn } = setup();
+      await expect(
+        signedIn(ADA).startFromWeb(CredentialPlatform.DISCORD),
+      ).rejects.toMatchObject({ status: 503 });
+
+      Object.assign(settings, DISCORD_SETTINGS);
+
+      expect((await signedIn(ADA).list()).startablePlatforms).toContain(
+        CredentialPlatform.DISCORD,
+      );
+      const { code, url } = await signedIn(ADA).startFromWeb(
+        CredentialPlatform.DISCORD,
+      );
+      const approval = new URL(url);
+      expect(`${approval.origin}${approval.pathname}`).toBe(
+        'https://discord.com/oauth2/authorize',
+      );
+      expect(Object.fromEntries(approval.searchParams)).toEqual({
+        client_id: '1100',
+        integration_type: '1',
+        prompt: 'consent',
+        redirect_uri: 'https://app.example.com/oauth/chat',
+        response_type: 'code',
+        scope: 'identify applications.commands',
+        state: code,
+      });
+    });
+
+    it('links the account Discord names, after its issuer confirmed', async () => {
+      const { code, discord, service, signedIn } = await startDiscord();
+      discord.approvals.set('discord-code', ADA_ON_DISCORD);
+
+      await signedIn(ADA).claimFromDiscord(code, 'discord-code');
+
+      expect(discord.redirectUris).toEqual([
+        'https://app.example.com/oauth/chat',
+      ]);
+      expect((await signedIn(ADA).readChallenge(code)).sender).toEqual({
+        label: 'Ada',
+      });
+      expect(await service.resolve(CredentialPlatform.DISCORD, '555')).toBe(
+        null,
+      );
+      await signedIn(ADA).confirm(code);
+      expect(
+        await service.resolve(CredentialPlatform.DISCORD, '555'),
+      ).toMatchObject(ADA);
+    });
+
+    it('is claimed by nobody but its issuer', async () => {
+      const { code, discord, signedIn } = await startDiscord();
+      discord.approvals.set('discord-code', ADA_ON_DISCORD);
+
+      await expect(
+        signedIn(BOB).claimFromDiscord(code, 'discord-code'),
+      ).rejects.toMatchObject({ status: 404 });
+
+      expect(discord.redirectUris).toEqual([]);
+      expect((await signedIn(ADA).readChallenge(code)).sender).toBeNull();
+    });
+
+    it('is claimed once', async () => {
+      const { code, discord, signedIn } = await startDiscord();
+      discord.approvals.set('first', ADA_ON_DISCORD);
+      discord.approvals.set('second', { ...ADA_ON_DISCORD, id: '666' });
+      await signedIn(ADA).claimFromDiscord(code, 'first');
+
+      await expect(
+        signedIn(ADA).claimFromDiscord(code, 'second'),
+      ).rejects.toMatchObject({ status: 404 });
+      expect((await signedIn(ADA).readChallenge(code)).sender).toEqual({
+        label: 'Ada',
+      });
+    });
+
+    it('is only for a link started for Discord', async () => {
+      const { discord, signedIn } = await startDiscord();
+      const telegram = await signedIn(ADA).startFromWeb(
+        CredentialPlatform.TELEGRAM,
+      );
+      discord.approvals.set('discord-code', ADA_ON_DISCORD);
+
+      await expect(
+        signedIn(ADA).claimFromDiscord(telegram.code, 'discord-code'),
+      ).rejects.toMatchObject({ status: 404 });
+      expect(discord.redirectUris).toEqual([]);
+    });
+
+    it('is never taken from the person it is connected to', async () => {
+      const { code, discord, service, signedIn } = await startDiscord();
+      await connectDiscordTo(service, signedIn, BOB);
+      discord.approvals.set('discord-code', ADA_ON_DISCORD);
+
+      await signedIn(ADA).claimFromDiscord(code, 'discord-code');
+
+      await expect(signedIn(ADA).confirm(code)).rejects.toMatchObject({
+        status: 409,
+      });
+      expect(
+        await service.resolve(CredentialPlatform.DISCORD, '555'),
+      ).toMatchObject(BOB);
+    });
+
+    it('fails without a link when Discord refuses the code', async () => {
+      const { code, signedIn } = await startDiscord();
+
+      await expect(
+        signedIn(ADA).claimFromDiscord(code, 'unknown'),
+      ).rejects.toThrow('Discord refused the code');
+      expect((await signedIn(ADA).readChallenge(code)).sender).toBeNull();
     });
   });
 

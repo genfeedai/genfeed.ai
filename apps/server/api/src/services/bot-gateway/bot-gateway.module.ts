@@ -16,9 +16,12 @@ import { BotChatTransportsService } from '@api/services/bot-gateway/chat/bot-cha
 import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
 import { BotGenerationService } from '@api/services/bot-gateway/services/bot-generation.service';
 import { BOT_MEDIA_GENERATION_DISPATCHER } from '@api/services/bot-gateway/services/bot-media-generation-dispatcher.interface';
+import { DiscordChatCommandsService } from '@api/services/bot-gateway/services/discord-chat-commands.service';
+import { DiscordChatInteractionsService } from '@api/services/bot-gateway/services/discord-chat-interactions.service';
 import { MessengerEventsService } from '@api/services/bot-gateway/services/messenger-events.service';
 import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import { CacheModule } from '@api/services/cache/cache.module';
+import { DiscordBotApiModule } from '@api/services/integrations/discord/discord-bot-api.module';
 import { TelegramBotApiModule } from '@api/services/integrations/telegram/telegram-bot-api.module';
 import { TelegramGroupLinkModule } from '@api/services/integrations/telegram/telegram-group-link.module';
 import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
@@ -38,6 +41,7 @@ import { Module } from '@nestjs/common';
     BotCallbackModule,
     CacheModule,
     CreditsModule,
+    DiscordBotApiModule,
     MediaUrlsModule,
     PrismaModule,
     TelegramBotApiModule,
@@ -53,6 +57,8 @@ import { Module } from '@nestjs/common';
     BotGatewayService,
     BotGenerationService,
     BotMediaGenerationDispatcherService,
+    DiscordChatCommandsService,
+    DiscordChatInteractionsService,
     MessengerEventsService,
     TelegramChatTransport,
     TelegramGroupConnectService,

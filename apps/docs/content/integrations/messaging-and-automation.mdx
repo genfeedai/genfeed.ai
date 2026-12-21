@@ -17,6 +17,30 @@ authorized Discord identity for organization bot and channel operations.
 Register the production callback exactly as emitted by Genfeed and grant only
 the bot permissions needed by the workflows you enable.
 
+People talk to the Genfeed agent on Discord through one Discord app that belongs
+to the deployment:
+
+```dotenv
+DISCORD_CLIENT_ID=your_application_id
+DISCORD_CLIENT_SECRET=your_client_secret
+DISCORD_PUBLIC_KEY=your_public_key
+DISCORD_BOT_TOKEN=your_bot_token
+```
+
+Discord delivers interactions to `POST /v1/webhooks/bot/discord` on the API.
+Enter that address, starting with the value of `GENFEEDAI_WEBHOOKS_URL`, as the
+app's Interactions Endpoint URL. Genfeed checks Discord's signature with the
+public key and rejects every request that does not match. Add
+`GENFEEDAI_APP_URL` followed by `/oauth/chat` as an OAuth2 redirect, and turn
+on both the User and Guild installation contexts. When the API starts, it adds
+the `/genfeed` and `/unlink` commands to the app.
+
+To talk to the Genfeed agent, connect Discord under Chat apps in your settings
+and approve the app, then write `/genfeed` with your message. In a server, only
+you see the answers and their buttons. An answer that is ready after 15 minutes
+arrives in your direct messages with the app. The conversation also appears in
+your Genfeed threads.
+
 ## Slack
 
 Slack uses `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, and `SLACK_REDIRECT_URI`.

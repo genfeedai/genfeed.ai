@@ -13,6 +13,7 @@ import type {
   ResolvedBotAccountLink,
 } from '@api/services/bot-account-links/interfaces/bot-account-link.interface';
 import { CacheService } from '@api/services/cache/cache.service';
+import { DiscordBotApiService } from '@api/services/integrations/discord/services/discord-bot-api.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
@@ -55,6 +56,16 @@ const START_SETTINGS = new Map([
       'WHATSAPP_TWILIO_ACCOUNT_SID',
       'WHATSAPP_TWILIO_AUTH_TOKEN',
       'WHATSAPP_TWILIO_PHONE_NUMBER',
+    ] as const,
+  ],
+  [
+    CredentialPlatform.DISCORD,
+    [
+      'DISCORD_BOT_TOKEN',
+      'DISCORD_CLIENT_ID',
+      'DISCORD_CLIENT_SECRET',
+      'DISCORD_PUBLIC_KEY',
+      'GENFEEDAI_APP_URL',
     ] as const,
   ],
   [
@@ -121,6 +132,7 @@ export class BotAccountLinksService {
     private readonly brandAccess: BrandAccessService,
     private readonly cacheService: CacheService,
     private readonly configService: ConfigService,
+    private readonly discordApi: DiscordBotApiService,
     private readonly platformSettings: PlatformSettingsService,
   ) {}
 
@@ -212,6 +224,19 @@ export class BotAccountLinksService {
 
   /** Opens the chat app with the code ready to send. */
   private chatUrl(platform: CredentialPlatform, code: string): string {
+    if (platform === CredentialPlatform.DISCORD) {
+      // Discord names the person who approves, and adds the app to their account.
+      const query = new URLSearchParams({
+        client_id: String(this.configService.get('DISCORD_CLIENT_ID')),
+        integration_type: '1',
+        prompt: 'consent',
+        redirect_uri: this.discordRedirectUri(),
+        response_type: 'code',
+        scope: 'identify applications.commands',
+        state: code,
+      });
+      return `https://discord.com/oauth2/authorize?${query.toString()}`;
+    }
     if (platform === CredentialPlatform.WHATSAPP) {
       const number = String(
         this.configService.get('WHATSAPP_TWILIO_PHONE_NUMBER'),
@@ -236,11 +261,41 @@ export class BotAccountLinksService {
       platform: identity.platform,
       sender: senderOf(identity),
     });
-    const appUrl = String(this.configService.get('GENFEEDAI_APP_URL')).replace(
-      TRAILING_SLASHES_PATTERN,
-      '',
+    return { code, expiresAt, url: `${this.appUrl()}/oauth/chat?code=${code}` };
+  }
+
+  /**
+   * Discord sent the person back from approving the app. Discord itself names
+   * the account, and only the person who started the link can answer it, so a
+   * page opened with someone else's approval links nothing. This runs in the
+   * person's own workspace, so a Discord account linked in another one is
+   * refused when they confirm, as for X.
+   */
+  async claimFromDiscord(
+    code: string,
+    authorizationCode: string,
+    actor: BotAccountOwner,
+  ): Promise<void> {
+    const challenge = this.assertReadable(await this.readPending(code), actor);
+    if (
+      !challenge.issuer ||
+      challenge.sender ||
+      challenge.platform !== CredentialPlatform.DISCORD
+    ) {
+      throw new NotFoundException('Link');
+    }
+    const user = await this.discordApi.readAuthorizingUser(
+      authorizationCode,
+      this.discordRedirectUri(),
     );
-    return { code, expiresAt, url: `${appUrl}/oauth/chat?code=${code}` };
+    const isAnswered = await this.answer(code, challenge, {
+      platform: CredentialPlatform.DISCORD,
+      remoteLabel: user.globalName || user.username,
+      remoteUserId: user.id,
+    });
+    if (!isAnswered) {
+      throw new NotFoundException('Link');
+    }
   }
 
   /** The chat answered a code from Genfeed. Only its first answer counts. */
@@ -264,17 +319,9 @@ export class BotAccountLinksService {
     ) {
       return { status: 'connected-elsewhere' };
     }
-    const claim = await this.cacheService.claimOnce(
-      claimKey(code),
-      CHALLENGE_TTL_SECONDS,
-    );
-    if (claim === 'unavailable') {
-      throw this.unavailable();
-    }
-    if (claim === 'duplicate') {
+    if (!(await this.answer(code, challenge, identity))) {
       return { status: 'expired' };
     }
-    await this.store(code, { ...challenge, sender: senderOf(identity) });
     return {
       organizationLabel: await this.organizationLabel(
         challenge.issuer.organizationId,
@@ -482,6 +529,18 @@ export class BotAccountLinksService {
     return [...accounts.values()];
   }
 
+  private appUrl(): string {
+    return String(this.configService.get('GENFEEDAI_APP_URL')).replace(
+      TRAILING_SLASHES_PATTERN,
+      '',
+    );
+  }
+
+  /** The page Discord sends the person back to; it must match exactly. */
+  private discordRedirectUri(): string {
+    return `${this.appUrl()}/oauth/chat`;
+  }
+
   private startablePlatforms(): CredentialPlatform[] {
     return [...START_SETTINGS]
       .filter(([, keys]) =>
@@ -527,6 +586,26 @@ export class BotAccountLinksService {
     return challenge && Date.parse(challenge.expiresAt) > Date.now()
       ? challenge
       : null;
+  }
+
+  /** Names the chat account a code was opened from. Only the first one counts. */
+  private async answer(
+    code: string,
+    challenge: BotLinkChallenge,
+    identity: BotChatIdentity,
+  ): Promise<boolean> {
+    const claim = await this.cacheService.claimOnce(
+      claimKey(code),
+      CHALLENGE_TTL_SECONDS,
+    );
+    if (claim === 'unavailable') {
+      throw this.unavailable();
+    }
+    if (claim === 'duplicate') {
+      return false;
+    }
+    await this.store(code, { ...challenge, sender: senderOf(identity) });
+    return true;
   }
 
   /** A code from Genfeed answers only its issuer, in the workspace it is for. */
