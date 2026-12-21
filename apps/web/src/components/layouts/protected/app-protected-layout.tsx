@@ -68,7 +68,6 @@ import {
   resolveAgentBreadcrumbKey,
 } from './ProtectedShellAgentBridges';
 import {
-  isProtectedAppsRoute,
   isProtectedEditorCanvasRoute,
   isProtectedWorkspaceRoute,
 } from './protected-route-kind';
@@ -178,6 +177,7 @@ function AppLayoutWithDynamicMenu({
     isSettingsRoute,
     isStudioRoute,
     isAutomationRoute,
+    isWorkspaceRoute,
     currentApp,
     orgSlug,
     brandSlug,
@@ -268,18 +268,22 @@ function AppLayoutWithDynamicMenu({
   );
   const activeNavPanel = libraryNavPanel ?? messagesNavPanel;
 
-  const isAppsRoute = isProtectedAppsRoute(sidebarPathname ?? '');
   // The open page's own menu. The sidebar shows it in place of the threads.
   const moduleMenu = useMemo(() => {
-    // Editor and workflow canvas routes bring their own tools, so they add no
-    // module menu to the sidebar.
-    if (isEditorCanvasRoute) {
+    // A page that belongs to no app (Apps, Connectors, a platform's page) has
+    // no menu of its own, so the threads stay instead of another app's menu.
+    if (
+      currentApp === 'workspace' &&
+      !isWorkspaceRoute &&
+      !isAdminRoute &&
+      !isSettingsRoute
+    ) {
       return undefined;
     }
 
-    // Apps and a Studio app with a single page have nothing to navigate
-    // between, so the threads stay instead of a one-item menu.
-    if (isAppsRoute || (isStudioRoute && studioMenuItems.length <= 1)) {
+    // A Studio app with a single page has nothing to navigate between, so the
+    // threads stay instead of a one-item menu.
+    if (isStudioRoute && studioMenuItems.length <= 1) {
       return undefined;
     }
 
@@ -335,7 +339,6 @@ function AppLayoutWithDynamicMenu({
     isAdminRoute,
     isAnalyticsRoute,
     isConversationRoute,
-    isEditorCanvasRoute,
     isLibraryRoute,
     isMessagesInboxRoute,
     isMessagesRoute,
@@ -343,8 +346,8 @@ function AppLayoutWithDynamicMenu({
     isPublishingRoute,
     isDiscoveryRoute,
     isSettingsRoute,
-    isAppsRoute,
     isStudioRoute,
+    isWorkspaceRoute,
     isAutomationRoute,
     libraryMenuItems,
     menuItems,

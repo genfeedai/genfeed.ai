@@ -1301,8 +1301,35 @@ describe('AppProtectedLayout', () => {
   it.each([
     '/org-123/brand-123/automation/workflows/new',
     '/org-123/brand-123/automation/workflows/wf-123',
-    '/org-123/brand-123/editor/project-1',
-  ])('hides module sidebar on editor canvas route %s', (pathname) => {
+  ])('keeps the Automation menu on workflow canvas route %s', (pathname) => {
+    mockPathname.value = pathname;
+
+    render(
+      <AppProtectedLayout>
+        <div>Protected content</div>
+      </AppProtectedLayout>,
+    );
+
+    expect(screen.getByTestId('app-sidebar')).toBeInTheDocument();
+    expect(appSidebarSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        currentApp: 'automation',
+        sectionLabel: 'Automation',
+      }),
+    );
+    expect(
+      screen.queryByTestId('streak-notifications-bridge'),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    '/org-123/brand-123/platforms/tiktok',
+    '/org-123/brand-123/connectors',
+    '/org-123/~/connectors',
+    '/org-123/~/connect/social',
+    '/org-123/~/apps',
+    '/support/someone',
+  ])('keeps the threads on %s, which belongs to no app', (pathname) => {
     mockPathname.value = pathname;
 
     render(
@@ -1312,9 +1339,22 @@ describe('AppProtectedLayout', () => {
     );
 
     expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('streak-notifications-bridge'),
-    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    '/org-123/brand-123/workspace/overview',
+    '/org-123/~/workspace/tasks',
+    '/org-123/~/settings/general',
+  ])('keeps the module menu on %s', (pathname) => {
+    mockPathname.value = pathname;
+
+    render(
+      <AppProtectedLayout>
+        <div>Protected content</div>
+      </AppProtectedLayout>,
+    );
+
+    expect(screen.getByTestId('app-sidebar')).toBeInTheDocument();
   });
 
   it('does not refresh the route when the shell mounts already signed in', () => {
@@ -2053,8 +2093,8 @@ describe('AppProtectedLayout', () => {
     expect(appLayoutSpy).toHaveBeenCalledWith(
       expect.objectContaining({ isWorkspaceShell: true }),
     );
-    // Canvas routes bring their own tools, so the module menu stays out while
-    // the shell frame itself remains.
+    // The Editor has a single page, so there is no module menu while the shell
+    // frame itself remains.
     expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
     expect(screen.getByTestId('app-layout')).toBeInTheDocument();
     expect(screen.queryByTestId('agent-panel')).not.toBeInTheDocument();
@@ -2076,8 +2116,7 @@ describe('AppProtectedLayout', () => {
       expect.objectContaining({ isWorkspaceShell: true }),
     );
     expect(screen.getByText('Workflow editor')).toBeInTheDocument();
-    // Canvas route: the graph editor brings its own tools, so no module menu.
-    expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('app-sidebar')).toBeInTheDocument();
     expect(screen.getByTestId('app-layout')).toBeInTheDocument();
     expect(screen.queryByTestId('agent-panel')).not.toBeInTheDocument();
   });

@@ -3,6 +3,10 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMenuShared } from '@/components/menus/shared/useMenuShared';
 import { getAnalyticsMenuItemsForScope } from '@/config/analytics-menu-items.config';
+import { AUTOMATION_MENU_ITEMS } from '@/config/automation-menu-items.config';
+import { DISCOVERY_MENU_ITEMS } from '@/config/discovery-menu-items.config';
+import { APP_MENU_ITEMS } from '@/config/menu-items.config';
+import { PUBLISHING_MENU_ITEMS } from '@/config/publishing-menu-items.config';
 
 const route = vi.hoisted(() => ({
   pathname: '/genfeed/genfeedai/analytics/overview',
@@ -88,5 +92,39 @@ describe('shared menu destinations preserve the route scope', () => {
     rerender();
     expect(result.current.prefixHref(posts)).toBe(route.pathname);
     expect(result.current.isActiveItem(posts)).toBe(true);
+  });
+});
+
+describe('the menu row a page highlights', () => {
+  const ANALYTICS = getAnalyticsMenuItemsForScope('genfeedai');
+
+  it.each<[path: string, items: MenuItemConfig[], labels: string[]]>([
+    ['/analytics', ANALYTICS, ['Overview']],
+    ['/analytics/overview', ANALYTICS, ['Overview']],
+    ['/analytics/posts', ANALYTICS, ['Posts']],
+    // Pages without a row of their own light nothing, least of all Overview.
+    ['/analytics/accounts', ANALYTICS, []],
+    ['/analytics/accounts/account-1', ANALYTICS, []],
+    ['/analytics/newsletter', ANALYTICS, []],
+    ['/automation', AUTOMATION_MENU_ITEMS, ['Overview']],
+    ['/automation/overview', AUTOMATION_MENU_ITEMS, ['Overview']],
+    ['/automation/workflows/workflow-1', AUTOMATION_MENU_ITEMS, ['Workflows']],
+    ['/automation/content-runs', AUTOMATION_MENU_ITEMS, ['Runs']],
+    ['/automation/content-runs/run-1', AUTOMATION_MENU_ITEMS, ['Runs']],
+    ['/automation/library/images', AUTOMATION_MENU_ITEMS, ['Agents']],
+    ['/publishing/batches/approval-1', PUBLISHING_MENU_ITEMS, ['Approvals']],
+    ['/workspace', APP_MENU_ITEMS, ['Overview']],
+    ['/workspace/tasks/task-1', APP_MENU_ITEMS, ['Tasks']],
+    ['/discovery', DISCOVERY_MENU_ITEMS, ['For you']],
+    ['/discovery/trends/trend-1', DISCOVERY_MENU_ITEMS, ['Trends']],
+  ])('%s', (path, items, labels) => {
+    route.pathname = `/genfeed/genfeedai${path}`;
+    const { result } = renderHook(() => useScopedMenu(items));
+
+    expect(
+      items
+        .filter((item) => result.current.isActiveItem(item))
+        .map((item) => item.label),
+    ).toEqual(labels);
   });
 });

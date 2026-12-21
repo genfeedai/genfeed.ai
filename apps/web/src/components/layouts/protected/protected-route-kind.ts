@@ -9,7 +9,6 @@ import { APP_ROUTE_PREFIXES, APP_ROUTES } from '@genfeedai/contracts/constants';
 const EDITOR_CANVAS_PATH_PATTERN = /^\/editor\/[^/]+$/;
 const WORKFLOW_EDITOR_PATH_PATTERN = /^\/automation\/workflows\/([^/]+)$/;
 const AGENT_PATH_PATTERN = /^\/agent(?:\/|$)/;
-const APPS_SEGMENT_PATTERN = /\/~\/apps(\/|$)/;
 
 const AUTOMATION_WORKFLOW_RESERVED = new Set([
   'executions',
@@ -29,11 +28,6 @@ export function isProtectedEditorCanvasRoute(pathname: string): boolean {
 /** The agent conversation adds no menu of its own: the sidebar lists its threads. */
 export function isProtectedConversationRoute(pathname: string): boolean {
   return AGENT_PATH_PATTERN.test(pathname);
-}
-
-/** Apps take the full width: there is nothing to navigate between. Reads the raw path. */
-export function isProtectedAppsRoute(rawPathname: string): boolean {
-  return APPS_SEGMENT_PATTERN.test(rawPathname);
 }
 
 export function isProtectedWorkspaceRoute(pathname: string): boolean {
