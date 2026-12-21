@@ -1479,6 +1479,13 @@ async function preflightFixture(t) {
 
 test('preflight exclusively creates private identity and later commands must reuse it', async (t) => {
   const { options, env } = await preflightFixture(t);
+  if (process.platform !== 'linux' || !/^v26\./.test(process.version)) {
+    await assert.rejects(createState(options, env), {
+      code: 'HOST_PREREQUISITE',
+    });
+    await assert.rejects(lstat(options.state), { code: 'ENOENT' });
+    return;
+  }
   const value = await createState(options, env);
   assert.equal(value.phase, 'prepared');
   assert.equal((await lstat(options.state)).mode & 0o777, 0o700);
@@ -2085,6 +2092,12 @@ test('actual dataset preflight remains qualified and preparation-only seal retai
   const output = path.join(options.repo, 'cli.output');
   const testEnv = { ...env, GITHUB_OUTPUT: output };
   const prepared = actualCli('preflight', options, testEnv);
+  if (process.platform !== 'linux' || !/^v26\./.test(process.version)) {
+    assertCliFailure(prepared, 'HOST_PREREQUISITE');
+    await assert.rejects(lstat(options.state), { code: 'ENOENT' });
+    await assert.rejects(lstat(output), { code: 'ENOENT' });
+    return;
+  }
   assert.ifError(prepared.error);
   assert.equal(prepared.status, 0, prepared.stderr);
   assert.match(await readFile(output, 'utf8'), /prepared=true/);
@@ -2253,6 +2266,13 @@ test('actual dataset preflight rejects missing credentials before state or prepa
 
 test('actual dataset execution rejects missing credentials before prepared identity mutation', async (t) => {
   const { options, env } = await preflightFixture(t);
+  if (process.platform !== 'linux' || !/^v26\./.test(process.version)) {
+    await assert.rejects(createState(options, env), {
+      code: 'HOST_PREREQUISITE',
+    });
+    await assert.rejects(lstat(options.state), { code: 'ENOENT' });
+    return;
+  }
   await createState(options, env);
   const before = await snapshotState(options.state);
   const childEnv = { ...env };
@@ -4360,6 +4380,21 @@ for (const mediaKind of ['image', 'video'])
         value.adapters,
         Date.now() + 2000,
       );
+      // macOS redirects /tmp to /private/tmp. The ownership check must
+      // refuse that alias before any destructive cleanup runs.
+      if (
+        process.platform === 'darwin' &&
+        (await realpath('/tmp')) !== '/tmp'
+      ) {
+        assert.equal(result.passed, false);
+        assert.deepEqual(result.failures, [
+          { stage: 'ownership', code: 'CRUN_OWNERSHIP' },
+        ]);
+        assert.deepEqual(value.calls, []);
+        assert.ok((await lstat(value.resource.directory)).isDirectory());
+        assert.ok((await lstat(value.resource.manifest)).isFile());
+        return;
+      }
       assert.equal(result.passed, kind === 'success');
       assert.equal(original.message, 'original fixture failure');
       if (['invalid', 'unterminated'].includes(kind)) {
