@@ -634,17 +634,13 @@ describe('ActivitiesService writes to a row that stands for others', () => {
       update: vi.fn(activity.update),
       updateMany: vi.fn(activity.updateMany),
     };
-    const prisma = {
-      $executeRaw: async () => 0,
-      $transaction: async (
-        work: Promise<unknown>[] | ((tx: unknown) => unknown),
-      ) => (typeof work === 'function' ? work(prisma) : Promise.all(work)),
+    const prisma = withTransaction({
       activity: spied,
       creditTransaction: table([
         charge('tx', 78, { ...own, ...paidFor('video-1') }),
       ]),
       ingredient: table([asset]),
-    };
+    });
     const service = new ActivitiesService(
       prisma as never,
       { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,

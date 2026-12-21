@@ -672,17 +672,17 @@ describe.skipIf(!connectionString)('activity folding on PostgreSQL', () => {
       await foldAll();
     }
 
-    const markRead = (service: ActivitiesService) =>
+    const markRead = (service: ActivitiesService): Promise<unknown> =>
       service.patch(idOf('video-rerun'), { isRead: true });
-    const markListRead = (service: ActivitiesService) =>
+    const markListRead = (service: ActivitiesService): Promise<unknown> =>
       service.bulkUpdateScoped({
         ids: [idOf('video-rerun')],
         isRead: true,
         ...writer(),
       });
-    const remove = (service: ActivitiesService) =>
+    const remove = (service: ActivitiesService): Promise<unknown> =>
       service.patch(idOf('video-rerun'), { isDeleted: true });
-    const removeList = (service: ActivitiesService) =>
+    const removeList = (service: ActivitiesService): Promise<unknown> =>
       service.bulkUpdateScoped({
         ids: [idOf('video-rerun')],
         isDeleted: true,
