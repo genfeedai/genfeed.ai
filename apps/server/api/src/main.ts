@@ -55,6 +55,7 @@ import { describeApiRequest } from '@api/helpers/wide-event/describe-api-request
 import { TimeoutInterceptor } from '@api/interceptors/timeout.interceptor';
 import { buildApiCorsOptionsDelegate } from '@api/oauth/oauth-cors.util';
 import { buildOAuthAuthorizationServerMetadata } from '@api/oauth/oauth-metadata.util';
+import { createSignedBotWebhookBodyParser } from '@api/services/bot-gateway/bot-webhook-body.util';
 import { resolveGlobalIpLimit } from '@api/shared/guards/rate-limit/rate-limit-defaults';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -264,6 +265,9 @@ async function main() {
         isProductionCloudFromReader((key) => configService.get(key)),
       ),
     );
+
+    // Discord and Slack sign the request bytes, so their webhooks keep them.
+    app.use(createSignedBotWebhookBodyParser(API_GLOBAL_PREFIX));
 
     app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
