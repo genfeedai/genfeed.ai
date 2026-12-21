@@ -1007,7 +1007,8 @@ side), all level, with no line below:
 
 On phones the one top bar holds the menu button, the switchers, the page's
 controls and the toggles. It has no breadcrumb, so a detail page links to its parent
-above its title, or first in the pane's header row. The topbar element is a clear strip over the columns'
+above its title, or first in the pane's header row. The page's buttons fill the
+title's row, and the tabs, Filters and the date range share the next one. The topbar element is a clear strip over the columns'
 header rows, so a control under it needs `pointer-events-auto`. A side panel's
 header uses `SHELL_PANEL_HEADER_CLASS`, which keeps room for the toggles.
 

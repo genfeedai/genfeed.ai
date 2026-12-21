@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SegmentedControl } from './segmented-control';
 
 const OPTIONS = [
@@ -227,5 +227,110 @@ describe('SegmentedControl as links', () => {
     expect(screen.getByRole('link', { name: 'All5' })).not.toHaveAttribute(
       'aria-current',
     );
+  });
+
+  describe('when the bar is wider than its place', () => {
+    const LINKS = ['a', 'b', 'c', 'd', 'e'].map((value) => ({
+      href: `/${value}`,
+      label: value,
+      value,
+    }));
+
+    /** A 200px bar at x=0 whose options are 100px wide each. */
+    function mockLayout(scrollWidth: number) {
+      const isOption = (node: Element) =>
+        node.matches('a, [role="radio"], button');
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(
+        200,
+      );
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(
+        scrollWidth,
+      );
+      vi.spyOn(
+        HTMLElement.prototype,
+        'getBoundingClientRect',
+      ).mockImplementation(function rect(this: HTMLElement) {
+        if (!isOption(this)) {
+          return new DOMRect(0, 0, 200, 32);
+        }
+        const list = this.parentElement as HTMLElement;
+        const index = [...list.children].filter(isOption).indexOf(this);
+        return new DOMRect(index * 100 - list.scrollLeft, 0, 100, 32);
+      });
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('opens with the active link in view and part of the next one', () => {
+      mockLayout(500);
+      render(
+        <SegmentedControl
+          ariaLabel="Views"
+          options={LINKS}
+          type="link"
+          value="d"
+        />,
+      );
+
+      // "d" ends at 400px: 200px past the bar, plus 24px of "e".
+      expect(screen.getByRole('navigation').scrollLeft).toBe(224);
+    });
+
+    it('brings an earlier option back into view when it becomes active', () => {
+      mockLayout(500);
+      const { rerender } = render(
+        <SegmentedControl
+          ariaLabel="Views"
+          options={LINKS}
+          type="link"
+          value="d"
+        />,
+      );
+      rerender(
+        <SegmentedControl
+          ariaLabel="Views"
+          options={LINKS}
+          type="link"
+          value="b"
+        />,
+      );
+
+      // "b" starts at 100px, with 24px of "a" before it.
+      expect(screen.getByRole('navigation').scrollLeft).toBe(76);
+    });
+
+    it('stays put when the active option already shows', () => {
+      mockLayout(500);
+      render(
+        <SegmentedControl
+          ariaLabel="Views"
+          options={LINKS}
+          type="link"
+          value="b"
+        />,
+      );
+
+      expect(screen.getByRole('navigation').scrollLeft).toBe(0);
+    });
+
+    it('does the same for options that are not links', () => {
+      mockLayout(300);
+      render(
+        <SegmentedControl
+          ariaLabel="Timeframe"
+          onValueChange={vi.fn()}
+          options={[
+            { label: '24h', value: 'h24' },
+            { label: '72h', value: 'h72' },
+            { label: '7d', value: 'd7' },
+          ]}
+          value="d7"
+        />,
+      );
+
+      expect(
+        screen.getByRole('radio', { name: '7d' }).parentElement?.scrollLeft,
+      ).toBe(124);
+    });
   });
 });

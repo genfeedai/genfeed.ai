@@ -312,6 +312,11 @@ describe('SectionTopbar in the page header', () => {
       within(slots.icons).getByRole('button', { name: 'Refresh' }),
     ).toBeInTheDocument();
     expect(tabs.parentElement).toHaveClass('order-last');
+    // On a phone they come after the page's buttons and before Filters.
+    expect(tabs.parentElement).toHaveClass(
+      '@max-[640px]:order-2',
+      '@max-[640px]:max-w-full',
+    );
     expect(
       within(slots.secondary).getByRole('button', { name: 'Writing voice' }),
     ).toBeInTheDocument();

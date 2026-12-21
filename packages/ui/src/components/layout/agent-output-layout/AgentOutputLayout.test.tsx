@@ -71,6 +71,15 @@ describe('AgentOutputLayout', () => {
     ).toContain(`xl:group-has-[${emptyActive}]/panes:hidden`);
   });
 
+  it('drops a header that holds only the page title when there is no output to switch to', () => {
+    render(<Harness hasPageActions={false} />);
+
+    const agentPane = screen.getByTestId('agent-output-agent-pane');
+    expect(agentPane.querySelector('header')?.className).toContain(
+      'max-xl:group-has-[[data-state=active]_[data-output-empty]]/panes:has-[[data-pane-title]:only-child]:hidden',
+    );
+  });
+
   it('puts the agent on the left and the output on the right', () => {
     render(<Harness />);
 

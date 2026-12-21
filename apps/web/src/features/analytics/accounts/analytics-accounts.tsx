@@ -35,6 +35,7 @@ import { logger } from '@services/core/logger.service';
 import { AnalyticsMetricLabel } from '@ui/analytics/metric-definition/AnalyticsMetricInfo';
 import SearchField from '@ui/content/search-field/SearchField';
 import Table from '@ui/display/table/Table';
+import SecondaryAction from '@ui/layout/secondary-action/SecondaryAction';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
@@ -322,7 +323,7 @@ export default function AnalyticsAccounts() {
 
   const accountToolbar = useMemo(() => {
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <SecondaryAction>
         <Button
           label={translate('saveEvaluation')}
           variant={ButtonVariant.SECONDARY}
@@ -346,7 +347,7 @@ export default function AnalyticsAccounts() {
             );
           }}
         />
-      </div>
+      </SecondaryAction>
     );
   }, [
     brandId,
