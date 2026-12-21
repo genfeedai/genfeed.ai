@@ -354,7 +354,7 @@ export function ModalPageCrumb({
 }
 
 /** The Connectors page header: title, trail and the page's buttons on one row. */
-export function ModalPageHeading({
+function ModalPageHeading({
   label,
   refs,
   testId,
@@ -440,7 +440,7 @@ export function ModalPageToolbar({
   );
 }
 
-export function ModalPageTools({
+function ModalPageTools({
   refs,
 }: Pick<ModalPageHeaderProps, 'refs'>): ReactElement {
   return (
