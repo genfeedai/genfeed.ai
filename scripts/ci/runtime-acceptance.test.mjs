@@ -17,6 +17,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 
 import {
@@ -588,6 +589,82 @@ test('dataset entrypoints route smoke, profile and weekly scale to one bounded j
   }
 });
 
+const IMPORT_SPECIFIER_PATTERN =
+  /(?:\b(?:import|export)\b[^;'"`]*?\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"\n]+)\1/g;
+
+async function importClosure(entry) {
+  const files = new Set();
+  const bare = new Set();
+  const pending = [entry];
+  while (pending.length) {
+    const file = pending.pop();
+    if (files.has(file)) continue;
+    files.add(file);
+    const source = await readFile(file, 'utf8');
+    for (const [, , specifier] of source.matchAll(IMPORT_SPECIFIER_PATTERN)) {
+      if (specifier.startsWith('.'))
+        pending.push(path.resolve(path.dirname(file), specifier));
+      else if (!specifier.startsWith('node:')) bare.add(specifier);
+    }
+  }
+  return { files: [...files], bare: [...bare] };
+}
+
+test('dataset frozen controller carries every file it imports and runs from an empty directory', async (t) => {
+  const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
+  const shared = await readFile(DATASET_WORKFLOW, 'utf8');
+  const freeze = shared
+    .split('- name: Validate control identity and freeze controller\n')[1]
+    .split('\n      - name:')[0]
+    .split('        run: |\n')[1]
+    .replace(/^ {10}/gm, '')
+    .split('\n')
+    .filter(
+      (line) => !line.startsWith('node scripts/ci/runtime-acceptance.mjs'),
+    )
+    .join('\n');
+  const runnerTemp = await fixture(t);
+  const controlDir = path.join(runnerTemp, 'runtime-acceptance-control');
+  const frozen = spawnSync('bash', ['-c', freeze], {
+    encoding: 'utf8',
+    cwd: repoRoot,
+    env: {
+      ...process.env,
+      CONTROL_DIR: controlDir,
+      RUNNER_TEMP: runnerTemp,
+    },
+  });
+  assert.equal(frozen.status, 0, frozen.stderr);
+
+  const controller = fileURLToPath(CLI_PATH);
+  const relativeController = path.relative(repoRoot, controller);
+  const closure = await importClosure(controller);
+  assert.deepEqual(closure.bare, []);
+  assert.ok(
+    closure.files.some((file) => file.endsWith('visual-code/protocol.mjs')),
+  );
+  for (const file of closure.files) {
+    const relative = path.relative(repoRoot, file);
+    assert.deepEqual(
+      await readFile(path.join(controlDir, relative)),
+      await readFile(file),
+      `${relative} is imported by the controller but not frozen with it`,
+    );
+  }
+  assert.ok(
+    shared.includes(
+      `CONTROL_RUNNER=$RUNNER_TEMP/runtime-acceptance-control/${relativeController}`,
+    ),
+  );
+  const loaded = spawnSync(
+    process.execPath,
+    [path.join(controlDir, relativeController), 'unsupported'],
+    { encoding: 'utf8', cwd: await fixture(t) },
+  );
+  assert.equal(loaded.stderr, 'runtime-acceptance INVALID_COMMAND\n');
+  assert.equal(loaded.status, 1);
+});
+
 test('dataset group boundary accepts only three groups before creating deadline or state metadata', async (t) => {
   const shared = await readFile(DATASET_WORKFLOW, 'utf8');
   const anchor = shared
@@ -632,7 +709,7 @@ test('dataset group boundary accepts only three groups before creating deadline 
       );
       assert.ok(
         metadata.includes(
-          `CONTROL_RUNNER=${root}/runtime-acceptance-control.mjs\n`,
+          `CONTROL_RUNNER=${root}/runtime-acceptance-control/scripts/ci/runtime-acceptance.mjs\n`,
         ),
       );
     } else {
@@ -681,7 +758,7 @@ test('shared dataset job keeps control, candidate and guarded evidence boundarie
   assert.match(preflight, /id: preflight/);
   assert.match(
     preflight,
-    /preflight --repo "\$ACCEPTANCE_REPO" --state "\$ACCEPTANCE_STATE" --candidate-sha "\$CANDIDATE_SHA" --control-sha "\$CONTROL_SHA" --group "\$DATASET_GROUP"\n {10}test ! -e "\$CONTROL_RUNNER"\n {10}umask 077\n {10}cp scripts\/ci\/runtime-acceptance.mjs "\$CONTROL_RUNNER"\n {10}cp -R \.github\/actions\/setup-bun-env "\$RUNNER_TEMP\/setup-bun-env-control"/,
+    /preflight --repo "\$ACCEPTANCE_REPO" --state "\$ACCEPTANCE_STATE" --candidate-sha "\$CANDIDATE_SHA" --control-sha "\$CONTROL_SHA" --group "\$DATASET_GROUP"\n {10}test ! -e "\$CONTROL_DIR"\n {10}umask 077\n(?: {10}.+\n)+? {10}cp -R \.github\/actions\/setup-bun-env "\$RUNNER_TEMP\/setup-bun-env-control"/,
   );
   assert.match(
     step('Build packages'),
