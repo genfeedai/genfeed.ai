@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { WorkflowExecutionQueryDto } from '@api/collections/workflow-executions/dto/create-workflow-execution.dto';
 import {
   buildCancellableExecutionWhere,
@@ -261,6 +266,64 @@ describe('WorkflowExecutionsController', () => {
         organizationId,
       );
       expect(result).toEqual(expect.any(Promise));
+    });
+  });
+
+  describe('runs that handled YouTube channel data', () => {
+    const youtubeRun = {
+      id: 'exec-1',
+      nodeResults: [
+        {
+          nodeId: 'trigger',
+          nodeType: 'commentTrigger',
+          output: {
+            commentId: 'comment-1',
+            platform: 'youtube',
+            text: 'private comment',
+          },
+          status: 'completed',
+        },
+      ],
+      status: 'completed',
+    };
+    const readEverywhere = async () => {
+      mockService.findCustomerPage.mockResolvedValue({ docs: [youtubeRun] });
+      mockService.findOneWithAccounting.mockResolvedValue(youtubeRun);
+      mockService.findOne.mockResolvedValue(youtubeRun);
+      mockService.findOneSelect.mockResolvedValueOnce({ id: 'exec-1' });
+      mockService.cancelExecution.mockResolvedValue(youtubeRun);
+      mockWorkflowExecutorService.executeManualWorkflow.mockResolvedValue({
+        executionId: 'exec-1',
+      });
+      return [
+        await controller.findAll(
+          mockRequest,
+          mockUser,
+          new WorkflowExecutionQueryDto(),
+        ),
+        await controller.findOne(mockRequest, mockUser, 'exec-1'),
+        await controller.create(mockRequest, mockUser, {
+          workflowId: 'workflow-1',
+        }),
+        await controller.update(mockRequest, mockUser, 'exec-1', {
+          status: WorkflowExecutionStatus.CANCELLED,
+        }),
+      ].map((response) => JSON.stringify(response));
+    };
+
+    it.each(OUTSIDE_CALLERS)('keep it from %s', async (_name, context) => {
+      const responses = await runWithActionOrigin(context, readEverywhere);
+      for (const response of responses) {
+        expect(response).toContain('exec-1');
+        expect(response).not.toContain('private comment');
+      }
+    });
+
+    it.each(IN_APP_CALLERS)('show it to %s', async (_name, context) => {
+      const responses = await runWithActionOrigin(context, readEverywhere);
+      for (const response of responses) {
+        expect(response).toContain('private comment');
+      }
     });
   });
 

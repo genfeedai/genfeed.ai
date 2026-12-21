@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -35,6 +40,26 @@ describe('isBootstrapCredentialWrite', () => {
 });
 
 describe('mapBootstrapCredentials', () => {
+  const CONNECTED = [
+    { id: 'credential-yt', platform: 'YOUTUBE' },
+    { id: 'credential-ig', platform: 'INSTAGRAM' },
+  ];
+  const idsFor = (caller: Parameters<typeof runWithActionOrigin>[0]) =>
+    runWithActionOrigin(caller, () =>
+      mapBootstrapCredentials(CONNECTED).map(({ id }) => id),
+    );
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves YouTube channels out for %s',
+    (_, caller) => {
+      expect(idsFor(caller)).toEqual(['credential-ig']);
+    },
+  );
+
+  it.each(IN_APP_CALLERS)('keeps every channel for %s', (_, caller) => {
+    expect(idsFor(caller)).toEqual(['credential-yt', 'credential-ig']);
+  });
+
   it('embeds the X DM verdict instead of the raw scope list', () => {
     const [credential] = mapBootstrapCredentials([
       {

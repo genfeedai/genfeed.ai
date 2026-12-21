@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { replacePostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
@@ -558,6 +559,7 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
     if (!credential || !platform) {
       throw new NotFoundException('Credential', credentialId);
     }
+    assertPlatformAvailable(platform);
     return {
       brandId: credential.brandId,
       isAutoConvertEnabled: credential.isVideoAutoConvertEnabled,

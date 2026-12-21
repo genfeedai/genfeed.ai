@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { CredentialRefreshTargetMissingException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
 import type { ServerCredentialStore } from '@api/server.dependencies';
@@ -303,5 +308,22 @@ describe('YoutubeAuthService.refreshToken', () => {
     expect(warnings).toEqual([
       { context: { length: 5 }, message: 'Refresh token seems too short' },
     ]);
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'hands out no client for %s',
+    async (_name, caller) => {
+      const { service } = setup();
+      await expect(
+        runWithActionOrigin(caller, () => service.refreshToken(orgId, brandId)),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+    },
+  );
+
+  it.each(IN_APP_CALLERS)('returns a client for %s', async (_name, caller) => {
+    const { service } = setup();
+    await expect(
+      runWithActionOrigin(caller, () => service.refreshToken(orgId, brandId)),
+    ).resolves.toBeDefined();
   });
 });

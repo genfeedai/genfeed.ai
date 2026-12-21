@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { PostGroupsQueryDto } from '@api/collections/post-groups/dto/post-groups-query.dto';
 import type { SchedulerPostGroup } from '@api/collections/post-groups/services/post-group.types';
 import {
@@ -21,7 +22,10 @@ import {
   findBoundGroupId,
   ReleaseBindingLostError,
 } from '@api/collections/post-groups/services/post-group-release-binding.util';
-import { deriveReleaseTitle } from '@api/collections/post-groups/services/post-group-release-projection.util';
+import {
+  assertTargetsAvailable,
+  deriveReleaseTitle,
+} from '@api/collections/post-groups/services/post-group-release-projection.util';
 import {
   approvalFailureReason,
   moveCommentRows,
@@ -311,6 +315,7 @@ export class PostGroupsService {
     if (!post) {
       throw new NotFoundException('Post', postId);
     }
+    assertPlatformAvailable(post.platform);
     if (post.parentId) {
       throw new BadRequestException(
         'Schedule the thread root. Replies cannot be scheduled as their own release.',
@@ -409,6 +414,7 @@ export class PostGroupsService {
         organizationId,
         existing.id,
       );
+      assertTargetsAvailable(currentTargets);
       const currentStatus = this.contractService.deriveReleaseStatus(
         existing.id,
         currentTargets.map((target) => target.targetExecutionState),
@@ -523,6 +529,7 @@ export class PostGroupsService {
         organizationId,
         group.id,
       );
+      assertTargetsAvailable(targets);
       return { group, targets };
     });
 
@@ -681,6 +688,7 @@ export class PostGroupsService {
         organizationId,
         group.id,
       );
+      assertTargetsAvailable(targets);
 
       /**
        * Readiness is resolved inside the write transaction, exactly as
@@ -898,6 +906,7 @@ export class PostGroupsService {
         organizationId,
         group.id,
       );
+      assertTargetsAvailable(targets);
       const settle = trackStatus(tx, this.contractService, group.id, targets);
       for (const targetId of targetIds ?? []) {
         if (!targets.some((target) => target.id === targetId)) {

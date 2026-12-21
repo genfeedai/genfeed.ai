@@ -8,6 +8,10 @@ import {
   PublishApprovalMethod,
   readPublishApprovalMethod,
 } from '@genfeedai/contracts';
+import {
+  type GenerationEntry,
+  parseGenerationEntry,
+} from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 
 export function buildApprovalProvenance(
   provenance: Record<string, unknown> | undefined,
@@ -114,6 +118,19 @@ export function readProvenanceYoutubeApprovalId(
   return typeof id === 'string' && id.length > 0 ? id : undefined;
 }
 
+/** Where the call that minted an approval entered: an MCP client, the API, a chat app or the app. */
+export function readProvenanceGenerationEntry(
+  provenance: unknown,
+): GenerationEntry | undefined {
+  return provenance !== null &&
+    typeof provenance === 'object' &&
+    !Array.isArray(provenance)
+    ? parseGenerationEntry(
+        (provenance as Record<string, unknown>).generationEntry,
+      )
+    : undefined;
+}
+
 /** Whether an approval was minted by the in-app agent after the member pressed Approve in the thread. */
 export function readProvenanceThreadConfirmed(provenance: unknown): boolean {
   return (
@@ -128,7 +145,9 @@ export function restoreApprovalProvenance(
   provenance: Record<string, unknown>,
   actorUserId: string,
 ): Record<string, unknown> {
+  const generationEntry = readProvenanceGenerationEntry(provenance);
   return withActionOriginMetadata(provenance, {
+    ...(generationEntry ? { generationEntry } : {}),
     actorUserId:
       typeof provenance.actorUserId === 'string'
         ? provenance.actorUserId

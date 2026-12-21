@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { extractProviderErrorMessage } from '@api/collections/social-inbox/services/ingestion/provider-poll-errors.util';
 import { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
 import { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
@@ -145,6 +146,7 @@ export class SocialInboxSyncWorkflowService implements OnModuleInit {
 
   async enqueue(input: SocialInboxSyncInput): Promise<string> {
     const platform = input.platform ?? Platform.YOUTUBE;
+    assertPlatformAvailable(platform);
     const conversationType =
       input.conversationType ?? SocialConversationType.COMMENT;
     const definition = buildSocialInboxSyncWorkflowDefinition(

@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type {
   SchedulerPostGroup,
   SchedulerPostTarget,
@@ -111,4 +112,16 @@ export function releasePublishedAt(
         releaseRollupTargetState(target) === TargetExecutionState.PUBLISHED,
     );
   return isHeldAsDraft ? null : group.publishedAt;
+}
+
+/**
+ * Refuses a caller outside the Genfeed app any action on a release that holds
+ * a YouTube target. Reads drop those targets instead (`toReleaseGroup`).
+ */
+export function assertTargetsAvailable(
+  targets: readonly Pick<SchedulerPostTarget, 'platform'>[],
+): void {
+  for (const target of targets) {
+    assertPlatformAvailable(target.platform);
+  }
 }

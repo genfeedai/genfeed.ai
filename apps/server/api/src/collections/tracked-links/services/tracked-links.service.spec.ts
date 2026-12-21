@@ -1,3 +1,7 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { TrackedLinksService } from '@api/collections/tracked-links/services/tracked-links.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -622,6 +626,54 @@ describe('TrackedLinksService', () => {
       expect(prisma.trackedLink.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ take: 500 }),
       );
+    });
+  });
+
+  describe.each(OUTSIDE_CALLERS)('for %s', (_name, caller) => {
+    const links = [
+      { id: 'yt', platform: 'youtube' },
+      { id: 'x', platform: 'twitter' },
+      { id: 'bio', platform: null },
+    ];
+
+    it('lists every link but the YouTube ones', async () => {
+      const { prisma, service } = makeService();
+      prisma.trackedLink.findMany.mockImplementation(async ({ where }) =>
+        rowsMatchingPlatformWhere(links, where),
+      );
+      prisma.trackedLink.count.mockImplementation(
+        async ({ where }) => rowsMatchingPlatformWhere(links, where).length,
+      );
+
+      await runWithActionOrigin(caller, async () => {
+        const page = await service.listOrganizationLinks(
+          'org-1',
+          {},
+          { limit: 10, page: 1 },
+        );
+        expect(page.docs.map(({ id }) => id)).toEqual(['x', 'bio']);
+        expect(page.totalDocs).toBe(2);
+        const content = await service.getContentLinks('content-1', 'org-1');
+        expect(content.map(({ id }) => id)).toEqual(['x', 'bio']);
+      });
+    });
+
+    it('refuses a YouTube filter and a YouTube link by id', async () => {
+      const { prisma, service } = makeService();
+      prisma.trackedLink.findFirst.mockResolvedValue(links[0]);
+
+      await expect(
+        runWithActionOrigin(caller, async () =>
+          service.listOrganizationLinks(
+            'org-1',
+            { platform: 'youtube' },
+            { limit: 10, page: 1 },
+          ),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      await expect(
+        runWithActionOrigin(caller, () => service.getById('yt', 'org-1')),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
     });
   });
 });

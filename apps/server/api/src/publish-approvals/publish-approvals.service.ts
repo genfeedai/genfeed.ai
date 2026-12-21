@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isYoutubePlatform } from '@api/action-origin/youtube-app-only.policy';
 import { AgentArtifactReferenceService } from '@api/agent-artifacts/agent-artifact-reference.service';
 import {
   buildApprovalProvenance,
@@ -49,7 +50,6 @@ import {
 import {
   assertYoutubeMemberApproval,
   assertYoutubeUploadStillApproved,
-  isYoutubePlatform,
 } from '@api/publish-approvals/youtube-member-approval';
 import type { ServerLogger, ServerPrisma } from '@api/server.dependencies';
 import type { IPublishApprovalMediaPreparer } from '@api/services/channel-video/channel-video.types';

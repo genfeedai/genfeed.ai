@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { NOT_PROVIDER_DRAFT_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import {
   findPublicationInsight,
@@ -403,6 +409,68 @@ describe('publication insights scoped read model', () => {
         scope,
       );
       expect(f.post.findMany).toHaveBeenCalledTimes(1);
+    },
+  );
+});
+
+describe('YouTube is available only in the Genfeed app', () => {
+  const list = (f: ReturnType<typeof fixture>, platform?: 'youtube') =>
+    listPublicationInsights(
+      f.prisma,
+      {
+        brandId: 'brand',
+        page: 1,
+        limit: 10,
+        ...(platform ? { platform } : {}),
+      },
+      scope,
+    );
+
+  it.each(OUTSIDE_CALLERS)(
+    'lists every platform except YouTube for %s',
+    async (_caller, context) => {
+      const f = fixture();
+
+      await runWithActionOrigin(context, () => list(f));
+
+      const platforms = f.post.findMany.mock.calls[0][0].where.platform.in;
+      expect(platforms).toContain('twitter');
+      expect(platforms).not.toContain('youtube');
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'lists YouTube too for %s',
+    async (_caller, context) => {
+      const f = fixture();
+
+      await runWithActionOrigin(context, () => list(f));
+
+      expect(f.post.findMany.mock.calls[0][0].where.platform.in).toContain(
+        'youtube',
+      );
+    },
+  );
+
+  it('lists YouTube too with no caller context', async () => {
+    const f = fixture();
+
+    await list(f);
+
+    expect(f.post.findMany.mock.calls[0][0].where.platform.in).toContain(
+      'youtube',
+    );
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses an explicit YouTube list for %s',
+    async (_caller, context) => {
+      const f = fixture();
+
+      await expect(
+        runWithActionOrigin(context, () => list(f, 'youtube')),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      expect(f.post.findMany).not.toHaveBeenCalled();
     },
   );
 });

@@ -1,4 +1,8 @@
 import { randomBytes } from 'node:crypto';
+import {
+  isYoutubeHiddenFromChatApps,
+  isYoutubePlatform,
+} from '@api/action-origin/youtube-app-only.policy';
 import { CredentialCryptoService } from '@api/collections/credentials/services/credential-crypto.service';
 import { AgentReportAccessService } from '@api/services/agent-reports/agent-report-access.service';
 import {
@@ -90,7 +94,7 @@ export class AgentReportDeliveryService {
     if (!target)
       return { status: 'skipped', reason: 'agent_report_channel_not_opted_in' };
     const { integration, binding } = target;
-    const posts =
+    const drafts =
       typeof payload.executionId === 'string'
         ? await this.prisma.post.findMany({
             where: scopedWhere(input.organizationId, {
@@ -101,10 +105,25 @@ export class AgentReportDeliveryService {
               targetExecutionState: TargetExecutionState.DRAFT,
             }),
             orderBy: { createdAt: 'asc' },
-            take: 5,
-            select: { id: true, updatedAt: true, label: true },
+            select: {
+              credential: { select: { platform: true } },
+              id: true,
+              label: true,
+              platform: true,
+              updatedAt: true,
+            },
           })
         : [];
+    const posts = drafts
+      .filter(
+        (draft) =>
+          !isYoutubeHiddenFromChatApps() ||
+          !(
+            isYoutubePlatform(draft.platform) ||
+            isYoutubePlatform(draft.credential?.platform)
+          ),
+      )
+      .slice(0, 5);
     const buttons: Array<{ token: string; label: string }> = [];
     for (const post of posts) {
       const item = await this.prisma.turboRunItem.findFirst({

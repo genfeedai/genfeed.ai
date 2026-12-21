@@ -1,3 +1,4 @@
+import { hiddenYoutubeWhere } from '@api/action-origin/youtube-app-only.policy';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -164,6 +165,7 @@ export class AgentProactiveToolHandler {
     const rows = await this.prisma.postAnalytics.findMany({
       where: scopedWhere(ctx.organizationId, {
         date: { gte: startDate, lte: new Date() },
+        ...hiddenYoutubeWhere('YOUTUBE'),
         post: scopedWhere(ctx.organizationId, {
           ...(ctx.brandId ? { brandId: ctx.brandId } : {}),
           ...(ctx.strategyId ? { agentStrategyId: ctx.strategyId } : {}),

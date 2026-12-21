@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { CreatePostingSetDto } from '@api/collections/posting-sets/dto/create-posting-set.dto';
 import type { ExpandPostingSetDto } from '@api/collections/posting-sets/dto/expand-posting-set.dto';
 import type { PostingSetsQueryDto } from '@api/collections/posting-sets/dto/posting-sets-query.dto';
@@ -52,6 +56,8 @@ export class PostingSetsService {
     context: IPostingSetScope,
   ): Promise<PostingSetDocument> {
     const input = parseCreatePostingSetInput(dto);
+    for (const target of input.targets)
+      assertPlatformAvailable(target.platform);
     const created = await this.delegate().create({
       data: {
         brandId: input.brandId ?? context.brandId ?? null,
@@ -110,6 +116,16 @@ export class PostingSetsService {
   ): Promise<PostingSetDocument> {
     const existing = await this.requireRow(id, context);
     const input = parseUpdatePostingSetInput(dto);
+    if (input.targets !== undefined) {
+      // New targets replace the stored ones, so a set the app gave a YouTube
+      // channel is refused too: the caller cannot see what it would remove.
+      for (const target of [
+        ...input.targets,
+        ...parseStoredPostingSetTargets(existing.targets),
+      ]) {
+        assertPlatformAvailable(target.platform);
+      }
+    }
     const updated = await this.delegate().update({
       data: {
         ...(input.brandId === undefined ? {} : { brandId: input.brandId }),
@@ -188,7 +204,10 @@ export class PostingSetsService {
     row: StoredPostingSetRow,
     organizationId: string,
   ): Promise<PostingSetDocument> {
-    const targets = parseStoredPostingSetTargets(row.targets);
+    const targets = withoutHiddenYoutube(
+      parseStoredPostingSetTargets(row.targets),
+      (target) => target.platform,
+    );
     const postingSet = toPostingSetInput({ ...row, targets });
     const [credentials, signatures] = await Promise.all([
       this.loadCredentialRefs(referencedCredentialIds(targets), organizationId),

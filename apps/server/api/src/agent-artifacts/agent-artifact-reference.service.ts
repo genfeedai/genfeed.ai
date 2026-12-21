@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import {
   flattenLoadedPostIngredients,
   orderedPostIngredientLinks,
@@ -630,6 +631,7 @@ export class AgentArtifactReferenceService {
     if (!loaded) {
       throw artifactNotFound('Post', recordId);
     }
+    assertPlatformAvailable(loaded.platform);
 
     const record = readArtifactRecord(flattenLoadedPostIngredients(loaded));
     const children = Array.isArray(record.children)

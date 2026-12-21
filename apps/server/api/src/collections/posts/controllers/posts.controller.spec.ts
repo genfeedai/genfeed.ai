@@ -1,4 +1,10 @@
 import 'reflect-metadata';
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ContentEvaluationProjectionService } from '@api/collections/evaluations/services/content-evaluation-projection.service';
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
@@ -907,5 +913,118 @@ describe('PostsService.listContentMentions', () => {
 
     expect(result).toEqual([]);
     expect(prisma.post.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('PostsController keeps YouTube in the Genfeed app', () => {
+  const asController = () =>
+    ({
+      buildFindAllQuery: PostsController.prototype.buildFindAllQuery,
+    }) as unknown as PostsController;
+  const request = {
+    headers: {},
+    get: vi.fn().mockReturnValue('localhost'),
+    path: '/posts/post-1',
+    protocol: 'https',
+  } as never;
+
+  describe('list', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube out of the list for %s but keeps posts with no platform',
+      (_name, origin) => {
+        const { where } = runWithActionOrigin(origin, () =>
+          asController().buildFindAllQuery(makeUser(), {} as PostsQueryDto),
+        );
+
+        expect(where).toMatchObject({
+          AND: [{ OR: [{ platform: null }, { platform: { not: 'youtube' } }] }],
+        });
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a list asking for YouTube by name for %s',
+      (_name, origin) => {
+        expect(() =>
+          runWithActionOrigin(origin, () =>
+            asController().buildFindAllQuery(makeUser(), {
+              platform: 'youtube',
+            } as PostsQueryDto),
+          ),
+        ).toThrow(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'still lists another platform by name for %s',
+      (_name, origin) => {
+        const { where } = runWithActionOrigin(origin, () =>
+          asController().buildFindAllQuery(makeUser(), {
+            platform: 'twitter',
+          } as PostsQueryDto),
+        );
+
+        expect(where).toMatchObject({ platform: 'twitter' });
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'lists every platform, YouTube included, for %s',
+      (_name, origin) => {
+        const { where } = runWithActionOrigin(origin, () =>
+          asController().buildFindAllQuery(makeUser(), {} as PostsQueryDto),
+        );
+
+        expect(JSON.stringify(where)).not.toContain('youtube');
+
+        const named = runWithActionOrigin(origin, () =>
+          asController().buildFindAllQuery(makeUser(), {
+            platform: 'youtube',
+          } as PostsQueryDto),
+        );
+        expect(named.where).toMatchObject({ platform: 'youtube' });
+      },
+    );
+  });
+
+  describe('read by id', () => {
+    const controllerFor = (platform: string) =>
+      new PostsController(
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {
+          findAll: vi.fn().mockResolvedValue({
+            docs: [{ id: 'post-1', platform }],
+          }),
+        } as never,
+        {} as never,
+      );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a YouTube post named by id for %s',
+      async (_name, origin) => {
+        await expect(
+          runWithActionOrigin(origin, () =>
+            controllerFor('youtube').findOne(request, makeUser(), 'post-1'),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still reads a YouTube post by id for %s',
+      async (_name, origin) => {
+        // The post exists, so the read gets past the platform check and fails
+        // later on the stub's missing projection, never on YouTube.
+        await expect(
+          runWithActionOrigin(origin, () =>
+            controllerFor('youtube').findOne(request, makeUser(), 'post-1'),
+          ),
+        ).rejects.not.toBeInstanceOf(YoutubeAppOnlyException);
+      },
+    );
   });
 });

@@ -1,3 +1,4 @@
+import { assertYoutubeAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { CredentialPatch } from '@api/collections/credentials/credential.types';
 import {
   CredentialRefreshRejectedException,
@@ -43,6 +44,8 @@ export class YoutubeAuthService {
     brandId: string,
     credentialId?: string,
   ): Promise<OAuth2Client> {
+    // Every live YouTube call starts here: outside callers stop before a token.
+    assertYoutubeAvailable();
     const credentials = await this.credentialsService.resolveBrandAccount({
       brandId,
       credentialId,

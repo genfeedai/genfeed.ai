@@ -1,3 +1,5 @@
+import { getActionOriginContext } from '@api/action-origin/action-origin.context';
+import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
 import { WorkflowWebhookService } from '@api/collections/workflows/services/workflow-webhook.service';
 import { getOrganizationModuleExecutionContext } from '@api/common/organization-modules/organization-module-execution.context';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -262,6 +264,25 @@ describe('WorkflowWebhookService', () => {
       expect(
         workflowExecutorService.executeManualWorkflow,
       ).not.toHaveBeenCalled();
+    });
+
+    it('runs as an outside caller for YouTube and keeps the origin other networks use', async () => {
+      workflowsService.findOne.mockResolvedValue(nodeWorkflow);
+      const originBefore = getActionOriginContext().origin;
+      let observed: { isHidden: boolean; origin: string } | undefined;
+      workflowExecutorService.executeManualWorkflow.mockImplementationOnce(
+        async () => {
+          observed = {
+            isHidden: isYoutubeHiddenFrom(),
+            origin: getActionOriginContext().origin,
+          };
+          return { executionId: 'run-1', status: 'started' };
+        },
+      );
+
+      await service.triggerViaWebhook('wh_1', {});
+
+      expect(observed).toEqual({ isHidden: true, origin: originBefore });
     });
 
     it('restores trusted Automation purpose across async execution and rechecks the next request', async () => {

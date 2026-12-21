@@ -1,3 +1,4 @@
+import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
 import { CacheService } from '@api/services/cache/cache.service';
 import { CacheOptions } from '@api/shared/interfaces/cache/cache.interfaces';
 import { RequestWithBody } from '@libs/interfaces/http.interface';
@@ -101,14 +102,20 @@ export class RedisCacheInterceptor implements NestInterceptor {
     request: RequestWithBody,
     next: CallHandler,
   ): Promise<Observable<unknown>> {
-    const cacheKey = this.generateCacheKey(context, cacheOptions, request);
+    const requestKey = this.generateCacheKey(context, cacheOptions, request);
 
     // A keyGenerator may opt out of caching per-request by returning an empty
     // key (e.g. the images list route caches only its `latest=true` shorthand).
-    if (!cacheKey) {
+    if (!requestKey) {
       this.logger.debug('Skipping cache: empty cache key');
       return next.handle();
     }
+
+    // The app's response may hold YouTube data that an outside caller never
+    // gets, so the two are stored apart. Tags still invalidate both.
+    const cacheKey = isYoutubeHiddenFrom()
+      ? `without-youtube:${requestKey}`
+      : requestKey;
 
     // Only the cache read may fall back to running the handler. The handler
     // runs outside any catch so its own error reaches the client unchanged and

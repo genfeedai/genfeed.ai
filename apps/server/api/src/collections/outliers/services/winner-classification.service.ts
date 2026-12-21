@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { mapPostCategoryToContentType } from '@api/collections/content-performance/utils/content-performance-category.util';
 import { OutlierConfigurationService } from '@api/collections/outliers/services/outlier-configuration.service';
 import { normalizeOutlierContentType } from '@api/collections/outliers/services/outlier-inputs.service';
@@ -137,6 +138,7 @@ export class WinnerClassificationService {
     query: WinnerPostsQuery,
   ): Promise<WinnerCandidate[]> {
     const { organizationId, brandId } = query;
+    assertPlatformAvailable(query.platform);
     const platform = query.platform
       ? toPrismaCredentialPlatform(query.platform)
       : undefined;

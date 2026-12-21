@@ -1,3 +1,7 @@
+import {
+  isYoutubeHiddenFrom,
+  isYoutubePlatform,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
@@ -7,6 +11,7 @@ import {
   expireLateSchedulingApprovals,
   expireStaleMcpApprovals,
 } from '@api/collections/mcp-approvals/utils/mcp-approval-expiry.util';
+import { readReleaseTargets } from '@api/collections/mcp-approvals/utils/mcp-approval-self-confirm.util';
 import {
   describeMcpApprovalAction,
   MCP_APPROVAL_CAPTION_ARGUMENT_KEYS,
@@ -404,6 +409,14 @@ export class ReviewInboxService {
 
     return approvals.flatMap((approval): IReviewInboxItem[] => {
       const args = isRecord(approval.arguments) ? approval.arguments : {};
+      // A request for YouTube waits in the app, out of an outside caller's list.
+      if (
+        isYoutubeHiddenFrom() &&
+        readReleaseTargets(args).some(({ platform }) =>
+          isYoutubePlatform(platform),
+        )
+      )
+        return [];
       const batch = readScheduledReleaseBatch(approval.toolName, args);
       const firstRelease = batch && isRecord(batch[0]) ? batch[0] : null;
       const brandId =

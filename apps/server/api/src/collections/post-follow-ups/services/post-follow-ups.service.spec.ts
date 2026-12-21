@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { PostFollowUpsController } from '@api/collections/post-follow-ups/controllers/post-follow-ups.controller';
 import { computePostFollowUpFingerprint } from '@api/collections/post-follow-ups/services/post-follow-up.util';
 import { PostFollowUpsService } from '@api/collections/post-follow-ups/services/post-follow-ups.service';
@@ -566,6 +569,64 @@ describe('PostFollowUpsService', () => {
     const { service } = setup({ row: null });
 
     await expect(service.get('org-1', 'missing')).rejects.toThrow(/not found/);
+  });
+});
+
+describe('PostFollowUpsService for outside callers', () => {
+  const youtube = CredentialPlatform.YOUTUBE;
+
+  describe.each(OUTSIDE_CALLERS)('%s', (_name, caller) => {
+    it('lists every follow-up but those from or to YouTube', async () => {
+      const { prisma, service } = setup();
+      prisma.postFollowUp.findMany.mockResolvedValue([
+        row({ id: 'x-to-x' }),
+        row({ id: 'youtube-to-x', sourcePostId: 'video' }),
+        row({ destinationCredentialId: 'channel', id: 'x-to-youtube' }),
+      ]);
+      prisma.post.findMany.mockResolvedValue([
+        source(),
+        source({ id: 'video', platform: youtube }),
+      ]);
+      prisma.credential.findMany.mockResolvedValue([
+        { brandId: 'brand-1', id: 'cred-1', platform: 'TWITTER' },
+        { brandId: 'brand-1', id: 'channel', platform: 'YOUTUBE' },
+      ]);
+
+      const rows = await runWithActionOrigin(caller, () =>
+        service.list('org-1', { brandId: 'brand-1' }),
+      );
+
+      expect(rows.map(({ id }) => id)).toEqual(['x-to-x']);
+    });
+
+    it('refuses to plan one from a YouTube post or to a YouTube channel', async () => {
+      const plan = {
+        action: PostFollowUpAction.QUOTE,
+        commentary: 'A second perspective',
+        delayMinutes: 5,
+        destinationCredentialId: 'cred-1',
+        sourcePostId: 'post-1',
+      };
+      const fromVideo = setup({
+        row: null,
+        source: source({ platform: youtube }),
+      });
+      const toChannel = setup({ row: null });
+      toChannel.prisma.credential.findFirst.mockResolvedValue({
+        brandId: 'brand-1',
+        id: 'cred-1',
+        platform: 'YOUTUBE',
+      });
+
+      for (const { prisma, service } of [fromVideo, toChannel]) {
+        await expect(
+          runWithActionOrigin(caller, () =>
+            service.create('org-1', 'user-1', plan),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(prisma.postFollowUp.create).not.toHaveBeenCalled();
+      }
+    });
   });
 });
 

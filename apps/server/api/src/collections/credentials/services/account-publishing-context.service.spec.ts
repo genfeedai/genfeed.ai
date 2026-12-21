@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AccountHealthService } from '@api/collections/credentials/services/account-health.service';
 import { AccountPublishingContextService } from '@api/collections/credentials/services/account-publishing-context.service';
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
@@ -470,5 +476,54 @@ describe('AccountPublishingContextService', () => {
     expect(context.publishability).toBe('publishable');
     expect(context.constraints.supportsDirectPublishing).toBe(true);
     expect(context.constraints.supportsRichArticleCopy).toBe(true);
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    beforeEach(() => {
+      credentialsService.findOne.mockResolvedValue({
+        id: credentialId,
+        brandId,
+        isConnected: true,
+        isDeleted: false,
+        label: 'Channel',
+        organizationId,
+        platform: 'YOUTUBE',
+      });
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses the publishing context of a YouTube channel for %s',
+      async (_name, origin) => {
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.resolve({
+              brandId,
+              credentialId,
+              organizationId,
+              surface: 'post',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(
+          accountHealthService.assessCredentialHealth,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still resolves the publishing context of a YouTube channel for %s',
+      async (_name, origin) => {
+        const context = await runWithActionOrigin(origin, () =>
+          service.resolve({
+            brandId,
+            credentialId,
+            organizationId,
+            surface: 'post',
+          }),
+        );
+
+        expect(context.account.platform).toBe(CredentialPlatform.YOUTUBE);
+      },
+    );
   });
 });

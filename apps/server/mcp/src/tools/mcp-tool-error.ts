@@ -4,6 +4,10 @@ import {
   isMcpRemovalTool,
   McpToolInputError,
 } from '@genfeedai/actions';
+import {
+  YOUTUBE_APP_ONLY_ERROR_CODE,
+  YOUTUBE_APP_ONLY_MESSAGE,
+} from '@genfeedai/contracts';
 import { PUBLISHING_PAYMENT_REQUIRED_CODE } from '@genfeedai/contracts/api-types/contracts/publishing-payment.contract';
 import { X_POSTING_INSUFFICIENT_CREDITS_CODE } from '@genfeedai/contracts/api-types/contracts/x-posting-billing.contract';
 import {
@@ -793,6 +797,16 @@ export function classifyMcpToolFailure(
   const domainCode = signals.domainCode;
   const validationErrors = signals.validationErrors ?? [];
   const status = signals.status;
+
+  // YouTube is available only in the Genfeed app: the call is refused for
+  // good, never queued for an approval, and the person is sent to the app.
+  if (domainCode === YOUTUBE_APP_ONLY_ERROR_CODE) {
+    return compactToolError({
+      code: 'unavailable_in_connector',
+      message: YOUTUBE_APP_ONLY_MESSAGE,
+      nextStepUrl: appUrl('/'),
+    });
+  }
 
   if (domainCode === 'brand_policy_check_unavailable') {
     return compactToolError({

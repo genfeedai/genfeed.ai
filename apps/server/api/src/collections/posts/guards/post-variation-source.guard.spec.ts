@@ -5,6 +5,11 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { PostVariationSourceGuard } from '@api/collections/posts/guards/post-variation-source.guard';
 import type { SourcePostVariationRequest } from '@api/collections/posts/services/source-post-variation.types';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -153,5 +158,37 @@ describe('PostVariationSourceGuard', () => {
       'Source post not found',
     );
     expect(request.creditsOutputCount).toBeUndefined();
+  });
+
+  describe('a stored YouTube post as the source', () => {
+    beforeEach(() => {
+      prisma.post.findFirst.mockResolvedValue({
+        description: 'A video description.',
+        id: 'post-1',
+        platform: 'youtube',
+        url: null,
+      });
+    });
+
+    it.each(OUTSIDE_CALLERS)('refuses %s', async (_name, caller) => {
+      const { context, request } = createContext({
+        platform: 'linkedin',
+        postId: 'post-1',
+      });
+      await expect(
+        runWithActionOrigin(caller, () => guard.canActivate(context)),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(request.resolvedPostVariationSource).toBeUndefined();
+    });
+
+    it.each(IN_APP_CALLERS)('accepts it from %s', async (_name, caller) => {
+      const { context } = createContext({
+        platform: 'linkedin',
+        postId: 'post-1',
+      });
+      await expect(
+        runWithActionOrigin(caller, () => guard.canActivate(context)),
+      ).resolves.toBe(true);
+    });
   });
 });

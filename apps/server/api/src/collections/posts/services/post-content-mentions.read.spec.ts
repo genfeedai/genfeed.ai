@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { listPostContentMentions } from '@api/collections/posts/services/post-content-mentions.read';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
@@ -78,5 +84,32 @@ describe('canonical post content mentions', () => {
     expect(result[0].contentTitle).toBe('a'.repeat(80));
     expect(result[1].contentTitle).toBe(`${'a'.repeat(77)}...`);
     expect(result[1].thumbnailUrl).toBe('audio');
+  });
+
+  it.each([
+    ...OUTSIDE_CALLERS.map(([name, caller]) => ({
+      caller,
+      ids: ['ig', 'draft'],
+      name,
+    })),
+    ...IN_APP_CALLERS.map(([name, caller]) => ({
+      caller,
+      ids: ['ig', 'yt', 'draft'],
+      name,
+    })),
+  ])('returns $ids to $name', async ({ caller, ids }) => {
+    const { prisma, findMany } = setup();
+    const rows = [
+      { ...row, id: 'ig', platform: 'instagram' },
+      { ...row, id: 'yt', platform: 'youtube' },
+      { ...row, id: 'draft', platform: null },
+    ];
+    findMany.mockImplementation(async ({ where }) =>
+      rowsMatchingPlatformWhere(rows, where),
+    );
+    const mentions = await runWithActionOrigin(caller, () =>
+      listPostContentMentions(prisma, 'org', 'brand'),
+    );
+    expect(mentions.map(({ id }) => id)).toEqual(ids);
   });
 });

@@ -5,6 +5,12 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { BotsService } from '@api/collections/bots/services/bots.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -135,5 +141,142 @@ describe('BotsService', () => {
       select: { config: true },
     });
     expectCloudGuardPasses('Bot', 'findFirst', findFirst);
+  });
+  describe('YouTube stays inside the Genfeed app', () => {
+    const youtubeBot = {
+      config: {},
+      id: 'bot-yt',
+      organizationId: 'organization-1',
+      platforms: ['youtube'],
+      userId: 'user-1',
+    };
+    const targetOnlyYoutubeBot = {
+      ...youtubeBot,
+      id: 'bot-yt-target',
+      platforms: [],
+      targets: [{ platform: 'YouTube', targetId: 'channel-1' }],
+    };
+    const twitterBot = {
+      ...youtubeBot,
+      id: 'bot-x',
+      platforms: ['twitter'],
+    };
+    const createInput = (platforms: string[]) =>
+      ({
+        brandId: 'brand-1',
+        category: 'livestream' as never,
+        label: 'Assistant',
+        organizationId: 'organization-1',
+        platforms: platforms as never,
+        userId: 'user-1',
+      }) as Parameters<BotsService['create']>[0];
+
+    describe.each(OUTSIDE_CALLERS)('for %s', (_name, context) => {
+      it('refuses a YouTube bot named by id', async () => {
+        findFirst.mockResolvedValue(youtubeBot);
+
+        await expect(
+          runWithActionOrigin(context, () => service.findOne({ id: 'bot-yt' })),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      });
+
+      it('refuses a bot whose only YouTube link is a target', async () => {
+        findFirst.mockResolvedValue(targetOnlyYoutubeBot);
+
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.findOne({ id: 'bot-yt-target' }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      });
+
+      it('still returns a bot on another platform', async () => {
+        findFirst.mockResolvedValue(twitterBot);
+
+        const bot = await runWithActionOrigin(context, () =>
+          service.findOne({ id: 'bot-x' }),
+        );
+
+        expect(bot?.id).toBe('bot-x');
+      });
+
+      it('refuses to create a YouTube bot', () => {
+        expect(() =>
+          runWithActionOrigin(context, () =>
+            service.create(createInput(['youtube'])),
+          ),
+        ).toThrow(YoutubeAppOnlyException);
+        expect(create).not.toHaveBeenCalled();
+      });
+
+      it('refuses to update a stored YouTube bot', async () => {
+        findFirst.mockResolvedValue(youtubeBot);
+
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.patch('bot-yt', { label: 'Renamed' }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(update).not.toHaveBeenCalled();
+      });
+
+      it('refuses to move a bot onto YouTube', async () => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.patch('bot-x', { platforms: ['youtube' as never] }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(update).not.toHaveBeenCalled();
+      });
+
+      it('still updates a bot on another platform', async () => {
+        findFirst.mockResolvedValue(twitterBot);
+        update.mockResolvedValue(twitterBot);
+
+        await runWithActionOrigin(context, () =>
+          service.patch('bot-x', { label: 'Renamed' }),
+        );
+
+        expect(update).toHaveBeenCalled();
+      });
+    });
+
+    describe.each(IN_APP_CALLERS)('for %s', (_name, context) => {
+      it('still returns a YouTube bot', async () => {
+        findFirst.mockResolvedValue(youtubeBot);
+
+        const bot = await runWithActionOrigin(context, () =>
+          service.findOne({ id: 'bot-yt' }),
+        );
+
+        expect(bot?.id).toBe('bot-yt');
+      });
+
+      it('still creates a YouTube bot', async () => {
+        create.mockImplementation(
+          async ({ data }: { data: Record<string, unknown> }) => ({
+            id: 'bot-new',
+            ...data,
+          }),
+        );
+
+        await runWithActionOrigin(context, () =>
+          service.create(createInput(['youtube'])),
+        );
+
+        expect(create).toHaveBeenCalled();
+      });
+
+      it('still updates a YouTube bot', async () => {
+        findFirst.mockResolvedValue(youtubeBot);
+        update.mockResolvedValue(youtubeBot);
+
+        await runWithActionOrigin(context, () =>
+          service.patch('bot-yt', { label: 'Renamed' }),
+        );
+
+        expect(update).toHaveBeenCalled();
+      });
+    });
   });
 });

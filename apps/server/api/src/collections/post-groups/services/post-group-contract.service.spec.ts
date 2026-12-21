@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type {
   SchedulerPostAnalytics,
   SchedulerPostGroup,
@@ -128,6 +134,59 @@ describe('PostGroupContractService', () => {
           }),
         ],
       }),
+    );
+  });
+
+  describe('YouTube is available only in the Genfeed app', () => {
+    const mixedTargets = (): SchedulerPostTarget[] => [
+      makeTarget({ id: 'target-x', platform: CredentialPlatform.TWITTER }),
+      makeTarget({
+        id: 'target-yt',
+        order: 1,
+        platform: CredentialPlatform.YOUTUBE,
+      }),
+    ];
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube targets out of a mixed release for %s',
+      (_name, context) => {
+        const release = runWithActionOrigin(context, () =>
+          service.toReleaseGroup(makeGroup(), mixedTargets()),
+        );
+
+        expect(release.targets?.map((target) => target.id)).toEqual([
+          'target-x',
+        ]);
+        expect(release.targetSummary).toMatchObject({ total: 1 });
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a release that only targets YouTube for %s',
+      (_name, context) => {
+        expect(() =>
+          runWithActionOrigin(context, () =>
+            service.toReleaseGroup(makeGroup(), [
+              makeTarget({ platform: CredentialPlatform.YOUTUBE }),
+            ]),
+          ),
+        ).toThrow(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'keeps every target, YouTube included, for %s',
+      (_name, context) => {
+        const release = runWithActionOrigin(context, () =>
+          service.toReleaseGroup(makeGroup(), mixedTargets()),
+        );
+
+        expect(release.targets?.map((target) => target.id)).toEqual([
+          'target-x',
+          'target-yt',
+        ]);
+        expect(release.targetSummary).toMatchObject({ total: 2 });
+      },
     );
   });
 

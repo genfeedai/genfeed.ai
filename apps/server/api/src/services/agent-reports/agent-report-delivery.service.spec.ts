@@ -131,6 +131,30 @@ describe('opted-in agent report delivery', () => {
       }),
     );
   });
+  it('leaves YouTube drafts out of the chat report and keeps the others', async () => {
+    const f = fixture();
+    const updatedAt = new Date('2026-09-24');
+    f.prisma.post.findMany.mockResolvedValue([
+      { id: 'yt', label: 'Video', platform: 'youtube', updatedAt },
+      {
+        credential: { platform: 'YOUTUBE' },
+        id: 'yt-channel',
+        label: 'Short',
+        platform: null,
+        updatedAt,
+      },
+      { id: 'li', label: 'LinkedIn', platform: 'linkedin', updatedAt },
+    ]);
+
+    await f.service.deliver(f.input);
+
+    const message = f.http.post.mock.calls[0]?.[1];
+    expect(
+      message.reply_markup.inline_keyboard.map(
+        ([approve]: Array<{ text: string }>) => approve?.text,
+      ),
+    ).toEqual(['Approve LinkedIn']);
+  });
   it('skips revoked access and fails closed when tokens cannot persist', async () => {
     const f = fixture();
     f.access.canReview.mockResolvedValue(false);

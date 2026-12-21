@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { LearningAccountService } from '@api/collections/content-learning/services/learning-account.service';
 import type { LearningDependencyService } from '@api/collections/content-learning/services/learning-dependency.service';
 import {
@@ -622,6 +625,21 @@ describe('canonical read-only account scope snapshots', () => {
     f.assertNoWrites();
     expect(f.tx.contentLearningScopeState.findMany).not.toHaveBeenCalled();
   });
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s the learning state of a YouTube account',
+    async (_name, caller) => {
+      const f = readFixture();
+      f.tx.credential.findFirst.mockResolvedValue({
+        brandId: 'brand',
+        id: 'credential',
+        platform: 'YOUTUBE',
+      });
+      await expect(
+        runWithActionOrigin(caller, () => f.service.read('org', 'credential')),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      f.assertNoWrites();
+    },
+  );
   it.each(['credential', 'brand'])(
     'refuses missing/deleted/cross-tenant %s before default',
     async (source) => {

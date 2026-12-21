@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { ReleaseGroupListQuery } from '@api/collections/post-groups/services/post-group.types';
 import {
   buildReleaseListCountSql,
@@ -40,6 +45,21 @@ describe('release list SQL', () => {
     expect(sql).toContain('count(*) OVER() AS "totalDocs"');
     expect(sql).toMatch(/LIMIT \? OFFSET \?$/);
     expect(values.slice(-2)).toEqual([5, 10]);
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'keeps YouTube targets out of both release sources for %s',
+    (_name, context) => {
+      const { sql } = runWithActionOrigin(context, () => page());
+
+      expect(sql.match(/<> 'youtube'/g)).toHaveLength(2);
+    },
+  );
+
+  it.each(IN_APP_CALLERS)('lists YouTube targets for %s', (_name, context) => {
+    const { sql } = runWithActionOrigin(context, () => page());
+
+    expect(sql).not.toContain("'youtube'");
   });
 
   it('adds no filter conditions for an unfiltered list', () => {

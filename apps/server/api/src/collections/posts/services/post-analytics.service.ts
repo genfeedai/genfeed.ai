@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { AnalyticsCollectionAuthorization } from '@api/analytics/analytics-collection-action.types';
 import {
   admitAnalyticsCollection,
@@ -483,7 +487,10 @@ export class PostAnalyticsService extends BaseService<
   }> {
     const allDocs = await this.prisma.postAnalytics.findMany({
       orderBy: { date: 'desc' },
-      where: scopedWhere(organizationId, { postId }),
+      where: scopedWhere(organizationId, {
+        postId,
+        ...hiddenYoutubeWhere('YOUTUBE'),
+      }),
     });
 
     const platformMap = new Map<
@@ -598,7 +605,10 @@ export class PostAnalyticsService extends BaseService<
     };
 
     if (platform) {
+      assertPlatformAvailable(platform);
       where.platform = platform;
+    } else {
+      Object.assign(where, hiddenYoutubeWhere('YOUTUBE'));
     }
 
     const results = await this.prisma.postAnalytics.findMany({

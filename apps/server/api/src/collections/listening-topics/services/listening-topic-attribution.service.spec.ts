@@ -5,6 +5,9 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { ListeningTopicAttributionService } from '@api/collections/listening-topics/services/listening-topic-attribution.service';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -135,6 +138,35 @@ describe('ListeningTopicAttributionService', () => {
 
     expect(post.findMany).not.toHaveBeenCalled();
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'gives %s the outcomes of every network but YouTube',
+    async (_name, caller) => {
+      post.findMany.mockImplementation(async ({ where }) =>
+        rowsMatchingPlatformWhere(
+          [
+            { ...makePost({ id: 'video' }), platform: 'youtube' },
+            { ...makePost({ id: 'tweet' }), platform: 'twitter' },
+            { ...makePost({ id: 'plain' }), platform: null },
+          ],
+          where,
+        ),
+      );
+
+      const outcomes = await runWithActionOrigin(caller, () =>
+        service.listOutcomesScoped('topic-1', 'theme-1', {
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+        }),
+      );
+
+      const text = JSON.stringify(outcomes);
+      expect(outcomes).toHaveLength(2);
+      expect(text).toContain('tweet');
+      expect(text).toContain('plain');
+      expect(text).not.toContain('video');
+    },
+  );
 });
 
 function makePost(overrides: Record<string, unknown> = {}) {

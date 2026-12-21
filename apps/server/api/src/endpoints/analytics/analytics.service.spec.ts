@@ -26,6 +26,12 @@ function isSqlFragment(value: unknown): value is SqlFragmentMock {
   );
 }
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AnalyticsMetric, CredentialPlatform } from '@genfeedai/contracts';
@@ -1098,6 +1104,111 @@ describe('AnalyticsService', () => {
         for (const query of analyticsQueries) {
           expect(query.sql).toMatch(/WHERE (pa\.)?"isDeleted" = false/);
         }
+      },
+    );
+  });
+
+  describe('YouTube is available only in the Genfeed app', () => {
+    const range = ['2025-01-01', '2025-01-31'] as const;
+    const reads: Array<
+      [string, (service: AnalyticsService) => Promise<unknown>]
+    > = [
+      [
+        'getBestPostingTimes',
+        (s) => s.getBestPostingTimes(...range, 'brand-1', 'org-1'),
+      ],
+      [
+        'getTopContent',
+        (s) =>
+          s.getTopContent(
+            ...range,
+            5,
+            AnalyticsMetric.VIEWS,
+            'brand-1',
+            undefined,
+            'org-1',
+          ),
+      ],
+      [
+        'getViralHooks',
+        (s) => s.getViralHooks(...range, 'brand-1', 'org-1', 'outlier'),
+      ],
+    ];
+
+    const runReads = async (
+      read: (service: AnalyticsService) => Promise<unknown>,
+      context?: Parameters<typeof runWithActionOrigin>[0],
+    ): Promise<string[]> => {
+      const capturedQueries = captureQueryRawCalls();
+      await (context
+        ? runWithActionOrigin(context, () => read(service))
+        : read(service));
+      return capturedQueries
+        .filter((query) => query.sql.includes('"post_analytics"'))
+        .map((query) => query.sql);
+    };
+
+    describe.each(reads)('%s', (_name, read) => {
+      it.each(OUTSIDE_CALLERS)(
+        'leaves YouTube out of the query for %s',
+        async (_caller, context) => {
+          const queries = await runReads(read, context);
+          expect(queries.length).toBeGreaterThan(0);
+          for (const sql of queries) {
+            expect(sql).toContain(`<> 'youtube'`);
+          }
+        },
+      );
+
+      it.each(IN_APP_CALLERS)(
+        'keeps YouTube in the query for %s',
+        async (_caller, context) => {
+          for (const sql of await runReads(read, context)) {
+            expect(sql).not.toContain(`'youtube'`);
+          }
+        },
+      );
+
+      it('keeps YouTube in the query with no caller context', async () => {
+        for (const sql of await runReads(read)) {
+          expect(sql).not.toContain(`'youtube'`);
+        }
+      });
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses an explicit YouTube top-content request for %s',
+      async (_caller, context) => {
+        captureQueryRawCalls();
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.getTopContent(
+              ...range,
+              5,
+              AnalyticsMetric.VIEWS,
+              'brand-1',
+              CredentialPlatform.YOUTUBE,
+              'org-1',
+            ),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses an explicit YouTube engagement breakdown for %s',
+      async (_caller, context) => {
+        captureQueryRawCalls();
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.getEngagementBreakdown(
+              ...range,
+              'brand-1',
+              CredentialPlatform.YOUTUBE,
+              'org-1',
+            ),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
       },
     );
   });

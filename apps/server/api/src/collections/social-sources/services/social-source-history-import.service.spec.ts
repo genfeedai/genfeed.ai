@@ -5,6 +5,11 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import {
   SOCIAL_HISTORY_IMPORT_LIMIT,
   SOCIAL_HISTORY_IMPORT_WINDOW_DAYS,
@@ -304,5 +309,36 @@ describe('SocialSourceHistoryImportService', () => {
         value: expect.stringContaining('"importedCount":42'),
       }),
     );
+  });
+
+  describe('a YouTube account', () => {
+    const schedule = () =>
+      service.scheduleForCredential({
+        credentialId: 'cred-1',
+        organizationId: 'org-1',
+      });
+
+    beforeEach(() => {
+      credential.findFirst.mockResolvedValue({
+        ...connectedCredential,
+        platform: 'YOUTUBE',
+      });
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses %s a history import',
+      async (_name, caller) => {
+        await expect(
+          runWithActionOrigin(caller, schedule),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(IN_APP_CALLERS)('does not refuse %s', async (_name, caller) => {
+      await expect(
+        runWithActionOrigin(caller, schedule),
+      ).resolves.toBeDefined();
+    });
   });
 });

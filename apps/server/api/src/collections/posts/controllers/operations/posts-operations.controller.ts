@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -167,6 +168,7 @@ export class PostsOperationsController {
           HttpStatus.NOT_FOUND,
         );
       }
+      assertPlatformAvailable(credential.platform);
 
       // Ingredient ids are still validated up front — the batch write only
       // attaches ingredients the caller's organization actually owns.

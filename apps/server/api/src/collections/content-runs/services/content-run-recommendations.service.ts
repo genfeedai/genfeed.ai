@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import {
   computeVariantPerformanceScore,
   rankByScoreDesc,
@@ -338,6 +339,11 @@ export class ContentRunRecommendationsService {
     const rows = (await this.prisma.contentPerformance.findMany({
       where: scopedWhere(organizationId, { contentRunId: runId }),
     })) as PerformanceRow[];
+    // The result is stored on the run for everyone, so an outside caller is
+    // refused rather than leaving a summary without YouTube behind.
+    for (const { platform } of [...variants, ...rows]) {
+      assertPlatformAvailable(platform);
+    }
     const scores = this.aggregateRows(rows, variants);
     const analyticsSummary = this.buildAnalyticsSummary(scores, rows.length);
     const recommendations = this.buildRecommendations(config, scores);

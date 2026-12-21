@@ -2,6 +2,11 @@ import {
   getActionOriginContext,
   runWithActionOrigin,
 } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import {
   OWNED_INBOX_POST_ORDER_BY,
   publicYoutubeInboxPostFilter,
@@ -783,6 +788,168 @@ describe('SocialInboxService', () => {
       brandTwoOnly.docs[0]?.id as string,
     );
     expect(openedAcrossBrand.brandId).toBe('brand-2');
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    const scope = {
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    };
+
+    async function seedMixedInbox() {
+      const context = createContext();
+      const youtube = await context.service.ingestInboundMessage({
+        body: 'A YouTube comment',
+        brandId: 'brand-1',
+        conversationType: 'comment',
+        externalConversationId: 'yt-thread',
+        externalMessageId: 'yt-comment',
+        organizationId: 'org-1',
+        participantExternalId: 'yt-author',
+        platform: 'youtube',
+      });
+      const other = await context.service.ingestInboundMessage({
+        body: 'An X reply',
+        brandId: 'brand-1',
+        conversationType: 'comment',
+        externalConversationId: 'x-thread',
+        externalMessageId: 'x-comment',
+        organizationId: 'org-1',
+        participantExternalId: 'x-author',
+        platform: 'twitter',
+      });
+      return {
+        ...context,
+        otherConversationId: other.conversationId,
+        youtubeConversationId: youtube.conversationId,
+      };
+    }
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube out of lists and counts for %s and keeps the rest',
+      async (_name, origin) => {
+        const { otherConversationId, service } = await seedMixedInbox();
+
+        await runWithActionOrigin(origin, async () => {
+          const page = await service.listConversations(scope, {});
+          expect(page.docs.map((doc) => doc.id)).toEqual([otherConversationId]);
+          expect(page.totalDocs).toBe(1);
+
+          const unread = await service.listConversations(scope, {
+            unread: true,
+          });
+          expect(unread.docs.map((doc) => doc.id)).toEqual([
+            otherConversationId,
+          ]);
+
+          const badge = await service.countUnreadConversations(scope, {});
+          expect(badge.unreadCount).toBe(1);
+
+          await expect(
+            service.listConversations(scope, { platform: 'youtube' }),
+          ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        });
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a YouTube conversation named by id for %s',
+      async (_name, origin) => {
+        const {
+          conversations,
+          otherConversationId,
+          service,
+          youtubeConversationId,
+          youtubeService,
+        } = await seedMixedInbox();
+
+        await runWithActionOrigin(origin, async () => {
+          const refusals = [
+            service.getConversation(scope, youtubeConversationId),
+            service.listMessages(scope, youtubeConversationId),
+            service.markConversationRead(scope, youtubeConversationId),
+            service.createDraft(scope, youtubeConversationId, {
+              text: 'Thanks',
+            }),
+            service.postReply(scope, youtubeConversationId, {
+              text: 'Thanks',
+            }),
+            service.updateConversation(scope, youtubeConversationId, {
+              status: 'archived',
+            }),
+            service.authorizeAgentContextReferences(scope, [
+              {
+                conversationId: youtubeConversationId,
+                kind: 'social-conversation',
+                organizationId: 'org-1',
+              },
+            ]),
+          ];
+          for (const refusal of refusals) {
+            await expect(refusal).rejects.toBeInstanceOf(
+              YoutubeAppOnlyException,
+            );
+          }
+
+          await expect(
+            service.getConversation(scope, otherConversationId),
+          ).resolves.toMatchObject({ id: otherConversationId });
+        });
+
+        expect(
+          conversations.find((item) => item.id === youtubeConversationId),
+        ).toMatchObject({ status: 'open', unreadCount: 1 });
+        expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
+      },
+    );
+
+    it('does not clear YouTube unread counts when an outside caller marks everything read', async () => {
+      const { conversations, otherConversationId, service } =
+        await seedMixedInbox();
+
+      await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+        service.markAllConversationsRead(scope),
+      );
+
+      expect(
+        conversations.map((item) => [item.id, item.unreadCount]).sort(),
+      ).toEqual(expect.arrayContaining([[otherConversationId, 0]]));
+      expect(
+        conversations.find((item) => item.platform === 'youtube')?.unreadCount,
+      ).toBe(1);
+    });
+
+    it.each(IN_APP_CALLERS)(
+      'still lists and opens YouTube for %s',
+      async (_name, origin) => {
+        const { service, youtubeConversationId } = await seedMixedInbox();
+
+        await runWithActionOrigin(origin, async () => {
+          const page = await service.listConversations(scope, {});
+          expect(page.docs).toHaveLength(2);
+          expect(
+            (await service.listConversations(scope, { platform: 'youtube' }))
+              .docs,
+          ).toHaveLength(1);
+          expect(
+            (await service.countUnreadConversations(scope, {})).unreadCount,
+          ).toBe(2);
+          await expect(
+            service.getConversation(scope, youtubeConversationId),
+          ).resolves.toMatchObject({ platform: 'youtube' });
+        });
+      },
+    );
+
+    it('still lists and opens YouTube for background workers', async () => {
+      const { service, youtubeConversationId } = await seedMixedInbox();
+
+      expect((await service.listConversations(scope, {})).docs).toHaveLength(2);
+      await expect(
+        service.getConversation(scope, youtubeConversationId),
+      ).resolves.toMatchObject({ platform: 'youtube' });
+    });
   });
 
   describe('unread state', () => {
@@ -1589,12 +1756,7 @@ describe('SocialInboxService', () => {
     ).toHaveLength(1);
   });
 
-  it.each([
-    ActionOrigin.MCP,
-    ActionOrigin.API,
-    ActionOrigin.AGENT,
-    ActionOrigin.WORKFLOW,
-  ])(
+  it.each([ActionOrigin.AGENT, ActionOrigin.WORKFLOW])(
     'never sends a YouTube reply a %s call asked for, and answers with the approval code',
     async (origin) => {
       const { service, youtubeService } = createContext();
@@ -1623,7 +1785,7 @@ describe('SocialInboxService', () => {
     },
   );
 
-  it('sends a YouTube reply an MCP call made once the member approved it on the card', async () => {
+  it('refuses a YouTube reply an MCP call made, even once a card approved it', async () => {
     const { service, youtubeService } = createContext();
     const inbound = await service.ingestInboundMessage({
       body: 'Inbound',
@@ -1637,7 +1799,7 @@ describe('SocialInboxService', () => {
       sourceContentUrl: 'https://youtube.com/watch?v=video-1',
     });
 
-    await runWithActionOrigin(
+    const error = await runWithActionOrigin(
       { origin: ActionOrigin.MCP, youtubeApprovalId: 'mcp-approval-1' },
       () =>
         service.postReply(
@@ -1645,9 +1807,10 @@ describe('SocialInboxService', () => {
           inbound.conversationId,
           { idempotencyKey: 'card-reply', text: 'Thanks' },
         ),
-    );
+    ).catch((caught: unknown) => caught);
 
-    expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+    expect(error).toBeInstanceOf(YoutubeAppOnlyException);
+    expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
   });
 
   it('posts replies idempotently through the connected YouTube account', async () => {

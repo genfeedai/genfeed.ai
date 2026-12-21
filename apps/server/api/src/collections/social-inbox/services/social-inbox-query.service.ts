@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import type {
   SocialConversationDocument,
   SocialMessageDocument,
@@ -117,6 +121,7 @@ export class SocialInboxQueryService {
     const unreadCount = await this.prisma.socialConversation.count({
       where: scopedWhere(scope.organizationId, {
         ...(brandId ? { OR: [{ brandId }, { brandId: null }] } : {}),
+        ...hiddenYoutubeWhere('youtube'),
         ...this.unreadFilter(),
       }),
     });
@@ -148,6 +153,7 @@ export class SocialInboxQueryService {
       { where: this.buildConversationIdentityWhere(scope, conversationId) },
       'Social conversation',
     );
+    assertPlatformAvailable(conversation.platform);
 
     return withEffectiveAvailability(conversation);
   }
@@ -158,6 +164,7 @@ export class SocialInboxQueryService {
     platform: string,
     externalMessageId: string,
   ): Promise<string | null> {
+    assertPlatformAvailable(platform);
     const message = await this.prisma.socialMessage.findFirst({
       select: { conversationId: true },
       where: scopedWhere(scope.organizationId, {
@@ -334,7 +341,12 @@ export class SocialInboxQueryService {
       },
     );
 
-    if (query.platform) where.platform = query.platform;
+    if (query.platform) {
+      assertPlatformAvailable(query.platform);
+      where.platform = query.platform;
+    } else {
+      Object.assign(where, hiddenYoutubeWhere('youtube'));
+    }
     if (query.status) where.status = query.status;
     if (query.automationState) where.automationState = query.automationState;
     if (query.conversationType) where.conversationType = query.conversationType;

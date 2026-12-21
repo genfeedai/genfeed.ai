@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto';
+import {
+  assertPlatformAvailable,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { GenerateCampaignContentDto } from '@api/collections/campaigns/dto/generate-campaign-content.dto';
 import {
   campaignItemOutcome,
@@ -249,8 +253,9 @@ export class CampaignGenerationService {
       }),
     });
     if (uniqueIds.length === 0) {
-      return rows;
+      return withoutHiddenYoutube(rows, (row) => row.platform);
     }
+    for (const row of rows) assertPlatformAvailable(row.platform);
     const found = new Set(rows.map((row) => row.id));
     const missing = uniqueIds.find((credentialId) => !found.has(credentialId));
     if (missing) {

@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type {
   SchedulerPostGroup,
   SchedulerPostTarget,
@@ -906,6 +911,46 @@ describe('updatePostGroupTarget approval invalidation', () => {
       ),
     ).rejects.toThrow('invalidate refused');
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves a YouTube target alone for %s',
+    async (_name, caller) => {
+      await expect(
+        runWithActionOrigin(caller, () =>
+          updatePostGroupTarget(
+            {
+              body: { settings: { placement: 'feed' } },
+              groupId: releaseId,
+              organizationId: 'org-1',
+              targetId: 'target-1',
+              userId: 'user-1',
+            },
+            dependencies,
+          ),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(updateMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'edits a YouTube target for %s',
+    async (_name, caller) => {
+      await runWithActionOrigin(caller, () =>
+        updatePostGroupTarget(
+          {
+            body: { settings: { placement: 'feed' } },
+            groupId: releaseId,
+            organizationId: 'org-1',
+            targetId: 'target-1',
+            userId: 'user-1',
+          },
+          dependencies,
+        ),
+      );
+      expect(updateMany).toHaveBeenCalled();
+    },
+  );
 
   it('does not approve an edited target that is not scheduled', async () => {
     hydrateWithDerivedStatus.mockResolvedValue({

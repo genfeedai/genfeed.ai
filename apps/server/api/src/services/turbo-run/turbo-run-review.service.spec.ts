@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
 import { toPrismaTurboRunStatus } from '@api/services/turbo-run/turbo-run-status-prisma.mapper';
@@ -78,6 +83,35 @@ describe('TurboRunReviewService.getReviewInboxSummary', () => {
         }),
       }),
     );
+  });
+
+  describe('ready YouTube items', () => {
+    const readyIds = async () => {
+      turboRunItem.findMany.mockResolvedValue(
+        ['youtube', 'instagram'].map((platform) => ({
+          createdAt: new Date('2026-08-12T11:00:00.000Z'),
+          data: { format: ContentFormat.IMAGE, platform, postId: platform },
+          id: platform,
+          status: TurboRunItemStatus.COMPLETED,
+          turboRunId: 'run-1',
+        })),
+      );
+      const { recentItems } = await service.getReviewInboxSummary('org-1');
+      return recentItems.map((item) => item.id).sort();
+    };
+
+    it.each(OUTSIDE_CALLERS)('are left out for %s', async (_name, caller) => {
+      expect(await runWithActionOrigin(caller, readyIds)).toEqual([
+        'instagram',
+      ]);
+    });
+
+    it.each(IN_APP_CALLERS)('are listed for %s', async (_name, caller) => {
+      expect(await runWithActionOrigin(caller, readyIds)).toEqual([
+        'instagram',
+        'youtube',
+      ]);
+    });
   });
 
   it('counts ready items and returns the newest ready previews only', async () => {
@@ -724,6 +758,23 @@ describe('TurboRunReviewService assignment', () => {
       }),
     );
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'assigns no YouTube item for %s',
+    async (_name, caller) => {
+      const record = createTurboRunRecord();
+      turboRun.findFirst.mockResolvedValue({
+        ...record,
+        items: record.items.map((item) => ({ ...item, platform: 'youtube' })),
+      });
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.assignItem('run-1', 'item-1', 'user-1', 'org-1'),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(turboRun.updateMany).not.toHaveBeenCalled();
+    },
+  );
 
   it('unassigns without changing the review decision', async () => {
     turboRun.findFirst.mockResolvedValue({

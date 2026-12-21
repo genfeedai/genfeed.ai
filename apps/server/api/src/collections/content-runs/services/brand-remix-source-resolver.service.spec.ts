@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { BrandRemixSourceResolverService } from '@api/collections/content-runs/services/brand-remix-source-resolver.service';
 import {
   importedSourceIdentityDigest,
@@ -537,4 +540,25 @@ describe('BrandRemixSourceResolverService', () => {
       expect(resolved.sourceMedia?.existingAssetIds).toEqual([]);
     });
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s an owned YouTube post as a source',
+    async (_name, caller) => {
+      (prisma.post.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue({
+        description: 'Our own video',
+        id: 'video',
+        ingredientLinks: [],
+        platform: 'youtube',
+      });
+
+      await expect(
+        runWithActionOrigin(caller, () =>
+          resolver.resolveSource('org-1', 'brand-1', {
+            kind: 'owned_post',
+            postId: 'video',
+          }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+    },
+  );
 });

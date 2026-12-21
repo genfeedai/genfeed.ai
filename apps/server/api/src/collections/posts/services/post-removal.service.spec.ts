@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import type { PostPlatformDeletionService } from '@api/collections/posts/services/post-platform-deletion.service';
 import { PostRemovalService } from '@api/collections/posts/services/post-removal.service';
@@ -471,5 +477,71 @@ describe('PostRemovalService', () => {
 
     expect(result?.deletedOnPlatform).toBe(false);
     expect(result?.platformDeletion).toBe('not-published');
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    const remove = () =>
+      build({
+        assets: {},
+        posts: [
+          post({ id: 'yt', platform: 'youtube', externalId: 'video-1' }),
+          post({ id: 'ig' }),
+        ],
+      });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses to delete a YouTube post for %s and deletes nothing',
+      async (_name, origin) => {
+        const { network, posts, service } = remove();
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.removePost({
+              ...params,
+              deleteOnPlatform: true,
+              includeMedia: false,
+              postId: 'yt',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+        expect(posts.every((row) => !row.isDeleted)).toBe(true);
+        expect(network.has('video-1')).toBe(true);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'still deletes a post on another platform for %s',
+      async (_name, origin) => {
+        const { posts, service } = remove();
+
+        await runWithActionOrigin(origin, () =>
+          service.removePost({
+            ...params,
+            includeMedia: false,
+            postId: 'ig',
+          }),
+        );
+
+        expect(posts.find((row) => row.id === 'ig')?.isDeleted).toBe(true);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still deletes a YouTube post for %s',
+      async (_name, origin) => {
+        const { posts, service } = remove();
+
+        await runWithActionOrigin(origin, () =>
+          service.removePost({
+            ...params,
+            includeMedia: false,
+            postId: 'yt',
+          }),
+        );
+
+        expect(posts.find((row) => row.id === 'yt')?.isDeleted).toBe(true);
+      },
+    );
   });
 });

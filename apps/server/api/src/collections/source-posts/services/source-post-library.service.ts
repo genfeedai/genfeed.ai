@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { replacePostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { normalizeExtensionPublication } from '@api/collections/posts/services/post-publication-capture.util';
 import {
@@ -236,6 +237,7 @@ export class SourcePostLibraryService {
     });
     if (!sourcePost)
       throw new NotFoundException({ message: 'Source post not found' });
+    assertPlatformAvailable(sourcePost.platform);
     if (sourcePost.source.sourceType !== SocialSourceType.OWN_ACCOUNT)
       throw new BadRequestException(
         "Only your own accounts' posts can be saved as posts. Use Remix to make new content inspired by this one.",

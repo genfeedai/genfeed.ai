@@ -1,3 +1,5 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { CampaignLifecycleService } from '@api/collections/campaigns/services/campaign-lifecycle.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PostLifecycleService } from '@api/index';
@@ -7,6 +9,7 @@ import {
   ContentCampaignStatus,
   ReviewDecision,
   TargetExecutionState,
+  YOUTUBE_APP_ONLY_MESSAGE,
 } from '@genfeedai/contracts';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
@@ -279,4 +282,38 @@ describe('CampaignLifecycleService', () => {
       service.pause('org-2', USER_ID, CAMPAIGN_ID),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'starts every post for %s but the YouTube one',
+    async (_name, caller) => {
+      asMock(prisma.post.findMany).mockResolvedValue([
+        postRow({ platform: 'twitter' }),
+        postRow({ id: 'video', platform: 'youtube' }),
+      ]);
+      asMock(postLifecycleService.transition).mockResolvedValue({
+        kind: 'transitioned',
+        target: postRow({
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+        }),
+      });
+
+      const result = await runWithActionOrigin(caller, () =>
+        service.start(ORG_ID, USER_ID, CAMPAIGN_ID),
+      );
+
+      expect(result.items[0]).toMatchObject({
+        id: 'cpost00000001',
+        status: ContentCampaignItemOutcomeStatus.SUCCEEDED,
+      });
+      expect(result.items[1]?.status).not.toBe(
+        ContentCampaignItemOutcomeStatus.SUCCEEDED,
+      );
+      expect(JSON.stringify(result.items[1])).toContain(
+        YOUTUBE_APP_ONLY_MESSAGE,
+      );
+      expect(asMock(postLifecycleService.transition).mock.calls).toHaveLength(
+        1,
+      );
+    },
+  );
 });

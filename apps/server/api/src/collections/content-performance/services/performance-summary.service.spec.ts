@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import type { ServerPrisma } from '@api/server.dependencies';
 import {
   DEFAULT_WORST_PERFORMER_MIN_VIEWS,
@@ -962,6 +968,75 @@ describe('PerformanceSummaryService', () => {
         'Your top hooks last week: [Imported hook line].',
       );
       expect(context).toContain('Best platform: instagram.');
+    });
+  });
+
+  describe('YouTube is available only in the Genfeed app', () => {
+    const analyticsRows = [
+      makeAnalytics({ id: 'yt', platform: 'YOUTUBE', postId: 'post-yt' }),
+      makeAnalytics({ id: 'ig', platform: 'INSTAGRAM', postId: 'post-ig' }),
+    ];
+
+    beforeEach(() => {
+      analyticsFindMany.mockImplementation(({ where }) =>
+        Promise.resolve(rowsMatchingPlatformWhere(analyticsRows, where)),
+      );
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'ranks only non-YouTube content for %s',
+      async (_caller, context) => {
+        const items = await runWithActionOrigin(context, () =>
+          service.getTopPerformers('org-1', 'brand-1'),
+        );
+        expect(items.map((item) => item.id)).toEqual(['ig']);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still ranks YouTube content for %s',
+      async (_caller, context) => {
+        const items = await runWithActionOrigin(context, () =>
+          service.getTopPerformers('org-1', 'brand-1'),
+        );
+        expect(items.map((item) => item.id)).toEqual(['yt', 'ig']);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'keeps YouTube out of every section of the weekly summary for %s',
+      async (_caller, context) => {
+        await runWithActionOrigin(context, () =>
+          service.getWeeklySummary('org-1', 'brand-1'),
+        );
+
+        for (const [{ where }] of analyticsFindMany.mock.calls) {
+          expect(where.platform).toEqual({ not: 'YOUTUBE' });
+        }
+        for (const [{ where }] of sourcePostFindMany.mock.calls) {
+          expect(where.platform).toEqual({ not: 'youtube' });
+        }
+        // Posting-time SQL and the dataset size leave YouTube out as well.
+        for (const [query] of queryRaw.mock.calls) {
+          expect(query.sql).toContain(`<> 'youtube'`);
+        }
+        expect(postCount.mock.calls[0][0].where.AND).toEqual([
+          { OR: [{ platform: null }, { platform: { not: 'youtube' } }] },
+        ]);
+      },
+    );
+
+    it('does not filter the weekly summary for a caller inside the app', async () => {
+      await runWithActionOrigin(IN_APP_CALLERS[0][1], () =>
+        service.getWeeklySummary('org-1', 'brand-1'),
+      );
+
+      for (const [{ where }] of analyticsFindMany.mock.calls) {
+        expect(where.platform).toBeUndefined();
+      }
+      for (const [query] of queryRaw.mock.calls) {
+        expect(query.sql).not.toContain(`'youtube'`);
+      }
     });
   });
 });

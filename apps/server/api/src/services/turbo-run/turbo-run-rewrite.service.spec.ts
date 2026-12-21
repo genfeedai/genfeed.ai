@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { TurboRunRewriteService } from '@api/services/turbo-run/turbo-run-rewrite.service';
@@ -376,5 +381,70 @@ describe('TurboRunRewriteService', () => {
     await expect(
       service.getActiveJob('run-1', 'other-org'),
     ).resolves.toBeNull();
+  });
+
+  describe('a YouTube post', () => {
+    const enqueueYoutube = () => {
+      const context = setup();
+      context.prisma.post.findMany.mockResolvedValue([
+        {
+          id: 'post-1',
+          platform: 'youtube',
+          targetExecutionState: 'draft',
+          updatedAt,
+        },
+      ]);
+      const run = () =>
+        context.service.enqueue({
+          credits,
+          itemIds: ['item-1'],
+          organizationId: 'org-1',
+          turboRunId: 'run-1',
+          userId: 'user-1',
+        });
+      return { queue: context.queue, run };
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'is not rewritten for %s',
+      async (_name, caller) => {
+        const { queue, run } = enqueueYoutube();
+        await expect(runWithActionOrigin(caller, run)).rejects.toMatchObject({
+          response: { code: 'youtube_app_only' },
+        });
+        expect(queue.add).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'is not rewritten before it has a post for %s',
+      async (_name, caller) => {
+        const { prisma, queue, service } = setup();
+        prisma.turboRun.findFirst.mockResolvedValue({
+          brandId: 'brand-1',
+          id: 'run-1',
+          items: [{ ...items[1], platform: 'youtube' }],
+          updatedAt,
+        });
+        await expect(
+          runWithActionOrigin(caller, () =>
+            service.enqueue({
+              credits,
+              itemIds: ['item-2'],
+              organizationId: 'org-1',
+              turboRunId: 'run-1',
+              userId: 'user-1',
+            }),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        expect(queue.add).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(IN_APP_CALLERS)('is rewritten for %s', async (_name, caller) => {
+      const { queue, run } = enqueueYoutube();
+      await runWithActionOrigin(caller, run);
+      expect(queue.add).toHaveBeenCalled();
+    });
   });
 });

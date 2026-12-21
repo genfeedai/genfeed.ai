@@ -71,3 +71,13 @@ export const API_KEY_ACTION_ORIGIN_METADATA_KEY = 'actionOrigin';
 
 /** Server signature paired with trusted API-key action-origin metadata. */
 export const API_KEY_ACTION_ORIGIN_PROOF_METADATA_KEY = 'actionOriginProof';
+
+/**
+ * The code the API refuses a YouTube read or action with when it came from
+ * outside the Genfeed app: an MCP client, an API key or a linked chat app.
+ */
+export const YOUTUBE_APP_ONLY_ERROR_CODE = 'youtube_app_only';
+
+/** What an outside caller is told wherever YouTube is refused or left out. */
+export const YOUTUBE_APP_ONLY_MESSAGE =
+  'YouTube is available only in the Genfeed app. Open Genfeed on the web, desktop or mobile to work with YouTube there.';

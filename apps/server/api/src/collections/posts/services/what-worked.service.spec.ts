@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import {
   mapDailyPostMetrics,
@@ -475,6 +481,52 @@ describe('WhatWorkedService', () => {
 
       expect(items.map((item) => item.id)).toEqual(['sp-only']);
       expect(prisma.postIngredient.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('YouTube is available only in the Genfeed app', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'leaves imported YouTube posts out for %s',
+      async (_caller, context) => {
+        await runWithActionOrigin(context, () => service.readOwn(base));
+
+        const [{ where }] = prisma.sourcePost.findMany.mock.calls[0];
+        expect(where.platform).toEqual({ not: 'youtube' });
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'keeps imported YouTube posts for %s',
+      async (_caller, context) => {
+        await runWithActionOrigin(context, () => service.readOwn(base));
+
+        const [{ where }] = prisma.sourcePost.findMany.mock.calls[0];
+        expect(where).not.toHaveProperty('platform');
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses an explicit YouTube request for %s',
+      async (_caller, context) => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.readOwn({ ...base, platform: ' YouTube ' }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(aggregation.getTopPerformingContent).not.toHaveBeenCalled();
+      },
+    );
+
+    it('answers an explicit YouTube request inside the app', async () => {
+      await runWithActionOrigin(IN_APP_CALLERS[0][1], () =>
+        service.readOwn({ ...base, platform: 'youtube' }),
+      );
+
+      const [{ where }] = prisma.sourcePost.findMany.mock.calls[0];
+      expect(where.platform).toEqual({
+        equals: 'youtube',
+        mode: 'insensitive',
+      });
     });
   });
 });

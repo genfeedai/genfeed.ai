@@ -1,3 +1,7 @@
+import {
+  withoutHiddenYoutube,
+  YoutubeAppOnlyException,
+} from '@api/action-origin/youtube-app-only.policy';
 import type {
   SchedulerPostAnalytics,
   SchedulerPostGroup,
@@ -289,11 +293,23 @@ export class PostGroupContractService {
     return validation;
   }
 
+  /**
+   * Every release read passes here. A caller outside the Genfeed app sees the
+   * release without its YouTube targets; a release that is only YouTube is
+   * refused rather than shown empty.
+   */
   toReleaseGroup(
     group: SchedulerPostGroup,
-    targets: readonly SchedulerPostTarget[],
+    allTargets: readonly SchedulerPostTarget[],
     analyticsByTarget: ReadonlyMap<string, SchedulerPostAnalytics> = new Map(),
   ): IReleaseGroup {
+    const targets = withoutHiddenYoutube(
+      allTargets,
+      (target) => target.platform,
+    );
+    if (allTargets.length > 0 && targets.length === 0) {
+      throw new YoutubeAppOnlyException();
+    }
     const releaseTargets = targets.map((target) =>
       this.toChannelTarget(target, group, analyticsByTarget.get(target.id)),
     );

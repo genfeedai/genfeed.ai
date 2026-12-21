@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupIdempotencyService } from '@api/collections/post-groups/services/post-group-idempotency.service';
@@ -2589,6 +2595,133 @@ describe('PostGroupsService', () => {
     expect(prisma.postGroup.findFirst).not.toHaveBeenCalled();
     expect(prisma.post.updateMany).not.toHaveBeenCalled();
     expect(publishApprovalsService.createForCurrentPost).not.toHaveBeenCalled();
+  });
+
+  describe('YouTube is available only in the Genfeed app', () => {
+    const youtubeTarget = () =>
+      makeTarget({
+        groupId: 'group-1',
+        id: 'target-yt',
+        platform: CredentialPlatform.YOUTUBE,
+      });
+    const twitterTarget = () =>
+      makeTarget({
+        groupId: 'group-1',
+        id: 'target-x',
+        platform: CredentialPlatform.TWITTER,
+      });
+
+    it.each(OUTSIDE_CALLERS)(
+      'hides the YouTube target of a mixed release for %s',
+      async (_name, context) => {
+        prisma.postGroup.findFirst.mockResolvedValue(makeGroup());
+        prisma.post.findMany.mockResolvedValue([
+          twitterTarget(),
+          youtubeTarget(),
+        ]);
+
+        const release = await runWithActionOrigin(context, () =>
+          service.getOne('org-1', 'group-1'),
+        );
+
+        expect(release.targets?.map((target) => target.id)).toEqual([
+          'target-x',
+        ]);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a YouTube-only release named by id for %s',
+      async (_name, context) => {
+        prisma.postGroup.findFirst.mockResolvedValue(makeGroup());
+        prisma.post.findMany.mockResolvedValue([youtubeTarget()]);
+
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.getOne('org-1', 'group-1'),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses to pause a release holding a YouTube target for %s',
+      async (_name, context) => {
+        prisma.postGroup.findFirst.mockResolvedValue(makeGroup());
+        prisma.post.findMany.mockResolvedValue([
+          twitterTarget(),
+          youtubeTarget(),
+        ]);
+
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.pause('org-1', 'user-1', 'group-1'),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+        expect(postLifecycleService.transition).not.toHaveBeenCalled();
+        expect(prisma.post.updateMany).not.toHaveBeenCalled();
+        expect(prisma.postGroup.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses to edit a release holding a YouTube target for %s',
+      async (_name, context) => {
+        prisma.postGroup.findFirst.mockResolvedValue(makeGroup());
+        prisma.post.findMany.mockResolvedValue([
+          twitterTarget(),
+          youtubeTarget(),
+        ]);
+
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.update('org-1', 'user-1', 'group-1', { title: 'New' }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+        expect(prisma.postGroup.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses to edit a YouTube target by id for %s',
+      async (_name, context) => {
+        prisma.postGroup.findFirst.mockResolvedValue(makeGroup());
+        prisma.post.findFirst.mockResolvedValue(youtubeTarget());
+        prisma.post.findMany.mockResolvedValue([youtubeTarget()]);
+
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.updateTarget('org-1', 'user-1', 'group-1', 'target-yt', {
+              caption: 'New caption',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+        expect(prisma.post.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still returns the YouTube target of a mixed release for %s',
+      async (_name, context) => {
+        prisma.postGroup.findFirst.mockResolvedValue(makeGroup());
+        prisma.post.findMany.mockResolvedValue([
+          twitterTarget(),
+          youtubeTarget(),
+        ]);
+
+        const release = await runWithActionOrigin(context, () =>
+          service.getOne('org-1', 'group-1'),
+        );
+
+        expect(release.targets?.map((target) => target.id)).toEqual([
+          'target-x',
+          'target-yt',
+        ]);
+      },
+    );
   });
 
   it('pauses eligible targets and rolls the group up to paused', async () => {

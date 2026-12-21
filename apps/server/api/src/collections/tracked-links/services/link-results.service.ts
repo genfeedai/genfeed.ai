@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeSql,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { LinkResultsQueryDto } from '@api/collections/tracked-links/dto/link-results-query.dto';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -90,6 +94,7 @@ export class LinkResultsService {
       conditions.push(Prisma.sql`link."postId" = ${query.postId}`);
     }
     if (query.platform) {
+      assertPlatformAvailable(query.platform);
       conditions.push(Prisma.sql`link."platform" = ${query.platform}`);
     }
     if (query.campaignName) {
@@ -119,6 +124,7 @@ export class LinkResultsService {
         FROM "link_clicks" AS click
         INNER JOIN "tracked_links" AS link ON link."id" = click."linkId"
         WHERE ${Prisma.join(conditions, ' AND ')}
+          ${hiddenYoutubeSql('link."platform"')}
       ),
       counted AS (
         SELECT

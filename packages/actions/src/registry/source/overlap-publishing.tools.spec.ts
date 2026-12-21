@@ -25,7 +25,12 @@ describe('repurpose_post schema', () => {
     expect(properties.mode?.description).toContain(
       'for instagram, twitter, linkedin and tiktok only',
     );
-    expect(exposed.description).toContain('(not youtube)');
     expect(tool.description).toContain('YouTube is deterministic only');
+  });
+
+  it('tells MCP clients YouTube is available only in the Genfeed app', () => {
+    expect(exposed.description).toContain(
+      'YouTube is available only in the Genfeed app',
+    );
   });
 });

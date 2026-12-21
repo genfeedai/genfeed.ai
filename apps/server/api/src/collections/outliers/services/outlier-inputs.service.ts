@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { mapPostCategoryToContentType } from '@api/collections/content-performance/utils/content-performance-category.util';
 import { latestOutlierAnalyticsIds } from '@api/collections/outliers/services/outlier-latest-analytics.query';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -64,6 +65,7 @@ export class OutlierInputsService {
       const platform =
         credential && fromPrismaCredentialPlatform(credential.platform);
       if (!platform) throw new NotFoundException('Outlier account');
+      assertPlatformAvailable(platform);
       return {
         organizationId,
         brandId,

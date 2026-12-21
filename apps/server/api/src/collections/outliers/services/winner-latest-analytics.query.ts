@@ -1,3 +1,4 @@
+import { hiddenYoutubeSql } from '@api/action-origin/youtube-app-only.policy';
 import { type CredentialPlatform, Prisma } from '@genfeedai/prisma';
 
 export interface WinnerLatestAnalyticsScope {
@@ -35,6 +36,7 @@ export function latestWinnerAnalyticsIds({
         AND p."organizationId" = ${organizationId}
         ${brandFilter}
         ${platformFilter}
+        ${hiddenYoutubeSql('pa.platform')}
       ORDER BY pa."postId", pa.platform, pa."updatedAt" DESC, pa.date DESC, pa.id ASC
     ) latest
     ORDER BY latest.date DESC, latest.id DESC

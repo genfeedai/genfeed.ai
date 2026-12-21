@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { ChannelVideoService } from '@api/services/channel-video/channel-video.service';
 import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { evaluateMediaReadiness } from '@api/services/media-readiness/media-readiness.evaluator';
@@ -96,6 +101,7 @@ function makeHarness(
     { id: 'instagram-1', platform: 'INSTAGRAM' },
     { id: 'linkedin-1', platform: 'LINKEDIN' },
     { id: 'twitter-1', platform: 'TWITTER' },
+    { id: 'youtube-1', platform: 'YOUTUBE' },
   ].map((credential) => ({
     ...credential,
     brandId: 'brand-1',
@@ -542,4 +548,32 @@ describe('ChannelVideoService', () => {
       expect(post.update).not.toHaveBeenCalled();
     });
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'keeps the YouTube channel settings closed for %s',
+    async (_name, caller) => {
+      const { service } = makeHarness();
+      await runWithActionOrigin(caller, async () => {
+        await expect(
+          service.getSetting(ORG, 'youtube-1'),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        await expect(
+          service.updateSetting(ORG, 'youtube-1', false),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        await expect(
+          service.getSetting(ORG, 'instagram-1'),
+        ).resolves.toBeDefined();
+      });
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'reads the YouTube channel settings for %s',
+    async (_name, caller) => {
+      const { service } = makeHarness();
+      await expect(
+        runWithActionOrigin(caller, () => service.getSetting(ORG, 'youtube-1')),
+      ).resolves.toBeDefined();
+    },
+  );
 });

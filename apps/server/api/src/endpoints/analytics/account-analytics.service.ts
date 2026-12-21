@@ -1,4 +1,9 @@
 import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
   analyticsAccountPeriodSeriesSql,
   analyticsAccountTopPostsSql,
   analyticsPostPeriodSql,
@@ -160,6 +165,7 @@ export class AccountAnalyticsService {
     credentialId: string,
     query: AccountAnalyticsQueryDto,
   ): Promise<IAccountAnalyticsDetail | null> {
+    await this.assertCredentialAvailable(organizationId, credentialId);
     const accounts = await this.loadAccounts(organizationId, {
       ...query,
       search: undefined,
@@ -256,10 +262,26 @@ export class AccountAnalyticsService {
     return this.readPolicy(next, brandId) ?? next;
   }
 
+  /** Refuses an outside caller the analytics of a YouTube account by id. */
+  private async assertCredentialAvailable(
+    organizationId: string,
+    credentialId: string,
+  ): Promise<void> {
+    if (!isYoutubeHiddenFrom()) {
+      return;
+    }
+    const credential = await this.prisma.credential.findFirst({
+      select: { platform: true },
+      where: scopedWhere(organizationId, { id: credentialId }),
+    });
+    assertPlatformAvailable(credential?.platform);
+  }
+
   private loadCredentials(
     organizationId: string,
     query: AccountAnalyticsQueryDto,
   ) {
+    assertPlatformAvailable(query.platform);
     if (query.platform && !toPrismaCredentialPlatform(query.platform)) {
       return Promise.resolve([]);
     }
@@ -281,7 +303,7 @@ export class AccountAnalyticsService {
         ...(query.brandId ? { brandId: query.brandId } : {}),
         ...(query.platform
           ? { platform: toPrismaCredentialPlatform(query.platform) }
-          : {}),
+          : hiddenYoutubeWhere('YOUTUBE')),
         ...(query.status !== 'all' && query.status !== 'disconnected'
           ? { isConnected: true }
           : {}),
@@ -739,6 +761,8 @@ export class AccountAnalyticsService {
         ...(brandId ? { brandId } : {}),
         credentialId: null,
         publishedAt: { not: null },
+        // A post with no platform yet is not YouTube, so it stays counted.
+        OR: [{ platform: null }, hiddenYoutubeWhere('youtube')],
       }),
     });
   }

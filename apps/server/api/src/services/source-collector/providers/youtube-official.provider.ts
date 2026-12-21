@@ -1,3 +1,4 @@
+import { assertYoutubeAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import type { SourceTimelineProvider } from '@api/services/source-collector/source-collector.interface';
@@ -171,6 +172,8 @@ export class YoutubeOfficialProvider implements SourceTimelineProvider {
     brandId: string,
     credential: { accessToken: string | null; id: string },
   ): Promise<string> {
+    // The stored-token fallback below skips refreshToken, so ask here too.
+    assertYoutubeAvailable();
     // Refresh the account being read, not the brand's default one — a brand
     // may hold several channels. Fall back to the stored token.
     try {

@@ -1,3 +1,4 @@
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
@@ -180,37 +181,27 @@ export class AnalyticsController {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);
     try {
-      const safeFetchTrends = (
-        fetcher: () => Promise<unknown[]>,
-        label: string,
-      ): Promise<unknown[]> =>
-        fetcher().catch((err: unknown) => {
-          this.loggerService.error(`${url} ${label} failed`, err);
-          return [];
-        });
-
-      const [tiktokTrends, twitterTrends, youtubeTrends, instagramTrends] =
-        await Promise.all([
-          safeFetchTrends(() => this.tiktokService.getTrends(), 'tiktok'),
-          safeFetchTrends(() => this.twitterService.getTrends(), 'twitter'),
-          safeFetchTrends(() => this.youtubeService.getTrends(), 'youtube'),
-          safeFetchTrends(() => this.instagramService.getTrends(), 'instagram'),
-        ]);
-
-      const trends = [
-        ...tiktokTrends.map((trend) =>
-          appendAnalyticsPlatform(trend, 'tiktok'),
-        ),
-        ...twitterTrends.map((trend) =>
-          appendAnalyticsPlatform(trend, 'twitter'),
-        ),
-        ...youtubeTrends.map((trend) =>
-          appendAnalyticsPlatform(trend, 'youtube'),
-        ),
-        ...instagramTrends.map((trend) =>
-          appendAnalyticsPlatform(trend, 'instagram'),
-        ),
+      const sources: Array<[string, () => Promise<unknown[]>]> = [
+        ['tiktok', () => this.tiktokService.getTrends()],
+        ['twitter', () => this.twitterService.getTrends()],
+        ['youtube', () => this.youtubeService.getTrends()],
+        ['instagram', () => this.instagramService.getTrends()],
       ];
+      const trends = await Promise.all(
+        withoutHiddenYoutube(sources, ([platform]) => platform).map(
+          async ([platform, fetchTrends]) => {
+            try {
+              const items = await fetchTrends();
+              return items.map((trend) =>
+                appendAnalyticsPlatform(trend, platform),
+              );
+            } catch (error: unknown) {
+              this.loggerService.error(`${url} ${platform} failed`, error);
+              return [];
+            }
+          },
+        ),
+      ).then((lists) => lists.flat());
       return serializeSingle(req, AnalyticsTrendSerializer, trends);
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);

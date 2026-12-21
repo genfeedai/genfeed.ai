@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
 import type { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
 import { SocialInboxSyncWorkflowService } from '@api/collections/social-inbox/services/social-inbox-sync-workflow.service';
@@ -241,5 +246,43 @@ describe('SocialInboxSyncWorkflowService', () => {
         ),
       ).rejects.toThrow('no connected account');
     });
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'syncs Instagram but not YouTube for %s',
+    async (_name, caller) => {
+      const { service, workflowQueue } = createService();
+      await runWithActionOrigin(caller, async () => {
+        await expect(
+          service.enqueue({
+            conversationType: SocialConversationType.COMMENT,
+            organizationId: 'org-1',
+            platform: Platform.YOUTUBE,
+            userId: 'user-1',
+          }),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        expect(workflowQueue.queueSystemWorkflow).not.toHaveBeenCalled();
+        await service.enqueue({
+          conversationType: SocialConversationType.COMMENT,
+          organizationId: 'org-1',
+          platform: Platform.INSTAGRAM,
+          userId: 'user-1',
+        });
+      });
+      expect(workflowQueue.queueSystemWorkflow).toHaveBeenCalled();
+    },
+  );
+
+  it.each(IN_APP_CALLERS)('syncs YouTube for %s', async (_name, caller) => {
+    const { service, workflowQueue } = createService();
+    await runWithActionOrigin(caller, () =>
+      service.enqueue({
+        conversationType: SocialConversationType.COMMENT,
+        organizationId: 'org-1',
+        platform: Platform.YOUTUBE,
+        userId: 'user-1',
+      }),
+    );
+    expect(workflowQueue.queueSystemWorkflow).toHaveBeenCalled();
   });
 });

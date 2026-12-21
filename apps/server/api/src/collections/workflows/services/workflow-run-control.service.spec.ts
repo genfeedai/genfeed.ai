@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
@@ -233,5 +238,49 @@ describe('WorkflowRunControlService.validateCredits', () => {
       await expect(estimateAgain('org-2')).rejects.toThrow();
       expect(quoteRun).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('WorkflowRunControlService.getExecutionLogs', () => {
+  const service = new WorkflowRunControlService(
+    {} as never,
+    {} as never,
+    {
+      findOne: async () => ({
+        id: 'run-1',
+        nodeResults: [
+          {
+            nodeId: 'trigger',
+            nodeType: 'commentTrigger',
+            output: {
+              commentId: 'comment-1',
+              platform: 'youtube',
+              text: 'private comment',
+            },
+            status: 'completed',
+          },
+        ],
+        status: 'completed',
+      }),
+    } as never,
+    {} as never,
+    {} as never,
+  );
+  const readLogs = async () =>
+    JSON.stringify(await service.getExecutionLogs('wf-1', 'run-1', 'org-1'));
+
+  it.each(OUTSIDE_CALLERS)(
+    'keeps YouTube channel data from %s',
+    async (_name, context) => {
+      const logs = await runWithActionOrigin(context, readLogs);
+      expect(logs).toContain('commentTrigger');
+      expect(logs).not.toContain('private comment');
+    },
+  );
+
+  it.each(IN_APP_CALLERS)('shows it to %s', async (_name, context) => {
+    expect(await runWithActionOrigin(context, readLogs)).toContain(
+      'private comment',
+    );
   });
 });

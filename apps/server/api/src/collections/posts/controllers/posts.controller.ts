@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { POST_LIST_INCLUDE } from '@api/collections/posts/constants/post-list-include.constant';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
@@ -261,11 +265,18 @@ export class PostsController extends BaseCRUDController<
     if (query.source) matchFilter.source = query.source;
 
     if (query.platform) {
+      // An outside caller asking for YouTube by name is refused, not shown an empty list.
+      assertPlatformAvailable(query.platform);
       matchFilter.platform = query.platform;
     }
 
     const executionState = query.executionState;
     const axisFilters: Record<string, unknown>[] = [];
+    // Leave YouTube out for an outside caller; a post with no platform stays in.
+    const hiddenYoutube = hiddenYoutubeWhere('youtube');
+    if (hiddenYoutube.platform) {
+      axisFilters.push({ OR: [{ platform: null }, hiddenYoutube] });
+    }
     // A provider draft reads `published` but is not a live post, so it is
     // listed as a draft and never counted as posted.
     if (executionState) {
@@ -398,6 +409,7 @@ export class PostsController extends BaseCRUDController<
     }
 
     const post = result.docs[0];
+    assertPlatformAvailable(post.platform);
 
     // Check organization access
     if (post.organizationId.toString() !== tenant.organizationId.toString()) {

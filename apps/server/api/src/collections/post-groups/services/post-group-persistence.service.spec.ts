@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
 import type {
   SchedulerPostGroup,
@@ -308,6 +314,48 @@ describe('PostGroupPersistenceService', () => {
         },
       ]),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  describe('a YouTube target (YouTube is available only in the Genfeed app)', () => {
+    const youtubeTarget = {
+      credentialId: 'credential-yt',
+      platform: CredentialPlatform.YOUTUBE,
+      visibility: PostVisibility.PUBLIC,
+    };
+    const youtubeCredential = {
+      brandId: 'brand-1',
+      id: 'credential-yt',
+      isConnected: true,
+      organizationId: 'org-1',
+      platform: CredentialPlatform.YOUTUBE,
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'is refused for %s, so a batch names it and keeps the other networks',
+      async (_name, origin) => {
+        prisma.credential.findMany.mockResolvedValueOnce([youtubeCredential]);
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.resolveCredentials(prisma as never, 'org-1', [
+              youtubeTarget,
+            ]),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)('still resolves for %s', async (_name, origin) => {
+      prisma.credential.findMany.mockResolvedValueOnce([youtubeCredential]);
+
+      const credentials = await runWithActionOrigin(origin, () =>
+        service.resolveCredentials(prisma as never, 'org-1', [youtubeTarget]),
+      );
+
+      expect(credentials.get('credential-yt')).toMatchObject({
+        platform: CredentialPlatform.YOUTUBE,
+      });
+    });
   });
 
   it('rejects a legacy target without a credential before querying credentials', async () => {

@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { MembersService } from '@api/collections/members/services/members.service';
 import { ORGANIZATION_ONBOARDING_FINISHED_EVENT } from '@api/collections/organizations/constants/organization-events.constants';
@@ -221,6 +224,28 @@ describe('UsersController', () => {
   });
 
   describe('relationship reads and selection', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube channels out of the brands %s lists',
+      async (_name, caller) => {
+        membersService.findOne.mockResolvedValue(null);
+        brandsService.findAll.mockResolvedValue({ docs: [] });
+
+        await runWithActionOrigin(caller, () =>
+          relationshipsController.findMeBrands(mockUser, mockRequest, {
+            limit: 20,
+          } as never),
+        );
+
+        const { include } = brandsService.findAll.mock.calls[0][0];
+        expect(
+          rowsMatchingPlatformWhere(
+            [{ platform: 'YOUTUBE' }, { platform: 'INSTAGRAM' }],
+            include.credentials.where,
+          ),
+        ).toEqual([{ platform: 'INSTAGRAM' }]);
+      },
+    );
+
     it('scopes visible brands to the current organization and member restrictions', async () => {
       membersService.findOne.mockResolvedValue({
         brands: ['brand-1', 'brand-2'],
@@ -233,7 +258,7 @@ describe('UsersController', () => {
 
       expect(brandsService.findAll).toHaveBeenCalledWith(
         expect.objectContaining({
-          include: { credentials: true },
+          include: { credentials: { where: {} } },
           where: {
             AND: [
               { isDeleted: false, organizationId: orgId },

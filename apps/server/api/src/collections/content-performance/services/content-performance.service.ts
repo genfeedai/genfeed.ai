@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { CreateContentPerformanceDto } from '@api/collections/content-performance/dto/create-content-performance.dto';
 import { ImportCsvDto } from '@api/collections/content-performance/dto/import-csv.dto';
 import { ImportManualDto } from '@api/collections/content-performance/dto/import-manual.dto';
@@ -357,6 +361,14 @@ export class ContentPerformanceService extends BaseService<
   }
 
   /**
+   * Rows for a platform a caller may see. `platform` is nullable, and a plain
+   * "not YouTube" match would drop rows with no platform, so they stay in.
+   */
+  private visiblePlatformOr(): Prisma.ContentPerformanceWhereInput[] {
+    return [{ platform: null }, hiddenYoutubeWhere('youtube')];
+  }
+
+  /**
    * Query performance data with filters
    */
   async queryPerformance(
@@ -369,7 +381,10 @@ export class ContentPerformanceService extends BaseService<
       where.brandId = filters.brandId;
     }
     if (filters.platform) {
+      assertPlatformAvailable(filters.platform);
       where.platform = filters.platform;
+    } else {
+      where.OR = this.visiblePlatformOr();
     }
     if (filters.cycleNumber) {
       where.cycleNumber = filters.cycleNumber;
@@ -415,6 +430,7 @@ export class ContentPerformanceService extends BaseService<
     if (brandId) {
       where.brandId = brandId;
     }
+    where.OR = this.visiblePlatformOr();
 
     const docs = await this.delegate.findMany({
       where,
@@ -434,7 +450,10 @@ export class ContentPerformanceService extends BaseService<
   ): Promise<Record<string, unknown>> {
     const rows = this.normalizeDocuments(
       await this.delegate.findMany({
-        where: scopedWhere(organizationId, { generationId }),
+        where: scopedWhere(organizationId, {
+          generationId,
+          OR: this.visiblePlatformOr(),
+        }),
       }),
     );
 

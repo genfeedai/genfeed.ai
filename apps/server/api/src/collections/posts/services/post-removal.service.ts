@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { PostPlatformDeletionService } from '@api/collections/posts/services/post-platform-deletion.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -107,6 +108,7 @@ export class PostRemovalService {
       }),
     });
     if (!post) return null;
+    assertPlatformAvailable(post.platform);
 
     const replies = await this.prisma.post.findMany({
       select: {

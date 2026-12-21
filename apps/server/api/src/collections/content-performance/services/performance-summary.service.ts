@@ -1,3 +1,7 @@
+import {
+  hiddenYoutubeSql,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { DateRangeUtil } from '@api/helpers/utils/date-range/date-range.util';
 import { SERVER_TOKENS, type ServerPrisma } from '@api/server.dependencies';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -177,6 +181,7 @@ export class PerformanceSummaryService {
       brandId,
       date: { gte: startDate, lte: endDate },
       organizationId,
+      ...hiddenYoutubeWhere('YOUTUBE'),
     };
   }
 
@@ -191,6 +196,7 @@ export class PerformanceSummaryService {
       AND pa."brandId" = ${String(matchFilter.brandId ?? '')}
       AND pa."date" >= ${dateRange.gte ?? new Date(0)}
       AND pa."date" <= ${dateRange.lte ?? new Date()}
+      ${hiddenYoutubeSql('pa."platform"')}
     `;
   }
 
@@ -524,6 +530,8 @@ export class PerformanceSummaryService {
     const dateRange = (matchFilter.date ?? {}) as DateRangeFilter;
     return this.prisma.post.count({
       where: scopedWhere(organizationId, {
+        // A post without a platform stays in; only YouTube leaves the count.
+        AND: [{ OR: [{ platform: null }, hiddenYoutubeWhere('youtube')] }],
         brandId: String(matchFilter.brandId ?? ''),
         OR: [
           { publishedAt: dateRange },
@@ -560,6 +568,7 @@ export class PerformanceSummaryService {
       take: IMPORTED_PERFORMANCE_LIMIT,
       where: scopedWhere(organizationId, {
         brandId,
+        ...hiddenYoutubeWhere('youtube'),
         publishedAt: {
           gte: dateRange.gte ?? new Date(0),
           lte: dateRange.lte ?? new Date(),

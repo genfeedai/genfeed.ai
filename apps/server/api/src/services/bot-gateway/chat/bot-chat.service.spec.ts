@@ -212,6 +212,20 @@ describe('BotChatService', () => {
       ]);
     });
 
+    it('marks the turn and its card presses as started in a chat app, outside the Genfeed app', async () => {
+      await service.handleMessage(message);
+      await service.handlePress(press);
+
+      const chatApp = {
+        generationEntry: {
+          attribution: 'server_verified',
+          channel: 'chat_app',
+        },
+      };
+      expect(turns[0]?.principal).toMatchObject(chatApp);
+      expect(approvals[0]?.principal).toMatchObject(chatApp);
+    });
+
     it('continues the thread the chat is in', async () => {
       accountLinks.resolve.mockResolvedValue({ ...link, threadId: 'thread-1' });
       threads.find.mockResolvedValue({ contextVersion: 3 });

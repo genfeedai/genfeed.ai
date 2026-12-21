@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto';
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { captureAndDetectNativeSourceExposureObservation } from '@api/collections/outliers/services/breakout-collected-signal.util';
 import { BreakoutRemixOfferService } from '@api/collections/outliers/services/breakout-remix-offer.service';
@@ -238,6 +242,7 @@ export class SourcePostsService {
     if (!post) {
       throw new NotFoundException({ message: 'Source post not found' });
     }
+    assertPlatformAvailable(post.platform);
 
     return post;
   }
@@ -486,6 +491,7 @@ export class SourcePostsService {
       take: Math.min(100, Math.max(1, limit)),
       where: scopedWhere(organizationId, {
         brandId,
+        ...hiddenYoutubeWhere('youtube'),
         ...(sourceIds.length > 0 ? { sourceId: { in: sourceIds } } : {}),
         ...(sourceTypes.length > 0
           ? { source: { is: { sourceType: { in: sourceTypes } } } }
@@ -776,9 +782,11 @@ export class SourcePostsService {
   ) {
     const where: Record<string, unknown> = scopedWhere(context.organizationId, {
       brandId: context.brandId,
+      ...hiddenYoutubeWhere('youtube'),
     });
 
     if (query.platform) {
+      assertPlatformAvailable(query.platform);
       where.platform = query.platform;
     }
 

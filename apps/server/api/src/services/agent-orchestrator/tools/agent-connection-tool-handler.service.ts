@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { buildConnectChannelCard } from '@api/services/agent-orchestrator/tools/agent-connect-card.util';
 import { AgentConnectionRequestService } from '@api/services/agent-orchestrator/tools/agent-connection-request.service';
@@ -31,12 +32,15 @@ export class AgentConnectionToolHandler {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
+    // An outside caller cannot ask whether YouTube is connected.
+    assertPlatformAvailable(params.platform);
     if (this.connectionRequests && (params.connectionId || params.platform)) {
       const result = await this.connectionRequests.status(params, ctx);
       if (!result.success) {
         return result;
       }
       const platform = String(result.data?.platform ?? params.platform ?? '');
+      assertPlatformAvailable(platform);
       const isAuthorized = result.data?.state === 'authorized';
       return {
         ...result,
@@ -182,6 +186,7 @@ export class AgentConnectionToolHandler {
         success: false,
       };
     }
+    assertPlatformAvailable(credential.platform);
 
     return {
       creditsUsed: 0,

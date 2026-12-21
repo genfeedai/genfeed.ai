@@ -5,6 +5,12 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { SocialWarmupEnrollmentsService } from '@api/collections/social-warmup-enrollments/services/social-warmup-enrollments.service';
 import {
   CredentialPlatform,
@@ -994,5 +1000,79 @@ describe('SocialWarmupEnrollmentsService', () => {
         }),
       }),
     );
+  });
+
+  describe('YouTube accounts', () => {
+    const enrollment = {
+      blueprintId: TIKTOK_SOCIAL_WARMUP_BLUEPRINT_ID,
+      blueprintVersion: TIKTOK_SOCIAL_WARMUP_BLUEPRINT_VERSION,
+      brandId: 'brand-1',
+      credentialId: 'credential-1',
+      currentPhaseId: 'phase-1',
+      enrolledByUserId: 'user-1',
+      events: [],
+      id: 'enrollment-1',
+      organizationId: 'org-1',
+      signals: [],
+      startedAt: new Date('2026-08-11T00:00:00.000Z'),
+      state: SocialWarmupEnrollmentState.ENROLLED,
+    };
+
+    beforeEach(() => {
+      socialWarmupEnrollment.findFirst.mockResolvedValue(enrollment);
+      credential.findFirst.mockResolvedValue(
+        makeCredential({ platform: 'YOUTUBE' }),
+      );
+      // Applies the account filter the way the database would.
+      socialWarmupEnrollment.count.mockResolvedValue(2);
+      socialWarmupEnrollment.findMany.mockImplementation(async ({ where }) =>
+        [
+          { ...enrollment, credentialId: 'youtube-1', id: 'on-youtube' },
+          { ...enrollment, id: 'on-tiktok' },
+        ].filter(
+          (row) =>
+            where.credential?.platform?.not !== 'YOUTUBE' ||
+            row.credentialId !== 'youtube-1',
+        ),
+      );
+      credential.findMany.mockResolvedValue([makeCredential()]);
+    });
+
+    it.each(OUTSIDE_CALLERS)('refuses one by id to %s', async (_, caller) => {
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.findOneScoped('enrollment-1', context),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.enrollScoped({ credentialId: 'credential-1' }, context),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+    });
+
+    it.each(OUTSIDE_CALLERS)('leaves them out for %s', async (_, caller) => {
+      const { docs } = await runWithActionOrigin(caller, () =>
+        service.findAllScoped(context, {
+          isDeleted: false,
+          limit: 10,
+          page: 1,
+          sort: 'createdAt: -1',
+        }),
+      );
+      expect(docs.map((doc) => doc.id)).toEqual(['on-tiktok']);
+    });
+
+    it.each(IN_APP_CALLERS)('lists them for %s', async (_, caller) => {
+      const { docs } = await runWithActionOrigin(caller, () =>
+        service.findAllScoped(context, {
+          isDeleted: false,
+          limit: 10,
+          page: 1,
+          sort: 'createdAt: -1',
+        }),
+      );
+      expect(docs.map((doc) => doc.id)).toEqual(['on-youtube', 'on-tiktok']);
+    });
   });
 });

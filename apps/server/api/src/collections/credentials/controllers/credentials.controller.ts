@@ -1,3 +1,4 @@
+import { hiddenYoutubeWhere } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { UpdateCredentialDto } from '@api/collections/credentials/dto/update-credential.dto';
 import { type CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
@@ -125,6 +126,7 @@ export class CredentialsController {
     const where: Record<string, unknown> = {
       isDeleted,
       userId: user.userId ?? user.id,
+      ...hiddenYoutubeWhere('YOUTUBE'),
     };
     const isSuperAdmin = getIsSuperAdmin(user, request);
     const scope = CollectionFilterUtil.resolveAuthorizedTenantQuery(

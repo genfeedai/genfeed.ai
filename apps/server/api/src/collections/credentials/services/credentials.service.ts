@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { isBootstrapCredentialWrite } from '@api/collections/brands/utils/brand-bootstrap-credentials.util';
 import { networkAccountsWhere } from '@api/collections/brands/utils/genfeed-profile-channel.util';
 import { runFencedLearningMutation } from '@api/collections/content-learning/services/learning-fenced-mutation.util';
@@ -48,9 +49,13 @@ import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  type BaseDocument,
   BaseService,
-  type PopulateInput,
 } from '@api/shared/services/base/base.service';
+import type {
+  PopulateInput,
+  PrismaFilter,
+} from '@api/shared/services/base/base-query-normalization.adapter';
 import { paginatedQueryCacheTag } from '@api/shared/utils/query-cache/query-cache.util';
 import {
   CredentialPlatform,
@@ -322,6 +327,30 @@ export class CredentialsService
           await this.invalidateAccessBootstrap(organizationId);
     }
     return { modifiedCount: result.modifiedCount };
+  }
+
+  /** YouTube channels stay in the Genfeed app: outside callers are refused. */
+  override async findOne(
+    params: PrismaFilter,
+    populate: PopulateInput = [],
+  ): Promise<CredentialDocument | null> {
+    const credential = await super.findOne(params, populate);
+    if (credential) assertPlatformAvailable(credential.platform);
+    return credential;
+  }
+
+  override async findOneSelect<
+    K extends keyof (CredentialDocument & BaseDocument) & string,
+  >(
+    params: PrismaFilter,
+    select: Record<K, true>,
+  ): Promise<Pick<CredentialDocument & BaseDocument, K> | null> {
+    const credential = await super.findOneSelect(params, {
+      ...select,
+      platform: true,
+    });
+    if (credential) assertPlatformAvailable(credential.platform);
+    return credential;
   }
 
   override async remove(id: string): Promise<CredentialDocument | null> {
@@ -784,7 +813,7 @@ export class CredentialsService
   ): Promise<CredentialDocument> {
     return this.prisma.$transaction(async (tx) => {
       const credential = await tx.credential.findFirst({
-        select: { brandId: true, id: true },
+        select: { brandId: true, id: true, platform: true },
         where: {
           id: credentialId,
           isDeleted: false,
@@ -795,6 +824,7 @@ export class CredentialsService
       if (!credential) {
         throw new NotFoundException('Credential', credentialId);
       }
+      assertPlatformAvailable(credential.platform);
 
       const tag = await tx.tag.create({
         data: {

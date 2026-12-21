@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { SchedulesService } from '@api/collections/schedules/services/schedules.service';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -285,4 +288,15 @@ describe('SchedulesService', () => {
       ).rejects.toBeInstanceOf(ValidationException);
     });
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s the best time to post on YouTube',
+    async (_name, caller) => {
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.getOptimalTime({ platform: 'YouTube' }, 'org_1'),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+    },
+  );
 });

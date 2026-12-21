@@ -1,3 +1,7 @@
+import {
+  hiddenYoutubeWhere,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import {
   resolveTurboRunItems,
@@ -85,7 +89,12 @@ export class TurboRunSummaryService {
 
     return turboRuns.map((turboRun) => {
       const turboRunConfig = (turboRun.config ?? {}) as TurboRunConfig;
-      const turboRunItems = turboRunItemsById.get(turboRun.id) ?? [];
+      const turboRunItems = withoutHiddenYoutube(
+        turboRunItemsById.get(turboRun.id) ?? [],
+        (item) =>
+          (item.postId && linkedPostMap.get(item.postId)?.platform) ||
+          item.platform,
+      );
       const pendingCount = this.countPendingItems(turboRunItems);
 
       return {
@@ -212,7 +221,10 @@ export class TurboRunSummaryService {
           };
         }),
         pendingCount,
-        platforms: turboRunConfig.platforms ?? [],
+        platforms: withoutHiddenYoutube(
+          turboRunConfig.platforms ?? [],
+          (platform) => platform,
+        ),
         status: fromPrismaTurboRunStatus(String(turboRun.status)),
         totalCount: turboRunConfig.totalCount ?? turboRunItems.length,
       };
@@ -236,6 +248,7 @@ export class TurboRunSummaryService {
               generationId: true,
               id: true,
               lastAttemptAt: true,
+              platform: true,
               promptUsed: true,
               publishedAt: true,
               retryCount: true,
@@ -271,6 +284,7 @@ export class TurboRunSummaryService {
               organizationId: { in: organizationIds },
               postId: { in: postIds },
               isDeleted: false,
+              AND: [hiddenYoutubeWhere('YOUTUBE')],
             },
           })
         : [];
