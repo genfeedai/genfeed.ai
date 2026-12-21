@@ -4,6 +4,11 @@ import path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
 import { downloadPublicMedia } from '@files/services/audio-overlay/media-download';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
+import {
+  LABEL_LOCK_SHAPES,
+  LabelLockService,
+  type LabelLockShape,
+} from '@files/services/label-lock/label-lock.service';
 import { UploadService } from '@files/services/upload/upload.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -38,6 +43,14 @@ export type TextOverlayRequest = {
   videoUrl: string;
 };
 
+export type LabelCompositeRequest = {
+  labelUrl: string;
+  markerUrl: string;
+  outputKey?: string;
+  shape: LabelLockShape;
+  videoUrl: string;
+};
+
 export type VideoComposeResponse = {
   duration: number;
   publicUrl: string;
@@ -45,13 +58,23 @@ export type VideoComposeResponse = {
   success: true;
 };
 
-/** Stacks two videos into one frame, or sets a label on one video. */
+type ComposeSource = { extension: '.mp4' | '.png'; url: string };
+
+const video = (url: string): ComposeSource => ({ extension: '.mp4', url });
+const image = (url: string): ComposeSource => ({ extension: '.png', url });
+
+/**
+ * Stacks two videos into one frame, sets a text label on one video, or paints
+ * product label artwork over the marker on a product in one video.
+ */
 @Injectable()
 export class VideoComposeService {
   constructor(
     @Inject(FFmpegService) private readonly ffmpegService: FFmpegService,
     private readonly logger: LoggerService,
     @Inject(UploadService) private readonly uploadService: UploadService,
+    @Inject(LabelLockService)
+    private readonly labelLockService: LabelLockService,
     @Optional() private readonly configService?: ConfigService,
   ) {}
 
@@ -71,19 +94,22 @@ export class VideoComposeService {
     ) {
       throw new HttpException('Invalid audioFrom', HttpStatus.BAD_REQUEST);
     }
-    const urls = body.urls;
-    return this.run('split-screen', urls, body.outputKey, (inputs, output) =>
-      this.ffmpegService.stackVideos(
-        inputs[0] as string,
-        inputs[1] as string,
-        output,
-        {
-          audioFrom: body.audioFrom,
-          height: body.height,
-          layout: body.layout,
-          width: body.width,
-        },
-      ),
+    return this.run(
+      'split-screen',
+      body.urls.map(video),
+      body.outputKey,
+      (inputs, output) =>
+        this.ffmpegService.stackVideos(
+          inputs[0] as string,
+          inputs[1] as string,
+          output,
+          {
+            audioFrom: body.audioFrom,
+            height: body.height,
+            layout: body.layout,
+            width: body.width,
+          },
+        ),
     );
   }
 
@@ -113,7 +139,7 @@ export class VideoComposeService {
     }
     return this.run(
       'text-overlay',
-      [body.videoUrl],
+      [video(body.videoUrl)],
       body.outputKey,
       (inputs, output) =>
         this.ffmpegService.addTextOverlay(
@@ -129,24 +155,55 @@ export class VideoComposeService {
     );
   }
 
+  async labelComposite(
+    body: LabelCompositeRequest,
+  ): Promise<VideoComposeResponse> {
+    if (!body.videoUrl || !body.labelUrl || !body.markerUrl) {
+      throw new HttpException(
+        'videoUrl, labelUrl and markerUrl are required',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const shape = LABEL_LOCK_SHAPES.find((option) => option === body.shape);
+    if (!shape) {
+      throw new HttpException(
+        'Invalid shape: use can or box',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    return this.run(
+      'label-composite',
+      [video(body.videoUrl), image(body.labelUrl), image(body.markerUrl)],
+      body.outputKey,
+      ([videoPath, labelPath, markerPath], outputPath) =>
+        this.labelLockService.composite({
+          labelPath: labelPath as string,
+          markerPath: markerPath as string,
+          outputPath,
+          shape,
+          videoPath: videoPath as string,
+        }),
+    );
+  }
+
   private async run(
-    kind: 'split-screen' | 'text-overlay',
-    urls: readonly string[],
+    kind: 'label-composite' | 'split-screen' | 'text-overlay',
+    sources: readonly ComposeSource[],
     outputKey: string | undefined,
     render: (inputs: string[], output: string) => Promise<void>,
   ): Promise<VideoComposeResponse> {
     const tmpDir = this.ffmpegService.getTempPath(kind);
     const stamp = `${Date.now()}_${Math.random().toString(36).substring(7)}`;
-    const inputs = urls.map((_, index) =>
-      path.resolve(tmpDir, `input${index}_${stamp}.mp4`),
+    const inputs = sources.map((source, index) =>
+      path.resolve(tmpDir, `input${index}_${stamp}${source.extension}`),
     );
     const output = path.resolve(tmpDir, `output_${stamp}.mp4`);
     try {
-      for (const [index, url] of urls.entries()) {
+      for (const [index, source] of sources.entries()) {
         fs.writeFileSync(
           inputs[index] as string,
           await downloadPublicMedia(
-            url,
+            source.url,
             VIDEO_DOWNLOAD_LIMIT_BYTES,
             this.configService,
           ),

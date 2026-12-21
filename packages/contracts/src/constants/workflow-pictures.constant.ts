@@ -64,6 +64,7 @@ export const WORKFLOW_PICTURE_SIZES: Readonly<
   'outreach-campaign-dispatch': [1200, 675],
   'paid-creative-research-ingestion': [1122, 1402],
   'proactive-agent-strategies': [1200, 900],
+  'product-label-video': [1200, 1200],
   'provider-integration-post': [1200, 675],
   'release-loop': [1122, 1402],
   'release-x-post': [1200, 675],

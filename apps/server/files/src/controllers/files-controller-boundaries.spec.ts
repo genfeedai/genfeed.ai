@@ -66,6 +66,11 @@ const routes = [
     'processing/split-screen',
   ],
   [
+    FilesVideoComposeController.prototype.labelComposite,
+    RequestMethod.POST,
+    'processing/label-composite',
+  ],
+  [
     FilesVideoComposeController.prototype.textOverlay,
     RequestMethod.POST,
     'processing/text-overlay',

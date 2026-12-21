@@ -19,6 +19,22 @@ import { Injectable, Optional } from '@nestjs/common';
 const SPLIT_SCREEN_LAYOUTS = ['horizontal', 'vertical'] as const;
 const SPLIT_AUDIO_SOURCES = ['first', 'none', 'second'] as const;
 const TEXT_POSITIONS = ['bottom', 'center', 'top'] as const;
+const LABEL_SHAPES = ['box', 'can'] as const;
+
+/** A node input the effect reads, and the Library category it must be. */
+interface EffectSource {
+  category: IngredientCategory;
+  value: unknown;
+}
+
+const videoSource = (value: unknown): EffectSource => ({
+  category: IngredientCategory.VIDEO,
+  value,
+});
+const imageSource = (value: unknown): EffectSource => ({
+  category: IngredientCategory.IMAGE,
+  value,
+});
 
 /** Returns the value as one of the allowed options, or throws with `message`. */
 function pickOption<T extends string>(
@@ -65,8 +81,10 @@ export class WorkflowVideoEffectExecutorRegistrarService {
 
   /**
    * `effect-split-screen` stacks two videos into one frame (first on top or
-   * left); `effect-text-overlay` sets one label on one video. Each stores the
-   * result as a new Library video, so the next node reads it like a clip.
+   * left); `effect-text-overlay` sets one label on one video;
+   * `effect-label-composite` paints label artwork over the marker on a
+   * product in one video. Each stores the result as a new Library video, so
+   * the next node reads it like a clip.
    */
   register(engine: WorkflowEngine): void {
     const files = this.filesClientService;
@@ -89,23 +107,27 @@ export class WorkflowVideoEffectExecutorRegistrarService {
           SPLIT_AUDIO_SOURCES,
           'Split screen audioFrom must be first, second or none',
         );
-        return this.runVideoEffect(node, context, sources, (urls, outputKey) =>
-          files.splitScreen({
-            ...(audioFrom ? { audioFrom } : {}),
-            height: this.helper.getOptionalNumberConfig(
-              node.config,
-              'height',
-              1920,
-            ),
-            ...(layout ? { layout } : {}),
-            outputKey,
-            urls: [urls[0] as string, urls[1] as string],
-            width: this.helper.getOptionalNumberConfig(
-              node.config,
-              'width',
-              1080,
-            ),
-          }),
+        return this.runVideoEffect(
+          node,
+          context,
+          sources.map(videoSource),
+          (urls, outputKey) =>
+            files.splitScreen({
+              ...(audioFrom ? { audioFrom } : {}),
+              height: this.helper.getOptionalNumberConfig(
+                node.config,
+                'height',
+                1920,
+              ),
+              ...(layout ? { layout } : {}),
+              outputKey,
+              urls: [urls[0] as string, urls[1] as string],
+              width: this.helper.getOptionalNumberConfig(
+                node.config,
+                'width',
+                1080,
+              ),
+            }),
         );
       },
     );
@@ -129,7 +151,7 @@ export class WorkflowVideoEffectExecutorRegistrarService {
         return this.runVideoEffect(
           node,
           context,
-          [inputs.get('video') ?? inputs.get('media')],
+          [videoSource(inputs.get('video') ?? inputs.get('media'))],
           ([url], outputKey) =>
             files.textOverlay({
               ...(fontColor ? { fontColor } : {}),
@@ -146,22 +168,62 @@ export class WorkflowVideoEffectExecutorRegistrarService {
         );
       },
     );
+    engine.registerExecutor(
+      'effect-label-composite',
+      async (node, inputs, context) => {
+        const label = inputs.get('label');
+        const marker = inputs.get('marker');
+        if (!label || !marker)
+          throw new Error(
+            'effect-label-composite needs the label artwork and its marker',
+          );
+        const shape = pickOption(
+          this.helper.getOptionalStringInput(inputs, 'shape') ??
+            this.helper.readConfigString(node.config, 'shape'),
+          LABEL_SHAPES,
+          'Label shape must be can or box',
+        );
+        if (!shape)
+          throw new Error('effect-label-composite needs the product shape');
+        return this.runVideoEffect(
+          node,
+          context,
+          [
+            videoSource(inputs.get('video') ?? inputs.get('media')),
+            imageSource(label),
+            imageSource(marker),
+          ],
+          ([videoUrl, labelUrl, markerUrl], outputKey) =>
+            files.labelComposite({
+              labelUrl: labelUrl as string,
+              markerUrl: markerUrl as string,
+              outputKey,
+              shape,
+              videoUrl: videoUrl as string,
+            }),
+        );
+      },
+    );
   }
 
-  /** Runs one files-service video effect on Library videos and stores its output as a new video. */
+  /**
+   * Runs one files-service video effect on Library media and stores its
+   * output as a new video. The first source is the video the output derives
+   * from; every source must belong to the output's brand.
+   */
   private async runVideoEffect(
     node: ExecutableNode,
     context: { organizationId: string; userId: string },
-    sources: readonly unknown[],
+    sources: readonly EffectSource[],
     render: (
       urls: string[],
       outputKey: string,
     ) => Promise<{ duration?: number; publicUrl: string; s3Key: string }>,
   ): Promise<{ id: string; status: IngredientStatus; videoUrl: string }> {
     const assets = await Promise.all(
-      sources.map((source) =>
-        this.helper.requireMediaAsset(source, context.organizationId, [
-          IngredientCategory.VIDEO,
+      sources.map(({ category, value }) =>
+        this.helper.requireMediaAsset(value, context.organizationId, [
+          category,
         ]),
       ),
     );
@@ -170,7 +232,7 @@ export class WorkflowVideoEffectExecutorRegistrarService {
     const brandId =
       this.helper.readConfigString(node.config, 'brandId') ?? first.brandId;
     if (assets.some((asset) => asset.brandId !== brandId))
-      throw new Error('Every source video must belong to the brand');
+      throw new Error('Every source must belong to the brand');
     const pending = await this.helper.createWorkflowOutputIngredient({
       brandId,
       category: IngredientCategory.VIDEO,

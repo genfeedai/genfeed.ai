@@ -1,4 +1,5 @@
 import {
+  type LabelCompositeRequest,
   type SplitScreenRequest,
   type TextOverlayRequest,
   VideoComposeService,
@@ -12,6 +13,11 @@ export class FilesVideoComposeController {
   @Post('processing/split-screen')
   async splitScreen(@Body() body: SplitScreenRequest) {
     return this.videoComposeService.splitScreen(body);
+  }
+
+  @Post('processing/label-composite')
+  async labelComposite(@Body() body: LabelCompositeRequest) {
+    return this.videoComposeService.labelComposite(body);
   }
 
   @Post('processing/text-overlay')

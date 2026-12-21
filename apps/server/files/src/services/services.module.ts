@@ -7,6 +7,7 @@ import { FFmpegModule } from '@files/services/ffmpeg/ffmpeg.module';
 import { FilesModule } from '@files/services/files/files.module';
 import { HookRemixModule } from '@files/services/hook-remix/hook-remix.module';
 import { JobLifecyclePublisherService } from '@files/services/job-lifecycle-publisher.service';
+import { LabelLockModule } from '@files/services/label-lock/label-lock.module';
 import { PerceptionModule } from '@files/services/perception/perception.module';
 import { RemotionRenderCancellationService } from '@files/services/remotion/remotion-render-cancellation.service';
 import { RemotionRenderJobService } from '@files/services/remotion/remotion-render-job.service';
@@ -38,6 +39,7 @@ import { Module } from '@nestjs/common';
     FilesModule,
     HookRemixModule,
     JobLifecyclePublisherService,
+    LabelLockModule,
     PerceptionModule,
     RemotionRenderCancellationService,
     RemotionRenderJobService,
@@ -57,6 +59,7 @@ import { Module } from '@nestjs/common';
     FFmpegModule,
     FilesModule,
     HookRemixModule,
+    LabelLockModule,
     PerceptionModule,
     ThumbnailsModule,
     TrendPlaybackModule,
