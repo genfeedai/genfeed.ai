@@ -1,7 +1,10 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { ButtonSize, ButtonVariant, CardGap } from '@genfeedai/contracts';
-import { isArticleDeliveryPlatform } from '@genfeedai/contracts/constants';
+import {
+  isArticleDeliveryPlatform,
+  stripHtmlTags,
+} from '@genfeedai/contracts/constants';
 import type { ICredential } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -25,8 +28,6 @@ import type { ArticleDeliveryCardProps } from '@/props/edit/long-form-delivery.p
 import ExternalUrlField from '../long-form-delivery/external-url-field';
 import LongFormDeliveryHistory from '../long-form-delivery/long-form-delivery-history';
 import { useSourceDeliveries } from '../long-form-delivery/use-source-deliveries';
-
-const HTML_TAGS_PATTERN = /<[^>]*>/g;
 
 /**
  * Article → connected Ghost / WordPress / Medium / Dev.to / X account. With no
@@ -78,7 +79,7 @@ export default function ArticleDeliveryCard({
     loadDeliveries,
   );
 
-  const hasContent = content.replace(HTML_TAGS_PATTERN, '').trim().length > 0;
+  const hasContent = stripHtmlTags(content).trim().length > 0;
   const blockedReason = isDirty
     ? translate('saveFirst')
     : hasContent

@@ -1,11 +1,11 @@
+import { findHtmlBlocks, stripHtmlTags } from '@genfeedai/contracts/constants';
 import type {
   ArticleSection,
   ArticleSections,
 } from '@props/content/public-article.props';
 
-const HEADING_PATTERN = /<h([23])(\s[^>]*)?>([\s\S]*?)<\/h\1>/gi;
+const HEADING_OPENING_PATTERN = /<h([23])(?=[\s>])/gi;
 const ID_ATTRIBUTE_PATTERN = /\sid\s*=\s*(["'])(.*?)\1/i;
-const HTML_TAGS_PATTERN = /<[^>]*>/g;
 const NON_ALPHANUMERIC_RUNS_PATTERN = /[^a-z0-9]+/g;
 const EDGE_HYPHENS_PATTERN = /^-+|-+$/g;
 const MAX_ID_LENGTH = 80;
@@ -25,8 +25,7 @@ const HTML_ENTITIES: Record<string, string> = {
 const HTML_ENTITY_PATTERN = /&(?:#39|amp|apos|gt|lt|nbsp|quot);/g;
 
 function headingText(innerHtml: string): string {
-  return innerHtml
-    .replace(HTML_TAGS_PATTERN, '')
+  return stripHtmlTags(innerHtml)
     .replace(HTML_ENTITY_PATTERN, (entity) => HTML_ENTITIES[entity] ?? entity)
     .replace(/\s+/g, ' ')
     .trim();
@@ -89,38 +88,42 @@ export function buildArticleSections(sanitizedHtml: string): ArticleSections {
   const sections: ArticleSection[] = [];
   const usedIds = new Map<string, number>();
 
-  const html = sanitizedHtml.replace(
-    HEADING_PATTERN,
-    (
-      match,
-      rawLevel: string,
-      rawAttributes: string | undefined,
-      inner: string,
-    ) => {
-      const label = headingText(inner);
-      if (!label) {
-        return match;
-      }
+  let html = '';
+  let copied = 0;
 
-      const attributes = rawAttributes ?? '';
-      const existingId = attributes.match(ID_ATTRIBUTE_PATTERN)?.[2];
-      const baseId =
-        slugifyHeading(existingId ?? '') || slugifyHeading(label) || 'section';
-      let id = baseId;
-      let suffix = usedIds.get(baseId) ?? 1;
-      while (usedIds.has(id)) {
-        suffix += 1;
-        id = `${baseId}-${suffix}`;
-      }
-      usedIds.set(baseId, suffix);
-      if (id !== baseId) usedIds.set(id, 1);
-      const level = rawLevel === '2' ? 2 : 3;
-      sections.push({ id, label, level });
+  for (const heading of findHtmlBlocks(
+    sanitizedHtml,
+    HEADING_OPENING_PATTERN,
+    (rawLevel) => new RegExp(`</h${rawLevel}>`, 'gi'),
+  )) {
+    const label = headingText(heading.inner);
+    if (!label) {
+      continue;
+    }
 
-      const keptAttributes = attributes.replace(ID_ATTRIBUTE_PATTERN, '');
-      return `<h${level} id="${id}" class="scroll-mt-24"${keptAttributes}>${inner}<a class="gen-heading-anchor" href="#${id}" aria-label="Copy link to section ${id}">#</a></h${level}>`;
-    },
-  );
+    const level = sanitizedHtml[heading.start + 2] === '2' ? 2 : 3;
+    const attributes = sanitizedHtml.slice(
+      heading.start + '<h2'.length,
+      sanitizedHtml.indexOf('>', heading.start),
+    );
+    const existingId = attributes.match(ID_ATTRIBUTE_PATTERN)?.[2];
+    const baseId =
+      slugifyHeading(existingId ?? '') || slugifyHeading(label) || 'section';
+    let id = baseId;
+    let suffix = usedIds.get(baseId) ?? 1;
+    while (usedIds.has(id)) {
+      suffix += 1;
+      id = `${baseId}-${suffix}`;
+    }
+    usedIds.set(baseId, suffix);
+    if (id !== baseId) usedIds.set(id, 1);
+    sections.push({ id, label, level });
+
+    const keptAttributes = attributes.replace(ID_ATTRIBUTE_PATTERN, '');
+    html += `${sanitizedHtml.slice(copied, heading.start)}<h${level} id="${id}" class="scroll-mt-24"${keptAttributes}>${heading.inner}<a class="gen-heading-anchor" href="#${id}" aria-label="Copy link to section ${id}">#</a></h${level}>`;
+    copied = heading.end;
+  }
+  html += sanitizedHtml.slice(copied);
 
   return { html: foldSourcesSection(html, sections), sections };
 }

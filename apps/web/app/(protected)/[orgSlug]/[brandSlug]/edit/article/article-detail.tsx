@@ -16,6 +16,7 @@ import {
   GENFEED_BRAND_HANDLE,
   needsArticleSections,
   PUBLIC_ARTICLES_ORGANIZATION_SLUG,
+  stripHtmlTags,
 } from '@genfeedai/contracts/constants';
 import { isPublicAssetScope } from '@genfeedai/helpers';
 import { escapeHtml } from '@genfeedai/helpers/security/escape-html.helper';
@@ -49,7 +50,6 @@ import ArticleSidebar from './article-sidebar';
 
 const PARAGRAPH_BREAKS_PATTERN = /\n{2,}/g;
 const NEWLINES_PATTERN = /\n/g;
-const HTML_TAGS_PATTERN = /<[^>]*>/g;
 
 type TeaserFormat = 'post' | 'thread';
 
@@ -162,7 +162,7 @@ export default function ArticleDetail({
     !isPublished &&
     form.label.trim().length > 0;
   const canArchive = !!article && isPublished;
-  const plainTextContent = form.content.replace(HTML_TAGS_PATTERN, '').trim();
+  const plainTextContent = stripHtmlTags(form.content).trim();
   const canGenerateTeaser = !!article && hasXArticleSections && !!credentialId;
   // UX hint only: the API decides what genfeed.ai serves. It hosts the
   // articles of a public brand at its handle, and Genfeed's own at @genfeedai.

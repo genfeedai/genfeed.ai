@@ -1,15 +1,16 @@
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
+
 /** Enough of a gated article to judge it: about two short paragraphs. */
 const PREVIEW_MIN_CHARACTERS = 600;
 const PREVIEW_MAX_BLOCKS = 3;
 
 const BLOCK_END_PATTERN =
   /<\/(?:p|h[1-6]|ul|ol|blockquote|pre|figure|table|div)>/gi;
-const TAG_PATTERN = /<[^>]*>/g;
 const PARAGRAPH_BREAK_PATTERN = /\n\s*\n/;
 const WHITESPACE_PATTERN = /\s+/g;
 
 function textLength(html: string): number {
-  return html.replace(TAG_PATTERN, '').trim().length;
+  return stripHtmlTags(html).trim().length;
 }
 
 function splitHtmlBlocks(content: string): string[] {
@@ -60,8 +61,7 @@ export function buildContentPreview(
   }
   if (blocks.length === 1) {
     // One long block: keep the first half of its text, cut at a word.
-    const text = content
-      .replace(TAG_PATTERN, ' ')
+    const text = stripHtmlTags(content, ' ')
       .replace(WHITESPACE_PATTERN, ' ')
       .trim();
     // One character past the middle, so a word ending there is kept whole.

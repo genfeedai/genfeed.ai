@@ -9,7 +9,7 @@ import {
   type SeoQualitativeScoring,
   seoQualitativeScoringSchema,
 } from '@genfeedai/contracts/api-types/contracts';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
+import { LLM_DEFAULTS, stripHtmlTags } from '@genfeedai/contracts/constants';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -29,7 +29,6 @@ import {
   stripHtmlToText,
 } from './seo-text.util';
 
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
 /** Qualitative checks the LLM layer is allowed to refine, keyed by check id. */
@@ -242,8 +241,7 @@ export class SeoScorerService {
     if (!this.llmDispatcherService) {
       return null;
     }
-    const plainText = (input.content ?? '')
-      .replace(HTML_TAGS_PATTERN, ' ')
+    const plainText = stripHtmlTags(input.content ?? '', ' ')
       .replace(WHITESPACE_RUNS_PATTERN, ' ')
       .trim()
       .slice(0, MAX_LLM_CONTENT_CHARS);

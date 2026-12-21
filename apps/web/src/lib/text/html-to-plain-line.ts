@@ -1,3 +1,5 @@
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
+
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
   apos: "'",
@@ -8,7 +10,6 @@ const NAMED_ENTITIES: Record<string, string> = {
 };
 
 const BLOCK_END_PATTERN = /<\/(?:p|div|h[1-6]|li)>|<br\s*\/?>/gi;
-const TAG_PATTERN = /<[^>]*>/g;
 const ENTITY_PATTERN = /&(#x[0-9a-f]+|#\d+|[a-z]+);/gi;
 
 function decodeEntity(match: string, body: string): string {
@@ -35,9 +36,7 @@ export function htmlToPlainLines(value?: string | null): string {
   if (!value) {
     return '';
   }
-  return value
-    .replace(BLOCK_END_PATTERN, '\n')
-    .replace(TAG_PATTERN, '')
+  return stripHtmlTags(value.replace(BLOCK_END_PATTERN, '\n'))
     .replace(ENTITY_PATTERN, decodeEntity)
     .split('\n')
     .map((line) => line.replace(/\s+/g, ' ').trim())

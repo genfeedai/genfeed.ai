@@ -130,7 +130,7 @@ const PERCENT_SUFFIX_PATTERN = /(?:percent|percentage)$/i;
 const JSON_TEXT_PATTERN = /^\s*[{[]/;
 /** Markup a rich text editor writes; `<your-name>` in plain text is not. */
 const HTML_TAG_PATTERN =
-  /<\/?(?:a|article|b|blockquote|br|code|div|em|figure|h[1-6]|i|img|li|ol|p|pre|script|section|span|strong|style|table|td|th|tr|u|ul)(?:\s[^>]*)?\/?>/i;
+  /<\/?(?:a|article|b|blockquote|br|code|div|em|figure|h[1-6]|i|img|li|ol|p|pre|script|section|span|strong|style|table|td|th|tr|u|ul)(?:\s[^<>]*)?\/?>/i;
 const LABEL_WORD_PATTERN =
   /\b(?:linkedin|youtube|tiktok|instagram|ai|seo|url|3d|api)\b/gi;
 const LABEL_WORDS: Readonly<Record<string, string>> = {

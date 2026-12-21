@@ -8,7 +8,10 @@ import {
   ModelCategory,
   Platform,
 } from '@genfeedai/contracts';
-import { VIDEO_FORMAT_DIMENSIONS } from '@genfeedai/contracts/constants';
+import {
+  stripHtmlTags,
+  VIDEO_FORMAT_DIMENSIONS,
+} from '@genfeedai/contracts/constants';
 import type { IImage, IModel } from '@genfeedai/contracts/interfaces';
 import { closeModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import { useAuthedQuery } from '@genfeedai/hooks/auth/use-authed-query/use-authed-query';
@@ -25,7 +28,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
 import { useGenerationListener } from '@/hooks/utils/use-generation-listener/use-generation-listener';
 
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const EMPTY_MODELS: IModel[] = [];
 const IMAGE_MODELS_QUERY = {
   category: ModelCategory.IMAGE,
@@ -82,7 +84,7 @@ function stripTags(html: string): string {
   let previous: string;
   do {
     previous = current;
-    current = current.replace(HTML_TAGS_PATTERN, '');
+    current = stripHtmlTags(current);
   } while (current !== previous);
   return current;
 }

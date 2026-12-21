@@ -159,3 +159,41 @@ describe('long article navigation', () => {
     ).not.toThrow();
   });
 });
+
+describe('findArticleProcessNote on malformed markup', () => {
+  function bestOfThree(html: string): number {
+    let best = Number.POSITIVE_INFINITY;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const startedAt = performance.now();
+      findArticleProcessNote(html);
+      best = Math.min(best, performance.now() - startedAt);
+    }
+    return best;
+  }
+
+  // The old placeholder pattern grew with the cube of the input, so its sizes
+  // are smaller.
+  it.each([
+    ['<', 4_000],
+    ['<h2>', 4_000],
+    ['<h2 ', 4_000],
+    ['[TODO', 4_000],
+    ['[INSERT', 150],
+  ])(
+    'stays linear on repeated unclosed %j',
+    (opening, repeats) => {
+      const small = bestOfThree(opening.repeat(repeats));
+      const large = bestOfThree(opening.repeat(repeats * 4));
+
+      // Quadratic work grows 16x between these sizes; linear work grows 4x.
+      expect(large).toBeLessThan(Math.max(small, 25) * 10);
+    },
+    120_000,
+  );
+
+  it('names a placeholder up to its first closing bracket', () => {
+    expect(findArticleProcessNote('<p>a [INSERT [CHART] HERE] b</p>')).toBe(
+      'the placeholder [INSERT [CHART]',
+    );
+  });
+});

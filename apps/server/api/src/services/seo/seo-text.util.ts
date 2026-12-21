@@ -1,7 +1,7 @@
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
 import * as cheerio from 'cheerio';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const WHITESPACE_RUN_PATTERN = /\s+/;
 const SENTENCE_BOUNDARY_PATTERN = /(?<=[.!?])\s+/;
 const ALPHANUMERIC_CHAR_PATTERN = /[a-z0-9]/i;
@@ -25,8 +25,7 @@ export function stripHtmlToText(html: string): string {
       .replace(WHITESPACE_RUNS_PATTERN, ' ')
       .trim();
   } catch {
-    return html
-      .replace(HTML_TAGS_PATTERN, ' ')
+    return stripHtmlTags(html, ' ')
       .replace(WHITESPACE_RUNS_PATTERN, ' ')
       .trim();
   }
