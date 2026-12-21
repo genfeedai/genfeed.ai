@@ -25,6 +25,12 @@ describe('containsKeyword', () => {
   });
 });
 
+describe('containsKeyword normalisation', () => {
+  it('matches a styled lookalike of the keyword', () => {
+    expect(containsKeyword('𝐋𝐈𝐍𝐊 please', 'link')).toBe(true);
+  });
+});
+
 describe('matchesCommentKeywords', () => {
   it('needs one include keyword', () => {
     expect(
@@ -66,5 +72,15 @@ describe('renderDmTemplate', () => {
     expect(renderDmTemplate('Hi {username}, here you go', {})).toBe(
       'Hi , here you go',
     );
+  });
+});
+
+describe('renderDmTemplate replacement tokens', () => {
+  it('inserts a link containing $ sequences literally', () => {
+    expect(
+      renderDmTemplate('Get it: {link}', {
+        link: 'https://example.test/$&?a=$1',
+      }),
+    ).toBe('Get it: https://example.test/$&?a=$1');
   });
 });

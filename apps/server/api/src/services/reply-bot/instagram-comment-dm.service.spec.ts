@@ -43,6 +43,7 @@ interface SetupOptions {
   rules?: unknown[];
   sendError?: Error;
   claimError?: Error;
+  statsError?: Error;
 }
 
 /**
@@ -55,7 +56,8 @@ function setup(options: SetupOptions = {}) {
     claims: new Set<string>(),
     errors: [] as unknown[],
     incrementedRules: [] as string[],
-    rateCounted: [] as string[],
+    rateReleased: [] as string[],
+    rateReserved: [] as string[],
     ruleLookups: [] as string[],
     sent: [] as Array<{
       brandId: string;
@@ -119,9 +121,15 @@ function setup(options: SetupOptions = {}) {
       },
     } as never,
     {
-      checkRateLimit: async () => options.rateLimit ?? { allowed: true },
-      incrementCounter: (ruleId: string) => {
-        state.rateCounted.push(ruleId);
+      releaseCapacity: (ruleId: string) => {
+        state.rateReleased.push(ruleId);
+      },
+      reserveCapacity: async (ruleId: string) => {
+        const verdict = options.rateLimit ?? { allowed: true };
+        if (verdict.allowed) {
+          state.rateReserved.push(ruleId);
+        }
+        return verdict;
       },
     } as never,
     {
@@ -133,6 +141,9 @@ function setup(options: SetupOptions = {}) {
         return options.rules ?? [rule()];
       },
       incrementDmCounter: async (ruleId: string) => {
+        if (options.statsError) {
+          throw options.statsError;
+        }
         state.incrementedRules.push(ruleId);
       },
     } as never,
@@ -165,7 +176,8 @@ describe('InstagramCommentDmService', () => {
       status: BotActivityStatus.COMPLETED,
       triggerTweetId: 'c1',
     });
-    expect(state.rateCounted).toEqual(['rule-1']);
+    expect(state.rateReserved).toEqual(['rule-1']);
+    expect(state.rateReleased).toEqual([]);
     expect(state.incrementedRules).toEqual(['rule-1']);
   });
 
@@ -274,7 +286,7 @@ describe('InstagramCommentDmService', () => {
       errorMessage: 'Meta rejected the private reply',
       status: BotActivityStatus.FAILED,
     });
-    expect(state.rateCounted).toEqual([]);
+    expect(state.rateReleased).toEqual(['rule-1']);
     expect(state.claims.has('comment:c1')).toBe(true);
   });
 
@@ -286,6 +298,26 @@ describe('InstagramCommentDmService', () => {
 
     expect(state.sent.map((dm) => dm.commentId)).toEqual(['c2']);
     expect(state.errors).toHaveLength(1);
+  });
+
+  it('still reports the DM as sent when the statistics update fails', async () => {
+    const { service, state } = setup({ statsError: new Error('stats down') });
+
+    await expect(service.handleComments([EVENT])).resolves.toBe(1);
+
+    expect(state.sent).toHaveLength(1);
+    expect(state.rateReleased).toEqual([]);
+    expect(state.errors).toHaveLength(1);
+  });
+
+  it('hands the reserved slot back when a claim is lost', async () => {
+    const { service, state } = setup();
+
+    await service.handleComments([EVENT]);
+    await service.handleComments([EVENT]);
+
+    expect(state.rateReserved).toEqual(['rule-1', 'rule-1']);
+    expect(state.rateReleased).toEqual(['rule-1']);
   });
 
   it('does nothing for an account no credential owns', async () => {

@@ -313,16 +313,27 @@ export class ReplyBotConfigsService extends BaseService<
    * driven by the Instagram comments webhook, so the polling reply-bot
    * discovery paths above deliberately never return them.
    */
-  findActiveCommentToDmRules(
+  async findActiveCommentToDmRules(
     organizationId: string,
     brandId: string,
   ): Promise<ReplyBotConfigDocument[]> {
-    return this.find(
+    const rows = await this.find(
       scopedWhere(organizationId, {
         brandId,
         isActive: true,
         type: ReplyBotType.COMMENT_TO_DM,
       }),
+    );
+
+    // `create` keeps credentialId, filters and dmConfig inside the `config`
+    // JSON. Lift them to the domain properties; the row's own columns (id,
+    // organizationId, brandId, ...) stay authoritative.
+    return rows.map(
+      (row) =>
+        ({
+          ...parseConfigJson((row as unknown as { config?: unknown }).config),
+          ...row,
+        }) as ReplyBotConfigDocument,
     );
   }
 

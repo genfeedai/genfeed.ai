@@ -1,7 +1,7 @@
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/g;
 
 function normalise(value: string): string {
-  return value.toLocaleLowerCase().normalize('NFKC').replace(/\s+/g, ' ');
+  return value.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ');
 }
 
 /**
@@ -56,8 +56,8 @@ export function renderDmTemplate(
   values: { link?: string; username?: string },
 ): string {
   return template
-    .replaceAll('{username}', values.username ?? '')
-    .replaceAll('{link}', values.link ?? '')
+    .replaceAll('{username}', () => values.username ?? '')
+    .replaceAll('{link}', () => values.link ?? '')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
 }

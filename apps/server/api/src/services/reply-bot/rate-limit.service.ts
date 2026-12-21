@@ -51,9 +51,41 @@ export class RateLimitService {
   /**
    * Check if a bot is within its rate limits
    */
-  async checkRateLimit(
+  checkRateLimit(
     botConfigId: string,
     organizationId: string,
+  ): Promise<RateLimitCheck> {
+    return this.evaluate(botConfigId, organizationId, false);
+  }
+
+  /**
+   * Check the limits and, when there is room, take one slot in the same
+   * synchronous step. A read-then-increment pair leaves a gap that two
+   * concurrent deliveries can both pass; callers that must not exceed a limit
+   * reserve first and hand the slot back with `releaseCapacity` if the action
+   * never happened.
+   */
+  reserveCapacity(
+    botConfigId: string,
+    organizationId: string,
+  ): Promise<RateLimitCheck> {
+    return this.evaluate(botConfigId, organizationId, true);
+  }
+
+  /** Hand back a slot taken by `reserveCapacity` for an action that did not happen. */
+  releaseCapacity(botConfigId: string): void {
+    const counter = this.counters.get(botConfigId);
+    if (!counter) {
+      return;
+    }
+    counter.hourly = Math.max(0, counter.hourly - 1);
+    counter.daily = Math.max(0, counter.daily - 1);
+  }
+
+  private async evaluate(
+    botConfigId: string,
+    organizationId: string,
+    reserve: boolean,
   ): Promise<RateLimitCheck> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -120,10 +152,15 @@ export class RateLimitService {
         };
       }
 
+      if (reserve) {
+        counter.hourly++;
+        counter.daily++;
+      }
+
       return {
         allowed: true,
-        remainingDaily: maxDaily - counter.daily - 1,
-        remainingHourly: maxHourly - counter.hourly - 1,
+        remainingDaily: maxDaily - counter.daily - (reserve ? 0 : 1),
+        remainingHourly: maxHourly - counter.hourly - (reserve ? 0 : 1),
       };
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);

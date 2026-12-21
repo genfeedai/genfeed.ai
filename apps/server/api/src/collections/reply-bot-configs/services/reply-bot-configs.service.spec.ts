@@ -286,7 +286,14 @@ describe('ReplyBotConfigsService persistence', () => {
           replyBotConfig: {
             findMany: async (args: { where: Where }) =>
               CANDIDATES.filter((row) => satisfies(row, args.where)).map(
-                (row) => ({ ...row, config: {} }),
+                (row) => ({
+                  ...row,
+                  config: {
+                    credentialId: 'cred-1',
+                    dmConfig: { enabled: true, template: 'Hi {username}' },
+                    filters: { includeKeywords: ['link'] },
+                  },
+                }),
               ),
           },
         }),
@@ -316,6 +323,21 @@ describe('ReplyBotConfigsService persistence', () => {
       );
 
       expect(found.map((doc) => doc.id)).toEqual(['dm-rule']);
+    });
+
+    it('lifts the settings stored in config onto the rule', async () => {
+      const [rule] = await withCandidates().findActiveCommentToDmRules(
+        'org-1',
+        'brand-1',
+      );
+
+      expect(rule).toMatchObject({
+        brandId: 'brand-1',
+        credentialId: 'cred-1',
+        dmConfig: { template: 'Hi {username}' },
+        filters: { includeKeywords: ['link'] },
+        id: 'dm-rule',
+      });
     });
   });
 });

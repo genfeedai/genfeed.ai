@@ -135,7 +135,9 @@ export class InstagramCommentDmService {
       username: event.fromUsername,
     });
 
-    const rateLimit = await this.rateLimitService.checkRateLimit(
+    // Reserve the slot now, not after the send: a check that only reads lets
+    // two concurrent deliveries both take the last one.
+    const rateLimit = await this.rateLimitService.reserveCapacity(
       rule.id,
       owner.organizationId,
     );
@@ -148,62 +150,78 @@ export class InstagramCommentDmService {
       return 0;
     }
 
-    // Two claims, both atomic: the comment (a replayed delivery) and the
-    // commenter on this post (one DM per person, however many times they comment).
-    const claimedComment = await this.processedTweetsService.tryClaim(
-      `comment:${event.commentId}`,
-      owner.organizationId,
-      ReplyBotType.COMMENT_TO_DM,
-      rule.id,
-    );
-    if (!claimedComment) {
-      return 0;
-    }
-
-    const claimedCommenter = await this.processedTweetsService.tryClaim(
-      `commenter:${event.mediaId}:${event.fromId}`,
-      owner.organizationId,
-      ReplyBotType.COMMENT_TO_DM,
-      rule.id,
-    );
-    if (!claimedCommenter) {
-      await this.recordActivity(owner, rule, event, {
-        skipReason: BotActivitySkipReason.ALREADY_PROCESSED,
-        status: BotActivityStatus.SKIPPED,
-      });
-      return 0;
-    }
-
+    // Any exit before the DM is out hands the reserved slot back.
+    let delivered = false;
     try {
-      await this.instagramService.sendPrivateReply(
+      // Two claims, both atomic: the comment (a replayed delivery) and the
+      // commenter on this post (one DM per person, however many times they comment).
+      const claimedComment = await this.processedTweetsService.tryClaim(
+        `comment:${event.commentId}`,
         owner.organizationId,
-        owner.brandId,
-        event.commentId,
-        message,
-        owner.id,
+        ReplyBotType.COMMENT_TO_DM,
+        rule.id,
       );
-    } catch (error: unknown) {
-      // The claim is kept on purpose: a failed send is not retried, so a
-      // webhook redelivery cannot turn one comment into several attempts.
-      await this.recordActivity(owner, rule, event, {
-        dmText: message,
-        errorMessage: error instanceof Error ? error.message : 'unknown',
-        status: BotActivityStatus.FAILED,
-      });
-      return 0;
-    }
+      if (!claimedComment) {
+        return 0;
+      }
 
-    await this.recordActivity(owner, rule, event, {
-      dmSent: true,
-      dmText: message,
-      status: BotActivityStatus.COMPLETED,
-    });
-    this.rateLimitService.incrementCounter(rule.id);
-    await this.replyBotConfigsService.incrementDmCounter(
-      rule.id,
-      owner.organizationId,
-    );
-    return 1;
+      const claimedCommenter = await this.processedTweetsService.tryClaim(
+        `commenter:${event.mediaId}:${event.fromId}`,
+        owner.organizationId,
+        ReplyBotType.COMMENT_TO_DM,
+        rule.id,
+      );
+      if (!claimedCommenter) {
+        await this.recordActivity(owner, rule, event, {
+          skipReason: BotActivitySkipReason.ALREADY_PROCESSED,
+          status: BotActivityStatus.SKIPPED,
+        });
+        return 0;
+      }
+
+      try {
+        await this.instagramService.sendPrivateReply(
+          owner.organizationId,
+          owner.brandId,
+          event.commentId,
+          message,
+          owner.id,
+        );
+      } catch (error: unknown) {
+        // The claim is kept on purpose: a failed send is not retried, so a
+        // webhook redelivery cannot turn one comment into several attempts.
+        await this.recordActivity(owner, rule, event, {
+          dmText: message,
+          errorMessage: error instanceof Error ? error.message : 'unknown',
+          status: BotActivityStatus.FAILED,
+        });
+        return 0;
+      }
+
+      delivered = true;
+      await this.recordActivity(owner, rule, event, {
+        dmSent: true,
+        dmText: message,
+        status: BotActivityStatus.COMPLETED,
+      });
+      // The DM is out; a statistics failure must not turn it into a reported miss.
+      try {
+        await this.replyBotConfigsService.incrementDmCounter(
+          rule.id,
+          owner.organizationId,
+        );
+      } catch (error: unknown) {
+        this.logger.error(`${this.constructorName} DM counter update failed`, {
+          error: error instanceof Error ? error.message : 'unknown',
+          ruleId: rule.id,
+        });
+      }
+      return 1;
+    } finally {
+      if (!delivered) {
+        this.rateLimitService.releaseCapacity(rule.id);
+      }
+    }
   }
 
   private ruleMatches(
