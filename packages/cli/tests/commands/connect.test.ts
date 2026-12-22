@@ -72,6 +72,10 @@ describe('connect command', () => {
     expect(mockOpenExternalUrl).toHaveBeenCalledWith(
       'https://app.genfeed.ai/acme/~/connect/social?connectionId=cred-1'
     );
-    expect(mockPrint).toHaveBeenCalledWith(expect.stringContaining('cred-1'));
+    expect(mockPrint.mock.calls.flat()).toEqual([
+      'Connection: cred-1',
+      'URL: https://app.genfeed.ai/acme/~/connect/social?connectionId=cred-1',
+      'Status: Poll get_connection_status with connectionId cred-1',
+    ]);
   });
 });
