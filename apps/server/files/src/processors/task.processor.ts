@@ -106,9 +106,6 @@ export class TaskProcessor extends WorkerHost {
       const s3Key = this.s3Service.generateS3Key('transformed', assetId);
       await this.s3Service.uploadFile(s3Key, outputPath, 'video/mp4');
 
-      // Cleanup
-      void this.ffmpegService.removeTempDir('transform', assetId);
-
       await this.updateProgress(job, 100, 'Transform complete');
 
       const result = {
@@ -134,6 +131,8 @@ export class TaskProcessor extends WorkerHost {
         );
       }
       throw error;
+    } finally {
+      await this.ffmpegService.removeTempDir('transform', assetId);
     }
   }
 
@@ -184,9 +183,6 @@ export class TaskProcessor extends WorkerHost {
       const s3Key = this.s3Service.generateS3Key('upscaled', assetId);
       await this.s3Service.uploadFile(s3Key, outputPath, 'video/mp4');
 
-      // Cleanup
-      void this.ffmpegService.removeTempDir('upscale', assetId);
-
       await this.updateProgress(job, 100, 'Upscale complete');
 
       const result = {
@@ -212,6 +208,8 @@ export class TaskProcessor extends WorkerHost {
         );
       }
       throw error;
+    } finally {
+      await this.ffmpegService.removeTempDir('upscale', assetId);
     }
   }
 
@@ -261,9 +259,6 @@ export class TaskProcessor extends WorkerHost {
       const s3Key = this.s3Service.generateS3Key('captioned', assetId);
       await this.s3Service.uploadFile(s3Key, outputPath, 'video/mp4');
 
-      // Cleanup
-      void this.ffmpegService.removeTempDir('caption', assetId);
-
       await this.updateProgress(job, 100, 'Caption complete');
 
       const result = {
@@ -289,6 +284,8 @@ export class TaskProcessor extends WorkerHost {
         );
       }
       throw error;
+    } finally {
+      await this.ffmpegService.removeTempDir('caption', assetId);
     }
   }
 
@@ -331,9 +328,6 @@ export class TaskProcessor extends WorkerHost {
       const s3Key = this.s3Service.generateS3Key('resized', assetId);
       await this.s3Service.uploadFile(s3Key, outputPath, 'video/mp4');
 
-      // Cleanup
-      void this.ffmpegService.removeTempDir('resize', assetId);
-
       await this.updateProgress(job, 100, 'Resize complete');
 
       const result = {
@@ -359,6 +353,8 @@ export class TaskProcessor extends WorkerHost {
         );
       }
       throw error;
+    } finally {
+      await this.ffmpegService.removeTempDir('resize', assetId);
     }
   }
 
@@ -440,9 +436,6 @@ export class TaskProcessor extends WorkerHost {
         });
       }
 
-      // Cleanup
-      void this.ffmpegService.removeTempDir('clip', assetId);
-
       await this.updateProgress(job, 100, 'Clip creation complete');
 
       const result = {
@@ -466,6 +459,8 @@ export class TaskProcessor extends WorkerHost {
         );
       }
       throw error;
+    } finally {
+      await this.ffmpegService.removeTempDir('clip', assetId);
     }
   }
 }

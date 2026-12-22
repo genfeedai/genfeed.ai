@@ -49,6 +49,7 @@ describe('VideoMergeJobService', () => {
     trimVideoToDuration: vi.fn().mockResolvedValue(undefined),
     mergeVideosWithMusic: vi.fn().mockResolvedValue(undefined),
     mergeVideosWithTransitions: vi.fn().mockResolvedValue(undefined),
+    removeTempDir: vi.fn(),
   };
   const s3Service = {
     downloadFile: vi.fn().mockResolvedValue(undefined),
