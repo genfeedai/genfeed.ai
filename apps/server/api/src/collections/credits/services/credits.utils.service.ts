@@ -389,9 +389,12 @@ export class CreditsUtilsService implements ICreditsUtilsService {
   async checkOrganizationCreditsAvailable(
     organizationId: string,
     requiredCredits: number,
+    tx?: PrismaTransactionClient,
   ): Promise<boolean> {
-    const currentBalance =
-      await this.getOrganizationCreditsBalance(organizationId);
+    const currentBalance = await this.getOrganizationCreditsBalance(
+      organizationId,
+      tx,
+    );
 
     return currentBalance >= requiredCredits;
   }

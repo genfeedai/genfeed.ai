@@ -1755,8 +1755,58 @@ describe('PostGroupsService', () => {
       expect(credits.checkOrganizationCreditsAvailable).toHaveBeenCalledWith(
         'org-1',
         30,
+        prisma,
       );
       expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
+    });
+
+    // The transaction holds the pool's last connection, so a wallet read that
+    // asks for another one never gets it.
+    function exhaustPoolWhileInTransaction(): void {
+      let isInTransaction = false;
+      prisma.$transaction.mockImplementation(
+        async (run: (tx: unknown) => unknown) => {
+          isInTransaction = true;
+          try {
+            return await run(prisma);
+          } finally {
+            isInTransaction = false;
+          }
+        },
+      );
+      credits.checkOrganizationCreditsAvailable.mockImplementation(
+        async (_organizationId: string, _cost: number, tx?: unknown) => {
+          if (isInTransaction && !tx) {
+            throw new Error('Timed out waiting for a database connection');
+          }
+          return true;
+        },
+      );
+    }
+
+    it('publishes a release now when the pool has no spare connection', async () => {
+      stageDraftXRelease();
+      exhaustPoolWhileInTransaction();
+
+      await expect(
+        service.publishNow('org-1', 'user-1', 'group-1'),
+      ).resolves.toMatchObject({ id: 'group-1' });
+    });
+
+    it('publishes one channel now when the pool has no spare connection', async () => {
+      stageDraftXRelease();
+      prisma.post.findFirst.mockResolvedValue(
+        makeTarget({
+          groupId: 'group-1',
+          id: 'target-1',
+          targetExecutionState: TargetExecutionState.DRAFT,
+        }),
+      );
+      exhaustPoolWhileInTransaction();
+
+      await expect(
+        service.publishTargetNow('org-1', 'user-1', 'group-1', 'target-1'),
+      ).resolves.toMatchObject({ id: 'group-1' });
     });
 
     it('schedules an X release for later without reading the wallet', async () => {

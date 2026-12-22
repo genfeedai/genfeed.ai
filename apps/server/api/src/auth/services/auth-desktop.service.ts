@@ -252,11 +252,21 @@ export class AuthDesktopService {
       throw new ForbiddenException('Super admin access required');
     }
 
-    // Claim, session and key commit together. A failure after the claim rolls
-    // it back, so a transient error leaves the app a code it can still present
-    // instead of one burned with no credentials behind it. The Better Auth
-    // session lives outside this transaction, so it is revoked on rollback.
-    const issued: { sessionToken?: string } = {};
+    // Better Auth takes its own pooled connection and cannot join a transaction,
+    // so the session is created before one opens: waiting for a second
+    // connection while holding the first can exhaust the pool.
+    const desktopSession =
+      await this.betterAuthService.createDesktopSessionCookie(record.userId);
+    if (!desktopSession) {
+      throw new ServiceUnavailableException(
+        'Better Auth is required to create a desktop session',
+      );
+    }
+
+    // Claim and key commit together. A failure after the claim rolls it back,
+    // so a transient error leaves the app a code it can still present instead
+    // of one burned with no credentials behind it. The session is revoked when
+    // the exchange does not commit, including when another one claimed first.
     let result: { apiKeyId?: string; response: DesktopAuthExchangeResult };
     try {
       result = await this.prisma.$transaction(async (transaction) => {
@@ -273,17 +283,6 @@ export class AuthDesktopService {
         if (consumeResult.count !== 1) {
           throw new BadRequestException('Invalid desktop authorization code');
         }
-
-        const desktopSession =
-          await this.betterAuthService.createDesktopSessionCookie(
-            record.userId,
-          );
-        if (!desktopSession) {
-          throw new ServiceUnavailableException(
-            'Better Auth is required to create a desktop session',
-          );
-        }
-        issued.sessionToken = desktopSession.token;
 
         const exchanged = {
           issuedAt: new Date().toISOString(),
@@ -322,12 +321,7 @@ export class AuthDesktopService {
         };
       });
     } catch (error: unknown) {
-      if (issued.sessionToken) {
-        await this.revokeSessionAfterFailure(
-          issued.sessionToken,
-          record.userId,
-        );
-      }
+      await this.revokeSessionAfterFailure(desktopSession.token, record.userId);
       throw error;
     }
 
@@ -359,7 +353,7 @@ export class AuthDesktopService {
     try {
       await this.betterAuthService.revokeDesktopSession(sessionToken);
       this.logger.warn(
-        'Revoked Better Auth desktop session after API key creation failed',
+        'Revoked Better Auth desktop session after a failed code exchange',
         { service: AuthDesktopService.name, userId },
       );
     } catch (compensationError: unknown) {

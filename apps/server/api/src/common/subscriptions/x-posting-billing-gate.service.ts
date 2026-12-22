@@ -1,4 +1,5 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import {
   CredentialPlatform,
   fromPrismaCredentialPlatform,
@@ -29,6 +30,8 @@ export interface XPostingCheckInput {
   organizationId: string | null | undefined;
   platform: unknown;
   text: string | null | undefined;
+  /** The caller's open transaction, so the wallet is read on its connection. */
+  tx?: PrismaTransactionClient;
 }
 
 export function isXPlatform(platform: unknown): boolean {
@@ -58,10 +61,11 @@ export class XPostingBillingGate {
     }
 
     const cost = xPostCreditCost(input.text);
-    const hasCredits = await this.credits.checkOrganizationCreditsAvailable(
-      input.organizationId,
-      cost,
-    );
+    const { organizationId, tx } = input;
+    // Callers with no open transaction pass no client at all.
+    const hasCredits = await (tx
+      ? this.credits.checkOrganizationCreditsAvailable(organizationId, cost, tx)
+      : this.credits.checkOrganizationCreditsAvailable(organizationId, cost));
     if (hasCredits) {
       return null;
     }
