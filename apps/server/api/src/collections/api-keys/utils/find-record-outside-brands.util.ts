@@ -1,31 +1,36 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { traced } from '@libs/tracing/traced';
 
-export type RecordOutsideBrands = 'Ingredient' | 'Post';
+export type RecordOutsideBrands = 'Brand' | 'Ingredient' | 'Post';
 
 /** Ids per query, so a very large request is read in full, not cut off. */
 const RECORD_LOOKUP_BATCH_SIZE = 1000;
 
 /**
- * The first post or ingredient among `ids` that the organization holds outside
- * `allowedBrandIds`. Deleted rows count, since restore routes name them.
+ * The first brand, post or ingredient among `ids` that the organization holds
+ * outside `allowedBrandIds`. Deleted rows count, since restore routes name them.
  */
 export const findRecordOutsideBrands = traced(
   'findRecordOutsideBrands',
   async (
-    prisma: Pick<PrismaService, 'ingredient' | 'post'>,
+    prisma: Pick<PrismaService, 'brand' | 'ingredient' | 'post'>,
     organizationId: string,
     allowedBrandIds: readonly string[],
     ids: readonly string[],
   ): Promise<RecordOutsideBrands | null> => {
     for (let start = 0; start < ids.length; start += RECORD_LOOKUP_BATCH_SIZE) {
+      const batch = ids.slice(start, start + RECORD_LOOKUP_BATCH_SIZE);
       const named = {
-        id: { in: ids.slice(start, start + RECORD_LOOKUP_BATCH_SIZE) },
+        id: { in: batch },
         OR: [{ isDeleted: false }, { isDeleted: true }],
         organizationId,
       };
 
-      const [post, ingredient] = await Promise.all([
+      const [brand, post, ingredient] = await Promise.all([
+        prisma.brand.findFirst({
+          select: { id: true },
+          where: { ...named, id: { in: batch, notIn: [...allowedBrandIds] } },
+        }),
         prisma.post.findFirst({
           select: { id: true },
           where: { ...named, brandId: { notIn: [...allowedBrandIds] } },
@@ -39,6 +44,9 @@ export const findRecordOutsideBrands = traced(
         }),
       ]);
 
+      if (brand) {
+        return 'Brand';
+      }
       if (post) {
         return 'Post';
       }

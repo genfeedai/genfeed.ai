@@ -206,7 +206,7 @@ export class ApiKeysService extends BaseService<
     return allowedBrandIds.filter((brandId) => live.has(brandId));
   }
 
-  /** A post or ingredient among `ids` that is another brand's, by kind. */
+  /** A brand, post or ingredient among `ids` outside `allowedBrandIds`. */
   findRecordOutsideBrands(
     organizationId: string,
     allowedBrandIds: readonly string[],
