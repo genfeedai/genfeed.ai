@@ -568,7 +568,8 @@ export class PostFollowUpsService {
         source as unknown as SourceForSupport,
       ]),
     );
-    const entitlement = await this.xQuoteEntitlement.resolve();
+    const entitlement =
+      await this.xQuoteEntitlement.resolveForOrganization(organizationId);
     // tenant-scope-ignore: a disconnected account must still be read, so the follow-up can name its network
     const credentials = await this.prisma.credential.findMany({
       select: { id: true, platform: true },
@@ -605,7 +606,7 @@ export class PostFollowUpsService {
     source: SourceForSupport,
   ): Promise<IPostFollowUp> {
     const [entitlement, credential] = await Promise.all([
-      this.xQuoteEntitlement.resolve(),
+      this.xQuoteEntitlement.resolveForOrganization(row.organizationId),
       this.prisma.credential.findFirst({
         select: { platform: true },
         where: scopedWhere(row.organizationId, {

@@ -107,7 +107,9 @@ function setup(
   const service = new PostFollowUpsService(
     prisma as never,
     {
-      resolve: vi.fn().mockResolvedValue(options.entitlement ?? null),
+      resolveForOrganization: vi
+        .fn()
+        .mockResolvedValue(options.entitlement ?? null),
     } as never,
   );
   return { prisma, service };
