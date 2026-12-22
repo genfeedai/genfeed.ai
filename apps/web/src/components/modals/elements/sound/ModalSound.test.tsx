@@ -66,14 +66,20 @@ vi.mock('@ui/primitives/input', () => ({
   ),
 }));
 
-vi.mock('@ui/primitives/select', () => ({
-  SelectField: (props: { name?: string }) => (
+vi.mock('@ui/primitives/input.form', () => ({
+  FormInput: (props: { name?: string }) => (
+    <input data-testid={`input-${props.name ?? 'unknown'}`} />
+  ),
+}));
+
+vi.mock('@ui/primitives/select.form', () => ({
+  FormSelectField: (props: { name?: string }) => (
     <select data-testid={`select-${props.name ?? 'unknown'}`} />
   ),
 }));
 
-vi.mock('@ui/primitives/checkbox', () => ({
-  Checkbox: (props: { control?: object; name?: string }) => (
+vi.mock('@ui/primitives/checkbox.form', () => ({
+  FormCheckbox: (props: { control?: object; name?: string }) => (
     <input
       type="checkbox"
       data-testid={`checkbox-${props.name ?? 'unknown'}`}

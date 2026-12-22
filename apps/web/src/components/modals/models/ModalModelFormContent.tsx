@@ -22,7 +22,8 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Form, FormRow } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
+import { FormInput } from '@ui/primitives/input.form';
+
 import {
   Select,
   SelectContent,
@@ -86,7 +87,7 @@ export default function ModalModelFormContent({
     <Form ref={formRef} onSubmit={onSubmit}>
       <ModalFormErrors errors={form.formState.errors} />
       <FormControl label={translate('label.label')}>
-        <Input
+        <FormInput
           type="text"
           name="label"
           control={form.control}
@@ -97,7 +98,7 @@ export default function ModalModelFormContent({
         />
       </FormControl>
       <FormControl label={translate('description.label')}>
-        <Input
+        <FormInput
           type="text"
           name="description"
           control={form.control}
@@ -107,7 +108,7 @@ export default function ModalModelFormContent({
         />
       </FormControl>
       <FormControl label={translate('key.label')}>
-        <Input
+        <FormInput
           type="text"
           name="key"
           control={form.control}
@@ -205,7 +206,7 @@ export default function ModalModelFormContent({
         </FormControl>
       </FormRow>
       <FormControl label={translate('cost.label')}>
-        <Input
+        <FormInput
           type="number"
           name="cost"
           control={form.control}

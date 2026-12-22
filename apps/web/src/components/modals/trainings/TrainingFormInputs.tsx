@@ -5,7 +5,8 @@ import { ButtonVariant, TrainingCategory } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import { DropzoneSurface } from '@ui/primitives/dropzone-surface';
 import FormControl from '@ui/primitives/field';
-import { Input } from '@ui/primitives/input';
+import { FormInput } from '@ui/primitives/input.form';
+
 import { OptionSelect } from '@ui/primitives/option-select';
 import { Image, RefreshCw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -53,7 +54,7 @@ export default function TrainingFormInputs({
           error={errors.label?.message}
           isRequired
         >
-          <Input
+          <FormInput
             name="label"
             type="text"
             placeholder={translate('eGMyCharacter')}
@@ -67,7 +68,7 @@ export default function TrainingFormInputs({
           label={translate('descriptionOptional')}
           error={errors.description?.message}
         >
-          <Input
+          <FormInput
             name="description"
             type="text"
             placeholder={translate('briefDescriptionOfTheTraining')}
@@ -84,7 +85,7 @@ export default function TrainingFormInputs({
         isRequired
       >
         <div className="flex w-full">
-          <Input
+          <FormInput
             name="trigger"
             type="text"
             placeholder={translate('eGXq7z')}
