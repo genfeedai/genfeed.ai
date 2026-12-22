@@ -546,7 +546,7 @@ export class InvitationService {
    */
   private async assertInvitationGrantsBrand(
     organizationId: string,
-    roleKey: string,
+    roleKey: string | null,
     brandIds: string[],
     detail: string,
   ): Promise<void> {

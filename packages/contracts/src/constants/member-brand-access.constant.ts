@@ -5,6 +5,6 @@ import { MemberRole } from '../enums/member.enum';
  * reaches only the brands it is assigned, on the hosted product; self-hosted
  * installations ignore assignments.
  */
-export function hasAllBrandAccess(roleKey: string | undefined): boolean {
+export function hasAllBrandAccess(roleKey: string | null | undefined): boolean {
   return roleKey === MemberRole.OWNER || roleKey === MemberRole.ADMIN;
 }

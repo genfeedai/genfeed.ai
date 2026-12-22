@@ -20,5 +20,5 @@ export function getMemberBrandAccess(
   if (member.brands?.length) {
     return 'assigned';
   }
-  return hasAllBrandAccess(viewerRole ?? undefined) ? 'none' : 'unknown';
+  return hasAllBrandAccess(viewerRole) ? 'none' : 'unknown';
 }
