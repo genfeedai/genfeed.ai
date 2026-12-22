@@ -196,7 +196,7 @@ export const AGENT_CLIENTS_COPY_EN: AgentClientsCopy = {
     othersDescription: 'Connect your agent to your Genfeed workspace.',
     othersTitle: 'Use Genfeed with other AI agents',
     platformsDescription: (name) =>
-      `${name} drafts and schedules for every channel you connect in Genfeed, and publishes with your go-ahead.`,
+      `${name} drafts and schedules for the channels you connect in Genfeed, and publishes with your go-ahead. YouTube is available only in the Genfeed app.`,
     platformsTitle: (name) => `Which platforms can ${name} post to?`,
     signUp: 'Start creating',
     title: (name) => `Genfeed for ${name}`,
@@ -337,7 +337,7 @@ export const AGENT_CLIENTS_COPY_EN: AgentClientsCopy = {
       'Draft three LinkedIn posts from my latest blog article and hold them for review.',
       'Generate a vertical product video for TikTok and schedule it for Friday at 9am.',
       'Show last week’s best-performing posts across my connected channels.',
-      'Turn this podcast transcript into an X thread and a YouTube Shorts script.',
+      'Turn this podcast transcript into an X thread and a TikTok script.',
     ],
     faq: {
       apiKey: (name) => `Do I need an API key to use Genfeed with ${name}?`,
@@ -351,7 +351,7 @@ export const AGENT_CLIENTS_COPY_EN: AgentClientsCopy = {
         'You can create an account and set up your brand at no cost. Generating and publishing start with your first payment: $5 for $10 of credits, or a monthly plan; see https://genfeed.ai/pricing.',
       publish: (name) => `Can ${name} publish without my approval?`,
       publishAnswer: (name) =>
-        `By default, drafts wait in Genfeed for your review. To schedule or publish, ${name} has to confirm with you first, in your chat. Genfeed can’t check that it asked, except on YouTube and newsletters, which always need your approval in Genfeed. To require that on every channel, turn on “A person must approve every post” for the brand, or connect with a draft-only API key.`,
+        `By default, drafts wait in Genfeed for your review. To schedule or publish, ${name} has to confirm with you first, in your chat. Genfeed can’t check that it asked, except on newsletters, which always need your approval in Genfeed. To require that on every channel, turn on “A person must approve every post” for the brand, or connect with a draft-only API key.`,
       source: 'Where is the source and the setup guide?',
       sourceAnswer: (repository, docs) =>
         `The agent repository is ${repository}. Connection, OAuth, API keys, and scopes are documented at ${docs}.`,

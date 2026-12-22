@@ -165,7 +165,8 @@ export const useCases: UseCase[] = [
         title: 'Generate content',
       },
       {
-        description: 'Schedule to TikTok, YouTube Shorts and Instagram Reels',
+        description:
+          'In the Genfeed app, schedule to TikTok, YouTube Shorts and Instagram Reels',
         example: 'One video, scheduled to three platforms',
         step: 3,
         title: 'Publish to your channels',
@@ -398,7 +399,8 @@ export const useCases: UseCase[] = [
         title: 'Rapid testing',
       },
       {
-        description: 'Post to LinkedIn, YouTube, X, newsletter',
+        description:
+          'In the Genfeed app, post to LinkedIn, YouTube, X and your newsletter',
         example: 'One video, scheduled to four platforms',
         step: 3,
         title: 'Multi-channel distribution',

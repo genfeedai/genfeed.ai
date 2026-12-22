@@ -14,7 +14,7 @@ export default function ToolsContent(): React.ReactElement {
   return (
     <PageLayout
       compact
-      description={`Choose an AI model${IS_YOUTUBE_OUTLIERS_PAUSED ? '' : ", find a channel's breakout videos,"} or turn a public YouTube video into useful content. Get a result before signup, then connect your agent to keep going in Genfeed.`}
+      description={`Choose an AI model${IS_YOUTUBE_OUTLIERS_PAUSED ? '' : ", find a channel's breakout videos,"} or turn a public YouTube video into useful content. Get a result before signup, then keep going in Genfeed.`}
       title="Free AI tools for models and content"
     >
       <section className="container mx-auto px-6 py-20">

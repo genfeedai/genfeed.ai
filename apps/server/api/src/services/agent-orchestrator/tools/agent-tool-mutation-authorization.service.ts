@@ -191,6 +191,7 @@ export class AgentToolMutationAuthorizationService {
       toolName,
       agentMode,
       definition?.mutationPolicy,
+      parameters,
     );
     // An explicit capture redemption keeps the approved write's claim/replay contract
     // even if the thread changed from Manual to Auto after the confirmation.

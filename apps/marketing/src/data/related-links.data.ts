@@ -151,7 +151,7 @@ interface LandingEntry {
 
 const PLATFORM_LANDINGS: readonly LandingEntry[] = [
   {
-    description: 'Long-form and Shorts, written and cut by your agent.',
+    description: 'Long-form and Shorts, written and cut in the Genfeed app.',
     integration: 'youtube',
     label: 'YouTube',
     slug: 'youtube',

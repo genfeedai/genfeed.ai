@@ -131,7 +131,7 @@ export const products: Product[] = [
           },
           {
             description:
-              'Handle YouTube live chat, moderation, and audience engagement during streams and premieres.',
+              'Handle YouTube live chat, moderation, and audience engagement during streams and premieres, only in the Genfeed app.',
             name: 'YouTube Chat Agent',
           },
           {
