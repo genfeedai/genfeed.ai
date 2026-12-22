@@ -4,6 +4,7 @@ import type { UserSetupService } from '@api/collections/users/services/user-setu
 import { EventCheckoutService } from '@api/events/event-checkout.service';
 import { EventClaimService } from '@api/events/event-claim.service';
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
+import type { EventFilmDiscountService } from '@api/events/event-film-discount.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import {
@@ -210,6 +211,8 @@ describe.skipIf(!connectionString)(
       uploads,
       logger,
       sessions,
+      // Photo purchases never ask for a film discount.
+      {} as EventFilmDiscountService,
     );
     const captured: Array<{
       distinctId: string;
