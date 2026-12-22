@@ -53,7 +53,7 @@ vi.mock('next-intl', async () => {
 });
 
 vi.mock('@ui/display/error-boundary/ErrorBoundary', () => ({
-  default: ({ children }: { children: ReactNode }) => <>{children}</>,
+  ErrorBoundary: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
 vi.mock('../../../[brandSlug]/messages/outreach/page', () => ({

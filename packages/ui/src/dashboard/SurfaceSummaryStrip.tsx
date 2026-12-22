@@ -126,5 +126,3 @@ export function SurfaceSummaryStrip({
     </section>
   );
 }
-
-export default SurfaceSummaryStrip;

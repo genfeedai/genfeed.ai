@@ -4,7 +4,7 @@ import { getPlatformBrand } from '@genfeedai/helpers/ui/platform-icon/platform-i
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { CredentialsService } from '@services/organization/credentials.service';
-import ListRow from '@ui/lists/list-row/ListRow';
+import { ListRow } from '@ui/lists/list-row/ListRow';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';

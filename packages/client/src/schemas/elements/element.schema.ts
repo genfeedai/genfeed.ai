@@ -9,7 +9,7 @@ import type {
 import { z } from 'zod';
 
 // Base element schema with common fields
-export const elementBaseSchema = z.object({
+const elementBaseSchema = z.object({
   description: z.string().optional(),
   isActive: z.boolean().optional(),
   key: z
@@ -145,12 +145,11 @@ export function getElementSchema(type: ElementType): z.ZodTypeAny {
     case 'camera-movement':
       return elementSimpleSchema;
     default:
-      return elementBaseSchema;
+      return elementSimpleSchema;
   }
 }
 
 // Type exports
-export type ElementBaseSchema = z.infer<typeof elementBaseSchema>;
 export type ElementPresetSchema = z.infer<typeof elementPresetSchema>;
 export type ElementStyleSchema = z.infer<typeof elementStyleSchema>;
 export type ElementSimpleSchema = z.infer<typeof elementSimpleSchema>;

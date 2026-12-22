@@ -8,7 +8,3 @@ export const analyticsPaginatedStatsAttributes = createEntityAttributes([
   'pagination',
   'totals',
 ]);
-
-// Named aliases used by org/brand analytics serializers.
-export const analyticsOrgStatsAttributes = analyticsPaginatedStatsAttributes;
-export const analyticsBrandStatsAttributes = analyticsPaginatedStatsAttributes;

@@ -1,6 +1,6 @@
 'use client';
 
-import ErrorBoundary from '@ui/display/error-boundary/ErrorBoundary';
+import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import dynamic from 'next/dynamic';
 import { Suspense } from 'react';
 import type { EditorPageContentProps } from '@/features/studio/props/editor-page-content.props';

@@ -1,4 +1,4 @@
-import { SCHEDULED_RELEASE_BATCH_PREVIEW_MAX } from '@genfeedai/contracts/interfaces/content/scheduled-release-batch.interface';
+import { SCHEDULED_RELEASE_BATCH_MAX } from '@genfeedai/contracts/interfaces/content/scheduled-release-batch.interface';
 import type {
   McpCard,
   McpCardAccount,
@@ -15,7 +15,7 @@ import { record, safeUrl, text } from '@mcp/ui/card-urls';
  * batch the chat can approve plus the closing card that answers it (#13003),
  * so none of the posts or the Approve is cut off.
  */
-const CARDS_MAX = SCHEDULED_RELEASE_BATCH_PREVIEW_MAX + 1;
+const CARDS_MAX = SCHEDULED_RELEASE_BATCH_MAX + 1;
 /** Slides drawn on one card: the longest carousel a platform takes. */
 export const CARD_MEDIA_MAX = 35;
 /** Settings and holds listed on one reviewed post, so none is hidden. */

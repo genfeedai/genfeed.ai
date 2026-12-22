@@ -39,8 +39,6 @@ export const X_REPLY_WATCH_CURSOR_TTL_SECONDS = 7 * 24 * 60 * 60;
 /** Rate-limit waits without a provider reset hint, and the longest we honour. */
 export const X_REPLY_WATCH_RATE_LIMIT_FALLBACK_MS = X_REPLY_WATCH_INTERVAL_MS;
 export const X_REPLY_WATCH_RATE_LIMIT_MAX_MS = 6 * 3_600_000;
-/** A tier or scope refusal will not clear within the window. */
-export const X_REPLY_WATCH_TIER_BACKOFF_MS = X_REPLY_WATCH_WINDOW_MS;
 
 export function xReplyWatchCursorKey(credentialId: string): string {
   return `x-reply-watch:cursor:${credentialId}`;

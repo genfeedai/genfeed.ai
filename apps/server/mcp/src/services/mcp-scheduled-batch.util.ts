@@ -2,7 +2,7 @@ import {
   type IScheduledReleaseBatchItemError,
   type IScheduledReleaseBatchPending,
   readScheduledReleaseBatch,
-  SCHEDULED_RELEASE_BATCH_PREVIEW_MAX,
+  SCHEDULED_RELEASE_BATCH_MAX,
   SCHEDULED_RELEASE_TOOL_NAME,
 } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
@@ -55,7 +55,7 @@ export async function prepareScheduledBatch(
 
 /**
  * What the person sees of a queued batch: the first posts in full and, past
- * {@link SCHEDULED_RELEASE_BATCH_PREVIEW_MAX}, the rest as a count with the
+ * {@link SCHEDULED_RELEASE_BATCH_MAX}, the rest as a count with the
  * link to the web review. A larger batch is never approved from the chat.
  */
 export async function buildBatchPending(
@@ -63,10 +63,9 @@ export async function buildBatchPending(
   releases: readonly unknown[],
   invalid: IScheduledReleaseBatchItemError[],
 ): Promise<IScheduledReleaseBatchPending> {
-  const isApprovableHere =
-    releases.length <= SCHEDULED_RELEASE_BATCH_PREVIEW_MAX;
+  const isApprovableHere = releases.length <= SCHEDULED_RELEASE_BATCH_MAX;
   const posts = await scheduler.previewScheduledReleaseBatch(
-    releases.slice(0, SCHEDULED_RELEASE_BATCH_PREVIEW_MAX),
+    releases.slice(0, SCHEDULED_RELEASE_BATCH_MAX),
   );
   return { invalid, isApprovableHere, posts, total: releases.length };
 }

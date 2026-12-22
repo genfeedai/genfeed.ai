@@ -1,7 +1,7 @@
 import type { ITrendHashtag } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import TrendingHashtags from './trending-hashtags';
+import { TrendingHashtags } from './trending-hashtags';
 
 const hashtag: ITrendHashtag = {
   id: 'tag-1',
