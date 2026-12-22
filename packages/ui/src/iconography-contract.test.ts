@@ -10,11 +10,11 @@ function readUiSource(relativePath: string): string {
 }
 
 describe('value-swap iconography contract', () => {
-  it('uses ChevronsUpDown on the brand switcher', () => {
+  it('uses ChevronsUpDown on the brand and organization switcher', () => {
     const source = readFileSync(
       join(
         REPO_ROOT,
-        'apps/web/src/components/menus/switchers/MenuBrandSwitcher.tsx',
+        'apps/web/src/components/menus/scope-switcher/ScopeSwitcher.tsx',
       ),
       'utf8',
     );

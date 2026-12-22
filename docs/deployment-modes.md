@@ -75,8 +75,9 @@ licensed-self-host bindings.
 ## Key rules
 
 - **Brand is the content context.** You always pick a brand to create content, so
-  the **brand switcher is shown in every mode**. The **org switcher only appears
-  in SaaS**, where there are multiple tenants to switch between.
+  the **switcher is shown in every mode**. It is one control that lists the
+  organizations the member belongs to, then the brands. Community has one
+  organization, so its list has one row.
 - **Single-tenant by default.** Community is one org, and Desktop uses the orgs of
   the server it signs in to. Multi-tenant
   isolation (many orgs in one deployment) is a SaaS/Enterprise feature.

@@ -154,7 +154,7 @@ export default function MenuShared({
             data-testid="sidebar-header-shell"
             className={cn(
               'flex h-12 flex-shrink-0 items-center gap-1.5 px-3',
-              // Desktop collapse and the brand switcher live in the topbar, so
+              // Desktop collapse and the scope switcher live in the topbar, so
               // an empty header must not leave a gap above the menu.
               !headerSlot && 'md:hidden',
             )}

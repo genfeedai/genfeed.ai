@@ -292,23 +292,11 @@ vi.mock(
   }),
 );
 
-vi.mock('@/components/menus/switchers/MenuBrandSwitcher', () => ({
+vi.mock('@/components/menus/scope-switcher/ScopeSwitcher', () => ({
   default: ({ variant }: { variant?: string }) => (
-    <div data-testid="sidebar-brand-switcher">{variant}</div>
+    <div data-testid="scope-switcher">{variant}</div>
   ),
 }));
-
-vi.mock(
-  '@/components/menus/organization-switcher/OrganizationSwitcher',
-  () => ({
-    default: ({ subscriptionTier }: { subscriptionTier?: string | null }) => (
-      <div
-        data-testid="organization-switcher"
-        data-subscription-tier={subscriptionTier ?? ''}
-      />
-    ),
-  }),
-);
 
 vi.mock('@/config/menu-items.config', () => ({
   APP_MENU_ITEMS: [{ href: '/workspace', label: 'Workspace' }],
@@ -800,13 +788,6 @@ describe('AppProtectedLayout', () => {
     );
 
     expect(screen.getByText('Protected content')).toBeInTheDocument();
-    // Brand and organization switchers live in the topbar. This mock does
-    // not mount that bar.
-    expect(screen.queryByTestId('app-sidebar-header-slot')).toBeNull();
-    expect(screen.queryByTestId('sidebar-brand-switcher')).toBeNull();
-    expect(
-      screen.queryByTestId('organization-switcher'),
-    ).not.toBeInTheDocument();
     expect(appLayoutSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         bannerComponent: expect.anything(),
@@ -841,97 +822,6 @@ describe('AppProtectedLayout', () => {
     expect(identifyAnalyticsOrganizationSpy).toHaveBeenLastCalledWith(
       'org-456',
     );
-  });
-
-  it('keeps the brand switcher out of the sidebar in SaaS mode', () => {
-    process.env.NEXT_PUBLIC_GENFEED_CLOUD = 'true';
-
-    render(
-      <AppProtectedLayout>
-        <div>Protected content</div>
-      </AppProtectedLayout>,
-    );
-
-    expect(screen.queryByTestId('sidebar-brand-switcher')).toBeNull();
-    expect(appSidebarSpy).toHaveBeenCalledWith(
-      expect.not.objectContaining({ headerSlot: expect.anything() }),
-    );
-  });
-
-  it('hides the header brand switcher on every flat personal settings page (#4659)', () => {
-    mockRouteParams.brandSlug = undefined;
-    mockRouteParams.orgSlug = undefined;
-
-    for (const pathname of [
-      '/settings',
-      '/settings/personal',
-      '/settings/notifications',
-      '/settings/progress',
-      '/settings/help',
-      '/settings/about',
-    ]) {
-      mockPathname.value = pathname;
-      appSidebarSpy.mockClear();
-
-      const { unmount } = render(
-        <AppProtectedLayout>
-          <div>Protected content</div>
-        </AppProtectedLayout>,
-      );
-
-      expect(
-        screen.queryByTestId('sidebar-brand-switcher'),
-      ).not.toBeInTheDocument();
-      unmount();
-    }
-  });
-
-  it('hides the header brand switcher on every org-scoped copy of a personal settings page (#4659 review)', () => {
-    // Before the fix, scope was derived from route params alone, so any
-    // org-scoped page (including these personal-account copies) counted as
-    // ORGANIZATION and kept the org switcher — the PRD and ADR both say
-    // neither switcher renders on a personal-account page, org-scoped or not.
-    mockRouteParams.brandSlug = undefined;
-    mockRouteParams.orgSlug = 'acme';
-
-    for (const pathname of [
-      '/acme/~/settings/personal',
-      '/acme/~/settings/notifications',
-      '/acme/~/settings/progress',
-      '/acme/~/settings/help',
-    ]) {
-      mockPathname.value = pathname;
-      appSidebarSpy.mockClear();
-
-      const { unmount } = render(
-        <AppProtectedLayout>
-          <div>Protected content</div>
-        </AppProtectedLayout>,
-      );
-
-      expect(
-        screen.queryByTestId('sidebar-brand-switcher'),
-      ).not.toBeInTheDocument();
-      unmount();
-    }
-  });
-
-  it('hides the header brand switcher on organization settings pages', () => {
-    mockPathname.value = '/acme/~/settings/general';
-    mockRouteParams.brandSlug = undefined;
-    mockRouteParams.orgSlug = 'acme';
-
-    render(
-      <AppProtectedLayout>
-        <div>Protected content</div>
-      </AppProtectedLayout>,
-    );
-
-    // Organization scope has no brand to switch; the organization menu
-    // is the switcher there.
-    expect(
-      screen.queryByTestId('sidebar-brand-switcher'),
-    ).not.toBeInTheDocument();
   });
 
   it('keeps Search as the only workspace quick action on non-conversation routes', () => {

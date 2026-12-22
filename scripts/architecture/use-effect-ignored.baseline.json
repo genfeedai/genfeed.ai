@@ -188,7 +188,6 @@
     "apps/web/src/components/layouts/protected/app-protected-layout.tsx": 1,
     "apps/web/src/components/layouts/protected/GlobalTaskComposer.tsx": 1,
     "apps/web/src/components/layouts/protected/useAppProtectedLayout.ts": 3,
-    "apps/web/src/components/menus/organization-switcher/OrganizationSwitcher.tsx": 1,
     "apps/web/src/components/menus/shared/useMenuShared.ts": 1,
     "apps/web/src/components/modals/brands/link/ModalBrandLink.tsx": 1,
     "apps/web/src/components/modals/content/article/ModalArticle.tsx": 1,

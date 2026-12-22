@@ -42,9 +42,12 @@ export default function WorkspaceFrame({ label }: WorkspaceFrameProps) {
             <Skeleton key={slot} className="size-8 rounded-md" />
           ))}
         </div>
-        <div className="flex h-10 shrink-0 items-center gap-1.5 px-4">
-          <Skeleton className="h-4 w-24" />
-          <Skeleton className="h-4 w-20" />
+        <div className="flex h-12 shrink-0 items-center gap-2.5 px-4">
+          <Skeleton className="size-8 rounded-md" />
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-3 w-20" />
+          </div>
         </div>
         <div className="flex flex-col gap-3 px-4 py-3">
           {SIDEBAR_ROW_WIDTHS.map((width) => (

@@ -12,6 +12,7 @@ import { Button } from '@ui/primitives/button';
 import {
   Command,
   CommandEmpty,
+  CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
@@ -21,26 +22,35 @@ import {
   PopoverPanelContent,
   PopoverTrigger,
 } from '@ui/primitives/popover';
+import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
-import { Check, Plus } from 'lucide-react';
+import { Check } from 'lucide-react';
 import Link from 'next/link';
 import type React from 'react';
-import { cloneElement, isValidElement, useCallback, useState } from 'react';
+import {
+  cloneElement,
+  isValidElement,
+  type KeyboardEvent,
+  useCallback,
+  useRef,
+  useState,
+} from 'react';
 
 // Relative import: @ui/lib/* isn't aliased (the @ui test alias maps to
 // src/components), and accordion.tsx sources this same hook the same way.
 // biome-ignore lint/style/noRestrictedImports: no alias reaches src/lib in tests
 import { useMounted } from '../../../lib/hooks';
 
+const NO_ITEMS: SwitcherDropdownItem[] = [];
+
 export default function SwitcherDropdown({
-  items,
+  items = NO_ITEMS,
+  sections,
   renderTrigger,
   onSelect,
   onOpenChange,
   onImageError,
   isDisabled = false,
-  footerAction,
-  footerActions,
   isLoading = items.length === 0,
   emptyMessage = 'No results',
   minWidth = 220,
@@ -59,27 +69,27 @@ export default function SwitcherDropdown({
   // and cmdk auto-jumped to the next option.
   const [highlightedValue, setHighlightedValue] = useState('');
 
-  const resolvedFooterActions =
-    footerActions && footerActions.length > 0
-      ? footerActions
-      : footerAction
-        ? [footerAction]
-        : [];
+  const commandRef = useRef<HTMLDivElement>(null);
+  const allItems = sections
+    ? sections.flatMap((section) => section.items)
+    : items;
 
   // cmdk owns keyboard nav, type-ahead highlight, and listbox ARIA, but we
   // keep filtering/ordering explicit (shouldFilter={false}) to preserve the
   // existing substring match + alphabetical label sort rather than cmdk's
   // fuzzy command-score ranking.
-  const filteredItems = items
-    .filter((item) =>
-      item.label.toLowerCase().includes(searchTerm.toLowerCase()),
-    )
-    .sort((a, b) => {
-      if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
-        return a.isPinned ? -1 : 1;
-      }
-      return a.label.localeCompare(b.label);
-    });
+  const filterItems = (candidates: SwitcherDropdownItem[]) =>
+    candidates
+      .filter((item) =>
+        item.label.toLowerCase().includes(searchTerm.toLowerCase()),
+      )
+      .sort((a, b) => {
+        if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+          return a.isPinned ? -1 : 1;
+        }
+        return a.label.localeCompare(b.label);
+      });
+  const filteredItems = filterItems(allItems);
 
   const activeItemId =
     filteredItems.find((item) => item.isActive)?.id ??
@@ -94,17 +104,14 @@ export default function SwitcherDropdown({
   }, [onOpenChange]);
 
   const handleSelect = useCallback(
-    (id: string) => {
-      // Selecting the already-active item just closes — don't re-fire switch.
-      const isAlreadyActive = items.some(
-        (item) => item.id === id && item.isActive,
-      );
+    (item: SwitcherDropdownItem, sectionId?: string) => {
       close();
-      if (!isAlreadyActive) {
-        onSelect(id);
+      // Selecting the already-active item just closes — don't re-fire switch.
+      if (!item.isActive) {
+        onSelect(item.id, sectionId);
       }
     },
-    [close, items, onSelect],
+    [close, onSelect],
   );
 
   const renderedTrigger = renderTrigger({ isDisabled, isOpen });
@@ -141,6 +148,20 @@ export default function SwitcherDropdown({
     return trigger;
   }
 
+  const handleAction = (action: SwitcherDropdownTrailingAction) => {
+    close();
+    action.onAction();
+  };
+  const renderItem = (item: SwitcherDropdownItem, sectionId?: string) => (
+    <SwitcherItem
+      key={item.id}
+      item={item}
+      onSelect={() => handleSelect(item, sectionId)}
+      onImageError={onImageError}
+      onAction={handleAction}
+    />
+  );
+
   return (
     <Popover
       open={isOpen}
@@ -153,7 +174,7 @@ export default function SwitcherDropdown({
           // Pin keyboard cursor on the active brand/org so a non-selected row
           // is never auto-highlighted just because it is first in the list.
           setHighlightedValue(
-            items.find((item) => item.isActive)?.id ?? items[0]?.id ?? '',
+            allItems.find((item) => item.isActive)?.id ?? allItems[0]?.id ?? '',
           );
         } else {
           setSearchTerm('');
@@ -167,18 +188,24 @@ export default function SwitcherDropdown({
       <PopoverPanelContent
         align="start"
         className="p-0"
+        onOpenAutoFocus={(event) => {
+          // Without a search field the first control would be an action icon,
+          // and Enter would press it. The list takes the keyboard instead.
+          if (hasSearch) return;
+          event.preventDefault();
+          commandRef.current?.focus();
+        }}
         style={{
           width: `max(var(--radix-popover-trigger-width), ${minWidth}px)`,
         }}
       >
         <Command
+          ref={commandRef}
           shouldFilter={false}
-          className="bg-transparent"
+          className="bg-transparent outline-none"
           value={highlightedValue || activeItemId}
           onValueChange={setHighlightedValue}
         >
-          {/* Search — Radix focuses the first focusable child on open, so the
-              input is focused automatically without a manual timeout. */}
           {hasSearch && (
             <CommandInput
               value={searchTerm}
@@ -187,55 +214,54 @@ export default function SwitcherDropdown({
             />
           )}
 
-          <CommandList className="max-h-64 p-0">
+          <CommandList
+            className={cn('p-0', sections ? 'max-h-96 pb-1.5' : 'max-h-64')}
+          >
             <CommandEmpty>{isLoading ? 'Loading…' : emptyMessage}</CommandEmpty>
 
-            {filteredItems.map((item) => (
-              <SwitcherItem
-                key={item.id}
-                item={item}
-                onSelect={handleSelect}
-                onImageError={onImageError}
-                onAction={(action) => {
-                  close();
-                  action.onAction();
-                }}
-              />
-            ))}
+            {sections
+              ? sections.map((section) => {
+                  const sectionItems = filterItems(section.items);
+                  // A search shows only the lists it reaches.
+                  if (searchTerm && sectionItems.length === 0) {
+                    return null;
+                  }
+                  return (
+                    <div className="relative" key={section.id}>
+                      <CommandGroup
+                        className="p-0 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-3"
+                        heading={section.label}
+                      >
+                        {sectionItems.map((item) =>
+                          renderItem(item, section.id),
+                        )}
+                      </CommandGroup>
+                      {/* A sibling of the group, whose title is hidden from
+                          assistive technology along with all it contains. */}
+                      {section.actions && section.actions.length > 0 ? (
+                        <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5">
+                          {section.actions.map((action) => (
+                            <TrailingActionControl
+                              key={action.ariaLabel}
+                              action={action}
+                              onAction={handleAction}
+                            />
+                          ))}
+                        </div>
+                      ) : null}
+                      {allItems.length > 0 && section.items.length === 0 ? (
+                        <p className="px-3 py-2 text-sm text-muted-foreground">
+                          {section.isLoading
+                            ? 'Loading…'
+                            : (section.emptyMessage ?? emptyMessage)}
+                        </p>
+                      ) : null}
+                    </div>
+                  );
+                })
+              : filteredItems.map((item) => renderItem(item))}
           </CommandList>
         </Command>
-
-        {/* Footer */}
-        {resolvedFooterActions.length > 0 && (
-          <div className="border-t border-foreground/10">
-            {resolvedFooterActions.map((action) => {
-              const ActionIcon = action.icon;
-
-              return (
-                <Button
-                  key={action.label}
-                  variant={ButtonVariant.UNSTYLED}
-                  withWrapper={false}
-                  onClick={() => {
-                    close();
-                    action.onAction();
-                  }}
-                  className={cn(
-                    'flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground/60 transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground',
-                    SHELL_CHROME_FOCUS_CLASS,
-                  )}
-                >
-                  {ActionIcon ? (
-                    <ActionIcon className="size-3.5 flex-shrink-0" />
-                  ) : (
-                    <Plus className="size-3.5 flex-shrink-0" />
-                  )}
-                  <span>{action.label}</span>
-                </Button>
-              );
-            })}
-          </div>
-        )}
       </PopoverPanelContent>
     </Popover>
   );
@@ -250,12 +276,9 @@ function SwitcherItem({
   item: SwitcherDropdownItem;
   onAction: (action: SwitcherDropdownTrailingAction) => void;
   onImageError?: () => void;
-  onSelect: (id: string) => void;
+  onSelect: () => void;
 }) {
-  const trailingActions = [
-    ...(item.trailingAction ? [item.trailingAction] : []),
-    ...(item.extraTrailingActions ?? []),
-  ];
+  const trailingActions = item.trailingActions ?? [];
 
   return (
     <div
@@ -273,11 +296,10 @@ function SwitcherItem({
           Gear is a sibling, not nested, to avoid interactive-in-interactive. */}
       <CommandItem
         value={item.id}
-        onSelect={() => onSelect(item.id)}
+        onSelect={onSelect}
         aria-current={item.isActive ? 'true' : undefined}
         className={cn(
-          'flex min-w-0 flex-1 items-center gap-2.5 rounded-none bg-transparent py-2 pl-3 text-sm transition-colors duration-150 data-[selected=true]:bg-transparent data-[disabled=true]:opacity-100',
-          item.trailingAction ? 'pr-1' : 'pr-3',
+          'flex min-w-0 flex-1 items-center gap-2.5 rounded-none bg-transparent px-3 py-2 text-sm transition-colors duration-150 data-[selected=true]:bg-transparent data-[disabled=true]:opacity-100',
           item.isActive
             ? 'cursor-default font-medium text-foreground'
             : 'cursor-pointer font-normal text-foreground/60 data-[selected=true]:text-foreground/80 group-hover:text-foreground',
@@ -319,15 +341,25 @@ function SwitcherItem({
         </span>
       </CommandItem>
 
-      <div className="mr-1.5 flex shrink-0 items-center gap-0.5">
-        {trailingActions.map((action) => (
-          <TrailingActionControl
-            key={action.ariaLabel}
-            action={action}
-            onAction={onAction}
-          />
-        ))}
-      </div>
+      {trailingActions.length > 0 ? (
+        <div
+          className={cn(
+            'flex shrink-0 items-center gap-0.5 [&>:last-child]:mr-1.5',
+            hoverRevealClassName(),
+            // Hidden actions take no room, so the checks of every list line up.
+            '[@media(hover:hover)]:w-0 [@media(hover:hover)]:overflow-hidden',
+            '[@media(hover:hover)]:group-hover:w-auto [@media(hover:hover)]:group-focus-within:w-auto',
+          )}
+        >
+          {trailingActions.map((action) => (
+            <TrailingActionControl
+              key={action.ariaLabel}
+              action={action}
+              onAction={onAction}
+            />
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -337,6 +369,11 @@ const TRAILING_ACTION_CLASSNAME = cn(
   'group-hover:text-foreground hover:text-foreground',
   SHELL_CHROME_FOCUS_CLASS,
 );
+
+/** The list answers Enter by choosing its highlighted row, also from here. */
+function keepKeyFromList(event: KeyboardEvent<HTMLElement>) {
+  if (event.key === 'Enter') event.stopPropagation();
+}
 
 function TrailingActionControl({
   action,
@@ -373,6 +410,7 @@ function TrailingActionControl({
           onAction(action);
         }}
         onAuxClick={(event) => event.stopPropagation()}
+        onKeyDown={keepKeyFromList}
         className={TRAILING_ACTION_CLASSNAME}
       >
         <Icon className="size-3.5" />
@@ -385,7 +423,9 @@ function TrailingActionControl({
       variant={ButtonVariant.UNSTYLED}
       withWrapper={false}
       ariaLabel={action.ariaLabel}
+      title={action.ariaLabel}
       onClick={() => onAction(action)}
+      onKeyDown={keepKeyFromList}
       className={TRAILING_ACTION_CLASSNAME}
     >
       <Icon className="size-3.5" />

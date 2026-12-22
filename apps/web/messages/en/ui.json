@@ -682,9 +682,23 @@
     "evaluationFailed": "Evaluation failed. Please try again.",
     "evaluatedPrefix": "Evaluated "
   },
-  "organizationSwitcher": {
+  "scopeSwitcher": {
     "createUnavailable": "Organization creation is unavailable. Check your account and network access.",
-    "switchFailed": "Could not switch organization. You are still in the previous one."
+    "switchFailed": "Could not switch organization. You are still in the previous one.",
+    "organization": "Organization",
+    "brands": "Brands",
+    "allBrands": "All brands",
+    "trigger": "Switch brand or organization, {scope}",
+    "newOrganization": "New organization",
+    "newBrand": "New brand",
+    "manageBrands": "Manage brands",
+    "noOrganizations": "No organizations",
+    "untitledBrand": "Untitled",
+    "search": "Search",
+    "clearBrand": "Clear brand selection",
+    "openSettings": "Open {name} settings",
+    "openConnectors": "Open {name} connectors",
+    "openPublicProfile": "Open {name} public profile"
   },
   "agentModelLockNotice": {
     "freePlan": "Free plans run every agent on {model}. <upgrade>Upgrade</upgrade> to choose any model."

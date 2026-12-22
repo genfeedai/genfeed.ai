@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { SwitcherDropdownItem } from '@genfeedai/props/ui/menus/switcher-dropdown.props';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import SwitcherDropdown from '@ui/menus/switcher-dropdown/SwitcherDropdown';
 import { Settings } from 'lucide-react';
 
@@ -61,7 +61,7 @@ describe('SwitcherDropdown', () => {
     renderDropdown({ onSelect });
     fireEvent.click(screen.getByText('Open'));
     fireEvent.click(screen.getByText('Beta'));
-    expect(onSelect).toHaveBeenCalledWith('2');
+    expect(onSelect).toHaveBeenCalledWith('2', undefined);
   });
 
   it('does not call onSelect for active item', () => {
@@ -113,7 +113,7 @@ describe('SwitcherDropdown', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith('2');
+    expect(onSelect).toHaveBeenCalledWith('2', undefined);
   });
 
   it('does not re-fire onSelect when confirming the already-active item', () => {
@@ -135,52 +135,79 @@ describe('SwitcherDropdown', () => {
     expect(onOpenChange).toHaveBeenCalledWith(true);
   });
 
-  it('renders footer action', () => {
+  it('titles each list, with its own icons, and says which list was picked from', () => {
     const onAction = vi.fn();
+    const onSelect = vi.fn();
     renderDropdown({
-      footerActions: [
-        { label: 'Settings', onAction: vi.fn() },
-        { label: 'New Item', onAction },
-      ],
-    });
-    fireEvent.click(screen.getByText('Open'));
-    expect(screen.getByText('Settings')).toBeInTheDocument();
-    const footer = screen.getByText('New Item');
-    expect(footer).toBeInTheDocument();
-    fireEvent.click(footer);
-    expect(onAction).toHaveBeenCalled();
-  });
-
-  it('renders multiple footer actions when provided', () => {
-    const onSettings = vi.fn();
-    const onCreate = vi.fn();
-    renderDropdown({
-      footerActions: [
-        { label: 'Settings', onAction: onSettings },
-        { label: 'Create', onAction: onCreate },
-      ],
-    });
-
-    fireEvent.click(screen.getByText('Open'));
-    fireEvent.click(screen.getByText('Settings'));
-    expect(onSettings).toHaveBeenCalled();
-  });
-
-  it('renders footer icons passed as component types', () => {
-    renderDropdown({
-      footerActions: [
+      hasSearch: true,
+      items: undefined,
+      onSelect,
+      sections: [
         {
-          icon: Settings,
-          label: 'Settings',
-          onAction: vi.fn(),
+          id: 'organizations',
+          items: [{ id: 'o1', isActive: true, label: 'Acme' }],
+          label: 'Organization',
+        },
+        {
+          actions: [{ ariaLabel: 'New brand', icon: Settings, onAction }],
+          id: 'brands',
+          items: [
+            { id: 'b1', isActive: false, label: 'Zebra' },
+            { id: 'b2', isActive: false, label: 'Anchor' },
+          ],
+          label: 'Brands',
         },
       ],
     });
-
     fireEvent.click(screen.getByText('Open'));
 
-    const settingsButton = screen.getByRole('button', { name: /settings/i });
-    expect(settingsButton.querySelector('svg')).not.toBeNull();
+    const brands = screen.getByRole('group', { name: 'Brands' });
+    expect(
+      within(brands)
+        .getAllByRole('option')
+        .map((option) => option.getAttribute('data-value')),
+    ).toEqual(['b2', 'b1']);
+
+    // A search shows only the lists it reaches.
+    fireEvent.change(screen.getByPlaceholderText('Search…'), {
+      target: { value: 'zeb' },
+    });
+    expect(screen.queryByRole('group', { name: 'Organization' })).toBeNull();
+    fireEvent.click(screen.getByText('Zebra'));
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('b1', 'brands');
+
+    fireEvent.click(screen.getByText('Open'));
+    fireEvent.click(screen.getByRole('button', { name: 'New brand' }));
+    expect(onAction).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('lets Enter press an icon instead of choosing the highlighted row', () => {
+    const onSelect = vi.fn();
+    renderDropdown({
+      items: [
+        {
+          id: '1',
+          isActive: false,
+          label: 'Alpha',
+          trailingActions: [
+            {
+              ariaLabel: 'Open Alpha settings',
+              icon: Settings,
+              onAction: vi.fn(),
+            },
+          ],
+        },
+      ],
+      onSelect,
+    });
+    fireEvent.click(screen.getByText('Open'));
+    const action = screen.getByRole('button', { name: 'Open Alpha settings' });
+    // The list takes the focus first, so Enter right away chooses a row.
+    expect(action).not.toHaveFocus();
+
+    expect(fireEvent.keyDown(action, { key: 'Enter' })).toBe(true);
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it('renders per-row trailing actions without selecting the item', () => {
@@ -193,11 +220,13 @@ describe('SwitcherDropdown', () => {
           id: '1',
           isActive: false,
           label: 'Alpha',
-          trailingAction: {
-            ariaLabel: 'Open Alpha settings',
-            icon: Settings,
-            onAction,
-          },
+          trailingActions: [
+            {
+              ariaLabel: 'Open Alpha settings',
+              icon: Settings,
+              onAction,
+            },
+          ],
         },
       ],
       onSelect,
@@ -221,13 +250,13 @@ describe('SwitcherDropdown', () => {
           id: '1',
           isActive: false,
           label: 'Alpha',
-          trailingAction: {
-            ariaLabel: 'Open Alpha settings',
-            href: '/org/alpha/settings',
-            icon: Settings,
-            onAction: vi.fn(),
-          },
-          extraTrailingActions: [
+          trailingActions: [
+            {
+              ariaLabel: 'Open Alpha settings',
+              href: '/org/alpha/settings',
+              icon: Settings,
+              onAction: vi.fn(),
+            },
             {
               ariaLabel: 'Open Alpha public profile',
               href: 'https://genfeed.ai/@alpha',
@@ -267,21 +296,25 @@ describe('SwitcherDropdown', () => {
           id: '1',
           isActive: true,
           label: 'Alpha',
-          trailingAction: {
-            ariaLabel: 'Open Alpha settings',
-            icon: Settings,
-            onAction: vi.fn(),
-          },
+          trailingActions: [
+            {
+              ariaLabel: 'Open Alpha settings',
+              icon: Settings,
+              onAction: vi.fn(),
+            },
+          ],
         },
         {
           id: '2',
           isActive: false,
           label: 'Beta',
-          trailingAction: {
-            ariaLabel: 'Open Beta settings',
-            icon: Settings,
-            onAction: vi.fn(),
-          },
+          trailingActions: [
+            {
+              ariaLabel: 'Open Beta settings',
+              icon: Settings,
+              onAction: vi.fn(),
+            },
+          ],
         },
       ],
     });
@@ -344,20 +377,6 @@ describe('SwitcherDropdown', () => {
     });
     fireEvent.click(screen.getByText('Open'));
     expect(screen.getByText('No organizations')).toBeInTheDocument();
-  });
-
-  it('marks keyboard focus on footer actions with a quiet fill, not a ring', () => {
-    renderDropdown({
-      footerActions: [{ label: 'New Item', onAction: vi.fn() }],
-    });
-    fireEvent.click(screen.getByText('Open'));
-    const footerAction = screen.getByRole('button', { name: /New Item/i });
-    expect(footerAction).toHaveClass(
-      'focus-visible:outline-hidden',
-      'focus-visible:ring-0',
-      'focus-visible:bg-accent',
-    );
-    expect(footerAction).not.toHaveClass('focus-visible:ring-2');
   });
 
   it('disables interaction when isDisabled', () => {
