@@ -365,9 +365,7 @@ test.describe('Shell — navigation interactions', () => {
     await expect(messages).toHaveCount(0);
 
     await sidebar.getByTestId('app-sidebar-more').click();
-    await expect(
-      menu.getByTestId('app-sidebar-more-item-messages'),
-    ).toBeVisible();
+    await menu.getByTestId('app-sidebar-more-item-messages').hover();
     await menu.getByRole('button', { name: /^Pin Messages/ }).click();
     await expect(messages).toHaveCount(1);
     await expect(

@@ -56,10 +56,10 @@ const LazyAgentThreadShareActionDialog = dynamic(
   { ssr: false },
 );
 
-/** Open by default: what needs the operator, what runs, what just finished. */
+/** What needs the operator, what runs, what just finished. */
 const OPEN_GROUPS = ['needsYou', 'working', 'readyForReview'] as const;
 
-/** What scrolls: the open groups, then idle threads, folded under Earlier. */
+/** What scrolls: those groups, then idle threads under Earlier, all open. */
 const LIST_GROUPS = [...OPEN_GROUPS, 'recent'] as const;
 
 /**
@@ -82,9 +82,9 @@ function countThreads(groups: ChildThreadGroups): number {
 /**
  * The one list of conversations, in the left column: the assistant pinned on
  * top, then every thread it (or the operator) started. What needs the operator,
- * what is running and what is ready for review is in sight; idle threads fold
- * under Earlier. Snoozed and Resolved stay at the foot of the panel while the
- * list scrolls, and a search reaches all three. The brand is the topbar's, so
+ * what is running and what is ready for review comes first, then idle threads
+ * under Earlier. Snoozed and Resolved stay folded at the foot of the panel while
+ * the list scrolls, and a search reaches them too. The brand is the topbar's, so
  * the list takes it as `brandId` and has no filter of its own. Picking a row
  * opens that conversation in the page, so what a thread offers besides its
  * conversation lives in the row's menu.
@@ -500,7 +500,7 @@ export default function AgentThreadsPanel({
         data-testid={`agent-threads-panel-group-${key}`}
         hasMore={Boolean(loadMoreRow)}
         hasTrailingCount={hasTrailingCount}
-        isDefaultCollapsed={!isSearching && !openThread}
+        isDefaultCollapsed={key !== 'recent' && !isSearching && !openThread}
         itemCount={groups[key].length}
         // Remounts when the open thread enters or leaves the group, so opening
         // a thread unfolds it and the user can still fold.

@@ -1708,9 +1708,8 @@ describe('UniversalWorkspaceShell', () => {
         );
 
         fireEvent.click(
-          await screen.findByRole('button', { name: /^Earlier/ }),
+          await screen.findByRole('button', { name: 'Load more' }),
         );
-        fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
         expect(threadDirectory.paging.loadMore).toHaveBeenCalledWith(null);
 
         fireEvent.click(screen.getByRole('button', { name: 'Search threads' }));

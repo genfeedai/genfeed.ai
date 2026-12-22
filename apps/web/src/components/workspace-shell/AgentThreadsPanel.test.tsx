@@ -192,7 +192,7 @@ describe('AgentThreadsPanel', () => {
     expect(screen.getByRole('link', { name: /Spring captions/ })).toBeVisible();
   });
 
-  it('folds idle, snoozed and resolved threads apart at the bottom, closed, each with its count', () => {
+  it('lists idle threads under Earlier, and folds snoozed and resolved ones, each with its count', () => {
     useAgentChatStore.getState().setThreadSnoozed('running', true);
     renderPanel();
 
@@ -208,10 +208,11 @@ describe('AgentThreadsPanel', () => {
       'Snoozed1',
       'Resolved1',
     ]);
-    for (const name of ['Earlier', 'Snoozed', 'Resolved']) {
+    expect(section('Earlier')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: /Old idea/ })).toBeVisible();
+    for (const name of ['Snoozed', 'Resolved']) {
       expect(section(name)).toHaveAttribute('aria-expanded', 'false');
     }
-    expect(screen.queryByRole('link', { name: /Old idea/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Shipped reel/ })).toBeNull();
   });
 
@@ -232,13 +233,13 @@ describe('AgentThreadsPanel', () => {
     );
   });
 
-  it('opens one fold without the others', async () => {
+  it('folds and opens one group without the others', async () => {
     const user = userEvent.setup();
     renderPanel();
 
     await user.click(section('Earlier'));
-    expect(screen.getByRole('link', { name: /Old idea/ })).toBeVisible();
-    expect(screen.queryByRole('link', { name: /Shipped reel/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Old idea/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Spring captions/ })).toBeVisible();
 
     await user.click(section('Resolved'));
     expect(screen.getByRole('link', { name: /Shipped reel/ })).toBeVisible();
@@ -399,7 +400,7 @@ describe('AgentThreadsPanel', () => {
       'aria-current',
       'page',
     );
-    expect(screen.queryByRole('link', { name: /Old idea/ })).toBeNull();
+    expect(section('Resolved')).toHaveAttribute('aria-expanded', 'false');
 
     // Folding it by hand still leaves the open thread in sight, once.
     await user.click(section('Snoozed'));
@@ -647,7 +648,6 @@ describe('AgentThreadsPanel', () => {
         }),
       ],
     });
-    await user.click(section('Earlier'));
 
     expect(row('approve').getByText('Needs approval')).toBeVisible();
     expect(row('answer').getByText('Needs input')).toBeVisible();
@@ -836,16 +836,13 @@ describe('AgentThreadsPanel', () => {
       renderPanel({ brandId: 'brand-b', paging });
       expect(section('Earlier')).toHaveTextContent('Earlier· 1+');
 
-      await user.click(section('Earlier'));
       await user.click(screen.getByRole('button', { name: 'Load more' }));
 
       expect(paging.loadMore).toHaveBeenCalledExactlyOnceWith('brand-b');
     });
 
-    it('offers no Load more once every thread is loaded', async () => {
-      const user = userEvent.setup();
+    it('offers no Load more once every thread is loaded', () => {
       renderPanel({ paging: makePaging({ hasMore: false }) });
-      await user.click(section('Earlier'));
 
       expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
     });
@@ -917,10 +914,8 @@ describe('AgentThreadsPanel', () => {
       expect(onRetryLoad).toHaveBeenCalledTimes(1);
     });
 
-    it('offers the retry where Load more was when the next page fails', async () => {
-      const user = userEvent.setup();
+    it('offers the retry where Load more was when the next page fails', () => {
       const { rerenderPanel } = renderPanel({ paging: makePaging() });
-      await user.click(section('Earlier'));
 
       rerenderPanel({ hasLoadFailed: true, paging: makePaging() });
 

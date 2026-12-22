@@ -1050,8 +1050,9 @@ switchers, from the top:
    is for and a pin on hover. Customize sidebar, at its end, opens a dialog with a
    switch per page.
 4. The body: the threads, under a header with Search and Filters as icons. The
-   assistant is the first row. Snoozed and Resolved hold the bottom, each a
-   full-width row with its count and chevron, while the rest scrolls.
+   assistant is the first row, then the threads by what they need, with idle ones
+   under Earlier. Snoozed and Resolved hold the bottom, closed, each a full-width
+   row with its count and chevron, while the rest scrolls.
 5. The foot: the account, with its avatar and name, then Settings. The account
    menu carries credits, the settings scopes, Connectors, the Mac app, Admin for
    superadmins, and Sign out.

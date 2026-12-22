@@ -4,8 +4,8 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useHoverAnimatedIcon } from '@ui/primitives/animated-icons/use-hover-animated-icon';
 import { Button } from '@ui/primitives/button';
-import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import type { ReactElement, ReactNode } from 'react';
+import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
 
 interface SidebarActionTriggerProps {
   label: string;
@@ -38,14 +38,14 @@ export default function SidebarActionTrigger({
       data-testid={testId}
       isDisabled={isDisabled}
       className={cn(
-        'group relative flex h-control-sm w-full flex-row items-center gap-2 rounded px-2.5 py-1 text-left text-foreground/80 transition-[background-color,color] duration-200',
-        'hover:bg-foreground/5 hover:text-foreground',
-        SHELL_CHROME_FOCUS_CLASS,
+        // The page rows below it draw a size-5 icon and a gap-3.
+        SIDEBAR_ROW_CLASS,
+        'gap-3 text-foreground/80 hover:bg-foreground/5 hover:text-foreground',
         isDisabled && 'pointer-events-none opacity-40',
         className,
       )}
     >
-      <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-200 group-hover:text-foreground/80">
+      <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-200 group-hover:text-foreground/80">
         {hoverIcon}
       </span>
       <span className="min-w-0 flex-1 truncate text-sm font-medium tracking-normal text-foreground/90 transition-colors duration-200">

@@ -737,7 +737,7 @@ test.describe('Agent assistant and thread list', () => {
       .getByTestId('agent-threads-panel-group-needsYou')
       .getByTestId(`agent-threads-panel-thread-${NEEDS_ID}`);
     await expect(waiting).toBeVisible();
-    // Older threads stay folded, so the queue shows only live work.
+    // Every mocked thread is live, so there is no Earlier.
     await expect(panel.getByRole('button', { name: /^Earlier/ })).toHaveCount(
       0,
     );
