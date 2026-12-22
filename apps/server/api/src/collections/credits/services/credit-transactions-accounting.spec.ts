@@ -256,6 +256,21 @@ describe('ledger brand attribution', () => {
     }
   });
 
+  it('reads the balance alone without touching the ledger', async () => {
+    const queryRaw = vi.fn();
+    const findMany = vi.fn();
+    const service = buildService({
+      $queryRaw: queryRaw,
+      creditTransaction: { findMany },
+    });
+
+    await expect(service.getBalanceMetrics('org')).resolves.toEqual({
+      currentBalance: 100,
+    });
+    expect(queryRaw).not.toHaveBeenCalled();
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
   it('matches a brand filter on the column or legacy metadata', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const service = buildService({ creditTransaction: { findMany } });

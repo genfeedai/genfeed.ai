@@ -32,6 +32,7 @@ import { Reflector } from '@nestjs/core';
 
 export const API_KEY_SCOPES_KEY = 'apiKeyScopes';
 export const API_KEY_ROUTE_ACCESS_KEY = 'apiKeyRouteAccess';
+export const API_KEY_BRAND_LIMIT_REFUSED_KEY = 'apiKeyBrandLimitRefused';
 
 function readApiKeyKind(metadata: unknown): string | undefined {
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
@@ -289,6 +290,25 @@ export class ApiKeyAuthGuard implements CanActivate {
     }
   }
 
+  /** A route marked `@RefuseBrandLimitedKeys()` answers only unrestricted keys. */
+  private assertBrandLimitedKeyReach(
+    apiKey: ApiKeyDocument,
+    context: ExecutionContext,
+  ): void {
+    if (!readApiKeyAllowedBrandIds(apiKey.metadata)) {
+      return;
+    }
+    const isRefused = this.reflector.getAllAndOverride<boolean | undefined>(
+      API_KEY_BRAND_LIMIT_REFUSED_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (isRefused === true) {
+      throw new ForbiddenException(
+        'This API key is limited to certain brands. Billing data belongs to the whole organization, so use an unrestricted key.',
+      );
+    }
+  }
+
   private assertRouteScopes(
     apiKey: ApiKeyDocument,
     method: string | undefined,
@@ -297,6 +317,7 @@ export class ApiKeyAuthGuard implements CanActivate {
     const targets = [context.getHandler(), context.getClass()];
     this.assertOperatorKeyReach(apiKey, method, context);
     this.assertUnclaimedAgentKeyReach(apiKey, context);
+    this.assertBrandLimitedKeyReach(apiKey, context);
     const requiredScopes = this.reflector.getAllAndOverride<
       string[] | undefined
     >(API_KEY_SCOPES_KEY, targets);
