@@ -200,11 +200,14 @@ describe.skipIf(!connectionString)(
       );
 
       await expect(
-        credentials.findByHandle(`@jane_doe${suffix}`, organizationId),
-      ).resolves.toBeNull();
+        credentials.findConnectedByHandle(`@jane_doe${suffix}`, organizationId),
+      ).resolves.toEqual([]);
       await expect(
-        credentials.findByHandle(`@JaneXDoe${suffix}`, organizationId),
-      ).resolves.toMatchObject({ brandId });
+        credentials.findConnectedByHandle(`@jane${suffix}`, organizationId),
+      ).resolves.toEqual([]);
+      await expect(
+        credentials.findConnectedByHandle(`@JaneXDoe${suffix}`, organizationId),
+      ).resolves.toMatchObject([{ brandId }]);
     });
 
     it('matches a stored file name as text', async () => {
