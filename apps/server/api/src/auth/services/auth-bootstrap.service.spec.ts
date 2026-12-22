@@ -538,8 +538,11 @@ describe('AuthBootstrapService', () => {
       hasEverHadCredits: true,
       subscriptionTier: SubscriptionTier.SCALE,
       toObject: () => ({
+        byokKeys: { openrouter: { apiKey: 'encrypted-provider-key' } },
+        byokOpenrouterApiKey: 'encrypted-openrouter-key',
         enabledModelIds: ['model_1'],
         organization: organizationId,
+        webhookSecret: 'signing-secret',
       }),
     });
     creditsUtilsService.getOrganizationCreditsBalance.mockResolvedValue(125);
@@ -627,6 +630,13 @@ describe('AuthBootstrapService', () => {
       streak: {
         currentStreak: 7,
       },
+    });
+    expect(result.settings).toStrictEqual({
+      enabledModelIds: ['model_1'],
+      hasByokKeys: true,
+      hasByokOpenrouterApiKey: true,
+      hasWebhookSecret: true,
+      organization: organizationId,
     });
     expect(usersService.findOne).toHaveBeenCalledWith(
       {

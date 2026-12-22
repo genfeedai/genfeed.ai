@@ -1,17 +1,20 @@
 import type { IOrganizationSetting } from '@genfeedai/contracts/interfaces';
 import type { ChangeEvent } from 'react';
 
+/** `secret` is write-only: the response only says whether a value is set. */
+export type SettingType = 'boolean' | 'number' | 'string' | 'secret' | 'array';
+
 export interface EditSettingModalProps {
   label: string;
   value: unknown;
-  type: 'boolean' | 'number' | 'string' | 'array';
+  type: SettingType;
   onSave: (value: unknown) => Promise<void>;
   onCancel: () => void;
 }
 
 export interface SettingInputProps {
   label: string;
-  type: 'boolean' | 'number' | 'string' | 'array';
+  type: SettingType;
   editedValue: unknown;
   isSaving: boolean;
   onBooleanToggle: () => void;
@@ -22,7 +25,7 @@ export interface SettingTableRow {
   group: string;
   key: keyof IOrganizationSetting;
   label: string;
-  type: 'boolean' | 'number' | 'string' | 'array';
+  type: SettingType;
   value: unknown;
 }
 
@@ -38,7 +41,7 @@ export interface SettingGroup {
   settings: Array<{
     key: keyof IOrganizationSetting;
     label: string;
-    type: 'boolean' | 'number' | 'string' | 'array';
+    type: SettingType;
   }>;
 }
 
@@ -46,7 +49,7 @@ export interface SelectedSetting {
   key: string;
   label: string;
   value: unknown;
-  type: 'boolean' | 'number' | 'string' | 'array';
+  type: SettingType;
 }
 
 export interface SettingGroupDefinition {

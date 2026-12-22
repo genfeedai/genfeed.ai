@@ -63,6 +63,19 @@ function SettingInput({
           />
         </Field>
       );
+    case 'secret':
+      return (
+        <Field label={label}>
+          <Input
+            type="password"
+            autoComplete="new-password"
+            aria-label={label}
+            value={editedValue as string}
+            onChange={onScalarChange}
+            disabled={isSaving}
+          />
+        </Field>
+      );
     case 'array':
       return (
         <Field label={label}>

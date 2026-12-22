@@ -5,6 +5,7 @@ import { UpdateOrganizationSettingDto } from '@api/collections/organization-sett
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PublishingQuotaTierService } from '@api/collections/organization-settings/services/publishing-quota-tier.service';
 import { VoyagerOrgModelsService } from '@api/collections/organization-settings/services/voyager-org-models.service';
+import { toPublicOrganizationSettings } from '@api/collections/organization-settings/utils/to-public-organization-settings.util';
 import { ORGANIZATION_ONBOARDING_FINISHED_EVENT } from '@api/collections/organizations/constants/organization-events.constants';
 import { ByokProviderKeyDto } from '@api/collections/organizations/dto/byok-provider-key.dto';
 import { TestOrganizationWebhookDto } from '@api/collections/organizations/dto/test-organization-webhook.dto';
@@ -172,7 +173,11 @@ export class OrganizationsSettingsController {
       },
     );
 
-    return serializeSingle(req, OrganizationSettingSerializer, ensuredData);
+    return serializeSingle(
+      req,
+      OrganizationSettingSerializer,
+      toPublicOrganizationSettings(ensuredData),
+    );
   }
 
   @Patch(':organizationId/settings')
@@ -267,7 +272,11 @@ export class OrganizationsSettingsController {
     }
     await this.invalidateBootstrapSnapshots(resolvedOrganizationId);
 
-    return serializeSingle(req, OrganizationSettingSerializer, data);
+    return serializeSingle(
+      req,
+      OrganizationSettingSerializer,
+      toPublicOrganizationSettings(data),
+    );
   }
 
   @Post(':organizationId/settings/webhooks/test')
