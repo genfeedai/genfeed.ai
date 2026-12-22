@@ -6,7 +6,10 @@ import {
 } from '@api/action-origin/youtube-app-only.testing';
 import { BrandRemixRunPersistenceService } from '@api/collections/content-runs/services/brand-remix-run-persistence.service';
 import { ContentRunStatus } from '@genfeedai/contracts';
-import { brandRemixRunConfigSchema } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import {
+  BrandRemixOrganicPlatform,
+  brandRemixRunConfigSchema,
+} from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import { Prisma } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
@@ -399,14 +402,17 @@ describe('BrandRemixRunPersistenceService', () => {
       ...config,
       sourceSnapshot: {
         ...config.sourceSnapshot,
-        platform: 'youtube' as const,
+        platform: BrandRemixOrganicPlatform.YOUTUBE,
       },
     };
     const youtubeTarget = {
       ...config,
       draft: {
         ...config.draft,
-        target: { kind: 'organic' as const, platform: 'youtube' as const },
+        target: {
+          kind: 'organic' as const,
+          platform: BrandRemixOrganicPlatform.YOUTUBE,
+        },
       },
     };
     const selector = {

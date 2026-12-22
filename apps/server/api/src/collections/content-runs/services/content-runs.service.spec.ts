@@ -546,7 +546,7 @@ describe('ContentRunsService', () => {
             service.getRunById('org-1', 'run-1'),
           ).rejects.toMatchObject(refused);
           await expect(
-            service.patchRun('org-1', 'run-1', { input: {} }),
+            service.patchRun('org-1', 'run-1', { creditsUsed: 1 }),
           ).rejects.toMatchObject(refused);
           await expect(
             service.createRemixPack('org-1', 'run-1'),
@@ -567,7 +567,7 @@ describe('ContentRunsService', () => {
 
           await expect(
             service.patchRun('org-1', 'run-1', {
-              publish: { platform: 'youtube' },
+              publish: { metadata: {}, platform: 'youtube' },
             }),
           ).rejects.toMatchObject(refused);
           expect(contentRun.update).not.toHaveBeenCalled();
