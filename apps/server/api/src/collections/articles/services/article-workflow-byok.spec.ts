@@ -121,6 +121,7 @@ function createHarness() {
   };
 
   const adapter = {
+    useActionAdmission: vi.fn(),
     getRegisteredActionIds: () => [...executors.keys()],
     registerExecutor: (actionId: string, executor: NodeExecutor) => {
       executors.set(actionId, executor);
