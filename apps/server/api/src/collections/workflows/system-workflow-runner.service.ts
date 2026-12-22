@@ -118,14 +118,10 @@ export class SystemWorkflowRunnerService
   ) {}
 
   onModuleInit(): void {
-    // Installed before any executor registers, so none is ever reachable
-    // without it.
+    // Installed first, so no executor is ever reachable without it.
+    const { prisma, moduleRef } = this;
     this.getEngineAdapter().useActionAdmission(
-      createSystemActionAdmission(
-        this.prisma,
-        this.workflowDefinitions,
-        this.moduleRef,
-      ),
+      createSystemActionAdmission(prisma, this.workflowDefinitions, moduleRef),
     );
     this.registerAction(WORKFLOW_FOR_EACH_ACTION_ID, (request) =>
       this.executeForEach(request),
