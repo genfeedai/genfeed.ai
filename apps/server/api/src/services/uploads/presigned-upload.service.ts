@@ -159,7 +159,7 @@ export class PresignedUploadService {
       key,
       categoryToPlural(category),
       contentType,
-      3600, // 1 hour expiry
+      resolveUploadMaxBytes(category, options.maxBytes),
       body.sizeBytes,
     );
 

@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import { FILES_REQUEST_TIMEOUT_MS } from '@api/services/files-microservice/client/files-request-retry.util';
 import { FileInputType } from '@genfeedai/contracts';
 import { LABEL_LOCK_PROCESS_TIMEOUT_MS } from '@genfeedai/contracts/constants';
+import { verifyFilesUploadToken } from '@libs/auth/files-upload-token';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
@@ -1184,6 +1185,39 @@ describe('FilesClientService', () => {
       });
       expect(post).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['the declared size', 4096, 4096],
+      ['the category cap when no size was declared', undefined, 1000],
+    ])(
+      'signs a self-hosted upload URL for %s',
+      async (_label, contentLength, maxBytes) => {
+        const { service } = createHarness(BASE, true, 'files-key');
+        isSelfHostedDeployment.mockReturnValue(true);
+
+        const { uploadUrl } = await service.getPresignedUploadUrl(
+          'key-1',
+          'musics',
+          'audio/mpeg',
+          1000,
+          contentLength,
+        );
+        const url = new URL(uploadUrl);
+
+        expect(`${url.origin}${url.pathname}`).toBe(`${BASE}/v1/files/upload`);
+        expect(
+          verifyFilesUploadToken(
+            url.searchParams.get('uploadToken') ?? '',
+            'files-key',
+          ),
+        ).toEqual({
+          contentType: 'audio/mpeg',
+          key: 'key-1',
+          maxBytes,
+          type: 'musics',
+        });
+      },
+    );
 
     it('preserves the cloud public URL until authorized delivery is activated', async () => {
       const { post, service } = createHarness(BASE, false);

@@ -41,8 +41,13 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { resolveUploadMaxBytes } from '@api/services/uploads/presigned-upload-policy.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
-import { ApiKeyScope, SubscriptionStatus } from '@genfeedai/contracts';
+import {
+  ApiKeyScope,
+  IngredientCategory,
+  SubscriptionStatus,
+} from '@genfeedai/contracts';
 import {
   type ISubscriptionsService,
   SUBSCRIPTIONS_SERVICE,
@@ -250,6 +255,7 @@ export class UsersController {
         key,
         'avatars',
         body.contentType,
+        resolveUploadMaxBytes(IngredientCategory.AVATAR),
       );
 
     return { publicUrl, s3Key, uploadUrl };

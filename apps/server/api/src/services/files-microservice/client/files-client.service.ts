@@ -41,7 +41,15 @@ import type {
   IWatermarkExportResult,
   UploadSource,
 } from '@genfeedai/contracts/interfaces';
-import { filesServiceAuthHeaders } from '@libs/auth/files-service-key';
+import {
+  filesServiceAuthHeaders,
+  readFilesServiceKey,
+} from '@libs/auth/files-service-key';
+import {
+  FILES_UPLOAD_TOKEN_QUERY_PARAM,
+  type FilesUploadGrant,
+  signFilesUploadToken,
+} from '@libs/auth/files-upload-token';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -52,6 +60,9 @@ import FormData from 'form-data';
 import type { Observable } from 'rxjs';
 
 const MULTIPART_MAX_BYTES = Number.POSITIVE_INFINITY;
+
+/** The files service's JSON body limit, for an upload with no tighter cap. */
+const SELF_HOSTED_UPLOAD_MAX_BYTES = 100 * 1024 * 1024;
 
 /** One decode and a handful of encodes of an image the API already holds. */
 const IMAGE_PROCESS_TIMEOUT_MS = 60 * 1000;
@@ -777,13 +788,31 @@ export class FilesClientService {
   }
 
   /**
+   * Where a client posts a self-hosted upload. The signed token is what lets it
+   * in: the client holds no service key. None is added when no key is
+   * configured, which the files service allows in development only.
+   */
+  private selfHostedUploadUrl(grant: FilesUploadGrant): string {
+    const uploadUrl = `${this.filesServiceUrl}/v1/files/upload`;
+    const serviceKey = readFilesServiceKey((name) =>
+      this.configService.get(name),
+    );
+    if (!serviceKey) {
+      return uploadUrl;
+    }
+
+    const token = signFilesUploadToken(grant, serviceKey);
+    return `${uploadUrl}?${FILES_UPLOAD_TOKEN_QUERY_PARAM}=${token}`;
+  }
+
+  /**
    * Get presigned upload URL via files app
    */
   async getPresignedUploadUrl(
     key: string,
     type: string,
     contentType: string = 'application/octet-stream',
-    _expiresIn: number = 3600,
+    maxBytes: number = SELF_HOSTED_UPLOAD_MAX_BYTES,
     contentLength?: number,
   ): Promise<{
     uploadMethod?: 'POST_JSON' | 'PUT';
@@ -799,7 +828,12 @@ export class FilesClientService {
         publicUrl: `/local/${localKey}`,
         s3Key: localKey,
         uploadMethod: 'POST_JSON',
-        uploadUrl: `${this.filesServiceUrl}/v1/files/upload`,
+        uploadUrl: this.selfHostedUploadUrl({
+          contentType,
+          key,
+          maxBytes: contentLength ?? maxBytes,
+          type,
+        }),
       };
     }
 

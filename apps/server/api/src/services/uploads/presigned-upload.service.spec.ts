@@ -205,7 +205,7 @@ describe('PresignedUploadService', () => {
         expect.stringMatching(/^[0-9a-f-]{36}$/),
         'images',
         body.contentType,
-        3600,
+        50 * 1024 * 1024,
         2048,
       );
     });
@@ -331,7 +331,7 @@ describe('PresignedUploadService', () => {
         expect.stringMatching(/^[0-9a-f-]{36}$/),
         'videos',
         body.contentType,
-        3600,
+        100 * 1024 * 1024,
         undefined,
       );
     });
@@ -495,7 +495,7 @@ describe('PresignedUploadService', () => {
           expect.stringMatching(/^[0-9a-f-]{36}$/),
           folder,
           contentType,
-          3600,
+          (folder === 'videos' ? 100 : 50) * 1024 * 1024,
           2048,
         );
       },
@@ -553,7 +553,7 @@ describe('PresignedUploadService', () => {
         expect.any(String),
         'videos',
         'video/mp4',
-        3600,
+        10 * 1024 * 1024 * 1024,
         2 * 1024 * 1024 * 1024,
       );
     });
