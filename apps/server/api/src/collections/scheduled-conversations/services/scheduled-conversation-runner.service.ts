@@ -8,6 +8,7 @@ import {
 } from '@api/collections/scheduled-conversations/services/scheduled-conversations.service';
 import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
+import { assertScheduledAutomationAccess } from '@api/common/organization-modules/scheduled-module-access.util';
 import { AgentTurnAcceptanceService } from '@api/services/agent-orchestrator/agent-turn-acceptance.service';
 import type { AgentTurnAcknowledgement } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -61,32 +62,32 @@ export class ScheduledConversationRunnerService {
     organizationId: string,
     fireJobId: string | undefined,
   ): Promise<void> {
-    const row = await this.prisma.scheduledConversation.findFirst({
-      where: scopedWhere(organizationId, {
-        id: scheduledConversationId,
-        isEnabled: true,
-      }),
-    });
-    if (!row) {
-      this.logger.warn(
-        `Scheduled conversation ${scheduledConversationId} not found or paused`,
-        LOG_CONTEXT,
-      );
-      await this.scheduledConversations.unschedule(scheduledConversationId);
+    const due = await this.loadDueRow(scheduledConversationId, organizationId);
+    if (!due) {
       return;
     }
 
     try {
-      await this.moduleAccess.assertAccess(row.organizationId, 'automation');
+      await assertScheduledAutomationAccess(
+        this.moduleAccess,
+        due.organizationId,
+      );
     } catch (error: unknown) {
       if (error instanceof HttpException && error.getStatus() === 403) {
         this.logger.debug(
-          `Skipped scheduled conversation ${row.id}: Automation is disabled or needs a subscription`,
+          `Skipped scheduled conversation ${due.id}: Automation is disabled or needs a subscription`,
           LOG_CONTEXT,
         );
         return;
       }
       throw error;
+    }
+
+    // The access check can wait for seconds, so act on the schedule as it is now:
+    // it may have been paused, edited or bound to another actor meanwhile.
+    const row = await this.loadDueRow(scheduledConversationId, organizationId);
+    if (!row) {
+      return;
     }
 
     const authority = await this.resolveScheduledAuthority(row);
@@ -117,6 +118,28 @@ export class ScheduledConversationRunnerService {
         LOG_CONTEXT,
       );
     }
+  }
+
+  /** The schedule if it is still enabled; otherwise its cron is dropped. */
+  private async loadDueRow(
+    scheduledConversationId: string,
+    organizationId: string,
+  ): Promise<ScheduledConversationDocument | null> {
+    const row = await this.prisma.scheduledConversation.findFirst({
+      where: scopedWhere(organizationId, {
+        id: scheduledConversationId,
+        isEnabled: true,
+      }),
+    });
+    if (!row) {
+      this.logger.warn(
+        `Scheduled conversation ${scheduledConversationId} not found or paused`,
+        LOG_CONTEXT,
+      );
+      await this.scheduledConversations.unschedule(scheduledConversationId);
+      return null;
+    }
+    return row;
   }
 
   /** Run now: one turn as the person who asked, whatever the schedule's state. */
