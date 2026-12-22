@@ -803,7 +803,6 @@ export class VideoGenerationExecutionService {
             ingredientId: pendingId,
             organizationId: context.user.organizationId,
             userId: context.user.userId,
-            websocketMethod: 'publishMediaFailed',
             websocketUrl: WebSocketPaths.video(pendingId),
             websocketMessage: failureReason,
           });

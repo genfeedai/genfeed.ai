@@ -12,7 +12,7 @@ import {
   ActivitySource,
   IngredientStatus,
 } from '@genfeedai/contracts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 const ingredientId = 'ingredient-1';
 const organizationId = 'org-1';
@@ -23,7 +23,6 @@ describe('FailedGenerationService', () => {
   let ingredient: IngredientWorldRow;
   let activities: Array<Record<string, unknown>>;
   let announced: Array<{ message: string; room?: string; url: string }>;
-  let emitted: Array<{ payload: unknown; url: string }>;
   let service: FailedGenerationService;
 
   beforeEach(() => {
@@ -36,7 +35,6 @@ describe('FailedGenerationService', () => {
     };
     activities = [];
     announced = [];
-    emitted = [];
     const activityStore = {
       findByActionValue: async () => null,
       record: async (activity: Record<string, unknown>) => {
@@ -45,9 +43,6 @@ describe('FailedGenerationService', () => {
       update: async () => undefined,
     };
     const websocket = {
-      emit: async (url: string, payload: unknown) => {
-        emitted.push({ payload, url });
-      },
       publishMediaFailed: async (
         url: string,
         message: string,
@@ -62,10 +57,6 @@ describe('FailedGenerationService', () => {
       activityStore as unknown as ActivityRecorderService,
       websocket as unknown as NotificationsPublisherService,
     );
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   const world = () => ingredientRowWorld(ingredient);
@@ -186,39 +177,6 @@ describe('FailedGenerationService', () => {
         userId,
       }),
     ]);
-  });
-
-  it('emits the failed status after the delay by default', async () => {
-    vi.useFakeTimers();
-
-    let isDone = false;
-    const handled = service
-      .handleFailedGeneration(world(), {
-        delay: 500,
-        ingredientId,
-        organizationId,
-        websocketUrl,
-      })
-      .then(() => {
-        isDone = true;
-      });
-    await vi.advanceTimersByTimeAsync(499);
-    const beforeDelay = [...emitted];
-    const isDoneBeforeDelay = isDone;
-    await vi.advanceTimersByTimeAsync(1);
-    await handled;
-
-    // The handler holds the job until the status is out, so a stop right
-    // after it returns cannot lose the announcement.
-    expect(beforeDelay).toEqual([]);
-    expect(isDoneBeforeDelay).toBe(false);
-    expect(emitted).toEqual([
-      {
-        payload: { result: null, status: IngredientStatus.FAILED },
-        url: websocketUrl,
-      },
-    ]);
-    expect(activities).toEqual([]);
   });
 
   it.each([

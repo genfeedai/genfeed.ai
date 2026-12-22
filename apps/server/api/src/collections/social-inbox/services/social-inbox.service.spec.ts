@@ -1049,6 +1049,7 @@ describe('SocialInboxService', () => {
       expect(context.notificationsPublisher.emit).toHaveBeenLastCalledWith(
         expect.anything(),
         expect.objectContaining({ kind: 'conversation-updated' }),
+        { organizationId: 'org-1' },
       );
     });
 
@@ -1699,16 +1700,16 @@ describe('SocialInboxService', () => {
       {
         conversationId: message.conversationId,
         kind: 'message-created',
-        room: 'org-org-1',
       },
+      { organizationId: 'org-1' },
     );
     expect(notificationsPublisher.emit).toHaveBeenCalledWith(
       `/social-inbox/conversations/${message.conversationId}`,
       {
         conversationId: message.conversationId,
         kind: 'message-created',
-        room: 'org-org-1',
       },
+      { organizationId: 'org-1' },
     );
     expect(JSON.stringify(notificationsPublisher.emit.mock.calls)).not.toMatch(
       /Sensitive customer text|Sensitive identity/,

@@ -1317,6 +1317,7 @@ describe('GenerationBillingService', () => {
               expect(publisher.emit).toHaveBeenCalledExactlyOnceWith(
                 '/credits/org_1',
                 { balance: 1442 },
+                { organizationId: 'org_1' },
               );
 
               // A direct wallet replay republishes an absolute balance snapshot.
@@ -1339,8 +1340,16 @@ describe('GenerationBillingService', () => {
                 'hold_intent',
               );
               expect(publisher.emit.mock.calls).toEqual([
-                ['/credits/org_1', { balance: 1442 }],
-                ['/credits/org_1', { balance: 1442 }],
+                [
+                  '/credits/org_1',
+                  { balance: 1442 },
+                  { organizationId: 'org_1' },
+                ],
+                [
+                  '/credits/org_1',
+                  { balance: 1442 },
+                  { organizationId: 'org_1' },
+                ],
               ]);
               expect(
                 transactions.createTransactionEntry,

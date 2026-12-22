@@ -203,10 +203,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
         return;
       }
 
-      const websocketUrl = `/credits/${organizationId}`;
-      await this.websocketService.emit(websocketUrl, {
-        balance: newBalance,
-      });
+      await this.emitBalance(organizationId, newBalance);
       await this.accessBootstrapCacheService.invalidateForOrganization(
         organizationId,
       );
@@ -472,6 +469,12 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     return snapshot;
   }
 
+  /** Unlike `publishBalance`, a failed publish reaches the credit write. */
+  private emitBalance(organizationId: string, balance: number) {
+    const path = `/credits/${organizationId}`;
+    return this.websocketService.emit(path, { balance }, { organizationId });
+  }
+
   private publishBalance(organizationId: string, available?: number) {
     return publishAvailableBalance(
       this.websocketService,
@@ -574,9 +577,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     if (creditsToAdd > 0)
       await this.markOrganizationAsHavingCredits(organizationId);
     if (result.wasApplied) {
-      await this.websocketService.emit(`/credits/${organizationId}`, {
-        balance: result.newBalance,
-      });
+      await this.emitBalance(organizationId, result.newBalance);
     }
     await this.accessBootstrapCacheService.invalidateForOrganization(
       organizationId,
@@ -743,10 +744,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
       // Balance is persisted to the credit-balance table above (epic #735,
       // Phase C — no legacy auth provider identity write-back).
-      const websocketUrl = `/credits/${organizationId}`;
-      await this.websocketService.emit(websocketUrl, {
-        balance: newBalance,
-      });
+      await this.emitBalance(organizationId, newBalance);
 
       this.loggerService.log(`${url} successfully refunded credits`, {
         creditsToRefund,
@@ -967,10 +965,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
       // Balance is persisted to the credit-balance table above (epic #735,
       // Phase C — no legacy auth provider identity write-back).
-      const websocketUrl = `/credits/${organizationId}`;
-      await this.websocketService.emit(websocketUrl, {
-        balance: balanceAfterReset,
-      });
+      await this.emitBalance(organizationId, balanceAfterReset);
       await this.accessBootstrapCacheService.invalidateForOrganization(
         organizationId,
       );

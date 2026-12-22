@@ -108,6 +108,7 @@ export class PostThreadGenerationService {
       const completedCount = await this.completeGeneratedChildren(
         childPosts,
         tweetLines,
+        identity.organizationId,
         notice,
       );
       try {
@@ -140,7 +141,11 @@ export class PostThreadGenerationService {
       await this.markActivityFailed(activity, error);
 
       for (const child of childPosts) {
-        await this.markChildFailed(String(child.id), error);
+        await this.markChildFailed(
+          String(child.id),
+          identity.organizationId,
+          error,
+        );
       }
     }
   }
@@ -271,6 +276,7 @@ export class PostThreadGenerationService {
   private async completeGeneratedChildren(
     childPosts: PostDocument[],
     tweetLines: Array<string | null>,
+    organizationId: string,
     notice?: string,
   ): Promise<number> {
     let completedCount = 0;
@@ -282,6 +288,7 @@ export class PostThreadGenerationService {
       if (!tweetText) {
         await this.markChildFailed(
           childId,
+          organizationId,
           new Error('Insufficient tweets generated'),
         );
         continue;
@@ -307,18 +314,22 @@ export class PostThreadGenerationService {
           ],
         );
 
-        await this.websocketService.emit(WebSocketPaths.post(childId), {
-          ...(notice ? { notice } : {}),
-          result: updatedPost,
-          status: Status.COMPLETED,
-        });
+        await this.websocketService.emit(
+          WebSocketPaths.post(childId),
+          {
+            ...(notice ? { notice } : {}),
+            result: updatedPost,
+            status: Status.COMPLETED,
+          },
+          { organizationId },
+        );
         completedCount++;
       } catch (error) {
         this.logger.error(
           `Failed to update expanded thread post ${childId}`,
           error,
         );
-        await this.markChildFailed(childId, error);
+        await this.markChildFailed(childId, organizationId, error);
       }
     }
     return completedCount;
@@ -348,16 +359,24 @@ export class PostThreadGenerationService {
     }
   }
 
-  private async markChildFailed(postId: string, error: unknown): Promise<void> {
+  private async markChildFailed(
+    postId: string,
+    organizationId: string,
+    error: unknown,
+  ): Promise<void> {
     try {
       // PostsService.patch owns collection/list/single cache-tag invalidation.
       await this.postsService.patch(postId, {
         targetExecutionState: TargetExecutionState.FAILED,
       });
-      await this.websocketService.emit(WebSocketPaths.post(postId), {
-        error: (error as Error)?.message || 'Generation failed',
-        status: Status.FAILED,
-      });
+      await this.websocketService.emit(
+        WebSocketPaths.post(postId),
+        {
+          error: (error as Error)?.message || 'Generation failed',
+          status: Status.FAILED,
+        },
+        { organizationId },
+      );
     } catch (patchError) {
       this.logger.error(
         `Failed to update post ${postId} to FAILED status`,

@@ -399,6 +399,7 @@ describe('CreditsUtilsService', () => {
         expect(websocketService.emit).toHaveBeenCalledExactlyOnceWith(
           '/credits/org_1',
           { balance: 170 },
+          { organizationId: 'org_1' },
         );
         expect(
           accessBootstrapCacheService.invalidateForOrganization,
@@ -1100,9 +1101,13 @@ describe('CreditsUtilsService', () => {
 
       await service.reserveCredits(reserveInput);
 
-      expect(websocketService.emit).toHaveBeenCalledWith('/credits/org_1', {
-        balance: 36,
-      });
+      expect(websocketService.emit).toHaveBeenCalledWith(
+        '/credits/org_1',
+        {
+          balance: 36,
+        },
+        { organizationId: 'org_1' },
+      );
       expect(
         creditReservationService.reserve.mock.invocationCallOrder[0],
       ).toBeLessThan(websocketService.emit.mock.invocationCallOrder[0]);
@@ -1122,9 +1127,13 @@ describe('CreditsUtilsService', () => {
         reservationId: 'res_1',
       } as Parameters<CreditsUtilsService['settleReservation']>[0]);
 
-      expect(websocketService.emit).toHaveBeenCalledWith('/credits/org_1', {
-        balance: 36,
-      });
+      expect(websocketService.emit).toHaveBeenCalledWith(
+        '/credits/org_1',
+        {
+          balance: 36,
+        },
+        { organizationId: 'org_1' },
+      );
     });
 
     it('publishes the refunded balance when a hold is released', async () => {
@@ -1140,9 +1149,13 @@ describe('CreditsUtilsService', () => {
         reservationId: 'res_1',
       } as Parameters<CreditsUtilsService['releaseReservation']>[0]);
 
-      expect(websocketService.emit).toHaveBeenCalledWith('/credits/org_1', {
-        balance: 100,
-      });
+      expect(websocketService.emit).toHaveBeenCalledWith(
+        '/credits/org_1',
+        {
+          balance: 100,
+        },
+        { organizationId: 'org_1' },
+      );
     });
 
     it('never fails billing when the balance event cannot be published', async () => {

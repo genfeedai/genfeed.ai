@@ -15,9 +15,11 @@ export async function publishAvailableBalance(
 ): Promise<void> {
   try {
     const available = typeof balance === 'number' ? balance : await balance();
-    await websocketService.emit(`/credits/${organizationId}`, {
-      balance: available,
-    });
+    await websocketService.emit(
+      `/credits/${organizationId}`,
+      { balance: available },
+      { organizationId },
+    );
   } catch (error: unknown) {
     loggerService.warn('CreditsUtilsService failed to publish wallet balance', {
       error,

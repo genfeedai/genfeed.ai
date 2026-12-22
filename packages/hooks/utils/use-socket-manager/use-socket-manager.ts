@@ -7,6 +7,7 @@ import type {
 import type { UseSocketManagerOptions } from '@genfeedai/contracts/interfaces/hooks/hooks.interface';
 import { requestOrganizationGate } from '@genfeedai/services/core/interceptor.service';
 import { logger } from '@genfeedai/services/core/logger.service';
+import { readSocketIdentityFromToken } from '@genfeedai/services/core/socket.service';
 import { SocketManager } from '@genfeedai/services/core/socket-manager.service';
 import {
   getPlaywrightAuthState,
@@ -43,6 +44,14 @@ function isNeverProvisionalOnServer(): boolean {
   return false;
 }
 
+function getConfirmedOrganizationId(): string | null {
+  return requestOrganizationGate.getConfirmedOrganizationId();
+}
+
+function getNoConfirmedOrganizationIdOnServer(): null {
+  return null;
+}
+
 export function useSocketManager(
   options: ISocketManagerConfig = EMPTY_SOCKET_MANAGER_OPTIONS,
 ) {
@@ -58,6 +67,11 @@ export function useSocketManager(
     subscribeToOrganizationGate,
     isOrganizationProvisional,
     isNeverProvisionalOnServer,
+  );
+  const confirmedOrganizationId = useSyncExternalStore(
+    subscribeToOrganizationGate,
+    getConfirmedOrganizationId,
+    getNoConfirmedOrganizationIdOnServer,
   );
   const socketManagerRef = useRef<SocketManager | null>(null);
   const [isReady, setIsReady] = useState(false);
@@ -104,7 +118,18 @@ export function useSocketManager(
 
     const initializeSocket = async () => {
       try {
-        const token = await resolveAuthToken(getToken);
+        let token = await resolveAuthToken(getToken);
+
+        // The gateway takes its organization room from the token. After an
+        // organization switch the cached token still names the previous one.
+        if (
+          token &&
+          confirmedOrganizationId &&
+          readSocketIdentityFromToken(token).organizationId !==
+            confirmedOrganizationId
+        ) {
+          token = await resolveAuthToken(getToken, { forceRefresh: true });
+        }
 
         if (!token) {
           if (!abortController.signal.aborted) {
@@ -148,6 +173,7 @@ export function useSocketManager(
       setIsReady(false);
     };
   }, [
+    confirmedOrganizationId,
     disableSocketsForPlaywright,
     effectiveIsAuthLoaded,
     effectiveIsSignedIn,

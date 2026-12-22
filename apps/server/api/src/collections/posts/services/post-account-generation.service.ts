@@ -808,12 +808,16 @@ export class PostAccountGenerationService {
             }
           : {}),
       });
-      await this.websocketService.emit(WebSocketPaths.post(postId), {
-        error: failure.message,
-        reasonCode: failure.code,
-        status: Status.FAILED,
-        ...(receipt ? { brandedReceipt: this.summary(receipt) } : {}),
-      });
+      await this.websocketService.emit(
+        WebSocketPaths.post(postId),
+        {
+          error: failure.message,
+          reasonCode: failure.code,
+          status: Status.FAILED,
+          ...(receipt ? { brandedReceipt: this.summary(receipt) } : {}),
+        },
+        { organizationId: post.organizationId },
+      );
     } catch (patchError) {
       this.logger.error(
         `Failed to update post ${postId} to FAILED status`,
@@ -836,12 +840,16 @@ export class PostAccountGenerationService {
     receipt: BrandedGenerationReceiptV1,
     learningReceipt: LearningGenerationReceipt | undefined,
   ): Promise<void> {
-    await this.websocketService.emit(WebSocketPaths.post(String(post.id)), {
-      brandedReceipt: this.summary(receipt),
-      result: post,
-      status: Status.COMPLETED,
-      ...(learningReceipt ? { learningReceipt } : {}),
-    });
+    await this.websocketService.emit(
+      WebSocketPaths.post(String(post.id)),
+      {
+        brandedReceipt: this.summary(receipt),
+        result: post,
+        status: Status.COMPLETED,
+        ...(learningReceipt ? { learningReceipt } : {}),
+      },
+      { organizationId: post.organizationId },
+    );
   }
 
   /** Post-dispatch bookkeeping that must never turn a saved draft into a failure. */

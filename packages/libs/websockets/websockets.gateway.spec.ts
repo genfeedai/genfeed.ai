@@ -900,50 +900,38 @@ describe('WebSocketGateway redis message dispatch', () => {
     );
   });
 
-  it('routes generic events to an explicit room', () => {
+  it('routes generic events to the room named by their target', () => {
     dispatch(
-      'generic-events',
+      'scoped-events',
       JSON.stringify({
-        data: { room: 'room-1', value: 1 },
+        data: { userId: 'someone-else', value: 1 },
         path: '/generic/path',
+        room: 'org-org-1',
       }),
     );
 
-    expect(serverTo).toHaveBeenCalledWith('room-1');
+    expect(serverTo.mock.calls).toEqual([['org-org-1']]);
     expect(roomEmit).toHaveBeenCalledWith(
       '/generic/path',
       expect.objectContaining({ value: 1 }),
     );
   });
 
-  it('routes generic events to the user room when only userId is present', () => {
-    dispatch(
-      'generic-events',
-      JSON.stringify({
-        data: { userId: USER_ID, value: 2 },
-        path: '/generic/path',
-      }),
-    );
+  it.each([
+    ['a payload without a target', { data: null, path: '/generic/path' }],
+    [
+      'a target named only inside the payload',
+      { data: { room: 'room-1', userId: USER_ID }, path: '/generic/path' },
+    ],
+    ['an empty target', { data: {}, path: '/generic/path', room: '' }],
+  ])('drops and error-logs generic events with %s', (_label, message) => {
+    dispatch('scoped-events', JSON.stringify(message));
 
-    expect(serverTo).toHaveBeenCalledWith(USER_ROOM);
-    expect(roomEmit).toHaveBeenCalledWith(
-      '/generic/path',
-      expect.objectContaining({ value: 2 }),
-    );
-  });
-
-  it('broadcasts generic events without a target', () => {
-    dispatch(
-      'generic-events',
-      JSON.stringify({ data: null, path: '/generic/broadcast' }),
-    );
-
-    expect(serverEmit).toHaveBeenCalledWith(
-      '/generic/broadcast',
-      expect.objectContaining({ timestamp: expect.any(String) }),
-    );
-    expect(mockLoggerService.warn).toHaveBeenCalledWith(
-      expect.stringContaining('Broadcast generic event'),
+    expect(localEmits).toEqual([]);
+    expect(clusterEmits).toEqual([]);
+    expect(serverEmit).not.toHaveBeenCalled();
+    expect(mockLoggerService.error).toHaveBeenCalledWith(
+      expect.stringContaining('/generic/path'),
     );
   });
 
@@ -978,16 +966,6 @@ describe('WebSocketGateway redis message dispatch', () => {
     },
   );
 
-  it('keeps the generic broadcast local to this instance', () => {
-    dispatch(
-      'generic-events',
-      JSON.stringify({ data: { value: 1 }, path: '/generic/broadcast' }),
-    );
-
-    expect(serverEmit).toHaveBeenCalledTimes(1);
-    expect(clusterEmits).toEqual([]);
-  });
-
   it('tracks connections and cleans up on disconnect', async () => {
     mockConfigService.get.mockReturnValue('http://localhost:3010');
     verifyMock.mockResolvedValue({ organizationId: 'org-1', sub: USER_ID });
@@ -1018,6 +996,118 @@ describe('WebSocketGateway redis message dispatch', () => {
       totalUsers: 0,
       users: [],
     });
+  });
+});
+
+describe('WebSocketGateway generic event isolation', () => {
+  interface RoomSocket {
+    readonly received: string[];
+    readonly socket: Partial<Socket>;
+  }
+
+  const rooms = new Map<string, Set<RoomSocket>>();
+  const sockets: RoomSocket[] = [];
+  const mockRedisService: Mocked<
+    Pick<RedisService, 'on' | 'subscribe' | 'unsubscribe' | 'publish'>
+  > = {
+    on: vi.fn(),
+    publish: vi.fn(),
+    subscribe: vi.fn(),
+    unsubscribe: vi.fn(),
+  };
+
+  let dispatch: (channel: string, message: string) => void;
+  let firstOrganization: RoomSocket;
+  let secondOrganization: RoomSocket;
+
+  /** Delivers like socket.io: to a room's members, or to every socket. */
+  const server = {
+    local: {
+      emit: (event: string) => {
+        for (const member of sockets) member.received.push(event);
+      },
+      to: (room: string) => ({
+        emit: (event: string) => {
+          for (const member of rooms.get(room) ?? []) {
+            member.received.push(event);
+          }
+        },
+      }),
+    },
+    to: () => ({ emit: vi.fn() }),
+  } as unknown as Server;
+
+  const connect = async (
+    gateway: WebSocketGateway,
+    userId: string,
+    organizationId: string,
+  ): Promise<RoomSocket> => {
+    const member: RoomSocket = { received: [], socket: {} };
+    Object.assign(member.socket, {
+      disconnect: vi.fn(),
+      emit: vi.fn(),
+      handshake: handshake({ auth: { token: 'header.payload.signature' } }),
+      id: `socket-${userId}`,
+      join: async (room: string) => {
+        rooms.set(room, (rooms.get(room) ?? new Set()).add(member));
+      },
+    });
+    verifyMock.mockResolvedValueOnce({ organizationId, sub: userId });
+    await gateway.handleConnection(member.socket as Socket);
+    sockets.push(member);
+    return member;
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    rooms.clear();
+    sockets.length = 0;
+
+    const gateway = new WebSocketGateway(
+      { get: () => 'http://localhost:3010' },
+      mockRedisService as unknown as RedisService,
+      createMockLogger(),
+    );
+    gateway.afterInit(server);
+    vi.advanceTimersByTime(100);
+    dispatch = mockRedisService.on.mock.calls.find(
+      ([event]) => event === 'message',
+    )?.[1] as unknown as (channel: string, message: string) => void;
+
+    firstOrganization = await connect(gateway, 'user-a', 'org-a');
+    secondOrganization = await connect(gateway, 'user-b', 'org-b');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['organization', 'org-org-a'],
+    ['user', 'user:user-a'],
+  ])(
+    'delivers a %s event to that target and nothing to another organization',
+    (_label, room) => {
+      dispatch(
+        'scoped-events',
+        JSON.stringify({ data: { balance: 5 }, path: '/credits/org-a', room }),
+      );
+
+      expect(firstOrganization.received).toEqual(['/credits/org-a']);
+      expect(secondOrganization.received).toEqual([]);
+    },
+  );
+
+  it('delivers an event without a target to no socket at all', () => {
+    dispatch(
+      'scoped-events',
+      JSON.stringify({ data: { balance: 5 }, path: '/credits/org-a' }),
+    );
+
+    expect(firstOrganization.received).toEqual([]);
+    expect(secondOrganization.received).toEqual([]);
   });
 });
 
@@ -1082,7 +1172,7 @@ describe('WebSocketGateway with an unready server', () => {
     ['asset-status', { assetId: 'a', status: 's', userId: 'u1' }],
     ['article-status', { articleId: 'a', status: 's', userId: 'u1' }],
     ['background-task-update', { status: 's', userId: 'u1' }],
-    ['generic-events', { data: {}, path: '/p' }],
+    ['scoped-events', { data: {}, path: '/p', room: 'org-o1' }],
   ])('skips %s events while the server is not ready', (channel, payload) => {
     dispatch(channel, JSON.stringify(payload));
 

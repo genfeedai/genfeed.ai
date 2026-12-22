@@ -533,15 +533,18 @@ export class CreditTransfersService {
     payeeBalanceAfter: number | null,
   ): Promise<void> {
     await Promise.all([
-      this.websocketService.emit(`/credits/${result.payerOrganizationId}`, {
-        balance: result.payerBalanceAfter,
-      }),
+      this.websocketService.emit(
+        `/credits/${result.payerOrganizationId}`,
+        { balance: result.payerBalanceAfter },
+        { organizationId: result.payerOrganizationId },
+      ),
       ...(payeeBalanceAfter === null
         ? []
         : [
             this.websocketService.emit(
               `/credits/${result.payeeOrganizationId}`,
               { balance: payeeBalanceAfter },
+              { organizationId: result.payeeOrganizationId },
             ),
           ]),
     ]);

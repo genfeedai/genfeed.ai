@@ -24,19 +24,17 @@ export class SocialInboxRealtimeService {
       return;
     }
 
-    const payload: SocialInboxRealtimeEvent & { room: string } = {
-      conversationId,
-      kind,
-      room: `org-${organizationId}`,
-    };
+    const payload: SocialInboxRealtimeEvent = { conversationId, kind };
     await Promise.allSettled([
       this.notificationsPublisher.emit(
         WebSocketPaths.socialInbox(organizationId),
         payload,
+        { organizationId },
       ),
       this.notificationsPublisher.emit(
         WebSocketPaths.socialConversation(conversationId),
         payload,
+        { organizationId },
       ),
     ]);
   }
@@ -53,7 +51,8 @@ export class SocialInboxRealtimeService {
     await Promise.allSettled([
       this.notificationsPublisher.emit(
         WebSocketPaths.socialInbox(organizationId),
-        { ...event, room: `org-${organizationId}` },
+        event,
+        { organizationId },
       ),
     ]);
   }

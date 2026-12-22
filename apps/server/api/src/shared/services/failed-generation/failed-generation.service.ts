@@ -26,14 +26,12 @@ export interface FailedGenerationOptions {
     source: ActivitySource;
     value: string;
   };
-  websocketMethod?: 'emit' | 'publishMediaFailed';
   websocketMessage?: string;
   /**
    * The reason stored on the ingredient and its activity, when it differs from
    * the message pushed to the client (a generic "Processing failed").
    */
   failureReason?: string;
-  delay?: number;
 }
 
 @Traced()
@@ -79,10 +77,8 @@ export class FailedGenerationService {
       userId,
       room,
       activityMetadata,
-      websocketMethod = 'emit',
       websocketMessage = 'Generation failed',
       failureReason,
-      delay = 500,
     } = options;
 
     // Update existing activity if metadata provided
@@ -179,22 +175,12 @@ export class FailedGenerationService {
     }
 
     // Send websocket notification
-    if (websocketMethod === 'publishMediaFailed') {
-      await this.websocketService.publishMediaFailed(
-        websocketUrl,
-        websocketMessage,
-        userId || 'unknown',
-        room,
-      );
-    } else {
-      // Wait here instead of on a detached timer: a timer that outlives the
-      // job is lost when the process stops, and its rejection has no handler.
-      await new Promise<void>((resolve) => setTimeout(resolve, delay));
-      await this.websocketService.emit(websocketUrl, {
-        result: null,
-        status: IngredientStatus.FAILED,
-      });
-    }
+    await this.websocketService.publishMediaFailed(
+      websocketUrl,
+      websocketMessage,
+      userId || 'unknown',
+      room,
+    );
   }
 
   /**
@@ -225,7 +211,6 @@ export class FailedGenerationService {
       room,
       userId,
       websocketMessage: 'Processing failed',
-      websocketMethod: 'publishMediaFailed',
       websocketUrl,
     });
   }
@@ -284,7 +269,6 @@ export class FailedGenerationService {
       room,
       userId: metadata?.userId,
       websocketMessage: errorMessage || 'Generation failed',
-      websocketMethod: 'publishMediaFailed',
       websocketUrl,
     });
   }
@@ -315,7 +299,6 @@ export class FailedGenerationService {
       room,
       userId,
       websocketMessage: errorMessage?.trim() || 'Generation failed',
-      websocketMethod: 'publishMediaFailed',
       websocketUrl,
     });
   }
