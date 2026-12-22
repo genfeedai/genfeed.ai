@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { isScheduledFireRequestId } from '@api/collections/scheduled-conversations/utils/scheduled-turn-request-id.util';
 import type { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { scopedWhere } from '@api/index';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -18,6 +20,9 @@ import { traced } from '@libs/tracing/traced';
  */
 const STORED_BRAND_LIMIT_KEY = 'brandLimit';
 
+/** Set while the graph of a run that nobody started by hand is executing. */
+const unattendedWork = new AsyncLocalStorage<true>();
+
 /** What a new execution says about who and what starts it. */
 type RunSource = {
   inputValues?: unknown;
@@ -26,6 +31,19 @@ type RunSource = {
   workflowId: string;
   workflowVersionId: string;
 };
+
+/** Whether a schedule, an event or an agent on its own started this run. */
+function isUnattendedRun(
+  run: Pick<RunSource, 'inputValues' | 'trigger'>,
+): boolean {
+  const request = readRecord(readRecord(run.inputValues).request);
+  return (
+    run.trigger === WorkflowExecutionTrigger.SCHEDULED ||
+    run.trigger === WorkflowExecutionTrigger.EVENT ||
+    request.source === 'proactive' ||
+    isScheduledFireRequestId(request.clientRequestId)
+  );
+}
 
 function readStoredBrandLimit(holder: unknown): string[] | undefined {
   const value = readRecord(holder)[STORED_BRAND_LIMIT_KEY];
@@ -82,8 +100,8 @@ const readActorBrandLimit = traced(
  * The brands a new run is held to: those of the request or run that starts it
  * and of the key a queued turn acts for. A run nobody starts by hand is also
  * held to the key that saved the workflow version, the schedule or the
- * strategy. A manual run follows the person who starts it. Undefined when none
- * of these is limited.
+ * strategy; that includes a manual run started from inside such a run. A run a
+ * person starts follows that person. Undefined when none of these is limited.
  */
 export const resolveRunBrandLimit = traced(
   'resolveRunBrandLimit',
@@ -93,10 +111,13 @@ export const resolveRunBrandLimit = traced(
     run: RunSource,
   ): Promise<string[] | undefined> => {
     const current = getBrandLimit();
-    const isManual = run.trigger === WorkflowExecutionTrigger.MANUAL;
+    const isByHand =
+      run.trigger === WorkflowExecutionTrigger.MANUAL &&
+      !unattendedWork.getStore() &&
+      !isUnattendedRun(run);
     // These lookups decide the limit, so the current one must not hide them.
     const stored = await runAcrossBrands(async () => {
-      const version = isManual
+      const version = isByHand
         ? null
         : await prisma.workflowVersion.findFirst({
             select: { graph: true },
@@ -109,7 +130,7 @@ export const resolveRunBrandLimit = traced(
       const request = readRecord(readRecord(run.inputValues).request);
       const strategyId = readRecord(run.metadata).strategyId;
       const strategy =
-        !isManual && typeof strategyId === 'string'
+        !isByHand && typeof strategyId === 'string'
           ? await prisma.agentStrategy.findFirst({
               select: { scheduleInitiatingActor: true },
               where: scopedWhere(organizationId, { id: strategyId }),
@@ -160,6 +181,9 @@ export const runUnderStoredBrandLimit = traced(
       getBrandLimit(),
       readStoredBrandLimit(execution?.metadata),
     ]);
-    return limit ? runWithBrandLimit(limit, work) : work();
+    const limited = () => (limit ? runWithBrandLimit(limit, work) : work());
+    return execution && isUnattendedRun(execution)
+      ? unattendedWork.run(true, limited)
+      : limited();
   },
 );
