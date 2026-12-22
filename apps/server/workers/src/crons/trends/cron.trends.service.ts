@@ -37,6 +37,10 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@workers/config/config.service';
+import {
+  readSweepPages,
+  SWEEP_PAGE_SIZE,
+} from '@workers/scheduling/read-sweep-pages.util';
 import { TrendIngestionHealthService } from '@workers/services/trend-ingestion-health.service';
 import { findOrganizationsRefusedTrendRefresh } from '@workers/services/trend-refresh-admission.util';
 
@@ -265,17 +269,13 @@ export class CronTrendsService implements OnModuleInit {
   }> {
     const [credentials, preferences] = await Promise.all([
       this.findConnectedBrandCredentials([PrismaCredentialPlatform.TIKTOK]),
-      // tenant-scope-ignore: trend preferences are read for every organization to plan one platform-wide search
-      this.prisma.trendPreferences.findMany({
-        select: { brandId: true, config: true, organizationId: true },
-        where: { brandId: { not: null }, isDeleted: false },
-      }),
+      this.findNicheSignalBrands(),
     ]);
 
     const nicheBrands = new Map<string, ScopedTrendRefreshTask>();
     for (const { brandId, organizationId } of [
       ...credentials,
-      ...preferences.filter(({ config }) => this.hasNicheSignals(config)),
+      ...preferences,
     ]) {
       if (brandId && organizationId) {
         nicheBrands.set(brandId, {
@@ -324,18 +324,84 @@ export class CronTrendsService implements OnModuleInit {
     );
   }
 
-  private findConnectedBrandCredentials(platforms: PrismaCredentialPlatform[]) {
-    return this.prisma.credential.findMany({
-      distinct: ['organizationId', 'brandId', 'platform'],
-      select: { brandId: true, organizationId: true, platform: true },
-      where: {
-        brandId: { not: null },
-        isConnected: true,
-        isDeleted: false,
-        organizationId: { not: null },
-        platform: { in: platforms },
-      },
-    });
+  /** One row per connected organization, brand and platform. */
+  private async findConnectedBrandCredentials(
+    platforms: PrismaCredentialPlatform[],
+  ) {
+    const pages = readSweepPages(
+      (after) =>
+        this.prisma.credential.findMany({
+          orderBy: { id: 'asc' },
+          select: {
+            brandId: true,
+            id: true,
+            organizationId: true,
+            platform: true,
+          },
+          take: SWEEP_PAGE_SIZE,
+          where: {
+            brandId: { not: null },
+            // Undefined on the first page, which Prisma reads as no filter.
+            id: after ? { gt: after } : undefined,
+            isConnected: true,
+            isDeleted: false,
+            organizationId: { not: null },
+            platform: { in: platforms },
+          },
+        }),
+      ({ id }) => id,
+    );
+    const scopes = new Map<
+      string,
+      {
+        brandId: string | null;
+        organizationId: string | null;
+        platform: PrismaCredentialPlatform;
+      }
+    >();
+    for await (const credentials of pages) {
+      for (const { brandId, organizationId, platform } of credentials) {
+        scopes.set(`${organizationId}:${brandId}:${platform}`, {
+          brandId,
+          organizationId,
+          platform,
+        });
+      }
+    }
+    return [...scopes.values()];
+  }
+
+  private async findNicheSignalBrands() {
+    const pages = readSweepPages(
+      (after) =>
+        // tenant-scope-ignore: trend preferences are read for every organization to plan one platform-wide search
+        this.prisma.trendPreferences.findMany({
+          orderBy: { id: 'asc' },
+          select: {
+            brandId: true,
+            config: true,
+            id: true,
+            organizationId: true,
+          },
+          take: SWEEP_PAGE_SIZE,
+          where: {
+            brandId: { not: null },
+            isDeleted: false,
+            ...(after ? { id: { gt: after } } : {}),
+          },
+        }),
+      ({ id }) => id,
+    );
+    const brands: { brandId: string | null; organizationId: string | null }[] =
+      [];
+    for await (const preferences of pages) {
+      for (const { brandId, config, organizationId } of preferences) {
+        if (this.hasNicheSignals(config)) {
+          brands.push({ brandId, organizationId });
+        }
+      }
+    }
+    return brands;
   }
 
   private hasNicheSignals(config: unknown): boolean {

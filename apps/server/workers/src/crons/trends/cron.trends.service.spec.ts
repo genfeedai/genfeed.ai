@@ -17,6 +17,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@workers/config/config.service';
 import { CronTrendsService } from '@workers/crons/trends/cron.trends.service';
 import { TrendIngestionHealthService } from '@workers/services/trend-ingestion-health.service';
+import { pagedDelegate } from '@workers/testing/paged-delegate';
 
 type CapturedAction = (request: {
   input: Record<string, unknown>;
@@ -416,5 +417,50 @@ describe('CronTrendsService', () => {
     config.isDevSchedulersEnabled = false;
     await service.refreshGlobalTrends(new Date('2026-08-29T00:15:00.000Z'));
     expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('plans every connected scope without reading more than a page at once', async () => {
+    const credentials = pagedDelegate(
+      Array.from({ length: 250 }, (_, index) => ({
+        brandId: `brand-${Math.floor(index / 2)}`,
+        id: `credential-${String(index).padStart(3, '0')}`,
+        organizationId: 'org-1',
+        platform: 'TIKTOK',
+      })),
+      'id',
+    );
+    prisma.credential.findMany.mockImplementation(credentials.findMany);
+
+    const result = (await actions.get(
+      TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED,
+    )?.({ input: {} })) as { items: { brandId: string }[] };
+
+    expect(Math.max(...credentials.pageSizes)).toBeLessThanOrEqual(100);
+    // Two accounts of one platform on a brand are one scope.
+    expect(result.items).toHaveLength(125);
+  });
+
+  it('finds niche brands beyond the first page of trend preferences', async () => {
+    const preferences = pagedDelegate(
+      Array.from({ length: 250 }, (_, index) => ({
+        brandId: `brand-${index}`,
+        config: index % 50 === 49 ? { keywords: ['running'] } : {},
+        id: `preference-${String(index).padStart(3, '0')}`,
+        organizationId: 'org-1',
+      })),
+      'id',
+    );
+    prisma.trendPreferences.findMany.mockImplementation(preferences.findMany);
+
+    const result = (await actions.get(
+      TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED,
+    )?.({ input: { dataset: 'niche-videos' } })) as {
+      items: { brandId: string }[];
+    };
+
+    expect(result.items.map(({ brandId }) => brandId)).toEqual(
+      [49, 99, 149, 199, 249].map((index) => `brand-${index}`),
+    );
+    expect(Math.max(...preferences.pageSizes)).toBeLessThanOrEqual(100);
   });
 });

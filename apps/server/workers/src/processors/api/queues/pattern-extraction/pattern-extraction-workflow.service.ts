@@ -47,6 +47,10 @@ import {
   buildPatternExtractionWorkflowDefinition,
   PATTERN_EXTRACTION_ACTION_IDS,
 } from '@workers/processors/api/queues/pattern-extraction/pattern-extraction-workflow-definition';
+import {
+  readSweepPages,
+  SWEEP_PAGE_SIZE,
+} from '@workers/scheduling/read-sweep-pages.util';
 
 type SerializedCheckpoint = {
   data: Record<string, unknown>;
@@ -127,27 +131,48 @@ export class PatternExtractionWorkflowService implements OnModuleInit {
   }
 
   async listEligibleOrganizationIds(): Promise<string[]> {
-    const [adOrganizations, contentOrganizations] = await Promise.all([
-      // tenant-scope-ignore: lists the organizations that have performance rows; each extraction run is scoped to one organization
-      this.prisma.adPerformance.findMany({
-        distinct: ['organizationId'],
-        select: { organizationId: true },
-        where: { isDeleted: false },
-      }),
-      // tenant-scope-ignore: lists the organizations that have performance rows; each extraction run is scoped to one organization
-      this.prisma.contentPerformance.findMany({
-        distinct: ['organizationId'],
-        select: { organizationId: true },
-        where: { isDeleted: false },
-      }),
-    ]);
-    return [
-      ...new Set(
-        [...adOrganizations, ...contentOrganizations].map(
-          ({ organizationId }) => organizationId,
-        ),
+    // groupBy runs in the database; findMany's `distinct` loads every row first.
+    const sources = [
+      readSweepPages(
+        (after) =>
+          // tenant-scope-ignore: lists the organizations that have performance rows; each extraction run is scoped to one organization
+          this.prisma.adPerformance.groupBy({
+            by: ['organizationId'],
+            orderBy: { organizationId: 'asc' },
+            take: SWEEP_PAGE_SIZE,
+            where: {
+              isDeleted: false,
+              ...(after ? { organizationId: { gt: after } } : {}),
+            },
+          }),
+        ({ organizationId }) => organizationId,
       ),
-    ].sort();
+      readSweepPages(
+        (after) =>
+          // tenant-scope-ignore: lists the organizations that have performance rows; each extraction run is scoped to one organization
+          this.prisma.contentPerformance.groupBy({
+            by: ['organizationId'],
+            orderBy: { organizationId: 'asc' },
+            take: SWEEP_PAGE_SIZE,
+            where: {
+              isDeleted: false,
+              ...(after ? { organizationId: { gt: after } } : {}),
+            },
+          }),
+        ({ organizationId }) => organizationId,
+      ),
+    ];
+    const organizationIds = new Set<string>();
+    await Promise.all(
+      sources.map(async (pages) => {
+        for await (const page of pages) {
+          for (const { organizationId } of page) {
+            organizationIds.add(organizationId);
+          }
+        }
+      }),
+    );
+    return [...organizationIds].sort();
   }
 
   async queueOrganization(
