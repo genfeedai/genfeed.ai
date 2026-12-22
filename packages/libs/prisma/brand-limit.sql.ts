@@ -15,7 +15,7 @@ export function brandLimitSql(column: string): Prisma.Sql {
 }
 
 const ROW_LOCK =
-  /^\s*SELECT\s+(?:"?\w+"?\.)?"?id"?\s+FROM\b(?![\s\S]*(?:\bSELECT\b|\bUNION\b|\bWITH\b|;))[\s\S]*\bFOR\s+(?:NO\s+KEY\s+)?(?:UPDATE|SHARE)\b[\s\w]*$/i;
+  /^\s*SELECT\s+(?:"?\w+"?\.)?"?id"?\s+FROM\b(?![\s\S]*(?:\bSELECT\b|\bUNION\b|\bWITH\b|;))[\s\S]*\bFOR\s+(?:(?:NO\s+KEY\s+)?UPDATE|(?:KEY\s+)?SHARE)\b[\s\w]*$/i;
 
 /**
  * A statement that only locks rows and hands back their ids. It reads no brand

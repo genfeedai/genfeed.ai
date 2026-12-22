@@ -85,6 +85,34 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
     'checked-records': 1,
   },
   'collections/posts/services/posts.service.ts': { 'checked-records': 1 },
+  'collections/agent-threads/utils/reconcile-thread-workflow-snapshot.ts': {
+    'checked-records': 2,
+  },
+  'collections/contexts/utils/knowledge-chunk.util.ts': {
+    'checked-records': 1,
+  },
+  'collections/review-inbox/services/review-inbox.service.ts': {
+    'checked-records': 1,
+  },
+  'collections/tracked-links/services/tracked-links.service.ts': {
+    'checked-records': 2,
+  },
+  'collections/trends/services/modules/trend-cover.service.ts': {
+    'checked-records': 1,
+  },
+  'collections/trends/services/modules/trend-playback.service.ts': {
+    'checked-records': 1,
+  },
+  'collections/workflows/services/workflow-webhook.service.ts': {
+    'checked-records': 1,
+  },
+  // Looks for a personal skill of the same name, which has no brand.
+  'collections/skills/services/skill-package-import.ts': {
+    'brand-filtered': 1,
+  },
+  // Sums the charges of the runs whose workflow is inside the limit.
+  'collections/workflow-executions/services/workflow-execution-charges.util.ts':
+    { 'brand-filtered': 1 },
   'collections/workflow-executions/services/review-gate-claim.util.ts': {
     'checked-records': 3,
   },

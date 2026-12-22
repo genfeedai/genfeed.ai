@@ -10,8 +10,10 @@ import {
   readAgentRunCandidateThreadIds,
   readThreadAssetCandidates,
 } from '@api/collections/agent-threads/utils/agent-thread-list-reads.util';
+import { readThreadWorkflowSnapshot } from '@api/collections/agent-threads/utils/reconcile-thread-workflow-snapshot';
 import { PerformanceSummaryService } from '@api/collections/content-performance/services/performance-summary.service';
 import { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
+import { softDeleteContextEntries } from '@api/collections/contexts/utils/knowledge-chunk.util';
 import { NewsletterAnalyticsService } from '@api/collections/newsletter-analytics/services/newsletter-analytics.service';
 import { latestWinnerAnalyticsIds } from '@api/collections/outliers/services/winner-latest-analytics.query';
 import { buildReleaseListPageSql } from '@api/collections/post-groups/services/post-group-release-list.query';
@@ -19,11 +21,14 @@ import { AnalyticsAggregationService } from '@api/collections/posts/services/ana
 import { listPublicationInsights } from '@api/collections/posts/services/post-publication-insights.read';
 import { WorkspaceInboxReadService } from '@api/collections/tasks/services/workspace-inbox-read.service';
 import { LinkResultsService } from '@api/collections/tracked-links/services/link-results.service';
+import { TrackedLinksService } from '@api/collections/tracked-links/services/tracked-links.service';
 import { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
+import { readTotalWorkflowExecutionCharges } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
 import { AccountAnalyticsService } from '@api/endpoints/analytics/account-analytics.service';
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { EntityLeaderboardService } from '@api/endpoints/analytics/entity-leaderboard.service';
-import { PrismaClient } from '@genfeedai/prisma';
+import { CreditTransactionCategory } from '@genfeedai/contracts';
+import { Prisma, PrismaClient } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
 import {
   runHandledRawSql,
@@ -299,6 +304,62 @@ describe.skipIf(!connectionString)(
           },
         });
       }
+
+      // A second run under brand B, and one ledger row for each run.
+      await raw.$transaction(async (transaction) => {
+        await transaction.workflow.create({
+          data: {
+            brandId: id('brand-b'),
+            currentVersionId: id('workflow-version-b'),
+            id: id('workflow-b'),
+            organizationId,
+            userId,
+          },
+        });
+        await transaction.workflowVersion.create({
+          data: {
+            contentHash: 'sha256:v1:fixture',
+            graph: { edges: [], lockedNodeIds: [], nodes: [] },
+            id: id('workflow-version-b'),
+            organizationId,
+            userId,
+            version: 1,
+            workflowId: id('workflow-b'),
+          },
+        });
+      });
+      await raw.workflowExecution.create({
+        data: {
+          id: id('execution-b'),
+          organizationId,
+          userId,
+          workflowId: id('workflow-b'),
+          workflowVersionId: id('workflow-version-b'),
+        },
+      });
+      for (const [side, amount] of [
+        ['a', 5],
+        ['b', 70],
+      ] as const) {
+        await raw.creditTransaction.create({
+          data: {
+            amount,
+            category: CreditTransactionCategory.DEDUCT,
+            organizationId,
+            workflowExecutionId: id(`execution-${side}`),
+          },
+        });
+      }
+      await raw.contextBase.create({
+        data: { id: id('context-base'), organizationId },
+      });
+      await raw.contextEntry.create({
+        data: {
+          contextBaseId: id('context-base'),
+          data: { content: 'entry' },
+          organizationId,
+        },
+      });
     });
 
     afterAll(async () => {
@@ -543,6 +604,50 @@ describe.skipIf(!connectionString)(
       const narrowed = await limited(read);
       expect(narrowed).toMatchObject({ count: 1 });
       expect(serialize(narrowed)).not.toContain('picture-b-');
+    });
+
+    it('totals only the run charges of workflows inside the limit', async () => {
+      const total = () =>
+        readTotalWorkflowExecutionCharges(
+          db(),
+          organizationId,
+          Prisma.sql`"organizationId" = ${organizationId}`,
+        );
+
+      expect(await unlimited(total)).toBe(75);
+      expect(await limited(total)).toBe(5);
+    });
+
+    it('still reads link click breakdowns for a limited key', async () => {
+      const performance = () =>
+        new TrackedLinksService(db()).getLinkPerformance(
+          id('link-a'),
+          organizationId,
+        );
+
+      const result = await limited(performance);
+      expect(Object.values(result.clicksByDate)).toEqual([1]);
+    });
+
+    it('still reads a thread run state for a limited key', async () => {
+      const snapshot = {
+        organizationId,
+        threadId: id('thread-a'),
+      } as never;
+
+      await expect(
+        limited(() => readThreadWorkflowSnapshot(db(), snapshot)),
+      ).resolves.toMatchObject({ threadId: id('thread-a') });
+    });
+
+    it('still removes knowledge entries for a limited key', async () => {
+      await expect(
+        limited(() =>
+          softDeleteContextEntries(db(), organizationId, {
+            contextBaseId: id('context-base'),
+          }),
+        ),
+      ).resolves.toBe(1);
     });
 
     it('counts and marks only inbox tasks inside the limit', async () => {

@@ -181,6 +181,45 @@ describe.skipIf(!connectionString)(
       ).resolves.toMatchObject({ body: 'ok' });
     });
 
+    it('keeps a record whose optional links are empty', async () => {
+      const raw = bare as PrismaClient;
+      await raw.contextBase.create({
+        data: { id: id('context-base'), organizationId },
+      });
+      await raw.agentMemory.create({
+        data: {
+          brandId: id('b'),
+          content: 'b',
+          id: id('memory-b'),
+          organizationId,
+          userId,
+        },
+      });
+      for (const [label, sourceAgentMemoryId] of [
+        ['entry-unlinked', null],
+        ['entry-of-b', id('memory-b')],
+      ] as const) {
+        await raw.contextEntry.create({
+          data: {
+            contextBaseId: id('context-base'),
+            data: {},
+            id: id(label),
+            organizationId,
+            sourceAgentMemoryId,
+            sourceSnapshotHash: sourceAgentMemoryId ? 'b'.repeat(64) : null,
+          },
+        });
+      }
+      const where = { organizationId, isDeleted: false };
+
+      expect(
+        ids(await limited(() => db().contextEntry.findMany({ where }))),
+      ).toEqual([id('entry-unlinked')]);
+      await expect(
+        limited(() => db().contextEntry.updateMany({ data: {}, where })),
+      ).resolves.toMatchObject({ count: 1 });
+    });
+
     it('does not find, change or delete another brand record by id', async () => {
       const where = { id: id('post-b'), organizationId };
       await expect(
