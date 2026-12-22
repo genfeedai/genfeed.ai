@@ -19,6 +19,7 @@ import {
 } from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 
@@ -259,7 +260,8 @@ export class WorkflowWebhookService {
     organizationId: string,
   ): Promise<void> {
     // sql-risk-audit: ignore raw-sql-review -- every value is a bound parameter; the JSON paths are constants
-    const updated = await this.prisma.$executeRaw(Prisma.sql`
+    const updated = await runHandledRawSql('checked-records', () =>
+      this.prisma.$executeRaw(Prisma.sql`
       UPDATE "workflows"
       SET "config" = jsonb_set(
         jsonb_set(
@@ -279,7 +281,8 @@ export class WorkflowWebhookService {
       WHERE "id" = ${workflowId}
         AND "organizationId" = ${organizationId}
         AND "isDeleted" = false
-    `);
+    `),
+    );
 
     if (updated === 0) {
       throw new NotFoundException('Workflow');

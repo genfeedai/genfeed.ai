@@ -19,6 +19,7 @@ import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util'
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import { Prisma, type TrackedLink, toPrismaJson } from '@genfeedai/prisma';
 import { cleanYouTubeUrl, isYouTubeUrl } from '@helpers/utm/youtube-url.helper';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -575,7 +576,8 @@ export class TrackedLinksService {
     linkId: string,
     organizationId: string,
   ): Promise<void> {
-    const [stats] = await tx.$queryRaw<ClickStatsRow[]>(Prisma.sql`
+    const [stats] = await runHandledRawSql('checked-records', () =>
+      tx.$queryRaw<ClickStatsRow[]>(Prisma.sql`
       SELECT
         COUNT(*)::bigint AS "totalClicks",
         COUNT(DISTINCT "sessionId") FILTER (
@@ -583,7 +585,8 @@ export class TrackedLinksService {
         )::bigint AS "uniqueClicks"
       FROM "link_clicks"
       WHERE "linkId" = ${linkId}
-    `);
+    `),
+    );
 
     await tx.trackedLink.update({
       data: {
@@ -611,7 +614,8 @@ export class TrackedLinksService {
       return result;
     }
 
-    const rows = await this.prisma.$queryRaw<ClickBreakdownRow[]>(Prisma.sql`
+    const rows = await runHandledRawSql('checked-records', () =>
+      this.prisma.$queryRaw<ClickBreakdownRow[]>(Prisma.sql`
       WITH scoped_clicks AS (
         SELECT "timestamp", "country", "device", "referrer"
         FROM "link_clicks"
@@ -639,7 +643,8 @@ export class TrackedLinksService {
       ) AS breakdown(dimension, bucket)
       WHERE breakdown.bucket IS NOT NULL AND breakdown.bucket <> ''
       GROUP BY breakdown.dimension, breakdown.bucket
-    `);
+    `),
+    );
 
     for (const row of rows) {
       const count = Number(row.count);

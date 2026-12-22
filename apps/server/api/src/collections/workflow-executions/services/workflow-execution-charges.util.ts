@@ -4,6 +4,11 @@ import {
 } from '@api/collections/credits/services/credit-usage.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Prisma } from '@genfeedai/prisma';
+import {
+  getBrandLimit,
+  runHandledRawSql,
+} from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { traced } from '@libs/tracing/traced';
 
 /** Net credits the ledger charged for each named run; uncharged runs are absent. */
@@ -65,17 +70,27 @@ export const readTotalWorkflowExecutionCharges = traced(
     organizationId: string,
     executions: Prisma.Sql,
   ): Promise<number> => {
+    // A run belongs to the brand of its workflow.
+    const withinBrandLimit = getBrandLimit()
+      ? Prisma.sql`AND "workflowId" IN (
+          SELECT "id" FROM "workflows"
+          WHERE "organizationId" = ${organizationId} ${brandLimitSql('"brandId"')}
+        )`
+      : Prisma.empty;
     // sql-risk-audit: ignore raw-sql-review -- One organization's ledger rows that belong to a run (credit_transactions_workflow_accounting_idx); returns a single total.
-    const [row] = await prisma.$queryRaw<{ credits: number }[]>(Prisma.sql`
+    const [row] = await runHandledRawSql('brand-filtered', () =>
+      prisma.$queryRaw<{ credits: number }[]>(Prisma.sql`
     SELECT COALESCE(SUM(${CREDIT_USAGE_AMOUNT_SQL}), 0)::float8 AS "credits"
     FROM "credit_transactions"
     WHERE "organizationId" = ${organizationId}
       AND "isDeleted" = false
       AND ${CREDIT_USAGE_FILTER_SQL}
       AND "workflowExecutionId" IN (
-        SELECT "id" FROM "workflow_executions" WHERE ${executions}
+        SELECT "id" FROM "workflow_executions"
+        WHERE (${executions}) ${withinBrandLimit}
       )
-  `);
+  `),
+    );
     return row?.credits ?? 0;
   },
 );

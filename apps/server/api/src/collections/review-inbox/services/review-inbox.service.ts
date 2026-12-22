@@ -50,6 +50,7 @@ import {
   readNonBlankStringOrNull as readString,
 } from '@genfeedai/utils/data/extract.util';
 import { ConfigService } from '@libs/config/config.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { HttpException, Injectable } from '@nestjs/common';
 
@@ -567,9 +568,10 @@ export class ReviewInboxService {
     // sql-risk-audit: ignore raw-sql-review -- Bound to organizationId and isDeleted = false, read by the unique (organizationId, threadId) index for at most REVIEW_INBOX_QUESTION_THREAD_LIMIT thread ids, and selects one JSON path instead of the snapshot.
     // A newer question supersedes an older pending one, and the thread's answer
     // route refuses a superseded request, so those ids are read too and left out.
-    const rows = await this.prisma.$queryRaw<
-      { requests: unknown; superseded: unknown; threadId: string }[]
-    >(Prisma.sql`
+    const rows = await runHandledRawSql('checked-records', () =>
+      this.prisma.$queryRaw<
+        { requests: unknown; superseded: unknown; threadId: string }[]
+      >(Prisma.sql`
       SELECT "threadId",
         "data" -> 'pendingInputRequests' AS "requests",
         (
@@ -583,7 +585,8 @@ export class ReviewInboxService {
       FROM "agent_thread_snapshots"
       WHERE "organizationId" = ${organizationId}
         AND "isDeleted" = false
-        AND "threadId" IN (${Prisma.join(threadIds)})`);
+        AND "threadId" IN (${Prisma.join(threadIds)})`),
+    );
     const requestsByThread = new Map(
       rows.map((row) => [row.threadId, row.requests]),
     );
