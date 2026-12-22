@@ -471,7 +471,7 @@ describe('SlackBotManager', () => {
       await service['fetchAndAddIntegration']('slack-integration-1');
 
       expect(loggerRef.error).toHaveBeenCalledWith(
-        'Failed to fetch and add integration slack-integration-1:',
+        'Failed to fetch and add integration slack-integration-1',
         expect.objectContaining({ message: 'Fetch failed' }),
       );
       expect(service.getActiveCount()).toBe(0);
@@ -512,7 +512,7 @@ describe('SlackBotManager', () => {
       await service['fetchAndUpdateIntegration']('slack-integration-1');
 
       expect(loggerRef.error).toHaveBeenCalledWith(
-        'Failed to fetch and update integration slack-integration-1:',
+        'Failed to fetch and update integration slack-integration-1',
         expect.objectContaining({ message: 'Fetch failed' }),
       );
     });

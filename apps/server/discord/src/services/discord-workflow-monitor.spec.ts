@@ -1,8 +1,8 @@
+import type { DiscordWorkflowExecutionClient } from '@discord/services/discord-workflow-execution.client';
 import { monitorDiscordWorkflowExecution } from '@discord/services/discord-workflow-monitor';
-import type { BotWorkflowExecutionClient } from '@genfeedai/integrations';
 
 type Execution = Awaited<
-  ReturnType<BotWorkflowExecutionClient['waitForTerminal']>
+  ReturnType<DiscordWorkflowExecutionClient['waitForTerminal']>
 >;
 
 describe('monitorDiscordWorkflowExecution', () => {
@@ -31,7 +31,7 @@ describe('monitorDiscordWorkflowExecution', () => {
           if (outcome instanceof Error) throw outcome;
           return outcome;
         },
-      } as unknown as BotWorkflowExecutionClient,
+      } as unknown as DiscordWorkflowExecutionClient,
       executionId: 'exec-1',
       logger: {
         error: (...args: unknown[]) => {

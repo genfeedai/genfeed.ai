@@ -2,14 +2,18 @@ import { formatAgentFailureMessage } from '@genfeedai/agent/server';
 import { IntegrationPlatform, ParseMode } from '@genfeedai/contracts';
 import {
   BaseBotManager,
+  type BotHttpAdapter,
   BotInternalApiClient,
-  BotWorkflowExecutionClient,
+  extractWorkflowExecutionSnapshot,
   extractWorkflowInputs,
   extractWorkflowOutputsFromExecution,
   IMAGE_MODELS,
+  IntegrationEvent,
   isBotOpenToAllUsers,
   isBotUserAuthorized,
+  isWorkflowExecutionTerminalStatus,
   OrgIntegration,
+  REDIS_EVENTS,
   UserSettings,
   VIDEO_MODELS,
   WorkflowDefinition,
@@ -17,7 +21,6 @@ import {
 } from '@genfeedai/integrations';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
-import { createPromiseHttpAdapter } from '@libs/utils/http/promise-http-adapter.util';
 import { HttpService } from '@nestjs/axios';
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@telegram/config/config.service';
@@ -35,17 +38,48 @@ interface TelegramBotInstance {
   integration: OrgIntegration;
 }
 
+/**
+ * Build the BotHttpAdapter that wraps NestJS HttpService + RxJS firstValueFrom
+ * into the framework-agnostic interface BotInternalApiClient expects.
+ */
+function makeBotHttpAdapter(httpService: HttpService): BotHttpAdapter {
+  return {
+    async get<T>(url: string, headers?: Record<string, string>): Promise<T> {
+      const response = await firstValueFrom(
+        httpService.get<T>(url, headers ? { headers } : undefined),
+      );
+      return response.data;
+    },
+    async post<T>(
+      url: string,
+      body: unknown,
+      headers?: Record<string, string>,
+    ): Promise<T> {
+      const response = await firstValueFrom(
+        httpService.post<T>(url, body, headers ? { headers } : undefined),
+      );
+      return response.data;
+    },
+  };
+}
+
 @Injectable()
 export class TelegramBotManager
   extends BaseBotManager<TelegramBotInstance>
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly platform = IntegrationPlatform.TELEGRAM;
-  protected readonly platformName = 'Telegram';
+  private readonly integrationEvents = [
+    REDIS_EVENTS.INTEGRATION_CREATED,
+    REDIS_EVENTS.INTEGRATION_UPDATED,
+    REDIS_EVENTS.INTEGRATION_DELETED,
+  ] as const;
+  private readonly workflowExecutionPollIntervalMs = 2000;
+  private readonly workflowExecutionPollTimeoutMs = 300000;
+  private redisSubscribed = false;
   private readonly sessions = new Map<string, WorkflowSession>();
   private readonly userSettings = new Map<string, UserSettings>();
   private readonly internalApiClient: BotInternalApiClient;
-  private readonly workflowExecutions: BotWorkflowExecutionClient;
 
   constructor(
     private readonly configService: ConfigService,
@@ -58,12 +92,7 @@ export class TelegramBotManager
       apiUrl: this.configService.API_URL,
       apiKey: this.configService.API_KEY,
       platform: this.platform,
-      http: createPromiseHttpAdapter(this.httpService),
-    });
-    this.workflowExecutions = new BotWorkflowExecutionClient({
-      apiKey: this.configService.API_KEY,
-      apiUrl: this.configService.API_URL,
-      http: createPromiseHttpAdapter(this.httpService),
+      http: makeBotHttpAdapter(this.httpService),
     });
   }
 
@@ -79,7 +108,7 @@ export class TelegramBotManager
     this.logger.log('Initializing Telegram Bot Manager');
 
     try {
-      await this.subscribeToIntegrationEvents(this.redisService, this.platform);
+      await this.subscribeToIntegrationEvents();
       const integrations = await this.fetchActiveIntegrations();
 
       for (const integration of integrations) {
@@ -295,7 +324,7 @@ export class TelegramBotManager
           line = `Running *${session.workflowName}* - ${elapsed}`;
           if (session.executionId && session.orgId) {
             try {
-              const execution = await this.workflowExecutions.get(
+              const execution = await this.getWorkflowExecution(
                 session.orgId,
                 session.executionId,
               );
@@ -332,10 +361,7 @@ export class TelegramBotManager
 
     if (session.executionId && session.orgId) {
       try {
-        await this.workflowExecutions.cancel(
-          session.orgId,
-          session.executionId,
-        );
+        await this.cancelWorkflowExecution(session.orgId, session.executionId);
       } catch (error) {
         this.logger.warn('Failed to cancel workflow execution', {
           error,
@@ -512,6 +538,40 @@ export class TelegramBotManager
     this.sessions.delete(chatId);
   }
 
+  private isIntegrationEvent(data: unknown): data is IntegrationEvent {
+    return (
+      typeof data === 'object' &&
+      data !== null &&
+      'integrationId' in data &&
+      'platform' in data &&
+      typeof (data as IntegrationEvent).integrationId === 'string' &&
+      typeof (data as IntegrationEvent).platform === 'string'
+    );
+  }
+
+  private async subscribeToIntegrationEvents(): Promise<void> {
+    if (this.redisSubscribed) {
+      return;
+    }
+
+    for (const event of this.integrationEvents) {
+      await this.redisService.subscribe(event, (data: unknown) => {
+        if (!this.isIntegrationEvent(data) || data.platform !== this.platform) {
+          return;
+        }
+        this.handleRedisEvent(event, data).catch((err) =>
+          this.logger.error(
+            'Failed to handle Redis integration event',
+            this.sanitizeErrorForLog(err),
+          ),
+        );
+      });
+    }
+
+    this.redisSubscribed = true;
+    this.logger.log('Subscribed to Telegram integration Redis events');
+  }
+
   formatDuration(ms: number): string {
     const seconds = Math.floor(ms / 1000);
     const minutes = Math.floor(seconds / 60);
@@ -574,10 +634,44 @@ export class TelegramBotManager
     }
   }
 
-  protected loadIntegration(
+  protected async fetchAndAddIntegration(integrationId: string): Promise<void> {
+    try {
+      const integration =
+        await this.internalApiClient.fetchIntegration(integrationId);
+      if (!integration) {
+        this.logger.warn(
+          `Unable to normalize Telegram integration payload: ${integrationId}`,
+        );
+        return;
+      }
+      await this.addIntegration(integration);
+    } catch (error) {
+      this.logger.error(
+        `Failed to fetch and add integration ${integrationId}:`,
+        this.sanitizeErrorForLog(error),
+      );
+    }
+  }
+
+  protected async fetchAndUpdateIntegration(
     integrationId: string,
-  ): Promise<OrgIntegration | null> {
-    return this.internalApiClient.fetchIntegration(integrationId);
+  ): Promise<void> {
+    try {
+      const integration =
+        await this.internalApiClient.fetchIntegration(integrationId);
+      if (!integration) {
+        this.logger.warn(
+          `Unable to normalize Telegram integration payload: ${integrationId}`,
+        );
+        return;
+      }
+      await this.updateIntegration(integration);
+    } catch (error) {
+      this.logger.error(
+        `Failed to fetch and update integration ${integrationId}:`,
+        this.sanitizeErrorForLog(error),
+      );
+    }
   }
 
   async fetchOrgWorkflows(orgId: string): Promise<WorkflowDefinition[]> {
@@ -724,7 +818,7 @@ export class TelegramBotManager
             videoModel: settings.videoModel,
           }
         : undefined;
-      const executionId = await this.workflowExecutions.create(
+      const executionId = await this.createWorkflowExecution(
         orgId,
         session.workflowId,
         inputPayload,
@@ -789,6 +883,85 @@ export class TelegramBotManager
     });
   }
 
+  private getInternalApiHeaders(): { Authorization: string } | undefined {
+    const apiKey = this.configService.API_KEY;
+    return apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined;
+  }
+
+  private async createWorkflowExecution(
+    orgId: string,
+    workflowId: string,
+    inputValues: Record<string, unknown>,
+    metadata?: Record<string, unknown>,
+  ): Promise<string> {
+    const response = await firstValueFrom(
+      this.httpService.post(
+        `${this.configService.API_URL}/v1/internal/orgs/${orgId}/workflow-executions`,
+        {
+          inputValues,
+          metadata,
+          workflowId,
+        },
+        {
+          headers: this.getInternalApiHeaders(),
+        },
+      ),
+    );
+    const execution = extractWorkflowExecutionSnapshot(response.data);
+
+    if (!execution.executionId) {
+      throw new Error('Workflow execution did not return an execution id');
+    }
+
+    return execution.executionId;
+  }
+
+  private async getWorkflowExecution(orgId: string, executionId: string) {
+    const response = await firstValueFrom(
+      this.httpService.get(
+        `${this.configService.API_URL}/v1/internal/orgs/${orgId}/workflow-executions/${executionId}`,
+        {
+          headers: this.getInternalApiHeaders(),
+        },
+      ),
+    );
+
+    return extractWorkflowExecutionSnapshot(response.data);
+  }
+
+  private async cancelWorkflowExecution(
+    orgId: string,
+    executionId: string,
+  ): Promise<void> {
+    await firstValueFrom(
+      this.httpService.patch(
+        `${this.configService.API_URL}/v1/internal/orgs/${orgId}/workflow-executions/${executionId}`,
+        { status: 'cancelled' },
+        {
+          headers: this.getInternalApiHeaders(),
+        },
+      ),
+    );
+  }
+
+  private async waitForWorkflowExecution(orgId: string, executionId: string) {
+    const startedAt = Date.now();
+
+    while (Date.now() - startedAt < this.workflowExecutionPollTimeoutMs) {
+      const execution = await this.getWorkflowExecution(orgId, executionId);
+
+      if (isWorkflowExecutionTerminalStatus(execution.status)) {
+        return execution;
+      }
+
+      await new Promise((resolve) =>
+        setTimeout(resolve, this.workflowExecutionPollIntervalMs),
+      );
+    }
+
+    throw new Error('Workflow execution polling timed out');
+  }
+
   private async monitorWorkflowExecution(
     orgId: string,
     chatId: string,
@@ -800,7 +973,7 @@ export class TelegramBotManager
     }
 
     try {
-      const execution = await this.workflowExecutions.waitForTerminal(
+      const execution = await this.waitForWorkflowExecution(
         orgId,
         session.executionId,
       );

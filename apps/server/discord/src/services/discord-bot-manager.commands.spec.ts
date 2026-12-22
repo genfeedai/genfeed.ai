@@ -1,8 +1,8 @@
 import { ConfigService } from '@discord/config/config.service';
 import { DiscordBotManager } from '@discord/services/discord-bot-manager.service';
+import type { DiscordWorkflowExecutionClient } from '@discord/services/discord-workflow-execution.client';
 import type {
   BotInternalApiClient,
-  BotWorkflowExecutionClient,
   OrgIntegration,
   UserSettings,
   WorkflowInput,
@@ -157,7 +157,7 @@ interface ManagerInternals {
   registerSlashCommands(clientId: string, botToken: string): Promise<void>;
   sessions: Map<string, WorkflowSession>;
   userSettings: Map<string, UserSettings>;
-  workflowExecutionClient: BotWorkflowExecutionClient;
+  workflowExecutionClient: DiscordWorkflowExecutionClient;
 }
 
 const SESSION_KEY = 'ch-1:user-1';

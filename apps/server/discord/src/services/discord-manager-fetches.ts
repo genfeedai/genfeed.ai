@@ -45,6 +45,27 @@ export async function handleDiscordAgentReview(
   return true;
 }
 
+export async function rememberDiscordIntegration<T>(input: {
+  apply: (integration: T) => Promise<void>;
+  integrationId: string;
+  load: () => Promise<T | null | undefined>;
+  logError: (error: unknown) => void;
+  warn: (message: string) => void;
+}): Promise<void> {
+  try {
+    const integration = await input.load();
+    if (!integration) {
+      input.warn(
+        `Unable to normalize Discord integration payload: ${input.integrationId}`,
+      );
+      return;
+    }
+    await input.apply(integration);
+  } catch (error) {
+    input.logError(error);
+  }
+}
+
 export async function loadDiscordOrgWorkflows<T>(input: {
   load: () => Promise<T[]>;
   logError: (error: unknown) => void;

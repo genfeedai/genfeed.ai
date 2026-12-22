@@ -2,13 +2,14 @@ import { ConfigService } from '@discord/config/config.service';
 import {
   handleDiscordAgentReview,
   loadDiscordOrgWorkflows,
+  rememberDiscordIntegration,
 } from '@discord/services/discord-manager-fetches';
 import { formatAgentFailureMessage } from '@genfeedai/agent/server';
 import { IntegrationPlatform } from '@genfeedai/contracts';
 import {
   BaseBotManager,
+  type BotHttpAdapter,
   BotInternalApiClient,
-  BotWorkflowExecutionClient,
   IMAGE_MODELS,
   isBotOpenToAllUsers,
   OrgIntegration,
@@ -19,7 +20,6 @@ import {
 } from '@genfeedai/integrations';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
-import { createPromiseHttpAdapter } from '@libs/utils/http/promise-http-adapter.util';
 import { HttpService } from '@nestjs/axios';
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import {
@@ -38,6 +38,7 @@ import { registerDiscordBotHandlers } from './discord-bot-handlers';
 import { DiscordBotSubscriptions } from './discord-bot-subscriptions';
 import { sendDiscordChannelMessage } from './discord-channel-sender';
 import { buildDiscordConfirmationMessage } from './discord-confirmation';
+import { DiscordWorkflowExecutionClient } from './discord-workflow-execution.client';
 import { monitorDiscordWorkflowExecution } from './discord-workflow-monitor';
 
 interface DiscordBotInstance {
@@ -72,18 +73,40 @@ type DiscordMessagePayload =
       ephemeral?: boolean;
     };
 
+function makeBotHttpAdapter(httpService: HttpService): BotHttpAdapter {
+  return {
+    async get<T>(url: string, headers?: Record<string, string>): Promise<T> {
+      const response = await firstValueFrom(
+        httpService.get<T>(url, headers ? { headers } : undefined),
+      );
+      return response.data;
+    },
+    async post<T>(
+      url: string,
+      body: unknown,
+      headers?: Record<string, string>,
+    ): Promise<T> {
+      const response = await firstValueFrom(
+        httpService.post<T>(url, body, headers ? { headers } : undefined),
+      );
+      return response.data;
+    },
+  };
+}
+
 @Injectable()
 export class DiscordBotManager
   extends BaseBotManager<DiscordBotInstance>
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly platform = IntegrationPlatform.DISCORD;
-  protected readonly platformName = 'Discord';
+  private readonly workflowExecutionPollIntervalMs = 2000;
+  private readonly workflowExecutionPollTimeoutMs = 300000;
   private readonly sessions = new Map<string, WorkflowSession>();
   private readonly userSettings = new Map<string, UserSettings>();
   private readonly internalApiClient: BotInternalApiClient;
   private readonly subscriptions: DiscordBotSubscriptions;
-  private readonly workflowExecutionClient: BotWorkflowExecutionClient;
+  private readonly workflowExecutionClient: DiscordWorkflowExecutionClient;
 
   constructor(
     private readonly configService: ConfigService,
@@ -95,7 +118,7 @@ export class DiscordBotManager
     this.internalApiClient = new BotInternalApiClient({
       apiKey: this.configService.API_KEY,
       apiUrl: this.configService.API_URL,
-      http: createPromiseHttpAdapter(this.httpService),
+      http: makeBotHttpAdapter(this.httpService),
       platform: this.platform,
     });
     this.subscriptions = new DiscordBotSubscriptions(
@@ -108,10 +131,12 @@ export class DiscordBotManager
           this.sendToChannel(orgId, channelId, message),
       },
     );
-    this.workflowExecutionClient = new BotWorkflowExecutionClient({
+    this.workflowExecutionClient = new DiscordWorkflowExecutionClient({
       apiKey: this.configService.API_KEY,
       apiUrl: this.configService.API_URL,
-      http: createPromiseHttpAdapter(this.httpService),
+      httpService: this.httpService,
+      pollIntervalMs: this.workflowExecutionPollIntervalMs,
+      pollTimeoutMs: this.workflowExecutionPollTimeoutMs,
     });
   }
 
@@ -948,10 +973,34 @@ export class DiscordBotManager
     }
   }
 
-  protected loadIntegration(
+  protected async fetchAndAddIntegration(integrationId: string): Promise<void> {
+    await rememberDiscordIntegration({
+      apply: (integration) => this.addIntegration(integration),
+      integrationId,
+      load: () => this.internalApiClient.fetchIntegration(integrationId),
+      logError: (error) =>
+        this.logger.error(
+          `Failed to fetch and add integration ${integrationId}:`,
+          this.sanitizeErrorForLog(error),
+        ),
+      warn: (message) => this.logger.warn(message),
+    });
+  }
+
+  protected async fetchAndUpdateIntegration(
     integrationId: string,
-  ): Promise<OrgIntegration | null> {
-    return this.internalApiClient.fetchIntegration(integrationId);
+  ): Promise<void> {
+    await rememberDiscordIntegration({
+      apply: (integration) => this.updateIntegration(integration),
+      integrationId,
+      load: () => this.internalApiClient.fetchIntegration(integrationId),
+      logError: (error) =>
+        this.logger.error(
+          `Failed to fetch and update integration ${integrationId}:`,
+          this.sanitizeErrorForLog(error),
+        ),
+      warn: (message) => this.logger.warn(message),
+    });
   }
 
   private async fetchOrgWorkflows(
