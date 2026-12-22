@@ -127,8 +127,8 @@ describe('run credit fields', () => {
     WorkflowExecutionController,
     WorkflowExecutionsController,
   ])('covers %o', (controller) => {
-    expect(Reflect.getMetadata(INTERCEPTORS_METADATA, controller)).toContain(
-      RunCreditsInterceptor,
-    );
+    expect(
+      Reflect.getMetadata(INTERCEPTORS_METADATA, controller) ?? [],
+    ).toContain(RunCreditsInterceptor);
   });
 });
