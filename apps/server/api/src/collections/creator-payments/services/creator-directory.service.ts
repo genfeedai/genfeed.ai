@@ -1,5 +1,6 @@
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ArticleFilterUtil } from '@api/helpers/utils/article-filter/article-filter.util';
+import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { PUBLIC_BRAND_WHERE } from '@api/helpers/utils/public-brand/public-brand-filter.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -56,7 +57,7 @@ export class CreatorDirectoryService {
     const publicBrand = {
       isDeleted: false,
       scope: AssetScope.PUBLIC,
-      slug: { equals: slug, mode: 'insensitive' as const },
+      slug: equalsIgnoringCase(slug),
     };
     const owner = slug
       ? await this.prisma.organization.findFirst({
