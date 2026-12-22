@@ -258,6 +258,24 @@ describe('AdminWarmupAccountsService', () => {
   });
 
   it.each(['sendInvitation', 'resendInvitation'] as const)(
+    '%s invites the lead to the prepared brand',
+    async (action) => {
+      prisma.warmupAccount.findFirst.mockResolvedValue(
+        makeWarmupAccount({
+          invitationId: 'invite_1',
+          status: WarmupAccountStatus.INVITED,
+        }),
+      );
+
+      await service[action]('warmup_1', 'operator_1');
+
+      expect(invitationService.resendInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({ brandIds: ['brand_1'] }),
+      );
+    },
+  );
+
+  it.each(['sendInvitation', 'resendInvitation'] as const)(
     '%s dispatches the email with no database transaction open',
     async (action) => {
       prisma.warmupAccount.findFirst.mockResolvedValue(
@@ -491,6 +509,7 @@ describe('AdminWarmupAccountsService', () => {
     const result = await service.sendInvitation('warmup_1', 'operator_1');
 
     expect(invitationService.resendInvitation).toHaveBeenCalledWith({
+      brandIds: ['brand_1'],
       invitationId: 'invite_1',
       invitedByUserId: 'operator_1',
       organizationId: 'org_1',
@@ -567,6 +586,7 @@ describe('AdminWarmupAccountsService', () => {
     expect(lockWarmup).toHaveBeenCalledWith(expect.anything(), 'warmup_1');
     expect(invitationService.createInvitation).toHaveBeenCalledWith(
       expect.objectContaining({
+        brandIds: ['brand_1'],
         email: 'lead@example.com',
         sendEmail: false,
       }),
@@ -610,6 +630,7 @@ describe('AdminWarmupAccountsService', () => {
     const result = await service.resendInvitation('warmup_1', 'operator_1');
 
     expect(invitationService.resendInvitation).toHaveBeenCalledWith({
+      brandIds: ['brand_1'],
       invitationId: 'invite_1',
       invitedByUserId: 'operator_1',
       organizationId: 'org_1',

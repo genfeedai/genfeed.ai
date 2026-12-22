@@ -53,6 +53,7 @@ import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { ErrorHandler } from '@utils/error/error-handler.util';
 import { Ban, Lock, RotateCw, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -96,6 +97,12 @@ function invitationStatusVariant(
     default:
       return 'default';
   }
+}
+
+/** The API's own words for a request it refused; nothing for other failures. */
+function getRefusalReason(error: unknown): string | undefined {
+  const { message, status } = ErrorHandler.extractErrorDetails(error);
+  return status === 400 ? message : undefined;
 }
 
 function canRetryInvitation(invitation: IMemberInvitation): boolean {
@@ -410,7 +417,7 @@ function MembersListContent() {
         logger.error(`Invitation ${action} failed`, error);
         notificationsService.error(
           action === 'resend'
-            ? 'Failed to retry invitation delivery'
+            ? (getRefusalReason(error) ?? 'Failed to retry invitation delivery')
             : 'Failed to revoke invitation',
         );
       } finally {

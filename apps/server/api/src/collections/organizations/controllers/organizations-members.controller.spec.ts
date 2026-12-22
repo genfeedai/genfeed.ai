@@ -87,9 +87,7 @@ describe('OrganizationsMembersController', () => {
     findAll: vi.fn(),
     findOne: vi.fn(),
     findOneSelect: delegateFindOneSelect(),
-    findMembershipRoleKey: vi.fn(),
     patch: vi.fn(),
-    resolveRoleAssignment: vi.fn(),
   };
 
   const mockOrganizationsService = {
@@ -128,7 +126,6 @@ describe('OrganizationsMembersController', () => {
 
   const mockBrandsService = {
     findAll: vi.fn(),
-    findOne: vi.fn(),
   };
 
   const mockRequestContextCacheService = {
@@ -223,7 +220,6 @@ describe('OrganizationsMembersController', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
-    vi.unstubAllEnvs();
   });
 
   it('should be defined', () => {
@@ -375,76 +371,6 @@ describe('OrganizationsMembersController', () => {
         expect.anything(),
       );
       expect(mockInvitationService.createInvitation).not.toHaveBeenCalled();
-    });
-
-    describe('without any brand', () => {
-      beforeEach(() => {
-        vi.stubEnv('GENFEED_CLOUD', 'true');
-        mockOrganizationsService.findOne.mockResolvedValue(mockOrganization);
-        mockBrandsService.findOne.mockResolvedValue({ id: 'brand_a' });
-        mockInvitationService.createInvitation.mockResolvedValue({
-          id: 'inv_123',
-        });
-      });
-
-      const invite = (dto: InviteMemberDto = inviteDto) =>
-        controller.inviteMember({} as Request, organizationId, dto, mockUser);
-
-      it('is refused for the default member role', async () => {
-        await expect(invite()).rejects.toMatchObject({
-          response: { detail: 'Pick at least one brand for this role' },
-          status: 400,
-        });
-        expect(mockInvitationService.createInvitation).not.toHaveBeenCalled();
-      });
-
-      it.each([MemberRole.CREATOR, MemberRole.ANALYTICS, MemberRole.USER])(
-        'is refused for the %s role',
-        async (roleKey) => {
-          mockMembersService.resolveRoleAssignment.mockResolvedValue({
-            roleId,
-            roleKey,
-          });
-
-          await expect(invite({ ...inviteDto, roleId })).rejects.toMatchObject({
-            status: 400,
-          });
-          expect(mockInvitationService.createInvitation).not.toHaveBeenCalled();
-        },
-      );
-
-      it.each([MemberRole.OWNER, MemberRole.ADMIN])(
-        'is sent for the %s role, which reaches every brand',
-        async (roleKey) => {
-          mockMembersService.resolveRoleAssignment.mockResolvedValue({
-            roleId,
-            roleKey,
-          });
-          mockMembersService.findMembershipRoleKey.mockResolvedValue(
-            MemberRole.OWNER,
-          );
-
-          await expect(invite({ ...inviteDto, roleId })).resolves.toMatchObject(
-            { id: 'inv_123' },
-          );
-        },
-      );
-
-      it('is sent while the organization has no brand to give', async () => {
-        mockBrandsService.findOne.mockResolvedValue(null);
-
-        await expect(invite()).resolves.toMatchObject({ id: 'inv_123' });
-        expect(mockBrandsService.findOne).toHaveBeenCalledWith({
-          isDeleted: false,
-          organizationId,
-        });
-      });
-
-      it('is sent when self-hosted, where assignments are ignored', async () => {
-        vi.stubEnv('GENFEED_CLOUD', 'false');
-
-        await expect(invite()).resolves.toMatchObject({ id: 'inv_123' });
-      });
     });
 
     it('restricts member invitations to organization owners and admins', () => {

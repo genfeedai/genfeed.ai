@@ -651,6 +651,38 @@ describe('MembersList seat limit', () => {
     });
   });
 
+  it('says why the API refused to send an invitation again', async () => {
+    const detail = 'This invitation has no brand.';
+    mocks.resendInvitation.mockRejectedValue({
+      isAxiosError: true,
+      message: 'Request failed with status code 400',
+      response: {
+        data: { errors: [{ code: '400', detail, status: '400' }] },
+        status: 400,
+      },
+    });
+    renderMembers({
+      invitations: [
+        {
+          email: 'failed@example.com',
+          id: 'inv_failed',
+          roleKey: 'user',
+          status: 'delivery-failed',
+        },
+      ],
+      pageCount: 0,
+      tier: 'scale',
+    });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retry delivery' }),
+    );
+
+    await waitFor(() => {
+      expect(mocks.notificationsError).toHaveBeenCalledWith(detail);
+    });
+  });
+
   it('summarizes a member in the row sidebar', async () => {
     mocks.isSidebarShown = true;
     renderMembers({ pageCount: 1, tier: 'scale' });
