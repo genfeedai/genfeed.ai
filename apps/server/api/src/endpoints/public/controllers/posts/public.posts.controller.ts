@@ -44,7 +44,7 @@ import type {
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
 import {
-  IngredientSerializer,
+  PublicIngredientSerializer,
   PublicPostSerializer,
 } from '@genfeedai/serializers';
 import { Public } from '@libs/decorators/public.decorator';
@@ -283,7 +283,7 @@ export class PublicPostsController {
     };
 
     const data = await this.ingredientsService.findAll(aggregate, options);
-    return serializeCollection(request, IngredientSerializer, data);
+    return serializeCollection(request, PublicIngredientSerializer, data);
   }
 
   // Wildcard param routes — keep last. Nest matches in declaration order, so a

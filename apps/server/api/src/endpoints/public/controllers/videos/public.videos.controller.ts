@@ -25,7 +25,7 @@ import type {
   JsonApiCollectionResponse,
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
-import { VideoSerializer } from '@genfeedai/serializers';
+import { PublicVideoSerializer } from '@genfeedai/serializers';
 import { ConfigService } from '@libs/config/config.service';
 import { Public } from '@libs/decorators/public.decorator';
 import { PrismaWhereQuery } from '@libs/interfaces/query.interface';
@@ -110,7 +110,7 @@ export class PublicVideosController {
     };
 
     const data = await this.videosService.findAll(aggregate, options);
-    return serializeCollection(request, VideoSerializer, data);
+    return serializeCollection(request, PublicVideoSerializer, data);
   }
 
   @Get(':videoId')
@@ -140,7 +140,7 @@ export class PublicVideosController {
       return returnNotFound(this.constructorName, videoId);
     }
 
-    return serializeSingle(request, VideoSerializer, video);
+    return serializeSingle(request, PublicVideoSerializer, video);
   }
 
   /**

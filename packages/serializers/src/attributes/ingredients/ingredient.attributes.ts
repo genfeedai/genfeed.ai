@@ -97,6 +97,46 @@ export const ingredientAttributes = createEntityAttributes([
 ]);
 
 /**
+ * The media an anonymous visitor reads from a gallery or a media page. Only what
+ * drawing it needs: never the prompt, model settings, other generation inputs or
+ * the ids of the people who made it.
+ */
+export const publicMediaAttributes = [
+  'category',
+  'status',
+  'createdAt',
+  'updatedAt',
+  'brandId',
+  'label',
+  'model',
+  'width',
+  'height',
+  'duration',
+  'cdnUrl',
+  's3Key',
+  'thumbnailUrl',
+  'mediaDelivery',
+  'altText',
+  'isHighlighted',
+  'viewCount',
+  'recreateCount',
+  'storageExpiredAt',
+];
+
+/** The parts of the metadata row a public media card or page shows. */
+export const publicMediaMetadataAttributes = [
+  'label',
+  'width',
+  'height',
+  'duration',
+  'model',
+  'modelLabel',
+  'extension',
+  'size',
+  'hasAudio',
+];
+
+/**
  * Request-only fields a Studio image or video generation sends. They are not
  * stored on the ingredient, so only generation request serializers carry them;
  * without them the JSON:API serializer silently drops the fields.

@@ -30,11 +30,11 @@ import type {
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
 import {
-  IngredientSerializer,
   LinkSerializer,
   PublicArticleSerializer,
   PublicBrandSerializer,
-  VideoSerializer,
+  PublicIngredientSerializer,
+  PublicVideoSerializer,
 } from '@genfeedai/serializers';
 import { Public } from '@libs/decorators/public.decorator';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -328,7 +328,7 @@ export class PublicBrandsController {
     };
 
     const data = await this.videosService.findAll(aggregate, options);
-    return serializeCollection(request, VideoSerializer, data);
+    return serializeCollection(request, PublicVideoSerializer, data);
   }
 
   @Get(':brandId/images')
@@ -371,7 +371,7 @@ export class PublicBrandsController {
     };
 
     const data = await this.imagesService.findAll(aggregate, options);
-    return serializeCollection(request, IngredientSerializer, data);
+    return serializeCollection(request, PublicIngredientSerializer, data);
   }
 
   @Get(':brandId/articles')
