@@ -5,6 +5,10 @@ import {
 } from '@api/server.dependencies';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import {
+  downloadPublisherAttachment,
+  type PublisherAttachment,
+} from '@api/services/integrations/_shared/publisher-media-download.util';
+import {
   BlueskyOAuthService,
   type BlueskySessionBinding,
 } from '@api/services/integrations/bluesky/services/bluesky-oauth.service';
@@ -36,7 +40,6 @@ import {
 } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { safeFetch } from '@libs/security/destination-guard';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -93,11 +96,6 @@ export interface BlueskyPostRecord {
   facets?: BlueskyFacet[];
   reply?: { parent: BlueskyStrongRef; root: BlueskyStrongRef };
   text: string;
-}
-
-export interface BlueskyMediaDownload {
-  buffer: Buffer;
-  contentType: string;
 }
 
 interface XrpcRequest {
@@ -485,59 +483,17 @@ export class BlueskyService {
   }
 
   /** Download a media file to upload as a blob, never past `maxBytes`. */
-  async downloadMedia(
+  downloadMedia(
     mediaUrl: string,
     maxBytes: number,
-  ): Promise<BlueskyMediaDownload> {
-    const configuredOrigin = new URL(this.configService.cdnUrl).origin;
-    const isConfiguredMedia = new URL(mediaUrl).origin === configuredOrigin;
-    const response = await safeFetch(
-      mediaUrl,
-      { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
-      {
-        ...(isConfiguredMedia
-          ? { allowedOrigins: [configuredOrigin], allowPrivateNetwork: true }
-          : {}),
-        maxRedirects: 0,
-      },
-    );
-    if (
-      !response.ok ||
-      !response.body ||
-      Number(response.headers.get('content-length')) > maxBytes
-    ) {
-      await response.body?.cancel();
-      throw new BadRequestException(
-        `Bluesky media could not be downloaded within the ${Math.floor(maxBytes / (1024 * 1024))} MB limit`,
-      );
-    }
-    const reader = response.body.getReader();
-    const chunks: Buffer[] = [];
-    let bytes = 0;
-    try {
-      for (;;) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        bytes += chunk.value.byteLength;
-        if (bytes > maxBytes) {
-          throw new BadRequestException(
-            `Bluesky media exceeds the ${Math.floor(maxBytes / (1024 * 1024))} MB limit`,
-          );
-        }
-        chunks.push(Buffer.from(chunk.value));
-      }
-    } finally {
-      try {
-        await reader.cancel();
-      } finally {
-        reader.releaseLock();
-      }
-    }
-    return {
-      buffer: Buffer.concat(chunks),
-      contentType:
-        response.headers.get('content-type') || 'application/octet-stream',
-    };
+  ): Promise<PublisherAttachment> {
+    return downloadPublisherAttachment({
+      configuredMediaUrl: this.configService.cdnUrl,
+      maxBytes,
+      providerName: 'Bluesky',
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      url: mediaUrl,
+    });
   }
 
   /** Largest image download the publisher will accept. */
