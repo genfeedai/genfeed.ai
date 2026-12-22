@@ -3,13 +3,13 @@ import { DistributionsController } from '@api/collections/distributions/controll
 import { DistributionsService } from '@api/collections/distributions/services/distributions.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { TelegramDistributionService } from '@api/services/distribution/telegram/telegram-distribution.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   DistributionContentType,
   DistributionPlatform,
   PublishStatus,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -286,10 +286,7 @@ describe('DistributionsController for a brand-limited key', () => {
       },
     };
     controller = new DistributionsController(
-      new DistributionsService(
-        prisma as unknown as PrismaService,
-        createMockLogger(),
-      ),
+      new DistributionsService(asPrismaService(prisma), createMockLogger()),
       {} as TelegramDistributionService,
     );
   });
