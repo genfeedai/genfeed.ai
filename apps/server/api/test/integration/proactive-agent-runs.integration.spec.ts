@@ -288,8 +288,8 @@ describe('proactive organization to strategy run and attributed draft integratio
       },
       workflow: {
         // The sweep batches the installed-template lookup into one
-        // findMany per organization page (#12272).
-        findMany: vi.fn(async () =>
+        // groupBy per organization page (#14217).
+        groupBy: vi.fn(async () =>
           installed ? [{ organizationId: 'org' }] : [],
         ),
       },
@@ -324,6 +324,7 @@ describe('proactive organization to strategy run and attributed draft integratio
       },
       workflowExecution: {
         findMany: vi.fn(async () => []),
+        groupBy: vi.fn(async () => []),
         findFirst: vi.fn(async ({ where }: { where: Row }) => {
           const resultFilter = where.result as
             | { path?: string[]; equals?: unknown }
