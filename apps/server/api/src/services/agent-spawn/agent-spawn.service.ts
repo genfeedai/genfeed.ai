@@ -1,9 +1,16 @@
+import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import {
+  isSubAgentThreadConfig,
+  stricterThreadMode,
+} from '@api/collections/agent-threads/utils/agent-thread-sub-agent.util';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import type { AgentOrchestratorService } from '@api/services/agent-orchestrator/agent-orchestrator.service';
 import { getAgentTypeConfig } from '@api/services/agent-orchestrator/constants/agent-type-config.constant';
 import type { AgentChatContext } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { SYSTEM_PROMPT_MANAGER } from '@api/services/agent-spawn/constants/spawn-system-prompt.constant';
+import { scopedWhere } from '@api/tenancy/scoped-where';
+import type { AgentThreadModeValue } from '@genfeedai/actions';
 import { AgentType } from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -16,6 +23,16 @@ export interface SpawnSubAgentParams {
   task: string;
   credentialId?: string;
   parentContext: AgentChatContext;
+  /** What the run that asks for the sub-agent is itself held to. */
+  parentLimits: {
+    agentMode?: AgentThreadModeValue;
+    creditBudget?: number;
+    threadId?: string;
+  };
+}
+
+function refusal(error: string): AgentToolResult {
+  return { creditsUsed: 0, error, success: false };
 }
 
 @Traced()
@@ -28,6 +45,7 @@ export class AgentSpawnService implements OnModuleInit {
     private readonly loggerService: LoggerService,
     private readonly contextAssemblyService: AgentContextAssemblyService,
     private readonly agentChatModelRegistry: AgentChatModelRegistryService,
+    private readonly agentThreadsService: AgentThreadsService,
     private readonly moduleRef: ModuleRef,
   ) {}
 
@@ -40,13 +58,38 @@ export class AgentSpawnService implements OnModuleInit {
     });
   }
 
+  /**
+   * The only place an agent creates another. The sub-agent keeps the user,
+   * brand and API key of its parent, never runs in a freer mode, and cannot
+   * create agents of its own.
+   */
   async spawnSubAgent(params: SpawnSubAgentParams): Promise<AgentToolResult> {
-    const { agentType, task, credentialId, parentContext } = params;
+    const { agentType, task, credentialId, parentContext, parentLimits } =
+      params;
+
+    // A sub-agent charges on its own turns, outside its parent's budget.
+    if (parentLimits.creditBudget !== undefined) {
+      return refusal('A run with a credit budget cannot start a sub-agent');
+    }
+    if (
+      await this.isSubAgentThread(
+        parentLimits.threadId,
+        parentContext.organizationId,
+      )
+    ) {
+      return refusal('A sub-agent cannot start another sub-agent');
+    }
+
+    const agentMode = stricterThreadMode(
+      parentLimits.agentMode,
+      await this.agentThreadsService.resolveSavedMode(parentContext.userId),
+    );
+    const brandId = parentContext.scope?.brandId;
 
     const typeConfig = getAgentTypeConfig(agentType);
 
     const brandContext = await this.contextAssemblyService.assembleContext({
-      brandId: parentContext.scope?.brandId,
+      brandId,
       credentialId,
       layers: {
         brandGuidance: true,
@@ -77,8 +120,11 @@ export class AgentSpawnService implements OnModuleInit {
 
     const acknowledgement = await this.orchestratorService.chat(
       {
+        agentMode,
         agentType,
+        ...(brandId ? { brandId } : {}),
         content: task,
+        isSubAgent: true,
         model:
           brandContext?.defaultModel ||
           (await this.agentChatModelRegistry.getDefaultModelKey()),
@@ -100,5 +146,19 @@ export class AgentSpawnService implements OnModuleInit {
       },
       success: true,
     };
+  }
+
+  private async isSubAgentThread(
+    threadId: string | undefined,
+    organizationId: string,
+  ): Promise<boolean> {
+    if (!threadId) {
+      return false;
+    }
+    const thread = await this.agentThreadsService.findOneSelect(
+      scopedWhere(organizationId, { id: threadId }),
+      { config: true },
+    );
+    return isSubAgentThreadConfig(thread?.config);
   }
 }
