@@ -17,7 +17,6 @@ watchpoint when its trigger is observed in metrics or product requirements.
 | Watermark concurrency cap | `activeRenders <= 2` (returns `429` above cap) | `apps/server/files/src/services/watermark-export/watermark-export.service.ts` |
 | `files-render` ECS task | `4096 CPU / 8192 MB`, on-demand `FARGATE`, `ARM64`, 0 to 1 task, started by the editor render backlog | `infra/tofu/hosted-saas/editor-render.tf` |
 | Remotion renderer | One Chromium tab per CPU as far as memory allows, at most 8: 1 on `files`, 4 on `files-render` (1080p) | `apps/server/files/src/services/remotion/render-parallelism.util.ts` |
-| FFmpeg task queue | `concurrency: 4` | `apps/server/files/src/processors/task.processor.ts` |
 | Fargate ephemeral storage (`files`) | `30 GiB` (override over 20 GiB default; shared with container layers + `public/tmp`) | `infra/tofu/hosted-saas/services.tf` |
 | ECS Application Auto Scaling | `min = 1, max = 3` (CPU 70% / Memory 75%) on `api`, `workers`, `files`; `desired_count` ignored by OpenTofu | AWS Application Auto Scaling + `infra/tofu/modules/service/main.tf` |
 
@@ -59,7 +58,7 @@ encoding and Chromium compositing (enforced by
 ### B. Fargate ephemeral disk (`30 GiB` on `files`)
 - **Current behavior:** `files` overrides Fargate's 20 GiB default to `30 GiB`
   and writes temporary inputs/outputs under `FILES_TMP_ROOT` (`public/tmp`).
-- **Why it matters:** Concurrent `task.processor` jobs (`concurrency: 4`),
+- **Why it matters:** Concurrent video (`concurrency: 2`) and image jobs,
   watermark renders (`activeRenders <= 2`, up to 1 GB downloads), and Remotion
   renders share that 30 GiB budget alongside unpacked container layers. Any task
   killed mid-job (`SIGKILL` / Spot reclaim) leaves temp files until the task

@@ -59,16 +59,13 @@ describe('FileProcessor', () => {
   };
   let ffmpegService: {
     getTempPath: ReturnType<typeof vi.fn>;
-    removeTempDir: ReturnType<typeof vi.fn>;
-    addTextOverlay: ReturnType<typeof vi.fn>;
   };
   let logger: {
     log: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
   };
   let s3Service: {
-    generateS3Key: ReturnType<typeof vi.fn>;
-    uploadFile: ReturnType<typeof vi.fn>;
+    getPresignedDownloadUrlForStoredKey: ReturnType<typeof vi.fn>;
   };
   let websocketService: { sendProgress: ReturnType<typeof vi.fn> };
 
@@ -80,19 +77,10 @@ describe('FileProcessor', () => {
       ingredientsEndpoint: 'https://api.example.com/ingredients',
     };
     ffmpegService = {
-      addTextOverlay: vi.fn().mockResolvedValue(undefined),
-      removeTempDir: vi.fn().mockResolvedValue(undefined),
       getTempPath: vi.fn((type: string, id: string) => `/tmp/${type}-${id}`),
     };
     logger = { error: vi.fn(), log: vi.fn() };
-    s3Service = {
-      generateS3Key: vi.fn((type: string, id: string) => `${type}/${id}`),
-      uploadFile: vi.fn().mockResolvedValue({
-        ETag: 'etag',
-        Key: 'files/ingredient-1',
-        Location: 'https://s3.amazonaws.com/files/ingredient-1',
-      }),
-    };
+    s3Service = { getPresignedDownloadUrlForStoredKey: vi.fn() };
     websocketService = { sendProgress: vi.fn() };
 
     processor = new FileProcessor(
@@ -116,30 +104,18 @@ describe('FileProcessor', () => {
       expect(result).toMatchObject({ success: true });
     });
 
-    it('routes cleanup-temp-files jobs to handleCleanupFiles', async () => {
-      const job = createMockJob('cleanup-temp-files', createJobData());
-
-      const result = await processor.process(job);
-
-      expect(result).toMatchObject({ success: true });
-    });
-
-    it('routes upload-to-s3 jobs to handleUploadToS3', async () => {
-      const job = createMockJob(
-        'upload-to-s3',
-        createJobData({ params: { filePath: '/tmp/output/a.mp4' } }),
-      );
-
-      const result = await processor.process(job);
-
-      expect(result).toMatchObject({ success: true });
-    });
-
-    it('throws for unknown job names', async () => {
-      const job = createMockJob('unknown-job', createJobData());
+    it.each([
+      'cleanup-temp-files',
+      'upload-to-s3',
+      'add-watermark',
+      'create-clips',
+      'add-captions-overlay',
+      'unknown-job',
+    ])('fails a queued %s job without running it', async (name) => {
+      const job = createMockJob(name, createJobData());
 
       await expect(processor.process(job)).rejects.toThrow(
-        'Unknown file job type: unknown-job',
+        `Unknown file job type: ${name}`,
       );
     });
   });
@@ -202,10 +178,16 @@ describe('FileProcessor', () => {
         }),
       );
 
+      const percents: number[] = [];
+      websocketService.sendProgress.mockImplementation(
+        (_ingredientId: string, update: { progress: number }) => {
+          percents.push(update.progress);
+        },
+      );
+
       await processor.handleDownloadFile(job);
 
-      expect(job.updateProgress).toHaveBeenCalled();
-      expect(websocketService.sendProgress).toHaveBeenCalled();
+      expect(percents).toEqual([0, 100]);
     });
 
     it('logs and rethrows when the download fails', async () => {
@@ -221,197 +203,6 @@ describe('FileProcessor', () => {
 
       await expect(processor.handleDownloadFile(job)).rejects.toThrow(
         'network down',
-      );
-      expect(logger.error).toHaveBeenCalled();
-    });
-  });
-
-  describe('handleCleanupFiles', () => {
-    it('cleans up the default temp directories', async () => {
-      const job = createMockJob('cleanup-temp-files', createJobData());
-
-      const result = await processor.handleCleanupFiles(job);
-
-      expect(result.success).toBe(true);
-      expect(ffmpegService.removeTempDir).toHaveBeenCalledWith(
-        'clips',
-        'ingredient-1',
-      );
-    });
-
-    it('also cleans the output directory when requested', async () => {
-      const job = createMockJob(
-        'cleanup-temp-files',
-        createJobData({ params: { isDeleteOutputEnabled: true } }),
-      );
-
-      await processor.handleCleanupFiles(job);
-
-      expect(ffmpegService.removeTempDir).toHaveBeenCalledWith(
-        'output',
-        'ingredient-1',
-      );
-    });
-
-    it('does not throw and returns success: false on cleanup failure', async () => {
-      ffmpegService.removeTempDir.mockRejectedValueOnce(new Error('locked'));
-      const job = createMockJob('cleanup-temp-files', createJobData());
-
-      const result = await processor.handleCleanupFiles(job);
-
-      expect(result.success).toBe(false);
-      expect(result.error).toBe('locked');
-    });
-  });
-
-  describe('handleUploadToS3', () => {
-    it('rejects a missing file path before processing', async () => {
-      const job = createMockJob('missing-path', createJobData());
-      await expect(processor.handleUploadToS3(job)).rejects.toThrow(
-        'S3 upload requires a file path',
-      );
-      expect(s3Service.uploadFile).not.toHaveBeenCalled();
-    });
-
-    it('uploads the file and returns the resulting location', async () => {
-      const job = createMockJob(
-        'upload-to-s3',
-        createJobData({
-          params: { filePath: '/tmp/output/a.mp4' },
-        }),
-      );
-
-      const result = await processor.handleUploadToS3(job);
-
-      expect(s3Service.uploadFile).toHaveBeenCalledWith(
-        'files/ingredient-1',
-        '/tmp/output/a.mp4',
-        'video/mp4',
-      );
-      expect(result.success).toBe(true);
-      expect(result.outputPath).toBe(
-        'https://s3.amazonaws.com/files/ingredient-1',
-      );
-    });
-
-    it('prefers an explicit s3Key and contentType from params', async () => {
-      const job = createMockJob(
-        'upload-to-s3',
-        createJobData({
-          params: {
-            contentType: 'image/png',
-            filePath: '/tmp/output/a.png',
-            s3Key: 'custom/key.png',
-          },
-        }),
-      );
-
-      await processor.handleUploadToS3(job);
-
-      expect(s3Service.uploadFile).toHaveBeenCalledWith(
-        'custom/key.png',
-        '/tmp/output/a.png',
-        'image/png',
-      );
-    });
-
-    it('logs and rethrows when the upload fails', async () => {
-      s3Service.uploadFile.mockRejectedValueOnce(new Error('s3 down'));
-      const job = createMockJob(
-        'upload-to-s3',
-        createJobData({ params: { filePath: '/tmp/output/a.mp4' } }),
-      );
-
-      await expect(processor.handleUploadToS3(job)).rejects.toThrow('s3 down');
-      expect(logger.error).toHaveBeenCalled();
-    });
-  });
-
-  describe('handleAddWatermark', () => {
-    it('rejects a missing file path before processing', async () => {
-      const job = createMockJob('missing-path', createJobData());
-      await expect(processor.handleAddWatermark(job)).rejects.toThrow(
-        'Watermark processing requires a file path',
-      );
-      expect(ffmpegService.addTextOverlay).not.toHaveBeenCalled();
-    });
-
-    it('adds a text overlay watermark and returns the output path', async () => {
-      const job = createMockJob(
-        'add-watermark',
-        createJobData({ params: { filePath: '/tmp/output/a.mp4' } }),
-      );
-
-      const result = await processor.handleAddWatermark(job);
-
-      expect(ffmpegService.addTextOverlay).toHaveBeenCalledWith(
-        '/tmp/output/a.mp4',
-        '/tmp/output/a_watermark.mp4',
-        '@genfeedai',
-        { position: 'bottom' },
-        expect.any(Function),
-      );
-      expect(result.success).toBe(true);
-    });
-
-    it('uses a custom watermark text when provided', async () => {
-      const job = createMockJob(
-        'add-watermark',
-        createJobData({
-          params: { filePath: '/tmp/output/a.mp4', watermarkText: 'MyBrand' },
-        }),
-      );
-
-      await processor.handleAddWatermark(job);
-
-      expect(ffmpegService.addTextOverlay).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        'MyBrand',
-        expect.any(Object),
-        expect.any(Function),
-      );
-    });
-
-    it('logs and rethrows when watermarking fails', async () => {
-      ffmpegService.addTextOverlay.mockRejectedValueOnce(
-        new Error('ffmpeg failed'),
-      );
-      const job = createMockJob(
-        'add-watermark',
-        createJobData({ params: { filePath: '/tmp/output/a.mp4' } }),
-      );
-
-      await expect(processor.handleAddWatermark(job)).rejects.toThrow(
-        'ffmpeg failed',
-      );
-    });
-  });
-
-  describe('handleCreateClips', () => {
-    it('returns a success result with the clips temp path', async () => {
-      const job = createMockJob('create-clips', createJobData());
-
-      const result = await processor.handleCreateClips(job);
-
-      expect(result.success).toBe(true);
-      expect(ffmpegService.getTempPath).toHaveBeenCalledWith(
-        'clips',
-        'ingredient-1',
-      );
-    });
-  });
-
-  describe('handleAddCaptionsOverlay', () => {
-    it('returns a success result with the output temp path', async () => {
-      const job = createMockJob('add-captions-overlay', createJobData());
-
-      const result = await processor.handleAddCaptionsOverlay(job);
-
-      expect(result.success).toBe(true);
-      expect(ffmpegService.getTempPath).toHaveBeenCalledWith(
-        'output',
-        'ingredient-1',
       );
     });
   });

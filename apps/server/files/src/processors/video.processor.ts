@@ -86,12 +86,8 @@ export class VideoProcessor extends WorkerHost {
         return await this.handlePortraitConversion(job);
       case JOB_TYPES.VIDEO_TO_AUDIO:
         return await this.handleVideoToAudio(job);
-      case JOB_TYPES.EXTRACT_FRAMES:
-        return await this.handleExtractFrames(job);
       case JOB_TYPES.EXTRACT_REFERENCE_FRAMES:
         return await this.handleExtractReferenceFrames(job);
-      case JOB_TYPES.GET_VIDEO_METADATA:
-        return await this.handleGetVideoMetadata(job);
       case JOB_TYPES.HOOK_REMIX:
         return await this.handleHookRemix(job);
       default:
@@ -840,66 +836,6 @@ export class VideoProcessor extends WorkerHost {
     }
   }
 
-  async handleExtractFrames(job: Job<VideoJobData>): Promise<JobResult> {
-    const { ingredientId, params } = job.data;
-    this.logger.log(
-      `Processing extract frames job ${job.id} for ingredient ${ingredientId}`,
-    );
-
-    try {
-      const inputPath = params.inputPath;
-      if (!inputPath) {
-        throw new Error('Frame extraction requires an input path');
-      }
-      const outputDir =
-        params.outputDir ||
-        this.ffmpegService.getTempPath('frames', ingredientId);
-
-      // Ensure output directory exists
-      if (!fs.existsSync(outputDir)) {
-        fs.mkdirSync(outputDir, { recursive: true });
-      }
-
-      const requestedFrameCount = params.frameCount || 5;
-
-      // Get video duration to calculate evenly spaced frame timestamps
-      const metadata = await this.ffmpegService.getVideoMetadata(inputPath);
-      const duration = Number.parseFloat(metadata.format?.duration ?? '0');
-
-      if (duration <= 0) {
-        // Fallback: extract a single frame at t=0 if duration unknown
-        const framePath = path.join(outputDir, 'frame_0.jpg');
-        await this.ffmpegService.extractFrame(inputPath, framePath, 0);
-        return { frameCount: 1, outputPath: outputDir, success: true };
-      }
-
-      // Calculate evenly spaced timestamps, avoiding the very start/end
-      const frameCount = Math.min(requestedFrameCount, Math.floor(duration));
-      const interval = duration / (frameCount + 1);
-
-      for (let i = 0; i < frameCount; i++) {
-        const timestamp = interval * (i + 1);
-        const framePath = path.join(outputDir, `frame_${i}.jpg`);
-        await this.ffmpegService.extractFrame(inputPath, framePath, timestamp);
-      }
-
-      return {
-        frameCount,
-        outputPath: outputDir,
-        success: true,
-      };
-    } catch (error: unknown) {
-      // A directory the caller named is theirs to remove.
-      if (!params.outputDir) {
-        await this.ffmpegService.removeTempDir('frames', ingredientId);
-      }
-      this.logger.error(`Extract frames failed for job ${job.id}:`, error);
-      const message = getErrorMessage(error);
-      await this.videoCompletionPublisher.publishFinalFailure(job, message);
-      throw error;
-    }
-  }
-
   async handleExtractReferenceFrames(
     job: Job<VideoJobData>,
   ): Promise<JobResult> {
@@ -914,31 +850,6 @@ export class VideoProcessor extends WorkerHost {
       });
 
     return { referenceFrames, success: true };
-  }
-
-  async handleGetVideoMetadata(job: Job<VideoJobData>): Promise<JobResult> {
-    const { ingredientId, params } = job.data;
-    this.logger.log(
-      `Processing get video metadata job ${job.id} for ingredient ${ingredientId}`,
-    );
-
-    try {
-      const videoPath = params.videoPath;
-      if (!videoPath) {
-        throw new Error('Video metadata extraction requires a video path');
-      }
-      const metadata = await this.ffmpegService.getVideoMetadata(videoPath);
-
-      return {
-        metadata,
-        success: true,
-      };
-    } catch (error: unknown) {
-      this.logger.error(`Get video metadata failed for job ${job.id}:`, error);
-      const message = getErrorMessage(error);
-      await this.videoCompletionPublisher.publishFinalFailure(job, message);
-      throw error;
-    }
   }
 
   async handleHookRemix(job: Job<VideoJobData>): Promise<JobResult> {

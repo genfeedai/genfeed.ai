@@ -1,7 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { ImageProcessor } from '@files/processors/image.processor';
 import type { FilesPortraitBlurService } from '@files/services/files/blur/files-portrait-blur.service';
-import type { FilesService } from '@files/services/files/files.service';
 import type { FilesImageToVideoService } from '@files/services/files/image-to-video/files-image-to-video.service';
 import type { FilesKenBurnsEffectService } from '@files/services/files/ken-burns/files-ken-burns-effect.service';
 import type { FilesSplitScreenService } from '@files/services/files/split/files-split-screen.service';
@@ -9,12 +7,6 @@ import type { WebSocketService } from '@files/services/websocket/websocket.servi
 import type { ImageJobData } from '@files/shared/interfaces/job.interface';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import type { Job } from 'bullmq';
-
-vi.mock('node:fs/promises', () => ({
-  mkdir: vi.fn().mockResolvedValue(undefined),
-  readFile: vi.fn().mockResolvedValue(Buffer.from('source-image')),
-  writeFile: vi.fn().mockResolvedValue(undefined),
-}));
 
 type MockJob = {
   data: ImageJobData;
@@ -29,7 +21,7 @@ const createJobData = (overrides?: Partial<ImageJobData>): ImageJobData => ({
   metadata: { websocketUrl: '/ws/images' },
   organizationId: 'org-1',
   params: {},
-  type: 'resize-image',
+  type: 'image-to-video',
   userId: 'user-1',
   ...overrides,
 });
@@ -61,10 +53,6 @@ describe('ImageProcessor', () => {
   let filesPortraitBlurService: {
     applyPortraitBlur: ReturnType<typeof vi.fn>;
   };
-  let filesService: {
-    getPath: ReturnType<typeof vi.fn>;
-    resizeImage: ReturnType<typeof vi.fn>;
-  };
   let logger: MockLogger;
 
   beforeEach(() => {
@@ -84,10 +72,6 @@ describe('ImageProcessor', () => {
     filesPortraitBlurService = {
       applyPortraitBlur: vi.fn().mockResolvedValue('/tmp/portrait.mp4'),
     };
-    filesService = {
-      getPath: vi.fn().mockReturnValue('/tmp/images/ingredient-1'),
-      resizeImage: vi.fn().mockResolvedValue(Buffer.from('resized-image')),
-    };
     logger = createMockLogger();
 
     processor = new ImageProcessor(
@@ -96,7 +80,6 @@ describe('ImageProcessor', () => {
       filesKenBurnsEffectService as unknown as FilesKenBurnsEffectService,
       filesSplitScreenService as unknown as FilesSplitScreenService,
       filesPortraitBlurService as unknown as FilesPortraitBlurService,
-      filesService as unknown as FilesService,
       logger,
     );
   });
@@ -217,62 +200,13 @@ describe('ImageProcessor', () => {
     });
   });
 
-  it('resizes image jobs and writes the output file', async () => {
-    const job = createJob('resize-image', {
-      params: {
-        height: 600,
-        inputPath: '/tmp/source.jpg',
-        width: 800,
-      },
-    });
-
-    const result = await processor.handleResizeImage(
-      job as unknown as Job<ImageJobData>,
-    );
-
-    expect(readFile).toHaveBeenCalledWith('/tmp/source.jpg');
-    expect(filesService.resizeImage).toHaveBeenCalledWith(
-      Buffer.from('source-image'),
-      { height: 600, width: 800 },
-    );
-    expect(mkdir).toHaveBeenCalledWith('/tmp/images/ingredient-1', {
-      recursive: true,
-    });
-    expect(writeFile).toHaveBeenCalledWith(
-      '/tmp/images/ingredient-1/job-1-resized.jpg',
-      Buffer.from('resized-image'),
-    );
-    expect(result).toEqual({
-      height: 600,
-      outputPath: '/tmp/images/ingredient-1/job-1-resized.jpg',
-      size: Buffer.from('resized-image').length,
-      success: true,
-      width: 800,
-    });
-  });
-
-  it('returns a structured error when resize inputPath is missing', async () => {
-    const job = createJob('resize-image', {
-      params: {
-        height: 600,
-        width: 800,
-      },
-    });
-
-    const result = await processor.handleResizeImage(
-      job as unknown as Job<ImageJobData>,
-    );
-
-    expect(result).toEqual({
-      error: 'inputPath is required',
-      success: false,
-    });
-    expect(readFile).not.toHaveBeenCalled();
-    expect(webSocketService.emitError).toHaveBeenCalledWith(
-      '/ws/images',
-      'inputPath is required',
-      'user-1',
-      undefined,
-    );
-  });
+  it.each(['resize-image', 'unknown-job'])(
+    'fails a queued %s job without running it',
+    async (name) => {
+      await expect(
+        processor.process(createJob(name) as unknown as Job<ImageJobData>),
+      ).rejects.toThrow(`Unknown image job type: ${name}`);
+      expect(webSocketService.emitSuccess).not.toHaveBeenCalled();
+    },
+  );
 });

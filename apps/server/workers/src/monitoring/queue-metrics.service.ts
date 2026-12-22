@@ -37,7 +37,6 @@ const FILE_QUEUE_NAMES = [
   'editor-render',
   'file-processing',
   'image-processing',
-  'task-processing',
   'video-processing',
   'youtube-processing',
 ] as const;
