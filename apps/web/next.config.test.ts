@@ -14,6 +14,13 @@ import rootPackage from '../../package.json' with { type: 'json' };
 import config from './next.config';
 import appPackage from './package.json' with { type: 'json' };
 
+// The shared `config` import below is read once, so pin the deployment it is
+// built for: a developer's env file or shell may turn Cloud mode on.
+vi.hoisted(() => {
+  vi.stubEnv('GENFEED_CLOUD', '0');
+  vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', '0');
+});
+
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appDir, '../..');
 
