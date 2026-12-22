@@ -6,7 +6,9 @@ import {
   buildIntegrationPageJsonLd,
   buildIntegrationTitle,
 } from '@public/integrations/[slug]/page';
+import { generateMetadata as generateIntegrationsMetadata } from '@public/integrations/page';
 import { serviceLandingConfigBySlug } from '@web-components/landing/service-landings.data';
+import type { ResolvingMetadata } from 'next';
 import { describe, expect, it } from 'vitest';
 import sitemap from '../../app/sitemap';
 import agentManifest from '../../public/.well-known/agent.json';
@@ -243,6 +245,26 @@ describe.runIf(IS_YOUTUBE_APP_ONLY)('YouTube stays in the Genfeed app', () => {
             ),
         ),
     ).toEqual([]);
+  });
+
+  it('is excluded where the llms files say agents publish to channels', () => {
+    for (const file of [buildLlmsIndex(), buildLlmsFull(null)]) {
+      expect(
+        file
+          .split('\n')
+          .find((line) => /^Genfeed is .*Agents connect over MCP/.test(line)),
+      ).toMatch(APP_ONLY);
+    }
+  });
+
+  it('is not covered by an agent claim in the integrations page title', async () => {
+    const metadata = await generateIntegrationsMetadata(
+      {},
+      Promise.resolve({}) as unknown as ResolvingMetadata,
+    );
+
+    expect(JSON.stringify(metadata.title)).toContain('Integrations');
+    expect(findOutsideCallers(metadata.title)).toEqual([]);
   });
 
   it('is marked app-only in the publishing answer of every FAQ', () => {
