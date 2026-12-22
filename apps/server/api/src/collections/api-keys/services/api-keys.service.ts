@@ -18,7 +18,10 @@ import {
   writeVerifiedKeyCache,
 } from '@api/collections/api-keys/utils/api-key-verify-cache.util';
 import { assertBrandKitWriteGrant } from '@api/collections/api-keys/utils/brand-kit-write-grant.util';
-import { findRecordOutsideBrands } from '@api/collections/api-keys/utils/find-record-outside-brands.util';
+import {
+  findRecordOutsideBrands,
+  type RecordOutsideBrands,
+} from '@api/collections/api-keys/utils/find-record-outside-brands.util';
 import {
   isStandardMcpGrant,
   withoutModuleScopes,
@@ -208,7 +211,7 @@ export class ApiKeysService extends BaseService<
     organizationId: string,
     allowedBrandIds: readonly string[],
     ids: readonly string[],
-  ): Promise<'Ingredient' | 'Post' | null> {
+  ): Promise<RecordOutsideBrands | null> {
     return findRecordOutsideBrands(
       this.prisma,
       organizationId,

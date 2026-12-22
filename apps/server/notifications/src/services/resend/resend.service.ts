@@ -72,6 +72,13 @@ const RESEND_RETRYABILITY_OVERRIDES: Partial<
 
 const RETRYABLE_RESEND_STATUS_CODES = new Set([408, 425, 429]);
 
+/**
+ * The SDK sets no deadline of its own. One delivery, settings lookup included,
+ * stays under the 10s the API waits for it, so a stalled provider is answered
+ * as unconfirmed before that.
+ */
+const RESEND_REQUEST_TIMEOUT_MS = 8_000;
+
 export const RESEND_DEFAULT_FROM = 'Genfeed <no-reply@send.genfeed.ai>';
 export const RESEND_DEVELOPMENT_FROM = 'Genfeed <beth.t@example.com>';
 
@@ -185,10 +192,15 @@ export class ResendService {
       return { results: messages.map(() => unavailable) };
     try {
       const resend = new Resend(this.configService.get('RESEND_API_KEY') || '');
+      const signal = AbortSignal.timeout(RESEND_REQUEST_TIMEOUT_MS);
       const settings = await this.runtimeSettings.get();
       const { data, error } = await resend.batch.send(
         messages.map((message) => this.emailOptions(message, settings)),
-        { batchValidation: 'permissive', idempotencyKey },
+        {
+          batchValidation: 'permissive',
+          idempotencyKey,
+          signal,
+        },
       );
       if (error) throw ResendEmailDeliveryError.fromResponse(error);
 
@@ -255,11 +267,15 @@ export class ResendService {
 
     try {
       const resend = new Resend(this.configService.get('RESEND_API_KEY') || '');
+      const signal = AbortSignal.timeout(RESEND_REQUEST_TIMEOUT_MS);
       const response = await resend.emails.send(
         this.emailOptions(payload, await this.runtimeSettings.get()),
-        payload.idempotencyKey
-          ? { idempotencyKey: payload.idempotencyKey }
-          : undefined,
+        {
+          ...(payload.idempotencyKey
+            ? { idempotencyKey: payload.idempotencyKey }
+            : {}),
+          signal,
+        },
       );
 
       if (response.error) {
