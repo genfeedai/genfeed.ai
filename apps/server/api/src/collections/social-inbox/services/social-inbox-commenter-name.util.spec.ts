@@ -5,25 +5,18 @@ import {
 } from '@api/collections/social-inbox/services/social-inbox-commenter-name.util';
 import { describe, expect, it } from 'vitest';
 
-function fastestMs(text: string): number {
-  let fastest = Number.POSITIVE_INFINITY;
-  for (let run = 0; run < 3; run += 1) {
-    const startedAt = performance.now();
-    fillCommenterName(text);
-    fastest = Math.min(fastest, performance.now() - startedAt);
-  }
-  return fastest;
-}
-
 describe('fillCommenterName', () => {
-  it('takes time in step with the length of a run of spaces', () => {
-    const textWith = (spaces: number) =>
-      `Hi${' '.repeat(spaces)}there {{name}}`;
-    const small = fastestMs(textWith(10_000));
-    const large = fastestMs(textWith(40_000));
+  it('stays fast on a long run of spaces', () => {
+    const text = `Hi${' '.repeat(100_000)}there {{name}}`;
 
-    // Four times the input: about 4x when linear, about 16x when quadratic.
-    expect(large).toBeLessThan(Math.max(small, 25) * 10);
+    const startedAt = performance.now();
+    const filled = fillCommenterName(text);
+    const elapsedMs = performance.now() - startedAt;
+
+    // Linear work takes a few milliseconds here; backtracking over the run
+    // takes several seconds, so the bound holds on a slow or busy machine.
+    expect(elapsedMs).toBeLessThan(1_000);
+    expect(filled).toBe(`Hi${' '.repeat(100_000)}there`);
   }, 120_000);
 
   it('drops every run of spaces before a placeholder', () => {
