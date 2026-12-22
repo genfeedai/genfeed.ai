@@ -320,3 +320,47 @@ describe('isMcpAgentConfirmedTool', () => {
     }
   });
 });
+
+describe('outbound tools that can also turn something off', () => {
+  const resolve = (
+    mode: 'auto' | 'manual' | 'plan' | undefined,
+    action: string,
+  ) =>
+    resolveEffectiveMutationPolicy(
+      'manage_livestream_bot',
+      mode,
+      getDeclaredMutationPolicy('manage_livestream_bot'),
+      { action },
+    );
+
+  it('asks before anything that reaches live chat, in every mode', () => {
+    for (const mode of ['auto', 'manual', 'plan', undefined] as const) {
+      for (const action of [
+        'start_session',
+        'resume_session',
+        'set_override',
+        'send_now',
+      ]) {
+        expect(resolve(mode, action)).toBe('approval-required');
+      }
+    }
+  });
+
+  it('runs turning the bot off at once, in every mode', () => {
+    for (const mode of ['auto', 'manual', 'plan', undefined] as const) {
+      expect(resolve(mode, 'pause_session')).toBe('direct');
+      expect(resolve(mode, 'stop_session')).toBe('direct');
+    }
+  });
+
+  it('asks when the action argument is missing or unknown', () => {
+    expect(resolve('auto', 'something_else')).toBe('approval-required');
+    expect(
+      resolveEffectiveMutationPolicy(
+        'manage_livestream_bot',
+        'auto',
+        'approval-required',
+      ),
+    ).toBe('approval-required');
+  });
+});
