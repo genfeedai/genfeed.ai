@@ -87,9 +87,11 @@ export class BotsLivestreamDeliveryService {
     const organizationId = bot.organizationId;
 
     const credential = await this.prisma.credential.findFirst({
+      // A brand's bot posts only from that brand's accounts.
       where: scopedWhere(organizationId, {
         id: credentialId,
         isConnected: true,
+        ...(bot.brandId ? { brandId: bot.brandId } : {}),
       }),
     });
 

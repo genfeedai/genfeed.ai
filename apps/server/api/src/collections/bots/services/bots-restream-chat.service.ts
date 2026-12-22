@@ -340,10 +340,12 @@ export class BotsRestreamChatService {
 
     const credentialId = bot.livestreamSettings?.restreamCredentialId;
     if (credentialId) {
+      // A brand's bot reads only that brand's accounts.
       const byId = await this.credentialsService.findOne({
         id: credentialId,
         isDeleted: false,
         organizationId: bot.organizationId,
+        ...(bot.brandId ? { brandId: bot.brandId } : {}),
       });
       if (byId) {
         return byId as Record<string, unknown>;
