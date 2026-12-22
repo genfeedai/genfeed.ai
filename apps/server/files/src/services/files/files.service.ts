@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -8,6 +8,10 @@ import {
   guardFfmpegArgs,
   guardFfprobeArgs,
 } from '@files/services/ffmpeg/helpers/ffmpeg-input-guard.helper';
+import {
+  FFPROBE_TIMEOUT_MS,
+  runMediaProcess,
+} from '@files/services/ffmpeg/helpers/media-process.helper';
 import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import type { SlideText } from '@files/shared/interfaces/caption.interface';
 import type { FFprobeData } from '@files/shared/interfaces/ffmpeg.interfaces';
@@ -128,18 +132,14 @@ export class FilesService {
   }
 
   private async runFfmpeg(args: string[]): Promise<void> {
-    const guardedArgs = await guardFfmpegArgs(args);
-    return new Promise((resolve, reject) => {
-      const proc = spawn(ffmpegPath || '', guardedArgs);
-      proc.on('close', (code: unknown) => {
-        if (code === 0) {
-          resolve();
-        } else {
-          reject(new Error(`ffmpeg exited with code ${code}`));
-        }
-      });
-      proc.on('error', reject);
+    const { code } = await runMediaProcess({
+      args: await guardFfmpegArgs(args),
+      command: ffmpegPath || '',
+      isProgressWatched: true,
     });
+    if (code !== 0) {
+      throw new Error(`ffmpeg exited with code ${code}`);
+    }
   }
 
   public async prepareAllFiles(
@@ -695,6 +695,7 @@ export class FilesService {
           ],
           videoPath,
         ),
+        { killSignal: 'SIGKILL', timeout: FFPROBE_TIMEOUT_MS },
       );
       return JSON.parse(stdout);
     } catch (error: unknown) {

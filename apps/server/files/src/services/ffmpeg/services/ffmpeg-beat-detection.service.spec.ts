@@ -6,6 +6,10 @@ import {
   distanceToNearest,
   renderClickTrack,
 } from '@files/services/ffmpeg/helpers/beat-grid.fixture';
+import {
+  MEDIA_STALL_TIMEOUT_MS,
+  MediaProcessTimeoutError,
+} from '@files/services/ffmpeg/helpers/media-process.helper';
 import { FFmpegBeatDetectionService } from '@files/services/ffmpeg/services/ffmpeg-beat-detection.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -40,6 +44,29 @@ function decoderProcess(pcm: Buffer, code = 0, stderr = '') {
     if (stderr) process.stderr.emit('data', Buffer.from(stderr));
     process.emit('close', code);
   });
+  return process;
+}
+
+/** A decoder that reports nothing and only exits once it is signalled. */
+function stalledDecoderProcess() {
+  const process = new EventEmitter() as EventEmitter & {
+    kill: (signal: NodeJS.Signals) => boolean;
+    stderr: EventEmitter;
+    stdio: EventEmitter[];
+    stdout: EventEmitter;
+  };
+  process.stdout = new EventEmitter();
+  process.stderr = new EventEmitter();
+  process.stdio = [
+    new EventEmitter(),
+    process.stdout,
+    process.stderr,
+    new EventEmitter(),
+  ];
+  process.kill = (signal) => {
+    queueMicrotask(() => process.emit('close', null, signal));
+    return true;
+  };
   return process;
 }
 
@@ -132,6 +159,29 @@ describe('FFmpegBeatDetectionService', () => {
     await expect(service.analyzeBeat('/tmp/broken.mp3')).rejects.toThrow(
       'Invalid data found',
     );
+  });
+
+  it('stops a decoder that makes no progress', async () => {
+    vi.useFakeTimers();
+    try {
+      spawnMock.mockImplementation(() => stalledDecoderProcess());
+      let outcome: unknown;
+      service.analyzeBeat('/tmp/stalled.mp3').then(
+        (result) => {
+          outcome = result;
+        },
+        (error: unknown) => {
+          outcome = error;
+        },
+      );
+      await vi.waitFor(() => expect(spawnMock).toHaveBeenCalled());
+
+      await vi.advanceTimersByTimeAsync(MEDIA_STALL_TIMEOUT_MS);
+
+      expect(outcome).toBeInstanceOf(MediaProcessTimeoutError);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('propagates path validation errors before spawning any process', async () => {
