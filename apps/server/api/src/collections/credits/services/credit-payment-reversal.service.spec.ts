@@ -123,7 +123,14 @@ describe('CreditPaymentReversalService', () => {
     service = new CreditPaymentReversalService(
       prisma,
       {
-        resolveForOrganization: async () => ({ id: 'ba_1' }),
+        // Every caller is inside `runInTransaction`, which hands out `prisma`
+        // and holds the only free connection.
+        resolveForOrganization: async (_: string, client?: unknown) => {
+          if (client !== prisma) {
+            throw new Error('No free connection outside the transaction');
+          }
+          return { id: 'ba_1' };
+        },
       } as unknown as BillingAccountsService,
       {
         applyDelta: async (_: string, input: { balanceDelta: number }) => {
