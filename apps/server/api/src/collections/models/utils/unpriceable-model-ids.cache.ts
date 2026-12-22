@@ -3,6 +3,7 @@ import {
   unpriceableModelsScope,
 } from '@api/collections/models/utils/model-pricing-attention.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
 
 /**
  * How long a classification stays valid. A model that turns unpriceable is
@@ -26,7 +27,10 @@ interface CachedClassification {
  * the same load, and a load that fails is not kept.
  */
 export class UnpriceableModelIdsCache {
-  private readonly entries = new Map<string, CachedClassification>();
+  private readonly entries = new BrandGuardedMap<
+    string,
+    CachedClassification
+  >();
 
   constructor(private readonly now: () => number = Date.now) {}
 

@@ -1,7 +1,8 @@
+import type { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import type { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import type { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { AgentSpawnService } from '@api/services/agent-spawn/agent-spawn.service';
-import { AgentType } from '@genfeedai/contracts';
+import { AgentThreadMode, AgentType } from '@genfeedai/contracts';
 import { DEFAULT_AGENT_CHAT_MODEL_KEY } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ModuleRef } from '@nestjs/core';
@@ -29,6 +30,18 @@ interface BrandContext {
 
 describe('AgentSpawnService', () => {
   const parentContext = { organizationId: 'org-1', userId: 'user-1' };
+  const spawn = (
+    overrides: Partial<Parameters<AgentSpawnService['spawnSubAgent']>[0]> = {},
+  ) =>
+    service.spawnSubAgent({
+      agentType: AgentType.X_CONTENT,
+      parentContext,
+      parentLimits: {},
+      task: 'Draft an X thread',
+      ...overrides,
+    });
+  let savedMode: AgentThreadMode;
+  let threadConfigs: Record<string, Record<string, unknown>>;
 
   let brandContext: BrandContext;
   let contextRequests: Array<Record<string, unknown>>;
@@ -45,6 +58,8 @@ describe('AgentSpawnService', () => {
     contextRequests = [];
     turns = [];
     lookups = [];
+    savedMode = AgentThreadMode.AUTO;
+    threadConfigs = {};
 
     const orchestrator = {
       chat: async (
@@ -83,6 +98,12 @@ describe('AgentSpawnService', () => {
       {
         getDefaultModelKey: async () => DEFAULT_AGENT_CHAT_MODEL_KEY,
       } as unknown as AgentChatModelRegistryService,
+      {
+        findOneSelect: async (where: { id: string }) => ({
+          config: threadConfigs[where.id] ?? {},
+        }),
+        resolveSavedMode: async () => savedMode,
+      } as unknown as AgentThreadsService,
       moduleRef as unknown as ModuleRef,
     );
     await service.onModuleInit();
@@ -99,6 +120,7 @@ describe('AgentSpawnService', () => {
       agentType: AgentType.X_CONTENT,
       credentialId: 'credential-1',
       parentContext,
+      parentLimits: {},
       task: 'Draft an X thread',
     });
 
@@ -131,6 +153,7 @@ describe('AgentSpawnService', () => {
       agentType: AgentType.X_CONTENT,
       credentialId: 'credential-1',
       parentContext,
+      parentLimits: {},
       task: 'Draft an X thread',
     });
 
@@ -161,9 +184,69 @@ describe('AgentSpawnService', () => {
     await service.spawnSubAgent({
       agentType: AgentType.X_CONTENT,
       parentContext,
+      parentLimits: {},
       task: 'Draft an X thread',
     });
 
     expect(turns[0]?.request.model).toBe('anthropic/claude-sonnet-5');
+  });
+
+  describe('the sub-agent is held to its parent', () => {
+    const { AUTO, MANUAL, PLAN } = AgentThreadMode;
+
+    it.each([
+      [MANUAL, AUTO, MANUAL],
+      [MANUAL, PLAN, MANUAL],
+      [PLAN, AUTO, PLAN],
+      [PLAN, MANUAL, MANUAL],
+      [AUTO, MANUAL, MANUAL],
+      [AUTO, PLAN, PLAN],
+      [AUTO, AUTO, AUTO],
+      [undefined, PLAN, PLAN],
+    ])(
+      'runs a %s parent with a %s default in %s mode',
+      async (parent, saved, expected) => {
+        savedMode = saved;
+
+        await spawn({ parentLimits: { agentMode: parent } });
+
+        expect(turns[0]?.request.agentMode).toBe(expected);
+      },
+    );
+
+    it('starts in the brand of its parent', async () => {
+      await spawn({
+        parentContext: {
+          ...parentContext,
+          scope: { brandId: 'brand-7' } as never,
+        },
+      });
+
+      expect(turns[0]?.request.brandId).toBe('brand-7');
+    });
+
+    it('marks its thread as a sub-agent thread', async () => {
+      await spawn();
+
+      expect(turns[0]?.request.isSubAgent).toBe(true);
+    });
+
+    it('is not started by a run with a credit budget', async () => {
+      const result = await spawn({ parentLimits: { creditBudget: 50 } });
+
+      expect(result.success).toBe(false);
+      expect(turns).toEqual([]);
+    });
+
+    it('cannot start a sub-agent of its own', async () => {
+      threadConfigs['sub-thread'] = { isSubAgent: true };
+
+      const result = await spawn({
+        parentLimits: { threadId: 'sub-thread' },
+      });
+
+      expect(result.success).toBe(false);
+      expect(turns).toEqual([]);
+    });
   });
 });

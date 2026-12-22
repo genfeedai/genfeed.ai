@@ -378,13 +378,23 @@ describe('AgentThreadsService Prisma row contract', () => {
       new Map([
         [
           'thread-1',
-          [
-            {
-              createdAt: '2026-08-19T11:00:00.000Z',
-              thumbnailUrl: 'https://cdn.test/portrait.webp',
-              url: 'https://cdn.test/portrait.png',
-            },
-          ],
+          {
+            assets: [
+              {
+                createdAt: '2026-08-19T11:30:00.000Z',
+                durationSeconds: 24,
+                kind: 'video',
+                url: 'https://cdn.test/reel',
+              },
+              {
+                createdAt: '2026-08-19T11:00:00.000Z',
+                kind: 'image',
+                thumbnailUrl: 'https://cdn.test/portrait.webp',
+                url: 'https://cdn.test/portrait.png',
+              },
+            ],
+            count: 9,
+          },
         ],
       ]),
     );
@@ -404,6 +414,21 @@ describe('AgentThreadsService Prisma row contract', () => {
     expect(result.docs[0]).toEqual(
       expect.objectContaining({
         brandLabel: 'Curie',
+        generatedAssets: {
+          count: 9,
+          latest: [
+            {
+              durationSeconds: 24,
+              kind: 'video',
+              url: 'https://cdn.test/reel',
+            },
+            {
+              kind: 'image',
+              thumbnailUrl: 'https://cdn.test/portrait.webp',
+              url: 'https://cdn.test/portrait.png',
+            },
+          ],
+        },
         lastAssistantPreview: 'Three portraits are ready',
         lastGeneratedAssetThumbnailUrl: 'https://cdn.test/portrait.webp',
         lastGeneratedAssetUrl: 'https://cdn.test/portrait.png',

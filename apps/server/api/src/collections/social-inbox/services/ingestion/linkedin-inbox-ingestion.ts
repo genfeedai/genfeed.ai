@@ -1,3 +1,4 @@
+import type { AccountIdentity } from '@api/collections/credentials/utils/same-account.util';
 import {
   OWNED_INBOX_POST_ORDER_BY,
   ownedPublicInboxPostFilter,
@@ -22,14 +23,11 @@ import { Platform, SocialConversationType } from '@genfeedai/contracts';
 import type { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
 
-interface LinkedInInboxCredential {
-  brandId: string | null;
+interface LinkedInInboxCredential extends AccountIdentity {
   externalHandle?: string | null;
-  externalId?: string | null;
   externalName?: string | null;
   grantedScopes?: string[] | null;
   grantedScopesCapturedAt?: Date | null;
-  id: string;
   label?: string | null;
   userId?: string | null;
   username?: string | null;
@@ -113,7 +111,7 @@ export const ingestLinkedInInboxComments = traced(
         take: 20,
         where: scopedWhere(
           scope.organizationId,
-          ownedPublicInboxPostFilter(Platform.LINKEDIN, credential.id, brandId),
+          ownedPublicInboxPostFilter(Platform.LINKEDIN, credential),
         ),
       });
 

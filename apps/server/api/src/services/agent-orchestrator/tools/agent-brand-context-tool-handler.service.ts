@@ -1,3 +1,4 @@
+import { hasHiddenYoutubeHistory } from '@api/action-origin/youtube-app-only.records';
 import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { AgentBrandContextSnapshotService } from '@api/services/agent-orchestrator/agent-brand-context-snapshot.service';
@@ -5,8 +6,12 @@ import { WRITING_RULES_HINT } from '@api/services/agent-orchestrator/constants/w
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import { fenceUntrustedContent } from '@api/services/agent-orchestrator/utils/agent-untrusted-content.util';
-import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
+import {
+  briefFallbackNotice,
+  withoutProfileExamples,
+} from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { buildBrandVideoFinishing } from '@genfeedai/contracts/api-types/contracts/brand-video-finishing.contract';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
@@ -112,6 +117,7 @@ export class AgentBrandContextToolHandler {
     private readonly harnessGenerationService: HarnessGenerationService,
     private readonly revisions: BrandOsRevisionsService,
     private readonly brandsService: BrandsService,
+    private readonly prisma: PrismaService,
   ) {}
 
   execute(
@@ -212,7 +218,14 @@ export class AgentBrandContextToolHandler {
       userId: ctx.userId,
     });
     // Private packs are applied on the server; a client reads their ids only.
-    const clientBrief = brief ? redactPrivateBrief(brief) : brief;
+    // The profile's example lines may quote posts from YouTube, and it does not
+    // say which, so an outside caller gets the rules without them.
+    const readable =
+      brief &&
+      (await hasHiddenYoutubeHistory(this.prisma, ctx.organizationId, brandId))
+        ? withoutProfileExamples(brief)
+        : brief;
+    const clientBrief = readable ? redactPrivateBrief(readable) : readable;
     const text = this.harnessGenerationService.formatBrief(clientBrief).trim();
 
     if (!brief || !clientBrief || !text) {

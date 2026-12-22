@@ -28,6 +28,7 @@ import {
   suppressWorkflowOutcomeNotification,
 } from '@api/collections/workflow-executions/services/workflow-execution-outcome.util';
 import { resolveCustomerExecutionScope } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
+import { forEachRunningExecution } from '@api/collections/workflow-executions/services/workflow-execution-running-scan.util';
 import {
   composeEtaMetadata,
   readOptionalNumber,
@@ -341,39 +342,17 @@ export class WorkflowExecutionsService extends BaseService<
 
   /**
    * List executions currently paused at a review gate (a `pendingApproval`
-   * lives in the result metadata and the run is still RUNNING). Ordered oldest
-   * first so the timeout sweep sees the longest-waiting gates first. The
-   * RUNNING set is dominated by paused reviews (active runs are short-lived),
-   * so a bounded scan + in-memory metadata parse is both correct and cheap and
+   * lives in the result metadata and the run is still RUNNING), oldest first.
+   * Every running row is scanned and its metadata parsed in memory, which
    * avoids brittle nested-JSON path operators. Awaiting review is a sub-state
    * of RUNNING (`WORKFLOW_EXECUTION_SUB_STATE_PARENT` in contracts).
    */
   @HandleErrors('list pending review-gate executions', 'workflow-executions')
-  async findPendingReviewGateExecutions(
-    limit = 500,
-  ): Promise<PendingReviewGateExecution[]> {
-    const rows = (await this.prisma.workflowExecution.findMany({
-      orderBy: { createdAt: 'asc' },
-      select: {
-        id: true,
-        organizationId: true,
-        result: true,
-        workflowId: true,
-      },
-      take: limit,
-      where: {
-        isDeleted: false,
-        status: PrismaWorkflowExecutionStatus.RUNNING,
-      },
-    })) as Array<{
-      id: string;
-      organizationId: string;
-      workflowId: string;
-      result: unknown;
-    }>;
-
+  async findPendingReviewGateExecutions(): Promise<
+    PendingReviewGateExecution[]
+  > {
     const pending: PendingReviewGateExecution[] = [];
-    for (const row of rows) {
+    await forEachRunningExecution(this.prisma, (row) => {
       const result = readRecordCopy(row.result);
       const metadata =
         result.metadata && typeof result.metadata === 'object'
@@ -388,7 +367,7 @@ export class WorkflowExecutionsService extends BaseService<
       const nodeId = pendingApproval?.nodeId;
       const requestedAt = pendingApproval?.requestedAt;
       if (typeof nodeId !== 'string' || typeof requestedAt !== 'string') {
-        continue;
+        return;
       }
 
       pending.push({
@@ -406,7 +385,7 @@ export class WorkflowExecutionsService extends BaseService<
             : 24,
         workflowId: row.workflowId,
       });
-    }
+    });
 
     return pending;
   }

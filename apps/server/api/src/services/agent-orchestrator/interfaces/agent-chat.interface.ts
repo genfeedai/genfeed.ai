@@ -114,6 +114,8 @@ export interface AgentChatRequest {
   threadId?: string;
   /** Trusted internal provenance for a user-confirmed cross-thread handoff. */
   transferId?: string;
+  /** Trusted internal: another agent starts this thread. */
+  isSubAgent?: boolean;
   model?: string;
   source?: 'agent' | 'proactive';
   systemPromptOverride?: string;

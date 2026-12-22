@@ -856,7 +856,7 @@ describe('PostDraftGenerationService', () => {
       expect(mockCache.getOrSet).toHaveBeenCalledWith(
         `draft-recent-posts:${organizationId}:${brandId}:${requestKey}`,
         expect.any(Function),
-        { ttl: 3600 },
+        { brandId, ttl: 3600 },
       );
     });
 

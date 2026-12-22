@@ -30,6 +30,10 @@ import { isCloudDeployment } from '@genfeedai/config';
 import { MemberRole } from '@genfeedai/contracts';
 import type { IAnalytics, IBrand } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import {
+  BrandGuardedMap,
+  mayShareCache,
+} from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import { toPlainJson } from '@serializers/helpers/plain-json.helper';
@@ -74,7 +78,7 @@ const OVERVIEW_BOOTSTRAP_CACHE_MAX_ENTRIES = 100;
 @Traced()
 @Injectable()
 export class AuthBootstrapService {
-  private readonly overviewBootstrapCache = new Map<
+  private readonly overviewBootstrapCache = new BrandGuardedMap<
     string,
     OverviewBootstrapCacheEntry
   >();
@@ -271,10 +275,10 @@ export class AuthBootstrapService {
         ? await this.brandsService.brandAccessService.resolve(cloudActor)
         : null;
     if (userId && organizationId) {
-      const cached = await this.accessBootstrapCacheService.get(
-        userId,
-        organizationId,
-      );
+      // The entry is the user's, shared with their brand-limited keys.
+      const cached = mayShareCache()
+        ? await this.accessBootstrapCacheService.get(userId, organizationId)
+        : null;
       // A payload cached before `isNeverPaid` existed lacks it: rebuild it, or
       // onboarding would read a never-paid organization as paid.
       if (cached && typeof cached.access.isNeverPaid === 'boolean') {
@@ -440,7 +444,7 @@ export class AuthBootstrapService {
       streak,
     };
 
-    if (userId && organizationId) {
+    if (userId && organizationId && mayShareCache()) {
       await this.accessBootstrapCacheService.set(
         userId,
         organizationId,

@@ -1,9 +1,13 @@
 import {
+  type AccountIdentity,
+  sameAccountWhere,
+} from '@api/collections/credentials/utils/same-account.util';
+import {
   Platform,
   PostStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { type Credential, Prisma } from '@genfeedai/prisma';
+import { Prisma } from '@genfeedai/prisma';
 
 function legacyOrCaptureFilter(
   captureWhere: Prisma.PostWhereInput,
@@ -58,12 +62,11 @@ export const OWNED_INBOX_POST_ORDER_BY: Prisma.PostOrderByWithRelationInput[] =
 
 export function ownedPublicInboxPostFilter(
   platform: Platform,
-  credentialId: string,
-  brandId: string | null | undefined,
+  credential: AccountIdentity,
 ): Prisma.PostWhereInput {
   return {
-    brandId: brandId ?? undefined,
-    credentialId,
+    ...sameAccountWhere(credential),
+    brandId: credential.brandId ?? undefined,
     externalId: { not: null },
     platform,
     AND: [publishedInboxPostStateFilter([PostStatus.PUBLIC])],
@@ -71,11 +74,11 @@ export function ownedPublicInboxPostFilter(
 }
 
 export function publicYoutubeInboxPostFilter(
-  credential: Pick<Credential, 'id' | 'brandId'>,
+  credential: AccountIdentity,
 ): Prisma.PostWhereInput {
   return {
+    ...sameAccountWhere(credential),
     brandId: credential.brandId ?? undefined,
-    credentialId: credential.id,
     externalId: { not: null },
     platform: Platform.YOUTUBE,
     AND: [

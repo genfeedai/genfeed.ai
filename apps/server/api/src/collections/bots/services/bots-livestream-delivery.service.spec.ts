@@ -258,6 +258,28 @@ describe('BotsLivestreamDeliveryService', () => {
     expect(result).toEqual({ resolvedTargetId: 'credential-external-id' });
   });
 
+  it("delivers a brand's bot only from that brand's account", async () => {
+    const accounts = [{ ...credential, brandId: 'brand-2', id: 'sibling' }];
+    prismaService.credential.findFirst.mockImplementation(
+      async ({ where }: { where: { brandId?: string; id: string } }) =>
+        accounts.find(
+          (account) =>
+            account.id === where.id &&
+            (where.brandId === undefined || account.brandId === where.brandId),
+        ) ?? null,
+    );
+    const target = { credentialId: 'sibling', platform: 'twitch' } as BotTarget;
+
+    await expect(
+      service.deliverMessage(
+        { ...bot, brandId: 'brand-1' } as BotDocument,
+        target,
+        'Hello',
+      ),
+    ).rejects.toThrow('Credential sibling not found for livestream target');
+    expect(axiosPostMock).not.toHaveBeenCalled();
+  });
+
   it('throws when the target credential is missing', async () => {
     prismaService.credential.findFirst.mockResolvedValue(null);
 

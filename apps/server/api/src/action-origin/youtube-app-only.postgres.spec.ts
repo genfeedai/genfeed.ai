@@ -7,6 +7,7 @@ import { ContextsService } from '@api/collections/contexts/services/contexts.ser
 import { buildMemorySourceSnapshotHashQuery } from '@api/collections/contexts/utils/context-embedding-claim-query.util';
 import { CreativePatternsService } from '@api/collections/creative-patterns/creative-patterns.service';
 import { InsightsService } from '@api/collections/insights/services/insights.service';
+import { analyticsPeriodTotalsSql } from '@api/endpoints/analytics/analytics-period-sql';
 import { ActionOrigin, TargetExecutionState } from '@genfeedai/contracts';
 import { CONTEXT_EMBEDDING_DIMENSION } from '@genfeedai/contracts/constants';
 import { CredentialPlatform, Prisma, PrismaClient } from '@genfeedai/prisma';
@@ -182,6 +183,7 @@ describe.skipIf(!connectionString)(
         ['video', { platform: 'YOUTUBE' }],
         ['unknown', {}],
         ['empty', { platform: null }],
+        ['unnamed', { platform: 'all' }],
         ['short', { platform: 'tiktok' }],
       ] as const)
         await database().creativePattern.create({
@@ -200,8 +202,48 @@ describe.skipIf(!connectionString)(
         'empty',
         'short',
         'unknown',
+        'unnamed',
         'video',
       ]);
+    });
+
+    it('counts no post of a YouTube channel, even one without a platform', async () => {
+      const channel = await addRemovedYoutubeChannel();
+      const publishedAt = new Date('2026-01-03');
+      for (const data of [
+        { credentialId: channel.id },
+        { platform: 'youtube' },
+        { platform: 'linkedin' },
+        {},
+      ])
+        await database().post.create({
+          data: {
+            brandId,
+            description: 'a post',
+            organizationId,
+            publishedAt,
+            userId,
+            ...data,
+          },
+        });
+      const read = async () => {
+        const [totals] = await prisma.$queryRaw<
+          Array<{ eligible_destinations: bigint; total_posts: bigint }>
+        >(
+          analyticsPeriodTotalsSql({
+            brandFilter: Prisma.sql`AND "brandId" = ${brandId}`,
+            endDate: new Date('2026-01-04'),
+            orgFilter: Prisma.sql`AND "organizationId" = ${organizationId}`,
+            startDate: new Date('2026-01-02'),
+          }),
+        );
+        return [
+          Number(totals?.eligible_destinations),
+          Number(totals?.total_posts),
+        ];
+      };
+      await expect(outside(read)).resolves.toEqual([2, 2]);
+      await expect(inApp(read)).resolves.toEqual([4, 4]);
     });
 
     it('drafts a voice only from posts known to be off YouTube', async () => {

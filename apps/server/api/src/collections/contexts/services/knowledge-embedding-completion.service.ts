@@ -25,6 +25,7 @@ import {
   Prisma,
   toPrismaJson,
 } from '@genfeedai/prisma';
+import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { stableStringify } from '@libs/utils/canonical-hash.util';
 import {
@@ -43,7 +44,7 @@ function record(value: unknown): Record<string, unknown> {
 @Traced()
 @Injectable()
 export class KnowledgeEmbeddingCompletionService {
-  private readonly promotions = new Map<string, Promise<unknown>>();
+  private readonly promotions = new BrandGuardedMap<string, Promise<unknown>>();
 
   constructor(
     private readonly prisma: PrismaService,

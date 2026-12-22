@@ -3,6 +3,7 @@ import { CacheClientService } from '@api/services/cache/cache-client.service';
 import { CacheTagsService } from '@api/services/cache/cache-tags.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Test, TestingModule } from '@nestjs/testing';
 import type Redis from 'ioredis';
 
@@ -333,6 +334,38 @@ describe('CacheService', () => {
         '0',
       );
       expect(mockRedisClient.setex).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getOrSet for a brand-limited execution', () => {
+    beforeEach(() => {
+      (mockRedisClient.get as vi.Mock).mockResolvedValue(
+        JSON.stringify('every brand'),
+      );
+    });
+
+    it.each(['getOrSet', 'getOrSetWithLock'] as const)(
+      '%s computes its own value instead of sharing one',
+      async (method) => {
+        await expect(
+          runWithBrandLimit(['brand-a'], () =>
+            service[method]('key', async () => 'own brands'),
+          ),
+        ).resolves.toBe('own brands');
+
+        expect(mockRedisClient.get).not.toHaveBeenCalled();
+        expect(mockRedisClient.setex).not.toHaveBeenCalled();
+      },
+    );
+
+    it('shares a value of one of its own brands', async () => {
+      await expect(
+        runWithBrandLimit(['brand-a'], () =>
+          service.getOrSet('key', async () => 'own brands', {
+            brandId: 'brand-a',
+          }),
+        ),
+      ).resolves.toBe('every brand');
     });
   });
 

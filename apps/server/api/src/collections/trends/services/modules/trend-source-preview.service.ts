@@ -17,6 +17,7 @@ import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { mayShareCache } from '@libs/prisma/brand-limit.context';
 import { withPlatformTenantArm } from '@libs/prisma/platform-scope';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -316,7 +317,12 @@ export class TrendSourcePreviewService {
       limit,
     );
 
-    if (!refresh) {
+    const isShared = mayShareCache({
+      brandId: scope.brandId,
+      isBrandNeutral: !scope.organizationId,
+    });
+
+    if (!refresh && isShared) {
       const cached = await this.cacheService.get<TrendContentResult>(cacheKey);
       if (cached) {
         return cached;
@@ -346,14 +352,16 @@ export class TrendSourcePreviewService {
       ).length,
     };
 
-    await this.cacheService.set(cacheKey, payload, {
-      tags: [
-        'trends',
-        'trends:content',
-        platform ? `trends:content:${platform}` : 'trends:content:all',
-      ],
-      ttl: this.CONTENT_CACHE_TTL_SECONDS,
-    });
+    if (isShared) {
+      await this.cacheService.set(cacheKey, payload, {
+        tags: [
+          'trends',
+          'trends:content',
+          platform ? `trends:content:${platform}` : 'trends:content:all',
+        ],
+        ttl: this.CONTENT_CACHE_TTL_SECONDS,
+      });
+    }
 
     return payload;
   }

@@ -1,3 +1,4 @@
+import type { SameAccountWhere } from '@api/collections/credentials/utils/same-account.util';
 import type { SocialConversationDocument } from '@api/collections/social-inbox/schemas/social-inbox.schema';
 import type {
   SocialWorkflowReplyInput,
@@ -23,17 +24,19 @@ export function readWorkflowDraftReason(
 
 /**
  * Workflow replies that answer this commenter on this post, in any of their
- * conversations there. Without both a commenter and a post to scope by, only
+ * conversations there, also those from before the account was reconnected.
+ * Without both a commenter and a post to scope by, only
  * this thread counts. The caller applies the tenant scope with `scopedWhere`.
  */
 export function buildAnsweredCommenterFilter(
   conversation: SocialConversationDocument,
+  accountWhere: SameAccountWhere,
 ): Prisma.SocialMessageWhereInput {
   const commenterThreads: Prisma.SocialMessageWhereInput =
     conversation.participantExternalId && conversation.sourceContentId
       ? {
           conversation: scopedWhere(conversation.organizationId, {
-            credentialId: conversation.credentialId,
+            ...accountWhere,
             participantExternalId: conversation.participantExternalId,
             platform: conversation.platform,
             sourceContentId: conversation.sourceContentId,

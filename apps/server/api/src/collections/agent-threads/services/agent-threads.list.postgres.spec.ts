@@ -114,6 +114,30 @@ describe.skipIf(!connectionString)(
       };
     }
 
+    async function createVideo(
+      label: string,
+      workflowExecutionId: string,
+      createdAt: Date,
+      duration: number,
+    ) {
+      const metadata = await database().metadata.create({
+        data: { duration, extension: 'MP4', label },
+      });
+      await database().ingredient.create({
+        data: {
+          category: 'VIDEO',
+          createdAt,
+          id: id(label),
+          metadataId: metadata.id,
+          organizationId,
+          s3Key: `ingredients/videos/${id(label)}`,
+          userId,
+          workflowExecutionId,
+        },
+      });
+      return `${CDN}/ingredients/videos/${id(label)}`;
+    }
+
     async function listThreads() {
       const { docs } = await service().getUserThreads(
         userId,
@@ -209,6 +233,46 @@ describe.skipIf(!connectionString)(
       });
     });
 
+    it('lists the newest four things a thread made and counts them all', async () => {
+      const threadId = await createThread('mixed');
+      const other = await createThread('other');
+      await createExecution(id('run-a'), threadId, new Date('2026-01-01'));
+      await createExecution(id('run-b'), threadId, new Date('2026-01-02'));
+      await createExecution(id('run-other'), other, new Date('2026-01-01'));
+      const day = (date: number) => new Date(Date.UTC(2026, 1, date));
+      const first = await createImage('first', id('run-a'), day(1));
+      // More videos than one kind may bring, all newer than the only picture.
+      for (let index = 0; index < 11; index += 1) {
+        await createVideo(`clip-${index}`, id('run-a'), day(2 + index), 5);
+      }
+      const unmeasured = await createVideo('raw', id('run-b'), day(20), 0);
+      const reel = await createVideo('reel', id('run-b'), day(21), 24.4);
+      const only = await createImage('only', id('run-other'), day(1));
+
+      const threads = await listThreads();
+
+      expect(threads.get(threadId)).toMatchObject({
+        lastGeneratedAssetThumbnailUrl: first.thumbnailUrl,
+        lastGeneratedAssetUrl: first.url,
+      });
+      expect(threads.get(threadId)?.generatedAssets).toEqual({
+        count: 14,
+        latest: [
+          { durationSeconds: 24.4, kind: 'video', url: reel },
+          { kind: 'video', url: unmeasured },
+          ...[10, 9].map((index) => ({
+            durationSeconds: 5,
+            kind: 'video',
+            url: `${CDN}/ingredients/videos/${id(`clip-${index}`)}`,
+          })),
+        ],
+      });
+      expect(threads.get(other)?.generatedAssets).toEqual({
+        count: 1,
+        latest: [{ kind: 'image', ...only }],
+      });
+    });
+
     it('lists the thumbnail when the last reply names a generated original', async () => {
       const threadId = await createThread('replied');
       await createExecution(id('run'), threadId, new Date('2026-01-01'));
@@ -262,6 +326,7 @@ describe.skipIf(!connectionString)(
       expect(
         threads.get(threadId)?.lastGeneratedAssetThumbnailUrl,
       ).toBeUndefined();
+      expect(threads.get(threadId)?.generatedAssets).toBeUndefined();
     });
 
     it('reports preview, pending question and timeline fallback from the snapshot', async () => {
