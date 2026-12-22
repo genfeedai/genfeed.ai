@@ -156,9 +156,7 @@ export class DiscordBotManager
       const integrations = await this.fetchActiveIntegrations();
 
       for (const integration of integrations) {
-        // addIntegration logs its own failure. One rejected credential must
-        // not leave every integration after it offline.
-        await this.addIntegration(integration).catch(() => undefined);
+        await this.addIntegration(integration).catch(() => undefined); // logged there; start the rest
       }
 
       this.logger.log(
