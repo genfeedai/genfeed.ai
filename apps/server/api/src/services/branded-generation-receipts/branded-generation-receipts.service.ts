@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { hasHiddenYoutubeHistory } from '@api/action-origin/youtube-app-only.records';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { BrandedGenerationJsonV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
 import {
@@ -399,15 +398,6 @@ export class BrandedGenerationReceiptsService {
           throw new NotFoundException({ message: 'receipt_not_found' });
         receipt = this.parse(event.projection);
       }
-      // The other stages quote the brand's saved samples and example lines.
-      if (
-        stage !== 'original' &&
-        (await hasHiddenYoutubeHistory(tx, actor.organizationId, actor.brandId))
-      )
-        return {
-          status: 'unavailable',
-          reasonCode: 'prompt_snapshot_unavailable',
-        };
       return this.prompts.read(tx, actor, receipt, stage);
     });
   }

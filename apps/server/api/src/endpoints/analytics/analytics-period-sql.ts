@@ -31,6 +31,15 @@ export function analyticsSelectionSql(
   `;
 }
 
+/** Conditions on "posts" for what was published in a period, for this caller. */
+export function publishedPostsSql(startDate: Date, endDate: Date): Prisma.Sql {
+  return Prisma.sql`"isDeleted" = false
+    AND "publishedAt" IS NOT NULL
+    AND "publishedAt" >= ${startDate}
+    AND "publishedAt" <= ${endDate}
+    ${hiddenYoutubePostRowSql('"posts"')}`;
+}
+
 function gainExpression(column: string, previous: string): Prisma.Sql {
   return Prisma.raw(
     `CASE WHEN "${column}" IS NULL THEN NULL WHEN ${previous} IS NULL THEN CASE WHEN "publishedAt" >= period_start THEN "${column}" ELSE NULL END WHEN "${column}" < ${previous} THEN 0 ELSE "${column}" - ${previous} END`,

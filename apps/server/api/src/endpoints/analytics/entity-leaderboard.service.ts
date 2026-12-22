@@ -5,16 +5,14 @@
  * scaffolding lives in one place and the dashboard service stays focused.
  */
 
-import {
-  hiddenYoutubePostRowSql,
-  hiddenYoutubeSql,
-} from '@api/action-origin/youtube-app-only.policy';
+import { hiddenYoutubeSql } from '@api/action-origin/youtube-app-only.policy';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { OrganizationLogoService } from '@api/collections/organizations/services/organization-logo.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import {
   analyticsEntityCurrentSql,
   analyticsEntityPreviousEngagementSql,
+  publishedPostsSql,
 } from '@api/endpoints/analytics/analytics-period-sql';
 import {
   LeaderboardOrder,
@@ -235,11 +233,7 @@ export class EntityLeaderboardService {
       SELECT ${column} AS entity_id, COUNT(*) AS total_posts
       FROM "posts"
       WHERE ${column} = ANY(${entityIds}::text[])
-        AND "isDeleted" = false
-        AND "publishedAt" IS NOT NULL
-        AND "publishedAt" >= ${startDate}
-        AND "publishedAt" <= ${endDate}
-        ${hiddenYoutubePostRowSql('"posts"')}
+        AND ${publishedPostsSql(startDate, endDate)}
       GROUP BY ${column}
     `;
 
@@ -285,11 +279,7 @@ export class EntityLeaderboardService {
 
     if (SORT_FIELD_MAP[sort] === 'totalPosts') {
       return Prisma.sql`"posts"
-        WHERE "isDeleted" = false
-          AND "publishedAt" IS NOT NULL
-          AND "publishedAt" >= ${range.startDate}
-          AND "publishedAt" <= ${range.endDate}
-          ${hiddenYoutubePostRowSql('"posts"')}
+        WHERE ${publishedPostsSql(range.startDate, range.endDate)}
           ${organizationFilter}`;
     }
 
