@@ -12,7 +12,7 @@ import { HttpService } from '@nestjs/axios';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@telegram/config/config.service';
 import { TelegramBotManager } from '@telegram/services/telegram-bot-manager.service';
-import type { Context } from 'grammy';
+import { Bot, type Context } from 'grammy';
 import { of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 
@@ -277,6 +277,24 @@ describe('TelegramBotManager handlers', () => {
     mockBot.on.mockReset();
     mockBot.catch.mockReset();
     mockBot.api.getFile.mockReset();
+  });
+
+  describe('start-up', () => {
+    it('starts the remaining integrations when one cannot be created', async () => {
+      const { orgId, ...fields } = makeIntegration();
+      const integration = { ...fields, organizationId: orgId };
+      httpMock.get.mockReturnValue(
+        of({ data: [{ ...integration, id: 'telegram-broken' }, integration] }),
+      );
+      vi.mocked(Bot).mockImplementationOnce(function mockRejectedToken() {
+        throw new Error('Empty token!');
+      });
+      mockBot.start.mockResolvedValue(undefined);
+
+      await service.initialize();
+
+      expect(service.getActiveCount()).toBe(1);
+    });
   });
 
   describe('setup and auth middleware', () => {

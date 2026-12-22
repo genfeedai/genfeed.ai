@@ -112,7 +112,7 @@ export class TelegramBotManager
       const integrations = await this.fetchActiveIntegrations();
 
       for (const integration of integrations) {
-        await this.addIntegration(integration);
+        await this.addIntegration(integration).catch(() => undefined); // logged there; start the rest
       }
 
       this.logger.log(
