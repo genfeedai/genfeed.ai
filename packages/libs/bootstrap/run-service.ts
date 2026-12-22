@@ -2,11 +2,8 @@ import { LoggerService } from '@libs/logger/logger.service';
 import type { Type } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import {
-  type ServiceShellOptions,
-  setupGracefulShutdown,
-  setupServiceShell,
-} from './env-loader';
+import { type ServiceShellOptions, setupServiceShell } from './env-loader';
+import { HTTP_DRAIN_TIMEOUT_MS, registerGracefulDrain } from './graceful-drain';
 
 /**
  * Minimal ConfigService shape the runner needs — just the `PORT` lookup.
@@ -69,10 +66,16 @@ export async function runService(options: RunServiceOptions): Promise<void> {
 
     app.setGlobalPrefix(globalPrefix);
 
+    registerGracefulDrain({
+      app,
+      httpDrainTimeoutMs: HTTP_DRAIN_TIMEOUT_MS,
+      httpServer: app.getHttpServer(),
+      logger,
+      serviceName,
+    });
+
     await app.listen(port);
     logger.debug(`${serviceName} service is running on port ${port}`);
-
-    setupGracefulShutdown();
   } catch (error: unknown) {
     logger.error(`Failed to start ${serviceName} service:`, error);
     process.exit(1);
