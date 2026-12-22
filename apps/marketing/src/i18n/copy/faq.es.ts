@@ -61,7 +61,7 @@ export const buildFaqCategoriesEs: FaqCategoriesBuilder = (t) => ({
       },
       {
         answer:
-          'Genfeed permite publicar en varias plataformas, entre ellas YouTube, TikTok, Instagram, X (Twitter) y LinkedIn. Conecta tus cuentas en Genfeed, revisa las publicaciones y prográmalas en los canales compatibles.',
+          'Genfeed permite publicar en varias plataformas, entre ellas YouTube, TikTok, Instagram, X (Twitter) y LinkedIn. Conecta tus cuentas en Genfeed, revisa las publicaciones y prográmalas en los canales compatibles. YouTube está disponible solo en la aplicación de Genfeed.',
         question: '¿En qué plataformas puedo publicar?',
       },
     ],

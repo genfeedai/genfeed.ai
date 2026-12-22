@@ -12,6 +12,7 @@ import sitemap from '../../app/sitemap';
 import agentManifest from '../../public/.well-known/agent.json';
 import { getAgentCopy } from '../i18n/copy/agent';
 import { getAgentClientsCopy } from '../i18n/copy/agent-clients';
+import { getFaqCategories } from '../i18n/copy/faq';
 import { LOCALIZED_MARKETING_LOCALES } from '../i18n/locale-codes';
 import {
   AGENT_CLIENT_CHANNEL_SLUGS,
@@ -46,13 +47,24 @@ const SITE_ROOT = join(import.meta.dirname, '../..');
 
 /** Lines that name both, on purpose. */
 const ALLOWED_LINES: readonly string[] = [
-  // Genfeed's own agents, which run inside the app.
-  'Choose from specialized agents for YouTube chat',
+  // Genfeed's own agent, which runs inside the app.
   "name: 'YouTube Chat Agent'",
   // Says YouTube is not reachable over MCP.
   'You need networks Genfeed does not publish to over MCP, such as YouTube',
   // Clips from a public link, which any agent may ask for.
   'You want to turn long YouTube videos into captioned clips from the agent.',
+];
+
+/** YouTube lines in the llms files that offer no channel access. */
+const LLMS_LINES_WITHOUT_CHANNEL_ACCESS: readonly RegExp[] = [
+  // Free tools that read a public link.
+  /^(### |- \[)YouTube (to long-form text|transcript to clips|outlier finder)\b/,
+  /\bpublic YouTube video\b/,
+  /^Paste a YouTube channel and see the videos/,
+  /^Audience: YouTube creators/,
+  // The integration heading and address; its entry is checked as a whole.
+  /^### YouTube$/,
+  /^URL: \S+$/,
 ];
 
 /** Every text in a value; functions are copy templates that take a name. */
@@ -209,6 +221,39 @@ describe.runIf(IS_YOUTUBE_APP_ONLY)('YouTube stays in the Genfeed app', () => {
           !ALLOWED_LINES.some((allowed) => line.includes(allowed)),
       ),
     ).toEqual([]);
+  });
+
+  it('is marked app-only in every entry of the llms files', () => {
+    const files = [buildLlmsIndex(), buildLlmsFull(null)];
+    const integration = files[1]
+      ?.split(/^(?=#{2,3} )/m)
+      .find((section) => section.startsWith('### YouTube\n'));
+
+    expect(files[0]).toContain('/integrations/youtube)');
+    expect(integration).toMatch(APP_ONLY);
+    expect(
+      files
+        .flatMap((file) => file.split('\n'))
+        .filter(
+          (line) =>
+            /youtube/i.test(line) &&
+            !/in the Genfeed app/i.test(line) &&
+            !LLMS_LINES_WITHOUT_CHANNEL_ACCESS.some((allowed) =>
+              allowed.test(line),
+            ),
+        ),
+    ).toEqual([]);
+  });
+
+  it('is marked app-only in the publishing answer of every FAQ', () => {
+    for (const locale of COPY_LOCALES) {
+      const answers = readTexts(getFaqCategories(locale)).filter((text) =>
+        /youtube/i.test(text),
+      );
+
+      expect(answers.length, locale).toBeGreaterThan(0);
+      for (const answer of answers) expect(answer).toMatch(APP_ONLY);
+    }
   });
 
   it('is never named with an outside caller in the page source', () => {

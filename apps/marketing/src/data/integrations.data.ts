@@ -49,7 +49,7 @@ export function isAppOnlyChannel(slug: string): boolean {
 export const integrations: Integration[] = [
   {
     description:
-      'A brief becomes a YouTube video with its title, description and thumbnail ready. Genfeed uploads it to your channel.',
+      'Available only in the Genfeed app: a brief becomes a YouTube video with its title, description and thumbnail, uploaded to your channel.',
     features: [
       'Uploads video to your channel with the title, description and tags from the draft',
       'Sets a thumbnail taken from the video, in your brand cover style',
@@ -61,7 +61,8 @@ export const integrations: Integration[] = [
     name: 'YouTube',
     results: 'Likes, comments and views',
     slug: 'youtube',
-    tagline: 'Videos with titles and thumbnails, uploaded to your channel',
+    tagline:
+      'Videos uploaded with titles and thumbnails, only in the Genfeed app',
     workflow: [
       {
         description: 'Describe the video in the Genfeed app.',
