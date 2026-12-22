@@ -56,17 +56,3 @@ export interface TrendingTopic {
   category: string;
   relatedKeywords: string[];
 }
-
-export interface CreditsUsage {
-  available: number;
-  used: number;
-  total: number;
-  breakdown: {
-    videos: number;
-    articles: number;
-    images: number;
-    music: number;
-    avatars: number;
-  };
-  resetDate?: string;
-}
