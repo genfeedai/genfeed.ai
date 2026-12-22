@@ -246,6 +246,53 @@ describe('WorkflowExecutionsService', () => {
     ).resolves.toMatchObject({ id: 'execution-1' });
   });
 
+  it('gives two creates of one idempotency key at once the same execution', async () => {
+    const { prisma, service } = makeService();
+    // The key's unique index. Prisma runs an upsert with nothing to update as
+    // a read and then an insert, so both creates can miss the row.
+    const rows = new Map<string, { id: string }>();
+    prisma.workflowExecution.upsert.mockImplementation(async ({ where }) => {
+      const key = where.organizationId_idempotencyKey.idempotencyKey;
+      const existing = rows.get(key);
+      await Promise.resolve();
+      if (existing) return existing;
+      if (rows.has(key)) {
+        throw Object.assign(new Error('Unique constraint failed'), {
+          code: 'P2002',
+        });
+      }
+      const row = { id: `execution-${rows.size + 1}` };
+      rows.set(key, row);
+      return row;
+    });
+    const create = () =>
+      service.createExecution('user-1', 'org-1', {
+        idempotencyKey: 'sent-twice',
+        workflowId: 'workflow-1',
+        workflowVersionId: 'version-1',
+      });
+
+    const [first, second] = await Promise.all([create(), create()]);
+
+    expect([first.id, second.id]).toEqual(['execution-1', 'execution-1']);
+  });
+
+  it('surfaces a unique violation the idempotency key does not explain', async () => {
+    const { prisma, service } = makeService();
+    const violation = Object.assign(new Error('Unique constraint failed'), {
+      code: 'P2002',
+    });
+    prisma.workflowExecution.upsert.mockRejectedValue(violation);
+
+    await expect(
+      service.createExecution('user-1', 'org-1', {
+        idempotencyKey: 'sent-once',
+        workflowId: 'workflow-1',
+        workflowVersionId: 'version-1',
+      }),
+    ).rejects.toThrow('Unique constraint failed');
+  });
+
   it('keeps the first start of a run that a callback or a resume re-enters', async () => {
     const { prisma, service } = makeService();
     const firstStart = new Date('2026-06-29T00:00:00.000Z');

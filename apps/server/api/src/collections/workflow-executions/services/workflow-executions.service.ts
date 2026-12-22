@@ -10,7 +10,10 @@ import type {
   WorkflowExecutionDocument,
   WorkflowNodeResult,
 } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
-import { persistCreatedWorkflowExecutionWithAdmission } from '@api/collections/workflow-executions/services/persist-created-workflow-execution.util';
+import {
+  persistCreatedWorkflowExecutionWithAdmission,
+  upsertKeyedWorkflowExecution,
+} from '@api/collections/workflow-executions/services/persist-created-workflow-execution.util';
 import { recordProactiveRunCompletion } from '@api/collections/workflow-executions/services/proactive-run-accounting';
 import {
   claimReviewGate,
@@ -449,15 +452,10 @@ export class WorkflowExecutionsService extends BaseService<
 
     if (!dto.admission) {
       const result = dto.idempotencyKey
-        ? await this.prisma.workflowExecution.upsert({
-            create: data,
-            update: {},
-            where: {
-              organizationId_idempotencyKey: {
-                idempotencyKey: dto.idempotencyKey,
-                organizationId,
-              },
-            },
+        ? await upsertKeyedWorkflowExecution(this.prisma, {
+            data,
+            idempotencyKey: dto.idempotencyKey,
+            organizationId,
           })
         : await this.prisma.workflowExecution.create({ data });
       return this.normalizeDocument(result);
