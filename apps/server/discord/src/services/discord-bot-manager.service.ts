@@ -2,7 +2,6 @@ import { ConfigService } from '@discord/config/config.service';
 import {
   handleDiscordAgentReview,
   loadDiscordOrgWorkflows,
-  rememberDiscordIntegration,
 } from '@discord/services/discord-manager-fetches';
 import { formatAgentFailureMessage } from '@genfeedai/agent/server';
 import { IntegrationPlatform } from '@genfeedai/contracts';
@@ -79,6 +78,7 @@ export class DiscordBotManager
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly platform = IntegrationPlatform.DISCORD;
+  protected readonly platformName = 'Discord';
   private readonly sessions = new Map<string, WorkflowSession>();
   private readonly userSettings = new Map<string, UserSettings>();
   private readonly internalApiClient: BotInternalApiClient;
@@ -948,34 +948,10 @@ export class DiscordBotManager
     }
   }
 
-  protected async fetchAndAddIntegration(integrationId: string): Promise<void> {
-    await rememberDiscordIntegration({
-      apply: (integration) => this.addIntegration(integration),
-      integrationId,
-      load: () => this.internalApiClient.fetchIntegration(integrationId),
-      logError: (error) =>
-        this.logger.error(
-          `Failed to fetch and add integration ${integrationId}:`,
-          this.sanitizeErrorForLog(error),
-        ),
-      warn: (message) => this.logger.warn(message),
-    });
-  }
-
-  protected async fetchAndUpdateIntegration(
+  protected loadIntegration(
     integrationId: string,
-  ): Promise<void> {
-    await rememberDiscordIntegration({
-      apply: (integration) => this.updateIntegration(integration),
-      integrationId,
-      load: () => this.internalApiClient.fetchIntegration(integrationId),
-      logError: (error) =>
-        this.logger.error(
-          `Failed to fetch and update integration ${integrationId}:`,
-          this.sanitizeErrorForLog(error),
-        ),
-      warn: (message) => this.logger.warn(message),
-    });
+  ): Promise<OrgIntegration | null> {
+    return this.internalApiClient.fetchIntegration(integrationId);
   }
 
   private async fetchOrgWorkflows(

@@ -7,11 +7,9 @@ import {
   extractWorkflowInputs,
   extractWorkflowOutputsFromExecution,
   IMAGE_MODELS,
-  IntegrationEvent,
   isBotOpenToAllUsers,
   isBotUserAuthorized,
   OrgIntegration,
-  REDIS_EVENTS,
   UserSettings,
   VIDEO_MODELS,
   WorkflowDefinition,
@@ -43,12 +41,7 @@ export class TelegramBotManager
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly platform = IntegrationPlatform.TELEGRAM;
-  private readonly integrationEvents = [
-    REDIS_EVENTS.INTEGRATION_CREATED,
-    REDIS_EVENTS.INTEGRATION_UPDATED,
-    REDIS_EVENTS.INTEGRATION_DELETED,
-  ] as const;
-  private redisSubscribed = false;
+  protected readonly platformName = 'Telegram';
   private readonly sessions = new Map<string, WorkflowSession>();
   private readonly userSettings = new Map<string, UserSettings>();
   private readonly internalApiClient: BotInternalApiClient;
@@ -86,7 +79,7 @@ export class TelegramBotManager
     this.logger.log('Initializing Telegram Bot Manager');
 
     try {
-      await this.subscribeToIntegrationEvents();
+      await this.subscribeToIntegrationEvents(this.redisService, this.platform);
       const integrations = await this.fetchActiveIntegrations();
 
       for (const integration of integrations) {
@@ -519,40 +512,6 @@ export class TelegramBotManager
     this.sessions.delete(chatId);
   }
 
-  private isIntegrationEvent(data: unknown): data is IntegrationEvent {
-    return (
-      typeof data === 'object' &&
-      data !== null &&
-      'integrationId' in data &&
-      'platform' in data &&
-      typeof (data as IntegrationEvent).integrationId === 'string' &&
-      typeof (data as IntegrationEvent).platform === 'string'
-    );
-  }
-
-  private async subscribeToIntegrationEvents(): Promise<void> {
-    if (this.redisSubscribed) {
-      return;
-    }
-
-    for (const event of this.integrationEvents) {
-      await this.redisService.subscribe(event, (data: unknown) => {
-        if (!this.isIntegrationEvent(data) || data.platform !== this.platform) {
-          return;
-        }
-        this.handleRedisEvent(event, data).catch((err) =>
-          this.logger.error(
-            'Failed to handle Redis integration event',
-            this.sanitizeErrorForLog(err),
-          ),
-        );
-      });
-    }
-
-    this.redisSubscribed = true;
-    this.logger.log('Subscribed to Telegram integration Redis events');
-  }
-
   formatDuration(ms: number): string {
     const seconds = Math.floor(ms / 1000);
     const minutes = Math.floor(seconds / 60);
@@ -615,44 +574,10 @@ export class TelegramBotManager
     }
   }
 
-  protected async fetchAndAddIntegration(integrationId: string): Promise<void> {
-    try {
-      const integration =
-        await this.internalApiClient.fetchIntegration(integrationId);
-      if (!integration) {
-        this.logger.warn(
-          `Unable to normalize Telegram integration payload: ${integrationId}`,
-        );
-        return;
-      }
-      await this.addIntegration(integration);
-    } catch (error) {
-      this.logger.error(
-        `Failed to fetch and add integration ${integrationId}:`,
-        this.sanitizeErrorForLog(error),
-      );
-    }
-  }
-
-  protected async fetchAndUpdateIntegration(
+  protected loadIntegration(
     integrationId: string,
-  ): Promise<void> {
-    try {
-      const integration =
-        await this.internalApiClient.fetchIntegration(integrationId);
-      if (!integration) {
-        this.logger.warn(
-          `Unable to normalize Telegram integration payload: ${integrationId}`,
-        );
-        return;
-      }
-      await this.updateIntegration(integration);
-    } catch (error) {
-      this.logger.error(
-        `Failed to fetch and update integration ${integrationId}:`,
-        this.sanitizeErrorForLog(error),
-      );
-    }
+  ): Promise<OrgIntegration | null> {
+    return this.internalApiClient.fetchIntegration(integrationId);
   }
 
   async fetchOrgWorkflows(orgId: string): Promise<WorkflowDefinition[]> {

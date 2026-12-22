@@ -1,7 +1,9 @@
 import { IntegrationPlatform } from '@genfeedai/contracts';
 import {
   type DiscordSendToChannelEvent,
+  INTEGRATION_EVENTS,
   type IntegrationEvent,
+  isIntegrationEvent,
   REDIS_EVENTS,
 } from '@genfeedai/integrations';
 import type { RedisService } from '@libs/redis/redis.service';
@@ -36,28 +38,12 @@ function isDiscordSendToChannelEvent(
   );
 }
 
-function isIntegrationEvent(data: unknown): data is IntegrationEvent {
-  return (
-    typeof data === 'object' &&
-    data !== null &&
-    'integrationId' in data &&
-    'platform' in data &&
-    typeof (data as IntegrationEvent).integrationId === 'string' &&
-    typeof (data as IntegrationEvent).platform === 'string'
-  );
-}
-
 /**
  * Owns Discord's Redis subscription lifecycle without owning bot state.
  */
 export class DiscordBotSubscriptions {
   private channelEventSubscribed = false;
   private redisSubscribed = false;
-  private readonly integrationEvents = [
-    REDIS_EVENTS.INTEGRATION_CREATED,
-    REDIS_EVENTS.INTEGRATION_UPDATED,
-    REDIS_EVENTS.INTEGRATION_DELETED,
-  ] as const;
 
   constructor(
     private readonly redisService: RedisService,
@@ -76,9 +62,7 @@ export class DiscordBotSubscriptions {
     }
 
     const results = await Promise.allSettled(
-      this.integrationEvents.map((event) =>
-        this.redisService.unsubscribe(event),
-      ),
+      INTEGRATION_EVENTS.map((event) => this.redisService.unsubscribe(event)),
     );
 
     for (const result of results) {
@@ -124,7 +108,7 @@ export class DiscordBotSubscriptions {
       return;
     }
 
-    for (const event of this.integrationEvents) {
+    for (const event of INTEGRATION_EVENTS) {
       await this.redisService.subscribe(event, (data: unknown) => {
         if (
           !isIntegrationEvent(data) ||
