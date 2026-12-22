@@ -1266,9 +1266,8 @@ describe('AgentChatContainer', () => {
         <AgentChatContainer apiService={apiService as never} isStreaming />,
       );
 
-      expect(
-        await screen.findByTestId('agent-desktop-runtime-bar'),
-      ).toBeInTheDocument();
+      const runtimeBar = await screen.findByTestId('agent-desktop-runtime-bar');
+      expect(screen.getByTestId('chat-input')).toContainElement(runtimeBar);
       expect(
         screen.queryByTestId('agent-web-local-cli-notice'),
       ).not.toBeInTheDocument();
