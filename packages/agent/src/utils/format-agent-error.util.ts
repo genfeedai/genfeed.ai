@@ -63,6 +63,18 @@ const CONFIG_PATTERNS: Array<{
     isConfigurationError: false,
   },
   {
+    // Workflow action admission. Keep first: action ids can contain words
+    // ("timeout") that the rules below read as a network failure.
+    match:
+      /\bAction \S+ (?:is not available in this workflow|cannot start workflow |can only run a workflow version of this organization|may only act for the workflow's own organization|requires a registered system workflow)/i,
+    reason: AgentFailureReason.ACTION_NOT_ALLOWED,
+    title: 'Step not allowed',
+    summary: 'This workflow has a step that workspace workflows cannot run.',
+    recovery: 'Remove that step from the workflow, then run it again.',
+    includeRawDetail: true,
+    isConfigurationError: false,
+  },
+  {
     match:
       /OPENROUTER_API_KEY|openrouter.*not configured|provider key is not configured|missing provider key/i,
     reason: AgentFailureReason.PROVIDER_CONFIGURATION,

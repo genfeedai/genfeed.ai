@@ -148,23 +148,27 @@ export class AgentMediaTurboRunService {
     const handle = params.handle as string | undefined;
 
     if (handle && !brandId && this.credentialsService) {
-      const credential =
-        typeof this.credentialsService.findByHandle === 'function'
-          ? await this.credentialsService.findByHandle(
-              handle,
-              ctx.organizationId,
-            )
-          : null;
-      if (!credential) {
+      const accounts = await this.credentialsService.findConnectedByHandle(
+        handle,
+        ctx.organizationId,
+      );
+      const [account] = accounts;
+      // The run picks a brand, so accounts of one brand name it unambiguously.
+      const isShared = accounts.some(
+        ({ brandId }) => brandId !== account?.brandId,
+      );
+      if (!account || isShared) {
         return {
           error: {
             creditsUsed: 0,
-            error: `No connected credential found for handle "${handle}"`,
+            error: isShared
+              ? `Accounts of several brands use the handle "${handle}". Pass brandId to choose the brand.`
+              : `No connected credential found for handle "${handle}"`,
             success: false,
           },
         };
       }
-      brandId = credential.brandId ?? undefined;
+      brandId = account.brandId ?? undefined;
     }
 
     if (!brandId) {

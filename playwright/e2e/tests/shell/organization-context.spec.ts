@@ -13,11 +13,11 @@ const ROUTED_ORGANIZATION_STORAGE_KEY =
   'genfeed:routed-organization-context:v1';
 
 /**
- * The organization switcher starts the open menu and moves to the topbar with
- * the menu closed. The active organization's full name is its accessible name.
+ * The switcher starts the open menu and moves to the topbar with the menu closed.
+ * Its accessible name ends with the active organization's full name.
  */
-function organizationSwitcher(page: Page) {
-  return page.getByTestId('organization-switcher-trigger');
+function scopeSwitcher(page: Page) {
+  return page.getByTestId('scope-switcher-trigger');
 }
 
 /**
@@ -181,8 +181,8 @@ test.describe('Routed organization context', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    await expect(organizationSwitcher(authenticatedPage)).toHaveAccessibleName(
-      'Switch organization, Alpha Organization',
+    await expect(scopeSwitcher(authenticatedPage)).toHaveAccessibleName(
+      /^Switch brand or organization, .*Alpha Organization$/,
     );
     await expect.poll(contextMock.getSwitchCount).toBe(1);
     // Settle first so late requests (e.g. the composer's mention prefetch)
@@ -260,8 +260,8 @@ test.describe('Routed organization context', () => {
     await authenticatedPage.goto('/alpha/~/workspace', {
       waitUntil: 'domcontentloaded',
     });
-    await expect(organizationSwitcher(authenticatedPage)).toHaveAccessibleName(
-      'Switch organization, Alpha Organization',
+    await expect(scopeSwitcher(authenticatedPage)).toHaveAccessibleName(
+      /^Switch brand or organization, .*Alpha Organization$/,
     );
     await expect(authenticatedPage.getByTestId('app-sidebar')).toBeVisible();
     await authenticatedPage.waitForLoadState('networkidle');
@@ -303,7 +303,7 @@ test.describe('Routed organization context', () => {
           probe.frameSkeletonShown = true;
         }
         const label = document
-          .querySelector('[data-testid="organization-switcher-trigger"]')
+          .querySelector('[data-testid="scope-switcher-trigger"]')
           ?.getAttribute('aria-label');
         if (
           probe.nameShownAfterMs === null &&
@@ -319,14 +319,14 @@ test.describe('Routed organization context', () => {
       });
     });
 
-    await organizationSwitcher(authenticatedPage).click();
+    await scopeSwitcher(authenticatedPage).click();
     await authenticatedPage
       .getByRole('option', { name: 'Bravo Organization' })
       .click();
 
     await expect(authenticatedPage).toHaveURL(/\/bravo\/~\/workspace/);
-    await expect(organizationSwitcher(authenticatedPage)).toHaveAccessibleName(
-      'Switch organization, Bravo Organization',
+    await expect(scopeSwitcher(authenticatedPage)).toHaveAccessibleName(
+      /^Switch brand or organization, .*Bravo Organization$/,
     );
     await authenticatedPage.waitForLoadState('networkidle');
 
@@ -368,11 +368,11 @@ test.describe('Routed organization context', () => {
     await authenticatedPage.goto('/alpha/~/workspace', {
       waitUntil: 'domcontentloaded',
     });
-    await expect(organizationSwitcher(authenticatedPage)).toHaveAccessibleName(
-      'Switch organization, Alpha Organization',
+    await expect(scopeSwitcher(authenticatedPage)).toHaveAccessibleName(
+      /^Switch brand or organization, .*Alpha Organization$/,
     );
 
-    await organizationSwitcher(authenticatedPage).click();
+    await scopeSwitcher(authenticatedPage).click();
     await authenticatedPage
       .getByRole('option', { name: 'Bravo Organization' })
       .click();
@@ -382,8 +382,8 @@ test.describe('Routed organization context', () => {
         'Could not switch organization. You are still in the previous one.',
       ),
     ).toBeVisible();
-    await expect(organizationSwitcher(authenticatedPage)).toHaveAccessibleName(
-      'Switch organization, Alpha Organization',
+    await expect(scopeSwitcher(authenticatedPage)).toHaveAccessibleName(
+      /^Switch brand or organization, .*Alpha Organization$/,
     );
     await expect(authenticatedPage).toHaveURL(/\/alpha\/~\/workspace/);
   });
@@ -404,11 +404,13 @@ test.describe('Routed organization context', () => {
     await authenticatedPage.goto('/alpha/~/workspace', {
       waitUntil: 'domcontentloaded',
     });
-    await otherTab.goto('/alpha/moonrise/playground', {
+    // Library has an organization page. The Playground does not: without a
+    // brand it redirects to a new thread.
+    await otherTab.goto('/alpha/moonrise/library/overview', {
       waitUntil: 'domcontentloaded',
     });
-    await expect(organizationSwitcher(otherTab)).toHaveAccessibleName(
-      'Switch organization, Alpha Organization',
+    await expect(scopeSwitcher(otherTab)).toHaveAccessibleName(
+      /^Switch brand or organization, .*Alpha Organization$/,
     );
 
     sharedState.activeOrganizationId = BRAVO_ORGANIZATION_ID;
@@ -416,13 +418,13 @@ test.describe('Routed organization context', () => {
       window.localStorage.setItem(storageKey, `${Date.now()}:${Math.random()}`);
     }, ROUTED_ORGANIZATION_STORAGE_KEY);
 
-    await expect(otherTab).toHaveURL(/\/bravo\/~\/playground$/);
-    await expect(organizationSwitcher(otherTab)).toHaveAccessibleName(
-      'Switch organization, Bravo Organization',
+    await expect(otherTab).toHaveURL(/\/bravo\/~\/library\/overview$/);
+    await expect(scopeSwitcher(otherTab)).toHaveAccessibleName(
+      /^Switch brand or organization, .*Bravo Organization$/,
     );
     await expect(
       otherTab.getByText('Organization context changed'),
     ).toHaveCount(0);
-    await assertNoErrorBoundaryFallback(otherTab, '/bravo/~/playground');
+    await assertNoErrorBoundaryFallback(otherTab, '/bravo/~/library/overview');
   });
 });

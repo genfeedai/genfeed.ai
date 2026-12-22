@@ -6,6 +6,7 @@ import { ValidationException } from '@api/exceptions/validation.exception';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import { agentPostPreviewInclude } from '@api/services/agent-orchestrator/tools/agent-post-preview.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { actingKeyBrandIds } from '@api/services/agent-orchestrator/tools/agent-tool-key-brand.util';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import {
   buildContentAgentCreateInput,
@@ -93,7 +94,9 @@ export class AgentProactiveToolHandler {
       };
     }
 
+    const brandIds = actingKeyBrandIds(ctx);
     const result = await this.turboRunService.getTurboRuns(ctx.organizationId, {
+      ...(brandIds ? { brandIds: [...brandIds] } : {}),
       limit: 50,
     });
 

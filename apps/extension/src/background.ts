@@ -8,6 +8,7 @@ import type {
   ExtensionWorkspaceSnapshot,
   ReplyVariantsResult,
 } from '@genfeedai/contracts/interfaces';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import type { SourceCaptureRequest } from '~models/imported-source.model';
 import type { CaptureMode } from '~models/knowledge-capture.model';
 import { AgentToolsService } from '~services/agent-tools.service';
@@ -577,7 +578,7 @@ async function handleShortcutMode(
 
     // A cold panel may still be loading its scripts after sidePanel.open resolves.
     for (const delay of [0, 100, 250, 500, 1000]) {
-      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      if (delay) await sleep(delay);
       const response = await chrome.runtime
         .sendMessage({
           payload: message,
@@ -1221,7 +1222,7 @@ async function pollForVideoCompletion(
   const startTime = Date.now();
 
   while (Date.now() - startTime < VIDEO_MAX_WAIT_MS) {
-    await new Promise((resolve) => setTimeout(resolve, VIDEO_POLL_INTERVAL_MS));
+    await sleep(VIDEO_POLL_INTERVAL_MS);
 
     const response = await workspaceFetch(`${API_BASE}/videos/${videoId}`, {
       headers: new Headers({ Authorization: `Bearer ${token}` }),
@@ -1378,7 +1379,7 @@ async function handleChatSendMessage(
         }
       }
       if (hasUnreadThreadEvents(eventsResponse, events)) continue;
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await sleep(2000);
     }
     throw new Error(
       'The response is still processing. Open Genfeed to continue this conversation.',

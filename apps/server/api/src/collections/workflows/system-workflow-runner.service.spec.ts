@@ -28,6 +28,7 @@ import {
   SYSTEM_WORKFLOW_METADATA_KEY,
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@api/collections/workflows/system-workflow.contract';
+import { WORKFLOW_RUN_CHILD_ACTION_ID } from '@api/collections/workflows/system-workflow-for-each.util';
 import { MAX_SERIALIZABLE_CONFLICT_ATTEMPTS } from '@api/collections/workflows/utils/serializable-retry.util';
 import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-execution-retention.contract';
 import { buildWorkflowVersionDefinition } from '@api/collections/workflows/workflow-version-definition';
@@ -76,7 +77,6 @@ import {
   SystemWorkflowRunnerService,
   WORKFLOW_FOR_EACH_ACTION_ID,
   WORKFLOW_FOR_EACH_TENANT_ACTION_ID,
-  WORKFLOW_RUN_CHILD_ACTION_ID,
 } from './system-workflow-runner.service';
 
 const definition: SystemWorkflowGraphDefinition = {
@@ -280,6 +280,7 @@ describe('SystemWorkflowRunnerService definitions', () => {
       executionId: 'execution-1',
     });
     const adapter = {
+      useActionAdmission: vi.fn(),
       getRegisteredActionIds: vi.fn(),
       registerExecutor: vi.fn(),
     };
@@ -387,6 +388,7 @@ describe('SystemWorkflowRunnerService definitions', () => {
         executionId: 'execution-1',
       });
       const adapter = {
+        useActionAdmission: vi.fn(),
         getRegisteredActionIds: vi.fn(),
         registerExecutor: vi.fn(),
       };
@@ -1975,6 +1977,7 @@ function createRunner(
 } {
   const executors = new Map<string, NodeExecutor>();
   const adapter = {
+    useActionAdmission: vi.fn(),
     getRegisteredActionIds: () => [...executors.keys()],
     registerExecutor: (actionId: string, executor: NodeExecutor) => {
       executors.set(actionId, executor);

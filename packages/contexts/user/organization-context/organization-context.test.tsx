@@ -118,6 +118,7 @@ const BRAVO_ACTIVE = ALPHA_ACTIVE.map((organization) => ({
 function ContextProbe() {
   const context = useRoutedOrganization();
   const [switchResult, setSwitchResult] = useState<string | null | undefined>();
+  const [refusals, setRefusals] = useState(0);
 
   return (
     <div>
@@ -129,9 +130,7 @@ function ContextProbe() {
       <span data-testid="pending-id">
         {context.pendingOrganizationId ?? 'none'}
       </span>
-      <span data-testid="switch-failure">
-        {context.switchFailure?.kind ?? 'none'}
-      </span>
+      <span data-testid="refusals">{refusals}</span>
       <span data-testid="switch-result">
         {switchResult === undefined ? 'pending' : (switchResult ?? 'null')}
       </span>
@@ -140,7 +139,11 @@ function ContextProbe() {
           key={slug}
           type="button"
           onClick={async () => {
-            setSwitchResult(await context.switchOrganization(`org_${slug}`));
+            setSwitchResult(
+              await context.switchOrganization(`org_${slug}`, () =>
+                setRefusals((count) => count + 1),
+              ),
+            );
           }}
         >
           Switch to {slug}
@@ -539,9 +542,7 @@ describe('RoutedOrganizationProvider', () => {
     expect(screen.getByTestId('confirmed-id')).toHaveTextContent('org_alpha');
     expect(screen.getByTestId('is-confirmed')).toHaveTextContent('true');
     expect(screen.getByTestId('pending-id')).toHaveTextContent('none');
-    expect(screen.getByTestId('switch-failure')).toHaveTextContent(
-      'activation',
-    );
+    expect(screen.getByTestId('refusals')).toHaveTextContent('1');
     expect(setRequestOrganizationIdMock).toHaveBeenLastCalledWith('org_alpha');
   });
 
@@ -560,7 +561,7 @@ describe('RoutedOrganizationProvider', () => {
     await waitFor(() =>
       expect(screen.getByTestId('status')).toHaveTextContent('failed'),
     );
-    expect(screen.getByTestId('switch-failure')).toHaveTextContent('none');
+    expect(screen.getByTestId('refusals')).toHaveTextContent('0');
     expect(setRequestOrganizationIdMock).toHaveBeenLastCalledWith(null);
   });
 

@@ -119,12 +119,22 @@ export function readPlanBody(parsed: Record<string, unknown>): PlanBody | null {
 }
 
 /**
- * Whether a planner answer is a JSON plan with nothing to review: no content,
- * rationale, steps or question. Prose and a reply cut off inside its JSON are
- * not empty; they are answered or reviewed as they are.
+ * A tool call the model wrote out as text, bare or inside a tag such as
+ * `<tool_call>{...}</tool_call>` or `<{...} />`. Planning has no tools, so it
+ * is neither a plan nor an answer.
+ */
+const WRITTEN_TOOL_CALL_PATTERN =
+  /(?:^|<[^<>{}]*>?\s*)\{\s*"name"\s*:\s*"[^"]+"\s*,\s*"(?:arguments|parameters)"\s*:/;
+
+/**
+ * Whether a planner answer has nothing to review: a tool call written as text,
+ * or a JSON plan with no content, rationale, steps or question. Prose and a
+ * plan cut off inside its JSON are not empty; they are answered or reviewed as
+ * they are.
  */
 export function isEmptyPlannerAnswer(assistantContent: string): boolean {
-  if (!assistantContent.trim()) return true;
+  const text = assistantContent.trim();
+  if (!text || WRITTEN_TOOL_CALL_PATTERN.test(text)) return true;
   const { parsed } = parsePlanResponse(assistantContent);
   return parsed !== null && readPlanBody(parsed) === null;
 }

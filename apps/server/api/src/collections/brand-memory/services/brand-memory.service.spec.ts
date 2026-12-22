@@ -7,6 +7,11 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -25,6 +30,7 @@ function matchesField(value: unknown, filter: unknown): boolean {
     const range = filter as {
       gte?: Date;
       lt?: Date;
+      lte?: Date;
       startsWith?: string;
     };
     if (range.startsWith !== undefined) {
@@ -47,6 +53,12 @@ const matchesWhere = (row: MemoryRow, where: Where) =>
 describe('BrandMemoryService', () => {
   let rows: MemoryRow[];
   let service: BrandMemoryService;
+  let hasYoutubeChannel: boolean;
+  let posts: Array<{
+    credential: { platform: string } | null;
+    id: string;
+    platform: string | null;
+  }>;
 
   function dailyRow(
     overrides: Record<string, unknown> & {
@@ -82,6 +94,8 @@ describe('BrandMemoryService', () => {
 
   beforeEach(() => {
     rows = [];
+    posts = [];
+    hasYoutubeChannel = false;
     let sequence = 0;
 
     // Every query runs through the real CLOUD tenant guard, so an unscoped
@@ -157,7 +171,22 @@ describe('BrandMemoryService', () => {
     };
     const logger = createMockLogger();
 
-    service = new BrandMemoryService(asPrismaService({ brandMemory }), logger);
+    service = new BrandMemoryService(
+      asPrismaService({
+        brandMemory,
+        contentPerformance: { findFirst: async () => null },
+        credential: {
+          findFirst: async () => (hasYoutubeChannel ? { id: 'c-1' } : null),
+        },
+        post: {
+          findFirst: async () => null,
+          findMany: async ({ where }: { where: { id: { in: string[] } } }) =>
+            posts.filter(({ id }) => where.id.in.includes(id)),
+        },
+        sourcePost: { findFirst: async () => null },
+      }),
+      logger,
+    );
   });
 
   describe('typed entries', () => {
@@ -474,6 +503,142 @@ describe('BrandMemoryService', () => {
         ),
       ).rejects.toThrow();
       expect(body(rows[0]).entries).toEqual([]);
+    });
+  });
+
+  describe('for callers outside the app', () => {
+    const [[, OUTSIDE]] = OUTSIDE_CALLERS;
+    const [[, IN_APP]] = IN_APP_CALLERS;
+    const insight = (source: string, category = 'performance') => ({
+      category,
+      confidence: 1,
+      createdAt: '2026-09-02T00:00:00.000Z',
+      insight: `from ${source}`,
+      source,
+    });
+    const entryOf = (postId?: string) => ({
+      content: `about ${postId}`,
+      metadata: { postId },
+      type: 'post_performance',
+    });
+    const read = async () => {
+      const [day] = await service.getMemory('org-1', 'brand-1');
+      return {
+        entries: day.entries?.map(({ content }) => content),
+        insights: (await service.getInsights('org-1', 'brand-1')).map(
+          ({ source }) => source,
+        ),
+        metrics: day.metrics,
+        stored: JSON.stringify(day.metadata),
+      };
+    };
+
+    beforeEach(() => {
+      posts = [
+        { credential: null, id: 'photo', platform: 'instagram' },
+        { credential: { platform: 'YOUTUBE' }, id: 'video', platform: null },
+        { credential: null, id: 'unknown', platform: null },
+      ];
+      rows = [
+        dailyRow({
+          entries: [
+            entryOf('photo'),
+            entryOf('video'),
+            entryOf('unknown'),
+            entryOf('missing'),
+            entryOf(),
+          ],
+          insights: [
+            insight('analytics-winner:photo'),
+            insight('optimization_engine', 'timing'),
+            insight('optimization_engine', 'hook'),
+            insight('agent-save'),
+          ],
+          metrics: { postsPublished: 5 },
+        }),
+      ];
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'shows %s only what is known to be free of YouTube',
+      async (_caller, origin) => {
+        hasYoutubeChannel = true;
+        await expect(runWithActionOrigin(origin, read)).resolves.toEqual({
+          entries: ['about photo'],
+          insights: [],
+          metrics: {},
+          stored: expect.not.stringContaining('about video'),
+        });
+      },
+    );
+
+    it('shows measured figures of a brand that has no YouTube', async () => {
+      await expect(runWithActionOrigin(OUTSIDE, read)).resolves.toMatchObject({
+        entries: ['about photo'],
+        insights: ['analytics-winner:photo', 'optimization_engine'],
+        metrics: { postsPublished: 5 },
+      });
+    });
+
+    it.each(IN_APP_CALLERS)(
+      'shows %s the whole day',
+      async (_caller, origin) => {
+        hasYoutubeChannel = true;
+        const day = await runWithActionOrigin(origin, read);
+        expect(day.entries).toHaveLength(5);
+        expect(day.insights).toHaveLength(4);
+        expect(day.metrics).toEqual({ postsPublished: 5 });
+      },
+    );
+
+    it('gives each audience what was written for it', async () => {
+      hasYoutubeChannel = true;
+      await service.updateMetrics(
+        'org-1',
+        'brand-1',
+        { postsPublished: 2 },
+        'outside',
+      );
+      await runWithActionOrigin(OUTSIDE, () =>
+        service.addInsight('org-1', 'brand-1', {
+          ...insight('agent-save'),
+          createdAt: new Date(),
+        }),
+      );
+      await expect(runWithActionOrigin(OUTSIDE, read)).resolves.toMatchObject({
+        insights: ['agent-save'],
+        metrics: { postsPublished: 2 },
+      });
+      const day = await runWithActionOrigin(IN_APP, read);
+      expect(day.insights).toHaveLength(5);
+      expect(day.metrics).toEqual({ postsPublished: 5 });
+      expect(day.stored).not.toContain('withoutYoutube');
+    });
+
+    it('distills an outside view without changing the app', async () => {
+      hasYoutubeChannel = true;
+      rows = [
+        dailyRow({
+          metrics: { avgEngagementRate: 9, topPerformingFormat: 'video' },
+        }),
+      ];
+      await service.updateMetrics(
+        'org-1',
+        'brand-1',
+        { avgEngagementRate: 4, topPerformingFormat: 'image' },
+        'outside',
+      );
+      const distilled = await runWithActionOrigin(OUTSIDE, () =>
+        service.distillLongTermMemory('org-1', 'brand-1'),
+      );
+      expect(distilled.map((item) => item.insight)).toEqual([
+        'image drives the strongest engagement (4.00% avg over 1 days).',
+      ]);
+      expect(
+        await runWithActionOrigin(IN_APP, () =>
+          service.getInsights('org-1', 'brand-1'),
+        ),
+      ).toEqual([]);
     });
   });
 });

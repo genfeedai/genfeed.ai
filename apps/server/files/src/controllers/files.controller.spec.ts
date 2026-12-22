@@ -131,9 +131,7 @@ describe('FilesController', () => {
 
   const mockVideoQueueService = {
     addCaptionsJob: vi.fn().mockResolvedValue(mockJob),
-    addExtractFramesJob: vi.fn().mockResolvedValue(mockJob),
     addExtractReferenceFramesJob: vi.fn().mockResolvedValue(mockJob),
-    addGetVideoMetadataJob: vi.fn().mockResolvedValue(mockJob),
     addGifConversionJob: vi.fn().mockResolvedValue(mockJob),
     addMergeJob: vi.fn().mockResolvedValue(mockJob),
     addMirrorJob: vi.fn().mockResolvedValue(mockJob),
@@ -157,7 +155,6 @@ describe('FilesController', () => {
     addImageToVideoJob: vi.fn().mockResolvedValue(mockJob),
     addKenBurnsJob: vi.fn().mockResolvedValue(mockJob),
     addPortraitBlurJob: vi.fn().mockResolvedValue(mockJob),
-    addResizeImageJob: vi.fn().mockResolvedValue(mockJob),
     addSplitScreenJob: vi.fn().mockResolvedValue(mockJob),
     getJob: vi.fn(),
     getJobCounts: vi.fn().mockResolvedValue({
@@ -169,12 +166,7 @@ describe('FilesController', () => {
   };
 
   const mockFileQueueService = {
-    addCaptionsOverlayJob: vi.fn().mockResolvedValue(mockJob),
-    addCleanupJob: vi.fn().mockResolvedValue(mockJob),
-    addClipsJob: vi.fn().mockResolvedValue(mockJob),
     addDownloadJob: vi.fn().mockResolvedValue(mockJob),
-    addUploadToS3Job: vi.fn().mockResolvedValue(mockJob),
-    addWatermarkJob: vi.fn().mockResolvedValue(mockJob),
     getJob: vi.fn(),
     getJobCounts: vi.fn().mockResolvedValue({
       active: 0,
@@ -300,8 +292,6 @@ describe('FilesController', () => {
     });
 
     mockVideoQueueService.addCaptionsJob.mockResolvedValue(mockJob);
-    mockVideoQueueService.addExtractFramesJob.mockResolvedValue(mockJob);
-    mockVideoQueueService.addGetVideoMetadataJob.mockResolvedValue(mockJob);
     mockVideoQueueService.addGifConversionJob.mockResolvedValue(mockJob);
     mockVideoQueueService.addMergeJob.mockResolvedValue(mockJob);
     mockVideoQueueService.addMirrorJob.mockResolvedValue(mockJob);
@@ -326,7 +316,6 @@ describe('FilesController', () => {
     mockImageQueueService.addImageToVideoJob.mockResolvedValue(mockJob);
     mockImageQueueService.addKenBurnsJob.mockResolvedValue(mockJob);
     mockImageQueueService.addPortraitBlurJob.mockResolvedValue(mockJob);
-    mockImageQueueService.addResizeImageJob.mockResolvedValue(mockJob);
     mockImageQueueService.addSplitScreenJob.mockResolvedValue(mockJob);
     mockImageQueueService.getJob.mockResolvedValue(null);
     mockImageQueueService.getJobCounts.mockResolvedValue({
@@ -336,12 +325,7 @@ describe('FilesController', () => {
       waiting: 3,
     });
 
-    mockFileQueueService.addCaptionsOverlayJob.mockResolvedValue(mockJob);
-    mockFileQueueService.addCleanupJob.mockResolvedValue(mockJob);
-    mockFileQueueService.addClipsJob.mockResolvedValue(mockJob);
     mockFileQueueService.addDownloadJob.mockResolvedValue(mockJob);
-    mockFileQueueService.addUploadToS3Job.mockResolvedValue(mockJob);
-    mockFileQueueService.addWatermarkJob.mockResolvedValue(mockJob);
     mockFileQueueService.getJob.mockResolvedValue(null);
     mockFileQueueService.getJobCounts.mockResolvedValue({
       active: 0,
@@ -655,14 +639,6 @@ describe('FilesController', () => {
       expect(result.jobId).toBe('job_123');
     });
 
-    it('should process EXTRACT_FRAMES job', async () => {
-      const body = { ...baseBody, type: JOB_TYPES.EXTRACT_FRAMES };
-      const result = await controller.processVideo(body);
-
-      expect(videoQueueService.addExtractFramesJob).toHaveBeenCalled();
-      expect(result.jobId).toBe('job_123');
-    });
-
     it('should process EXTRACT_REFERENCE_FRAMES job', async () => {
       const body = {
         ...baseBody,
@@ -675,14 +651,6 @@ describe('FilesController', () => {
       const result = await controller.processVideo(body);
 
       expect(videoQueueService.addExtractReferenceFramesJob).toHaveBeenCalled();
-      expect(result.jobId).toBe('job_123');
-    });
-
-    it('should process GET_VIDEO_METADATA job', async () => {
-      const body = { ...baseBody, type: JOB_TYPES.GET_VIDEO_METADATA };
-      const result = await controller.processVideo(body);
-
-      expect(videoQueueService.addGetVideoMetadataJob).toHaveBeenCalled();
       expect(result.jobId).toBe('job_123');
     });
 
@@ -716,6 +684,17 @@ describe('FilesController', () => {
       ).toHaveBeenCalled();
       expect(result.jobId).toBe('job_123');
     });
+
+    it.each(['extract-frames', 'get-video-metadata'])(
+      'refuses the retired %s video job',
+      async (type) => {
+        const body = { ...baseBody, type };
+
+        await expect(controller.processVideo(body as never)).rejects.toThrow(
+          `Unknown video processing type: ${type}`,
+        );
+      },
+    );
 
     it('should throw error for unknown video type', async () => {
       const body = { ...baseBody, type: 'unknown-type' };
@@ -811,17 +790,16 @@ describe('FilesController', () => {
       expect(result.jobId).toBe('job_123');
     });
 
-    it('should process resize-image job', async () => {
-      const body = {
-        ...baseBody,
-        params: { height: 600, width: 800 },
-        type: JOB_TYPES.RESIZE_IMAGE,
-      };
-      const result = await controller.processImage(body);
+    it.each(['resize-image'])(
+      'refuses the retired %s image job',
+      async (type) => {
+        const body = { ...baseBody, type };
 
-      expect(imageQueueService.addResizeImageJob).toHaveBeenCalled();
-      expect(result.jobId).toBe('job_123');
-    });
+        await expect(controller.processImage(body as never)).rejects.toThrow(
+          `Unknown image processing type: ${type}`,
+        );
+      },
+    );
 
     it('should throw error for unknown image type', async () => {
       const body = { ...baseBody, type: 'unknown-image-type' };
@@ -871,48 +849,18 @@ describe('FilesController', () => {
       expect(result.type).toBe('download-file');
     });
 
-    it('should process cleanup-temp-files job', async () => {
-      const body = { ...baseBody, type: JOB_TYPES.CLEANUP_TEMP_FILES };
-      const result = await controller.processFile(body);
+    it.each([
+      'cleanup-temp-files',
+      'upload-to-s3',
+      'add-watermark',
+      'create-clips',
+      'add-captions-overlay',
+    ])('refuses the retired %s file job', async (type) => {
+      const body = { ...baseBody, type };
 
-      expect(fileQueueService.addCleanupJob).toHaveBeenCalled();
-      expect(result.jobId).toBe('job_123');
-    });
-
-    it('should process upload-to-s3 job', async () => {
-      const body = {
-        ...baseBody,
-        filePath: '/path/to/file.mp4',
-        type: JOB_TYPES.UPLOAD_TO_S3,
-      };
-      const result = await controller.processFile(body);
-
-      expect(fileQueueService.addUploadToS3Job).toHaveBeenCalled();
-      expect(result.jobId).toBe('job_123');
-    });
-
-    it('should process add-watermark job', async () => {
-      const body = { ...baseBody, type: JOB_TYPES.ADD_WATERMARK };
-      const result = await controller.processFile(body);
-
-      expect(fileQueueService.addWatermarkJob).toHaveBeenCalled();
-      expect(result.jobId).toBe('job_123');
-    });
-
-    it('should process create-clips job', async () => {
-      const body = { ...baseBody, type: JOB_TYPES.CREATE_CLIPS };
-      const result = await controller.processFile(body);
-
-      expect(fileQueueService.addClipsJob).toHaveBeenCalled();
-      expect(result.jobId).toBe('job_123');
-    });
-
-    it('should process add-captions-overlay job', async () => {
-      const body = { ...baseBody, type: JOB_TYPES.ADD_CAPTIONS_OVERLAY };
-      const result = await controller.processFile(body);
-
-      expect(fileQueueService.addCaptionsOverlayJob).toHaveBeenCalled();
-      expect(result.jobId).toBe('job_123');
+      await expect(controller.processFile(body as never)).rejects.toThrow(
+        `Unknown file processing type: ${type}`,
+      );
     });
 
     it('should throw error for unknown file type', async () => {
@@ -923,19 +871,6 @@ describe('FilesController', () => {
       );
       await expect(controller.processFile(body as never)).rejects.toThrow(
         'Unknown file processing type',
-      );
-    });
-
-    it('should include delay in job data when provided', async () => {
-      const body = {
-        ...baseBody,
-        delay: 5000,
-        type: JOB_TYPES.DOWNLOAD_FILE,
-      };
-      await controller.processFile(body);
-
-      expect(fileQueueService.addDownloadJob).toHaveBeenCalledWith(
-        expect.objectContaining({ delay: 5000 }),
       );
     });
   });

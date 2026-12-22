@@ -38,6 +38,7 @@ import type {
   ITikTokPublishStatusData,
 } from '@genfeedai/contracts/interfaces';
 import { buildGrantedScopesCredentialPatch } from '@genfeedai/helpers';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -316,7 +317,7 @@ export class TiktokService {
       throw new Error('TikTok upload failed: no publish_id returned');
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await sleep(2_000);
 
     // TikTok accepted the init call, so a failed status poll proves nothing.
     const statusData = await this.getPublishStatus(
@@ -952,7 +953,7 @@ export class TiktokService {
 
         // Wait before next attempt if still processing
         if (attempt < maxAttempts - 1) {
-          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          await sleep(delayMs);
         }
       }
 

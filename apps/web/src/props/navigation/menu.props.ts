@@ -108,4 +108,10 @@ export interface MenuItemProps {
   isCollapsed?: boolean;
   /** Test id of the row's link or button. */
   testId?: string;
+  /** A small button over the row's end, shown on hover and keyboard focus. */
+  trailingAction?: {
+    icon: IconComponent;
+    label: string;
+    onClick: () => void;
+  };
 }

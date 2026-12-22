@@ -112,7 +112,11 @@ describe('ResendService', () => {
           from: `"${fromName}" <no-reply@send.genfeed.ai>`,
           subject: 'One Two',
         })),
-        { batchValidation: 'permissive', idempotencyKey: 'batch-1' },
+        {
+          batchValidation: 'permissive',
+          idempotencyKey: 'batch-1',
+          signal: expect.any(AbortSignal),
+        },
       ],
     ]);
   });
@@ -215,7 +219,7 @@ describe('ResendService', () => {
         subject: 'Subject',
         to: 'test@example.com',
       }),
-      undefined,
+      { signal: expect.any(AbortSignal) },
     );
     expect(loggerMock.log).not.toHaveBeenCalledWith(
       expect.stringContaining('skipped'),
@@ -248,7 +252,7 @@ describe('ResendService', () => {
         html: '<p>First\nSecond</p>',
         text: 'First\nSecond',
       }),
-      { idempotencyKey: 'notice-1' },
+      { idempotencyKey: 'notice-1', signal: expect.any(AbortSignal) },
     );
   });
 
@@ -278,7 +282,10 @@ describe('ResendService', () => {
         subject: 'Subject',
         to: 'test@example.com',
       }),
-      { idempotencyKey: 'crm/contacted/lead_1' },
+      {
+        idempotencyKey: 'crm/contacted/lead_1',
+        signal: expect.any(AbortSignal),
+      },
     );
   });
 
@@ -298,7 +305,7 @@ describe('ResendService', () => {
 
     expect(mockSend).toHaveBeenCalledWith(
       expect.objectContaining({ from: 'Genfeed <no-reply@send.genfeed.ai>' }),
-      undefined,
+      { signal: expect.any(AbortSignal) },
     );
   });
 

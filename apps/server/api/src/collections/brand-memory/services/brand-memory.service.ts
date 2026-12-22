@@ -1,7 +1,20 @@
+import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
+import {
+  findPostIdsKnownOffYoutube,
+  hasHiddenYoutubeHistory,
+} from '@api/action-origin/youtube-app-only.records';
 import type {
   BrandMemoryDocument,
   BrandMemoryInsight,
 } from '@api/collections/brand-memory/schemas/brand-memory.schema';
+import {
+  changeDailyMemory,
+  type DailyMemoryAudience,
+  type DailyMemoryBody,
+  readDailyBody,
+  readDailyBodyWithoutYoutube,
+  readEntryPostId,
+} from '@api/collections/brand-memory/utils/daily-memory.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -47,47 +60,25 @@ function readKey(value: unknown): unknown {
     : undefined;
 }
 
-/**
- * The `type` of the one row per brand and day that holds the day's entries,
- * insights and metrics. `brand_memories` has no column for any of them, so
- * they ride in the row's `metadata`; typed rows (`upsertTypedEntry`) keep their
- * own `type` and never mix with it.
- */
 /** One daily row per brand per day: a year of days bounds every daily read. */
 const MAX_DAILY_ROWS = 366;
 
+/**
+ * The `type` of the one row per brand and day that holds the day's entries,
+ * insights and metrics. Typed rows (`upsertTypedEntry`) keep their own `type`
+ * and never mix with it.
+ */
 const DAILY_MEMORY_TYPE = 'daily';
 
-interface DailyMemoryBody {
-  entries: unknown[];
-  insights: unknown[];
-  metrics: Record<string, unknown>;
-}
-
-function readDailyBody(metadata: unknown): DailyMemoryBody {
-  const body =
-    metadata && typeof metadata === 'object' && !Array.isArray(metadata)
-      ? (metadata as Record<string, unknown>)
-      : {};
-  const metrics = body.metrics;
-  return {
-    entries: Array.isArray(body.entries) ? body.entries : [],
-    insights: Array.isArray(body.insights) ? body.insights : [],
-    metrics:
-      metrics && typeof metrics === 'object' && !Array.isArray(metrics)
-        ? (metrics as Record<string, unknown>)
-        : {},
-  };
-}
-
 /** A daily row as the document consumers read: entries, insights and metrics up front. */
-function toDailyDocument(row: PrismaBrandMemory): BrandMemoryDocument {
-  const { entries, insights, metrics } = readDailyBody(row.metadata);
+function toDailyDocument(
+  row: PrismaBrandMemory,
+  body: DailyMemoryBody,
+): BrandMemoryDocument {
   return {
     ...row,
-    entries,
-    insights,
-    metrics,
+    ...body,
+    metadata: body,
   } as unknown as BrandMemoryDocument;
 }
 
@@ -141,6 +132,7 @@ export class BrandMemoryService extends BaseService<
     organizationId: string,
     brandId: string,
     entry: BrandMemoryEntryInput,
+    audience: DailyMemoryAudience = this.callerAudience(),
   ): Promise<BrandMemoryDocument | null> {
     const newEntry = {
       content: entry.content,
@@ -150,7 +142,7 @@ export class BrandMemoryService extends BaseService<
       type: entry.type,
     };
 
-    return this.writeDailyBody(organizationId, brandId, (body) => ({
+    return this.writeDailyBody(organizationId, brandId, audience, (body) => ({
       ...body,
       entries: [
         ...(entry.key
@@ -165,6 +157,7 @@ export class BrandMemoryService extends BaseService<
     organizationId: string,
     brandId: string,
     insight: BrandMemoryInsightInput,
+    audience: DailyMemoryAudience = this.callerAudience(),
   ): Promise<BrandMemoryDocument | null> {
     const newInsight = {
       category: insight.category,
@@ -177,7 +170,7 @@ export class BrandMemoryService extends BaseService<
       insight.source.startsWith(prefix),
     );
 
-    return this.writeDailyBody(organizationId, brandId, (body) => ({
+    return this.writeDailyBody(organizationId, brandId, audience, (body) => ({
       ...body,
       insights: [
         ...(isReplayKeyed
@@ -194,12 +187,13 @@ export class BrandMemoryService extends BaseService<
     organizationId: string,
     brandId: string,
     metrics: BrandMemoryMetricsInput,
+    audience: DailyMemoryAudience = this.callerAudience(),
   ): Promise<BrandMemoryDocument | null> {
     const changes = Object.fromEntries(
       Object.entries(metrics).filter(([, value]) => value !== undefined),
     );
 
-    return this.writeDailyBody(organizationId, brandId, (body) => ({
+    return this.writeDailyBody(organizationId, brandId, audience, (body) => ({
       ...body,
       metrics: { ...body.metrics, ...changes },
     }));
@@ -207,12 +201,12 @@ export class BrandMemoryService extends BaseService<
 
   /**
    * Applies `change` to today's daily row, creating the row when the brand has
-   * none yet. The day's entries, insights and metrics are stored in the row's
-   * `metadata` because the table has no column for them.
+   * none yet. Returns the day as its audience reads it.
    */
   private async writeDailyBody(
     organizationId: string,
     brandId: string,
+    audience: DailyMemoryAudience,
     change: (body: DailyMemoryBody) => DailyMemoryBody,
   ): Promise<BrandMemoryDocument> {
     const now = new Date();
@@ -224,8 +218,9 @@ export class BrandMemoryService extends BaseService<
         type: DAILY_MEMORY_TYPE,
       }),
     });
-    const body = change(readDailyBody(existing?.metadata));
-    const metadata = toPrismaJson(body);
+    const metadata = toPrismaJson(
+      changeDailyMemory(existing?.metadata, audience, change),
+    );
 
     const row = existing
       ? await this.prisma.brandMemory.update({
@@ -242,7 +237,39 @@ export class BrandMemoryService extends BaseService<
             type: DAILY_MEMORY_TYPE,
           },
         });
-    return toDailyDocument(row);
+    const [document] = await this.readDailyRows(organizationId, brandId, [row]);
+    return document;
+  }
+
+  /** What an outside caller writes holds no YouTube, so the app reads it too. */
+  private callerAudience(): DailyMemoryAudience {
+    return isYoutubeHiddenFrom() ? 'everyone' : 'app';
+  }
+
+  /** The rows as the caller may see them: YouTube stays in the Genfeed app. */
+  private async readDailyRows(
+    organizationId: string,
+    brandId: string,
+    rows: PrismaBrandMemory[],
+  ): Promise<BrandMemoryDocument[]> {
+    if (!isYoutubeHiddenFrom()) {
+      return rows.map((row) =>
+        toDailyDocument(row, readDailyBody(row.metadata)),
+      );
+    }
+    const postIds = rows.flatMap((row) =>
+      readDailyBody(row.metadata).entries.flatMap(
+        (entry) => readEntryPostId(entry) ?? [],
+      ),
+    );
+    const [hasYoutubeHistory, postIdsOffYoutube] = await Promise.all([
+      hasHiddenYoutubeHistory(this.prisma, organizationId, brandId),
+      findPostIdsKnownOffYoutube(this.prisma, organizationId, postIds),
+    ]);
+    const proof = { hasYoutubeHistory, postIdsOffYoutube };
+    return rows.map((row) =>
+      toDailyDocument(row, readDailyBodyWithoutYoutube(row.metadata, proof)),
+    );
   }
 
   /**
@@ -320,7 +347,7 @@ export class BrandMemoryService extends BaseService<
           : {}),
       }),
     });
-    return rows.map(toDailyDocument);
+    return this.readDailyRows(organizationId, brandId, rows);
   }
 
   async getInsights(
@@ -330,13 +357,13 @@ export class BrandMemoryService extends BaseService<
   ): Promise<BrandMemoryInsight[]> {
     const rows = await this.prisma.brandMemory.findMany({
       orderBy: { date: 'desc' },
-      take: Math.max(1, limit),
+      // Days whose insights an outside caller may not see must not use up the limit.
+      take: isYoutubeHiddenFrom() ? MAX_DAILY_ROWS : Math.max(1, limit),
       where: scopedWhere(organizationId, { brandId, type: DAILY_MEMORY_TYPE }),
     });
 
-    const insights = rows.flatMap(
-      (row) => readDailyBody(row.metadata).insights as BrandMemoryInsight[],
-    );
+    const days = await this.readDailyRows(organizationId, brandId, rows);
+    const insights = days.flatMap((day) => day.insights ?? []);
 
     return insights
       .sort((left, right) => {
@@ -371,10 +398,13 @@ export class BrandMemoryService extends BaseService<
       string,
       { totalEngagement: number; count: number }
     >();
-    for (const row of rows) {
-      const { metrics } = readDailyBody(row.metadata);
-      const fmt = metrics?.topPerformingFormat as string | undefined;
-      const eng = (metrics?.avgEngagementRate as number) ?? 0;
+    for (const { metrics } of await this.readDailyRows(
+      organizationId,
+      brandId,
+      rows,
+    )) {
+      const fmt = metrics?.topPerformingFormat;
+      const eng = metrics?.avgEngagementRate ?? 0;
       if (fmt) {
         const existing = formatMap.get(fmt) ?? { count: 0, totalEngagement: 0 };
         existing.count += 1;
@@ -406,16 +436,21 @@ export class BrandMemoryService extends BaseService<
       }),
     );
 
+    // Figures without YouTube would misstate the brand to the app.
+    const audience = (await hasHiddenYoutubeHistory(
+      this.prisma,
+      organizationId,
+      brandId,
+    ))
+      ? 'outside'
+      : this.callerAudience();
     for (const insight of distilledInsights) {
-      await this.addInsight(organizationId, brandId, {
-        ...insight,
-        createdAt:
-          insight.createdAt instanceof Date
-            ? insight.createdAt
-            : insight.createdAt
-              ? new Date(insight.createdAt)
-              : undefined,
-      });
+      await this.addInsight(
+        organizationId,
+        brandId,
+        { ...insight, createdAt: now },
+        audience,
+      );
     }
 
     return distilledInsights;

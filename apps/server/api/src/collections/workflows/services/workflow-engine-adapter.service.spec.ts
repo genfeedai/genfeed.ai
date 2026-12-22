@@ -540,6 +540,34 @@ describe('WorkflowEngineAdapterService', () => {
       );
     });
 
+    it('refuses a system action until system workflows are registered', async () => {
+      const executed: string[] = [];
+      service.registerExecutor('review-gate.timeout.discover', async () => {
+        executed.push('discover');
+        return { items: [] };
+      });
+
+      const result = await service.executeWorkflow(
+        convertActionGraph(service, {
+          id: 'wf-system-action',
+          nodes: [
+            {
+              data: { config: { actionId: 'review-gate.timeout.discover' } },
+              id: 'n1',
+              type: 'genfeedAction',
+            },
+          ],
+          organizationId: 'org-1',
+          userId: 'user-1',
+        } as WorkflowFixture),
+      );
+
+      expect(result.error).toContain(
+        'Action review-gate.timeout.discover is not available in this workflow',
+      );
+      expect(executed).toEqual([]);
+    });
+
     it('routes workflow social replies through the social inbox when a conversation is present', async () => {
       const socialInboxService = {
         postWorkflowReply: vi.fn().mockResolvedValue({

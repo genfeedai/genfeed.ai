@@ -740,6 +740,7 @@ export class PostGroupsService {
           GROUP_ACTION_STATES.has(target.targetExecutionState),
         ),
         group.baseContent,
+        tx,
       );
 
       const scheduledDate = new Date();

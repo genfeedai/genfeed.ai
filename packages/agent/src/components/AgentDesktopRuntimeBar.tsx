@@ -9,8 +9,6 @@ import { AgentWorkspaceFolderControl } from '@genfeedai/agent/components/AgentWo
 import type { AgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
-import { Badge } from '@ui/primitives/badge';
-import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   OptionSelect,
   type OptionSelectOption,
@@ -23,21 +21,15 @@ interface AgentDesktopRuntimeBarProps {
 }
 
 /**
- * Shared runtime picker for Desktop, with the local CLI's own model & config
- * controls (e.g. thinking level / mode) and actionable CLI readiness warnings.
+ * Desktop's runtime picker and the local CLI's own model & config controls
+ * (e.g. thinking level / mode), as prompt-bar toolbar chips.
  */
 export function AgentDesktopRuntimeBar({
   selection,
 }: AgentDesktopRuntimeBarProps): ReactElement {
   const translate = useTranslations('agent.desktopRuntimeBar');
   const isChoosingModels = useIsChoosingModels();
-  const {
-    capabilities,
-    catalog,
-    onRuntimeChange,
-    runtimeNotice,
-    selectedRuntime,
-  } = selection;
+  const { capabilities, catalog, onRuntimeChange, selectedRuntime } = selection;
   const acpConfigValues = useAgentChatStore((s) => s.acpConfigValues);
   const setAcpConfigValue = useAgentChatStore((s) => s.setAcpConfigValue);
   const activeThreadId = useAgentChatStore((s) => s.activeThreadId);
@@ -71,91 +63,67 @@ export function AgentDesktopRuntimeBar({
 
   return (
     <div
-      className="flex min-w-0 flex-col items-start gap-1"
+      className="flex min-w-0 max-w-full flex-wrap items-center gap-1"
       data-testid="agent-desktop-runtime-bar"
     >
-      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
-        <AgentRuntimeSelector
-          environmentLabel={catalog.environmentLabel}
-          localToolSummary={catalog.localToolSummary}
-          options={catalog.options}
-          providerSummary={catalog.providerSummary}
-          selectedRuntime={selectedRuntime}
-          onRuntimeChange={onRuntimeChange}
-        />
+      <AgentRuntimeSelector
+        environmentLabel={catalog.environmentLabel}
+        localToolSummary={catalog.localToolSummary}
+        options={catalog.options}
+        providerSummary={catalog.providerSummary}
+        selectedRuntime={selectedRuntime}
+        onRuntimeChange={onRuntimeChange}
+      />
 
-        {supportsWorkspaceFolder ? <AgentWorkspaceFolderControl /> : null}
-        {supportsWorkspaceFolder ? <AgentDesktopToolsButton /> : null}
-        <AgentRemoteCompanionButton />
+      {supportsWorkspaceFolder ? <AgentWorkspaceFolderControl /> : null}
+      {supportsWorkspaceFolder ? <AgentDesktopToolsButton /> : null}
+      <AgentRemoteCompanionButton />
 
-        {selectedRuntime.category === 'local' ? (
-          <AgentStudioSpecialistSelect />
-        ) : null}
-
-        <AgentStudioThreadControls
-          supportsFork={capabilities?.features?.supportsFork ?? false}
-        />
-
-        {isChoosingModels && hasLiveModels && capabilities ? (
-          <OptionSelect
-            ariaLabel={translate('localModelAria')}
-            className="h-7 max-w-[170px] text-xs"
-            onValueChange={(value) =>
-              onRuntimeChange({
-                ...selectedRuntime,
-                requestedModel: value,
-              })
-            }
-            options={modelOptions}
-            placeholder={translate('defaultModel')}
-            testId="acp-live-model-select"
-            value={currentModel}
-          />
-        ) : null}
-
-        {liveConfigOptions.map((option) => (
-          <OptionSelect
-            ariaLabel={option.label}
-            className="h-7 max-w-[140px] text-xs"
-            key={option.id}
-            onValueChange={(value) =>
-              setAcpConfigValue(selectedRuntime.key, option.id, value)
-            }
-            options={option.options.map((choice) => ({
-              label: `${option.label}: ${choice.label}`,
-              value: choice.value,
-            }))}
-            testId={`acp-config-select-${option.id}`}
-            value={
-              acpConfigValues[selectedRuntime.key]?.[option.id] ??
-              option.currentValue ??
-              ''
-            }
-          />
-        ))}
-
-        {selectedRuntime.category === 'local' ? (
-          <Badge
-            casing="normal"
-            data-testid="acp-no-usage-badge"
-            shape="pill"
-            size="sm"
-            variant="success"
-          >
-            {translate('noUsage')}
-          </Badge>
-        ) : null}
-      </div>
-      {runtimeNotice ? (
-        <InlineMessage
-          size="xs"
-          tone="warning"
-          className="min-w-0"
-          data-testid="agent-desktop-runtime-notice"
-        >
-          {runtimeNotice}
-        </InlineMessage>
+      {selectedRuntime.category === 'local' ? (
+        <AgentStudioSpecialistSelect />
       ) : null}
+
+      <AgentStudioThreadControls
+        supportsFork={capabilities?.features?.supportsFork ?? false}
+      />
+
+      {isChoosingModels && hasLiveModels && capabilities ? (
+        <OptionSelect
+          ariaLabel={translate('localModelAria')}
+          className="h-7 max-w-[170px] text-xs"
+          onValueChange={(value) =>
+            onRuntimeChange({
+              ...selectedRuntime,
+              requestedModel: value,
+            })
+          }
+          options={modelOptions}
+          placeholder={translate('defaultModel')}
+          testId="acp-live-model-select"
+          value={currentModel}
+        />
+      ) : null}
+
+      {liveConfigOptions.map((option) => (
+        <OptionSelect
+          ariaLabel={option.label}
+          className="h-7 max-w-[140px] text-xs"
+          key={option.id}
+          onValueChange={(value) =>
+            setAcpConfigValue(selectedRuntime.key, option.id, value)
+          }
+          options={option.options.map((choice) => ({
+            label: `${option.label}: ${choice.label}`,
+            value: choice.value,
+          }))}
+          testId={`acp-config-select-${option.id}`}
+          value={
+            acpConfigValues[selectedRuntime.key]?.[option.id] ??
+            option.currentValue ??
+            ''
+          }
+        />
+      ))}
     </div>
   );
 }

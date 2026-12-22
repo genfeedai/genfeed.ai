@@ -228,7 +228,7 @@ export default function AppLayout({
                     opener.focus();
                   }
                 }}
-                className="max-w-[85vw] flex-row border-r border-border bg-gray-100 p-0 md:hidden"
+                className="max-w-[85vw] flex-row border-r border-border bg-menu p-0 md:hidden"
                 placement="left"
                 // The drawer renders in a portal, outside the layout root that
                 // defines these variables.

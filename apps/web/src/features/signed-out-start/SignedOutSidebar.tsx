@@ -11,7 +11,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import {
+  APP_RAIL_REGISTRY,
+  isAppRailItemEnabled,
+} from '@/components/shell/app-rail/app-rail.registry';
 import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
+import AppSidebarMore from '@/components/shell/app-sidebar/AppSidebarMore';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import type {
   SignedOutSampleSection,
@@ -28,6 +33,19 @@ const SAMPLE_PAGES = [
   id: SignedOutSampleSection;
 }[];
 
+/** Apps with a row of their own; Calendar is the publishing app. */
+const SHOWN_APP_IDS: readonly string[] = [
+  'agent',
+  'analytics',
+  'library',
+  'publishing',
+];
+
+/** The rest of the app, with the platform's default switches. */
+const LOCKED_APPS = APP_RAIL_REGISTRY.filter(
+  (app) => !SHOWN_APP_IDS.includes(app.id) && isAppRailItemEnabled(app, {}),
+);
+
 /** The app's own sidebar, with sample pages and the ways into an account. */
 export default function SignedOutSidebar({
   isDesktop,
@@ -37,6 +55,8 @@ export default function SignedOutSidebar({
   signUpHref,
 }: SignedOutSidebarProps) {
   const t = useTranslations('common.signedOutStart');
+  const translateRail = useTranslations('common.appRail');
+  const translateThreads = useTranslations('common.agentThreads');
 
   return (
     <AppSidebarFrame
@@ -68,6 +88,24 @@ export default function SignedOutSidebar({
         </div>
       }
       label={t('navLabel')}
+      more={
+        <AppSidebarMore
+          pages={LOCKED_APPS.map((app) => {
+            const label = translateRail(app.label);
+            return {
+              description: translateRail(app.description),
+              group: app.group,
+              href: signInHref,
+              icon: app.icon,
+              id: app.id,
+              isKept: false,
+              label,
+              lockedLabel: t('locked', { page: label }),
+              onOpen: onNavigate,
+            };
+          })}
+        />
+      }
       newThread={{
         href: APP_ROUTES.LOGIN_START,
         isActive: section === 'new',
@@ -83,9 +121,10 @@ export default function SignedOutSidebar({
         onOpen: onNavigate,
       }))}
     >
-      <p className="px-4 py-3 text-sm text-muted-foreground">
-        {t('threadsEmpty')}
-      </p>
+      <h2 className="flex h-10 shrink-0 items-center px-4 text-xs font-medium text-muted-foreground">
+        {translateThreads('title')}
+      </h2>
+      <p className="px-4 text-sm text-muted-foreground">{t('threadsEmpty')}</p>
     </AppSidebarFrame>
   );
 }

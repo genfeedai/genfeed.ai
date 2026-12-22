@@ -32,6 +32,7 @@ export const STORY_ACTION_CONTRACTS = {
         endSlate: STRING_SCHEMA,
         motionScenes: arraySchema(JSON_DOCUMENT_SCHEMA),
         clips: arraySchema(JSON_DOCUMENT_SCHEMA),
+        wideScenes: arraySchema(JSON_DOCUMENT_SCHEMA),
         narration: arraySchema(JSON_DOCUMENT_SCHEMA),
         musicUrl: STRING_SCHEMA,
         title: STRING_SCHEMA,

@@ -7,6 +7,7 @@ export const agentThreadAttributes = createEntityAttributes([
   'brandId',
   'brandLabel',
   'contextVersion',
+  'generatedAssets',
   'lastActivityAt',
   'lastAssistantPreview',
   'lastGeneratedAssetThumbnailUrl',

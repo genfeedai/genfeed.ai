@@ -279,7 +279,6 @@ export function useAgentChatContainer({
   const wasLoadingThreadRef = useRef(isLoadingThread);
   const scrolledThreadIdRef = useRef<string | null>(null);
   const [isAtBottom, setIsAtBottom] = useState(true);
-  const [elapsedNow, setElapsedNow] = useState(() => Date.now());
   const [isSubmittingInputRequest, setIsSubmittingInputRequest] =
     useState(false);
   const activeUiActionRef = useRef<string | null>(null);
@@ -353,28 +352,6 @@ export function useAgentChatContainer({
       : null;
   }, [activeThreadId, threads]);
 
-  const runDurationLabel = useMemo(() => {
-    if (!runStartedAt || !isRunActive) {
-      return null;
-    }
-
-    const startedAtMs = new Date(runStartedAt).getTime();
-    if (Number.isNaN(startedAtMs)) {
-      return null;
-    }
-
-    const elapsedMs = Math.max(0, elapsedNow - startedAtMs);
-    const totalSeconds = Math.floor(elapsedMs / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-
-    if (minutes <= 0) {
-      return `${seconds}s`;
-    }
-
-    return `${minutes}m ${seconds}s`;
-  }, [elapsedNow, isRunActive, runStartedAt]);
-
   // Historical entries depend only on `messages` + `workEvents`, never on
   // `streamState` — so streamed tokens (which mutate `streamState` on every
   // chunk) no longer force this memo, or anything downstream of it, to
@@ -404,6 +381,10 @@ export function useAgentChatContainer({
     return nextState.result;
   }, [historicalTimeline.entries]);
 
+  // The streaming row ticks the elapsed time itself, so only the start time
+  // travels through the timeline.
+  const timedRunStartedAt = isRunActive ? runStartedAt : null;
+
   const timeline = useMemo(
     () =>
       composeTimelineWithStream(
@@ -412,14 +393,14 @@ export function useAgentChatContainer({
           entries: stableHistoricalEntries,
         },
         streamState,
-        runDurationLabel,
+        timedRunStartedAt,
         isTurnStalled,
       ),
     [
       historicalTimeline.activeEvents,
       stableHistoricalEntries,
       streamState,
-      runDurationLabel,
+      timedRunStartedAt,
       isTurnStalled,
     ],
   );
@@ -1187,20 +1168,6 @@ export function useAgentChatContainer({
     };
   }, [activeThreadId, isAtBottom, isEmpty, isLoadingThread, messages]);
 
-  // Elapsed timer for run duration
-  // use-effect-audit: ignore runs the elapsed-time timer and clears it on cleanup
-  useEffect(() => {
-    if (!isRunActive || !runStartedAt) {
-      return;
-    }
-
-    const interval = window.setInterval(() => {
-      setElapsedNow(Date.now());
-    }, 1000);
-
-    return () => window.clearInterval(interval);
-  }, [isRunActive, runStartedAt]);
-
   useRestoreActiveRun(apiService, activeThreadId, activeRunId);
 
   return {
@@ -1223,7 +1190,6 @@ export function useAgentChatContainer({
     isStreamingActive,
     isEmpty,
     activeThreadTitle,
-    runDurationLabel,
     timeline,
     // local state
     isAtBottom,

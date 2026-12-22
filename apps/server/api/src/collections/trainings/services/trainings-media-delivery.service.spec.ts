@@ -4,7 +4,6 @@ import type { PlatformSettingsService } from '@api/collections/platform-settings
 import { TrainingsService } from '@api/collections/trainings/services/trainings.service';
 import type { MemoryMonitorService } from '@api/helpers/memory/monitor/memory-monitor.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
@@ -13,38 +12,24 @@ import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
-vi.mock('node:fs', () => ({
-  default: {
-    existsSync: vi.fn(() => true),
-    createReadStream: vi.fn(() => ({})),
-    createWriteStream: vi.fn(() => ({
-      on: vi.fn((event: string, callback: () => void) => {
-        if (event === 'close') queueMicrotask(callback);
-      }),
-    })),
-    statSync: vi.fn(() => ({ size: 100 })),
-    unlinkSync: vi.fn(),
+// The signed source URLs point at object storage, which no test can serve.
+const fetched: string[] = [];
+vi.mock('@libs/security/bounded-download', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@libs/security/bounded-download')>()),
+  downloadBounded: async (url: string) => {
+    fetched.push(url);
+    return { data: Buffer.from(url) };
   },
 }));
-vi.mock('archiver', () => ({
-  ZipArchive: class {
-    pipe = vi.fn();
-    append = vi.fn();
-    finalize = vi.fn();
-  },
-}));
-
-type QueuedFile = { organizationId: string; params: Record<string, unknown> };
 
 describe('Training source media delivery', () => {
-  it('queues canonical keys and mints archive access from its actual upload identity', async () => {
+  it('reads sources by canonical key and mints archive access from its actual upload identity', async () => {
     const organizationId = 'org-training';
     const sources = Array.from({ length: 10 }, (_, index) => ({
       id: `image-${index}`,
       metadata: { extension: 'jpg' },
     }));
     const sourceReads: { ids: string[]; organizationId: string }[] = [];
-    const queued: QueuedFile[] = [];
     const uploads: { folder: string; key: string }[] = [];
     const presignedKeys: string[] = [];
     const authorizedMedia = {
@@ -60,19 +45,15 @@ describe('Training source media delivery', () => {
     const files = {
       getPresignedDownloadUrlForObjectKey: async (key: string) => {
         presignedKeys.push(key);
-        return 'https://s3.example/archive?Signature=fresh';
+        return `https://s3.example/signed/${presignedKeys.length}`;
       },
+      processImage: async (input: Buffer) => ({
+        outputs: [{ data: input }],
+      }),
       uploadToS3: async (key: string, folder: string) => {
         uploads.push({ folder, key });
         return { s3Key: 'ingredients/trainings/actual-random-key.zip' };
       },
-    };
-    const queue = {
-      processFile: async (job: QueuedFile) => {
-        queued.push(job);
-        return { jobId: `source-download-${queued.length}` };
-      },
-      waitForJob: async () => ({ outputPath: '/tmp/training-source.jpg' }),
     };
     const silent = () => undefined;
     const unused = {};
@@ -80,9 +61,11 @@ describe('Training source media delivery', () => {
       unused as unknown as PlatformSettingsService,
       asPrismaService(unused),
       createMockLogger({ error: silent, log: silent, warn: silent }),
-      asConfigService({ isAuthorizedMediaDeliveryEnabled: true }),
+      asConfigService({
+        cdnUrl: 'https://cdn.example',
+        isAuthorizedMediaDeliveryEnabled: true,
+      }),
       files as unknown as FilesClientService,
-      queue as unknown as FileQueueService,
       unused as unknown as IngredientsService,
       unused as unknown as ModelsService,
       unused as unknown as ReplicateService,
@@ -93,7 +76,7 @@ describe('Training source media delivery', () => {
 
     await expect(
       service.createTrainingZip('training-1', sources, organizationId),
-    ).resolves.toBe('https://s3.example/archive?Signature=fresh');
+    ).resolves.toBe('https://s3.example/signed/11');
 
     expect(sourceReads).toEqual([
       {
@@ -112,16 +95,11 @@ describe('Training source media delivery', () => {
         organizationId,
       },
     ]);
-    expect(queued).toHaveLength(10);
-    expect(queued[0]).toEqual(
-      expect.objectContaining({
-        organizationId,
-        params: {
-          index: 0,
-          sourceStorageKey: 'ingredients/images/random-image-0%2F?.jpg',
-          type: 'trainings',
-        },
-      }),
+    expect(presignedKeys.slice(0, 10)).toEqual(
+      sources.map((source) => `ingredients/images/random-${source.id}%2F?.jpg`),
+    );
+    expect(fetched).toEqual(
+      sources.map((_, index) => `https://s3.example/signed/${index + 1}`),
     );
     expect(uploads).toEqual([
       {
@@ -129,8 +107,8 @@ describe('Training source media delivery', () => {
         key: expect.stringMatching(/^training-1\/[a-f0-9-]{36}\.zip$/),
       },
     ]);
-    expect(presignedKeys).toEqual([
+    expect(presignedKeys[10]).toBe(
       'ingredients/trainings/actual-random-key.zip',
-    ]);
+    );
   });
 });

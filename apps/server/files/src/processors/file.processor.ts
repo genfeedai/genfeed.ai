@@ -14,7 +14,6 @@ import type {
 import { FILE_QUEUE_NAMES as QUEUE_NAMES } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { safeSharp } from '@libs/media/safe-sharp.util';
-import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject } from '@nestjs/common';
 import type { Job } from 'bullmq';
@@ -40,10 +39,6 @@ export class FileProcessor extends WorkerHost {
     switch (job.name) {
       case 'download-file':
         return await this.handleDownloadFile(job);
-      case 'cleanup-temp-files':
-        return await this.handleCleanupFiles(job);
-      case 'upload-to-s3':
-        return await this.handleUploadToS3(job);
       default:
         throw new Error(`Unknown file job type: ${job.name}`);
     }
@@ -113,167 +108,6 @@ export class FileProcessor extends WorkerHost {
     }
   }
 
-  async handleCleanupFiles(job: Job<FileJobData>): Promise<JobResult> {
-    const { ingredientId, params } = job.data;
-    this.logger.log(
-      `Processing cleanup job ${job.id} for ingredient ${ingredientId}`,
-    );
-
-    try {
-      const tempDirs = params.tempDirs || [
-        'clips',
-        'image-to-videos',
-        'images',
-        'musics',
-        'slides',
-        'voices',
-      ];
-
-      if (params.isDeleteOutputEnabled) {
-        tempDirs.push('output');
-      }
-
-      for (const dir of tempDirs) {
-        await this.ffmpegService.removeTempDir(dir, ingredientId);
-      }
-
-      this.logger.log(`Cleaned up temp files for ingredient ${ingredientId}`);
-
-      return {
-        success: true,
-      };
-    } catch (error: unknown) {
-      this.logger.error(`Cleanup failed for job ${job.id}:`, error);
-      // Don't throw on cleanup failures
-      return {
-        error: getErrorMessage(error) || 'Cleanup failed',
-        success: false,
-      };
-    }
-  }
-
-  async handleUploadToS3(job: Job<FileJobData>): Promise<JobResult> {
-    const { ingredientId, params } = job.data;
-    this.logger.log(
-      `Processing S3 upload job ${job.id} for ${params.filePath}`,
-    );
-
-    try {
-      await this.updateProgress(job, 0, 'Starting upload to S3...');
-
-      const filePath = params.filePath;
-      if (!filePath) {
-        throw new Error('S3 upload requires a file path');
-      }
-      const s3Key =
-        params.s3Key || this.s3Service.generateS3Key('files', ingredientId);
-
-      const result = await this.s3Service.uploadFile(
-        s3Key,
-        filePath,
-        params.contentType || this.getContentType(filePath),
-      );
-
-      await this.updateProgress(job, 100, 'Upload complete');
-
-      return {
-        outputPath: result.Location,
-        s3Key,
-        success: true,
-      };
-    } catch (error: unknown) {
-      this.logger.error(`S3 upload failed for job ${job.id}:`, error);
-      throw error;
-    }
-  }
-
-  async handleAddWatermark(job: Job<FileJobData>): Promise<JobResult> {
-    const { ingredientId, params } = job.data;
-    this.logger.log(
-      `Processing watermark job ${job.id} for ingredient ${ingredientId}`,
-    );
-
-    try {
-      await this.updateProgress(job, 0, 'Adding watermark...');
-
-      const inputPath = params.filePath;
-      if (!inputPath) {
-        throw new Error('Watermark processing requires a file path');
-      }
-      const outputPath = path.join(
-        path.dirname(inputPath),
-        `${path.basename(inputPath, path.extname(inputPath))}_watermark${path.extname(inputPath)}`,
-      );
-
-      const text = params.watermarkText || '@genfeedai';
-
-      await this.ffmpegService.addTextOverlay(
-        inputPath,
-        outputPath,
-        text,
-        { position: 'bottom' },
-        (progress) =>
-          void this.updateProgress(
-            job,
-            progress.percent || 50,
-            'Processing watermark...',
-          ),
-      );
-
-      await this.updateProgress(job, 100, 'Watermark added');
-
-      return {
-        outputPath,
-        success: true,
-      };
-    } catch (error: unknown) {
-      this.logger.error(`Watermark failed for job ${job.id}:`, error);
-      throw error;
-    }
-  }
-
-  async handleCreateClips(job: Job<FileJobData>): Promise<JobResult> {
-    const { ingredientId } = job.data;
-    this.logger.log(
-      `Processing clips job ${job.id} for ingredient ${ingredientId}`,
-    );
-
-    try {
-      await this.updateProgress(job, 0, 'Creating clips...');
-
-      await this.updateProgress(job, 100, 'Clips created');
-
-      return {
-        outputPath: this.ffmpegService.getTempPath('clips', ingredientId),
-        success: true,
-      };
-    } catch (error: unknown) {
-      this.logger.error(`Create clips failed for job ${job.id}:`, error);
-      throw error;
-    }
-  }
-
-  async handleAddCaptionsOverlay(job: Job<FileJobData>): Promise<JobResult> {
-    const { ingredientId } = job.data;
-    this.logger.log(
-      `Processing captions overlay job ${job.id} for ingredient ${ingredientId}`,
-    );
-
-    try {
-      await this.updateProgress(job, 0, 'Adding captions overlay...');
-
-      await this.updateProgress(job, 100, 'Captions overlay added');
-
-      return {
-        outputPath: this.ffmpegService.getTempPath('output', ingredientId),
-        success: true,
-      };
-    } catch (error: unknown) {
-      this.logger.error(`Captions overlay failed for job ${job.id}:`, error);
-      throw error;
-    }
-  }
-
   private async updateProgress(
     job: Job,
     percent: number,
@@ -309,25 +143,6 @@ export class FileProcessor extends WorkerHost {
         return 'mp3';
       default:
         return 'bin';
-    }
-  }
-
-  private getContentType(filePath: string): string {
-    const ext = path.extname(filePath).toLowerCase();
-    switch (ext) {
-      case '.mp4':
-        return 'video/mp4';
-      case '.jpg':
-      case '.jpeg':
-        return 'image/jpeg';
-      case '.png':
-        return 'image/png';
-      case '.gif':
-        return 'image/gif';
-      case '.mp3':
-        return 'audio/mpeg';
-      default:
-        return 'application/octet-stream';
     }
   }
 }

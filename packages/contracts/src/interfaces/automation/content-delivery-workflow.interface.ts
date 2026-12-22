@@ -11,6 +11,8 @@ export interface TurboRunWorkflowInput {
 }
 
 export interface InsightGenerationWorkflowInput {
+  /** Set when an outside caller queued the run, so it leaves YouTube out. */
+  isYoutubeExcluded?: true;
   limit: number;
   organizationId: string;
 }

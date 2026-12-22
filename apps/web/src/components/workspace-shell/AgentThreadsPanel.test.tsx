@@ -85,6 +85,24 @@ const threads: AgentThread[] = [
   }),
 ];
 
+/** jsdom lays nothing out, so every observed row counts as in view. */
+function stubRowsInView() {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private readonly notify: IntersectionObserverCallback) {}
+      disconnect() {}
+      observe(target: Element) {
+        this.notify(
+          [{ isIntersecting: true, target } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+      }
+      unobserve() {}
+    },
+  );
+}
+
 const apiService = {
   createAgentHandoff: vi.fn(),
   createThreadShare: vi.fn(),
@@ -192,7 +210,7 @@ describe('AgentThreadsPanel', () => {
     expect(screen.getByRole('link', { name: /Spring captions/ })).toBeVisible();
   });
 
-  it('folds idle, snoozed and resolved threads apart at the bottom, closed, each with its count', () => {
+  it('lists idle threads under Earlier, and folds snoozed and resolved ones, each with its count', () => {
     useAgentChatStore.getState().setThreadSnoozed('running', true);
     renderPanel();
 
@@ -208,10 +226,11 @@ describe('AgentThreadsPanel', () => {
       'Snoozed1',
       'Resolved1',
     ]);
-    for (const name of ['Earlier', 'Snoozed', 'Resolved']) {
+    expect(section('Earlier')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: /Old idea/ })).toBeVisible();
+    for (const name of ['Snoozed', 'Resolved']) {
       expect(section(name)).toHaveAttribute('aria-expanded', 'false');
     }
-    expect(screen.queryByRole('link', { name: /Old idea/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Shipped reel/ })).toBeNull();
   });
 
@@ -232,13 +251,13 @@ describe('AgentThreadsPanel', () => {
     );
   });
 
-  it('opens one fold without the others', async () => {
+  it('folds and opens one group without the others', async () => {
     const user = userEvent.setup();
     renderPanel();
 
     await user.click(section('Earlier'));
-    expect(screen.getByRole('link', { name: /Old idea/ })).toBeVisible();
-    expect(screen.queryByRole('link', { name: /Shipped reel/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Old idea/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Spring captions/ })).toBeVisible();
 
     await user.click(section('Resolved'));
     expect(screen.getByRole('link', { name: /Shipped reel/ })).toBeVisible();
@@ -306,6 +325,29 @@ describe('AgentThreadsPanel', () => {
     await user.clear(screen.getByLabelText('Search threads'));
     expect(section('Resolved')).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('link', { name: /Shipped reel/ })).toBeNull();
+  });
+
+  it('opens search from its icon, ready to type, and folds it away unused', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Threads' })).toBeVisible();
+
+    const open = () =>
+      user.click(screen.getByRole('button', { name: 'Search threads' }));
+    await open();
+    expect(screen.getByLabelText('Search threads')).toHaveFocus();
+    await user.tab();
+    expect(screen.queryByRole('textbox')).toBeNull();
+
+    // A search in use stays when the focus leaves it; Escape ends it.
+    await open();
+    await user.keyboard('shipped');
+    await user.click(screen.getByRole('link', { name: /Shipped reel/ }));
+    expect(screen.getByLabelText('Search threads')).toHaveValue('shipped');
+    await user.type(screen.getByLabelText('Search threads'), '{Escape}');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('link', { name: /Cut the trailer/ })).toBeVisible();
   });
 
   it('says so when nothing matches', async () => {
@@ -376,7 +418,7 @@ describe('AgentThreadsPanel', () => {
       'aria-current',
       'page',
     );
-    expect(screen.queryByRole('link', { name: /Old idea/ })).toBeNull();
+    expect(section('Resolved')).toHaveAttribute('aria-expanded', 'false');
 
     // Folding it by hand still leaves the open thread in sight, once.
     await user.click(section('Snoozed'));
@@ -492,14 +534,19 @@ describe('AgentThreadsPanel', () => {
     });
   });
 
-  it('shows what a thread made as its picture', () => {
+  it('shows what a thread made as its picture', async () => {
+    stubRowsInView();
     renderPanel();
 
     const picture = (id: string) => row(id).getByTestId('agent-thread-picture');
-    expect(picture('child').querySelector('video')).toHaveAttribute(
-      'src',
-      'https://cdn.example.com/trailer.mp4#t=0.001',
-    );
+    // The player loads with the first video.
+    await waitFor(() => {
+      expect(picture('child').querySelector('video')).toHaveAttribute(
+        'src',
+        'https://cdn.example.com/trailer.mp4#t=0.001',
+      );
+    });
+    vi.unstubAllGlobals();
     // Nothing made yet: the initials of the title, kept out of the link's name.
     expect(picture('needs')).toHaveTextContent(/^PH$/);
     expect(picture('ready')).toHaveTextContent(/^SC$/);
@@ -528,13 +575,170 @@ describe('AgentThreadsPanel', () => {
           lastGeneratedAssetUrl: 'https://cdn.example.com/portrait.png',
           runStatus: 'running',
         }),
+        makeThread('newer', 'Newer portrait', {
+          generatedAssets: {
+            count: 1,
+            latest: [
+              { kind: 'image', url: 'https://cdn.example.com/newer.png' },
+            ],
+          },
+          lastGeneratedAssetThumbnailUrl:
+            'https://cdn.example.com/portrait.webp',
+          lastGeneratedAssetUrl: 'https://cdn.example.com/portrait.png',
+        }),
       ],
     });
 
     expect(
       row('portrait').getByTestId('agent-thread-picture').querySelector('img'),
     ).toHaveAttribute('src', 'https://cdn.example.com/portrait.webp');
+    // The thumbnail on the thread is of the picture its reply showed.
+    expect(
+      row('newer').getByTestId('agent-thread-picture').querySelector('img'),
+    ).toHaveAttribute('src', 'https://cdn.example.com/newer.png');
     vi.unstubAllGlobals();
+  });
+
+  it('shows the first frame and length of a video that is the newest thing', async () => {
+    stubRowsInView();
+    const reel = {
+      generatedAssets: {
+        count: 2,
+        latest: [
+          // Stored files carry no extension: the kind says what it is.
+          {
+            durationSeconds: 24,
+            kind: 'video' as const,
+            url: 'https://cdn.example.com/ingredients/videos/reel',
+          },
+          { kind: 'image' as const, url: 'https://cdn.example.com/cover' },
+        ],
+      },
+      lastGeneratedAssetUrl: 'https://cdn.example.com/cover',
+    };
+    renderPanel({
+      threads: [
+        makeThread('reel', 'Spring reel', reel),
+        makeThread('cutting', 'Cut again', { ...reel, runStatus: 'running' }),
+      ],
+    });
+
+    await waitFor(() => {
+      expect(
+        row('reel').getByTestId('agent-thread-picture').querySelector('video'),
+      ).toHaveAttribute(
+        'src',
+        'https://cdn.example.com/ingredients/videos/reel#t=0.001',
+      );
+    });
+    expect(
+      row('reel').getByTestId('agent-thread-picture-length'),
+    ).toHaveTextContent('0:24');
+    // The spinner covers the picture while the thread works.
+    expect(
+      row('cutting').queryByTestId('agent-thread-picture-length'),
+    ).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens a video only once its row nears the view', () => {
+    renderPanel();
+
+    expect(
+      row('child').getByTestId('agent-thread-picture').querySelector('video'),
+    ).toBeNull();
+  });
+
+  it('shares the frame between the newest pictures and counts the rest', () => {
+    const image = (name: string) => ({
+      kind: 'image' as const,
+      thumbnailUrl: `https://cdn.example.com/${name}.webp`,
+      url: `https://cdn.example.com/${name}.png`,
+    });
+    const names = ['a', 'b', 'c', 'd'];
+    renderPanel({
+      threads: [
+        makeThread('carousel', 'Holiday carousel', {
+          generatedAssets: { count: 7, latest: names.map(image) },
+        }),
+        makeThread('pair', 'Two covers', {
+          generatedAssets: { count: 2, latest: ['a', 'b'].map(image) },
+        }),
+        makeThread('single', 'One cover', {
+          generatedAssets: { count: 1, latest: [image('a')] },
+        }),
+      ],
+    });
+    const mosaic = (id: string) =>
+      row(id).queryByTestId('agent-thread-picture-mosaic');
+
+    const sources = [
+      ...(mosaic('carousel')?.querySelectorAll('img') ?? []),
+    ].map((img) => decodeURIComponent(img.getAttribute('src') ?? ''));
+    expect(sources).toHaveLength(4);
+    names.forEach((name, index) => {
+      expect(sources[index]).toContain(`${name}.webp`);
+    });
+    expect(mosaic('carousel')).toHaveTextContent(/^\+3$/);
+    expect(mosaic('pair')?.querySelectorAll('img')).toHaveLength(2);
+    expect(mosaic('pair')).toHaveTextContent('');
+    expect(mosaic('single')).toBeNull();
+  });
+
+  it('shows the logo of the brand for a thread that made words only', () => {
+    vi.stubGlobal(
+      'Image',
+      class {
+        complete = true;
+        naturalWidth = 1;
+        src = '';
+        addEventListener() {}
+        removeEventListener() {}
+      },
+    );
+    const brands = [
+      { id: 'brand-a', label: 'Moonrise', logoUrl: '/moonrise.png' },
+      { id: 'brand-b', label: 'Second' },
+    ];
+    const words = {
+      attentionState: 'updated',
+      lastAssistantPreview: 'Done',
+    } as const;
+    renderPanel({
+      brands,
+      threads: [
+        makeThread('captions', 'Captions', { ...words, brandId: 'brand-a' }),
+        makeThread('no-logo', 'Email', { ...words, brandId: 'brand-b' }),
+      ],
+    });
+    const picture = (id: string) => row(id).getByTestId('agent-thread-picture');
+
+    expect(picture('captions').querySelector('img')).toHaveAttribute(
+      'src',
+      '/moonrise.png',
+    );
+    expect(picture('no-logo').querySelector('img')).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it('marks on the picture what runs, what waits and what failed', () => {
+    renderPanel({
+      threads: [
+        makeThread('needs', 'Pick a hook', { pendingInputCount: 1 }),
+        makeThread('failed', 'Podcast clips', { runStatus: 'failed' }),
+        makeThread('running', 'Cut the trailer', { runStatus: 'running' }),
+        makeThread('ready', 'Captions', { attentionState: 'updated' }),
+      ],
+    });
+    const marks = (id: string) => [
+      row(id).queryAllByTestId('agent-thread-picture-mark').length,
+      row(id).queryAllByTestId('agent-thread-picture-running').length,
+    ];
+
+    expect(marks('needs')).toEqual([1, 0]);
+    expect(marks('failed')).toEqual([1, 0]);
+    expect(marks('running')).toEqual([0, 1]);
+    expect(marks('ready')).toEqual([0, 0]);
   });
 
   it('shows an icon for a thread whose latest work is sound', () => {
@@ -552,8 +756,7 @@ describe('AgentThreadsPanel', () => {
     expect(picture).toHaveTextContent('');
   });
 
-  it('names each status in the words of the list, before the preview', async () => {
-    const user = userEvent.setup();
+  it('names each status in the words of the list, before the preview', () => {
     renderPanel({
       threads: [
         makeThread('approve', 'Price a week', {
@@ -571,13 +774,13 @@ describe('AgentThreadsPanel', () => {
         }),
       ],
     });
-    await user.click(section('Earlier'));
 
     expect(row('approve').getByText('Needs approval')).toBeVisible();
     expect(row('answer').getByText('Needs input')).toBeVisible();
     expect(row('running').getByText('Working')).toBeVisible();
+    // A line each, the status first.
     expect(row('failed').getByRole('link')).toHaveTextContent(
-      'Failed · The provider did not answer.',
+      /Failed\s*The provider did not answer\./,
     );
     expect(row('quiet').queryByText('Idle')).toBeNull();
   });
@@ -759,16 +962,13 @@ describe('AgentThreadsPanel', () => {
       renderPanel({ brandId: 'brand-b', paging });
       expect(section('Earlier')).toHaveTextContent('Earlier· 1+');
 
-      await user.click(section('Earlier'));
       await user.click(screen.getByRole('button', { name: 'Load more' }));
 
       expect(paging.loadMore).toHaveBeenCalledExactlyOnceWith('brand-b');
     });
 
-    it('offers no Load more once every thread is loaded', async () => {
-      const user = userEvent.setup();
+    it('offers no Load more once every thread is loaded', () => {
       renderPanel({ paging: makePaging({ hasMore: false }) });
-      await user.click(section('Earlier'));
 
       expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
     });
@@ -840,10 +1040,8 @@ describe('AgentThreadsPanel', () => {
       expect(onRetryLoad).toHaveBeenCalledTimes(1);
     });
 
-    it('offers the retry where Load more was when the next page fails', async () => {
-      const user = userEvent.setup();
+    it('offers the retry where Load more was when the next page fails', () => {
       const { rerenderPanel } = renderPanel({ paging: makePaging() });
-      await user.click(section('Earlier'));
 
       rerenderPanel({ hasLoadFailed: true, paging: makePaging() });
 

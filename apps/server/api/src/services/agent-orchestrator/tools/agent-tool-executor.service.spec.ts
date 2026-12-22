@@ -1246,7 +1246,10 @@ describe('AgentToolExecutorService', () => {
       organizationSettingsService as never,
       voicesService as never,
     );
-    const spawnHandler = new AgentSpawnToolHandler(loggerService, undefined);
+    const spawnHandler = new AgentSpawnToolHandler(
+      loggerService,
+      new AgentToolMutationAuthorizationService(loggerService),
+    );
 
     const systemWorkflowRunner = createWorkflowRunner();
     const approvals = {
@@ -6880,7 +6883,10 @@ describe('AgentToolExecutorService', () => {
         } as never,
         { findAll: vi.fn().mockResolvedValue({ docs: [] }) } as never,
       ),
-      new AgentSpawnToolHandler(loggerService, undefined),
+      new AgentSpawnToolHandler(
+        loggerService,
+        new AgentToolMutationAuthorizationService(loggerService),
+      ),
       {} as never, // knowledgeHandler
       new AgentToolMutationAuthorizationService(loggerService),
       undefined as never, // agentScopeContextService

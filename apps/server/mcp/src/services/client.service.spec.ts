@@ -674,31 +674,6 @@ describe('ClientService (MCP)', () => {
     });
   });
 
-  describe('getCredits', () => {
-    it('should return credits usage', async () => {
-      const mockResponse = {
-        data: {
-          data: {
-            attributes: {
-              available: 500,
-              breakdown: { articles: 10, images: 20, videos: 5 },
-              total: 1000,
-              used: 500,
-            },
-          },
-        },
-      };
-
-      (mockAxiosInstance.get as Mock).mockResolvedValue(mockResponse);
-
-      const result = await service.getCredits();
-
-      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/credits/usage');
-      expect(result.available).toBe(500);
-      expect(result.breakdown.videos).toBe(5);
-    });
-  });
-
   // ==================== WORKFLOW TESTS ====================
 
   describe('createWorkflow', () => {
@@ -1563,8 +1538,8 @@ describe('ClientService (MCP)', () => {
         new Error('Network error'),
       );
 
-      await expect(service.getCredits()).rejects.toThrow(
-        'Failed to get credits usage',
+      await expect(service.listPresets()).rejects.toThrow(
+        'Failed to list presets',
       );
       expect(loggerService.error).toHaveBeenCalled();
     });

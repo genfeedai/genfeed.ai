@@ -36,8 +36,6 @@ export interface ProcessImageRequestBody {
 }
 
 export interface ProcessFileRequestBody {
-  delay?: number;
-  filePath?: string;
   id?: string;
   ingredientId: string;
   organizationId: string;

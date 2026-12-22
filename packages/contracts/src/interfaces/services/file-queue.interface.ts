@@ -21,9 +21,6 @@ export interface IFileProcessingJob {
     | IEditorFileProcessingParams
     | IEditorRenderJobParams
     | IFileProcessingParams;
-  url?: string;
-  filePath?: string;
-  delay?: number;
   websocketUrl?: string;
   s3Bucket?: string;
 }
@@ -50,8 +47,6 @@ export interface IFileProcessingParams {
   width?: number;
   height?: number;
   fps?: number;
-  watermarkText?: string;
-  isDeleteOutputEnabled?: boolean;
   [key: string]: unknown;
 }
 

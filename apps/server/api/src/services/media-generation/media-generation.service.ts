@@ -21,6 +21,7 @@ import type {
 import { createConcurrencyLimit } from '@api/shared/utils/create-concurrency-limit.util';
 import { ApiKeyCategory, ModelCategory } from '@genfeedai/contracts';
 import { MODEL_OUTPUT_CAPABILITIES } from '@genfeedai/contracts/constants';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { downloadBounded } from '@libs/security/bounded-download';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -238,9 +239,7 @@ export class MediaGenerationService {
         if (!isThrottled(error) || waits >= MAX_THROTTLE_WAITS) {
           throw error;
         }
-        await new Promise((resolve) =>
-          setTimeout(resolve, MediaGenerationService.throttleWaitMs),
-        );
+        await sleep(MediaGenerationService.throttleWaitMs);
       }
     }
   }

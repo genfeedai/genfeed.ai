@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import type { MouseEvent, ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import UserDropdown from '@/components/menus/user-dropdown/UserDropdown';
 
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
@@ -27,11 +27,30 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
+const platform = vi.hoisted(() => ({ isDesktopClient: false, isMac: false }));
+
+vi.mock('@/hooks/ui/use-is-desktop-client/use-is-desktop-client', () => ({
+  useIsDesktopClient: () => platform.isDesktopClient,
+}));
+
+vi.mock('@/hooks/ui/use-is-mac-browser/use-is-mac-browser', () => ({
+  useIsMacBrowser: () => platform.isMac,
+}));
+
 vi.mock('@/components/topbars/credits-bar/AccountCredits', () => ({
   default: () => <div data-testid="account-credits-mock" />,
 }));
 
 describe('UserDropdown', () => {
+  beforeEach(() => {
+    Object.assign(platform, { isDesktopClient: false, isMac: false });
+  });
+
   it('renders an initials avatar trigger when no image is provided', () => {
     render(<UserDropdown userName="Test User" />);
 
@@ -129,6 +148,45 @@ describe('UserDropdown', () => {
       'href',
       '/settings/help',
     );
+  });
+
+  it.each([
+    { isDesktopClient: false, isMac: true, isOffered: true },
+    { isDesktopClient: false, isMac: false, isOffered: false },
+    { isDesktopClient: true, isMac: true, isOffered: false },
+  ])(
+    'offers the Mac app only in a browser on a Mac: $isMac, $isDesktopClient',
+    ({ isDesktopClient, isMac, isOffered }) => {
+      Object.assign(platform, { isDesktopClient, isMac });
+      render(<UserDropdown userName="Test User" />);
+      fireEvent.pointerDown(
+        screen.getByRole('button', { name: 'Open account menu' }),
+      );
+
+      expect(
+        screen.queryAllByRole('menuitem', { name: 'Get the Mac app' }),
+      ).toHaveLength(isOffered ? 1 : 0);
+    },
+  );
+
+  it('opens Admin for the people who have it', () => {
+    const onOpen = vi.fn((event: MouseEvent<HTMLElement>) =>
+      event.preventDefault(),
+    );
+    render(
+      <UserDropdown
+        admin={{ href: '/admin/overview', label: 'Admin', onOpen }}
+        userName="Test User"
+      />,
+    );
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Open account menu' }),
+    );
+
+    const admin = screen.getByRole('menuitem', { name: 'Admin' });
+    expect(admin).toHaveAttribute('href', '/admin/overview');
+    expect(fireEvent.click(admin)).toBe(false);
+    expect(onOpen).toHaveBeenCalledOnce();
   });
 
   it('limits topbar user settings to personal destinations plus sign out', () => {

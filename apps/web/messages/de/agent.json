@@ -790,8 +790,7 @@
   },
   "desktopRuntimeBar": {
     "defaultModel": "Standardmodell",
-    "localModelAria": "Lokales Modell",
-    "noUsage": "Keine Genfeed-Nutzung"
+    "localModelAria": "Lokales Modell"
   },
   "decisionInbox": {
     "ariaLabel": "Kreativer Entscheidungs-Posteingang",

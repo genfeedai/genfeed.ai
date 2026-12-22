@@ -169,9 +169,6 @@ export function buildCodexCliArgs(input: CodexCliArgsInput): string[] {
           `${studioServer}.http_headers=${headersToml}`,
         ]
       : []),
-    // Codex releases before native Streamable HTTP support need the rmcp client.
-    '-c',
-    'experimental_use_rmcp_client=true',
   ];
 
   return input.resumeSessionId

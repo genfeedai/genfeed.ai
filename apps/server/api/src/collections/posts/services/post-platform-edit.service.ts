@@ -360,7 +360,7 @@ export class PostPlatformEditService {
       articleId,
       {
         aiDisclosureLevel: disclosure.level,
-        bodyMarkdown: htmlToDevtoMarkdown(post.description),
+        bodyMarkdown: await htmlToDevtoMarkdown(post.description),
         title: post.label ?? undefined,
       },
     );

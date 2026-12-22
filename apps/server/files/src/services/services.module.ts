@@ -67,7 +67,6 @@ import { Module } from '@nestjs/common';
     YtDlpModule,
     BullModule.registerQueue(
       { name: QUEUE_NAMES.EDITOR_RENDER },
-      { name: QUEUE_NAMES.TASK_PROCESSING },
       { name: QUEUE_NAMES.VIDEO_PROCESSING },
       { name: QUEUE_NAMES.IMAGE_PROCESSING },
       { name: QUEUE_NAMES.FILE_PROCESSING },

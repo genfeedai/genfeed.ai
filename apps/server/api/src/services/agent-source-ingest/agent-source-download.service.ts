@@ -14,6 +14,7 @@ import {
   sendFilesRequest,
 } from '@api/services/files-microservice/client/files-request-retry.util';
 import { CLIPPER_AUDIO_EXTRACTION_JOB_TIMEOUT_MS } from '@genfeedai/contracts/constants';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { filesServiceAuthHeaders } from '@libs/auth/files-service-key';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -439,7 +440,7 @@ export class AgentSourceDownloadService {
           'Source metadata could not be observed.',
         );
       }
-      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      await sleep(2_000);
     }
     throw new AgentSourceImportPendingError(
       'Source extraction is still running; reopen this import before retrying.',

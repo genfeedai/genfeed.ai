@@ -109,9 +109,6 @@
     "apps/web/src/components/layouts/protected/impersonation-banner.tsx": {
       "unstyled-look": 1
     },
-    "apps/web/src/components/menus/organization-switcher/OrganizationSwitcher.tsx": {
-      "unstyled-look": 1
-    },
     "apps/web/src/components/menus/shared/CollapsibleGroup.tsx": {
       "unstyled-look": 1
     },
@@ -122,9 +119,6 @@
       "unstyled-look": 1
     },
     "apps/web/src/components/menus/sidebar-nested/SidebarNested.tsx": {
-      "unstyled-look": 1
-    },
-    "apps/web/src/components/menus/switchers/MenuBrandSwitcher.tsx": {
       "unstyled-look": 1
     },
     "apps/web/src/components/menus/user-dropdown/UserDropdown.tsx": {

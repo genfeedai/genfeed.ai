@@ -78,7 +78,10 @@ import {
   PrismaClient,
   toPrismaJson,
 } from '@genfeedai/prisma';
-import { WorkflowEngine } from '@genfeedai/workflows/engine';
+import {
+  type ActionAdmission,
+  WorkflowEngine,
+} from '@genfeedai/workflows/engine';
 import { createMediaUrlExtension } from '@libs/prisma/media-url.extension';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PlatformWorkflowSchedulesService } from '@workers/scheduling/platform-workflow-schedules.service';
@@ -145,7 +148,18 @@ export class ProactiveAgentRuntimeFixture {
   readonly generated = vi.fn();
   readonly graphRuns = vi.fn();
   readonly published = vi.fn();
-  readonly engine = new WorkflowEngine({ maxConcurrency: 1 });
+  private admitAction: ActionAdmission = async () => undefined;
+  readonly engine = Object.assign(
+    new WorkflowEngine({
+      maxConcurrency: 1,
+      admitAction: (request) => this.admitAction(request),
+    }),
+    {
+      useActionAdmission: (admission: ActionAdmission) => {
+        this.admitAction = admission;
+      },
+    },
+  );
   readonly converter = new WorkflowEngineConverterService();
   readonly workers: Worker[] = [];
   readonly queues: Queue<WorkflowExecutionJobData>[] = [];

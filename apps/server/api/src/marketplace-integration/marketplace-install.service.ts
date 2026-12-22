@@ -59,8 +59,8 @@ export class MarketplaceInstallService {
    *
    * The payload is read from a marketplace route that checks the buyer's own
    * signed token and a completed purchase, so a caller without a purchase
-   * never receives the payload and nothing is created. A workflow starts with
-   * the brand the caller picked, which must be one they can access.
+   * never receives the payload and nothing is created. A workflow needs
+   * the brand it starts with, which must be one the caller can access.
    */
   @HandleErrors('install to workspace', 'marketplace-install')
   async installToWorkspace(
@@ -138,9 +138,10 @@ export class MarketplaceInstallService {
     brandId: string | undefined,
   ): Promise<InstallResult> {
     const { organizationId, userId } = actor;
-    if (brandId) {
-      await this.brandAccessService.assert(actor, brandId);
+    if (!brandId) {
+      throw new BadRequestException('Choose a brand to add this workflow to.');
     }
+    await this.brandAccessService.assert(actor, brandId);
 
     this.logger.log(
       `Installing workflow "${title}" for user ${userId}`,
@@ -162,7 +163,7 @@ export class MarketplaceInstallService {
       userId,
       organizationId,
       {
-        ...(brandId ? { brandId } : {}),
+        brandId,
         description: pinned?.description ?? listing.description,
         label: listing.name || title,
         metadata: {

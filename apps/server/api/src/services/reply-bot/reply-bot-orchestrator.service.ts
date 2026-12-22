@@ -9,6 +9,7 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
+import { registerRunOrganizationActions } from '@api/collections/workflows/utils/run-organization-action.util';
 import { toReplyBotCredentialData } from '@api/services/campaign/reply-bot-credential.util';
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
 import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
@@ -143,9 +144,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
       [REPLY_BOT_ACTION_IDS.LOAD_TEST, this.loadTestAction.bind(this)],
       [REPLY_BOT_ACTION_IDS.FINALIZE_TEST, this.finalizeTestAction.bind(this)],
     ] as const;
-    for (const [actionId, executor] of actions) {
-      this.systemWorkflowRunner.registerAction(actionId, executor);
-    }
+    registerRunOrganizationActions(this.systemWorkflowRunner, actions);
   }
 
   async processOrganizationBots(

@@ -26,6 +26,7 @@ import type {
   IBrandPolicyViolation,
   IBrandPublishPolicy,
 } from '@genfeedai/contracts/interfaces';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import {
   BrandOsRevisionStatus,
   IngredientCategory,
@@ -418,9 +419,7 @@ export class BrandPublishPolicyService {
         throw new ServiceUnavailableException(
           'Another publish for this brand is still taking its post slot. Try again shortly.',
         );
-      await new Promise((resolve) =>
-        setTimeout(resolve, POST_CAP_LOCK_RETRY_MS),
-      );
+      await sleep(POST_CAP_LOCK_RETRY_MS);
     }
   }
 

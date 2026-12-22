@@ -663,6 +663,78 @@ describe('schedulePostGroupTarget legacy group ids', () => {
     );
   });
 
+  it.each([
+    [PostVisibility.PRIVATE, {}, 'private'],
+    [PostVisibility.PUBLIC, {}, 'public'],
+    [PostVisibility.UNLISTED, null, 'unlisted'],
+  ])(
+    'publishes a %s YouTube draft with settings %j now as %s',
+    async (visibility, targetSettings, privacyStatus) => {
+      getTargetOrThrow.mockResolvedValue(
+        makeTarget({
+          category: PostCategory.VIDEO,
+          id: 'target-1',
+          ingredients: [{ category: IngredientCategory.VIDEO, id: 'video-1' }],
+          platform: CredentialPlatform.YOUTUBE,
+          targetExecutionState: TargetExecutionState.DRAFT,
+          targetSettings,
+          visibility,
+        }),
+      );
+
+      await schedulePostGroupTarget(
+        {
+          groupId: releaseId,
+          organizationId: 'org-1',
+          scheduledDate: new Date('2026-07-08T22:25:13.000Z'),
+          targetId: 'target-1',
+          userId: 'user-1',
+          workflowSource: 'publish_now',
+        },
+        dependencies,
+      );
+
+      expect(dependencies.postLifecycleService.transition).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mutation: expect.objectContaining({
+            targetSettings: expect.objectContaining({ privacyStatus }),
+          }),
+          nextState: TargetExecutionState.SCHEDULED,
+        }),
+        tx,
+      );
+    },
+  );
+
+  it('names the refused setting in the error message', async () => {
+    getTargetOrThrow.mockResolvedValue(
+      makeTarget({
+        category: PostCategory.VIDEO,
+        id: 'target-1',
+        ingredients: [{ category: IngredientCategory.VIDEO, id: 'video-1' }],
+        platform: CredentialPlatform.YOUTUBE,
+        targetExecutionState: TargetExecutionState.DRAFT,
+        targetSettings: { privacyStatus: 'friends' },
+      }),
+    );
+
+    await expect(
+      schedulePostGroupTarget(
+        {
+          groupId: releaseId,
+          organizationId: 'org-1',
+          scheduledDate: new Date('2026-07-08T22:25:13.000Z'),
+          targetId: 'target-1',
+          userId: 'user-1',
+          workflowSource: 'publish_now',
+        },
+        dependencies,
+      ),
+    ).rejects.toThrow(
+      'YouTube setting Privacy must use one of: public, unlisted, private.',
+    );
+  });
+
   it('does not touch the error or attempts when a draft target is scheduled', async () => {
     await schedulePostGroupTarget(
       {
@@ -978,7 +1050,7 @@ describe('updatePostGroupTarget approval invalidation', () => {
 
 function makeTarget(
   overrides: Pick<SchedulerPostTarget, 'id' | 'targetExecutionState'> &
-    Partial<Pick<SchedulerPostTarget, 'category'>>,
+    Partial<SchedulerPostTarget>,
 ): SchedulerPostTarget {
   return {
     agentContextSource: null,

@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useHoverAnimatedIcon } from '@ui/primitives/animated-icons/use-hover-animated-icon';
 import { Badge } from '@ui/primitives/badge';
@@ -11,6 +11,10 @@ import {
   sidebarRowStateClassName,
 } from '@ui/primitives/sidebar-active-highlight';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import {
+  hoverConcealClassName,
+  hoverRevealClassName,
+} from '@ui/styles/hover-reveal';
 import { Text } from '@ui/typography/text';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import Link from 'next/link';
@@ -34,6 +38,7 @@ export default function MenuItem({
   variant = 'default',
   isCollapsed = false,
   testId,
+  trailingAction,
 }: MenuItemProps) {
   const isIconVariant = variant === 'icon';
   const shouldRenderBadge = typeof badgeCount === 'number' && badgeCount > 0;
@@ -104,8 +109,13 @@ export default function MenuItem({
       ? 'bg-foreground/5 text-foreground font-semibold'
       : 'text-foreground/80 hover:bg-foreground/5 hover:text-foreground';
 
+  // The action takes the badge's place while the pointer is on the row.
+  const badgeYieldClassName =
+    trailingAction && cn(hoverConcealClassName(), 'opacity-100');
+
   const listItemClass = cn(
     'list-none overflow-visible',
+    trailingAction && 'group relative',
     isIconVariant ? 'mb-0' : 'mb-1',
   );
 
@@ -130,15 +140,17 @@ export default function MenuItem({
         {shouldRenderBadge && badgeKind === 'dot' ? (
           <span
             aria-hidden="true"
-            className="ml-auto size-1.5 shrink-0 rounded-full bg-info"
+            className={cn(
+              'ml-auto size-1.5 shrink-0 rounded-full bg-info',
+              badgeYieldClassName,
+            )}
           />
         ) : shouldRenderBadge ? (
-          <Badge
-            className="ml-auto min-w-5 justify-center"
-            variant="destructive"
-          >
-            {badgeCount}
-          </Badge>
+          <span className={cn('ml-auto flex shrink-0', badgeYieldClassName)}>
+            <Badge className="min-w-5 justify-center" variant="destructive">
+              {badgeCount}
+            </Badge>
+          </span>
         ) : null}
         {shouldRenderCount ? (
           <span className="ml-auto shrink-0 text-2xs font-medium tabular-nums text-muted-foreground">
@@ -238,5 +250,27 @@ export default function MenuItem({
       content
     );
 
-  return <li className={listItemClass}>{wrappedContent}</li>;
+  return (
+    <li className={listItemClass}>
+      {wrappedContent}
+      {trailingAction ? (
+        <Button
+          ariaLabel={trailingAction.label}
+          className={cn(
+            'absolute right-1 top-1/2 z-10 size-6 -translate-y-1/2',
+            hoverRevealClassName({ focus: 'group' }),
+            // Touch has no hover: More's Customize sidebar does the same there.
+            '[@media(hover:none)]:hidden',
+          )}
+          icon={<trailingAction.icon aria-hidden="true" className="size-3.5" />}
+          onClick={trailingAction.onClick}
+          size={ButtonSize.ICON}
+          tooltip={trailingAction.label}
+          type="button"
+          variant={ButtonVariant.GHOST}
+          withWrapper={false}
+        />
+      ) : null}
+    </li>
+  );
 }

@@ -1,9 +1,12 @@
-import { buildSerializer } from '@serializers/builders';
+import { buildSerializer, buildSingleSerializer } from '@serializers/builders';
 import {
   ingredientBulkDeleteSerializerConfig,
   ingredientMergeSerializerConfig,
   ingredientSerializerConfig,
   ingredientUploadSerializerConfig,
+  publicIngredientSerializerConfig,
+  publicMusicSerializerConfig,
+  publicVideoSerializerConfig,
 } from '@serializers/configs';
 
 export const { IngredientSerializer } = buildSerializer(
@@ -24,4 +27,19 @@ export const { IngredientMergeSerializer } = buildSerializer(
 export const { IngredientUploadSerializer } = buildSerializer(
   'server',
   ingredientUploadSerializerConfig,
+);
+
+export const PublicIngredientSerializer = buildSingleSerializer(
+  'server',
+  publicIngredientSerializerConfig,
+);
+
+export const PublicVideoSerializer = buildSingleSerializer(
+  'server',
+  publicVideoSerializerConfig,
+);
+
+export const PublicMusicSerializer = buildSingleSerializer(
+  'server',
+  publicMusicSerializerConfig,
 );

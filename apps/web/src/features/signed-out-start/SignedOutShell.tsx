@@ -52,7 +52,7 @@ export default function SignedOutShell({ section }: SignedOutShellProps) {
       )}
     >
       <SignedOutTopbar {...navigationProps} />
-      <aside className="hidden w-70 shrink-0 flex-col border-r border-border md:flex">
+      <aside className="hidden w-70 shrink-0 flex-col border-r border-border bg-menu md:flex">
         <div className="px-4">
           <TopbarLogo logoHref={APP_ROUTES.LOGIN_START} />
         </div>

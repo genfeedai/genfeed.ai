@@ -61,6 +61,7 @@ describe('BotsRestreamChatService.resolveRestreamAccessToken', () => {
   function makeService(options: { hasBotsService: boolean }) {
     const credentialsService = {
       findOne: async (where: {
+        brandId?: string;
         id: string;
         isDeleted: boolean;
         organizationId: string;
@@ -68,6 +69,7 @@ describe('BotsRestreamChatService.resolveRestreamAccessToken', () => {
         credentials.find(
           (row) =>
             row.id === where.id &&
+            (where.brandId === undefined || row.brandId === where.brandId) &&
             row.isDeleted === where.isDeleted &&
             row.organizationId === where.organizationId,
         ) ?? null,
@@ -200,6 +202,22 @@ describe('BotsRestreamChatService.resolveRestreamAccessToken', () => {
       hasBotsService: true,
     }).resolveRestreamAccessToken(
       bot({ restreamCredentialId: 'cred-foreign' }),
+    );
+
+    expect(token).toBe('cred-brand-access');
+    expect(botPatches).toEqual([]);
+  });
+
+  it("ignores a pinned credential of another brand and uses the bot's brand account", async () => {
+    credentials = [
+      credential('cred-sibling', { brandId: 'brand-2' }),
+      credential('cred-brand'),
+    ];
+
+    const token = await makeService({
+      hasBotsService: true,
+    }).resolveRestreamAccessToken(
+      bot({ restreamCredentialId: 'cred-sibling' }),
     );
 
     expect(token).toBe('cred-brand-access');

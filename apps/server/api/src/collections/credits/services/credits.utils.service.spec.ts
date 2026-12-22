@@ -1088,6 +1088,21 @@ describe('CreditsUtilsService', () => {
   });
 
   describe('credit availability', () => {
+    it('reads the wallet on the transaction the caller has open', async () => {
+      billingAccountsService.resolveForOrganization.mockImplementation(
+        async (_organizationId: string, client?: PrismaTransactionClient) => {
+          if (client !== txClient) {
+            throw new Error('No free connection outside the transaction');
+          }
+          return { id: 'ba_1' };
+        },
+      );
+
+      await expect(
+        buildService().checkOrganizationCreditsAvailable('org_1', 30, txClient),
+      ).resolves.toBe(true);
+    });
+
     it('never refuses a zero-cost check', async () => {
       const service = buildService();
       billingAccountsService.resolveForOrganization.mockResolvedValueOnce({

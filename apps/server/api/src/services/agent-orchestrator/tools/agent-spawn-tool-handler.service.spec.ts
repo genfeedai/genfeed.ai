@@ -41,6 +41,9 @@ describe('AgentSpawnToolHandler', () => {
     };
     handler = new AgentSpawnToolHandler(
       createMockLogger(),
+      {
+        resolveAgentModeForContext: async () => 'manual',
+      } as never,
       agentSpawnService as never,
     );
   });
@@ -95,4 +98,40 @@ describe('AgentSpawnToolHandler', () => {
       }),
     );
   });
+
+  it.each([
+    [
+      'spawnContentAgent',
+      { agentType: AgentType.IMAGE_CREATOR, task: 'Draw it' },
+    ],
+    [
+      'requestAsset',
+      { assetType: 'image', prompt: 'A hero banner', targetAgentId: 'agent-2' },
+    ],
+  ] as const)(
+    '%s hands the parent’s identity and limits to the sub-agent',
+    async (method, params) => {
+      const apiKeyContext = { isApiKey: true, scopes: ['agent:chat'] };
+      const initiatingPrincipal = { userId: 'user-1' };
+
+      await handler[method](
+        params,
+        createContext({
+          apiKeyContext: apiKeyContext as never,
+          creditBudget: 25,
+          initiatingPrincipal: initiatingPrincipal as never,
+          threadId: 'thread-1',
+        }),
+      );
+
+      expect(agentSpawnService.spawnSubAgent.mock.calls[0]?.[0]).toMatchObject({
+        parentContext: { apiKeyContext, initiatingPrincipal },
+        parentLimits: {
+          agentMode: 'manual',
+          creditBudget: 25,
+          threadId: 'thread-1',
+        },
+      });
+    },
+  );
 });

@@ -1,4 +1,4 @@
-import type { EventSlug } from '@genfeedai/contracts/constants';
+import type { EventSlug, FilmRecipient } from '@genfeedai/contracts/constants';
 
 // Explicit route ownership prevents content from shadowing an existing page.
 export const GIFT_ROUTES = [
@@ -43,4 +43,7 @@ export function giftOrder(language: string, occasion: string) {
   const slug = GIFT_ROUTES.find((key) => key === occasion);
   return locale && slug ? { locale, slug } : undefined;
 }
-export type GiftOrder = NonNullable<ReturnType<typeof giftOrder>>;
+export type GiftOrder = NonNullable<ReturnType<typeof giftOrder>> & {
+  /** Set on a recipient's page, so the questionnaire does not ask again. */
+  recipient?: FilmRecipient;
+};

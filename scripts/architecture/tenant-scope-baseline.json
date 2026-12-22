@@ -363,14 +363,6 @@
     {
       "delegate": "workflowExecution",
       "file": "apps/server/api/src/collections/workflow-executions/services/workflow-executions.service.ts",
-      "fingerprint": "aa5d5f3d7486bfedd6a2",
-      "method": "findMany",
-      "model": "WorkflowExecution",
-      "reason": "missing-organization-id"
-    },
-    {
-      "delegate": "workflowExecution",
-      "file": "apps/server/api/src/collections/workflow-executions/services/workflow-executions.service.ts",
       "fingerprint": "ca8f591be389913effda",
       "method": "upsert",
       "model": "WorkflowExecution",

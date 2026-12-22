@@ -76,7 +76,7 @@ test.describe('Brand switch', () => {
     });
 
     await page.goto(FIRST_BRAND_PATH, { waitUntil: 'domcontentloaded' });
-    const trigger = page.getByTestId('brand-switcher-trigger').first();
+    const trigger = page.getByTestId('scope-switcher-trigger').first();
     await expect(trigger).toContainText('Brand 1', { timeout: 20_000 });
 
     await trigger.click();
@@ -87,7 +87,7 @@ test.describe('Brand switch', () => {
     // when the trigger text changes, so test-runner overhead is not counted.
     await page.evaluate(() => {
       const target = document.querySelector(
-        '[data-testid="brand-switcher-trigger"]',
+        '[data-testid="scope-switcher-trigger"]',
       );
       const state = window as unknown as {
         __brandSwitchTiming: { clickedAt?: number; changedAt?: number };

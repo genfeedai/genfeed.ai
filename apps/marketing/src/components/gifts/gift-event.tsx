@@ -61,6 +61,7 @@ function HeroMedia({ page }: { page: GiftPage }) {
         <GiftMedallion
           className="bg-transparent bg-none p-0"
           slug={page.slug}
+          subject={page.subject}
         />
       </div>
     );
@@ -106,7 +107,7 @@ export interface GiftEventProps {
 }
 
 /**
- * The page of any event, in the order of a sales page. Every part but the
+ * The page of any event or recipient, in the order of a sales page. Every part but the
  * opening shows only with its content, so an event grows by adding copy.
  */
 export function GiftEvent({ now, page }: GiftEventProps) {
@@ -151,7 +152,7 @@ export function GiftEvent({ now, page }: GiftEventProps) {
           )}
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             {order && <FilmStart {...order} size={ButtonSize.PUBLIC} />}
-            {links.length > 0 && (
+            {page.kind === 'occasion' && links.length > 0 && (
               <Button
                 asChild
                 size={ButtonSize.PUBLIC}

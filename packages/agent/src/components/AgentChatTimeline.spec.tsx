@@ -77,7 +77,9 @@ vi.mock('./TimelineStreamingRow', () => ({
 }));
 
 vi.mock('./AnimatedStatusText', () => ({
-  AnimatedStatusText: () => null,
+  AnimatedStatusText: ({ text }: { text: string }) => (
+    <output aria-label={text} />
+  ),
 }));
 
 import { AgentChatTimeline } from './AgentChatTimeline';
@@ -463,6 +465,44 @@ describe('completed turn result preservation', () => {
     expect(screen.getByTestId('work-group-failure')).toBeVisible();
     expect(screen.getByRole('alert')).toBeVisible();
   });
+});
+
+describe('turn in progress', () => {
+  it('shows activity from the moment a prompt is sent, before any output', () => {
+    render(
+      <AgentChatTimeline
+        {...baseProps}
+        isGenerating
+        timeline={[buildUserMessage('user-1', 'Run the technique')]}
+      />,
+    );
+
+    expect(screen.getByLabelText('Thinking')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['text', buildAssistantMessage('assistant-2', 'Here is'), false],
+    ['tool activity', buildSucceededWorkGroup('work-2'), false],
+    ['a blank reply', buildAssistantMessage('assistant-2', ' '), true],
+  ])(
+    'after %s from a local turn, Thinking shown is judged on that turn alone',
+    (_case, entry, isThinking) => {
+      render(
+        <AgentChatTimeline
+          {...baseProps}
+          isGenerating
+          timeline={[
+            buildUserMessage('user-1', 'First'),
+            buildAssistantMessage('assistant-1', 'Earlier reply'),
+            buildUserMessage('user-2', 'Second'),
+            entry,
+          ]}
+        />,
+      );
+
+      expect(screen.queryByLabelText('Thinking') !== null).toBe(isThinking);
+    },
+  );
 });
 
 describe('next-step availability', () => {

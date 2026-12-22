@@ -2,6 +2,7 @@ import {
   assertPlatformAvailable,
   hiddenYoutubeWhere,
 } from '@api/action-origin/youtube-app-only.policy';
+import { findSameAccountWhere } from '@api/collections/credentials/utils/same-account.util';
 import type {
   SocialConversationDocument,
   SocialMessageDocument,
@@ -84,7 +85,7 @@ export class SocialInboxQueryService {
   ): Promise<SocialInboxPage<SocialConversationDocument>> {
     const page = boundPage(query.page);
     const limit = boundLimit(query.limit);
-    const where = this.buildConversationWhere(scope, query);
+    const where = await this.buildConversationWhere(scope, query);
     const [docs, totalDocs] = await Promise.all([
       this.prisma.socialConversation.findMany({
         orderBy: [
@@ -329,10 +330,10 @@ export class SocialInboxQueryService {
     return scope.brandId;
   }
 
-  private buildConversationWhere(
+  private async buildConversationWhere(
     scope: SocialInboxScope,
     query: SocialInboxListQuery,
-  ): Prisma.SocialConversationWhereInput {
+  ): Promise<Prisma.SocialConversationWhereInput> {
     const brandId = this.resolveListBrandId(scope, query);
     const where: Prisma.SocialConversationWhereInput = scopedWhere(
       scope.organizationId,
@@ -350,7 +351,16 @@ export class SocialInboxQueryService {
     if (query.status) where.status = query.status;
     if (query.automationState) where.automationState = query.automationState;
     if (query.conversationType) where.conversationType = query.conversationType;
-    if (query.credentialId) where.credentialId = query.credentialId;
+    if (query.credentialId) {
+      Object.assign(
+        where,
+        await findSameAccountWhere(
+          this.prisma,
+          scope.organizationId,
+          query.credentialId,
+        ),
+      );
+    }
     if (query.assignedOwnerId) where.assignedOwnerId = query.assignedOwnerId;
     if (query.tag) where.tags = { has: query.tag };
     if (query.unread) {

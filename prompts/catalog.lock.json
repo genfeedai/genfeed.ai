@@ -13,6 +13,26 @@
       "sha256": "251ceaa164474b38a2b8ccb0996614638a29f8b1f97b5e2e8d24615a9c229bd5"
     },
     {
+      "path": "story-credits-song/prompt.json",
+      "sha256": "a970fd0746ff72d8dbd948957b91ea1908bb91626a28847b79a7c36a31b14b12"
+    },
+    {
+      "path": "story-film-illustration/prompt.json",
+      "sha256": "282e57fc80b5a446f4e9c8f868a7912899967f0f0621274ac9dc6515584e95f0"
+    },
+    {
+      "path": "story-film-script/prompt.json",
+      "sha256": "e1e0dd6443b2d545bc515a6c60263a27304b69672b939d2b7032d343364a528c"
+    },
+    {
+      "path": "story-film-widescreen/prompt.json",
+      "sha256": "2d6bfcd34aaefa4ba22f6e6251774bf438f400d758aaa23382511cd05d85fcd0"
+    },
+    {
+      "path": "story-radio-play/prompt.json",
+      "sha256": "be1a7a3c246d0c54995ff5541fc6505a46a943d68a9e982dfcc7ba1cb6d30fbc"
+    },
+    {
       "path": "studio-animation/prompt.json",
       "sha256": "7fff5c9b7d3b8579845ec8680af6f8e12d5381c72254a710770a58314de2520c"
     },
@@ -58,7 +78,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "c007f9fe964d51ace04e11f6fa3c86fe2e64ab81",
-  "sourceCommittedAt": "2026-12-04T23:09:56.000Z",
+  "sourceCommit": "e48338a3dda96a5b6ea05e85e74f6f477d7f4671",
+  "sourceCommittedAt": "2026-12-22T08:35:13.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

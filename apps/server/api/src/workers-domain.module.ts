@@ -222,7 +222,6 @@ import { SkillWorkflowService } from '@api/services/skill-executor/skill-executo
 import { TaskDecompositionService } from '@api/services/task-orchestration/task-decomposition.service';
 import { TaskOrchestratorService } from '@api/services/task-orchestration/task-orchestrator.service';
 import { WorkspaceTaskQualityService } from '@api/services/task-orchestration/workspace-task-quality.service';
-import { TaskQueueClientService } from '@api/services/task-queue-client/task-queue-client.service';
 import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import { TurboRunCreditsService } from '@api/services/turbo-run/turbo-run-credits.service';
@@ -410,7 +409,6 @@ const WORKER_DOMAIN_SERVICES = [
   SystemWorkflowRunnerService,
   TaskDecompositionService,
   TaskOrchestratorService,
-  TaskQueueClientService,
   TasksService,
   DiscordPublisherService,
   DiscordWebhookService,

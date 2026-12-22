@@ -19,6 +19,10 @@ import {
 } from '@api/collections/api-keys/utils/api-key-verify-cache.util';
 import { assertBrandKitWriteGrant } from '@api/collections/api-keys/utils/brand-kit-write-grant.util';
 import {
+  findRecordOutsideBrands,
+  type RecordOutsideBrands,
+} from '@api/collections/api-keys/utils/find-record-outside-brands.util';
+import {
   isStandardMcpGrant,
   withoutModuleScopes,
 } from '@api/collections/api-keys/utils/standard-mcp-grant.util';
@@ -200,6 +204,20 @@ export class ApiKeysService extends BaseService<
     });
     const live = new Set(brands.map((brand) => brand.id));
     return allowedBrandIds.filter((brandId) => live.has(brandId));
+  }
+
+  /** A brand, post or ingredient among `ids` outside `allowedBrandIds`. */
+  findRecordOutsideBrands(
+    organizationId: string,
+    allowedBrandIds: readonly string[],
+    ids: readonly string[],
+  ): Promise<RecordOutsideBrands | null> {
+    return findRecordOutsideBrands(
+      this.prisma,
+      organizationId,
+      allowedBrandIds,
+      ids,
+    );
   }
 
   /**

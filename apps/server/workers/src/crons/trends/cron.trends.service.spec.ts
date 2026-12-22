@@ -23,6 +23,15 @@ type CapturedAction = (request: {
   input: Record<string, unknown>;
 }) => Promise<unknown> | unknown;
 
+type DiscoveredPage = {
+  items: { brandId: string; organizationId: string; platform: string }[];
+};
+
+const REQUEST = {
+  requestedAt: '2026-08-29T00:15:00.000Z',
+  source: 'scheduled-scoped-native-trends-refresh',
+};
+
 describe('CronTrendsService', () => {
   let service: CronTrendsService;
   let actions: Map<string, CapturedAction>;
@@ -198,6 +207,32 @@ describe('CronTrendsService', () => {
     expect(actions.has(TRENDS_MAINTENANCE_ACTION_IDS.FETCH_GLOBAL)).toBe(true);
   });
 
+  function discover(
+    input: Record<string, unknown> = {},
+    request: unknown = REQUEST,
+  ): Promise<DiscoveredPage> {
+    const action = actions.get(TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED);
+    return action?.({
+      input: { ...input, request },
+    }) as Promise<DiscoveredPage>;
+  }
+
+  function queuedRequest(): unknown {
+    return queue.queueSystemWorkflow.mock.calls[0]?.[0].inputValues.request;
+  }
+
+  /** Runs discovery the way the queue does: one execution per queued page. */
+  async function discoverAll(input: Record<string, unknown> = {}) {
+    const items: DiscoveredPage['items'] = [];
+    let request: unknown = REQUEST;
+    while (request) {
+      queue.queueSystemWorkflow.mockClear();
+      items.push(...(await discover(input, request)).items);
+      request = queuedRequest();
+    }
+    return { items };
+  }
+
   it('discovers each connected platform scope once for native enrichment', async () => {
     prisma.credential.findMany.mockResolvedValue([
       {
@@ -206,9 +241,8 @@ describe('CronTrendsService', () => {
         platform: 'TIKTOK',
       },
     ]);
-    const action = actions.get(TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED);
 
-    await expect(action?.({ input: {} })).resolves.toEqual({
+    await expect(discoverAll()).resolves.toEqual({
       items: [
         {
           brandId: 'brand-1',
@@ -245,9 +279,8 @@ describe('CronTrendsService', () => {
             );
         },
       );
-      const action = actions.get(TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED);
 
-      await expect(action?.({ input })).resolves.toEqual({
+      await expect(discoverAll(input)).resolves.toEqual({
         items: [expect.objectContaining({ organizationId: 'org-1', platform })],
       });
     },
@@ -266,11 +299,8 @@ describe('CronTrendsService', () => {
       },
       { brandId: 'brand-3', config: { keywords: [] }, organizationId: 'org-3' },
     ]);
-    const action = actions.get(TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED);
 
-    await expect(
-      action?.({ input: { dataset: 'niche-videos' } }),
-    ).resolves.toEqual({
+    await expect(discoverAll({ dataset: 'niche-videos' })).resolves.toEqual({
       items: [
         {
           brandId: 'brand-1',
@@ -316,11 +346,8 @@ describe('CronTrendsService', () => {
     trends.hasBrandReadRecently.mockImplementation(
       async (_organizationId: string, brandId: string) => brandId === 'brand-4',
     );
-    const action = actions.get(TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED);
 
-    await expect(
-      action?.({ input: { dataset: 'niche-videos' } }),
-    ).resolves.toEqual({
+    await expect(discoverAll({ dataset: 'niche-videos' })).resolves.toEqual({
       items: [
         {
           brandId: 'brand-4',
@@ -419,10 +446,10 @@ describe('CronTrendsService', () => {
     expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
   });
 
-  it('plans every connected scope without reading more than a page at once', async () => {
+  it('plans every connected scope once, one page per execution', async () => {
     const credentials = pagedDelegate(
       Array.from({ length: 250 }, (_, index) => ({
-        brandId: `brand-${Math.floor(index / 2)}`,
+        brandId: `brand-${Math.floor((index + 1) / 2)}`,
         id: `credential-${String(index).padStart(3, '0')}`,
         organizationId: 'org-1',
         platform: 'TIKTOK',
@@ -431,35 +458,89 @@ describe('CronTrendsService', () => {
     );
     prisma.credential.findMany.mockImplementation(credentials.findMany);
 
-    const result = (await actions.get(
-      TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED,
-    )?.({ input: {} })) as { items: { brandId: string }[] };
+    const first = await discover();
+    const { items } = await discoverAll();
 
+    // Two accounts of one platform on a brand are one scope, also when they
+    // fall on either side of a page boundary (brand-50 and brand-100).
+    expect(items.map(({ brandId }) => brandId)).toEqual(
+      Array.from({ length: 126 }, (_, index) => `brand-${index}`),
+    );
+    expect(first.items).toHaveLength(51);
     expect(Math.max(...credentials.pageSizes)).toBeLessThanOrEqual(100);
-    // Two accounts of one platform on a brand are one scope.
-    expect(result.items).toHaveLength(125);
   });
 
-  it('finds niche brands beyond the first page of trend preferences', async () => {
+  it('runs a later page when a tenant on an earlier page keeps failing', async () => {
+    const credentials = pagedDelegate(
+      Array.from({ length: 150 }, (_, index) => ({
+        brandId: `brand-${index}`,
+        id: `credential-${String(index).padStart(3, '0')}`,
+        organizationId: index < 100 ? 'org-first' : 'org-later',
+        platform: 'TIKTOK',
+      })),
+      'id',
+    );
+    prisma.credential.findMany.mockImplementation(credentials.findMany);
+    moduleAccess.assertAccess.mockImplementation(
+      async (organizationId: string) => {
+        if (organizationId === 'org-first') {
+          throw new Error('entitlement lookup failed');
+        }
+      },
+    );
+
+    await expect(discover()).rejects.toThrow('entitlement lookup failed');
+    const { items } = await discover({}, queuedRequest());
+
+    expect(items).toHaveLength(50);
+    expect(items.every((item) => item.organizationId === 'org-later')).toBe(
+      true,
+    );
+    expect(queue.queueSystemWorkflow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        canonicalId: TRENDS_MAINTENANCE_WORKFLOW_IDS.SCOPED_REFRESH,
+      }),
+      'trends-scoped-refresh-6898-accounts-after-credential-099',
+      {
+        attempts: 3,
+        delayMs: 15 * 60 * 1000,
+        dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
+      },
+    );
+  });
+
+  it('lists niche brands once across pages: connected accounts first', async () => {
+    const credentials = pagedDelegate(
+      [
+        {
+          brandId: 'brand-0',
+          id: 'credential-000',
+          organizationId: 'org-1',
+          platform: 'TIKTOK',
+        },
+      ],
+      'id',
+    );
     const preferences = pagedDelegate(
       Array.from({ length: 250 }, (_, index) => ({
-        brandId: `brand-${index}`,
-        config: index % 50 === 49 ? { keywords: ['running'] } : {},
+        // Row 120 is a second preference of a brand the first page listed.
+        brandId: index === 120 ? 'brand-49' : `brand-${index}`,
+        config:
+          index === 0 || index === 120 || index % 50 === 49
+            ? { keywords: ['running'] }
+            : {},
         id: `preference-${String(index).padStart(3, '0')}`,
         organizationId: 'org-1',
       })),
       'id',
     );
+    prisma.credential.findMany.mockImplementation(credentials.findMany);
     prisma.trendPreferences.findMany.mockImplementation(preferences.findMany);
 
-    const result = (await actions.get(
-      TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED,
-    )?.({ input: { dataset: 'niche-videos' } })) as {
-      items: { brandId: string }[];
-    };
+    const { items } = await discoverAll({ dataset: 'niche-videos' });
 
-    expect(result.items.map(({ brandId }) => brandId)).toEqual(
-      [49, 99, 149, 199, 249].map((index) => `brand-${index}`),
+    expect(items.map(({ brandId }) => brandId)).toEqual(
+      [0, 49, 99, 149, 199, 249].map((index) => `brand-${index}`),
     );
     expect(Math.max(...preferences.pageSizes)).toBeLessThanOrEqual(100);
   });

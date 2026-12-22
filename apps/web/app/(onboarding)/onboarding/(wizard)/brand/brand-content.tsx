@@ -24,6 +24,7 @@ import { UsersService } from '@services/organization/users.service';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -32,8 +33,12 @@ import type {
   BrandGuideScope,
 } from '@/features/onboarding/props/brand-guide.props';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
-import BrandGuidePanel from './brand-guide-panel';
-import FirstDraftsOnboarding from './first-drafts/first-drafts-onboarding';
+
+// Which branch renders is only known at runtime, so each one loads on demand.
+const BrandGuidePanel = dynamic(() => import('./brand-guide-panel'));
+const FirstDraftsOnboarding = dynamic(
+  () => import('./first-drafts/first-drafts-onboarding'),
+);
 
 function authorizedScope(context: BrandContextType): BrandGuideScope | null {
   const {
@@ -220,14 +225,16 @@ function BrandContentContent() {
       </div>
     );
   return (
-    <BrandGuidePanel
-      key={scope.brandId}
-      brandId={scope.brandId}
-      websiteUrl={websiteUrl}
-      onWebsiteUrlChange={changeWebsite}
-      onRefreshBrand={context.refreshBrands}
-      {...exits}
-    />
+    <Suspense fallback={<Spinner ariaLabel={t('loading.title')} />}>
+      <BrandGuidePanel
+        key={scope.brandId}
+        brandId={scope.brandId}
+        websiteUrl={websiteUrl}
+        onWebsiteUrlChange={changeWebsite}
+        onRefreshBrand={context.refreshBrands}
+        {...exits}
+      />
+    </Suspense>
   );
 }
 export default function BrandContent() {

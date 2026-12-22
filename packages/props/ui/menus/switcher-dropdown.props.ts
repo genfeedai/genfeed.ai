@@ -18,27 +18,32 @@ export interface SwitcherDropdownItem {
   /** Optional icon rendered in place of the avatar when no logo applies. */
   icon?: IconComponent;
   imageUrl?: string;
-  trailingAction?: SwitcherDropdownTrailingAction;
-  /** Rendered after `trailingAction`, in order. */
-  extraTrailingActions?: SwitcherDropdownTrailingAction[];
+  /** Icons at the end of the row, in order. They show on hover. */
+  trailingActions?: SwitcherDropdownTrailingAction[];
 }
 
-export interface SwitcherDropdownFooterAction {
+/** One titled list in the menu, e.g. Brands. */
+export interface SwitcherDropdownSection {
+  /** Icons beside the title, e.g. New brand. */
+  actions?: SwitcherDropdownTrailingAction[];
+  emptyMessage?: string;
+  id: string;
+  isLoading?: boolean;
+  items: SwitcherDropdownItem[];
   label: string;
-  onAction: () => void;
-  icon?: IconComponent;
 }
 
 export interface SwitcherDropdownProps {
-  items: SwitcherDropdownItem[];
+  /** One list without a title. For several, use `sections`. */
+  items?: SwitcherDropdownItem[];
+  sections?: SwitcherDropdownSection[];
   renderTrigger: (state: { isOpen: boolean; isDisabled: boolean }) => ReactNode;
-  onSelect: (id: string) => void;
+  /** `sectionId` is set when the menu has `sections`. */
+  onSelect: (id: string, sectionId?: string) => void;
   onOpenChange?: (isOpen: boolean) => void;
   /** Called when an item's image fails to load (e.g. an expired signed URL). */
   onImageError?: () => void;
   isDisabled?: boolean;
-  footerAction?: SwitcherDropdownFooterAction;
-  footerActions?: SwitcherDropdownFooterAction[];
   isLoading?: boolean;
   emptyMessage?: string;
   minWidth?: number;

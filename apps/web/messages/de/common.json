@@ -337,7 +337,6 @@
   },
   "sidebar": {
     "newPost": "Neuer Beitrag",
-    "clearBrandSelection": "Markenauswahl aufheben",
     "collapse": "Seitenleiste einklappen",
     "expand": "Seitenleiste ausklappen",
     "search": "Suchen",
@@ -434,7 +433,12 @@
     "pinPage": "{page} an die Seitenleiste anheften",
     "unpinPage": "{page} von der Seitenleiste lösen",
     "back": "Zurück",
-    "needYou": "{count, plural, one {# Thread braucht dich} other {# Threads brauchen dich}}"
+    "customize": "Seitenleiste anpassen",
+    "customizeHint": "Ausgeschaltete Seiten bleiben unter „Mehr“.",
+    "groups": {
+      "daily": "Täglich",
+      "app": "Apps"
+    }
   },
   "appRail": {
     "apps": "Apps",
@@ -1362,7 +1366,8 @@
     "waitForGeneration": "Auf Generierung warten",
     "untitled": "Ohne Titel",
     "assistant": "Assistent",
-    "assistantHint": "Steuert alle deine Threads"
+    "assistantHint": "Steuert alle deine Threads",
+    "title": "Threads"
   },
   "contextSidebar": {
     "close": "Details schließen",
@@ -2186,6 +2191,7 @@
     "analytics": "Analysen",
     "menu": "Menü",
     "threadsEmpty": "Ihre Threads erscheinen hier.",
+    "locked": "{page}: Zum Öffnen anmelden",
     "signIn": "Anmelden",
     "createAccount": "Konto erstellen",
     "getMacApp": "Mac-App laden",
