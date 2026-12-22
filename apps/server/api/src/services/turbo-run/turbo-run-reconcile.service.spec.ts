@@ -154,6 +154,67 @@ describe('TurboRunReconcileService', () => {
     );
   });
 
+  type KeysetWhere = {
+    AND?: [
+      {
+        OR: [
+          { createdAt: { gt: Date } },
+          { AND: [{ createdAt: Date }, { id: { gt: string } }] },
+        ];
+      },
+    ];
+  };
+
+  /** Honours the keyset and `take`, like the database would. */
+  function serveStrandedRuns(resumeCounts: number[]) {
+    const rows = resumeCounts.map((resumeCount, index) => ({
+      config: { resumeCount },
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, index)),
+      id: `run-${index}`,
+      organizationId: 'org-1',
+      status: TurboRunStatus.PROCESSING,
+      userId: 'user-1',
+    }));
+    turboRunDelegate.findMany.mockImplementation(
+      async ({ take, where }: { take: number; where: KeysetWhere }) => {
+        const after = where.AND?.[0].OR[1].AND;
+        return rows
+          .filter((row) => !after || row.createdAt > after[0].createdAt)
+          .slice(0, take);
+      },
+    );
+  }
+
+  it('reaches newer stranded runs while the oldest ones stay stranded', async () => {
+    serveStrandedRuns([0, 0, 0]);
+
+    const sweeps = [
+      await service.findStrandedTurboRuns(2),
+      await service.findStrandedTurboRuns(2),
+      await service.findStrandedTurboRuns(2),
+    ];
+
+    expect(sweeps.map((runs) => runs.map((run) => run.turboRunId))).toEqual([
+      ['run-0', 'run-1'],
+      ['run-2'],
+      ['run-0', 'run-1'],
+    ]);
+  });
+
+  it('keeps sweeping when one exhausted run cannot be failed out', async () => {
+    serveStrandedRuns([TURBO_RUN_MAX_RESUME_ATTEMPTS, 0]);
+    turboRunDelegate.findFirst.mockRejectedValue(new Error('unreadable run'));
+
+    const stranded = await service.findStrandedTurboRuns();
+
+    expect(stranded.map((run) => run.turboRunId)).toEqual(['run-1']);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('run-0'),
+      expect.any(Error),
+      expect.objectContaining({ organizationId: 'org-1' }),
+    );
+  });
+
   it('reports a PROCESSING run whose lease went stale', async () => {
     turboRunDelegate.findMany.mockResolvedValue([
       {
