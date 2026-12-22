@@ -151,9 +151,12 @@
       "loadRolesFailed": "No se pudieron cargar los roles. Inténtalo de nuevo.",
       "allBrands": "Todas las marcas",
       "allBrandsHint": "Los propietarios y administradores pueden acceder a todas las marcas. Las asignaciones se conservan para futuros cambios de rol.",
-      "brandSelectionHint": "Sin ninguna selección se da acceso a todas las marcas.",
+      "brandSelectionHint": "Sin ninguna marca seleccionada, este miembro no puede abrir ninguna.",
       "membersTitle": "Miembros",
-      "inviteMember": "Invitar a un miembro"
+      "inviteMember": "Invitar a un miembro",
+      "noBrands": "Sin marcas",
+      "assignBrands": "Asignar marcas",
+      "selfHostedBrandsHint": "En esta instalación, todos los miembros pueden acceder a todas las marcas."
     },
     "search": "Buscar miembros"
   },

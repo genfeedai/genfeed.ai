@@ -124,6 +124,11 @@ function createDiagnosticStep(
   };
 }
 
+/** The lead joins on the brand prepared for them. */
+function leadBrandIds(account: WarmupAccount): string[] {
+  return account.brandId ? [account.brandId] : [];
+}
+
 function toSafeInvitation(invitation: InvitationView): IWarmupInvitation {
   return {
     acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
@@ -245,6 +250,7 @@ export class AdminWarmupAccountsService {
 
     const invitation = existing
       ? await this.invitationService.resendInvitation({
+          brandIds: leadBrandIds(account),
           invitationId: existing.id,
           invitedByUserId: actorUserId,
           organizationId,
@@ -274,6 +280,7 @@ export class AdminWarmupAccountsService {
     await this.assertReadyToInvite(account, actorUserId);
 
     const invitation = await this.invitationService.resendInvitation({
+      brandIds: leadBrandIds(account),
       invitationId: existing.id,
       invitedByUserId: actorUserId,
       organizationId,
@@ -631,6 +638,7 @@ export class AdminWarmupAccountsService {
     const organizationId = this.assertOrganizationId(account);
 
     const invitation = await this.invitationService.createInvitation({
+      brandIds: leadBrandIds(account),
       defaultRoleKey: 'member',
       email: account.leadEmail,
       firstName: account.leadFirstName ?? undefined,

@@ -346,6 +346,7 @@ export class BotsRestreamChatService {
         id: credentialId,
         isDeleted: false,
         organizationId: bot.organizationId,
+        platform: CredentialPlatform.RESTREAM,
         ...brandScope(bot.brandId),
       });
       if (byId) {

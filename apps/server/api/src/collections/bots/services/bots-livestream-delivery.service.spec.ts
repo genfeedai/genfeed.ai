@@ -127,6 +127,7 @@ describe('BotsLivestreamDeliveryService', () => {
         isConnected: true,
         isDeleted: false,
         organizationId: 'org-123',
+        platform: 'YOUTUBE',
       },
     });
     expect(axiosPostMock).toHaveBeenCalledWith(
@@ -279,6 +280,34 @@ describe('BotsLivestreamDeliveryService', () => {
     ).rejects.toThrow('Credential sibling not found for livestream target');
     expect(axiosPostMock).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['youtube', 'TWITCH'],
+    ['twitch', 'YOUTUBE'],
+    ['twitch', 'INSTAGRAM'],
+  ])(
+    'does not post to a %s target from a %s account',
+    async (platform, held) => {
+      const account = { ...credential, platform: held };
+      prismaService.credential.findFirst.mockImplementation(
+        async ({ where }: { where: { platform?: string } }) =>
+          where.platform === undefined || where.platform === account.platform
+            ? account
+            : null,
+      );
+      const target = {
+        channelId: 'channel-id',
+        credentialId: 'credential-id',
+        liveChatId: 'live-chat-id',
+        platform,
+      } as BotTarget;
+
+      await expect(
+        service.deliverMessage(bot, target, 'Hello'),
+      ).rejects.toThrow('Credential credential-id not found');
+      expect(axiosPostMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('throws when the target credential is missing', async () => {
     prismaService.credential.findFirst.mockResolvedValue(null);

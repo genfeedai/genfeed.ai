@@ -8,7 +8,8 @@ import { scopedWhere } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { isCloudDeployment } from '@genfeedai/config';
+import { APP_ROUTES, hasAllBrandAccess } from '@genfeedai/contracts/constants';
 import type { InvitationStatus } from '@genfeedai/contracts/interfaces';
 import {
   buildSystemEmailHtml,
@@ -195,6 +196,12 @@ export class InvitationService {
     }
 
     await this.assertNoActiveMember(email, input.organizationId);
+    await this.assertInvitationGrantsBrand(
+      input.organizationId,
+      role.roleKey,
+      input.brandIds ?? [],
+      'Pick at least one brand for this role',
+    );
 
     const token = generateInvitationToken();
     const tokenHash = hashToken(token);
@@ -353,6 +360,8 @@ export class InvitationService {
     invitationId: string;
     organizationId: string;
     invitedByUserId: string;
+    /** Brands for an invitation that grants none; the caller has validated them. */
+    brandIds?: string[];
   }): Promise<InvitationView> {
     const invitation = await this.getInvitationForOrganization(
       input.invitationId,
@@ -376,11 +385,23 @@ export class InvitationService {
       throw new NotFoundException('Organization');
     }
 
+    const brandIds =
+      invitation.brandIds.length > 0
+        ? invitation.brandIds
+        : (input.brandIds ?? []);
+    await this.assertInvitationGrantsBrand(
+      input.organizationId,
+      invitation.roleKey,
+      brandIds,
+      'This invitation has no brand. Invite this person again and pick at least one.',
+    );
+
     const token = generateInvitationToken();
     const tokenHash = hashToken(token);
     const expiresAt = new Date(Date.now() + INVITATION_EXPIRY_MS);
     const rotateResult = await this.prisma.invitation.updateMany({
       data: {
+        brandIds,
         expiresAt,
         invitedByUserId: input.invitedByUserId,
         status: 'pending',
@@ -400,6 +421,7 @@ export class InvitationService {
 
     const rotatedInvitation: InvitationWithOrganization = {
       ...invitation,
+      brandIds,
       expiresAt,
       invitedByUserId: input.invitedByUserId,
       organization,
@@ -515,6 +537,40 @@ export class InvitationService {
       url.searchParams.set('org', organizationId);
     }
     return url.toString();
+  }
+
+  /**
+   * A hosted member outside the owner and admin roles reaches only the brands
+   * they are given, so an invitation without one would join them to nothing.
+   * An organization with no brand yet has none to give.
+   */
+  private async assertInvitationGrantsBrand(
+    organizationId: string,
+    roleKey: string | null,
+    brandIds: string[],
+    detail: string,
+  ): Promise<void> {
+    if (hasAllBrandAccess(roleKey) || !isCloudDeployment()) {
+      return;
+    }
+
+    if (brandIds.length > 0) {
+      const granted = await this.prisma.brand.findFirst({
+        select: { id: true },
+        where: scopedWhere(organizationId, { id: { in: brandIds } }),
+      });
+      if (granted) {
+        return;
+      }
+    }
+
+    const brand = await this.prisma.brand.findFirst({
+      select: { id: true },
+      where: scopedWhere(organizationId),
+    });
+    if (brand) {
+      throw new BadRequestException({ detail, title: 'Brands required' });
+    }
   }
 
   private async resolveRoleAssignment(

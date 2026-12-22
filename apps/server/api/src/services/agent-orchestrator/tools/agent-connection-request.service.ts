@@ -1,3 +1,4 @@
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
@@ -24,15 +25,17 @@ import { Injectable, Optional } from '@nestjs/common';
 
 const TRAILING_SLASHES_PATTERN = /\/+$/;
 
-const SUPPORTED_CONNECTION_PLATFORMS = new Set<string>([
+const CONNECTION_PLATFORMS = [
+  CredentialPlatform.TWITTER,
+  CredentialPlatform.INSTAGRAM,
+  CredentialPlatform.YOUTUBE,
+  CredentialPlatform.TIKTOK,
+  CredentialPlatform.LINKEDIN,
   CredentialPlatform.FACEBOOK,
   CredentialPlatform.FANVUE,
-  CredentialPlatform.INSTAGRAM,
-  CredentialPlatform.LINKEDIN,
-  CredentialPlatform.TIKTOK,
-  CredentialPlatform.TWITTER,
-  CredentialPlatform.YOUTUBE,
-]);
+] as const;
+
+const SUPPORTED_CONNECTION_PLATFORMS = new Set<string>(CONNECTION_PLATFORMS);
 
 @Traced()
 @Injectable()
@@ -54,8 +57,7 @@ export class AgentConnectionRequestService {
     if (!platform) {
       return {
         creditsUsed: 0,
-        error:
-          'platform is required and must be one of twitter, instagram, youtube, tiktok, linkedin, facebook, fanvue.',
+        error: `platform is required and must be one of ${withoutHiddenYoutube(CONNECTION_PLATFORMS, (value) => value).join(', ')}.`,
         success: false,
       };
     }

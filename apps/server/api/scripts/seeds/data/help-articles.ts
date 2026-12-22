@@ -305,6 +305,9 @@ invite controls. Everyone else sees the member list without them.</p>
   <li>Choose <strong>Invite Member</strong>.</li>
   <li>Enter the person's details and pick a role. The default role is
   <strong>User</strong>.</li>
+  <li>Pick the brands they can work in. Every role other than Owner and Admin
+  needs at least one. <strong>All brands</strong> picks every brand that exists
+  now; assign brands you add later to the member yourself.</li>
   <li>Send the invitation. You will see "Invitation sent successfully".</li>
 </ol>
 <p>Each invitation appears in the <strong>Invitations</strong> table with a
@@ -333,7 +336,10 @@ What is confirmed today:</p>
 <p>Owners and admins see <strong>All brands</strong>. For other members, choose
 the member in the list to open <strong>Edit Member</strong> and select which
 brands they can work in. This keeps agency clients or freelancers inside the
-brands they are meant to touch.</p>
+brands they are meant to touch. A member with no brand shows <strong>No
+brands</strong> and can be given some with <strong>Assign brands</strong>.
+Self-hosted installations ignore brand assignments: every member can access
+every brand.</p>
 
 <h2>Seats and plans</h2>
 <p>On Pay As You Go the workspace is a solo workspace. Genfeed shows "Unlock

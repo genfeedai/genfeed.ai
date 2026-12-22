@@ -453,35 +453,13 @@ export class BotsLivestreamService {
     }
     const { bot, session } = records;
     const now = new Date();
-    const cadenceMinutes =
-      bot.livestreamSettings?.scheduledCadenceMinutes ?? 10;
     const items = (bot.targets ?? []).filter((target) => {
       const platform = target.platform;
       if (!target.isEnabled || !isLivestreamPlatform(platform)) return false;
-      const platformState = this.getPlatformState(session, platform);
-      const eligibility = this.runtimeService.getDeliveryEligibility(
-        {
-          hourlyPostCount: platformState?.hourlyPostCount ?? 0,
-          hourWindowStartedAt: platformState?.hourWindowStartedAt,
-          lastPostedAt: platformState?.lastPostedAt,
-          platform,
-        },
-        {
-          maxAutoPostsPerHour: bot.livestreamSettings?.maxAutoPostsPerHour ?? 6,
-          minimumMessageGapSeconds:
-            bot.livestreamSettings?.minimumMessageGapSeconds ?? 90,
-        },
-        now,
+      return (
+        this.isAutomaticPostDue(bot, session, platform, now) &&
+        this.buildAutomaticMessage(bot, session, platform) !== null
       );
-      if (!eligibility.allowed) return false;
-      if (
-        platformState?.lastPostedAt &&
-        now.getTime() - platformState.lastPostedAt.getTime() <
-          cadenceMinutes * 60 * 1000
-      ) {
-        return false;
-      }
-      return this.buildAutomaticMessage(bot, session, platform) !== null;
     });
     return {
       ...input,
@@ -514,7 +492,16 @@ export class BotsLivestreamService {
       return { status: 'skipped', targetId: requested.channelId };
     }
     const { bot, session } = records;
-    const message = this.buildAutomaticMessage(bot, session, target.platform);
+    // Asked again here: this action can run without the discovery before it,
+    // and the session can have changed since.
+    const message = this.isAutomaticPostDue(
+      bot,
+      session,
+      target.platform,
+      new Date(),
+    )
+      ? this.buildAutomaticMessage(bot, session, target.platform)
+      : null;
     if (!message) {
       return { status: 'skipped', targetId: target.channelId };
     }
@@ -527,6 +514,49 @@ export class BotsLivestreamService {
       this.inferMessageType(message),
     );
     return { status: 'processed', targetId: target.channelId };
+  }
+
+  /**
+   * Whether the automatic path may post to this platform now: the session is
+   * running, and the platform is past its message gap, posting cadence and
+   * hourly cap.
+   */
+  private isAutomaticPostDue(
+    bot: BotDocument,
+    session: LivestreamBotSessionDocument,
+    platform: LivestreamPlatform,
+    now: Date,
+  ): boolean {
+    if (session.status !== 'active') {
+      return false;
+    }
+
+    const platformState = this.getPlatformState(session, platform);
+    const eligibility = this.runtimeService.getDeliveryEligibility(
+      {
+        hourlyPostCount: platformState?.hourlyPostCount ?? 0,
+        hourWindowStartedAt: platformState?.hourWindowStartedAt,
+        lastPostedAt: platformState?.lastPostedAt,
+        platform,
+      },
+      {
+        maxAutoPostsPerHour: bot.livestreamSettings?.maxAutoPostsPerHour ?? 6,
+        minimumMessageGapSeconds:
+          bot.livestreamSettings?.minimumMessageGapSeconds ?? 90,
+      },
+      now,
+    );
+    const cadenceMinutes =
+      bot.livestreamSettings?.scheduledCadenceMinutes ?? 10;
+
+    return (
+      eligibility.allowed &&
+      !(
+        platformState?.lastPostedAt &&
+        now.getTime() - platformState.lastPostedAt.getTime() <
+          cadenceMinutes * 60 * 1000
+      )
+    );
   }
 
   private async dispatchMessage(
