@@ -24,6 +24,13 @@ describe('YouTube in the text outside agents read', () => {
     },
   );
 
+  it('track_post_link offers YouTube to the in-app agent only', () => {
+    const tool = getToolByName('track_post_link');
+    if (!tool) throw new Error('track_post_link is not registered');
+    expect(tool.description).toContain('X or YouTube post');
+    expect(toMcpTool(tool).description).not.toContain('YouTube');
+  });
+
   it('create_post offers a YouTube first comment only in the Genfeed app', () => {
     const tool = getToolByName('create_post');
     if (!tool) throw new Error('create_post is not registered');

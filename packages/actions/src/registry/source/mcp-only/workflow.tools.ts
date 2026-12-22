@@ -21,13 +21,13 @@ export const MCP_WORKFLOW_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'List the catalog workflows, each with its key, inputs, outputs, number of variations and the price of one run. Pass query with the deliverable (such as youtube thumbnail) to find the workflow that makes it. Run one with execute_workflow and its key as workflowId.',
+      'List the catalog workflows, each with its key, inputs, outputs, number of variations and the price of one run. Pass query with the deliverable (such as a thumbnail) to find the workflow that makes it. Run one with execute_workflow and its key as workflowId.',
     name: 'get_workflow_templates',
     parameters: {
       properties: {
         query: {
           description:
-            'The deliverable to find, such as "youtube thumbnail". Omit to list every catalog workflow.',
+            'The deliverable to find, such as "thumbnail". Omit to list every catalog workflow.',
           type: 'string',
         },
       },
