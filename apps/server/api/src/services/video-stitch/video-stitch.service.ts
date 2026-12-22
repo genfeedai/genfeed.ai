@@ -850,6 +850,7 @@ export class VideoStitchService {
       organizationId: context.organizationId,
       params: {
         captionContent,
+        isPersistedOutputOnly: true,
         ...(isMuteDeferredToCaptions(context.settings)
           ? { isMuteVideoAudio: true }
           : {}),

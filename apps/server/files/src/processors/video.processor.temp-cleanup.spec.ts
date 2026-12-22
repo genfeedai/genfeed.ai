@@ -181,6 +181,25 @@ describe('video job temp files', () => {
     expect(existsSync(path.join(dir, 'captions.srt'))).toBe(false);
   });
 
+  it.each([
+    ['captions', JOB_TYPES.ADD_CAPTIONS],
+    ['portrait', JOB_TYPES.CONVERT_TO_PORTRAIT],
+  ])(
+    'leaves nothing behind after a %s job whose caller reads the stored copy',
+    async (type, name) => {
+      const job = createJob(name, {
+        captionContent: '1\n00:00:00,000 --> 00:00:01,000\nHello',
+        isPersistedOutputOnly: true,
+      });
+
+      const result = await createProcessor(writeOutput).process(job);
+
+      expect(result).toMatchObject({ success: true });
+      expect(result).not.toHaveProperty('outputPath');
+      expect(existsSync(jobDir(type, job))).toBe(false);
+    },
+  );
+
   it('removes the frames of a failed extraction it made itself', async () => {
     const job = createJob(JOB_TYPES.EXTRACT_FRAMES, {
       inputPath: '/source.mp4',
