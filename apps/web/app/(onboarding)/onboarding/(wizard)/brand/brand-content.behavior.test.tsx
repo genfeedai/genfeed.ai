@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   userLoading: false,
   desktop: false,
   saas: false,
+  singleStep: false,
   getBootstrap: vi.fn(),
   scope: {
     brandId: 'brand-1',
@@ -72,7 +73,10 @@ vi.mock('@contexts/user/user-context/user-context', () => ({
 vi.mock('@genfeedai/config/deployment', () => ({
   isDesktopClient: () => mocks.desktop,
   isSaaS: () => mocks.saas,
-  hasSingleStepOnboarding: () => false,
+  hasSingleStepOnboarding: () => mocks.singleStep,
+}));
+vi.mock('./first-drafts/first-drafts-onboarding', () => ({
+  default: () => <p>First drafts flow</p>,
 }));
 vi.mock('@services/auth/auth.service', () => ({
   AuthService: {
@@ -352,6 +356,7 @@ beforeEach(() => {
   };
   mocks.userLoading = false;
   mocks.desktop = false;
+  mocks.singleStep = false;
   mocks.saas = false;
   selectBrand();
   mocks.scope.refreshBrands.mockResolvedValue(undefined);
@@ -392,6 +397,12 @@ afterEach(() => {
 });
 
 describe('membership-scoped saved guide wizard', () => {
+  it('loads the first drafts flow instead of the guide for single-step onboarding', async () => {
+    mocks.singleStep = true;
+    renderGuide();
+    expect(await screen.findByText('First drafts flow')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Website URL')).not.toBeInTheDocument();
+  });
   it.each([
     ['owner@acme.com', 'https://acme.com'],
     ['owner@gmail.com', ''],
