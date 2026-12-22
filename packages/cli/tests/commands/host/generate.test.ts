@@ -76,7 +76,7 @@ describe('generateText with a local CLI', () => {
       result: {
         hasBrandVoice: false,
         isReplayed: false,
-        maxCharacters: 280,
+        maxCharacters: 25_000,
         mode: 'rewrite',
         platform: 'twitter',
         text: 'The launch is live @ada #ship',
@@ -89,6 +89,7 @@ describe('generateText with a local CLI', () => {
     expect(args.join(' ')).not.toContain('teh launch');
     const stdin = await readFile(path.join(record, 'stdin'), 'utf8');
     expect(stdin).toContain('<draft>\nteh launch is live @ada #ship\n</draft>');
+    expect(stdin).not.toMatch(/\b(280|25,?000)\b/);
     expect((await readFile(path.join(record, 'cwd'), 'utf8')).trim()).toContain('genfeed-host-');
   });
 

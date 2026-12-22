@@ -412,6 +412,7 @@ describe('validateChannelTargetSettings', () => {
     const result = validateChannelTargetSettings({
       caption: 'x'.repeat(1_200),
       platform: CredentialPlatform.TWITTER,
+      hasLongPosts: false,
       publishMode: 'scheduled',
     });
 
@@ -441,6 +442,7 @@ describe('validateChannelTargetSettings', () => {
     const result = validateChannelTargetSettings({
       caption: '日'.repeat(150),
       platform: CredentialPlatform.TWITTER,
+      hasLongPosts: false,
       publishMode: 'scheduled',
     });
 
@@ -453,6 +455,21 @@ describe('validateChannelTargetSettings', () => {
       ]),
     );
   });
+
+  test.each([undefined, true])(
+    'says nothing about a long X post when long posts are %s',
+    (hasLongPosts) => {
+      const result = validateChannelTargetSettings({
+        caption: 'x'.repeat(281),
+        hasLongPosts,
+        platform: CredentialPlatform.TWITTER,
+        publishMode: 'scheduled',
+      });
+
+      expect(result.valid).toBe(true);
+      expect(result.warnings).toEqual([]);
+    },
+  );
 
   test('holds X captions to the weighted publish ceiling of 25000', () => {
     const atCeiling = validateChannelTargetSettings({

@@ -23,3 +23,20 @@ it('shows the Threads character limit for generated copy', () => {
   );
   expect(screen.getByText('501/500')).toBeInTheDocument();
 });
+
+it('counts an X draft past 280 as information, with no limit', () => {
+  usePlatformStore.setState({ currentPlatform: 'twitter' });
+  render(
+    <ContentPreview
+      message={{
+        id: 'x',
+        threadId: 'b',
+        createdAt: '',
+        role: 'assistant',
+        content: 'x'.repeat(281),
+      }}
+    />,
+  );
+  expect(screen.getByText('281 characters')).toBeInTheDocument();
+  expect(screen.queryByText('281/280')).toBeNull();
+});

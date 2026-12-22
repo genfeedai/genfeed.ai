@@ -34,6 +34,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { getChannelCapability } from '@genfeedai/contracts/api-types/contracts';
+import { OPEN_POST_LENGTH } from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
 import type {
   AccountPublishingContext,
   PostDraftGenerationInput,
@@ -143,16 +144,11 @@ export class PostDraftGenerationService {
       organizationId: identity.organizationId,
       platform: dto.platform,
     });
-    if (dto.format === PostFormat.LONG_FORM) {
-      if (dto.platform !== CredentialPlatform.TWITTER) {
-        throw new BadRequestException('Long posts are only supported for X');
-      }
-      context.constraints = {
-        ...context.constraints,
-        maxCharacters: 25000,
-        maxWeightedCharacters: undefined,
-        usesWeightedCharacters: false,
-      };
+    if (
+      dto.format === PostFormat.LONG_FORM &&
+      dto.platform !== CredentialPlatform.TWITTER
+    ) {
+      throw new BadRequestException('Long posts are only supported for X');
     }
     const limit =
       context.constraints.maxWeightedCharacters ??
@@ -231,6 +227,7 @@ export class PostDraftGenerationService {
           originalPrompt: this.buildDraftPrompt(
             dto,
             limit,
+            context.constraints.isLengthOpen === true,
             [
               options.voiceEvidence ?? null,
               options.brandFacts ?? null,
@@ -417,11 +414,18 @@ export class PostDraftGenerationService {
   private buildDraftPrompt(
     dto: PostDraftGenerationInput,
     limit: number,
+    isLengthOpen: boolean,
     quotedMaterial: Array<string | null>,
     retry: DraftRetry | null,
   ): string {
     return [
-      `Write one ${dto.platform} post, at most ${limit} characters.`,
+      isLengthOpen
+        ? `Write one ${dto.platform} post. ${
+            dto.format === PostFormat.LONG_FORM
+              ? 'The person chose a long post, so develop the idea in full without padding.'
+              : `Its length: ${OPEN_POST_LENGTH}.`
+          }`
+        : `Write one ${dto.platform} post, at most ${limit} characters.`,
       'Return only the finished post text, without explanations or quotation marks.',
       `Request: ${dto.prompt.trim()}`,
       ...quotedMaterial.filter((material) => material),

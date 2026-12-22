@@ -7,6 +7,7 @@ const items: PostCharacterUsageItem[] = [
   {
     accountLabel: 'Nevo David',
     id: 'cred-li',
+    platform: 'linkedin',
     limit: 3000,
     platformLabel: 'LinkedIn',
     used: 50,
@@ -14,6 +15,7 @@ const items: PostCharacterUsageItem[] = [
   {
     accountLabel: 'GitHub20k',
     id: 'cred-fb',
+    platform: 'facebook',
     limit: 63_206,
     platformLabel: 'Facebook',
     used: 50,
@@ -29,6 +31,23 @@ describe('PostCharacterUsage', () => {
     expect(screen.getByText('50/63,206')).toBeInTheDocument();
   });
 
+  it('counts an X post past 280 without a limit or an error', () => {
+    render(
+      <PostCharacterUsage
+        items={[
+          {
+            ...items[0],
+            limit: 25_000,
+            platform: 'twitter',
+            used: 281,
+          } as PostCharacterUsageItem,
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('281').className).not.toContain('text-destructive');
+  });
+
   it('renders nothing when no channel is selected', () => {
     const { container } = render(<PostCharacterUsage items={[]} />);
 
@@ -39,11 +58,13 @@ describe('PostCharacterUsage', () => {
     render(
       <PostCharacterUsage
         items={[
-          { ...items[0], limit: 280, used: 300 } as PostCharacterUsageItem,
+          { ...items[0], limit: 3000, used: 3001 } as PostCharacterUsageItem,
         ]}
       />,
     );
 
-    expect(screen.getByText('300/280').className).toContain('text-destructive');
+    expect(screen.getByText('3,001/3,000').className).toContain(
+      'text-destructive',
+    );
   });
 });

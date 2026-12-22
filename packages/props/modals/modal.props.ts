@@ -281,8 +281,6 @@ interface ModalPostComposerFieldsState
   /** Any selected account is on X, so the thread option applies. */
   hasXTarget: boolean;
   isThread: boolean;
-  /** X text over 280 characters publishes as a long post (derived). */
-  isLongPost: boolean;
   /** The X text contains a link, which costs more credits to publish (derived). */
   hasLinkCost: boolean;
   /** Posts the thread will be split into; 0 when the text is empty. */
@@ -315,6 +313,8 @@ export interface ModalPostSimpleFieldsProps {
   charLimit: number;
   currentLength: number;
   isOverLimit: boolean;
+  /** The chosen X account has no long posts and this text needs one. */
+  isLongPostLikelyRefused: boolean;
   isTitleRequired: boolean;
   isTitleError: boolean;
   /** Called with the saved draft when a generated draft fills the editor. */

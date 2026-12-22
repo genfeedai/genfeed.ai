@@ -12,6 +12,7 @@ import { CredentialPlatform } from '@genfeedai/contracts';
 import {
   getCaptionCeiling,
   getChannelCapability,
+  hasOpenCaptionLength,
 } from '@genfeedai/contracts/api-types/contracts';
 import {
   buildSocialContentPrompt,
@@ -66,7 +67,7 @@ export class BrandedContentActionsService {
     // the channel's extended ceiling (X long posts).
     const maxCharacters = request.isThread
       ? standardCharacters
-      : Math.max(standardCharacters, getCaptionCeiling(capability.caption));
+      : getCaptionCeiling(capability.caption);
     const maxPosts = request.isThread ? MAX_THREAD_POSTS : request.variants;
     return this.run({
       brandId: request.brandId,
@@ -89,8 +90,9 @@ export class BrandedContentActionsService {
           additionalContext: request.additionalContext,
           isThread: request.isThread,
           maxCharacters,
+          isLengthOpen:
+            !request.isThread && hasOpenCaptionLength(capability.caption),
           platformLabel: capability.label,
-          standardCharacters,
           topic: request.topic,
           variants: request.variants,
         }),

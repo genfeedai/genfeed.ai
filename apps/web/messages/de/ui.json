@@ -180,7 +180,7 @@
     "splitIntoThread": "In Thread aufteilen",
     "splitIntoThreadHelp": "Wird auf X als verknüpfter Thread veröffentlicht, aufgeteilt in Beiträge mit höchstens 280 Zeichen.",
     "threadCount": "{count} Beiträge in diesem Thread",
-    "longPostHelp": "Über 280 Zeichen veröffentlicht X dies als langen Beitrag.",
+    "longPostsUnavailable": "Dieses X-Konto hat keine langen Beiträge, daher wird X diesen Beitrag wahrscheinlich ablehnen. Dein Text bleibt unverändert erhalten.",
     "linkCostHelp": "Ein Link in einem X-Post verbraucht beim Veröffentlichen mehr Credits als ein Beitrag ohne Link.",
     "titleOptional": "Titel",
     "createThread": "Thread erstellen",

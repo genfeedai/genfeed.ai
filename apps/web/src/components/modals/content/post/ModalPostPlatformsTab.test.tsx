@@ -524,3 +524,50 @@ it('keeps the target handle when its connected account cannot be resolved', () =
     name: 'Genfeed',
   });
 });
+
+describe('ModalPostPlatformsTab long X posts', () => {
+  it('warns on the X channel of an account with no long posts', () => {
+    render(
+      <ModalPostPlatformsTab
+        credentials={[
+          {
+            id: 'cred-twitter',
+            isConnected: true,
+            platform: CredentialPlatform.TWITTER,
+            warmupSignals: {
+              twitterAuthorized: {
+                evidence: [
+                  {
+                    key: 'profile-completeness-signal',
+                    value: { subscriptionType: 'None' },
+                  },
+                ],
+              },
+            },
+          } as unknown as ICredential,
+        ]}
+        isConnecting={false}
+        onConnect={vi.fn()}
+        form={createFormStub()}
+        ingredients={[]}
+        platformConfigs={[
+          platformConfig({
+            credentialId: 'cred-twitter',
+            description: 'a'.repeat(281),
+            platform: CredentialPlatform.TWITTER,
+          }),
+        ]}
+        isLoading={false}
+        togglePlatform={vi.fn()}
+        updatePlatformConfig={vi.fn()}
+        getMinDateTime={() => TEST_MIN_DATE}
+        scheduleTimezone="UTC"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Edit / }));
+
+    expect(
+      screen.getByText(/does not have long posts|no long posts/i),
+    ).toBeInTheDocument();
+  });
+});

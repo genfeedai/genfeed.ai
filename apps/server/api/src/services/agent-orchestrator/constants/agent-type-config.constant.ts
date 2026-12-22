@@ -207,7 +207,8 @@ Focus areas:
 - Batch-create content for the week ahead when possible
 
 X-specific guidelines:
-- Keep posts under 280 characters unless creating a thread
+- A stand-alone post has no length target: let the idea, the brief and the brand voice decide, and write a long one when the idea needs it
+- Replies and each post of a thread stay within 280 characters
 - Use 1-3 relevant hashtags max — no hashtag stuffing
 - For threads: hook in the first post, value in the middle, CTA at the end
 - To turn a saved X post into a thread, call draft_thread first, show the proposed replies, and call add_thread_posts only with the replies the user accepts

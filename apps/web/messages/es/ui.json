@@ -180,7 +180,7 @@
     "splitIntoThread": "Dividir en hilo",
     "splitIntoThreadHelp": "Se publica en X como un hilo enlazado, dividido en publicaciones de 280 caracteres o menos.",
     "threadCount": "{count} publicaciones en este hilo",
-    "longPostHelp": "Con más de 280 caracteres, X lo publica como una publicación larga.",
+    "longPostsUnavailable": "Esta cuenta de X no tiene publicaciones largas, así que es probable que X rechace esta publicación. Tu texto se conserva tal como está.",
     "linkCostHelp": "Publicar un enlace en X consume más créditos que una publicación sin enlace.",
     "titleOptional": "Título",
     "createThread": "Crear hilo",

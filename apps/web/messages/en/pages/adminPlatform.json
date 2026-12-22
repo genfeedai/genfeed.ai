@@ -16,7 +16,7 @@
       "body": "Body",
       "bodyPlaceholder": "Write your announcement here — supports Markdown for Discord…",
       "tweetText": "Tweet text",
-      "tweetHint": "(optional, max {max})",
+      "tweetHint": "(optional)",
       "tweetPlaceholder": "Short version for Twitter/X…",
       "channels": "Channels",
       "publishToDiscord": "Publish announcement to Discord",

@@ -132,12 +132,15 @@ export function resolvePlatformPreviewTarget(
     ...target,
     capability,
     caption,
-    captionState: getCaptionPreviewState(
-      caption,
-      resolvedPlatform ?? target.platform,
-      capability?.caption.maxLength,
-      capability ? getCaptionCeiling(capability.caption) : undefined,
-    ),
+    captionState: {
+      ...getCaptionPreviewState(
+        caption,
+        resolvedPlatform ?? target.platform,
+        capability?.caption.maxLength,
+        capability ? getCaptionCeiling(capability.caption) : undefined,
+      ),
+      isThreadPost: threadSegments.length > 1,
+    },
     media,
     platformLabel:
       capability?.label ??
@@ -156,14 +159,17 @@ export function resolveThreadReply(
   return {
     ...target,
     caption: segment.caption,
-    captionState: getCaptionPreviewState(
-      segment.caption,
-      resolvePreviewPlatform(target.platform) ?? target.platform,
-      target.capability?.caption.maxLength,
-      target.capability
-        ? getCaptionCeiling(target.capability.caption)
-        : undefined,
-    ),
+    captionState: {
+      ...getCaptionPreviewState(
+        segment.caption,
+        resolvePreviewPlatform(target.platform) ?? target.platform,
+        target.capability?.caption.maxLength,
+        target.capability
+          ? getCaptionCeiling(target.capability.caption)
+          : undefined,
+      ),
+      isThreadPost: true,
+    },
     firstComment: undefined,
     linkPreview: segment.linkPreview,
     media: segment.media ?? [],

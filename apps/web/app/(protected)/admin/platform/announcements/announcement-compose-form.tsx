@@ -1,3 +1,4 @@
+import { Platform } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Form } from '@ui/primitives/form';
@@ -5,11 +6,13 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
+import {
+  isCharacterCountOnly,
+  resolvePlatformCharLimit,
+} from '@ui-constants/platform-char-limit.constant';
 import { Globe } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { AnnouncementComposeFormProps as Props } from '@/features/admin/props/announcements.props';
-
-const TWEET_MAX_CHARS = 280;
 
 export default function AnnouncementComposeForm({
   form,
@@ -43,7 +46,7 @@ export default function AnnouncementComposeForm({
         <Label htmlFor="announcement-tweet" className="text-foreground">
           {translate('compose.tweetText')}{' '}
           <span className="text-foreground/50">
-            {translate('compose.tweetHint', { max: TWEET_MAX_CHARS })}
+            {translate('compose.tweetHint')}
           </span>
         </Label>
         <div className="relative">
@@ -62,7 +65,9 @@ export default function AnnouncementComposeForm({
             size="xs"
             tone={tweetOverLimit ? 'error' : 'muted'}
           >
-            {tweetCharCount}/{TWEET_MAX_CHARS}
+            {isCharacterCountOnly(Platform.TWITTER, tweetCharCount)
+              ? tweetCharCount
+              : `${tweetCharCount}/${resolvePlatformCharLimit(Platform.TWITTER)}`}
           </InlineMessage>
         </div>
       </div>

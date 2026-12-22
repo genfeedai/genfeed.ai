@@ -17,6 +17,7 @@ import {
   PostVisibility,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { resolveXLongPostSupport } from '@genfeedai/contracts/api-types/contracts';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
 import { getBrowserTimezone } from '@genfeedai/helpers/formatting/timezone/timezone.helper';
 import { openModal } from '@genfeedai/helpers/ui/modal/modal.helper';
@@ -643,16 +644,24 @@ export default function ModalPost({
         ...(selectedCredentials.length > 0
           ? selectedCredentials.map((account) => account.platform)
           : [Platform.TWITTER]
-        ).map((platform) =>
-          resolvePlatformCharLimit(
-            platform,
-            isXPlatform(platform) && (isThread || isLongPost)
-              ? PostFormat.LONG_FORM
-              : undefined,
-          ),
-        ),
+        ).map(resolvePlatformCharLimit),
       )
-    : resolvePlatformCharLimit(selectedPlatform, form.watch('format'));
+    : resolvePlatformCharLimit(selectedPlatform);
+
+  // Only an account X says has no long posts is warned; the text is kept.
+  const isLongPostLikelyRefused =
+    !isThread &&
+    calculateTweetLength(descriptionText) > X_STANDARD_POST_LIMIT &&
+    (isDestinationComposer
+      ? selectedCredentials
+      : credentials.filter(
+          (account) => account.id === form.watch('credentialId'),
+        )
+    ).some(
+      (account) =>
+        isXPlatform(account.platform) &&
+        resolveXLongPostSupport(account.warmupSignals) === false,
+    );
 
   const currentLength =
     selectedPlatform === Platform.TWITTER
@@ -909,7 +918,6 @@ export default function ModalPost({
                   hasXTarget,
                   channelIds: slackTargets.channelIds,
                   isDisabled: isSubmitting,
-                  isLongPost,
                   isThread,
                   onSelectDestination: handleSelectDestination,
                   onChannelChange: slackTargets.setChannel,
@@ -931,6 +939,7 @@ export default function ModalPost({
           charLimit={charLimit}
           currentLength={currentLength}
           isOverLimit={isOverLimit}
+          isLongPostLikelyRefused={isLongPostLikelyRefused}
           isTitleRequired={isTitleRequired}
           isTitleError={isTitleError}
           onDraftGenerated={(draft) => {

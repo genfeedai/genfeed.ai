@@ -1,4 +1,8 @@
 import {
+  getCaptionCeiling,
+  X_CAPTION_LIMITS,
+} from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
+import {
   ArrayMinSize,
   IsArray,
   IsIn,
@@ -15,7 +19,7 @@ export class BroadcastAnnouncementDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(280)
+  @MaxLength(getCaptionCeiling(X_CAPTION_LIMITS))
   tweetText?: string;
 
   @IsArray()
