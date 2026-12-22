@@ -205,11 +205,11 @@ describe('loadMessages', () => {
     );
     expect(english.pages.posts.list.toolbar.notPosted).toBe('Not posted');
     expect(english.pages.posts.list.views.posted.title).toBe('Posted');
-    expect(english.common.settings.apiKeys.empty.title).toBe('No keys yet');
-    expect(english.common.settings.apiKeys.errors.load).toBe(
+    expect(english.pages.settings.apiKeys.empty.title).toBe('No keys yet');
+    expect(english.pages.settings.apiKeys.errors.load).toBe(
       'Failed to load API keys',
     );
-    expect(english.common.settings.apiKeys.fields.keyNamePlaceholder).toBe(
+    expect(english.pages.settings.apiKeys.fields.keyNamePlaceholder).toBe(
       'MCP Server',
     );
   });

@@ -1,0 +1,709 @@
+{
+  "cadence": {
+    "help": "Targets guide generation within your credit and quality limits. The ceiling limits content groups per calendar week in the agent’s timezone. Reserve drafts stay in review. Existing agents keep their legacy limits until a ceiling or reserve is configured.",
+    "invalid": "Use a target of 1–100, a ceiling at least as high as the target (up to 1000), and a reserve of 0–100. Replace configured values instead of leaving them blank; use a reserve of 0 to stop maintaining spare drafts.",
+    "title": "Posting and draft supply",
+    "scheduled": "Scheduled or published this week",
+    "ready": "Quality-approved drafts",
+    "pending": "Pending generation",
+    "unavailable": "Cadence status could not be loaded. Posting limits remain enforced."
+  },
+  "agentCreation": {
+    "activate": "Activate",
+    "activating": "Activating",
+    "all": "All",
+    "allAgents": "All agents",
+    "category": "Team",
+    "creditsPerDay": "{credits} credits / day",
+    "description": "Activate a marketplace agent in one click, or describe a custom agent in chat.",
+    "emptySearch": "No agents match this search.",
+    "featured": "Featured",
+    "moreAgents": "More agents",
+    "search": "Search agents",
+    "title": "Add agent",
+    "hireFromChat": "Hire from chat",
+    "hireFromChatDescription": "Need something custom? Describe it and the agent sets it up with you."
+  },
+  "agentHub": {
+    "activate": "Activate",
+    "browseMarketplace": "Marketplace",
+    "loadError": "Agents couldn't load.",
+    "pause": "Pause",
+    "retry": "Retry",
+    "runNow": "Run now",
+    "runNowTooltip": "Queue a run with this agent's current schedule and skills",
+    "runWorkflow": "Run workflow",
+    "edit": "Edit agent",
+    "card": {
+      "brand": "Brand: {brand}",
+      "dailyLimit": "{percent}% of today's limit used",
+      "lastRun": "Ran {time}",
+      "workflow": "Workflow: {workflow}"
+    },
+    "empty": {
+      "description": "Hire a content agent to fill workflow prompts and run production graphs",
+      "title": "No agents yet"
+    },
+    "sections": {
+      "all": "All",
+      "needsYou": "Needs you",
+      "yours": "Your agents"
+    },
+    "status": {
+      "lastRunFailed": "Last run failed",
+      "paused": "Paused",
+      "pausedAfterFailures": "Paused after {count, plural, one {# failed run} other {# failed runs}}",
+      "pausedLowCredits": "Paused: usage running low"
+    },
+    "topUp": "Top up"
+  },
+  "scheduled": {
+    "title": "Scheduled",
+    "search": "Search schedules",
+    "columns": {
+      "schedule": "Schedule",
+      "cadence": "Cadence",
+      "status": "Status",
+      "nextRun": "Next run"
+    },
+    "filters": {
+      "type": "Type",
+      "status": "Status"
+    },
+    "kind": {
+      "conversation": "Conversation",
+      "agent": "Agent",
+      "workflow": "Workflow"
+    },
+    "status": {
+      "active": "Active",
+      "paused": "Paused",
+      "failed": "Last run failed"
+    },
+    "frequency": {
+      "daily": "Every day",
+      "every6Hours": "Every 6 hours",
+      "twiceDaily": "Twice a day"
+    },
+    "lastRun": "Last run {time}",
+    "neverRun": "Not run yet",
+    "runNow": "Run now",
+    "pause": "Pause",
+    "resume": "Resume",
+    "editSchedule": "Edit schedule",
+    "open": {
+      "conversation": "Open conversation",
+      "agent": "Open agent",
+      "workflow": "Open workflow"
+    },
+    "detail": {
+      "runs": "Runs",
+      "nextRun": "Next run",
+      "lastRun": "Last run"
+    },
+    "empty": {
+      "title": "Nothing is scheduled",
+      "description": "Schedule a conversation, a workflow or an agent and it shows up here with its next run.",
+      "action": "Schedule a conversation"
+    },
+    "emptyFiltered": "No schedules match these filters",
+    "loadError": "Schedules couldn't load.",
+    "paginationLabel": "schedules",
+    "errors": {
+      "run": "Couldn't start the run.",
+      "update": "Couldn't update the schedule."
+    },
+    "conversation": {
+      "titleCreate": "Schedule a conversation",
+      "titleEdit": "Edit scheduled conversation",
+      "description": "An agent starts a new conversation with this message on the schedule you choose.",
+      "label": {
+        "label": "Name",
+        "placeholder": "Weekly content plan"
+      },
+      "agent": {
+        "label": "Agent"
+      },
+      "prompt": {
+        "label": "Message",
+        "placeholder": "Plan this week's content for the brand",
+        "description": "Sent to the agent on every run."
+      },
+      "enabled": {
+        "title": "Run on schedule",
+        "description": "Turn off to save it paused."
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "save": "Save",
+        "saving": "Saving…"
+      },
+      "errors": {
+        "labelRequired": "Give the conversation a name.",
+        "promptRequired": "Write the message the agent should receive.",
+        "cadenceRequired": "Pick a cadence before saving.",
+        "save": "Couldn't save the conversation."
+      }
+    },
+    "panel": {
+      "tab": "Details",
+      "runsTab": "Recent runs",
+      "tabs": "Schedule sections",
+      "noRuns": "No runs yet",
+      "runsFailed": "Recent runs could not be loaded.",
+      "conversationRuns": "Each run opens a conversation. The latest one is linked from this panel.",
+      "schedule": "Schedule"
+    }
+  },
+  "agentDetail": {
+    "dailyVideos": {
+      "budget": "Daily budget",
+      "count": "Videos per day",
+      "countOff": "Off",
+      "off": "Turn on daily videos to get new ones to approve every day, based on your brand, news and trends.",
+      "on": "Every video waits for your approval. The budget covers everything this agent makes, so a small one means fewer videos that day.",
+      "saveError": "Could not save the daily video plan",
+      "saved": "Daily video plan saved",
+      "style": "Style",
+      "styles": {
+        "cinematic": "Cinematic",
+        "news_explainer": "News explainer",
+        "none": "Agent decides",
+        "product_demo": "Product demo",
+        "ugc": "User-generated (UGC)"
+      },
+      "title": "Daily videos"
+    },
+    "activate": "Activate",
+    "activityDailyReport": "Daily report",
+    "activityExecution": "Execution — {status}",
+    "activityRunBudgetExhausted": "Run stopped — budget exhausted",
+    "activityRunCompleted": "Run completed",
+    "activityRunFailed": "Run failed",
+    "activityRunGenerated": "{count} generated",
+    "activityRunPosts": "{count, plural, one {# post} other {# posts}}: {titles}{more, plural, =0 {} other { and # more}}",
+    "activityWeeklyReport": "Weekly report",
+    "attributed": "Attributed to content from this agent.",
+    "backToAgents": "Back to agents",
+    "deactivate": "Deactivate",
+    "factAutonomy": "Autonomy",
+    "factBrand": "Brand",
+    "factLastRun": "Last run",
+    "factNextRun": "Next run",
+    "factStatus": "Status",
+    "factType": "Type",
+    "contentError": "Could not load agent content.",
+    "contentLabel": "Agent content",
+    "contentTitle": "Content",
+    "counts": "{generated} generated · {published} published",
+    "weeklyLimitUsed": "Weekly limit used",
+    "dailyLimitUsed": "Daily limit used",
+    "engagement": "{impressions} impressions · {clicks} clicks · {visits} visits",
+    "execution": "Execution {id}",
+    "executionsError": "Could not load agent executions.",
+    "failures": "Failures",
+    "latestReport": "Latest report",
+    "loadError": "Could not load this agent.",
+    "loadingContent": "Loading agent content…",
+    "loadingReport": "Loading the latest report…",
+    "needsYouFailures": "{count, plural, one {# consecutive run failed} other {# consecutive runs failed}}.",
+    "needsYouLowCredits": "Paused because your usage is running low. The agent restarts by itself at its next run after you top up.",
+    "pausedLowCredits": "Paused: usage running low",
+    "statusActive": "Active",
+    "statusInactive": "Inactive",
+    "topUp": "Top up",
+    "needsYouPendingReview": "{count, plural, one {# post is} other {# posts are}} awaiting review.",
+    "needsYouTitle": "Needs you",
+    "noRecommendations": "No allocation recommendations yet.",
+    "noReport": "No report yet. The agent writes one after each run.",
+    "notFound": "Agent not found.",
+    "partialSample": "Partial sample: {postsSampled} of {matchedPosts} posts and {measurementsSampled} of {matchedMeasurements} measurements.",
+    "performanceError": "Could not load agent performance.",
+    "performanceLabel": "Agent performance",
+    "platformNotSet": "Platform not set",
+    "postMeta": "{platform} · {state}",
+    "postMetaPending": "{platform} · {state} · Pending review",
+    "recentExecutions": "Recent executions",
+    "recommendations": "Recommendations",
+    "reportError": "Could not load daily report.",
+    "reviewContent": "Review content",
+    "runWorkflow": "Run workflow",
+    "title": "Agent Detail",
+    "topHooks": "Top hooks: {hooks}",
+    "topTopics": "Top topics: {topics}",
+    "viewRuns": "View runs",
+    "unavailable": "Unavailable",
+    "untitledPost": "Untitled post",
+    "usage": "Usage",
+    "publishing": {
+      "title": "Earned auto-publish",
+      "enable": "Earn auto-publish per platform",
+      "confirm": "Lets this agent publish on a platform without your review once it earns it",
+      "threshold": "Approvals to graduate",
+      "progressTitle": "Platform progress",
+      "choosePlatform": "Add a platform to this agent to track its progress.",
+      "approvalStreak": "{count}/{requiredApprovals} approvals in a row",
+      "approvalStreakLabel": "{platform} progress toward auto-publish",
+      "graduated": "Publishes on its own",
+      "reviewRequired": "Review required",
+      "graduationRequirements": "A graduated platform still needs the brand's auto-publish setting, a connected account and every publishing check to pass. Editing or rejecting a draft sends that platform back to review.",
+      "off": "Auto-publish is off, so every draft waits for review.",
+      "saved": "Auto-publish settings saved",
+      "saveError": "Could not save auto-publish settings"
+    },
+    "opportunityPanel": {
+      "expectedTraffic": "Expected traffic",
+      "loading": "Loading",
+      "loadingOpportunities": "Loading opportunities…",
+      "loadingOpportunity": "Loading opportunity…",
+      "noOpenOpportunities": "No open opportunities on this page.",
+      "notRecorded": "Not recorded",
+      "openOpportunities": "Open opportunities",
+      "opportunity": "Opportunity",
+      "opportunityMeta": "{source} · priority {priority}",
+      "reason": "Reason",
+      "reviewContext": "Review context",
+      "reviewContextDescription": "Opened from the publishing inbox with agent opportunity context.",
+      "status": "Status",
+      "unavailable": "Unavailable"
+    }
+  },
+  "organizationOverview": {
+    "brandsTitle": "Brands",
+    "emptyAction": "Open Brands",
+    "emptyDescription": "Automation runs against a brand. Create your first brand, then open Automation to build workflows and agents for it.",
+    "emptyTitle": "Automation needs a brand",
+    "loadingBrand": "Loading brand",
+    "moreActions": "More automation for {brand}",
+    "openAutomation": "Open Automation",
+    "platformCount": "{count, plural, one {# platform} other {# platforms}}",
+    "surfaces": {
+      "agents": "Agents",
+      "analytics": "Analytics",
+      "runs": "Runs",
+      "workflows": "Workflows"
+    }
+  },
+  "contentPlans": {
+    "badgeColdStart": "Cold-start",
+    "badgeGrounded": "Grounded",
+    "columnItems": "Items",
+    "columnName": "Name",
+    "columnPeriod": "Period",
+    "columnStatus": "Status",
+    "dialogAdditionalTopics": "Topics (optional)",
+    "dialogColdStartHint": "This plan will be seeded from competitor ads, creative patterns and followed creators until this brand has more history.",
+    "dialogDescription": "The plan is grounded in this brand’s own performance where there is enough of it, otherwise it starts from a cold-start brief.",
+    "dialogItemCount": "Items",
+    "dialogPeriodEnd": "Period end",
+    "dialogPeriodStart": "Period start",
+    "dialogSubmit": "Generate plan",
+    "dialogTitle": "Generate plan now",
+    "dialogTopicsPlaceholder": "e.g. launches, tutorials, behind the scenes",
+    "emptyDescription": "Generate a plan to see it listed here.",
+    "emptyTitle": "No plans yet",
+    "generateCta": "Generate plan now",
+    "generateError": "Failed to generate plan",
+    "generateSuccess": "Plan generation started",
+    "pausedNoUsage": "Paused: no usage left. Add more or wait for your usage to reset.",
+    "seedAdvertiserAdCount": "{name} · {platform} · {count, plural, one {# ad} other {# ads}}",
+    "seedAdvertisersEmpty": "No watched advertisers yet",
+    "seedAdvertisersEmptyCta": "Browse Discovery",
+    "seedAdvertisersTitle": "Competitor ads",
+    "seedIncludeOwnHistory": "Include this brand's own history ({count, plural, one {# imported post} other {# imported posts}})",
+    "seedIncludePatterns": "Include creative patterns ({count})",
+    "seedSectionTitle": "Seed this plan from",
+    "seedSourceHandlePlatform": "@{handle} · {platform} · {count, plural, one {# recent post} other {# recent posts}}",
+    "seedSourcesEmpty": "No followed creators yet",
+    "seedSourcesEmptyCta": "Browse Discovery",
+    "seedSourcesTitle": "Followed creators",
+    "seedSummaryAdvertisers": "{count, plural, one {# advertiser} other {# advertisers}}",
+    "seedSummaryCreators": "{count, plural, one {# creator} other {# creators}}",
+    "seedSummaryOwnHistory": "own history",
+    "seedSummaryPatterns": "patterns",
+    "title": "Recent plans",
+    "dialogCancel": "Cancel"
+  },
+  "contentRuns": {
+    "statusFilter": "Status",
+    "emptyFilteredTitle": "No content runs match this status",
+    "clearFilter": "Clear status filter",
+    "allStatuses": "All statuses",
+    "emptyDescription": "Save a brief from Discovery to start a content run. It will appear here with its variants, publish events, and analytics.",
+    "emptyTitle": "No content runs yet",
+    "goToDiscovery": "Go to Discovery",
+    "loadError": "Content runs could not be loaded.",
+    "search": "Search content runs",
+    "emptySearchTitle": "No content runs match your search"
+  },
+  "replies": {
+    "actions": {
+      "draft": "Draft",
+      "refresh": "Refresh inbox",
+      "send": "Send reply"
+    },
+    "selectBrand": "Select a brand to view replies.",
+    "loadingReply": "Loading reply",
+    "description": "Choose how to respond — warm thanks, clear answers, or a light touch on trolls. Skip spam. Recent comments only.",
+    "platform": {
+      "label": "Platform",
+      "twitter": "X (Twitter)",
+      "youtube": "YouTube"
+    },
+    "status": {
+      "off": "Auto-replies off",
+      "on": "Auto-replies on",
+      "skipAuto": "skip auto"
+    },
+    "composer": {
+      "intentLabel": "Intent",
+      "placeholder": "Your reply…",
+      "intents": {
+        "thanks": "Thanks",
+        "question": "Question",
+        "troll": "Troll",
+        "default": "Default",
+        "spam": "Spam (skip auto)"
+      }
+    },
+    "queue": {
+      "title": "Warm-up replies",
+      "usage": "{posted} of {cap} posted in the last 24 hours",
+      "nextAllowed": "Next reply allowed after {time}",
+      "empty": "No drafts waiting. New drafts appear when the account monitor finds a post to answer.",
+      "replyLabel": "Reply to @{author}",
+      "characters": "{count} / {max}",
+      "openInX": "Open in X",
+      "markPosted": "I posted it",
+      "dismiss": "Dismiss",
+      "opened": "Opened in X. Post it there, then confirm here.",
+      "posted": "Counted. Nice one.",
+      "dismissed": "Draft dismissed",
+      "loadFailed": "Could not load the warm-up queue",
+      "actionFailed": "That did not go through"
+    },
+    "targets": {
+      "title": "Find accounts to reply to",
+      "queryLabel": "Your niche",
+      "queryPlaceholder": "indie hackers shipping SaaS",
+      "search": "Find accounts",
+      "searching": "Searching X",
+      "empty": "No matching accounts yet. Try a broader niche.",
+      "followers": "{count} followers",
+      "matchedPosts": "{count} matching posts",
+      "monitor": "Monitor",
+      "monitoring": "Monitoring",
+      "added": "Now monitoring @{username}",
+      "searchFailed": "Could not search X right now",
+      "addFailed": "Could not monitor that account",
+      "monitoredTitle": "Accounts you monitor ({count} of {limit})",
+      "monitoredEmpty": "You are not monitoring any accounts yet.",
+      "loadFailed": "Could not load the accounts you monitor",
+      "remove": "Remove",
+      "removeLabel": "Stop monitoring @{username}",
+      "removed": "Stopped monitoring @{username}",
+      "removeFailed": "Could not stop monitoring that account"
+    },
+    "search": "Search replies",
+    "emptySearchTitle": "No replies match your search",
+    "inbox": {
+      "unavailable": "Inbox unavailable",
+      "clear": "Inbox clear",
+      "clearX": "No unreplied comments in the last 24 hours. Connect X and post, or check back after people reply.",
+      "clearYouTube": "No unreplied YouTube comments in the last 48 hours. Connect YouTube for this brand, or check back after people comment.",
+      "connect": "Connect {platform}",
+      "connecting": "Connecting…",
+      "loadFailed": "Could not load the replies inbox",
+      "retry": "Try again",
+      "enable": "Enable auto-replies",
+      "enabling": "Enabling…",
+      "onPost": "On: {preview}",
+      "onYourPost": "On your post"
+    }
+  },
+  "workflowBinding": {
+    "description": "Deterministic Run workflow uses this graph. Hire presets seed a template when empty; pick a workflow to pin one permanently.",
+    "errors": {
+      "load": "Could not load workflows",
+      "save": "Could not save binding"
+    },
+    "notifications": {
+      "cleared": "Binding cleared; overrides saved",
+      "saved": "Workflow binding and overrides saved"
+    },
+    "overrides": {
+      "description": "Applied on every Run workflow for exact workflow slot keys (topic, prompt, customHook, …).",
+      "title": "Saved input overrides"
+    },
+    "templateDefault": "Template default:",
+    "title": "Bound workflow",
+    "unbound": "Use template default / unbound"
+  },
+  "workflowExecutions": {
+    "cancel": "Cancel",
+    "columnDuration": "Duration",
+    "columnStarted": "Started",
+    "columnStatus": "Status",
+    "empty": "No runs yet.",
+    "unavailableWorkflow": "Workflow unavailable",
+    "recentRuns": "Recent runs",
+    "emptyFiltered": "No runs match your search.",
+    "refreshFailed": "Runs could not be refreshed.",
+    "loadFailed": "Runs could not be loaded.",
+    "searchPlaceholder": "Search runs",
+    "columnRun": "Run",
+    "statusCancelled": "Cancelled",
+    "statusCompleted": "Completed",
+    "statusFailed": "Failed",
+    "statusPending": "Pending",
+    "statusAwaitingApproval": "Waiting for approval",
+    "statusRunning": "Running",
+    "justNow": "just now",
+    "minutesAgo": "{minutes}m ago",
+    "hoursAgo": "{hours}h ago",
+    "daysAgo": "{days}d ago",
+    "statsTotal": "Total",
+    "statsActive": "Active",
+    "statsCompleted": "Completed",
+    "statsCancelled": "Cancelled",
+    "statsFailed": "Failed",
+    "statsDegraded": "Statistics may be outdated; retrying.",
+    "paginationLabel": "runs"
+  },
+  "workflowRun": {
+    "bindingPreview": "Binding preview still lists: {slots} — form values will fill them on submit.",
+    "defaultWorkflow": "Default content workflow",
+    "fields": {
+      "additionalSlots": "Additional workflow slots",
+      "cta": "CTA (optional)",
+      "noImages": "No library images found — paste a URL below or upload in Library first.",
+      "noLibraryImage": "None (use URL)",
+      "prompt": "Prompt / script / angle",
+      "referenceLibrary": "Reference image from library",
+      "referenceUrl": "Reference image URL (optional fallback)",
+      "slotPreview": "Slot preview",
+      "topic": "Topic"
+    },
+    "loading": "Loading workflow binding…",
+    "requiredMissing": "Fill required slots before run: {slots}",
+    "requiredReady": "Required slots can be filled from this form + agent defaults.",
+    "title": "Run workflow"
+  },
+  "workflows": {
+    "actions": {
+      "archive": "Archive",
+      "delete": "Delete",
+      "disableSchedule": "Disable schedule",
+      "duplicate": "Duplicate",
+      "export": "Export",
+      "import": "Import",
+      "importFailed": "This file could not be imported. Choose a workflow file exported from Genfeed.",
+      "menu": "Workflow actions",
+      "open": "Open",
+      "publish": "Publish",
+      "publishAlreadyPublished": "This workflow is already published.",
+      "publishArchived": "Archived workflows cannot be published.",
+      "publishRequiresNodes": "Add at least one node before publishing.",
+      "rename": "Rename",
+      "renameCancel": "Cancel",
+      "renameLabel": "Workflow name",
+      "renameSave": "Save",
+      "renameTitle": "Rename workflow",
+      "retry": "Retry",
+      "run": "Run",
+      "runRequiresNodes": "Add at least one node before running.",
+      "running": "Running…",
+      "schedule": "Schedule",
+      "scheduleTooltip": "Set a recurring schedule",
+      "shortcuts": "Keyboard shortcuts"
+    },
+    "detail": {
+      "loadingEditor": "Loading editor…"
+    },
+    "executions": {
+      "viewDetails": "View Details"
+    },
+    "library": {
+      "autopilot": "Agent",
+      "description": "Use workflows for fixed, reusable automation graphs and scheduled pipelines.",
+      "info": "are explicit automation graphs. Schedule a workflow when the steps should be predictable and repeatable. For adaptive agent behavior, use",
+      "local": "local",
+      "newWorkflow": "New Workflow",
+      "nextRun": "Next run",
+      "paused": "Paused",
+      "clearSelection": "Clear",
+      "disableSelected": "Disable schedules",
+      "selectWorkflow": "Select {name}",
+      "selectedCount": "{count} selected",
+      "emptyActionCreate": "Create Workflow",
+      "emptyActionTemplates": "Browse Templates",
+      "emptyDescription": "Create your first workflow for a fixed, repeatable automation pipeline.",
+      "emptyTitle": "No workflows yet",
+      "noMatching": "No workflows matching “{search}”",
+      "searchPlaceholder": "Search workflows",
+      "synced": "synced",
+      "system": "System",
+      "templates": "Templates",
+      "title": "Workflows",
+      "updated": "Updated",
+      "next": "Next",
+      "pageStatus": "Page {page} of {pages}",
+      "previous": "Previous",
+      "disableScheduleFor": "Disable schedule for {name}",
+      "enableScheduleFor": "Enable schedule for {name}",
+      "openWorkflow": "Open {name}",
+      "sectionAll": "All workflows",
+      "sectionsLabel": "Workflow sections",
+      "sectionRecent": "Recent",
+      "sectionFavorites": "Favorites",
+      "sectionMostUsed": "Most used by your team",
+      "runsCount": "{count, plural, one {# run} other {# runs}}",
+      "addFavorite": "Add to favorites",
+      "removeFavorite": "Remove from favorites",
+      "favoriteLimit": "You can save up to 50 favorite workflows.",
+      "favoriteSaveError": "Could not update favorites. Try again.",
+      "sectionError": "Could not load this section. Try again."
+    },
+    "schedule": {
+      "actions": {
+        "cancel": "Cancel",
+        "remove": "Remove schedule",
+        "save": "Save schedule",
+        "saving": "Saving…"
+      },
+      "cadence": {
+        "custom": "Custom…",
+        "label": "Cadence",
+        "placeholder": "Choose when to run"
+      },
+      "custom": {
+        "description": "Advanced cron format. Prefer a preset unless you need something specific.",
+        "placeholder": "e.g. weekdays at 9am → 0 9 * * 1-5",
+        "title": "Custom schedule"
+      },
+      "description": "Run this workflow automatically on a recurring cadence.",
+      "descriptionNamed": "Run “{workflow}” automatically on a recurring cadence.",
+      "errors": {
+        "cadenceRequired": "Pick a cadence before saving the schedule.",
+        "load": "Failed to load the workflow",
+        "remove": "Failed to remove the schedule",
+        "save": "Failed to save the schedule"
+      },
+      "loading": "Loading schedule…",
+      "nextRun": "Next run",
+      "paused": "Paused",
+      "recurring": {
+        "description": "Run this workflow automatically on the cadence and timezone below.",
+        "title": "Recurring schedule"
+      },
+      "runs": "Runs",
+      "timezone": {
+        "label": "Timezone",
+        "placeholder": "Select timezone"
+      },
+      "title": "Schedule workflow"
+    },
+    "runDetail": {
+      "viewWorkflow": "View workflow",
+      "resume": "Resume run",
+      "resumeFailed": "This run could not be resumed. Try again.",
+      "downloadJson": "Download JSON",
+      "loading": "Loading run",
+      "failedToLoad": "This run could not be loaded",
+      "notFound": "Run not found",
+      "notFoundDescription": "This run does not exist or was removed.",
+      "steps": "Steps",
+      "noSteps": "No steps recorded yet",
+      "stoppedAt": "This run stopped at {step}",
+      "failed": "This run failed",
+      "stepsFinished": "{count, plural, one {# step finished.} other {# steps finished.}}",
+      "stepsFinishedResumable": "{count, plural, one {# step finished.} other {# steps finished.}} Resuming continues from the step that failed.",
+      "stepsVerifiable": "{count, plural, one {# step finished.} other {# steps finished.}} Resuming checks the saved results and does not run any step again.",
+      "started": "Started",
+      "duration": "Duration",
+      "trigger": "Trigger",
+      "creditsUsed": "Credits used",
+      "currentStep": "Current step",
+      "timeLeft": "Time left",
+      "stepDetails": "Details",
+      "output": "Output",
+      "model": "Model",
+      "provider": "Provider",
+      "retries": "{count, plural, one {# retry} other {# retries}}",
+      "statusSkipped": "Skipped",
+      "cancel": "Cancel run",
+      "cancelFailed": "This run could not be cancelled. Try again.",
+      "runAgain": "Run again",
+      "runAgainFailed": "The workflow could not be started. Try again.",
+      "runAgainStarted": "Run started",
+      "openRun": "Open full page",
+      "outputs": "Outputs",
+      "outputsFailed": "The outputs could not be loaded.",
+      "noOutputs": "This run saved no media.",
+      "noOutputsYet": "Media appears here as steps finish.",
+      "summary": "Summary",
+      "details": "Details",
+      "awaitingApproval": "This run is waiting for approval",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approvalFailed": "Your decision could not be saved. Try again.",
+      "panelTabs": "Run sections"
+    },
+    "runConfirm": {
+      "title": "Run now?",
+      "insufficient": "Not enough usage left to run {name}.",
+      "confirm": "Run",
+      "ordinary": "Running {name} counts toward your usage.",
+      "large": "Running {name} uses about {percent}% of your remaining usage.",
+      "free": "Running {name} is free."
+    },
+    "creation": {
+      "allWorkflows": "All workflows",
+      "browseTemplates": "Browse all templates",
+      "customDescription": "Need something custom? Start from scratch, or describe it and the agent builds it with you.",
+      "describeInChat": "Describe in chat",
+      "description": "Start from a ready-made workflow in one click, or build your own.",
+      "moreWorkflows": "More workflows",
+      "startFromScratch": "Start from scratch",
+      "title": "New workflow"
+    }
+  },
+  "runsPage": {
+    "title": "Runs",
+    "views": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "runs": "Run history",
+      "schedules": "Schedules"
+    },
+    "new": {
+      "label": "New",
+      "workflow": "Run or schedule a workflow",
+      "conversation": "Schedule a conversation",
+      "agent": "Add an agent"
+    },
+    "states": {
+      "cancelled": "Cancelled",
+      "completed": "Completed",
+      "failed": "Failed",
+      "running": "Running",
+      "upcoming": "Upcoming",
+      "waiting": "Waiting for approval"
+    },
+    "counts": {
+      "cancelled": "{count} cancelled",
+      "completed": "{count} completed",
+      "failed": "{count} failed",
+      "running": "{count} running",
+      "upcoming": "{count} upcoming",
+      "waiting": "{count} waiting for approval"
+    },
+    "notices": {
+      "paused": "{count, plural, one {# paused schedule is} other {# paused schedules are}} not on the calendar.",
+      "showPaused": "Show paused",
+      "truncated": "This period has too many runs to show them all. The oldest are missing.",
+      "schedulesFailed": "Some schedules could not be loaded, so upcoming runs may be missing."
+    }
+  }
+}

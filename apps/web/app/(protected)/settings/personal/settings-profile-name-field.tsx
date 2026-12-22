@@ -15,7 +15,7 @@ export default function SettingsProfileNameField({
   id,
   name,
 }: SettingsProfileNameFieldProps) {
-  const translate = useTranslations('common.settings.profile.fields');
+  const translate = useTranslations('pages.settings.profile.fields');
   const [draft, setDraft] = useState(name);
   const [isSaving, setIsSaving] = useState(false);
 

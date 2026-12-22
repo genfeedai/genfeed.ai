@@ -41,8 +41,8 @@ export default function AgentActivitySection({
   isExecutionsError,
 }: AgentActivitySectionProps) {
   const translate = useTranslations('ui.recordDetail');
-  const detail = useTranslations('common.automation.agentDetail');
-  const runStatus = useTranslations('common.automation.workflowExecutions');
+  const detail = useTranslations('pages.automation.agentDetail');
+  const runStatus = useTranslations('pages.automation.workflowExecutions');
   const { href } = useOrgUrl();
   const [filter, setFilter] = useState<AgentActivityFilter>('all');
 

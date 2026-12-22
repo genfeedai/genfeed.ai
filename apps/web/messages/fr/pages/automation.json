@@ -1,0 +1,709 @@
+{
+  "cadence": {
+    "help": "Les objectifs guident la génération dans les limites de vos crédits et de votre qualité. Le plafond limite les groupes de contenu par semaine calendaire dans le fuseau horaire de l'agent. Les brouillons de réserve restent en relecture. Les agents existants conservent leurs anciennes limites tant qu'un plafond ou une réserve n'est pas configuré.",
+    "invalid": "Utilisez un objectif de 1 à 100, un plafond au moins égal à l'objectif (jusqu'à 1 000) et une réserve de 0 à 100. Remplacez les valeurs configurées au lieu de les laisser vides ; utilisez une réserve de 0 pour ne plus maintenir de brouillons de rechange.",
+    "title": "Publication et réserve de brouillons",
+    "scheduled": "Planifiés ou publiés cette semaine",
+    "ready": "Brouillons validés par la qualité",
+    "pending": "Génération en attente",
+    "unavailable": "Impossible de charger l'état de la cadence. Les limites de publication restent appliquées."
+  },
+  "agentCreation": {
+    "activate": "Activer",
+    "activating": "Activation",
+    "all": "Tous",
+    "allAgents": "Tous les agents",
+    "category": "Équipe",
+    "creditsPerDay": "{credits} crédits / jour",
+    "description": "Activez un agent de la marketplace en un clic, ou décrivez un agent personnalisé dans le chat.",
+    "emptySearch": "Aucun agent ne correspond à cette recherche.",
+    "featured": "À la une",
+    "moreAgents": "Plus d'agents",
+    "search": "Rechercher des agents",
+    "title": "Ajouter un agent",
+    "hireFromChat": "Recruter depuis le chat",
+    "hireFromChatDescription": "Besoin de quelque chose de sur mesure ? Décrivez-le et l'agent le configure avec vous."
+  },
+  "agentHub": {
+    "activate": "Activer",
+    "browseMarketplace": "Marketplace",
+    "loadError": "Impossible de charger les agents.",
+    "pause": "Mettre en pause",
+    "retry": "Réessayer",
+    "runNow": "Exécuter maintenant",
+    "runNowTooltip": "Mettre en file une exécution avec la planification et les compétences actuelles de cet agent",
+    "runWorkflow": "Exécuter le workflow",
+    "edit": "Modifier l'agent",
+    "card": {
+      "brand": "Marque : {brand}",
+      "dailyLimit": "{percent} % de la limite du jour utilisée",
+      "lastRun": "Exécuté {time}",
+      "workflow": "Workflow : {workflow}"
+    },
+    "empty": {
+      "description": "Recrutez un agent de contenu pour remplir les prompts des workflows et exécuter des graphes de production",
+      "title": "Aucun agent pour l'instant"
+    },
+    "sections": {
+      "all": "Tous",
+      "needsYou": "Besoin de vous",
+      "yours": "Vos agents"
+    },
+    "status": {
+      "lastRunFailed": "Dernière exécution échouée",
+      "paused": "En pause",
+      "pausedAfterFailures": "En pause après {count, plural, one {# exécution échouée} other {# exécutions échouées}}",
+      "pausedLowCredits": "En pause : utilisation bientôt épuisée"
+    },
+    "topUp": "Recharger"
+  },
+  "scheduled": {
+    "title": "Planifié",
+    "search": "Rechercher des planifications",
+    "columns": {
+      "schedule": "Planification",
+      "cadence": "Cadence",
+      "status": "Statut",
+      "nextRun": "Prochaine exécution"
+    },
+    "filters": {
+      "type": "Type",
+      "status": "Statut"
+    },
+    "kind": {
+      "conversation": "Conversation",
+      "agent": "Agent",
+      "workflow": "Workflow"
+    },
+    "status": {
+      "active": "Actif",
+      "paused": "En pause",
+      "failed": "Dernière exécution échouée"
+    },
+    "frequency": {
+      "daily": "Tous les jours",
+      "every6Hours": "Toutes les 6 heures",
+      "twiceDaily": "Deux fois par jour"
+    },
+    "lastRun": "Dernière exécution {time}",
+    "neverRun": "Pas encore exécuté",
+    "runNow": "Exécuter maintenant",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre",
+    "editSchedule": "Modifier la planification",
+    "open": {
+      "conversation": "Ouvrir la conversation",
+      "agent": "Ouvrir l'agent",
+      "workflow": "Ouvrir le workflow"
+    },
+    "detail": {
+      "runs": "Exécution",
+      "nextRun": "Prochaine exécution",
+      "lastRun": "Dernière exécution"
+    },
+    "empty": {
+      "title": "Rien de planifié",
+      "description": "Planifiez une conversation, un workflow ou un agent et il apparaît ici avec sa prochaine exécution.",
+      "action": "Planifier une conversation"
+    },
+    "emptyFiltered": "Aucune planification ne correspond à ces filtres",
+    "loadError": "Les planifications ne se sont pas chargées.",
+    "paginationLabel": "planifications",
+    "errors": {
+      "run": "Impossible de lancer l'exécution.",
+      "update": "Impossible de mettre à jour la planification."
+    },
+    "conversation": {
+      "titleCreate": "Planifier une conversation",
+      "titleEdit": "Modifier la conversation planifiée",
+      "description": "Un agent démarre une nouvelle conversation avec ce message selon le calendrier choisi.",
+      "label": {
+        "label": "Nom",
+        "placeholder": "Plan de contenu hebdomadaire"
+      },
+      "agent": {
+        "label": "Agent"
+      },
+      "prompt": {
+        "label": "Message",
+        "placeholder": "Planifie le contenu de cette semaine pour la marque",
+        "description": "Envoyé à l'agent à chaque exécution."
+      },
+      "enabled": {
+        "title": "Exécuter selon le calendrier",
+        "description": "Désactivez pour l'enregistrer en pause."
+      },
+      "actions": {
+        "cancel": "Annuler",
+        "save": "Enregistrer",
+        "saving": "Enregistrement…"
+      },
+      "errors": {
+        "labelRequired": "Donnez un nom à la conversation.",
+        "promptRequired": "Écrivez le message que l'agent doit recevoir.",
+        "cadenceRequired": "Choisissez une fréquence avant d'enregistrer.",
+        "save": "Impossible d'enregistrer la conversation."
+      }
+    },
+    "panel": {
+      "tab": "Détails",
+      "runsTab": "Exécutions récentes",
+      "tabs": "Sections de la planification",
+      "noRuns": "Aucune exécution pour le moment",
+      "runsFailed": "Les exécutions récentes n’ont pas pu être chargées.",
+      "conversationRuns": "Chaque exécution ouvre une conversation. La dernière est accessible depuis ce panneau.",
+      "schedule": "Planification"
+    }
+  },
+  "agentDetail": {
+    "dailyVideos": {
+      "budget": "Budget quotidien",
+      "count": "Vidéos par jour",
+      "countOff": "Désactivé",
+      "off": "Activez les vidéos quotidiennes pour recevoir chaque jour de nouvelles vidéos à approuver, basées sur votre marque, l’actualité et les tendances.",
+      "on": "Chaque vidéo attend votre approbation. Le budget couvre tout ce que crée cet agent : un petit budget donne moins de vidéos ce jour-là.",
+      "saveError": "Impossible d’enregistrer le plan de vidéos quotidiennes",
+      "saved": "Plan de vidéos quotidiennes enregistré",
+      "style": "Style",
+      "styles": {
+        "cinematic": "Cinématographique",
+        "news_explainer": "Actualité expliquée",
+        "none": "L’agent décide",
+        "product_demo": "Démonstration produit",
+        "ugc": "Contenu utilisateur (UGC)"
+      },
+      "title": "Vidéos quotidiennes"
+    },
+    "activate": "Activer",
+    "activityDailyReport": "Rapport quotidien",
+    "activityExecution": "Exécution — {status}",
+    "activityRunBudgetExhausted": "Exécution arrêtée — budget épuisé",
+    "activityRunCompleted": "Exécution terminée",
+    "activityRunFailed": "Exécution échouée",
+    "activityRunGenerated": "{count} générés",
+    "activityRunPosts": "{count, plural, one {# publication} other {# publications}} : {titles}{more, plural, =0 {} other { et # de plus}}",
+    "activityWeeklyReport": "Rapport hebdomadaire",
+    "attributed": "Attribué au contenu de cet agent.",
+    "backToAgents": "Retour aux agents",
+    "deactivate": "Désactiver",
+    "factAutonomy": "Autonomie",
+    "factBrand": "Marque",
+    "factLastRun": "Dernière exécution",
+    "factNextRun": "Prochaine exécution",
+    "factStatus": "Statut",
+    "factType": "Type",
+    "contentError": "Impossible de charger le contenu de l'agent.",
+    "contentLabel": "Contenu de l'agent",
+    "contentTitle": "Contenu",
+    "counts": "{generated} générés · {published} publiés",
+    "weeklyLimitUsed": "Limite hebdomadaire utilisée",
+    "dailyLimitUsed": "Limite quotidienne utilisée",
+    "engagement": "{impressions} impressions · {clicks} clics · {visits} visites",
+    "execution": "Exécution {id}",
+    "executionsError": "Impossible de charger les exécutions de l'agent.",
+    "failures": "Échecs",
+    "latestReport": "Dernier rapport",
+    "loadError": "Impossible de charger cet agent.",
+    "loadingContent": "Chargement du contenu de l'agent…",
+    "loadingReport": "Chargement du dernier rapport…",
+    "needsYouFailures": "{count, plural, one {# exécution consécutive a échoué} other {# exécutions consécutives ont échoué}}.",
+    "needsYouLowCredits": "En pause, car votre utilisation est bientôt épuisée. L'agent reprend seul à sa prochaine exécution après une recharge.",
+    "pausedLowCredits": "En pause : utilisation bientôt épuisée",
+    "statusActive": "Actif",
+    "statusInactive": "Inactif",
+    "topUp": "Recharger",
+    "needsYouPendingReview": "{count, plural, one {# publication attend} other {# publications attendent}} une relecture.",
+    "needsYouTitle": "Besoin de vous",
+    "noRecommendations": "Aucune recommandation d'allocation pour l'instant.",
+    "noReport": "Aucun rapport pour l'instant. L'agent en rédige un après chaque exécution.",
+    "notFound": "Agent introuvable.",
+    "partialSample": "Échantillon partiel : {postsSampled} publications sur {matchedPosts} et {measurementsSampled} mesures sur {matchedMeasurements}.",
+    "performanceError": "Impossible de charger les performances de l'agent.",
+    "performanceLabel": "Performances de l'agent",
+    "platformNotSet": "Plateforme non définie",
+    "postMeta": "{platform} · {state}",
+    "postMetaPending": "{platform} · {state} · En attente de relecture",
+    "recentExecutions": "Exécutions récentes",
+    "recommendations": "Recommandations",
+    "reportError": "Impossible de charger le rapport quotidien.",
+    "reviewContent": "Relire le contenu",
+    "runWorkflow": "Exécuter le workflow",
+    "title": "Détail de l'agent",
+    "topHooks": "Meilleurs hooks : {hooks}",
+    "topTopics": "Meilleurs sujets : {topics}",
+    "viewRuns": "Voir les exécutions",
+    "unavailable": "Indisponible",
+    "untitledPost": "Publication sans titre",
+    "usage": "Utilisation",
+    "publishing": {
+      "title": "Publication automatique méritée",
+      "enable": "Mériter la publication automatique par plateforme",
+      "confirm": "Permet à cet agent de publier sur une plateforme sans votre relecture une fois qu'il l'a méritée",
+      "threshold": "Approbations pour passer",
+      "progressTitle": "Progression par plateforme",
+      "choosePlatform": "Ajoutez une plateforme à cet agent pour suivre sa progression.",
+      "approvalStreak": "{count}/{requiredApprovals} approbations d'affilée",
+      "approvalStreakLabel": "Progression de {platform} vers la publication automatique",
+      "graduated": "Publie de lui-même",
+      "reviewRequired": "Relecture requise",
+      "graduationRequirements": "Une plateforme validée a toujours besoin du paramètre de publication automatique de la marque, d'un compte connecté et de la réussite de chaque contrôle de publication. Modifier ou rejeter un brouillon renvoie cette plateforme en relecture.",
+      "off": "La publication automatique est désactivée : chaque brouillon attend donc une relecture.",
+      "saved": "Paramètres de publication automatique enregistrés",
+      "saveError": "Impossible d'enregistrer les paramètres de publication automatique"
+    },
+    "opportunityPanel": {
+      "expectedTraffic": "Trafic attendu",
+      "loading": "Chargement",
+      "loadingOpportunities": "Chargement des opportunités…",
+      "loadingOpportunity": "Chargement de l'opportunité…",
+      "noOpenOpportunities": "Aucune opportunité ouverte sur cette page.",
+      "notRecorded": "Non enregistré",
+      "openOpportunities": "Opportunités ouvertes",
+      "opportunity": "Opportunité",
+      "opportunityMeta": "{source} · priorité {priority}",
+      "reason": "Raison",
+      "reviewContext": "Contexte de relecture",
+      "reviewContextDescription": "Ouvert depuis la boîte de publication avec le contexte d'opportunité de l'agent.",
+      "status": "Statut",
+      "unavailable": "Indisponible"
+    }
+  },
+  "organizationOverview": {
+    "brandsTitle": "Marques",
+    "emptyAction": "Ouvrir les marques",
+    "emptyDescription": "L'automatisation s'exécute sur une marque. Créez votre première marque, puis ouvrez Automatisation pour y construire des workflows et des agents.",
+    "emptyTitle": "L'automatisation a besoin d'une marque",
+    "loadingBrand": "Chargement de la marque",
+    "moreActions": "Plus d'automatisation pour {brand}",
+    "openAutomation": "Ouvrir l'automatisation",
+    "platformCount": "{count, plural, one {# plateforme} other {# plateformes}}",
+    "surfaces": {
+      "agents": "Agents",
+      "analytics": "Analytique",
+      "runs": "Exécutions",
+      "workflows": "Workflows"
+    }
+  },
+  "contentPlans": {
+    "badgeColdStart": "Démarrage à froid",
+    "badgeGrounded": "Ancré",
+    "columnItems": "Éléments",
+    "columnName": "Nom",
+    "columnPeriod": "Période",
+    "columnStatus": "Statut",
+    "dialogAdditionalTopics": "Sujets (facultatif)",
+    "dialogColdStartHint": "Ce plan sera alimenté par des publicités concurrentes, des schémas créatifs et les créateurs suivis jusqu'à ce que cette marque ait plus d'historique.",
+    "dialogDescription": "Le plan s'appuie sur les propres performances de cette marque lorsqu'elles sont suffisantes ; sinon, il part d'un brief de démarrage à froid.",
+    "dialogItemCount": "Éléments",
+    "dialogPeriodEnd": "Fin de la période",
+    "dialogPeriodStart": "Début de la période",
+    "dialogSubmit": "Générer le plan",
+    "dialogTitle": "Générer un plan maintenant",
+    "dialogTopicsPlaceholder": "p. ex. lancements, tutoriels, coulisses",
+    "emptyDescription": "Générez un plan pour le voir listé ici.",
+    "emptyTitle": "Aucun plan pour l'instant",
+    "generateCta": "Générer un plan maintenant",
+    "generateError": "Échec de la génération du plan",
+    "generateSuccess": "Génération du plan lancée",
+    "pausedNoUsage": "En pause : votre utilisation est épuisée. Ajoutez-en ou attendez la réinitialisation.",
+    "seedAdvertiserAdCount": "{name} · {platform} · {count, plural, one {# publicité} other {# publicités}}",
+    "seedAdvertisersEmpty": "Aucun annonceur suivi pour l'instant",
+    "seedAdvertisersEmptyCta": "Parcourir Découverte",
+    "seedAdvertisersTitle": "Publicités concurrentes",
+    "seedIncludeOwnHistory": "Inclure l'historique propre à cette marque ({count, plural, one {# publication importée} other {# publications importées}})",
+    "seedIncludePatterns": "Inclure les schémas créatifs ({count})",
+    "seedSectionTitle": "Alimenter ce plan à partir de",
+    "seedSourceHandlePlatform": "@{handle} · {platform} · {count, plural, one {# publication récente} other {# publications récentes}}",
+    "seedSourcesEmpty": "Aucun créateur suivi pour l'instant",
+    "seedSourcesEmptyCta": "Parcourir Découverte",
+    "seedSourcesTitle": "Créateurs suivis",
+    "seedSummaryAdvertisers": "{count, plural, one {# annonceur} other {# annonceurs}}",
+    "seedSummaryCreators": "{count, plural, one {# créateur} other {# créateurs}}",
+    "seedSummaryOwnHistory": "historique propre",
+    "seedSummaryPatterns": "schémas",
+    "title": "Plans récents",
+    "dialogCancel": "Annuler"
+  },
+  "contentRuns": {
+    "statusFilter": "Statut",
+    "emptyFilteredTitle": "Aucune exécution de contenu ne correspond à ce statut",
+    "clearFilter": "Effacer le filtre de statut",
+    "allStatuses": "Tous les statuts",
+    "emptyDescription": "Enregistrez un brief depuis Découverte pour démarrer une exécution de contenu. Elle apparaîtra ici avec ses variantes, ses événements de publication et ses statistiques.",
+    "emptyTitle": "Aucune exécution de contenu pour l'instant",
+    "goToDiscovery": "Aller à Découverte",
+    "loadError": "Impossible de charger les exécutions de contenu.",
+    "search": "Rechercher des exécutions de contenu",
+    "emptySearchTitle": "Aucune exécution de contenu ne correspond à votre recherche"
+  },
+  "replies": {
+    "actions": {
+      "draft": "Rédiger",
+      "refresh": "Actualiser la boîte de réception",
+      "send": "Envoyer la réponse"
+    },
+    "selectBrand": "Sélectionnez une marque pour voir les réponses.",
+    "loadingReply": "Chargement de la réponse",
+    "description": "Choisissez comment répondre : un remerciement chaleureux, des réponses claires ou une touche légère face aux trolls. Ignorez le spam. Commentaires récents uniquement.",
+    "platform": {
+      "label": "Plateforme",
+      "twitter": "X (Twitter)",
+      "youtube": "YouTube"
+    },
+    "status": {
+      "off": "Réponses automatiques désactivées",
+      "on": "Réponses automatiques activées",
+      "skipAuto": "ignorer auto"
+    },
+    "composer": {
+      "intentLabel": "Intention",
+      "placeholder": "Votre réponse…",
+      "intents": {
+        "thanks": "Remerciement",
+        "question": "Question",
+        "troll": "Troll",
+        "default": "Par défaut",
+        "spam": "Spam (ignorer auto)"
+      }
+    },
+    "queue": {
+      "title": "Réponses de mise en route",
+      "usage": "{posted} sur {cap} publiées au cours des dernières 24 heures",
+      "nextAllowed": "Prochaine réponse autorisée après {time}",
+      "empty": "Aucun brouillon en attente. De nouveaux brouillons apparaissent quand le suivi du compte trouve une publication à laquelle répondre.",
+      "replyLabel": "Répondre à @{author}",
+      "characters": "{count} / {max}",
+      "openInX": "Ouvrir dans X",
+      "markPosted": "Je l'ai publiée",
+      "dismiss": "Ignorer",
+      "opened": "Ouvert dans X. Publiez-la là-bas, puis confirmez ici.",
+      "posted": "Comptabilisé. Bien joué.",
+      "dismissed": "Brouillon ignoré",
+      "loadFailed": "Impossible de charger la file de mise en route",
+      "actionFailed": "Cela n'a pas abouti"
+    },
+    "targets": {
+      "title": "Trouver des comptes à qui répondre",
+      "queryLabel": "Votre niche",
+      "queryPlaceholder": "indie hackers qui lancent des SaaS",
+      "search": "Trouver des comptes",
+      "searching": "Recherche sur X",
+      "empty": "Aucun compte correspondant pour l'instant. Essayez une niche plus large.",
+      "followers": "{count} abonnés",
+      "matchedPosts": "{count} publications correspondantes",
+      "monitor": "Surveiller",
+      "monitoring": "Surveillance",
+      "added": "@{username} est maintenant surveillé",
+      "searchFailed": "Impossible de rechercher sur X pour le moment",
+      "addFailed": "Impossible de surveiller ce compte",
+      "monitoredTitle": "Comptes que vous surveillez ({count} sur {limit})",
+      "monitoredEmpty": "Vous ne surveillez aucun compte pour l'instant.",
+      "loadFailed": "Impossible de charger les comptes que vous surveillez",
+      "remove": "Retirer",
+      "removeLabel": "Arrêter de surveiller @{username}",
+      "removed": "Surveillance de @{username} arrêtée",
+      "removeFailed": "Impossible d'arrêter la surveillance de ce compte"
+    },
+    "search": "Rechercher des réponses",
+    "emptySearchTitle": "Aucune réponse ne correspond à votre recherche",
+    "inbox": {
+      "unavailable": "Boîte de réception indisponible",
+      "clear": "Boîte de réception à jour",
+      "clearX": "Aucun commentaire sans réponse ces dernières 24 heures. Connectez X et publiez, ou revenez quand des personnes auront répondu.",
+      "clearYouTube": "Aucun commentaire YouTube sans réponse ces dernières 48 heures. Connectez YouTube à cette marque, ou revenez quand des personnes auront commenté.",
+      "connect": "Connecter {platform}",
+      "connecting": "Connexion…",
+      "loadFailed": "Impossible de charger la boîte de réception des réponses",
+      "retry": "Réessayer",
+      "enable": "Activer les réponses automatiques",
+      "enabling": "Activation…",
+      "onPost": "Sur : {preview}",
+      "onYourPost": "Sur votre publication"
+    }
+  },
+  "workflowBinding": {
+    "description": "Le workflow Exécuter déterministe utilise ce graphe. Les préréglages de recrutement alimentent un modèle quand il est vide ; choisissez un workflow pour en épingler un de façon permanente.",
+    "errors": {
+      "load": "Impossible de charger les workflows",
+      "save": "Impossible d'enregistrer la liaison"
+    },
+    "notifications": {
+      "cleared": "Liaison effacée ; remplacements enregistrés",
+      "saved": "Liaison du workflow et remplacements enregistrés"
+    },
+    "overrides": {
+      "description": "Appliqué à chaque exécution du workflow pour les clés exactes d'emplacements du workflow (topic, prompt, customHook, …).",
+      "title": "Remplacements d'entrée enregistrés"
+    },
+    "templateDefault": "Modèle par défaut :",
+    "title": "Workflow lié",
+    "unbound": "Utiliser le modèle par défaut / non lié"
+  },
+  "workflowExecutions": {
+    "cancel": "Annuler",
+    "columnDuration": "Durée",
+    "columnStarted": "Démarrée",
+    "columnStatus": "Statut",
+    "empty": "Aucune exécution de workflow pour l'instant.",
+    "unavailableWorkflow": "Workflow indisponible",
+    "recentRuns": "Exécutions récentes",
+    "emptyFiltered": "Aucune exécution ne correspond à votre recherche.",
+    "refreshFailed": "Les exécutions n’ont pas pu être actualisées.",
+    "loadFailed": "Les exécutions n’ont pas pu être chargées.",
+    "searchPlaceholder": "Rechercher des exécutions",
+    "columnRun": "Exécution",
+    "statusCancelled": "Annulée",
+    "statusCompleted": "Terminée",
+    "statusFailed": "Échouée",
+    "statusPending": "En attente",
+    "statusAwaitingApproval": "En attente d’approbation",
+    "statusRunning": "En cours",
+    "justNow": "à l'instant",
+    "minutesAgo": "il y a {minutes} min",
+    "hoursAgo": "il y a {hours} h",
+    "daysAgo": "il y a {days} j",
+    "statsTotal": "Total",
+    "statsActive": "Actives",
+    "statsCompleted": "Terminées",
+    "statsCancelled": "Annulées",
+    "statsFailed": "Échouées",
+    "statsDegraded": "Les statistiques peuvent être obsolètes ; nouvelle tentative en cours.",
+    "paginationLabel": "exécutions"
+  },
+  "workflowRun": {
+    "bindingPreview": "L'aperçu de la liaison liste encore : {slots} — les valeurs du formulaire les rempliront à l'envoi.",
+    "defaultWorkflow": "Workflow de contenu par défaut",
+    "fields": {
+      "additionalSlots": "Emplacements de workflow supplémentaires",
+      "cta": "CTA (facultatif)",
+      "noImages": "Aucune image trouvée dans la bibliothèque — collez une URL ci-dessous ou importez d'abord dans la Bibliothèque.",
+      "noLibraryImage": "Aucune (utiliser l'URL)",
+      "prompt": "Prompt / script / angle",
+      "referenceLibrary": "Image de référence de la bibliothèque",
+      "referenceUrl": "URL de l'image de référence (solution de repli facultative)",
+      "slotPreview": "Aperçu de l'emplacement",
+      "topic": "Sujet"
+    },
+    "loading": "Chargement de la liaison du workflow…",
+    "requiredMissing": "Remplissez les emplacements requis avant l'exécution : {slots}",
+    "requiredReady": "Les emplacements requis peuvent être remplis depuis ce formulaire et les valeurs par défaut de l'agent.",
+    "title": "Exécuter le workflow"
+  },
+  "workflows": {
+    "actions": {
+      "archive": "Archiver",
+      "delete": "Supprimer",
+      "disableSchedule": "Désactiver la planification",
+      "duplicate": "Dupliquer",
+      "export": "Exporter",
+      "import": "Importer",
+      "importFailed": "Impossible d’importer ce fichier. Choisissez un fichier de workflow exporté depuis Genfeed.",
+      "menu": "Actions du workflow",
+      "open": "Ouvrir",
+      "publish": "Publier",
+      "publishAlreadyPublished": "Ce workflow est déjà publié.",
+      "publishArchived": "Les workflows archivés ne peuvent pas être publiés.",
+      "publishRequiresNodes": "Ajoutez au moins un nœud avant de publier.",
+      "rename": "Renommer",
+      "renameCancel": "Annuler",
+      "renameLabel": "Nom du workflow",
+      "renameSave": "Enregistrer",
+      "renameTitle": "Renommer le workflow",
+      "retry": "Réessayer",
+      "run": "Exécuter",
+      "runRequiresNodes": "Ajoutez au moins un nœud avant d'exécuter.",
+      "running": "Exécution…",
+      "schedule": "Planifier",
+      "scheduleTooltip": "Définir une planification récurrente",
+      "shortcuts": "Raccourcis clavier"
+    },
+    "detail": {
+      "loadingEditor": "Chargement de l'éditeur…"
+    },
+    "executions": {
+      "viewDetails": "Voir les détails"
+    },
+    "library": {
+      "autopilot": "Agent",
+      "description": "Utilisez les workflows pour des graphes d'automatisation fixes et réutilisables et des pipelines planifiés.",
+      "info": "sont des graphes d'automatisation explicites. Planifiez un workflow quand les étapes doivent être prévisibles et répétables. Pour un comportement d'agent adaptatif, utilisez",
+      "local": "local",
+      "newWorkflow": "Nouveau workflow",
+      "nextRun": "Prochaine exécution",
+      "paused": "En pause",
+      "clearSelection": "Effacer",
+      "disableSelected": "Désactiver les planifications",
+      "selectWorkflow": "Sélectionner {name}",
+      "selectedCount": "{count} sélectionné(s)",
+      "emptyActionCreate": "Créer un workflow",
+      "emptyActionTemplates": "Parcourir les modèles",
+      "emptyDescription": "Créez votre premier workflow pour un pipeline d'automatisation fixe et répétable.",
+      "emptyTitle": "Aucun workflow pour l'instant",
+      "noMatching": "Aucun workflow ne correspond à « {search} »",
+      "searchPlaceholder": "Rechercher des workflows",
+      "synced": "synchronisé",
+      "system": "Système",
+      "templates": "Modèles",
+      "title": "Workflows",
+      "updated": "Mis à jour",
+      "next": "Suivant",
+      "pageStatus": "Page {page} sur {pages}",
+      "previous": "Précédent",
+      "disableScheduleFor": "Désactiver la planification de {name}",
+      "enableScheduleFor": "Activer la planification de {name}",
+      "openWorkflow": "Ouvrir {name}",
+      "sectionAll": "Tous les workflows",
+      "sectionsLabel": "Sections des workflows",
+      "sectionRecent": "Récents",
+      "sectionFavorites": "Favoris",
+      "sectionMostUsed": "Les plus utilisés par votre équipe",
+      "runsCount": "{count, plural, one {# exécution} other {# exécutions}}",
+      "addFavorite": "Ajouter aux favoris",
+      "removeFavorite": "Retirer des favoris",
+      "favoriteLimit": "Vous pouvez enregistrer jusqu'à 50 workflows favoris.",
+      "favoriteSaveError": "Impossible de mettre à jour les favoris. Réessayez.",
+      "sectionError": "Impossible de charger cette section. Réessayez."
+    },
+    "schedule": {
+      "actions": {
+        "cancel": "Annuler",
+        "remove": "Supprimer la planification",
+        "save": "Enregistrer la planification",
+        "saving": "Enregistrement…"
+      },
+      "cadence": {
+        "custom": "Personnalisée…",
+        "label": "Cadence",
+        "placeholder": "Choisissez quand exécuter"
+      },
+      "custom": {
+        "description": "Format cron avancé. Préférez un préréglage sauf besoin spécifique.",
+        "placeholder": "p. ex. en semaine à 9 h → 0 9 * * 1-5",
+        "title": "Planification personnalisée"
+      },
+      "description": "Exécutez ce workflow automatiquement selon une cadence récurrente.",
+      "descriptionNamed": "Exécutez « {workflow} » automatiquement selon une cadence récurrente.",
+      "errors": {
+        "cadenceRequired": "Choisissez une cadence avant d'enregistrer la planification.",
+        "load": "Échec du chargement du workflow",
+        "remove": "Échec de la suppression de la planification",
+        "save": "Échec de l'enregistrement de la planification"
+      },
+      "loading": "Chargement de la planification…",
+      "nextRun": "Prochaine exécution",
+      "paused": "En pause",
+      "recurring": {
+        "description": "Exécutez ce workflow automatiquement selon la cadence et le fuseau horaire ci-dessous.",
+        "title": "Planification récurrente"
+      },
+      "runs": "Exécutions",
+      "timezone": {
+        "label": "Fuseau horaire",
+        "placeholder": "Sélectionner un fuseau horaire"
+      },
+      "title": "Planifier le workflow"
+    },
+    "runDetail": {
+      "viewWorkflow": "Voir le workflow",
+      "resume": "Reprendre l’exécution",
+      "resumeFailed": "Impossible de reprendre cette exécution. Réessayez.",
+      "downloadJson": "Télécharger le JSON",
+      "loading": "Chargement de l’exécution",
+      "failedToLoad": "Impossible de charger cette exécution",
+      "notFound": "Exécution introuvable",
+      "notFoundDescription": "Cette exécution n’existe pas ou a été supprimée.",
+      "steps": "Étapes",
+      "noSteps": "Aucune étape enregistrée pour le moment",
+      "stoppedAt": "Cette exécution s’est arrêtée à {step}",
+      "failed": "Cette exécution a échoué",
+      "stepsFinished": "{count, plural, one {# étape terminée.} other {# étapes terminées.}}",
+      "stepsFinishedResumable": "{count, plural, one {# étape terminée.} other {# étapes terminées.}} La reprise continue à partir de l’étape qui a échoué.",
+      "stepsVerifiable": "{count, plural, one {# étape terminée.} other {# étapes terminées.}} La reprise vérifie les résultats enregistrés et ne relance aucune étape.",
+      "started": "Début",
+      "duration": "Durée",
+      "trigger": "Déclencheur",
+      "creditsUsed": "Crédits utilisés",
+      "currentStep": "Étape en cours",
+      "timeLeft": "Temps restant",
+      "stepDetails": "Détails",
+      "output": "Résultat",
+      "model": "Modèle",
+      "provider": "Fournisseur",
+      "retries": "{count, plural, one {# nouvelle tentative} other {# nouvelles tentatives}}",
+      "statusSkipped": "Ignorée",
+      "cancel": "Annuler l’exécution",
+      "cancelFailed": "Cette exécution n’a pas pu être annulée. Réessayez.",
+      "runAgain": "Relancer",
+      "runAgainFailed": "Le workflow n’a pas pu démarrer. Réessayez.",
+      "runAgainStarted": "Exécution lancée",
+      "openRun": "Ouvrir la page complète",
+      "outputs": "Résultats",
+      "outputsFailed": "Les résultats n’ont pas pu être chargés.",
+      "noOutputs": "Cette exécution n’a enregistré aucun média.",
+      "noOutputsYet": "Les médias apparaissent ici à mesure que les étapes se terminent.",
+      "summary": "Résumé",
+      "details": "Détails",
+      "awaitingApproval": "Cette exécution attend une approbation",
+      "approve": "Approuver",
+      "reject": "Rejeter",
+      "approvalFailed": "Votre décision n’a pas pu être enregistrée. Réessayez.",
+      "panelTabs": "Sections de l’exécution"
+    },
+    "runConfirm": {
+      "title": "Exécuter maintenant ?",
+      "insufficient": "Quota restant insuffisant pour exécuter {name}.",
+      "confirm": "Exécuter",
+      "ordinary": "L’exécution de {name} est déduite de votre quota.",
+      "large": "L’exécution de {name} utilise environ {percent} % de votre quota restant.",
+      "free": "L’exécution de {name} est gratuite."
+    },
+    "creation": {
+      "allWorkflows": "Tous les workflows",
+      "browseTemplates": "Voir tous les modèles",
+      "customDescription": "Besoin de quelque chose de sur mesure ? Partez de zéro, ou décrivez-le et l’agent le crée avec vous.",
+      "describeInChat": "Décrire dans le chat",
+      "description": "Partez d’un workflow prêt à l’emploi en un clic, ou créez le vôtre.",
+      "moreWorkflows": "Plus de workflows",
+      "startFromScratch": "Partir de zéro",
+      "title": "Nouveau workflow"
+    }
+  },
+  "runsPage": {
+    "title": "Exécutions",
+    "views": {
+      "day": "Jour",
+      "week": "Semaine",
+      "month": "Mois",
+      "runs": "Historique des exécutions",
+      "schedules": "Planifications"
+    },
+    "new": {
+      "label": "Nouveau",
+      "workflow": "Exécuter ou planifier un workflow",
+      "conversation": "Planifier une conversation",
+      "agent": "Ajouter un agent"
+    },
+    "states": {
+      "cancelled": "Annulée",
+      "completed": "Terminée",
+      "failed": "Échouée",
+      "running": "En cours",
+      "upcoming": "À venir",
+      "waiting": "En attente d’approbation"
+    },
+    "counts": {
+      "cancelled": "{count, plural, one {# annulée} other {# annulées}}",
+      "completed": "{count, plural, one {# terminée} other {# terminées}}",
+      "failed": "{count, plural, one {# échouée} other {# échouées}}",
+      "running": "{count} en cours",
+      "upcoming": "{count} à venir",
+      "waiting": "{count} en attente d’approbation"
+    },
+    "notices": {
+      "paused": "{count, plural, one {# planification en pause n’apparaît} other {# planifications en pause n’apparaissent}} pas dans le calendrier.",
+      "showPaused": "Voir celles en pause",
+      "truncated": "Cette période contient trop d’exécutions pour toutes les afficher. Les plus anciennes manquent.",
+      "schedulesFailed": "Certaines planifications n’ont pas pu être chargées. Des exécutions à venir peuvent manquer."
+    }
+  }
+}

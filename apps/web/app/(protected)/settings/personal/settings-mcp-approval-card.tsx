@@ -16,7 +16,7 @@ export default function SettingsMcpApprovalCard({
   isSaving,
   onChange,
 }: SettingsMcpApprovalCardProps) {
-  const translate = useTranslations('common.settings.profile.mcpApproval');
+  const translate = useTranslations('pages.settings.profile.mcpApproval');
   const { settings } = useOrganization();
   const isOrganizationRequired = settings?.isMcpApprovalRequired === true;
 

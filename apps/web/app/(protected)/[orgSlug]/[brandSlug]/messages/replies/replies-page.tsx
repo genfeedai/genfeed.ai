@@ -79,7 +79,7 @@ function intentBadgeVariant(
 export default function RepliesPage() {
   const translateText = useTranslations('pages.replyDrip');
 
-  const translate = useTranslations('common.automation.replies');
+  const translate = useTranslations('pages.automation.replies');
   const { search, setSearch } = useAdminSearchParam();
   const router = useRouter();
   const { orgSlug } = useOrgUrl();

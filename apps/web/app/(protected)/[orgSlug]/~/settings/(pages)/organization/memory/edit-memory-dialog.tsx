@@ -63,7 +63,7 @@ export default function EditMemoryDialog({
   onCorrected,
   onOpenChange,
 }: EditMemoryDialogProps) {
-  const translate = useTranslations('common.settings.memory');
+  const translate = useTranslations('pages.settings.memory');
   const queryClient = useQueryClient();
   const notificationsService = NotificationsService.getInstance();
   const getMemoriesService = useAuthedService(

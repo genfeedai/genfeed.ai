@@ -1,0 +1,72 @@
+{
+  "ads": {
+    "description": "Werbekampagnen verwalten.",
+    "summary": "Prüfe die Ergebnisse der verbundenen Werbekonten und aktualisiere Kampagnen, wenn du dazu berechtigt bist.",
+    "highlightOne": "Kampagnenergebnisse prüfen",
+    "highlightTwo": "Anzeigengruppen und Anzeigen ansehen",
+    "highlightThree": "Kampagnen bearbeiten oder pausieren"
+  },
+  "playground": {
+    "description": "Bilder, Videos, Audio und Text aus einem Prompt erzeugen.",
+    "summary": "Ihre offene Fläche für einzelne Generierungen. Schreiben Sie einen Prompt, wählen Sie ein Modell und verfeinern Sie das Ergebnis, bis es passt. Alles, was Sie erstellen, wird in Ihrer Bibliothek gespeichert.",
+    "highlightOne": "Bilder, Videos, Audio und Text erzeugen",
+    "highlightTwo": "Ein Ergebnis mit Folge-Prompts verfeinern",
+    "highlightThree": "Jedes Asset wird in Ihrer Bibliothek gespeichert"
+  },
+  "storyboard": {
+    "description": "Planen Sie eine Geschichte Szene für Szene und erzeugen Sie sie dann.",
+    "summary": "Zerlegen Sie eine Idee in Szenen und Einstellungen, prüfen Sie den Plan und erzeugen Sie dann die Bilder und Clips für jede einzelne. Gut für Anzeigen, Erklärvideos und Kurzgeschichten.",
+    "highlightOne": "Aus einem Briefing Szenen und Einstellungen machen",
+    "highlightTwo": "Bearbeiten Sie den Plan, bevor Sie Credits ausgeben",
+    "highlightThree": "Jede Szene aus dem Plan erzeugen"
+  },
+  "turbo": {
+    "description": "Erstellen Sie Inhalte in großer Menge aus einem Briefing.",
+    "summary": "Stellen Sie einen ganzen Stapel Bilder und Videos auf einmal in die Warteschlange, statt sie einzeln zu erzeugen. Gemacht, um einen Redaktionskalender schnell zu füllen.",
+    "highlightOne": "Viele Generierungen aus einem Briefing starten",
+    "highlightTwo": "Den Stapel prüfen und behalten, was funktioniert",
+    "highlightThree": "Die Gewinner in Ihre Bibliothek schicken"
+  },
+  "motion": {
+    "description": "Animierte Visuals gestalten und als Video rendern.",
+    "summary": "Erstellen Sie Motion-Projekte wie animierte Titel, Untertitel und Marken-Grafiken und rendern Sie sie zu Videos, die Sie veröffentlichen können.",
+    "highlightOne": "Animierte Visuals gestalten",
+    "highlightTwo": "Vorschau vor dem Rendern",
+    "highlightThree": "Als Video rendern"
+  },
+  "clipper": {
+    "description": "Verwandeln Sie lange Videos und Audio in kurze Clips.",
+    "summary": "Laden Sie ein langes Video oder eine Aufnahme hoch und schneiden Sie die besten Momente zu kurzen Clips für Social Media.",
+    "highlightOne": "Ein langes Video oder eine Audiodatei importieren",
+    "highlightTwo": "Die Highlights zum Schneiden auswählen",
+    "highlightThree": "Clips exportieren, die bereit zur Veröffentlichung sind"
+  },
+  "editor": {
+    "description": "Videos auf einer Timeline zusammenstellen und fertigstellen.",
+    "summary": "Kombinieren Sie Clips, Bilder und Audio auf einer Timeline, schneiden und ordnen Sie sie an und exportieren Sie dann das fertige Video.",
+    "highlightOne": "Clips auf einer Timeline anordnen",
+    "highlightTwo": "Audio schneiden und überlagern",
+    "highlightThree": "Das fertige Video exportieren"
+  },
+  "messages": {
+    "description": "Lesen und beantworten Sie Nachrichten Ihres Publikums in einem Posteingang.",
+    "summary": "Sehen Sie Kommentare und Nachrichten Ihrer verbundenen Kanäle an einem Ort und antworten Sie, ohne Genfeed zu verlassen.",
+    "highlightOne": "Ein Posteingang für alle Kanäle",
+    "highlightTwo": "Direkt antworten",
+    "highlightThree": "Bleiben Sie nah an Ihrem Publikum"
+  },
+  "automation": {
+    "description": "Workflows und wiederkehrende Aufgaben ausführen.",
+    "summary": "Erstellen oder installieren Sie Workflows, die Inhalte selbstständig erzeugen, planen und veröffentlichen, damit wiederkehrende Arbeit ohne Ihr Zutun läuft.",
+    "highlightOne": "Fertige Workflows durchsuchen und installieren",
+    "highlightTwo": "Nach Zeitplan ausführen",
+    "highlightThree": "Erzeugungs- und Veröffentlichungsschritte kombinieren"
+  },
+  "newsletter": {
+    "description": "Ausgaben schreiben, Abonnenten verwalten und E-Mail-Zustellung verfolgen.",
+    "summary": "Schreibe und speichere Ausgaben, verwalte die Abonnenten deiner Marke und versende freigegebene Ausgaben nach einer Vorschau. Verfolge Zustellungen, Klicks und geschätzte Öffnungen an einem Ort.",
+    "highlightOne": "Newsletter-Ausgaben schreiben, speichern und wieder öffnen",
+    "highlightTwo": "Abonnenten und Absendereinstellungen verwalten",
+    "highlightThree": "Versand planen und Zustellungen messen"
+  }
+}

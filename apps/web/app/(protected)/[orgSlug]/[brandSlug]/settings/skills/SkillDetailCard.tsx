@@ -28,7 +28,7 @@ export default function SkillDetailCard({
   selectedSkill,
   skillDraft,
 }: SkillDetailCardProps) {
-  const translate = useTranslations('common.settings.skills');
+  const translate = useTranslations('pages.settings.skills');
   const isDesktopClient = useIsDesktopClient();
   const fieldIdPrefix = selectedSkill ? `skill-${selectedSkill.id}` : 'skill';
 

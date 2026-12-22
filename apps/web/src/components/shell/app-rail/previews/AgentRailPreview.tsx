@@ -41,7 +41,6 @@ function describeStatus(
 /** Agent: the threads that need the member, what is running, what is recent. */
 export default function AgentRailPreview(_props: AppRailPreviewContentProps) {
   const translate = useTranslations('common.appRail.preview.agent');
-  const translateScheduled = useTranslations('common.automation.scheduled');
   const untitled = useTranslations('common.agentThreads')('untitled');
   const { brandId } = useBrand();
   const { brandSlug, href, orgHref } = useOrgUrl();
@@ -104,7 +103,7 @@ export default function AgentRailPreview(_props: AppRailPreviewContentProps) {
                 className="size-4 shrink-0 text-muted-foreground"
               />
             }
-            title={translateScheduled('title')}
+            title={translate('scheduledTitle')}
           />
         </ul>
       </div>

@@ -22,7 +22,7 @@ const createService = (token: string) =>
  * account to connect or disconnect.
  */
 export default function SettingsChatAppsCard() {
-  const translate = useTranslations('common.settings.profile.chatApps');
+  const translate = useTranslations('pages.settings.profile.chatApps');
   const queryClient = useQueryClient();
   const getService = useAuthedService(createService);
   const overview = useAuthedQuery({

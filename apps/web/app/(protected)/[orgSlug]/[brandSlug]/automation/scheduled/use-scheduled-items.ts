@@ -63,7 +63,7 @@ export function useScheduledItems({
   brandId,
   isReady,
 }: UseScheduledItemsOptions): UseScheduledItemsReturn {
-  const translate = useTranslations('common.automation.scheduled');
+  const translate = useTranslations('pages.automation.scheduled');
   const queryClient = useQueryClient();
   const getWorkflowService = useAuthedService(createWorkflowApiService);
   const getAgentService = useAuthedService((token: string) =>

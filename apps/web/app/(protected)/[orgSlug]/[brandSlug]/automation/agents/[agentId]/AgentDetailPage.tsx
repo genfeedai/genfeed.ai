@@ -69,9 +69,9 @@ const AGENT_EXECUTION_PAGE_SIZE = 20;
 const EMPTY_OPPORTUNITIES: AgentStrategyOpportunity[] = [];
 
 function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
-  const translate = useTranslations('common.automation.agentHub');
-  const detail = useTranslations('common.automation.agentDetail');
-  const cadenceLabels = useTranslations('common.automation.cadence');
+  const translate = useTranslations('pages.automation.agentHub');
+  const detail = useTranslations('pages.automation.agentDetail');
+  const cadenceLabels = useTranslations('pages.automation.cadence');
   const notificationsService = NotificationsService.getInstance();
   const searchParams = useSearchParams();
   const router = useRouter();

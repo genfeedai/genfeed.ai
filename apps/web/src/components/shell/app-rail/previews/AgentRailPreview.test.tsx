@@ -78,7 +78,9 @@ describe('AgentRailPreview', () => {
     render(<AgentRailPreview href="/acme/moonrise/agent" />);
 
     expect(
-      screen.getByRole('link', { name: 'common.automation.scheduled.title' }),
+      screen.getByRole('link', {
+        name: 'common.appRail.preview.agent.scheduledTitle',
+      }),
     ).toHaveAttribute('href', '/acme/moonrise/automation/runs?view=schedules');
   });
 
@@ -88,7 +90,9 @@ describe('AgentRailPreview', () => {
     render(<AgentRailPreview href="/acme/~/agent" />);
 
     expect(
-      screen.getByRole('link', { name: 'common.automation.scheduled.title' }),
+      screen.getByRole('link', {
+        name: 'common.appRail.preview.agent.scheduledTitle',
+      }),
     ).toHaveAttribute('href', '/acme/~/automation/runs?view=schedules');
   });
 });

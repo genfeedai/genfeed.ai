@@ -42,7 +42,7 @@ export default function ApiKeyPanel({
   onRotate,
   pendingLevels,
 }: ApiKeyPanelProps) {
-  const translate = useTranslations('common.settings.apiKeys');
+  const translate = useTranslations('pages.settings.apiKeys');
   // A toggle moves at once and goes back if the save fails: the page holds
   // the levels being saved until the save settles.
   const levels = pendingLevels ?? resolveApiKeyPermissionLevels(apiKey.scopes);

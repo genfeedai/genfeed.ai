@@ -36,7 +36,7 @@ const AUTOMATION_SETTING_FIELDS: AutomationSettingField[] = [
  * they cannot use.
  */
 export default function OrganizationAutomationCard() {
-  const translate = useTranslations('common.settings.organizationAutomation');
+  const translate = useTranslations('pages.settings.organizationAutomation');
   const { organizationId } = useBrand();
   const {
     isLoading: isSingleLoading,

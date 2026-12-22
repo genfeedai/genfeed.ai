@@ -30,6 +30,7 @@ const CATALOGS = {
   ads: createModalCatalog(() => import('./page-scopes/ads')),
   agent: createModalCatalog(() => import('./page-scopes/agent')),
   analytics: createModalCatalog(() => import('./page-scopes/analytics')),
+  apps: createModalCatalog(() => import('./page-scopes/apps')),
   'asset-modal': createModalCatalog(() => import('./page-scopes/asset-modal')),
   automation: createModalCatalog(() => import('./page-scopes/automation')),
   'brand-settings': createModalCatalog(

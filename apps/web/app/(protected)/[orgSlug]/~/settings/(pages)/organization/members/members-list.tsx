@@ -142,7 +142,7 @@ function MembersListContent() {
     useCallback((token: string) => MembersService.getInstance(token), []),
   );
 
-  const translate = useTranslations('common.settings.members');
+  const translate = useTranslations('pages.settings.members');
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const queryClient = useQueryClient();
   const { orgId, userId } = useAuthIdentity();
@@ -549,7 +549,7 @@ export default function MembersList() {
  * means unrestricted — both read as "All brands" (matches server access checks).
  */
 function MemberBrandAccess({ member }: MemberBrandAccessProps) {
-  const translate = useTranslations('common.settings.members');
+  const translate = useTranslations('pages.settings.members');
   const roleKey = member.role?.key ?? member.roleKey;
   const brands = member.brands ?? [];
   const isUnrestricted =

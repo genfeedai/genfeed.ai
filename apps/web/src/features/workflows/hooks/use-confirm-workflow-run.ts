@@ -15,7 +15,7 @@ import { createWorkflowApiService } from '@/features/workflows/services/workflow
  * and a run the balance does not cover never starts.
  */
 export function useConfirmWorkflowRun() {
-  const translate = useTranslations('common.automation.workflows.runConfirm');
+  const translate = useTranslations('pages.automation.workflows.runConfirm');
   const getService = useAuthedService(createWorkflowApiService);
   const { openConfirm } = useConfirmModal();
 

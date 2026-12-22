@@ -34,7 +34,7 @@ export default function ApiKeyCleanupDialog({
   onClose,
   onRevoke,
 }: ApiKeyCleanupDialogProps) {
-  const translate = useTranslations('common.settings.apiKeys');
+  const translate = useTranslations('pages.settings.apiKeys');
   const stale = apiKeys.flatMap((apiKey) => {
     const reason = getApiKeyStaleReason(apiKey);
     return reason ? [{ apiKey, reason }] : [];

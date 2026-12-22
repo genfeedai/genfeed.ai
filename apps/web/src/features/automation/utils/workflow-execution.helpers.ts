@@ -12,7 +12,7 @@ const EXECUTION_STATUS_KEYS: Record<WorkflowExecutionStatus, string> = {
 };
 
 /** Plain function (not a hook) so it can be used from `render` callbacks;
- * pass a `common.automation.workflowExecutions`-scoped translate. */
+ * pass a `pages.automation.workflowExecutions`-scoped translate. */
 export function getExecutionStatusLabel(
   status: WorkflowExecutionStatus,
   translate: WorkflowExecutionTranslate,
@@ -66,7 +66,7 @@ export function formatExecutionDuration(ms?: number): string {
 }
 
 /** Plain function (not a hook) so it can be used from `render` callbacks;
- * pass a `common.automation.workflowExecutions`-scoped translate. */
+ * pass a `pages.automation.workflowExecutions`-scoped translate. */
 export function formatExecutionRelativeTime(
   date: string,
   translate: WorkflowExecutionTranslate,

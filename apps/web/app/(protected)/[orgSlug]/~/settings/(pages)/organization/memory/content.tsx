@@ -47,7 +47,7 @@ const MEMORY_SORT_KEYS = [
 ] as const;
 
 export default function SettingsOrganizationMemoryPage() {
-  const translate = useTranslations('common.settings.memory');
+  const translate = useTranslations('pages.settings.memory');
   const translateTotal = useTranslations('ui.listTotals');
   const notificationsService = NotificationsService.getInstance();
   const userRole = useUserRole();

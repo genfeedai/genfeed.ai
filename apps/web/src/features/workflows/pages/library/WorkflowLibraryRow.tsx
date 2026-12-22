@@ -20,7 +20,7 @@ export default function WorkflowLibraryRow({
   onToggleSelected,
   onToggleSchedule,
 }: WorkflowLibraryItemProps) {
-  const translate = useTranslations('common.automation.workflows.library');
+  const translate = useTranslations('pages.automation.workflows.library');
 
   return (
     <article

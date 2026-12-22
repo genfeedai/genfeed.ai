@@ -41,7 +41,7 @@ export function WorkflowEditorSectionTopbar({
   onSchedule,
   title,
 }: WorkflowEditorSectionTopbarProps) {
-  const translate = useTranslations('common.automation.workflows.actions');
+  const translate = useTranslations('pages.automation.workflows.actions');
   const isDirty = useWorkflowStore(selectIsDirty);
   const openModal = useUIStore((state) => state.openModal);
   const notifyImportFailed = useCallback(() => {

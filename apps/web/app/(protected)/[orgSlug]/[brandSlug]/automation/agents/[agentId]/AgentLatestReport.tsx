@@ -17,7 +17,7 @@ import { useAgentPerformance } from './use-agent-performance';
  * the Activity feed, so it adds no request.
  */
 export default function AgentLatestReport({ agentId }: AgentLatestReportProps) {
-  const detail = useTranslations('common.automation.agentDetail');
+  const detail = useTranslations('pages.automation.agentDetail');
   const { reports, isReportsLoading, isReportsError } =
     useAgentPerformance(agentId);
   const report = reports[0];

@@ -33,7 +33,7 @@ export default function MemberDetails({
   onLoadRoles,
   onUpdated,
 }: MemberDetailsProps) {
-  const t = useTranslations('common.settings.members.inlineEdit');
+  const t = useTranslations('pages.settings.members.inlineEdit');
   const [isEditing, setIsEditing] = useState(false);
   const [roleId, setRoleId] = useState(member.roleId);
   const [brandIds, setBrandIds] = useState(

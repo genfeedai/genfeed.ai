@@ -9,7 +9,7 @@ import { useRailPreferencesContext } from '@/components/shell/rail-preferences.p
 
 /** Settings → Personal: put the rail back on the organization's order. */
 export default function SettingsRailCard() {
-  const translate = useTranslations('common.settings.profile.rail');
+  const translate = useTranslations('pages.settings.profile.rail');
   const { isLoaded, resetRail } = useRailPreferencesContext();
 
   return (

@@ -49,7 +49,7 @@ function readDate(value: string | null): string | undefined {
 
 /** Runs and the schedules that start them: one calendar, and a list of each. */
 export default function RunsPage() {
-  const translate = useTranslations('common.automation.runsPage');
+  const translate = useTranslations('pages.automation.runsPage');
   const collectionScope = useCollectionScope();
   const { href } = useOrgUrl();
   const router = useRouter();

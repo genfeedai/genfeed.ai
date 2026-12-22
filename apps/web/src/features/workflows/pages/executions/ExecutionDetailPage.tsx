@@ -41,9 +41,9 @@ function ExecutionDetailFrame({
 export default function ExecutionDetailPage({
   executionId: runId,
 }: ExecutionDetailPageProps) {
-  const translate = useTranslations('common.automation.workflows.runDetail');
+  const translate = useTranslations('pages.automation.workflows.runDetail');
   const translateStatus = useTranslations(
-    'common.automation.workflowExecutions',
+    'pages.automation.workflowExecutions',
   );
   const { actions, busyAction, error, execution, isLoading } =
     useWorkflowRun(runId);

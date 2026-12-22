@@ -24,7 +24,7 @@ export default function ApiKeyRevokeDialog({
   onCancel,
   onConfirm,
 }: ApiKeyRevokeDialogProps) {
-  const translate = useTranslations('common.settings.apiKeys');
+  const translate = useTranslations('pages.settings.apiKeys');
   const label = apiKey.label ?? translate('list.untitled');
 
   return (

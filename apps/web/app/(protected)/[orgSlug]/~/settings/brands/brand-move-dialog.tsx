@@ -67,7 +67,7 @@ export default function BrandMoveDialog({
 }: BrandMoveDialogProps) {
   const { refreshBrands } = useBrand();
   const notificationsService = NotificationsService.getInstance();
-  const translate = useTranslations('common.settings.brandMove');
+  const translate = useTranslations('pages.settings.brandMove');
 
   const getBrandsService = useAuthedService((token: string) =>
     BrandsService.getInstance(token),
