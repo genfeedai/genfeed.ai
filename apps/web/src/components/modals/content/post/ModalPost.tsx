@@ -20,7 +20,6 @@ import {
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
 import { getBrowserTimezone } from '@genfeedai/helpers/formatting/timezone/timezone.helper';
 import { openModal } from '@genfeedai/helpers/ui/modal/modal.helper';
-import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
 import { xPostHasLink } from '@genfeedai/pricing';
 import type {
   ComposerDestination,
@@ -29,8 +28,6 @@ import type {
   ModalPostProps,
 } from '@genfeedai/props/modals/modal.props';
 import { PostsService } from '@genfeedai/services/content/posts.service';
-import { ReleaseGroupsService } from '@genfeedai/services/content/release-groups.service';
-import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import { splitTextIntoThread } from '@helpers/formatting/thread-split/thread-split.helper';
@@ -68,6 +65,7 @@ import {
   type PostSubmitIntent,
   X_STANDARD_POST_LIMIT,
 } from './post-submit.helper';
+import { usePublishCreatedPosts } from './usePublishCreatedPosts';
 import { useSlackChannelTargets } from './useSlackChannelTargets';
 
 const EMPTY_ARRAY: never[] = [];
@@ -220,42 +218,7 @@ export default function ModalPost({
   );
   const submitIntentRef = useRef<PostSubmitIntent>('draft');
   const isIntentArmedRef = useRef(false);
-  const getReleaseGroupsService = useAuthedService(
-    useCallback((token: string) => ReleaseGroupsService.getInstance(token), []),
-  );
-
-  const publishCreatedNow = useCallback(
-    async (postIds: string[]) => {
-      const releases = await getReleaseGroupsService();
-      await Promise.all(
-        postIds.map(async (postId) => {
-          const release = await releases.ensureFromPost(postId);
-          await releases.publishTargetNow(release.id, postId);
-        }),
-      );
-    },
-    [getReleaseGroupsService],
-  );
-
-  // The post is already saved as a draft when publishing fails, so the modal
-  // closes with a clear message instead of inviting a duplicate submit.
-  const publishNowOrKeepDraft = useCallback(
-    async (postIds: string[]) => {
-      try {
-        await publishCreatedNow(postIds);
-        notificationsService.success('Publishing now');
-      } catch (error) {
-        logger.error('Failed to publish a new post now', error);
-        const reason = getJsonApiErrorMessage(error, '');
-        notificationsService.error(
-          reason
-            ? `Saved as a draft, but publishing failed: ${reason}`
-            : 'Saved as a draft, but publishing failed. Publish it from the post page.',
-        );
-      }
-    },
-    [notificationsService, publishCreatedNow],
-  );
+  const publishNowOrKeepDraft = usePublishCreatedPosts();
 
   const customSubmitHandler = useCallback(
     async (
