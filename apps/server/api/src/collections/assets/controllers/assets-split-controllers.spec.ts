@@ -9,6 +9,7 @@ import { AssetIngestionService } from '@api/collections/assets/services/asset-in
 import { AssetsService } from '@api/collections/assets/services/assets.service';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { ApiKeyBrandFormInterceptor } from '@api/helpers/interceptors/api-key-brand-form/api-key-brand-form.interceptor';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { UploadValidationPipe } from '@api/helpers/pipes/upload-validation';
 import { RequestMethod } from '@nestjs/common';
@@ -66,7 +67,7 @@ describe('Assets split controllers', () => {
         INTERCEPTORS_METADATA,
         AssetsIngestionController.prototype.createUpload,
       ),
-    ).toHaveLength(1);
+    ).toEqual([expect.any(Function), ApiKeyBrandFormInterceptor]);
     const uploadParameterTypes = Reflect.getMetadata(
       'design:paramtypes',
       AssetsIngestionController.prototype,

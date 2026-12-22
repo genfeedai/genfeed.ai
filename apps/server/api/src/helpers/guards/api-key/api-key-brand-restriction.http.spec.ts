@@ -11,10 +11,13 @@ import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard'
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
+import { AssetsIngestionController } from '@api/collections/assets/controllers/operations/assets-ingestion.controller';
+import { AssetIngestionService } from '@api/collections/assets/services/asset-ingestion.service';
 import { RequestContextMiddleware } from '@api/common/middleware/request-context.middleware';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
 import { CombinedAuthGuard } from '@api/helpers/guards/combined-auth/combined-auth.guard';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActionOrigin, ApiKeyCategory } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
@@ -103,21 +106,44 @@ function storedKey(metadata: Record<string, unknown> | null): ApiKeyDocument {
     metadata,
     organizationId: 'org-1',
     rateLimit: 60,
-    scopes: ['brands:read', 'brands:write', 'images:read', 'images:create'],
+    scopes: [
+      'admin',
+      'brands:read',
+      'brands:write',
+      'images:read',
+      'images:create',
+    ],
     userId: 'user-1',
   } as unknown as ApiKeyDocument;
 }
 
+const fakePrisma = {
+  brand: {
+    findFirst: async ({
+      where,
+    }: {
+      where: { id: { in: string[]; notIn: string[] } };
+    }) => {
+      const id = [...LIVE_BRANDS].find(
+        (brandId) =>
+          where.id.in.includes(brandId) && !where.id.notIn.includes(brandId),
+      );
+      return id ? { id } : null;
+    },
+  },
+  ingredient: table([
+    SIBLING_INGREDIENT,
+    SHARED_INGREDIENT,
+    TRASHED_INGREDIENT,
+  ]),
+  post: table([OWN_POST, SIBLING_POST]),
+};
+
+const createUpload = vi.fn(async () => ({ id: testId('asset') }));
+
 const apiKeysService = {
   findRecordOutsideBrands: ApiKeysService.prototype.findRecordOutsideBrands,
-  prisma: {
-    ingredient: table([
-      SIBLING_INGREDIENT,
-      SHARED_INGREDIENT,
-      TRASHED_INGREDIENT,
-    ]),
-    post: table([OWN_POST, SIBLING_POST]),
-  },
+  prisma: fakePrisma,
   canSwitchOrganizations: () => false,
   checkRateLimit: async () => ({
     allowed: true,
@@ -219,7 +245,7 @@ describe('API keys limited to some brands', () => {
     vi.stubEnv('GENFEED_CLOUD', '1');
     vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', undefined);
     const module = await Test.createTestingModule({
-      controllers: [BrandProbeController],
+      controllers: [BrandProbeController, AssetsIngestionController],
       providers: [
         { provide: ApiKeysService, useValue: apiKeysService },
         ApiKeyAuthGuard,
@@ -231,7 +257,8 @@ describe('API keys limited to some brands', () => {
             },
           },
         },
-        { provide: PrismaService, useValue: {} },
+        { provide: PrismaService, useValue: fakePrisma },
+        { provide: AssetIngestionService, useValue: { createUpload } },
         {
           provide: LoggerService,
           useValue: {
@@ -247,8 +274,12 @@ describe('API keys limited to some brands', () => {
         },
         { provide: APP_GUARD, useClass: CombinedAuthGuard },
       ],
-    }).compile();
+    })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
+    createUpload.mockClear();
     app = module.createNestApplication();
     await app.init();
   });
@@ -450,5 +481,59 @@ describe('API keys limited to some brands', () => {
 
     expect(response.status).toBe(401);
     expect(response.body.message).toBe('API key has no brand left to act on');
+  });
+
+  /** A 1x1 PNG, so the upload passes the file checks. */
+  const PIXEL = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpOIwAAAABJRU5ErkJggg==',
+    'base64',
+  );
+
+  function upload(key: string, fields: Record<string, string>) {
+    const form = request(app.getHttpServer())
+      .post('/assets/upload')
+      .set('Authorization', `Bearer ${key}`);
+    for (const [field, value] of Object.entries(fields)) {
+      form.field(field, value);
+    }
+    return form.attach('file', PIXEL, {
+      contentType: 'image/png',
+      filename: 'logo.png',
+    });
+  }
+
+  it.each([
+    ['a brand parent', 'parentId', SIBLING_BRAND, 'Brand'],
+    ['a brand field', 'brandId', SIBLING_BRAND, 'Brand'],
+    ['an ingredient parent', 'parentId', SIBLING_INGREDIENT.id, 'Ingredient'],
+  ])(
+    'refuses a multipart upload naming a sibling brand in %s',
+    async (_label, field, value, kind) => {
+      const response = await upload('gf_test_restricted', { [field]: value });
+
+      expect(response.status).toBe(404);
+      expect(response.body.detail).toBe(`${kind} not found`);
+      expect(createUpload).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['a restricted key for its own brand', 'gf_test_restricted', OWN_BRAND],
+    ['a key without a limit for any brand', 'gf_test_open', SIBLING_BRAND],
+  ])('takes a multipart upload from %s', async (_label, key, parentId) => {
+    const response = await upload(key, { parentId, parentType: 'BRAND' });
+
+    expect(response.status).toBe(201);
+    expect(createUpload).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 404 for a sibling brand named by an id in any field', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/images')
+      .set('Authorization', 'Bearer gf_test_restricted')
+      .send({ parentId: SIBLING_BRAND, parentType: 'BRAND' });
+
+    expect(response.status).toBe(404);
+    expect(response.body.detail).toBe('Brand not found');
   });
 });

@@ -88,6 +88,7 @@ const apiKeysService = {
   canSwitchOrganizations: () => false,
   findRecordOutsideBrands: ApiKeysService.prototype.findRecordOutsideBrands,
   prisma: {
+    brand: { findFirst: async () => null },
     ingredient: {
       findFirst: async ({
         where,
