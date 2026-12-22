@@ -37,6 +37,34 @@ export const assertActorPublishesBrand = traced(
 );
 
 /**
+ * Judged at send time for a reply or direct message that goes out without a
+ * publish approval (hosted only): the person it is sent for must be a member
+ * assigned the brand. A send with no such person or no brand is refused unless
+ * that member reaches every brand.
+ */
+export const assertSenderPublishesBrand = traced(
+  'assertSenderPublishesBrand',
+  async (
+    prisma: PrismaService | undefined,
+    scope: {
+      actorUserId: string | null | undefined;
+      brandId: string | null | undefined;
+      organizationId: string;
+    },
+  ): Promise<void> => {
+    if (!isCloudDeployment()) return;
+    if (!prisma) throw new ForbiddenException('Brand access denied');
+    await new BrandAccessService(prisma).assertDistribution(
+      {
+        organizationId: scope.organizationId,
+        userId: scope.actorUserId ?? '',
+      },
+      scope.brandId ?? '',
+    );
+  },
+);
+
+/**
  * Judged when a delivery claims an approval: its approver must still belong to
  * the organization and, hosted, still be assigned the brand. A refusal
  * invalidates the approval.

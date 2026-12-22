@@ -36,6 +36,7 @@ import {
   buildAuthorReplySendWorkflowDefinition,
 } from '@api/services/reply-bot/author-reply-workflow-definition';
 import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
+import { toReplyBotSender } from '@api/services/reply-bot/reply-bot-sender.util';
 import { ReplyGenerationService } from '@api/services/reply-bot/reply-generation.service';
 import {
   DEFAULT_REPLY_MAX_AGE_HOURS,
@@ -66,6 +67,7 @@ import type {
   ReplyIntentSource,
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -654,6 +656,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
         text: state.request.commentText,
       },
       replyText,
+      toReplyBotSender(state.request),
     );
     const error = result.error;
     const replyContentId = result.contentId;
@@ -715,23 +718,17 @@ export class AuthorReplyLoopService implements OnModuleInit {
   private readWorkflowRequest(
     input: Record<string, unknown>,
   ): AuthorReplyWorkflowRequest {
-    const request = this.readRecord(input.request);
+    const request = readRecord(input.request);
     return request as AuthorReplyWorkflowRequest;
   }
 
   private readWorkflowState(
     input: Record<string, unknown>,
   ): AuthorReplyWorkflowState {
-    const state = this.readRecord(input.state);
+    const state = readRecord(input.state);
     return (
       Object.keys(state).length > 0 ? state : input
     ) as AuthorReplyWorkflowState;
-  }
-
-  private readRecord(value: unknown): Record<string, unknown> {
-    return value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
   }
 
   private requiredString(value: unknown, field: string): string {

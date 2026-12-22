@@ -27,6 +27,7 @@ import { Test } from '@nestjs/testing';
 vi.mock('@api/services/campaign/reply-bot-credential.util', () => ({
   toReplyBotCredentialData: vi.fn(() => ({
     accessToken: 'token',
+    brandId: 'brand-1',
     platform: 'twitter',
     username: 'genfeed',
   })),
@@ -52,7 +53,7 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
     updateStatus: vi.fn(),
   };
   const processedTweetsService = { markAsProcessed: vi.fn() };
-  const botActionExecutorService = { postReply: vi.fn() };
+  const botActionExecutorService = { postReply: vi.fn(), sendDm: vi.fn() };
   const credentialsService = { findOne: vi.fn() };
   const replyIntentClassifierService = { classify: vi.fn() };
   const replyGenerationService = { generateReply: vi.fn() };
@@ -303,6 +304,42 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
 
       expect(botActionExecutorService.postReply).toHaveBeenCalledTimes(1);
       expect(state).toMatchObject({ replySent: true });
+    });
+
+    it('sends replies and direct messages for the person who owns the rule', async () => {
+      replyBotConfigsService.findOneById.mockResolvedValue({
+        id: 'bot-1',
+        type: ReplyBotType.REPLY_GUY,
+        userId: 'user-1',
+      });
+      botActionExecutorService.postReply.mockResolvedValue({ success: true });
+      botActionExecutorService.sendDm.mockResolvedValue({ success: true });
+      const sender = {
+        actorUserId: 'user-1',
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+      };
+
+      await action(REPLY_BOT_ACTION_IDS.SEND_REPLY)({
+        input: { state: DRAFTED_STATE },
+      });
+      await action(REPLY_BOT_ACTION_IDS.SEND_DM)({
+        input: {
+          request: {
+            ...CONTENT_REQUEST,
+            activityId: 'activity-1',
+            dmText: 'hello',
+            recipientId: 'author-1',
+          },
+        },
+      });
+
+      expect(botActionExecutorService.postReply.mock.calls[0]?.[3]).toEqual(
+        sender,
+      );
+      expect(botActionExecutorService.sendDm.mock.calls[0]?.[3]).toEqual(
+        sender,
+      );
     });
   });
 

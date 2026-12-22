@@ -40,6 +40,10 @@ import {
   unsupportedReplyBotPlatformMessage,
 } from '@api/services/reply-bot/reply-bot-platform.util';
 import {
+  requireBotOwnerUserId,
+  toReplyBotSender,
+} from '@api/services/reply-bot/reply-bot-sender.util';
+import {
   buildReplyBotContentWorkflowDefinition,
   buildReplyBotDmWorkflowDefinition,
   buildReplyBotOrganizationWorkflowDefinition,
@@ -54,7 +58,6 @@ import {
   type SocialContentData,
   SocialMonitorService,
 } from '@api/services/reply-bot/social-monitor.service';
-import { requireRelationId } from '@api/shared/utils/relation-id/relation-id.util';
 import {
   BotActivitySkipReason,
   BotActivityStatus,
@@ -295,7 +298,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         platform,
       });
       if (prefilter.candidates.length > 0) {
-        this.requireBotOwnerUserId(botConfig, request.botConfigId);
+        requireBotOwnerUserId(botConfig, request.botConfigId);
       }
       return {
         botConfigId: request.botConfigId,
@@ -372,10 +375,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
   ): Promise<ReplyBotContentState> {
     const request = readContentRequest(action.input.request);
     const botConfig = await this.loadBotConfig(request);
-    const ownerUserId = this.requireBotOwnerUserId(
-      botConfig,
-      request.botConfigId,
-    );
+    const ownerUserId = requireBotOwnerUserId(botConfig, request.botConfigId);
     const held = await this.findIntentReviewHoldState(request, botConfig);
     if (held) return held;
     const rateCheck = await this.rateLimitService.checkRateLimit(
@@ -512,10 +512,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
     if (state.skipped || state.error) return state;
     try {
       const botConfig = await this.loadBotConfig(state);
-      const ownerUserId = this.requireBotOwnerUserId(
-        botConfig,
-        state.botConfigId,
-      );
+      const ownerUserId = requireBotOwnerUserId(botConfig, state.botConfigId);
       const intent = state.intent ?? 'default';
       const reply = await this.replyGenerationService.generateReply({
         brandId:
@@ -581,7 +578,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         replyText: requiredString(state.replyText, 'replyText'),
         tweetAuthor: state.content.authorUsername,
         tweetContent: state.content.text,
-        userId: this.requireBotOwnerUserId(botConfig, state.botConfigId),
+        userId: requireBotOwnerUserId(botConfig, state.botConfigId),
       });
       return { ...state, dmText };
     } catch (error: unknown) {
@@ -612,6 +609,11 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
           credential,
           deserializeCandidate(state.content),
           requiredString(state.replyText, 'replyText'),
+          toReplyBotSender({
+            brandId: credential.brandId,
+            organizationId: state.organizationId,
+            userId: requireBotOwnerUserId(botConfig, state.botConfigId),
+          }),
         );
         if (!result.success) {
           return { ...state, error: result.error ?? 'Failed to post reply' };
@@ -754,6 +756,14 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         credential,
         request.recipientId,
         request.dmText,
+        toReplyBotSender({
+          brandId: credential.brandId,
+          organizationId: request.organizationId,
+          userId: requireBotOwnerUserId(
+            await this.loadBotConfig(request),
+            request.botConfigId,
+          ),
+        }),
         request.commentId,
       );
       return {
@@ -1028,17 +1038,6 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
     if (!botConfig)
       throw new Error(`Reply bot config ${request.botConfigId} not found`);
     return botConfig;
-  }
-
-  private requireBotOwnerUserId(
-    botConfig: ReplyBotConfigDocument,
-    botConfigId: string,
-  ): string {
-    return requireRelationId(
-      botConfig.userId,
-      'userId',
-      `Reply bot config ${botConfigId}`,
-    );
   }
 
   private errorMessage(error: unknown): string {
