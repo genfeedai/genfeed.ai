@@ -18,7 +18,6 @@ import {
   readYoutubeFailureStatus,
   type YoutubeApiErrorShape,
 } from '@api/services/integrations/youtube/services/modules/youtube-api-failure.util';
-import { scopedWhere } from '@api/tenancy/scoped-where';
 import { Platform, SocialConversationType } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
@@ -79,7 +78,10 @@ export type OwnedYoutubeCommentIngestPorts = {
     threadIds: string[],
     commentIds: string[],
   ) => Promise<ExistingSocialExternalIds>;
-  findOwnedPosts: (where: Prisma.PostWhereInput) => Promise<OwnedYoutubePost[]>;
+  findOwnedPosts: (
+    organizationId: string,
+    postFilter: Prisma.PostWhereInput,
+  ) => Promise<OwnedYoutubePost[]>;
   ingestSyncedMessage: (
     input: InboundSocialMessageInput,
     knownMessage: SocialMessageDocument | undefined,
@@ -177,10 +179,8 @@ export async function ingestOwnedYoutubeComments(
 
   for (const credential of credentials) {
     const posts = await ports.findOwnedPosts(
-      scopedWhere(
-        scope.organizationId,
-        publicYoutubeInboxPostFilter(credential),
-      ),
+      scope.organizationId,
+      publicYoutubeInboxPostFilter(credential),
     );
 
     for (const post of posts) {

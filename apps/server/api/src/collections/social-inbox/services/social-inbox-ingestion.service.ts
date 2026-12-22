@@ -126,11 +126,11 @@ export class SocialInboxIngestionService {
           threadIds,
           commentIds,
         ),
-      findOwnedPosts: (where) =>
+      findOwnedPosts: (organizationId, postFilter) =>
         this.prisma.post.findMany({
           orderBy: OWNED_INBOX_POST_ORDER_BY,
           take: 20,
-          where,
+          where: scopedWhere(organizationId, postFilter),
         }),
       ingestSyncedMessage: (input, knownMessage, knownConversation) =>
         this.ingestSyncedMessage(input, knownMessage, knownConversation),
