@@ -56,6 +56,7 @@ import type {
   IReserveCreditsInput,
   ISettleCreditReservationInput,
 } from '@genfeedai/contracts/interfaces/billing';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -923,11 +924,8 @@ export class CreditReservationService {
           throw error;
         }
         // Stagger aborted wallet writers so concurrent outputs can commit.
-        await new Promise((resolve) =>
-          setTimeout(
-            resolve,
-            SERIALIZATION_BACKOFF_MS * (attempt + 1) * (1 + Math.random()),
-          ),
+        await sleep(
+          SERIALIZATION_BACKOFF_MS * (attempt + 1) * (1 + Math.random()),
         );
       }
     }

@@ -26,6 +26,7 @@ import {
   toTikTokAdsApiError,
 } from '@api/services/integrations/tiktok-ads/utils/tiktok-ads-authorization.error';
 import { splitDateRange } from '@api/services/integrations/tiktok-ads/utils/tiktok-ads-date-range.util';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -689,9 +690,7 @@ export class TikTokAdsService {
     const now = Date.now();
     const elapsed = now - this.lastRequestTime;
     if (elapsed < RATE_LIMIT_DELAY_MS) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, RATE_LIMIT_DELAY_MS - elapsed),
-      );
+      await sleep(RATE_LIMIT_DELAY_MS - elapsed);
     }
     this.lastRequestTime = Date.now();
   }

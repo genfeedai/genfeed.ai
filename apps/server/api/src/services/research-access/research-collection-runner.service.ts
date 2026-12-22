@@ -19,6 +19,7 @@ import {
   type ResearchRunToken,
   releaseZeroCostFailedResearchRun,
 } from '@api/services/research-access/research-scan.context';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
@@ -548,7 +549,7 @@ export class ResearchCollectionRunner {
       if (TERMINAL_RUN_STATUSES.has(run.status)) {
         return this.confirmZeroCostFailure(run, token);
       }
-      await new Promise((resolve) => setTimeout(resolve, RUN_POLL_MS));
+      await sleep(RUN_POLL_MS);
     }
     throw new ServiceUnavailableException(
       'research_collection_recovery_pending',
@@ -561,7 +562,7 @@ export class ResearchCollectionRunner {
     token: string,
   ): Promise<ApifyActorRun> {
     if (run.status === 'SUCCEEDED' || run.usageTotalUsd !== 0) return run;
-    await new Promise((resolve) => setTimeout(resolve, RUN_COST_SETTLE_MS));
+    await sleep(RUN_COST_SETTLE_MS);
     return this.readRun(run.id, token);
   }
 

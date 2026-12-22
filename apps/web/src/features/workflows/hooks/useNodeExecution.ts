@@ -5,6 +5,7 @@ import {
   WorkflowExecutionStatus,
   WorkflowNodeStatus,
 } from '@genfeedai/contracts';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import {
   selectUpdateNodeData,
   useWorkflowStore,
@@ -75,7 +76,7 @@ export function useNodeExecution(): UseNodeExecutionReturn {
         // Poll for execution completion
         let attempts = 0;
         while (attempts < MAX_POLL_ATTEMPTS && !signal.aborted) {
-          await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+          await sleep(POLL_INTERVAL_MS);
           if (signal.aborted) {
             break;
           }

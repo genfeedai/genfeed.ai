@@ -1,3 +1,4 @@
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import type { PlatformConfig } from '~platforms/config';
 
 const DATA_URL_MIME_PATTERN = /:(.*?);/;
@@ -40,7 +41,7 @@ export async function attachMediaToComposer(
   let input = findFileInput(platform);
   if (!input && media.mediaButton) {
     document.querySelector<HTMLElement>(media.mediaButton)?.click();
-    await new Promise((resolve) => setTimeout(resolve, media.openDelayMs));
+    await sleep(media.openDelayMs);
     input = findFileInput(platform);
   }
   if (!input) {

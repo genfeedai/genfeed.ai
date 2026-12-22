@@ -49,6 +49,7 @@ import {
   metaInsightsQuery,
   normalizeMetaInsights,
 } from '@api/services/integrations/meta-ads/utils/meta-insights.util';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import {
   getIntegrationProviderDefinition,
   IntegrationHttpClient,
@@ -481,7 +482,7 @@ export class MetaAdsService {
   ): Promise<string> {
     for (const delayMs of VIDEO_THUMBNAIL_RETRY_DELAYS_MS) {
       if (delayMs > 0) {
-        await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+        await sleep(delayMs);
       }
       const response = await this.makeRequest<
         MetaGraphPage<{ is_preferred?: boolean; uri?: string }>

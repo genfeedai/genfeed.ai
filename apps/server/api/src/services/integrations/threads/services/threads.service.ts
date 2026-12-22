@@ -19,6 +19,7 @@ import {
   type LearningMetrics,
 } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import { parseGrantedOAuthScopes } from '@genfeedai/helpers';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import {
   THREADS_API_VERSION,
   THREADS_GRAPH_URL,
@@ -952,7 +953,7 @@ export class ThreadsService {
         throw new Error(errorMessage || `Threads container ${status}`);
       }
 
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      await sleep(delayMs);
     }
 
     throw new Error('Threads media processing timeout');
