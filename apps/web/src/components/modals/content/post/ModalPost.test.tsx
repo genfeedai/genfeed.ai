@@ -2,6 +2,7 @@ import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
+import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import '@testing-library/jest-dom/vitest';
 import type { PostModalSchema } from '@genfeedai/client/schemas';
 import { IngredientCategory, ModalEnum } from '@genfeedai/contracts';
@@ -670,6 +671,59 @@ describe('ModalPost', () => {
             'YouTube needs a video before it can be published or scheduled.',
           ),
         ).toBeInTheDocument();
+      });
+
+      it('keeps the YouTube audience and says why publishing was refused', async () => {
+        const user = userEvent.setup();
+        const notifyError = vi.spyOn(
+          NotificationsService.getInstance(),
+          'error',
+        );
+        mocks.publishTargetNow.mockRejectedValueOnce({
+          response: {
+            data: {
+              errors: [
+                {
+                  detail: 'YouTube requires Privacy.',
+                  status: '400',
+                  title: 'Invalid channel target',
+                },
+              ],
+            },
+            status: 400,
+          },
+        });
+        render(
+          <ModalPost
+            isComposer
+            credentials={[youtubeAccount]}
+            modalId={ModalEnum.POST_COMPOSE}
+          />,
+        );
+        await user.click(
+          screen.getByRole('button', { name: 'Acme on YouTube, YouTube' }),
+        );
+        await goToContent(user);
+        await pickLibraryVideo(user);
+        await user.type(
+          screen.getByRole('textbox', { name: 'Title' }),
+          'Teaser',
+        );
+        await writeCaption(user, 'Watch this');
+        await user.click(screen.getByRole('button', { name: 'Publish now' }));
+
+        await waitFor(() =>
+          expect(notifyError).toHaveBeenCalledWith(
+            'Saved as a draft, but publishing failed: YouTube requires Privacy.',
+          ),
+        );
+        expect(mocks.post).toHaveBeenCalledWith(
+          expect.objectContaining({
+            credentialId: 'cred-yt',
+            targetSettings: { privacyStatus: 'public' },
+            visibility: 'public',
+          }),
+        );
       });
 
       it('does not publish to a video platform without a video', async () => {

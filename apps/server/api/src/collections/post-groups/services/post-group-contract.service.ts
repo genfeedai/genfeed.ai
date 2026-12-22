@@ -7,6 +7,7 @@ import type {
   SchedulerPostGroup,
   SchedulerPostTarget,
 } from '@api/collections/post-groups/services/post-group.types';
+import { describeInvalidTarget } from '@api/collections/post-groups/services/post-group-invalid-target.util';
 import {
   placedAtOrBeforePublish,
   releasePlacement,
@@ -181,13 +182,11 @@ export class PostGroupContractService {
     target: Pick<ChannelTargetInput, 'credentialId' | 'platform'>,
     validation: ChannelTargetValidationResult,
   ): BadRequestException {
-    const detail = [...validation.errors, ...validation.warnings]
-      .map((issue) => issue.message)
-      .join('; ');
+    const detail = describeInvalidTarget(target, validation);
     return new BadRequestException({
-      detail:
-        detail ||
-        `Target ${target.credentialId} on ${target.platform} failed validation.`,
+      detail,
+      // Becomes the exception's own message, so logs name the reason too.
+      message: detail,
       title: 'Invalid channel target',
     });
   }

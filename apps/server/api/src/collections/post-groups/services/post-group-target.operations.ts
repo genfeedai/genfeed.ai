@@ -44,6 +44,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
   PostCategory,
+  type PostVisibility,
   PublishApprovalStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -219,11 +220,18 @@ async function scheduleTargetInTransaction(
   );
   assertWorkflowSourceTarget(params.workflowSource, platform, target.category);
 
+  const youTubeAudience = missingYouTubeAudience(
+    target,
+    dependencies.contractService,
+  );
   const targetInput: ChannelTargetInput = {
     credentialId: target.credentialId,
     platform,
     scheduledDate: params.scheduledDate.toISOString(),
-    settings: dependencies.contractService.asRecord(target.targetSettings),
+    settings: {
+      ...dependencies.contractService.asRecord(target.targetSettings),
+      ...youTubeAudience,
+    },
     timezone: target.timezone,
     visibility: dependencies.contractService.toPostVisibility(
       target.visibility,
@@ -300,6 +308,11 @@ async function scheduleTargetInTransaction(
             dependencies.contractService,
           ),
           ...dependencies.contractService.freshAttemptMutation(target),
+          ...(youTubeAudience && {
+            targetSettings: dependencies.contractService.toJson(
+              targetInput.settings,
+            ),
+          }),
           ...(platform === CredentialPlatform.TIKTOK && {
             targetSettings: tikTokDeliverySettings(
               dependencies.contractService.asRecord(target.targetSettings),
@@ -392,6 +405,24 @@ function buildScheduleMutation(
     targetValidationIssues: contractService.validationIssues(validation),
     targetValidationState: validation.validationState,
   };
+}
+
+/**
+ * A YouTube draft can carry its audience on the post's visibility alone. The
+ * channel requires `privacyStatus`, and publishing without it would fall back
+ * to private, so scheduling records the audience the post already shows.
+ */
+function missingYouTubeAudience(
+  target: SchedulerPostTarget,
+  contractService: PostGroupContractService,
+): { privacyStatus: PostVisibility } | undefined {
+  const visibility = parseKnownPostVisibility(target.visibility);
+  const { privacyStatus } = contractService.asRecord(target.targetSettings);
+  return target.platform === CredentialPlatform.YOUTUBE &&
+    visibility &&
+    !privacyStatus
+    ? { privacyStatus: visibility }
+    : undefined;
 }
 
 function alignYouTubeVisibilityUpdate(
