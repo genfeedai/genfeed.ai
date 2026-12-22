@@ -22,10 +22,7 @@ import type {
   BrandedPostsOutcomeV1,
   TextActionFailureV1,
 } from '@api/endpoints/ai-actions/branded-text-actions.types';
-import {
-  AiActionType,
-  type ExecuteAiActionDto,
-} from '@api/endpoints/ai-actions/dto/ai-action.dto';
+import type { ExecuteAiActionDto } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import { parseReplyVariantsParams } from '@api/endpoints/ai-actions/reply-variants-params.util';
 import { parseTextActionParams } from '@api/endpoints/ai-actions/text-action-params.util';
 import {
@@ -51,6 +48,7 @@ import { ScriptGenerationService } from '@api/services/script-generation/script-
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import {
   ActivitySource,
+  AiActionType,
   ContentIntelligencePlatform,
   formatPlatformLabel,
   KnowledgeSourcePurpose,

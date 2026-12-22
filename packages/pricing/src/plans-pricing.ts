@@ -1,3 +1,4 @@
+import { AGENT_CREDIT_USD } from '@genfeedai/contracts/constants';
 import {
   ceilDecimalPricingRatio,
   multiplyDecimalPricing,
@@ -305,7 +306,7 @@ export function parseIncludedMonthlyCredits(value: unknown): number | null {
 }
 
 /** Exchange rate: 1 credit = $0.01 (the pay-as-you-go credit price). */
-export const CREDIT_VALUE_DOLLARS = 0.01;
+export const CREDIT_VALUE_DOLLARS = AGENT_CREDIT_USD;
 /**
  * Sell price = provider cost × this multiplier, for **generation** billing
  * (`applyMargin`). 1.5 = 33% margin on sell price (decided 2026-12-07; it was

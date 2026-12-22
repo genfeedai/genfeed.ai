@@ -565,7 +565,7 @@ describe('MastodonService', () => {
       expect(safeFetchMock).toHaveBeenCalledWith(
         'https://media.example.com/image.png',
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
-        { maxRedirects: 0 },
+        { allowedSchemes: ['http:', 'https:'], maxRedirects: 0 },
       );
     });
 
@@ -584,6 +584,7 @@ describe('MastodonService', () => {
         expect.any(Object),
         {
           allowedOrigins: ['http://files:3000'],
+          allowedSchemes: ['http:', 'https:'],
           allowPrivateNetwork: true,
           maxRedirects: 0,
         },
@@ -603,7 +604,7 @@ describe('MastodonService', () => {
       expect(safeFetchMock).toHaveBeenCalledWith(
         expect.any(String),
         expect.any(Object),
-        { maxRedirects: 0 },
+        { allowedSchemes: ['http:', 'https:'], maxRedirects: 0 },
       );
     });
 
