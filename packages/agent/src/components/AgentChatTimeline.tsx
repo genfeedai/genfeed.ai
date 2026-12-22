@@ -75,11 +75,6 @@ type AgentChatTimelineProps = {
    * generate failure. Do not also pin AgentRunFailureCard in the timeline.
    */
   hasDockedGenerationCard?: boolean;
-  /**
-   * When true, pure "Thinking" placeholders are suppressed — composer status
-   * (or a live streaming row) already owns busy chrome (T3 density).
-   */
-  suppressThinkingPlaceholder?: boolean;
   /** The thread's current plan; its card sits under the message that proposed it. */
   latestProposedPlan?: AgentProposedPlan | null;
   /** Right-aligned actions on the current plan's card. */
@@ -88,6 +83,28 @@ type AgentChatTimelineProps = {
   planDecision?: AgentPlanDecision;
   planFooterMessage?: string | null;
 };
+
+/**
+ * Whether the turn after the latest prompt has shown anything yet. A local CLI
+ * turn writes straight into its assistant message, with no streaming entry; an
+ * assistant message that is still blank is not output.
+ */
+function hasCurrentTurnOutput(timeline: TimelineEntry[]): boolean {
+  const promptIndex = timeline.findLastIndex(
+    (entry) => entry.kind === 'user-message',
+  );
+  return timeline.slice(promptIndex + 1).some((entry) => {
+    if (entry.kind !== 'assistant-message') {
+      return true;
+    }
+    const { content, metadata } = entry.message;
+    return Boolean(
+      content.trim() ||
+        metadata?.toolCalls?.length ||
+        metadata?.uiActions?.length,
+    );
+  });
+}
 
 export function AgentChatTimeline({
   timeline,
@@ -109,7 +126,6 @@ export function AgentChatTimeline({
   onUiAction,
   isReadOnly = false,
   hasDockedGenerationCard = false,
-  suppressThinkingPlaceholder = true,
   latestProposedPlan = null,
   planActions,
   planDecision,
@@ -399,12 +415,11 @@ export function AgentChatTimeline({
             />
           ))}
 
-      {/* Composer status stack owns busy chrome when docked; only show a
-          timeline Thinking row when that path is unavailable. */}
+      {/* A turn can run a long while before its first text or tool call, and
+          the composer lists tasks only once one exists. */}
       {isGenerating &&
-        !suppressThinkingPlaceholder &&
         !isStreamingActive &&
-        !timeline.some((e) => e.kind === 'streaming') && (
+        !hasCurrentTurnOutput(timeline) && (
           <div className="flex min-w-0 items-center gap-2.5 py-2">
             <AnimatedStatusText
               text="Thinking"

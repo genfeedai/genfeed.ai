@@ -63,7 +63,6 @@ export type AgentChatContainerThreadViewProps = {
     optionIds?: string[],
   ) => void | Promise<void>;
   onUiAction: AgentUiActionHandler;
-  padBottomForComposer: boolean;
   composerTranscriptPaddingPx: number;
   pendingInputRequest: AgentInputRequest | null;
   pendingUiActions: AgentUiAction[];
@@ -112,7 +111,6 @@ export function AgentChatContainerThreadView({
   onRetryLastFailedRun,
   onSubmitInputRequest,
   onUiAction,
-  padBottomForComposer,
   composerTranscriptPaddingPx,
   pendingInputRequest,
   pendingUiActions,
@@ -207,8 +205,6 @@ export function AgentChatContainerThreadView({
             onSelectIngredient={onIngredientSelect}
             onUiAction={onUiAction}
             hasDockedGenerationCard={hasDockedGenerationCard}
-            // Docked composer status owns busy chrome — hide pure Thinking rows.
-            suppressThinkingPlaceholder={padBottomForComposer}
           />
         </div>
       </div>
