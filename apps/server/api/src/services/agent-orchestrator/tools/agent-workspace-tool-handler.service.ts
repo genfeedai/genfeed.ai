@@ -170,7 +170,12 @@ export class AgentWorkspaceToolHandler {
         ),
       };
     }
-    if (sections.has('usage')) {
+    if (sections.has('usage') && ctx.apiKeyContext?.allowedBrandIds) {
+      // Usage figures add up the whole organization's ledger (#14151).
+      data.usage = await this.creditTransactionsService.getBalanceMetrics(
+        ctx.organizationId,
+      );
+    } else if (sections.has('usage')) {
       // The daily/weekly/monthly series feed dashboard charts, not agents.
       const metrics = await this.creditTransactionsService.getUsageMetrics(
         ctx.organizationId,

@@ -6,6 +6,7 @@ import { BillingAccountsService } from '@api/collections/billing-accounts/servic
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -26,6 +27,7 @@ import {
 } from '@nestjs/common';
 @AutoSwagger()
 @Controller('billing-accounts')
+@RefuseBrandLimitedKeys()
 @UseGuards(RolesGuard)
 export class BillingAccountsController {
   constructor(

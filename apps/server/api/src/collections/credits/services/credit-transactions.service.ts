@@ -443,6 +443,15 @@ export class CreditTransactionsService extends BaseService<
     });
   }
 
+  /** The usage metrics without any figure computed from the ledger. */
+  async getBalanceMetrics(
+    organizationId: string,
+  ): Promise<{ currentBalance: number }> {
+    const balance =
+      await this.creditBalanceService.getOrCreateBalance(organizationId);
+    return { currentBalance: this.readBalanceValue(balance) };
+  }
+
   async getUsageMetrics(organizationId: string): Promise<{
     currentBalance: number;
     usage7Days: number;
