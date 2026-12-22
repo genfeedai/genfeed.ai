@@ -273,7 +273,7 @@ function isDesktopCallbackTargetValid(value: string | null): boolean {
 
 function CliAuthPageContent() {
   const searchParams = useSearchParams();
-  const translate = useTranslations('common.oauth.cli');
+  const translate = useTranslations('pages.oauth.cli');
   const { isSignedIn, isLoaded, getToken } = useAuthIdentity();
   const { user } = useAuthUser();
   const logoUrl = useThemeLogo();
@@ -857,7 +857,7 @@ function CopyKeyFallback({
   isDesktopMode: boolean;
   onCopyError: (message: string | null) => void;
 }) {
-  const translate = useTranslations('common.oauth.cli');
+  const translate = useTranslations('pages.oauth.cli');
 
   return (
     <div className="space-y-1.5">

@@ -39,7 +39,7 @@ export default function GoogleBusinessLocationSelector({
   onError,
 }: GoogleBusinessLocationSelectorProps) {
   const translate = useTranslations(
-    'common.oauth.platformCallback.selectLocation',
+    'pages.oauth.platformCallback.selectLocation',
   );
   const getServicesService = useAuthedService(
     (token: string) => new ServicesService('google-business', token),
