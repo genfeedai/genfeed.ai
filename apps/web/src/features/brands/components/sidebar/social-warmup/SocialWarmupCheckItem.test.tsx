@@ -25,7 +25,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../../../../tests/next-intl.stub'
   );
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 function createEnrollment(
@@ -87,6 +87,7 @@ describe('SocialWarmupCheckItem', () => {
         check={check}
         onComplete={onComplete}
         onReopen={onReopen}
+        platform={CredentialPlatform.TIKTOK}
         platformLabel="TikTok"
         {...props}
       />,
@@ -280,6 +281,7 @@ describe('YouTube analytics evidence', () => {
         focusedCheckId={check.id}
         onComplete={vi.fn()}
         onReopen={vi.fn()}
+        platform={CredentialPlatform.YOUTUBE}
         platformLabel="YouTube"
       />,
     );
@@ -346,5 +348,139 @@ describe('YouTube analytics evidence', () => {
     });
     expect(screen.queryByText('Video bad-video')).toBeNull();
     expect(screen.queryByText('not-a-number')).toBeNull();
+  });
+});
+
+describe('TikTok account evidence', () => {
+  function renderEvidence(
+    id: string,
+    evidence: ISocialWarmupSignal['evidence'],
+    status = SocialWarmupSignalStatus.AVAILABLE,
+    platform = CredentialPlatform.TIKTOK,
+  ) {
+    const check = getCheck(id);
+    const enrollment = createEnrollment({
+      signals: [
+        {
+          brandId: 'brand-1',
+          createdAt: '2026-12-22T12:00:00.000Z',
+          enrollmentId: 'enrollment-1',
+          evidence,
+          id: 'tiktok-signal',
+          isDeleted: false,
+          key: check.completionKey,
+          observedAt: '2026-12-22T12:00:00.000Z',
+          organizationId: 'org-1',
+          source: SocialWarmupSignalSource.PLATFORM,
+          status,
+          updatedAt: '2026-12-22T12:00:00.000Z',
+        },
+      ],
+    });
+    return render(
+      <SocialWarmupCheckItem
+        check={resolveWarmupCheck(check, enrollment, platform)}
+        focusedCheckId={check.id}
+        onComplete={vi.fn()}
+        onReopen={vi.fn()}
+        platform={platform}
+        platformLabel="TikTok"
+      />,
+    );
+  }
+
+  function valueFor(label: string) {
+    return screen.getByText(label).nextElementSibling?.textContent;
+  }
+
+  it('shows the profile returned by TikTok', () => {
+    renderEvidence('verify-profile-completeness', {
+      value: {
+        bioDescription: 'Content OS',
+        displayName: 'Genfeed',
+        isVerified: false,
+        username: 'example',
+      },
+    });
+    expect(valueFor('Display name')).toBe('Genfeed');
+    expect(valueFor('Username')).toBe('@example');
+    expect(valueFor('Bio')).toBe('Content OS');
+    expect(valueFor('Verified')).toBe('No');
+  });
+
+  it('shows account counts, keeping zero apart from a missing count', () => {
+    renderEvidence('snapshot-profile-statistics', {
+      value: { followerCount: 1234, followingCount: 0, videoCount: 7 },
+    });
+    expect(valueFor('Followers')).toBe('1,234');
+    expect(valueFor('Following')).toBe('0');
+    expect(valueFor('Videos')).toBe('7');
+    expect(valueFor('Likes')).toBe('Unavailable');
+  });
+
+  it('shows each public video with its statistics and a link to it', () => {
+    renderEvidence('snapshot-public-videos', {
+      value: {
+        hasMore: false,
+        videos: [
+          {
+            commentCount: 2,
+            id: 'video-1',
+            likeCount: 30,
+            shareCount: 0,
+            shareUrl: 'https://www.tiktok.com/@example/video/1',
+            title: 'Launch clip',
+            viewCount: 4500,
+          },
+        ],
+      },
+    });
+    expect(valueFor('Views')).toBe('4,500');
+    expect(valueFor('Likes')).toBe('30');
+    expect(valueFor('Comments')).toBe('2');
+    expect(valueFor('Shares')).toBe('0');
+    expect(screen.getByRole('link', { name: 'Launch clip' })).toHaveAttribute(
+      'href',
+      'https://www.tiktok.com/@example/video/1',
+    );
+  });
+
+  it('says when TikTok returned no public videos', () => {
+    renderEvidence(
+      'snapshot-public-videos',
+      { value: { hasMore: false, videos: [] } },
+      SocialWarmupSignalStatus.EMPTY,
+    );
+    expect(
+      screen.getByText('TikTok returned no public videos for this account.'),
+    ).toBeInTheDocument();
+  });
+
+  it('does not present old counts as authorized when permission is limited', () => {
+    renderEvidence(
+      'snapshot-profile-statistics',
+      { value: { followerCount: 1234 } },
+      SocialWarmupSignalStatus.PERMISSION_LIMITED,
+    );
+    expect(screen.queryByText('Followers')).toBeNull();
+    expect(screen.getByText(/permission is limited/i)).toBeInTheDocument();
+  });
+
+  it('ignores malformed provider evidence instead of rendering it', () => {
+    renderEvidence('snapshot-profile-statistics', {
+      value: { followerCount: 'not-a-number' },
+    });
+    expect(screen.queryByText('Followers')).toBeNull();
+    expect(screen.queryByText('not-a-number')).toBeNull();
+  });
+
+  it('leaves the same check on another platform alone', () => {
+    renderEvidence(
+      'verify-profile-completeness',
+      { value: { username: 'example' } },
+      SocialWarmupSignalStatus.AVAILABLE,
+      CredentialPlatform.TWITTER,
+    );
+    expect(screen.queryByText('@example')).toBeNull();
   });
 });

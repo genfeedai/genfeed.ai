@@ -39,6 +39,24 @@
     "risky": "En riesgo",
     "warming": "Calentando"
   },
+  "tiktokEvidence": {
+    "bio": "Biografía",
+    "comments": "Comentarios",
+    "displayName": "Nombre visible",
+    "followers": "Seguidores",
+    "following": "Siguiendo",
+    "likes": "Me gusta",
+    "no": "No",
+    "noPublicVideos": "TikTok no devolvió ningún video público de esta cuenta.",
+    "shares": "Compartidos",
+    "unavailable": "No disponible",
+    "username": "Nombre de usuario",
+    "verified": "Verificada",
+    "video": "Video {id}",
+    "videos": "Videos",
+    "views": "Visualizaciones",
+    "yes": "Sí"
+  },
   "today": "Hoy",
   "unresolved": "Comprobaciones sin resolver",
   "youtubeAnalytics": {
