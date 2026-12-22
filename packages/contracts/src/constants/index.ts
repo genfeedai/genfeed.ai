@@ -68,6 +68,7 @@ export * from './lowest-cost-models.constant';
 export * from './mai-image-edit.constant';
 export * from './media.constant';
 export * from './media-generation-billing.constant';
+export * from './member-brand-access.constant';
 export * from './meta-special-ad-category.constant';
 export * from './model-aspect-ratios.constant';
 export * from './model-brands.constant';

@@ -1,6 +1,11 @@
 'use client';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { ButtonVariant, MemberRole, ModalEnum } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  MemberRole,
+  ModalEnum,
+} from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   EMPTY_PAGE_TOTALS,
@@ -8,6 +13,7 @@ import {
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
 import type {
+  IMember,
   IMemberInvitation,
   IPagedItems,
   IQueryParams,
@@ -58,6 +64,7 @@ import type { MemberBrandAccessProps } from '@/features/settings/props/members-l
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useOrganizationRoles } from '@/hooks/data/organization/use-organization-roles/use-organization-roles';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
+import { getMemberBrandAccess } from './member-brand-access';
 import MemberDetails from './member-details';
 import SeatRetentionPanel from './seat-retention-panel';
 
@@ -137,6 +144,13 @@ function MembersListContent() {
     seatLimit === 1 && (settings?.seatsLimit ?? 1) <= 1 && upgradeTier !== null;
   const canManageInvitations =
     userRole === MemberRole.OWNER || userRole === MemberRole.ADMIN;
+
+  // The member the invite dialog is assigning brands to; null while inviting.
+  const [assigningMember, setAssigningMember] = useState<Member | null>(null);
+  const assignBrands = useCallback((member: IMember) => {
+    setAssigningMember(member as Member);
+    openModal(ModalEnum.MEMBER);
+  }, []);
 
   const getMembersService = useAuthedService(
     useCallback((token: string) => MembersService.getInstance(token), []),
@@ -275,7 +289,13 @@ function MembersListContent() {
     {
       header: translate('columnBrands'),
       key: 'brands',
-      render: (member: Member) => <MemberBrandAccess member={member} />,
+      render: (member: Member) => (
+        <MemberBrandAccess
+          member={member}
+          onAssignBrands={assignBrands}
+          viewerRole={userRole}
+        />
+      ),
     },
     {
       header: translate('inlineEdit.status'),
@@ -311,6 +331,7 @@ function MembersListContent() {
         isLoadingRoles={isLoadingRoles}
         rolesError={rolesError}
         onLoadRoles={loadRoles}
+        onAssignBrands={assignBrands}
         onUpdated={async (updated) => {
           // Only this viewer's cache: another account may have signed in.
           await updateCachedQueries<IPagedItems<Member>>(
@@ -458,7 +479,10 @@ function MembersListContent() {
           primaryAction={
             !isTeamSubscriptionLocked && canManageInvitations ? (
               <Button
-                onClick={() => openModal(ModalEnum.MEMBER)}
+                onClick={() => {
+                  setAssigningMember(null);
+                  openModal(ModalEnum.MEMBER);
+                }}
                 icon={<UserPlus className="size-4" />}
                 label={translate('inlineEdit.inviteMember')}
               />
@@ -525,6 +549,8 @@ function MembersListContent() {
           </div>
 
           <LazyModalMember
+            key={assigningMember?.id ?? 'invite'}
+            member={assigningMember}
             organizationId={organizationId ?? ''}
             onConfirm={() => {
               void refreshMembers();
@@ -544,20 +570,15 @@ export default function MembersList() {
   );
 }
 
-/**
- * Owners and admins bypass brand assignments, and an empty assignment list
- * means unrestricted — both read as "All brands" (matches server access checks).
- */
-function MemberBrandAccess({ member }: MemberBrandAccessProps) {
+function MemberBrandAccess({
+  member,
+  onAssignBrands,
+  viewerRole,
+}: MemberBrandAccessProps) {
   const translate = useTranslations('pages.settings.members');
-  const roleKey = member.role?.key ?? member.roleKey;
-  const brands = member.brands ?? [];
-  const isUnrestricted =
-    roleKey === MemberRole.OWNER ||
-    roleKey === MemberRole.ADMIN ||
-    brands.length === 0;
+  const access = getMemberBrandAccess(member, viewerRole);
 
-  if (isUnrestricted) {
+  if (access === 'all') {
     return (
       <span className="text-sm text-muted-foreground">
         {translate('allBrands')}
@@ -565,6 +586,26 @@ function MemberBrandAccess({ member }: MemberBrandAccessProps) {
     );
   }
 
+  if (access === 'none') {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="warning">{translate('inlineEdit.noBrands')}</Badge>
+        <Button
+          label={translate('inlineEdit.assignBrands')}
+          size={ButtonSize.INLINE}
+          variant={ButtonVariant.LINK}
+          withWrapper={false}
+          onClick={() => onAssignBrands(member)}
+        />
+      </div>
+    );
+  }
+
+  if (access === 'unknown') {
+    return '-';
+  }
+
+  const brands = member.brands ?? [];
   return (
     <div className="flex flex-wrap gap-1">
       {brands.slice(0, 3).map((brand) => (

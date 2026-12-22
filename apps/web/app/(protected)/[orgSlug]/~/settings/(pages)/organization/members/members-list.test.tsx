@@ -6,7 +6,7 @@ import {
 import type { IPageTotals } from '@genfeedai/contracts/interfaces';
 import type { AutoPaginationProps } from '@props/ui/navigation/pagination.props';
 import '@testing-library/jest-dom/vitest';
-import { MemberRole } from '@genfeedai/contracts';
+import { MemberRole, ModalEnum } from '@genfeedai/contracts';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   fireEvent,
@@ -165,7 +165,8 @@ vi.mock('@ui/display/table/Table', () => ({
 }));
 
 vi.mock('@/components/lazy/modal/LazyModal', () => ({
-  LazyModalMember: () => null,
+  LazyModalMember: ({ member }: { member?: { id: string } | null }) =>
+    member ? <div data-testid="assign-brands-modal">{member.id}</div> : null,
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
@@ -253,6 +254,8 @@ function inviteButton(): HTMLElement {
 describe('MembersList seat limit', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Brand assignments apply on the hosted product.
+    vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'true');
     mocks.isSidebarShown = false;
     mocks.findAll.mockResolvedValue(paginatedResponse([]));
     mocks.getSeatRetention.mockResolvedValue(null);
@@ -459,6 +462,74 @@ describe('MembersList seat limit', () => {
     expect(screen.getByText('ShipShit.dev')).toBeVisible();
     expect(screen.getByText('FUD News')).toBeVisible();
     expect(screen.getByText('Creator')).toBeVisible();
+  });
+
+  const brandlessMember = {
+    brands: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    id: 'member-new',
+    role: { id: 'r3', key: 'user', label: 'User' },
+    roleLabel: 'User',
+    user: { avatar: null, id: 'u3' },
+    userEmail: 'new@example.test',
+    userFullName: 'Newcomer',
+  };
+
+  it('says a member with no assigned brand has none, and offers to assign some', async () => {
+    renderMembers({
+      members: [brandlessMember],
+      pageCount: 1,
+      tier: 'scale',
+    });
+
+    expect(await screen.findByText('No brands')).toBeVisible();
+    expect(screen.queryByText('All brands')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('assign-brands-modal')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Assign brands' }));
+
+    expect(screen.getByTestId('assign-brands-modal')).toHaveTextContent(
+      'member-new',
+    );
+    expect(mocks.openModal).toHaveBeenCalledWith(ModalEnum.MEMBER);
+
+    // Inviting afterwards is not an edit of that member.
+    fireEvent.click(inviteButton());
+    expect(screen.queryByTestId('assign-brands-modal')).not.toBeInTheDocument();
+  });
+
+  it('does not claim a member has no brands to a viewer who cannot see them all', async () => {
+    renderMembers({
+      members: [brandlessMember],
+      pageCount: 1,
+      role: MemberRole.USER,
+      tier: 'scale',
+    });
+
+    expect(await screen.findByText('Newcomer')).toBeVisible();
+    expect(screen.queryByText('No brands')).not.toBeInTheDocument();
+    expect(screen.queryByText('All brands')).not.toBeInTheDocument();
+  });
+
+  it('shows every member as reaching all brands when self-hosted', async () => {
+    vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'false');
+    renderMembers({
+      members: [
+        brandlessMember,
+        {
+          ...brandlessMember,
+          brands: [{ id: 'b1', label: 'ShipShit.dev' }],
+          id: 'member-assigned',
+          userFullName: 'Assigned',
+        },
+      ],
+      pageCount: 2,
+      tier: 'scale',
+    });
+
+    expect(await screen.findAllByText('All brands')).toHaveLength(2);
+    expect(screen.queryByText('ShipShit.dev')).not.toBeInTheDocument();
+    expect(screen.queryByText('No brands')).not.toBeInTheDocument();
   });
 
   it('shows the email once for a member without a name', async () => {

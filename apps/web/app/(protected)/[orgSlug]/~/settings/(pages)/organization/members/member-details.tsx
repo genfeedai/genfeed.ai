@@ -1,6 +1,8 @@
 'use client';
 
+import { isSelfHostedDeployment } from '@genfeedai/config/deployment';
 import { ButtonSize, ButtonVariant, MemberRole } from '@genfeedai/contracts';
+import { hasAllBrandAccess } from '@genfeedai/contracts/constants';
 import { formatDate } from '@helpers/formatting/date/date.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { OrganizationsService } from '@services/organization/organizations.service';
@@ -21,6 +23,7 @@ import { Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import type { MemberDetailsProps } from '@/features/settings/props/members-list.props';
+import { getMemberBrandAccess } from './member-brand-access';
 
 export default function MemberDetails({
   member,
@@ -32,6 +35,7 @@ export default function MemberDetails({
   rolesError,
   onLoadRoles,
   onUpdated,
+  onAssignBrands,
 }: MemberDetailsProps) {
   const t = useTranslations('pages.settings.members.inlineEdit');
   const [isEditing, setIsEditing] = useState(false);
@@ -57,9 +61,12 @@ export default function MemberDetails({
       (actorRole === MemberRole.OWNER || role.key !== MemberRole.OWNER),
   );
   const selectedRole = roles.find((role) => role.id === roleId);
-  const hasAllBrandAccess =
-    selectedRole?.key === MemberRole.OWNER ||
-    selectedRole?.key === MemberRole.ADMIN;
+  const brandAccess = getMemberBrandAccess(member, actorRole);
+  const brandHint = isSelfHostedDeployment()
+    ? t('selfHostedBrandsHint')
+    : hasAllBrandAccess(selectedRole?.key)
+      ? t('allBrandsHint')
+      : t('brandSelectionHint');
   // Keep assignments that aren't present in the current context rather than silently dropping them.
   const brandOptions = [
     ...brands,
@@ -153,11 +160,7 @@ export default function MemberDetails({
             label: t('brands'),
             value: isEditing ? (
               <div className="space-y-2">
-                <p className="text-xs text-muted-foreground">
-                  {hasAllBrandAccess
-                    ? t('allBrandsHint')
-                    : t('brandSelectionHint')}
-                </p>
+                <p className="text-xs text-muted-foreground">{brandHint}</p>
                 <div className="max-h-64 space-y-2 overflow-y-auto">
                   {brandOptions.map((brand) => (
                     <Checkbox
@@ -176,13 +179,24 @@ export default function MemberDetails({
                   ))}
                 </div>
               </div>
-            ) : targetRole === MemberRole.OWNER ||
-              targetRole === MemberRole.ADMIN ||
-              !member.brands?.length ? (
+            ) : brandAccess === 'all' ? (
               t('allBrands')
-            ) : (
-              member.brands.map((brand) => brand.label).join(', ')
-            ),
+            ) : brandAccess === 'assigned' ? (
+              member.brands?.map((brand) => brand.label).join(', ')
+            ) : brandAccess === 'none' ? (
+              <span className="inline-flex flex-wrap items-center gap-2">
+                {t('noBrands')}
+                {canEdit ? (
+                  <Button
+                    label={t('assignBrands')}
+                    size={ButtonSize.INLINE}
+                    variant={ButtonVariant.LINK}
+                    withWrapper={false}
+                    onClick={() => onAssignBrands(member)}
+                  />
+                ) : null}
+              </span>
+            ) : undefined,
           },
           {
             id: 'active',

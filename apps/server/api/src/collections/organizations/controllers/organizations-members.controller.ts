@@ -36,7 +36,9 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
+import { isCloudDeployment } from '@genfeedai/config';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
+import { hasAllBrandAccess } from '@genfeedai/contracts/constants';
 import type { JsonApiCollectionResponse } from '@genfeedai/contracts/interfaces';
 import {
   MemberInvitationSerializer,
@@ -147,10 +149,12 @@ export class OrganizationsMembersController {
       return returnNotFound(this.constructorName, organizationId);
     }
 
+    // Without a role the invitation gets the default member role.
+    let roleKey: string = MemberRole.USER;
     if (inviteDto.roleId) {
-      const { roleKey } = await this.membersService.resolveRoleAssignment(
+      ({ roleKey } = await this.membersService.resolveRoleAssignment(
         inviteDto.roleId,
-      );
+      ));
       await this.assertMembershipChangeAllowed(request, user, organizationId, {
         nextRoleKey: roleKey,
       });
@@ -160,6 +164,7 @@ export class OrganizationsMembersController {
       organizationId,
       inviteDto.brandIds,
     );
+    await this.assertInvitationGrantsBrand(organizationId, roleKey, brandIds);
 
     const invitedByUserId = this.getInvitedByUserId(user, organization);
     const invitation = await this.invitationService.createInvitation({
@@ -265,6 +270,39 @@ export class OrganizationsMembersController {
     );
 
     return serializeSingle(request, MemberSerializer, updatedMember);
+  }
+
+  /**
+   * A hosted member outside the owner and admin roles reaches only the brands
+   * they are given, so an invitation without one would join them to nothing.
+   * An organization with no brand yet has none to give.
+   */
+  private async assertInvitationGrantsBrand(
+    organizationId: string,
+    roleKey: string,
+    brandIds: string[],
+  ): Promise<void> {
+    if (
+      brandIds.length > 0 ||
+      hasAllBrandAccess(roleKey) ||
+      !isCloudDeployment()
+    ) {
+      return;
+    }
+
+    const brand = await this.brandsService.findOne({
+      isDeleted: false,
+      organizationId,
+    });
+    if (brand) {
+      throw new HttpException(
+        {
+          detail: 'Pick at least one brand for this role',
+          title: 'Brands required',
+        },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
   }
 
   /**
