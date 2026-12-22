@@ -103,7 +103,7 @@ function compareLastRunDescending(
 }
 
 function AgentHubFacts({ section, strategy }: AgentHubFactsProps) {
-  const translate = useTranslations('common.automation.agentHub');
+  const translate = useTranslations('pages.automation.agentHub');
   const facts: string[] = [];
 
   if (section === 'all') {
@@ -156,7 +156,7 @@ function getNeedsYouAction(
 
 /** Labels why an agent needs you; healthy agents carry no badge. */
 function AgentHubStatusBadge({ strategy }: AgentHubStatusBadgeProps) {
-  const translate = useTranslations('common.automation.agentHub');
+  const translate = useTranslations('pages.automation.agentHub');
 
   if (!isNeedingAttention(strategy)) {
     return null;
@@ -201,7 +201,7 @@ function AgentHubActions({
   strategy,
 }: AgentHubActionsProps) {
   const { orgHref } = useOrgUrl();
-  const translate = useTranslations('common.automation.agentHub');
+  const translate = useTranslations('pages.automation.agentHub');
 
   const runNowAction: CollectionOverflowAction = {
     icon: <CirclePlay className="size-4" />,
@@ -326,7 +326,7 @@ function AgentHubRow({
 }
 
 export default function AgentHubPage() {
-  const translate = useTranslations('common.automation.agentHub');
+  const translate = useTranslations('pages.automation.agentHub');
   const translateTotal = useTranslations('ui.listTotals');
   const collectionScope = useCollectionScope();
   const { brandId, isReady, organizationId, pageScope } = collectionScope;

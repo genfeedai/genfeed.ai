@@ -5,8 +5,12 @@ import identityDefaults from '../../messages/en/pages/identityDefaults.json';
 import models from '../../messages/en/pages/models.json';
 import notificationChannels from '../../messages/en/pages/notificationChannels.json';
 import productEmailPreferences from '../../messages/en/pages/productEmailPreferences.json';
+import settings from '../../messages/en/pages/settings.json';
 
 const messages = {
+  settings: {
+    profile: settings.profile,
+  },
   about,
   costUsage,
   desktopSettings,

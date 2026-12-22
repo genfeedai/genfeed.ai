@@ -54,7 +54,7 @@ function isAgentThreadMode(value: string): value is AgentThreadMode {
 }
 
 export default function SettingsProfilePage() {
-  const translate = useTranslations('common');
+  const translate = useTranslations('pages.settings.profile');
   const { user, isLoaded } = useAuthUser();
   const { currentUser, mutateUser } = useCurrentUser();
   const { setTheme, theme } = useTheme();
@@ -133,10 +133,10 @@ export default function SettingsProfilePage() {
       setLocale(value as AppLocale);
 
       if (await patchSettings({ locale: value as AppLocale })) {
-        notifications.success(translate('settings.profile.language.saved'));
+        notifications.success(translate('language.saved'));
       } else {
         setLocale(previousLocale);
-        notifications.error(translate('settings.profile.language.saveError'));
+        notifications.error(translate('language.saveError'));
       }
     },
     [activeLocale, notifications, patchSettings, setLocale, translate],
@@ -161,32 +161,27 @@ export default function SettingsProfilePage() {
       : DEFAULT_THEME;
   return (
     <div className="flex flex-col gap-10">
-      <SettingsSection title={translate('settings.profile.sections.profile')}>
-        <SettingsRow
-          htmlFor="personal-name"
-          label={translate('settings.profile.fields.name')}
-        >
+      <SettingsSection title={translate('sections.profile')}>
+        <SettingsRow htmlFor="personal-name" label={translate('fields.name')}>
           <SettingsProfileNameField
             key={user?.fullName ?? ''}
             id="personal-name"
             name={user?.fullName ?? ''}
           />
         </SettingsRow>
-        <SettingsRow label={translate('settings.profile.fields.email')}>
+        <SettingsRow label={translate('fields.email')}>
           <span className="text-sm">
             {user?.primaryEmailAddress?.emailAddress ||
-              translate('settings.profile.fields.notSet')}
+              translate('fields.notSet')}
           </span>
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection
-        title={translate('settings.profile.sections.preferences')}
-      >
+      <SettingsSection title={translate('sections.preferences')}>
         <SettingsRow
           htmlFor="personal-locale"
           id={PERSONAL_SETTINGS_ANCHOR.LANGUAGE}
-          label={translate('settings.profile.language.label')}
+          label={translate('language.label')}
         >
           <Select
             disabled={isSaving}
@@ -194,14 +189,12 @@ export default function SettingsProfilePage() {
             value={locale}
           >
             <SelectTrigger
-              aria-label={translate('settings.profile.language.label')}
+              aria-label={translate('language.label')}
               id="personal-locale"
               className="w-full"
               data-testid="personal-locale-trigger"
             >
-              <SelectValue
-                placeholder={translate('settings.profile.language.placeholder')}
-              />
+              <SelectValue placeholder={translate('language.placeholder')} />
             </SelectTrigger>
             <SelectContent>
               {SELECTABLE_LOCALES.map((selectableLocale) => (
@@ -216,7 +209,7 @@ export default function SettingsProfilePage() {
         <SettingsRow
           htmlFor="personal-appearance"
           id={PERSONAL_SETTINGS_ANCHOR.APPEARANCE}
-          label={translate('settings.profile.appearance.label')}
+          label={translate('appearance.label')}
         >
           <Select
             disabled={isSaving}
@@ -224,21 +217,17 @@ export default function SettingsProfilePage() {
             value={selectedTheme}
           >
             <SelectTrigger
-              aria-label={translate('settings.profile.appearanceAriaLabel')}
+              aria-label={translate('appearanceAriaLabel')}
               id="personal-appearance"
               className="w-full"
               data-testid="personal-appearance-trigger"
             >
-              <SelectValue
-                placeholder={translate(
-                  'settings.profile.appearance.placeholder',
-                )}
-              />
+              <SelectValue placeholder={translate('appearance.placeholder')} />
             </SelectTrigger>
             <SelectContent>
               {THEME_PREFERENCES.map((preference) => (
                 <SelectItem key={preference} value={preference}>
-                  {translate(`settings.profile.theme.${preference}`)}
+                  {translate(`theme.${preference}`)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -253,20 +242,18 @@ export default function SettingsProfilePage() {
         onChange={(patch) => {
           void patchSettings(patch).then((isSaved) => {
             if (!isSaved) {
-              notifications.error(
-                translate('settings.profile.defaultModels.saveError'),
-              );
+              notifications.error(translate('defaultModels.saveError'));
             }
           });
         }}
         settings={currentUser?.settings}
       />
 
-      <SettingsSection title={translate('settings.profile.sections.agent')}>
+      <SettingsSection title={translate('sections.agent')}>
         <SettingsRow
-          description={translate(`settings.profile.agentModeHelp.${agentMode}`)}
+          description={translate(`agentModeHelp.${agentMode}`)}
           htmlFor="personal-agent-mode"
-          label={translate('settings.profile.agentMode.label')}
+          label={translate('agentMode.label')}
         >
           <Select
             disabled={isSaving}
@@ -278,23 +265,17 @@ export default function SettingsProfilePage() {
             value={agentMode}
           >
             <SelectTrigger
-              aria-label={translate(
-                'settings.profile.agentMode.fieldAriaLabel',
-              )}
+              aria-label={translate('agentMode.fieldAriaLabel')}
               id="personal-agent-mode"
               className="w-full"
               data-testid="personal-agent-mode-trigger"
             >
-              <SelectValue
-                placeholder={translate(
-                  'settings.profile.agentMode.placeholder',
-                )}
-              />
+              <SelectValue placeholder={translate('agentMode.placeholder')} />
             </SelectTrigger>
             <SelectContent>
               {Object.values(AgentThreadMode).map((mode) => (
                 <SelectItem key={mode} value={mode}>
-                  {translate(`settings.profile.agentModeOption.${mode}`)}
+                  {translate(`agentModeOption.${mode}`)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -308,9 +289,7 @@ export default function SettingsProfilePage() {
             void patchSettings({ isMcpApprovalRequired: isRequired }).then(
               (isSaved) => {
                 if (!isSaved) {
-                  notifications.error(
-                    translate('settings.profile.mcpApproval.saveError'),
-                  );
+                  notifications.error(translate('mcpApproval.saveError'));
                 }
               },
             );

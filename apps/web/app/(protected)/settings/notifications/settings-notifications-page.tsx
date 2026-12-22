@@ -24,7 +24,8 @@ const WORKFLOW_EMAIL_KEY = ['users', 'email-preferences', 'workflow'] as const;
 const AGENT_EMAIL_KEY = ['users', 'email-preferences', 'agent'] as const;
 
 export default function SettingsNotificationsPage() {
-  const translate = useTranslations('common');
+  const translate = useTranslations('pages.settings.profile');
+  const translateCommon = useTranslations('common');
   const { isLoaded } = useAuthUser();
   const notifications = NotificationsService.getInstance();
   const getUsersService = useAuthedService((token: string) =>
@@ -97,9 +98,7 @@ export default function SettingsNotificationsPage() {
       } catch (error: unknown) {
         logger.error('Failed to update workflow email preference', error);
         setCachedPreference(WORKFLOW_EMAIL_KEY, previousValue);
-        notifications.error(
-          translate('settings.profile.workflowEmail.saveError'),
-        );
+        notifications.error(translate('workflowEmail.saveError'));
       } finally {
         setIsSavingWorkflow(false);
       }
@@ -126,7 +125,7 @@ export default function SettingsNotificationsPage() {
       } catch (error: unknown) {
         logger.error('Failed to update agent email preference', error);
         setCachedPreference(AGENT_EMAIL_KEY, previousValue);
-        notifications.error(translate('settings.profile.agentEmail.saveError'));
+        notifications.error(translate('agentEmail.saveError'));
       } finally {
         setIsSavingAgent(false);
       }
@@ -147,12 +146,12 @@ export default function SettingsNotificationsPage() {
   return (
     <SettingsSection
       id={PERSONAL_SETTINGS_ANCHOR.EMAIL_NOTIFICATIONS}
-      title={translate('settings.profile.workflowEmail.cardTitle')}
+      title={translate('workflowEmail.cardTitle')}
     >
       <div className="flex flex-col gap-5">
         <SettingSwitch
-          label={translate('settings.profile.workflowEmail.label')}
-          description={translate('settings.profile.workflowEmail.description')}
+          label={translate('workflowEmail.label')}
+          description={translate('workflowEmail.description')}
           isChecked={isWorkflowNotificationsEmail ?? false}
           isDisabled={
             isSavingWorkflow || isWorkflowNotificationsEmail === undefined
@@ -165,11 +164,9 @@ export default function SettingsNotificationsPage() {
         {workflowPreferenceQuery.isError ? (
           <Alert variant="warning">
             <div className="flex items-center justify-between gap-3">
-              <span>
-                {translate('settings.profile.workflowEmail.loadError')}
-              </span>
+              <span>{translate('workflowEmail.loadError')}</span>
               <Button
-                label={translate('actions.retry')}
+                label={translateCommon('actions.retry')}
                 onClick={() => void refetchWorkflowPreference()}
                 size={ButtonSize.SM}
                 variant={ButtonVariant.SECONDARY}
@@ -178,8 +175,8 @@ export default function SettingsNotificationsPage() {
           </Alert>
         ) : null}
         <SettingSwitch
-          label={translate('settings.profile.agentEmail.label')}
-          description={translate('settings.profile.agentEmail.description')}
+          label={translate('agentEmail.label')}
+          description={translate('agentEmail.description')}
           isChecked={isAgentNotificationsEmail ?? false}
           isDisabled={isSavingAgent || isAgentNotificationsEmail === undefined}
           isLoading={agentPreferenceQuery.isPending}
@@ -190,9 +187,9 @@ export default function SettingsNotificationsPage() {
         {agentPreferenceQuery.isError ? (
           <Alert variant="warning">
             <div className="flex items-center justify-between gap-3">
-              <span>{translate('settings.profile.agentEmail.loadError')}</span>
+              <span>{translate('agentEmail.loadError')}</span>
               <Button
-                label={translate('actions.retry')}
+                label={translateCommon('actions.retry')}
                 onClick={() => void refetchAgentPreference()}
                 size={ButtonSize.SM}
                 variant={ButtonVariant.SECONDARY}

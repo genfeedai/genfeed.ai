@@ -15,9 +15,9 @@ vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
 }));
 
 function LanguageLabel() {
-  const translate = useTranslations('common.settings.profile.language');
+  const translate = useTranslations('ui.rowSidebar.fields');
 
-  return <span>{translate('label')}</span>;
+  return <span>{translate('language')}</span>;
 }
 
 function Picker() {

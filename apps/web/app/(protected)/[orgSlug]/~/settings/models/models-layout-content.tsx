@@ -44,7 +44,7 @@ export default function ModelsLayoutContent({
   const translate = useTranslations('pages.organizationSettings.modelsLayout');
 
   const translateCustomModels = useTranslations(
-    'common.settings.organizationCustomModels',
+    'pages.settings.organizationCustomModels',
   );
   const translateFilters = useTranslations('pages.models');
   const pathname = usePathname();

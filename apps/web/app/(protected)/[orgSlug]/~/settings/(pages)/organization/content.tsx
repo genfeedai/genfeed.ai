@@ -43,7 +43,7 @@ function normalizeSelectableLocale(stored?: AppLocale | null): AppLocale {
 }
 
 export default function SettingsOrganizationPage() {
-  const translate = useTranslations('common.settings.organizationLanguage');
+  const translate = useTranslations('pages.settings.organizationLanguage');
   const translateMultiOrg = useTranslations('common.settings.multiOrg');
   const { organizationId, isReady } = useBrand();
   const { settings, updateSettings } = useOrganization();

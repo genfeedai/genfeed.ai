@@ -27,7 +27,7 @@ export default function SettingsChatAppConnect({
   onConnected,
   platform,
 }: SettingsChatAppConnectProps) {
-  const translate = useTranslations('common.settings.profile.chatApps');
+  const translate = useTranslations('pages.settings.profile.chatApps');
   const locale = useLocale();
   const { userId } = useAuthIdentity();
   const label = formatChatAppLabel(platform) ?? platform;

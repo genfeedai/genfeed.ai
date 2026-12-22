@@ -64,7 +64,7 @@ const ORGANIZATION_AUTOMATION_SKELETON_KEYS = [
  * global view: every brand's automation entry points in one place.
  */
 export default function OrganizationAutomationOverviewPage() {
-  const translate = useTranslations('common.automation.organizationOverview');
+  const translate = useTranslations('pages.automation.organizationOverview');
   const { brands, isReady } = useBrand();
   const { orgSlug } = useOrgUrl();
 
@@ -151,7 +151,7 @@ export default function OrganizationAutomationOverviewPage() {
 function OrganizationAutomationBrandCard({
   brand,
 }: OrganizationAutomationBrandCardProps) {
-  const translate = useTranslations('common.automation.organizationOverview');
+  const translate = useTranslations('pages.automation.organizationOverview');
   const facts = [
     `@${brand.slug}`,
     brand.totalCredentials > 0

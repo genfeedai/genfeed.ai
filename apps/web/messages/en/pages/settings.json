@@ -1,0 +1,734 @@
+{
+  "members": {
+    "allBrands": "All brands",
+    "columnBrands": "Brands",
+    "columnMember": "Member",
+    "inlineEdit": {
+      "editMember": "Edit member",
+      "email": "Email",
+      "role": "Role",
+      "selectRole": "Select role",
+      "loadingRoles": "Loading roles…",
+      "retryRoles": "Retry loading roles",
+      "brands": "Brands",
+      "status": "Status",
+      "activeMember": "Active member",
+      "active": "Active",
+      "inactive": "Inactive",
+      "joined": "Joined",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Member saved",
+      "saveFailed": "Could not save member. Please try again.",
+      "loadRolesFailed": "Could not load roles. Please try again.",
+      "allBrands": "All brands",
+      "allBrandsHint": "Owners and admins can access all brands. Assignments are kept for future role changes.",
+      "brandSelectionHint": "No selection gives access to all brands.",
+      "membersTitle": "Members",
+      "inviteMember": "Invite Member"
+    },
+    "search": "Search members"
+  },
+  "organizationIdentity": {
+    "editHandle": "Edit organization handle",
+    "editName": "Edit organization name",
+    "generateLogo": "Generate logo",
+    "generateLogoFailed": "Could not generate a logo. Try again.",
+    "handleHint": "Used in your organization URL. Changing it updates the URL for everyone in this organization.",
+    "handleInvalid": "Use 2–48 lowercase letters, numbers or hyphens. Start and end with a letter or number.",
+    "logoAlt": "{label} logo",
+    "nameRequired": "Enter an organization name.",
+    "ownerOnly": "Only the organization owner can edit its name and handle.",
+    "saveFailed": "Could not save the organization. Try again.",
+    "saved": "Organization updated.",
+    "savedRefreshFailed": "Organization saved. Reload the page to refresh the organization switcher.",
+    "title": "Organization",
+    "uploadLogo": "Upload logo"
+  },
+  "apiKeys": {
+    "actions": {
+      "back": "Back",
+      "cancel": "Cancel",
+      "cleanUp": "Clean up",
+      "cleanUpCount": "Clean up ({count})",
+      "continue": "Continue",
+      "copy": "Copy",
+      "create": "Create key",
+      "done": "Done",
+      "revoke": "Revoke",
+      "rotate": "Rotate",
+      "search": "Search keys"
+    },
+    "cleanup": {
+      "description": "Keys that expired, were never used, or have been idle for 30 days. A revoked key stops working at once and cannot come back.",
+      "expired": "Expired {date}",
+      "idle": "Not used for {days} days",
+      "neverUsed": "Never used, created {days} days ago",
+      "nothing": "Every key is in use. Nothing to clean up.",
+      "revoke": "Revoke {count, plural, one {# key} other {# keys}}",
+      "title": "Clean up keys"
+    },
+    "columns": {
+      "access": "Access",
+      "key": "Key",
+      "lastUsed": "Last used",
+      "name": "Name",
+      "status": "Status"
+    },
+    "create": {
+      "description": "For an agent or app that calls Genfeed.",
+      "steps": {
+        "content": "Content",
+        "name": "Name",
+        "publishing": "Publishing",
+        "scope": "Scope"
+      },
+      "title": "Create Genfeed key"
+    },
+    "empty": {
+      "description": "A key lets an agent or app call Genfeed.",
+      "noMatch": "No keys match",
+      "title": "No keys yet"
+    },
+    "errors": {
+      "copy": "Failed to copy API key",
+      "create": "Failed to create API key",
+      "load": "Failed to load API keys",
+      "noPermission": "A key needs at least one permission. Revoke it instead.",
+      "revoke": "Failed to revoke API key",
+      "revokeSome": "{failed, plural, one {# key} other {# keys}} could not be revoked",
+      "rotate": "Failed to rotate API key",
+      "update": "Failed to save the permissions"
+    },
+    "fields": {
+      "allBrands": "All brands",
+      "allowedIps": "Allowed IPs",
+      "allowedIpsPlaceholder": "203.0.113.10, 203.0.113.11",
+      "brandAccess": "Brand access",
+      "description": "Description",
+      "descriptionPlaceholder": "Used by local MCP server",
+      "expires": "Expires",
+      "keyName": "Key name",
+      "keyNamePlaceholder": "MCP Server",
+      "onlyBrand": "Only {brand}",
+      "rateLimit": "Rate limit",
+      "rateLimitPlaceholder": "60",
+      "scopePreset": "Scope preset"
+    },
+    "list": {
+      "count": "{count} of {max} keys",
+      "countFull": "{count} of {max} keys. Revoke one to create another.",
+      "never": "Never",
+      "untitled": "Untitled key"
+    },
+    "panel": {
+      "brands": "Brands",
+      "created": "Created",
+      "key": "Key",
+      "noTail": "Made before Genfeed kept the last 4 characters. Rotate it to see them.",
+      "perMinute": "{count} / min",
+      "permissions": "Permissions",
+      "shownOnce": "The full key is shown once, when it is created or rotated."
+    },
+    "permissions": {
+      "groups": {
+        "brands": "Brands",
+        "content": "Content",
+        "insights": "Insights",
+        "models3d": "3D models",
+        "publishing": "Publishing"
+      },
+      "levels": {
+        "none": "None",
+        "read": "Read",
+        "write": "Write"
+      },
+      "resources": {
+        "ads": "Ad accounts",
+        "analytics": "Analytics",
+        "articles": "Articles",
+        "brands": "Brands and brand context",
+        "connected-accounts": "Connected accounts",
+        "credits": "Credits",
+        "direct-publishing": "Direct publishing",
+        "images": "Images",
+        "models3d": "3D model renders",
+        "post-drafts": "Post drafts",
+        "post-scheduling": "Post scheduling",
+        "posts": "Posts",
+        "prompts": "Prompts",
+        "publish-approvals": "Publish approvals",
+        "videos": "Videos"
+      }
+    },
+    "presets": {
+      "content": "Content",
+      "contentHint": "Create and draft",
+      "custom": "Custom · {count}",
+      "customFilter": "Custom",
+      "mcp": "MCP",
+      "mcpHint": "For AI agents",
+      "read": "Read only",
+      "readHint": "Look, never change"
+    },
+    "reveal": {
+      "created": "Key created",
+      "notice": "This is the only time the full key is shown. After you close this, Genfeed shows only its last 4 characters.",
+      "rotated": "Key rotated"
+    },
+    "revoke": {
+      "message": "Anything using this key stops working at once. This cannot be undone.",
+      "title": "Revoke {label}?"
+    },
+    "rotate": {
+      "confirm": "Rotate key",
+      "description": "The key ending {lastFour} stops working at once. You get a new key with the same name, permissions and limits, shown once.",
+      "descriptionNoTail": "This key stops working at once. You get a new key with the same name, permissions and limits, shown once.",
+      "expired": "This key expired on {date} and a rotated key keeps that date, so the new one would be expired too. Revoke it and create a new key instead.",
+      "title": "Rotate {label}?"
+    },
+    "status": {
+      "active": "Active",
+      "expired": "Expired",
+      "expiring": "Expiring"
+    },
+    "success": {
+      "copied": "API key copied",
+      "created": "API key created",
+      "revoked": "API key revoked",
+      "revokedMany": "{count, plural, one {# key} other {# keys}} revoked",
+      "rotated": "API key rotated"
+    },
+    "title": "Genfeed API keys"
+  },
+  "brandMove": {
+    "cancel": "Cancel",
+    "close": "Close",
+    "description": "Each brand takes its content, connected accounts, and workflows with it. Members who only have access through this organization lose access. This cannot be easily undone.",
+    "destinationLabel": "Destination organization",
+    "destinationPlaceholder": "Choose an organization",
+    "batchAllFailed": "{count, plural, one {Couldn't move # brand.} other {Couldn't move # brands.}}",
+    "batchMoved": "{count, plural, one {Moved # brand.} other {Moved # brands.}}",
+    "batchPartial": "{moved, plural, one {Moved # brand} other {Moved # brands}}; {failed} couldn't be moved.",
+    "checkFailed": "Couldn't check this brand.",
+    "membersLost": "{count, plural, one {# member lost access.} other {# members lost access.}}",
+    "membersWillLose": "{count, plural, one {# member will lose access.} other {# members will lose access.}}",
+    "moveFailed": "Couldn't move this brand.",
+    "moveMany": "Move {count} brands",
+    "moveNone": "Move",
+    "moveOne": "Move 1 brand",
+    "moveSelected": "Move {count} selected",
+    "onlyBrand": "An organization keeps at least one brand, so its last brand can't be moved.",
+    "personasWillReset": "{count, plural, one {# shared character will be limited to this brand only.} other {# shared characters will be limited to this brand only.}}",
+    "rowAction": "Move Brand",
+    "schedulesWillPause": "{count, plural, one {# schedule will pause until someone saves it again.} other {# schedules will pause until someone saves them again.}}",
+    "setupFailed": "Couldn't start the move. Please try again.",
+    "status": {
+      "blocked": "Blocked",
+      "checking": "Checking",
+      "failed": "Failed",
+      "moved": "Moved",
+      "moving": "Processing",
+      "ready": "Ready"
+    },
+    "titleMany": "Move {count} brands to another organization",
+    "titleOne": "Move 1 brand to another organization",
+    "workflowsMove": "{count, plural, one {# dedicated workflow moves with it.} other {# dedicated workflows move with it.}}",
+    "processing": "The move is processing in the background. You can close this dialog.",
+    "reconnecting": "Checking progress. The move continues while the connection recovers."
+  },
+  "integrations": {
+    "byokUpgrade": {
+      "action": "Get Pro",
+      "description": "Upgrade to Pro to run generations on your own provider keys with no credit charge and no usage fee.",
+      "title": "Bring your own keys is included from Pro"
+    }
+  },
+  "memory": {
+    "actions": {
+      "archive": "Archive",
+      "edit": "Edit",
+      "history": "History",
+      "promote": "Promote Skill",
+      "reject": "Reject promotion",
+      "viewSubscription": "View subscription"
+    },
+    "billedTitle": "Organization memory is a billed feature",
+    "columns": {
+      "author": "Author",
+      "created": "Created",
+      "memory": "Memory",
+      "scope": "Scope",
+      "status": "Status"
+    },
+    "description": "Brand and organization memory the agent was taught. Personal entries stay private until promoted.",
+    "edit": {
+      "cancel": "Cancel",
+      "contentLabel": "Memory",
+      "currentBadge": "Current",
+      "description": "Saving adds a new revision. Earlier revisions stay in the history.",
+      "historyEmpty": "No earlier revisions",
+      "historyLoadFailed": "Could not load the revision history",
+      "historyTitle": "Revision history",
+      "kind": {
+        "correction": "Correction",
+        "legacy_snapshot": "Before revisions",
+        "original": "Original"
+      },
+      "loadMore": "Show older revisions",
+      "reasonLabel": "Why is this changing?",
+      "reasonPlaceholder": "The launch date moved to the 14th",
+      "revisionLine": "Revision {revision}",
+      "save": "Save correction",
+      "title": "Edit memory"
+    },
+    "empty": "No shared memory yet",
+    "error": {
+      "conflict": "This memory changed since you opened it. Reload and try again.",
+      "correct": "Could not save the correction",
+      "load": "Could not load organization memory",
+      "update": "Could not update that memory entry"
+    },
+    "notifications": {
+      "archived": "Memory archived",
+      "corrected": "Memory corrected",
+      "loadFailed": "Failed to load organization memory",
+      "promoted": "Memory promoted to a skill",
+      "rejected": "Promotion rejected"
+    },
+    "scope": {
+      "brand": "Brand",
+      "org": "Organization",
+      "unknown": "Unknown"
+    },
+    "status": {
+      "active": "Active",
+      "promoted": "Promoted"
+    },
+    "table": "Shared memory",
+    "unknownAuthor": "Unknown"
+  },
+  "policy": {
+    "advancedRouting": {
+      "autoOption": "Auto",
+      "cardLabel": "Advanced Routing",
+      "exposeDescription": "Enable explicit planner, generation, and review model routing controls for advanced operators.",
+      "exposeLabel": "Expose Raw Model Overrides",
+      "generationModelDescription": "Image and video fallback when the generate card does not pick one.",
+      "generationModelLabel": "Generation Model",
+      "offHint": "Keep this off for most teams. Budget / Balanced / High Quality is the default control surface.",
+      "reviewModelDescription": "Text review pass for generated copy.",
+      "reviewModelLabel": "Review Model",
+      "thinkingModelDescription": "Chat and planner LLM. Auto uses the Admin text default.",
+      "thinkingModelLabel": "Thinking Model",
+      "unresolvedModelNotice": "Saved model \"{model}\" isn't showing in the list right now. Choose a replacement, or Auto to clear it.",
+      "unresolvedModelOption": "Unavailable model ({model})"
+    }
+  },
+  "publishingCaps": {
+    "cardLabel": "Daily publishing caps",
+    "helpText": "Max published posts per connected account per UTC day. A thread counts as one post.",
+    "hint": {
+      "credits": "Up to {max} with credits. A plan raises it to {planMax}.",
+      "plan": "Up to {max} on your plan.",
+      "trial": "Locked until your first payment",
+      "unmetered": "Set how many posts each account may publish per day. 0 = no cap."
+    },
+    "locked": "Locked",
+    "noCap": "No cap",
+    "notice": {
+      "choosePlan": "Choose a plan",
+      "creditsBody": "Credits cover every post, X included. A plan raises how high these sliders go.",
+      "creditsTitle": "Want to post more?",
+      "trial": "Publishing and scheduling start with your first payment. A plan or a credit pack unlocks these sliders; your drafts stay saved."
+    },
+    "perDay": "{count} / day",
+    "platforms": {
+      "instagram": "Instagram",
+      "tiktok": "TikTok",
+      "twitter": "X",
+      "youtube": "YouTube"
+    },
+    "saveFailed": "Failed to save publishing caps",
+    "saved": "Publishing caps saved",
+    "saving": "Saving…"
+  },
+  "profile": {
+    "appearanceAriaLabel": "Appearance",
+    "fields": {
+      "email": "Email",
+      "name": "Name",
+      "notSet": "Not set",
+      "nameRequired": "Enter a name.",
+      "nameSaveError": "Could not save your name.",
+      "nameSaved": "Name saved."
+    },
+    "videoEmail": {
+      "description": "Send an email when a video generation completes or fails.",
+      "label": "Video Emails"
+    },
+    "agentEmail": {
+      "description": "Send an email when an agent run fails.",
+      "label": "Agent Emails",
+      "loadError": "Agent email preference could not be loaded.",
+      "saveError": "Failed to save your agent email preference."
+    },
+    "homeApp": {
+      "fieldAriaLabel": "Home app",
+      "label": "Home app"
+    },
+    "rail": {
+      "label": "Rail",
+      "reset": "Reset rail to default"
+    },
+    "defaultModels": {
+      "title": "Default models",
+      "description": "Only for you. Each task starts on the model you pick here, in every brand. Work that runs on a schedule keeps the brand’s models.",
+      "picker": "Choose models myself",
+      "pickerDescription": "Shows the model picker and detailed settings when you ask for something. Off: Genfeed picks the best model.",
+      "inherit": "Use the brand or organization default",
+      "retired": "Retired",
+      "retiredHelp": "This model is no longer available. Pick another one.",
+      "saveError": "Could not save the model",
+      "copywriting": "Copywriting",
+      "copywritingDescription": "Posts, captions, articles, scripts, threads and hooks.",
+      "rewriting": "Rewriting and edits",
+      "rewritingDescription": "Shortens, fixes or changes existing text.",
+      "image": "Image",
+      "imageEdit": "Image edits",
+      "video": "Video",
+      "imageToVideo": "Image-to-Video",
+      "voice": "Voice",
+      "music": "Music"
+    },
+    "mcpApproval": {
+      "cardTitle": "MCP approvals",
+      "label": "Require approval for MCP requests",
+      "switchDescription": "On: image, video and other credit-spending MCP requests wait for approval. Off: they run straight away. Credit checks and quotes still apply. Publishing and scheduling never wait here: your agent asks you to confirm in the conversation. Sending messages and replies always waits.",
+      "organizationRequired": "Your organization requires approval, so this stays on. An owner or admin can change that in organization settings.",
+      "confirm": "Lets your own credit-spending MCP requests run without approval",
+      "saveError": "Could not save your MCP approval setting."
+    },
+    "agentMode": {
+      "fieldAriaLabel": "Default agent mode",
+      "label": "Agent Mode",
+      "placeholder": "Select a default agent mode"
+    },
+    "workflowEmail": {
+      "cardTitle": "Email Notifications",
+      "description": "Send an email when a workflow completes or fails.",
+      "label": "Workflow Emails",
+      "loadError": "Workflow email preference could not be loaded.",
+      "saveError": "Failed to save your workflow email preference."
+    },
+    "sections": {
+      "profile": "Profile",
+      "preferences": "Preferences",
+      "agent": "Agent"
+    },
+    "language": {
+      "label": "Language",
+      "placeholder": "Select a language",
+      "saved": "Language saved.",
+      "saveError": "Could not save your language."
+    },
+    "appearance": {
+      "label": "Appearance",
+      "placeholder": "Select an appearance"
+    },
+    "theme": {
+      "dark": "Dark",
+      "light": "Light",
+      "system": "System"
+    },
+    "agentModeOption": {
+      "auto": "Auto",
+      "manual": "Manual",
+      "plan": "Plan"
+    },
+    "agentModeHelp": {
+      "auto": "Auto — the Agent generates, writes brand context, and runs gated actions without asking. Sending to people or publishing still confirms.",
+      "manual": "Manual — the Agent asks before spending credits, writing brand context, or running a gated action.",
+      "plan": "Plan — the Agent drafts a plan with a credit estimate and runs it only after you approve."
+    },
+    "chatApps": {
+      "title": "Chat apps",
+      "description": "Write to Genfeed from the chat apps you already use. Only accounts you connect here can act for you.",
+      "accounts": "Connected accounts",
+      "loadError": "Your chat accounts did not load.",
+      "tryAgain": "Try again",
+      "connectDescription": "Scan a code with your phone, or open the chat on this device.",
+      "connectAccount": "Connect {account}",
+      "connectXDescription": "Mention @GenfeedAI in a post or reply on X to start a private thread in {organization}. Anyone who can post from this account can start one.",
+      "connect": "Connect",
+      "newCode": "Get a new code",
+      "scanDescription": "Scan the code with your phone, or open {platform} on this device, then press Start in the chat or send the message that is already written there.",
+      "approveDescription": "Scan the code with your phone, or open {platform} on this device, then approve Genfeed there.",
+      "qr": "QR code that opens Genfeed in {platform}",
+      "open": "Open {platform}",
+      "waiting": "Waiting for {platform}. The code works until {time}.",
+      "confirmDescription": "{account} answered. Connect this account to {organization}?",
+      "confirm": "Connect account",
+      "cancel": "Cancel",
+      "connectedDescription": "{platform}, works in {organization}",
+      "disconnect": "Disconnect",
+      "disconnectAccount": "Disconnect {account}",
+      "disconnectError": "The account was not disconnected. Try again.",
+      "startError": "The code could not be created. Try again.",
+      "expired": "This code has expired.",
+      "taken": "This chat account is connected to another Genfeed account or workspace. Send /unlink in the chat first.",
+      "takenX": "This X account is connected to another Genfeed account or workspace. Disconnect it there first.",
+      "confirmError": "The account was not connected. Try again."
+    }
+  },
+  "skills": {
+    "versions": {
+      "title": "Versions",
+      "load": "Load versions",
+      "loading": "Loading versions…",
+      "older": "Load older",
+      "view": "View instructions for version {versionNumber}",
+      "version": "Version {versionNumber}",
+      "instructions": "Version instructions",
+      "emptyInstructions": "This version has empty instructions.",
+      "empty": "No readable versions.",
+      "unavailable": "Skill versions are unavailable."
+    },
+    "import": {
+      "action": "Import package",
+      "title": "Import a skill",
+      "description": "Import a personal, private skill from Markdown files or a ZIP package.",
+      "files": "Package files",
+      "slug": "Skill slug",
+      "sourceUrl": "Source URL",
+      "checksum": "Package checksum",
+      "submit": "Import skill",
+      "submitting": "Importing…",
+      "selectedFiles": "Selected files",
+      "packageHint": "Choose root SKILL.md and Markdown references, or one ZIP.",
+      "nestedHint": "Use ZIP for nested folders.",
+      "reset": "Refresh imported skills",
+      "failed": "The import could not be confirmed. Refresh the catalog before importing again.",
+      "detailsUnavailable": "The skill was imported, but its details could not be loaded. Refresh the catalog.",
+      "rejected": {
+        "validation": "The package was rejected. Correct the skill package and try again.",
+        "authentication": "Sign in again before importing a skill.",
+        "forbidden": "You do not have permission to import this package.",
+        "rateLimit": "Too many imports. Wait before trying again.",
+        "duplicate": "A personal skill already uses this slug. Choose another slug."
+      },
+      "errors": {
+        "SLUG": "Use a slug containing letters, numbers and hyphens, up to 160 characters.",
+        "SOURCE_URL": "Use an HTTP or HTTPS source URL without sign-in information.",
+        "CHECKSUM": "Enter a SHA-256 package checksum.",
+        "COUNT": "Choose no more than 128 files.",
+        "PATH": "Choose Markdown files with safe, unique filenames.",
+        "DIRECTORY": "Use a ZIP package for nested folders.",
+        "ROOT": "Choose one root SKILL.md, or one ZIP package.",
+        "SIZE": "The package exceeds the size limit or its archive is empty.",
+        "UTF8": "Markdown files must use UTF-8 text.",
+        "READ": "The package files could not be read. Select them again."
+      }
+    },
+    "actions": {
+      "archive": "Uninstall",
+      "customize": "Customize",
+      "customizing": "Customizing…",
+      "export": "Export",
+      "openAgent": "Open Agent",
+      "refresh": "Refresh",
+      "saveVariant": "Save variant",
+      "saving": "Saving…",
+      "testWithAgent": "Test",
+      "fork": "Fork",
+      "forking": "Forking…",
+      "saveSkill": "Save skill",
+      "openSamplePrompt": "Open sample prompt",
+      "getDesktop": "Get Desktop",
+      "runInTerminal": "Run In Terminal"
+    },
+    "catalog": {
+      "description": "Browse built-in, imported, and organization-owned content skills.",
+      "empty": "No skills yet. Create one or import one to get started.",
+      "emptyFiltered": "No skills match the current filters.",
+      "enableSkill": "Enable {name}",
+      "loading": "Loading skill catalog…",
+      "title": "Catalog",
+      "useDefaults": "Use default skills",
+      "useDefaultsDescription": "On: the agent runs the built-in default set. Off: only the skills you toggle below are active."
+    },
+    "detail": {
+      "coverage": "Coverage",
+      "coverageDescription": "{modalities} across {channels}.",
+      "definition": "Skill definition",
+      "definitionDescription": "Edit skills you can manage, or fork a permitted skill into your personal library.",
+      "empty": "Select a skill from the catalog to inspect its detail.",
+      "generalChannels": "general channels",
+      "stage": "Stage",
+      "stageDescription": "Designed for the {stage} step of the content workflow.",
+      "version": "v{version}",
+      "runsOn": {
+        "label": "Runs on",
+        "web": "Runs in the Agent, on web and in Desktop.",
+        "desktopOnWeb": "This skill renders on your computer with tools a browser tab cannot reach, such as Chrome and ffmpeg. Run it in Genfeed Desktop.",
+        "desktopInDesktop": "Runs in the Desktop terminal, in a Claude Code session on your computer. Claude Code asks before it runs a command or writes a file."
+      }
+    },
+    "errors": {
+      "authenticationUnavailable": "Authentication token unavailable",
+      "brandUnavailable": "The selected brand is unavailable for this settings route.",
+      "archiveFailed": "Failed to uninstall the selected skill.",
+      "customizeFailed": "Failed to create an organization-owned skill variant.",
+      "exportFailed": "Failed to export the selected skill.",
+      "loadFailed": "Failed to load the agent skill catalog.",
+      "updateFailed": "Failed to update the selected skill.",
+      "forkFailed": "Failed to fork the selected skill.",
+      "forkDetailsFailed": "The fork was created, but its details could not be loaded. Refresh the catalog.",
+      "fieldTooLong": "{field} must contain no more than {maximum} characters."
+    },
+    "fields": {
+      "defaultInstructions": "Default instructions",
+      "description": "Description",
+      "name": "Name",
+      "systemPromptHelp": "The exact text injected into the agent system prompt at runtime. Falls back to Default instructions if empty.",
+      "systemPromptPlaceholder": "Leave empty to use Default instructions above",
+      "systemPromptTemplate": "Advanced: System Prompt Template"
+    },
+    "filters": {
+      "menu": "Filters",
+      "clear": "Clear filters",
+      "all": "All",
+      "activeCount": "{count, plural, one {# active filter} other {# active filters}}",
+      "modality": {
+        "menuLabel": "Modality",
+        "all": "All",
+        "audio": "Audio",
+        "image": "Image",
+        "text": "Text",
+        "video": "Video"
+      },
+      "source": {
+        "menuLabel": "Source",
+        "all": "All",
+        "builtIn": "Built-in",
+        "custom": "Custom",
+        "customized": "Customized",
+        "imported": "Imported"
+      },
+      "stage": {
+        "menuLabel": "Stage",
+        "all": "All",
+        "analysis": "Analysis",
+        "creation": "Creation",
+        "planning": "Planning",
+        "publishing": "Publishing",
+        "research": "Research",
+        "review": "Review"
+      },
+      "search": {
+        "label": "Search skills",
+        "placeholder": "Search skills"
+      },
+      "runsOn": {
+        "menuLabel": "Runs on",
+        "all": "All",
+        "web": "Web",
+        "desktop": "Desktop"
+      }
+    },
+    "heading": "Skills",
+    "thisBrand": "this brand",
+    "thisChannel": "this channel",
+    "title": "Brand content behavior for {brand}",
+    "table": {
+      "enabled": "Enabled",
+      "modality": "Modality",
+      "name": "Name",
+      "source": "Source",
+      "stage": "Stage",
+      "runsOn": "Runs on"
+    },
+    "samplePrompt": "Help me explore a small {channel} example for the skill named {name}.",
+    "runsOn": {
+      "web": "Web",
+      "desktop": "Desktop"
+    },
+    "terminal": {
+      "title": "Run {name} in the terminal",
+      "description": "A Claude Code session on this computer, opened on the skill. Closing this window ends the session.",
+      "missingTitle": "{count, plural, one {A program this skill needs is missing} other {Programs this skill needs are missing}}",
+      "missingBody": "Nothing has started. Install {count, plural, one {it} other {them}} with the command below, then check again.",
+      "notInstalled": "Not installed",
+      "tooOld": "Too old: {version} found, {minimum} or newer needed",
+      "copyCommand": "Copy the install command for {label}",
+      "checkAgain": "Check again"
+    }
+  },
+  "organizationAutomation": {
+    "title": "Breakouts and brand checks",
+    "adminOnly": "Only owners and admins can change these settings.",
+    "loading": "Loading settings…",
+    "saving": "Saving…",
+    "saved": "Setting saved.",
+    "saveFailed": "Could not save the setting. Try again.",
+    "breakoutResponses": {
+      "label": "Breakout responses",
+      "description": "When one of your posts takes off, draft responses while it is still hot. Spends credits within your strategy budgets. Drafts wait for review.",
+      "confirm": "Spends credits to draft responses when a post takes off"
+    },
+    "breakoutAutoPublish": {
+      "label": "Breakout auto-publish",
+      "description": "Let a response that passes every check schedule itself. That includes your brand rules, the quality gate and the fact check. Off keeps every response as a draft for review.",
+      "confirm": "Lets a response schedule itself without your review",
+      "requiresResponses": "Turn on breakout responses first."
+    },
+    "breakoutDrafts": {
+      "label": "Breakout drafts",
+      "description": "When one of your posts takes off, save it as a draft for each of your other connected channels. Spends no credits. Drafts are never scheduled or published.",
+      "confirm": "Saves a draft for every other connected channel when a post takes off"
+    },
+    "brandVision": {
+      "label": "Brand vision checks",
+      "description": "Read your images and videos for required text, logos and products before they can be approved.",
+      "confirm": "Spends credits on every image and video check",
+      "cost": "Costs about $0.005 per image, charged in credits."
+    }
+  },
+  "organizationMcpApproval": {
+    "title": "MCP approvals",
+    "label": "Require approval for MCP requests",
+    "switchDescription": "On: image, video and other credit-spending MCP requests wait for approval. Off: members who also turn it off for themselves run them straight away. Credit checks and quotes still apply. Publishing and scheduling never wait here: your agent asks you to confirm in the conversation. Sending messages and replies always waits.",
+    "risk": "Members who also turn this off for themselves can spend your organization's credits from an MCP client without anyone approving first.",
+    "confirm": "Changes whether members' credit-spending MCP requests wait for approval",
+    "adminOnly": "Only owners and admins can change this setting.",
+    "loading": "Loading settings…",
+    "saving": "Saving…",
+    "saved": "Setting saved.",
+    "saveFailed": "Could not save the setting. Try again."
+  },
+  "organizationCustomModels": {
+    "title": "Custom Models",
+    "controlsHeading": "Custom models are connected",
+    "nsfw": {
+      "label": "Reveal NSFW assets from custom models",
+      "description": "When enabled, sensitive assets from your custom models can be revealed in brand library views. When off, they stay blurred.",
+      "adminOnly": "Only owners and admins can change this setting."
+    },
+    "saveFailed": "Could not save this setting. Try again.",
+    "loading": "Loading custom model settings…",
+    "cta": {
+      "title": "A custom model, trained for you",
+      "points": {
+        "consistent": "One character, style or product that stays the same across every asset.",
+        "trained": "Trained by our team on your reference material.",
+        "managed": "Hosted and managed for you. Nothing to install or maintain."
+      },
+      "action": "Book Call"
+    }
+  },
+  "organizationLanguage": {
+    "title": "Language",
+    "label": "Default language",
+    "placeholder": "Select a language"
+  }
+}

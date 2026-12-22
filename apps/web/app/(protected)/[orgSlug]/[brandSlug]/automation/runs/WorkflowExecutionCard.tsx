@@ -24,9 +24,9 @@ export default function WorkflowExecutionCard({
   execution,
   onCancel,
 }: WorkflowExecutionCardProps) {
-  const translate = useTranslations('common.automation.workflowExecutions');
+  const translate = useTranslations('pages.automation.workflowExecutions');
   const translateExecutions = useTranslations(
-    'common.automation.workflows.executions',
+    'pages.automation.workflows.executions',
   );
   const { href } = useOrgUrl();
   const isActive =

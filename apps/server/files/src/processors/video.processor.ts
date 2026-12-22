@@ -186,6 +186,7 @@ export class VideoProcessor extends WorkerHost {
 
       return { outputPath, s3Key, success: true };
     } catch (error: unknown) {
+      await this.ffmpegService.removeTempDir('resize', ingredientId);
       const message = getErrorMessage(error);
       this.logger.error(`Resize job failed: ${message}`);
       await this.webSocketService.emitError(
@@ -236,7 +237,11 @@ export class VideoProcessor extends WorkerHost {
         room,
       );
 
-      await this.ffmpegService.cleanupTempFiles(inputPath);
+      await this.ffmpegService.cleanupTempFiles(
+        inputPath,
+        path.join(tempPath, 'captions.srt'),
+        path.join(tempPath, 'captions.filter'),
+      );
       const result = {
         jobId: String(job.id),
         jobType: JOB_TYPES.ADD_CAPTIONS,
@@ -263,6 +268,7 @@ export class VideoProcessor extends WorkerHost {
       }
       return result;
     } catch (error: unknown) {
+      await this.ffmpegService.removeTempDir('captions', ingredientId);
       const message = getErrorMessage(error);
       this.logger.error(`Captions job failed: ${message}`);
       await this.webSocketService.emitError(
@@ -319,6 +325,7 @@ export class VideoProcessor extends WorkerHost {
       await this.ffmpegService.cleanupTempFiles(inputPath);
       return { outputPath, s3Key, success: true };
     } catch (error: unknown) {
+      await this.ffmpegService.removeTempDir('gif', ingredientId);
       const message = getErrorMessage(error);
       this.logger.error(`GIF conversion failed: ${message}`);
       await this.webSocketService.emitError(
@@ -397,6 +404,7 @@ export class VideoProcessor extends WorkerHost {
       });
       return { outputPath, s3Key, success: true };
     } catch (error: unknown) {
+      await this.ffmpegService.removeTempDir(name, ingredientId);
       const message = getErrorMessage(error);
       this.logger.error(`${name} job failed: ${message}`);
       await this.webSocketService.emitError(
@@ -459,6 +467,7 @@ export class VideoProcessor extends WorkerHost {
 
       return { outputPath, s3Key, success: true };
     } catch (error: unknown) {
+      await this.ffmpegService.removeTempDir('trim', ingredientId);
       const message = getErrorMessage(error);
       this.logger.error(`Trim job failed: ${message}`);
       await this.webSocketService.emitError(
@@ -534,6 +543,7 @@ export class VideoProcessor extends WorkerHost {
         url,
       };
     } catch (error: unknown) {
+      await this.ffmpegService.removeTempDir('clip-trim', ingredientId);
       const message = getErrorMessage(error);
       this.logger.error(`Clip trim job failed: ${message}`);
       await this.webSocketService.emitError(
@@ -604,6 +614,7 @@ export class VideoProcessor extends WorkerHost {
 
       return { outputPath, s3Key, success: true };
     } catch (error: unknown) {
+      await this.ffmpegService.removeTempDir('overlay', ingredientId);
       const message = getErrorMessage(error);
       this.logger.error(`Text overlay job failed: ${message}`);
       await this.webSocketService.emitError(
@@ -671,6 +682,7 @@ export class VideoProcessor extends WorkerHost {
       }
       return result;
     } catch (error: unknown) {
+      await this.ffmpegService.removeTempDir('portrait', ingredientId);
       const message = getErrorMessage(error);
       this.logger.error(`Portrait conversion failed: ${message}`);
       await this.webSocketService.emitError(
@@ -864,6 +876,10 @@ export class VideoProcessor extends WorkerHost {
         success: true,
       };
     } catch (error: unknown) {
+      // A directory the caller named is theirs to remove.
+      if (!params.outputDir) {
+        await this.ffmpegService.removeTempDir('frames', ingredientId);
+      }
       this.logger.error(`Extract frames failed for job ${job.id}:`, error);
       const message = getErrorMessage(error);
       await this.videoCompletionPublisher.publishFinalFailure(job, message);

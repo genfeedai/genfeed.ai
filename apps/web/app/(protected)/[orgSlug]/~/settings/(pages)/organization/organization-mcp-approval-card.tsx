@@ -24,7 +24,7 @@ import { useOrganization } from '@/hooks/data/organization/use-organization/use-
  * the settings PATCH; this card only mirrors it.
  */
 export default function OrganizationMcpApprovalCard() {
-  const translate = useTranslations('common.settings.organizationMcpApproval');
+  const translate = useTranslations('pages.settings.organizationMcpApproval');
   const { organizationId } = useBrand();
   const {
     isLoading: isSingleLoading,

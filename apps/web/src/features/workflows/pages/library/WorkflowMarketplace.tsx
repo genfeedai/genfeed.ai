@@ -31,7 +31,7 @@ const LOADING_ROWS = 5;
 
 /** The template catalog as a short pick list, for the Add workflow dialog. */
 export default function WorkflowMarketplace() {
-  const translate = useTranslations('common.automation.workflows.creation');
+  const translate = useTranslations('pages.automation.workflows.creation');
   const translateTemplates = useTranslations('pages.workflows.templates');
   const {
     state,

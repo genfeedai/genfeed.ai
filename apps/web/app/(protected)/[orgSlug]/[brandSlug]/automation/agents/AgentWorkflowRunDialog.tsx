@@ -116,7 +116,7 @@ export default function AgentWorkflowRunDialog({
   onSubmit,
   strategy,
 }: AgentWorkflowRunDialogProps) {
-  const translate = useTranslations('common.automation.workflowRun');
+  const translate = useTranslations('pages.automation.workflowRun');
   const [topic, setTopic] = useState('');
   const [prompt, setPrompt] = useState('');
   const [referenceImage, setReferenceImage] = useState('');

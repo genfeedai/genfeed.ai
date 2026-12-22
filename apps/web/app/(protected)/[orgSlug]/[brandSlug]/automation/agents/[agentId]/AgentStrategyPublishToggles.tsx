@@ -38,7 +38,7 @@ export default function AgentStrategyPublishToggles({
   onSaved,
   strategy,
 }: AgentStrategyPublishTogglesProps) {
-  const translate = useTranslations('common.automation.agentDetail.publishing');
+  const translate = useTranslations('pages.automation.agentDetail.publishing');
   const getService = useAuthedService((token: string) =>
     AgentStrategiesService.getInstance(token),
   );

@@ -38,7 +38,7 @@ export function SkillSearch({
   sourceFilter,
   stageFilter,
 }: SkillSearchProps) {
-  const translate = useTranslations('common.settings.skills');
+  const translate = useTranslations('pages.settings.skills');
 
   const facets: FilterMenuFacet[] = [
     {
@@ -119,7 +119,7 @@ export function SkillSearch({
 }
 
 export default function SkillAgentAction({ agentHref }: SkillAgentActionProps) {
-  const translate = useTranslations('common.settings.skills');
+  const translate = useTranslations('pages.settings.skills');
   const isAgentAvailable = useIsAppAvailable('agent');
 
   if (!isAgentAvailable) {

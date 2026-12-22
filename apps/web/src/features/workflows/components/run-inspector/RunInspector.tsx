@@ -33,7 +33,7 @@ const TEST_ID = 'run-inspector';
 
 /** One run in the context sidebar: what it made, its steps and its actions. */
 export default function RunInspector({ label, runId }: RunInspectorProps) {
-  const translate = useTranslations('common.automation.workflows.runDetail');
+  const translate = useTranslations('pages.automation.workflows.runDetail');
   const { actions, busyAction, error, execution, isLoading } =
     useWorkflowRun(runId);
 

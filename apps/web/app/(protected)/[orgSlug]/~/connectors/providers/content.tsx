@@ -105,7 +105,7 @@ export default function SettingsIntegrationsPage() {
   const translateText = useTranslations('pages.connectors.providers');
   const translateMultiOrg = useTranslations('common.settings.multiOrg');
 
-  const translate = useTranslations('common.settings.integrations');
+  const translate = useTranslations('pages.settings.integrations');
   const { organizationId, isReady, settings } = useBrand();
   const { organizations } = useRoutedOrganization();
   const modalScope = useOptionalModalOrganizationScope();

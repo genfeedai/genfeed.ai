@@ -16,7 +16,7 @@ export default function WorkflowStatusBadges({
   isSystemWorkflow,
   isCloudStateVisible,
 }: WorkflowStatusBadgesProps) {
-  const translate = useTranslations('common.automation.workflows.library');
+  const translate = useTranslations('pages.automation.workflows.library');
   const hasLifecycleBadge = isNonDefaultWorkflowLifecycle(workflow.lifecycle);
 
   if (!isSystemWorkflow && !isCloudStateVisible && !hasLifecycleBadge) {

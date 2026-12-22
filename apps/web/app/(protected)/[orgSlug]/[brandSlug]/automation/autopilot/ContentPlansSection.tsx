@@ -16,7 +16,7 @@ import { useContentPlansColumns } from './useContentPlansColumns';
 import { useContentPlansSection } from './useContentPlansSection';
 
 export default function ContentPlansSection() {
-  const translate = useTranslations('common.automation.contentPlans');
+  const translate = useTranslations('pages.automation.contentPlans');
   const translateTotal = useTranslations('ui.listTotals');
   const {
     handleDialogChange,

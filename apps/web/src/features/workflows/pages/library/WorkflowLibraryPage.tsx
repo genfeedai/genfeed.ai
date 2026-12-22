@@ -41,7 +41,7 @@ import {
 } from './workflow-library-sections';
 
 export default function WorkflowLibraryPage() {
-  const translate = useTranslations('common.automation.workflows');
+  const translate = useTranslations('pages.automation.workflows');
   const highlights = useWorkflowLibraryHighlights();
   const {
     href,

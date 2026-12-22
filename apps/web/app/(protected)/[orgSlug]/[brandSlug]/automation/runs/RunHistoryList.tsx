@@ -37,7 +37,7 @@ export default function RunHistoryList({
   sortDirection,
   sortKey,
 }: RunHistoryListProps) {
-  const translate = useTranslations('common.automation.workflowExecutions');
+  const translate = useTranslations('pages.automation.workflowExecutions');
   const translateCommon = useTranslations('common');
   const { href } = useOrgUrl();
   const getRunLabel = useCallback(

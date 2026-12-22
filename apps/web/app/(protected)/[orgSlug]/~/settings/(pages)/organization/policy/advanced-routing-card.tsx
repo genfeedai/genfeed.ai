@@ -124,7 +124,7 @@ export default function AdvancedRoutingCard({
   thinkingModelOverride,
   thinkingModelOverrideUnresolvedKey,
 }: AdvancedRoutingCardProps) {
-  const translate = useTranslations('common.settings.policy.advancedRouting');
+  const translate = useTranslations('pages.settings.policy.advancedRouting');
   const lockedModelLabel = agentModelAccess?.isLocked
     ? (agentModelAccess.lockedModelLabel ?? agentModelAccess.lockedModelKey)
     : null;

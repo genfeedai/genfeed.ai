@@ -46,9 +46,7 @@ export default function AgentDailyVideoBudgetCard({
   onSaved,
   strategy,
 }: AgentDailyVideoBudgetCardProps) {
-  const translate = useTranslations(
-    'common.automation.agentDetail.dailyVideos',
-  );
+  const translate = useTranslations('pages.automation.agentDetail.dailyVideos');
   const getService = useAuthedService((token: string) =>
     AgentStrategiesService.getInstance(token),
   );

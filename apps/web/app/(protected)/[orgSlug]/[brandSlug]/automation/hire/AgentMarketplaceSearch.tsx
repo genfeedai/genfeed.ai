@@ -13,7 +13,7 @@ export default function AgentMarketplaceSearch({
   onSearchQueryChange,
   searchQuery,
 }: AgentMarketplaceSearchProps) {
-  const translate = useTranslations('common.automation.agentCreation');
+  const translate = useTranslations('pages.automation.agentCreation');
 
   const teamGroups = useMemo(
     () =>
