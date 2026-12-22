@@ -2,6 +2,10 @@ import {
   assertPlatformAvailable,
   hiddenYoutubeWhere,
 } from '@api/action-origin/youtube-app-only.policy';
+import {
+  findSameAccountWhere,
+  resolveCurrentCredentialId,
+} from '@api/collections/credentials/utils/same-account.util';
 import type { SocialConversationDocument } from '@api/collections/social-inbox/schemas/social-inbox.schema';
 import { withEffectiveAvailability } from '@api/collections/social-inbox/services/social-inbox.helpers';
 import type { SocialInboxScope } from '@api/collections/social-inbox/services/social-inbox.types';
@@ -98,7 +102,13 @@ export class SocialInboxReadStateService {
       ...(filter.conversationType
         ? { conversationType: filter.conversationType }
         : {}),
-      ...(filter.credentialId ? { credentialId: filter.credentialId } : {}),
+      ...(filter.credentialId
+        ? await findSameAccountWhere(
+            this.prisma,
+            scope.organizationId,
+            filter.credentialId,
+          )
+        : {}),
       unreadCount: { gt: 0 },
     };
 
@@ -197,7 +207,13 @@ export class SocialInboxReadStateService {
         scope.organizationId,
         conversation.brandId,
         conversation.participantExternalId,
-        conversation.credentialId ?? undefined,
+        conversation.credentialId
+          ? await resolveCurrentCredentialId(
+              this.prisma,
+              scope.organizationId,
+              conversation.credentialId,
+            )
+          : undefined,
       );
     } catch (error: unknown) {
       this.logger.warn('Failed to propagate mark_seen to Instagram DM', {

@@ -1,3 +1,4 @@
+import type { AccountIdentity } from '@api/collections/credentials/utils/same-account.util';
 import type {
   SocialConversationDocument,
   SocialMessageDocument,
@@ -24,12 +25,9 @@ const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const YOUTUBE_POST_FAILURE_MESSAGE_LIMIT = 240;
 const REDACTED_DIAGNOSIS = '[redacted]';
 
-type YoutubeInboxCredential = {
-  brandId: string | null;
+type YoutubeInboxCredential = AccountIdentity & {
   externalHandle: string | null;
-  externalId: string | null;
   externalName: string | null;
-  id: string;
   label: string | null;
   userId: string | null;
   username: string | null;
@@ -80,7 +78,7 @@ export type OwnedYoutubeCommentIngestPorts = {
   ) => Promise<ExistingSocialExternalIds>;
   findOwnedPosts: (
     organizationId: string,
-    credential: Pick<YoutubeInboxCredential, 'id' | 'brandId'>,
+    credential: YoutubeInboxCredential,
   ) => Promise<OwnedYoutubePost[]>;
   ingestSyncedMessage: (
     input: InboundSocialMessageInput,

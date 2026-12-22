@@ -113,7 +113,7 @@ export const ingestLinkedInInboxComments = traced(
         take: 20,
         where: scopedWhere(
           scope.organizationId,
-          ownedPublicInboxPostFilter(Platform.LINKEDIN, credential.id, brandId),
+          ownedPublicInboxPostFilter(Platform.LINKEDIN, credential),
         ),
       });
 

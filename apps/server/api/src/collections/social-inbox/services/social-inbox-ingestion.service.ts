@@ -1,4 +1,8 @@
 import {
+  type AccountIdentity,
+  sameAccountWhere,
+} from '@api/collections/credentials/utils/same-account.util';
+import {
   OWNED_INBOX_POST_ORDER_BY,
   ownedPublicInboxPostFilter,
   publicYoutubeInboxPostFilter,
@@ -184,11 +188,7 @@ export class SocialInboxIngestionService {
         take: 20,
         where: scopedWhere(
           scope.organizationId,
-          ownedPublicInboxPostFilter(
-            Platform.INSTAGRAM,
-            credential.id,
-            credential.brandId,
-          ),
+          ownedPublicInboxPostFilter(Platform.INSTAGRAM, credential),
         ),
       });
 
@@ -433,7 +433,7 @@ export class SocialInboxIngestionService {
       }
 
       const mentionCursor = await this.findLatestExternalMessageId({
-        credentialId: credential.id,
+        credential,
         messageType: SocialMessageType.COMMENT,
         organizationId: scope.organizationId,
         platform: Platform.TWITTER,
@@ -490,13 +490,13 @@ export class SocialInboxIngestionService {
         take: 20,
         where: scopedWhere(
           scope.organizationId,
-          ownedPublicInboxPostFilter(Platform.TWITTER, credential.id, brandId),
+          ownedPublicInboxPostFilter(Platform.TWITTER, credential),
         ),
       });
 
       for (const post of posts) {
         const replyCursor = await this.findLatestExternalMessageId({
-          credentialId: credential.id,
+          credential,
           messageType: SocialMessageType.COMMENT,
           organizationId: scope.organizationId,
           platform: Platform.TWITTER,
@@ -890,7 +890,7 @@ export class SocialInboxIngestionService {
   private async findLatestExternalMessageId(query: {
     organizationId: string;
     platform: string;
-    credentialId: string;
+    credential: AccountIdentity;
     messageType: string;
     postId?: string | null;
   }): Promise<string | undefined> {
@@ -898,7 +898,7 @@ export class SocialInboxIngestionService {
       orderBy: { createdAt: 'desc' },
       select: { externalMessageId: true },
       where: scopedWhere(query.organizationId, {
-        credentialId: query.credentialId,
+        ...sameAccountWhere(query.credential),
         messageType: query.messageType,
         platform: query.platform,
         ...(query.postId === undefined ? {} : { postId: query.postId }),
