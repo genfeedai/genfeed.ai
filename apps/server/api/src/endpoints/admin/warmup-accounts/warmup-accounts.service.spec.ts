@@ -267,11 +267,17 @@ describe('AdminWarmupAccountsService', () => {
         }),
       );
 
+      let grantedBrandIds: string[] | undefined;
+      invitationService.resendInvitation.mockImplementation(
+        async (input: { brandIds?: string[] }) => {
+          grantedBrandIds = input.brandIds;
+          return makeInvitationView({ status: 'delivered' });
+        },
+      );
+
       await service[action]('warmup_1', 'operator_1');
 
-      expect(invitationService.resendInvitation).toHaveBeenCalledWith(
-        expect.objectContaining({ brandIds: ['brand_1'] }),
-      );
+      expect(grantedBrandIds).toEqual(['brand_1']);
     },
   );
 
