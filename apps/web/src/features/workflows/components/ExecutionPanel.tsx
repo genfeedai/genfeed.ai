@@ -63,7 +63,6 @@ export function ExecutionPanel({
     createWorkflowApiService,
     EnvironmentService.JWT_LABEL,
   );
-  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reportedTerminalExecutionIdRef = useRef<string | null>(null);
   const etaDisplay = getExecutionEtaDisplayState({
     durationMs: execution?.durationMs,
@@ -136,9 +135,19 @@ export function ExecutionPanel({
       }
 
       if (data && !isTerminalWorkflowExecutionStatus(data.status)) {
-        timerId = setTimeout(poll, POLL_INTERVAL_MS);
-        pollTimerRef.current = timerId;
+        schedulePoll();
       }
+    };
+
+    // Nobody is watching a hidden tab: wait for it to come back before reading.
+    const schedulePoll = () => {
+      timerId = setTimeout(() => {
+        if (document.visibilityState === 'hidden') {
+          schedulePoll();
+          return;
+        }
+        void poll();
+      }, POLL_INTERVAL_MS);
     };
 
     poll();

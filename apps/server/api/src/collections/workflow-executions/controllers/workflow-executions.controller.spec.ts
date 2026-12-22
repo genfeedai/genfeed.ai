@@ -575,6 +575,54 @@ describe('WorkflowExecutionsController', () => {
     });
   });
   describe('admin failure feed', () => {
+    const failureProjection = async (context: ActionOriginContext) => {
+      mockService.findAll.mockResolvedValue({ docs: [] });
+      await runWithActionOrigin(context, () =>
+        controller.findAdminFailures(
+          mockRequest,
+          { isSuperAdmin: true } as never,
+          { limit: 20, offset: 0, resolution: 'open' },
+        ),
+      );
+      const [query] = mockService.findAll.mock.lastCall ?? [];
+      return { include: query?.include, select: query?.select };
+    };
+
+    it('reads only the columns the feed shows', async () => {
+      await expect(
+        failureProjection({ origin: ActionOrigin.UI }),
+      ).resolves.toEqual({
+        include: undefined,
+        select: {
+          completedAt: true,
+          createdAt: true,
+          error: true,
+          failure: true,
+          failureReason: true,
+          failureResolvedAt: true,
+          id: true,
+          organization: { select: { id: true, label: true } },
+          organizationId: true,
+          status: true,
+          workflow: { select: { id: true, label: true } },
+          workflowId: true,
+        },
+      });
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'loads whole rows for %s, so YouTube data is still found',
+      async (_name, context) => {
+        await expect(failureProjection(context)).resolves.toEqual({
+          include: {
+            organization: { select: { id: true, label: true } },
+            workflow: { select: { id: true, label: true } },
+          },
+          select: undefined,
+        });
+      },
+    );
+
     it('rejects organization admins before querying other tenants', async () => {
       await expect(
         controller.findAdminFailures(mockRequest, mockUser, {
@@ -709,11 +757,9 @@ describe('WorkflowExecutionsController', () => {
       expect(wheres[0].failureResolvedAt).toBeNull();
       expect(wheres[1].failureResolvedAt).toEqual({ not: null });
       expect(wheres[2]).not.toHaveProperty('failureResolvedAt');
-      expect(mockService.findAll.mock.calls[0][0].include.organization).toEqual(
-        {
-          select: { id: true, label: true },
-        },
-      );
+      expect(mockService.findAll.mock.calls[0][0].select.organization).toEqual({
+        select: { id: true, label: true },
+      });
     });
 
     it('rejects resolving a failure for non-superadmins', async () => {

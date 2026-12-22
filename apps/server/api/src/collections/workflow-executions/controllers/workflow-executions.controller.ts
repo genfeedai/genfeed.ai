@@ -7,6 +7,7 @@ import {
   WorkflowExecutionQueryDto,
 } from '@api/collections/workflow-executions/dto/create-workflow-execution.dto';
 import {
+  buildAdminFailureProjection,
   buildCancellableExecutionWhere,
   buildExecutionListQuery,
   buildReadableExecutionWhere,
@@ -207,10 +208,7 @@ export class WorkflowExecutionsController {
       async () =>
         await this.workflowExecutionsService.findAll(
           {
-            include: {
-              organization: { select: { id: true, label: true } },
-              workflow: { select: { id: true, label: true } },
-            },
+            ...buildAdminFailureProjection(),
             orderBy: [{ completedAt: 'desc' }, { id: 'desc' }],
             // tenant-scope-ignore: superadmin-only cross-tenant failure feed; both execution and workflow must be non-deleted
             where: {

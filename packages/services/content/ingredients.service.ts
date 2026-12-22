@@ -45,6 +45,10 @@ import { Video } from '@genfeedai/models/ingredients/video.model';
 import { Voice } from '@genfeedai/models/ingredients/voice.model';
 import { MediaPreviewBatchService } from '@services/content/media-preview-batch.service';
 import {
+  type UploadProgressCallback,
+  uploadFileToSignedUrl,
+} from '@services/content/signed-upload';
+import {
   BaseService,
   type JsonApiResponseDocument,
 } from '@services/core/base.service';
@@ -387,83 +391,10 @@ export class IngredientsService<
   public async uploadDirectToS3(
     file: File,
     uploadUrl: string,
-    progressCallback?: (
-      progress: number,
-      loaded: number,
-      total: number,
-    ) => void,
+    progressCallback?: UploadProgressCallback,
     localUpload?: { key: string; type: string },
   ): Promise<void> {
-    const onUploadProgress = (progressEvent: {
-      loaded: number;
-      total?: number;
-    }) => {
-      const percentCompleted = Math.round(
-        (progressEvent.loaded * 100) / (progressEvent.total || 1),
-      );
-
-      if (progressCallback) {
-        progressCallback(
-          percentCompleted,
-          progressEvent.loaded,
-          progressEvent.total || 0,
-        );
-      }
-    };
-
-    // Local/self-hosted mode: the Files service `/v1/files/upload` endpoint
-    // expects a JSON body `{ key, type, source }` (uploadMethod: 'POST_JSON'),
-    // NOT multipart. The `base64` source accepts a data URL — the endpoint
-    // strips the `data:...;base64,` prefix before decoding.
-    const isLocalUpload =
-      uploadUrl.includes('/v1/files/upload') &&
-      !uploadUrl.includes('s3.amazonaws.com');
-
-    if (isLocalUpload) {
-      if (!localUpload) {
-        throw new Error(
-          'uploadDirectToS3: self-hosted uploads require { key, type }',
-        );
-      }
-
-      const dataUrl = await this.readFileAsDataUrl(file);
-
-      await axios.post(
-        uploadUrl,
-        {
-          key: localUpload.key,
-          source: {
-            contentType: file.type,
-            data: dataUrl,
-            type: 'base64',
-          },
-          type: localUpload.type,
-        },
-        {
-          headers: { 'Content-Type': 'application/json' },
-          onUploadProgress,
-          timeout: 300_000,
-        },
-      );
-      return;
-    }
-
-    // Cloud mode: PUT directly to S3 presigned URL
-    await axios.put(uploadUrl, file, {
-      headers: { 'Content-Type': file.type },
-      onUploadProgress,
-      timeout: 300_000,
-    });
-  }
-
-  private readFileAsDataUrl(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () =>
-        reject(reader.error ?? new Error('Failed to read file for upload'));
-      reader.readAsDataURL(file);
-    });
+    await uploadFileToSignedUrl(file, uploadUrl, progressCallback, localUpload);
   }
 
   /** Add the caller's vote. Idempotent: voting twice leaves one vote. */

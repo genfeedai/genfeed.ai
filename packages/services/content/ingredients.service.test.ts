@@ -478,9 +478,7 @@ describe('IngredientsService', () => {
 
       await expect(
         service.uploadDirectToS3(file, 'https://files.local/v1/files/upload'),
-      ).rejects.toThrow(
-        'uploadDirectToS3: self-hosted uploads require { key, type }',
-      );
+      ).rejects.toThrow('self-hosted uploads require { key, type }');
     });
   });
 
