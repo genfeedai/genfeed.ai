@@ -237,7 +237,7 @@ const fixtures = [
         targets: [
           {
             credentialId: 'credential-1',
-            platform: 'youtube',
+            platform: 'linkedin',
             settings: {
               title: 'Launch',
               tags: ['AI'],
@@ -355,6 +355,29 @@ describe('nested tool input contracts', () => {
       }
     },
   );
+
+  it('accepts a YouTube release target but does not offer it to outside agents', () => {
+    const tools = ALL_TOOLS.filter(
+      (tool) => tool.name === 'create_scheduled_release',
+    );
+    const input = {
+      release: {
+        title: 'Launch',
+        baseContent: 'Hello',
+        timezone: 'UTC',
+        targets: [{ credentialId: 'credential-1', platform: 'youtube' }],
+      },
+    };
+
+    expect(() =>
+      validateInput('create_scheduled_release', input),
+    ).not.toThrow();
+    expect(
+      tools.map((tool) =>
+        createAdvertisedSchemaAjv().compile(toMcpTool(tool).inputSchema)(input),
+      ),
+    ).toEqual([false]);
+  });
 
   it.each([
     [
