@@ -10,6 +10,17 @@ import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { generateAndUploadImageThumbnail } from '@files/services/thumbnails/image-thumbnail.util';
 import { readSvgBytes } from '@files/services/upload/svg-input.util';
+import {
+  getAudioExtensionFromContentType,
+  getExtensionFromContentType,
+  normalizeContentType,
+  resolveContentType,
+  SVG_CONTENT_TYPE,
+} from '@files/services/upload/upload-content-type.util';
+import {
+  discardStoredSource,
+  removeSpooledFile,
+} from '@files/services/upload/upload-source-cleanup.util';
 import { isSelfHostedDeployment } from '@genfeedai/config';
 import {
   UNATTRIBUTED_FORWARDED_HEADER,
@@ -68,6 +79,21 @@ type AudioProbe = {
   duration: number;
 };
 
+type UploadResult = {
+  audioCodec?: string;
+  container?: string;
+  contentType?: string;
+  width?: number;
+  height?: number;
+  duration?: number;
+  size?: number;
+  hasAudio?: boolean;
+  publicUrl: string;
+  s3Key: string;
+  thumbnailKey?: string;
+  thumbnailUrl?: string;
+};
+
 type ProcessedUpload = PreparedUpload & {
   imageProcessingDuration: number;
 };
@@ -80,8 +106,6 @@ export const CDN_ROOT_UPLOAD_TYPES = new Set([
 ]);
 const REMOTE_DOWNLOAD_MAX_BYTES = 200 * 1024 * 1024;
 const REMOTE_DOWNLOAD_IDLE_TIMEOUT_MS = 60_000;
-const SVG_CONTENT_TYPE = 'image/svg+xml';
-const GLB_CONTENT_TYPE = 'model/gltf-binary';
 // Rasterize SVG at up to 4x its nominal 72 dpi size so a small logo stays
 // crisp, but never past a longest side of 2048px so a huge viewBox cannot
 // produce an enormous PNG (or trip the pixel limit).
@@ -247,8 +271,8 @@ export class UploadService {
     // download) wins over the extension sniff, which cannot classify
     // extension-less URLs and only knows a narrow extension list.
     const contentType =
-      this.normalizeContentType(knownContentType) ??
-      this.resolveContentType(undefined, filePath);
+      normalizeContentType(knownContentType) ??
+      resolveContentType(undefined, filePath);
     let width: number | undefined;
     let height: number | undefined;
     let duration: number | undefined;
@@ -379,11 +403,11 @@ export class UploadService {
         body.destroy();
         throw createPayloadTooLarge();
       }
-      const contentType = this.resolveContentType(
+      const contentType = resolveContentType(
         response.headers.get('content-type') ?? undefined,
         remoteUrl.href,
       );
-      const extension = this.getExtensionFromContentType(contentType);
+      const extension = getExtensionFromContentType(contentType);
       const tmpPath = resolveContainedPath(
         FILES_TMP_ROOT,
         path.join('downloads', `${randomUUID()}${extension}`),
@@ -511,7 +535,7 @@ export class UploadService {
     } else if (contentType.startsWith('audio/')) {
       ({ audioCodec, container, duration } = await this.probeBufferViaTempFile(
         body,
-        this.getAudioExtensionFromContentType(
+        getAudioExtensionFromContentType(
           contentType.split(';')[0]?.trim().toLowerCase() ?? '',
         ),
         (tmpPath) => this.probeAudio(tmpPath),
@@ -716,20 +740,7 @@ export class UploadService {
     key: string,
     type: string,
     source: UploadSource,
-  ): Promise<{
-    audioCodec?: string;
-    container?: string;
-    contentType?: string;
-    width?: number;
-    height?: number;
-    duration?: number;
-    size?: number;
-    hasAudio?: boolean;
-    publicUrl: string;
-    s3Key: string;
-    thumbnailKey?: string;
-    thumbnailUrl?: string;
-  }> {
+  ): Promise<UploadResult> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     const uploadStartTime = Date.now();
 
@@ -788,24 +799,10 @@ export class UploadService {
       );
       const publicUrl = this.storage.getUrl(storedPath);
 
-      // The caller cannot delete this file itself: it lives on this disk.
-      if (
-        source.type === 'file' &&
-        source.discardAfterUpload &&
-        prepared.filePath
-      ) {
-        await fs.promises
-          .unlink(
-            /* lgtm[js/path-injection] contained via resolveContainedPath */
-            prepared.filePath,
-          )
-          .catch((error: unknown) => {
-            this.loggerService.warn(`${url} could not delete source file`, {
-              error,
-              key,
-            });
-          });
-      }
+      await discardStoredSource(source, prepared.filePath, this.loggerService, {
+        key,
+        operation: url,
+      });
 
       const s3UploadDuration = Date.now() - s3UploadStartTime;
       const totalDuration = Date.now() - uploadStartTime;
@@ -867,151 +864,7 @@ export class UploadService {
 
       throw error;
     } finally {
-      if (prepared?.spooledPath) {
-        await fs.promises
-          .unlink(
-            /* lgtm[js/path-injection] contained via resolveContainedPath */
-            prepared.spooledPath,
-          )
-          .catch(() => undefined);
-      }
-    }
-  }
-
-  private getExtensionFromContentType(contentType: string): string {
-    const mime = contentType.split(';')[0]?.trim().toLowerCase();
-    switch (mime) {
-      case 'application/pdf':
-        return '.pdf';
-      case 'application/zip':
-        return '.zip';
-      case 'image/gif':
-        return '.gif';
-      case 'image/jpeg':
-        return '.jpg';
-      case 'image/png':
-        return '.png';
-      case SVG_CONTENT_TYPE:
-        return '.svg';
-      case 'image/webp':
-        return '.webp';
-      case GLB_CONTENT_TYPE:
-        return '.glb';
-      case 'video/mp4':
-      case 'video/quicktime':
-      case 'video/webm':
-        return '.mp4';
-      default:
-        return mime?.startsWith('audio/')
-          ? this.getAudioExtensionFromContentType(mime)
-          : '';
-    }
-  }
-
-  /**
-   * ffprobe sniffs the content, but the probe's path guard only accepts an
-   * allowlisted extension, so audio gets one derived from the declared type.
-   */
-  private getAudioExtensionFromContentType(mime: string): string {
-    switch (mime) {
-      case 'audio/aac':
-        return '.aac';
-      case 'audio/flac':
-      case 'audio/x-flac':
-        return '.flac';
-      case 'audio/mp4':
-      case 'audio/x-m4a':
-        return '.m4a';
-      case 'audio/ogg':
-      case 'audio/opus':
-        return '.ogg';
-      case 'audio/wav':
-      case 'audio/wave':
-      case 'audio/x-wav':
-        return '.wav';
-      case 'audio/webm':
-        return '.webm';
-      default:
-        return '.mp3';
-    }
-  }
-
-  /**
-   * A usable media type from a transport header, or undefined when the header
-   * is absent or carries no information (octet-stream), so callers can fall
-   * back to the extension sniff.
-   */
-  private normalizeContentType(value?: string): string | undefined {
-    const mime = value?.split(';')[0]?.trim().toLowerCase();
-    if (!mime || mime === 'application/octet-stream') {
-      return undefined;
-    }
-    return mime;
-  }
-
-  private resolveContentType(headerValue?: string, url?: string): string {
-    const fromUrl = url ? this.getExtensionFromUrl(url) : '';
-    // Model hosts serve GLB as octet-stream; the extension is the better signal.
-    if (
-      fromUrl === '.glb' &&
-      (!headerValue ||
-        headerValue.split(';')[0]?.trim().toLowerCase() ===
-          'application/octet-stream')
-    ) {
-      return GLB_CONTENT_TYPE;
-    }
-
-    if (headerValue && typeof headerValue === 'string') {
-      return headerValue;
-    }
-
-    if (!url) {
-      return 'application/octet-stream';
-    }
-
-    const extension = this.getExtensionFromUrl(url);
-    switch (extension) {
-      case '.mp4':
-      case '.mov':
-      case '.webm':
-      case '.mkv':
-        return 'video/mp4';
-      case '.jpg':
-      case '.jpeg':
-        return 'image/jpeg';
-      case '.png':
-        return 'image/png';
-      case '.svg':
-        return SVG_CONTENT_TYPE;
-      case '.webp':
-        return 'image/webp';
-      case '.gif':
-        return 'image/gif';
-      case '.wav':
-        return 'audio/wav';
-      case '.mp3':
-        return 'audio/mpeg';
-      case '.m4a':
-        return 'audio/mp4';
-      case '.ogg':
-        return 'audio/ogg';
-      case '.pdf':
-        return 'application/pdf';
-      case '.zip':
-        return 'application/zip';
-      case '.glb':
-        return GLB_CONTENT_TYPE;
-      default:
-        return 'application/octet-stream';
-    }
-  }
-
-  private getExtensionFromUrl(url: string): string {
-    try {
-      const parsed = new URL(url);
-      return path.extname(parsed.pathname).toLowerCase();
-    } catch {
-      return path.extname(url).toLowerCase();
+      await removeSpooledFile(prepared?.spooledPath);
     }
   }
 }
