@@ -1,5 +1,6 @@
 import { DEVTO_AI_DISCLOSURE_LEVELS } from '@genfeedai/contracts/api-types/contracts/devto-publishing.contract';
 import { sanitizeHtml } from '@genfeedai/helpers';
+import { traced } from '@libs/tracing/traced';
 import type TurndownService from 'turndown';
 
 const NON_ALPHANUMERIC_CHARS_PATTERN = /[^a-z0-9]/g;
@@ -37,14 +38,17 @@ async function getTurndown(): Promise<TurndownService> {
  * and other disallowed markup never become article text. Leftover tags
  * outside fenced code are dropped so the body is not HTML sent as Markdown.
  */
-export async function htmlToDevtoMarkdown(html: string): Promise<string> {
-  const sanitized = sanitizeHtml(html);
-  if (!sanitized.trim()) {
-    return '';
-  }
-  const converter = await getTurndown();
-  return stripHtmlOutsideFences(converter.turndown(sanitized)).trim();
-}
+export const htmlToDevtoMarkdown = traced(
+  'htmlToDevtoMarkdown',
+  async (html: string): Promise<string> => {
+    const sanitized = sanitizeHtml(html);
+    if (!sanitized.trim()) {
+      return '';
+    }
+    const converter = await getTurndown();
+    return stripHtmlOutsideFences(converter.turndown(sanitized)).trim();
+  },
+);
 
 /**
  * Dev.to tags are a comma-separated channel setting. Keep the first four
