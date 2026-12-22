@@ -18,6 +18,10 @@ import { WorkflowExecutionStatus as PrismaWorkflowExecutionStatus } from '@genfe
 import { LoggerService } from '@libs/logger/logger.service';
 import { Inject, Injectable } from '@nestjs/common';
 import { PendingWorkflowExecutionReconcileService } from '@workers/scheduling/pending-workflow-execution-reconcile.service';
+import {
+  readSweepPages,
+  SWEEP_PAGE_SIZE,
+} from '@workers/scheduling/read-sweep-pages.util';
 import { sweepExpiryMs } from '@workers/scheduling/sweep-expiry.util';
 import { WorkflowContinuationReconcileService } from '@workers/scheduling/workflow-continuation-reconcile.service';
 
@@ -358,53 +362,81 @@ export class PlatformWorkflowSchedulesService {
   /**
    * Organizations (within this sweep page) that have at least one active,
    * non-deleted strategy due now or eligible for pending transport recovery.
-   * Both strategy and execution reads cover the whole organization page;
-   * cadence and manual-reactivation eligibility are evaluated in memory.
+   * Strategies are read in keyset pages, since one organization page can own
+   * any number of them; cadence and manual-reactivation eligibility are
+   * evaluated in memory.
    */
   private async findOrganizationIdsWithDueStrategy(
     organizationIds: string[],
   ): Promise<Set<string>> {
-    if (organizationIds.length === 0) return new Set();
-    const now = new Date();
-    const strategies = await this.prisma.agentStrategy.findMany({
-      where: {
-        organizationId: { in: organizationIds },
-        isActive: true,
-        isDeleted: false,
-      },
-      select: { id: true, organizationId: true, config: true },
-    });
     const due = new Set<string>();
-    const recoveryCandidates: typeof strategies = [];
-    for (const strategy of strategies) {
-      if (due.has(strategy.organizationId)) continue;
-      const config =
-        strategy.config !== null && typeof strategy.config === 'object'
-          ? (strategy.config as AgentStrategyDueConfig)
-          : {};
-      if (isAgentStrategyDue(config, now)) {
-        due.add(strategy.organizationId);
-      } else if (isAgentStrategyDue({ ...config, nextRunAt: undefined }, now)) {
-        recoveryCandidates.push(strategy);
+    if (organizationIds.length === 0) return due;
+    const now = new Date();
+    const strategyPages = readSweepPages(
+      (after) =>
+        this.prisma.agentStrategy.findMany({
+          where: {
+            organizationId: { in: organizationIds },
+            isActive: true,
+            isDeleted: false,
+            ...(after ? { id: { gt: after } } : {}),
+          },
+          orderBy: { id: 'asc' },
+          select: { id: true, organizationId: true, config: true },
+          take: SWEEP_PAGE_SIZE,
+        }),
+      (strategy) => strategy.id,
+    );
+    for await (const strategies of strategyPages) {
+      const recoveryCandidates: typeof strategies = [];
+      for (const strategy of strategies) {
+        if (due.has(strategy.organizationId)) continue;
+        const config =
+          strategy.config !== null && typeof strategy.config === 'object'
+            ? (strategy.config as AgentStrategyDueConfig)
+            : {};
+        if (isAgentStrategyDue(config, now)) {
+          due.add(strategy.organizationId);
+        } else if (
+          isAgentStrategyDue({ ...config, nextRunAt: undefined }, now)
+        ) {
+          recoveryCandidates.push(strategy);
+        }
       }
+      const recovered = await this.findOrganizationIdsWithPendingRun(
+        recoveryCandidates.filter(
+          (strategy) => !due.has(strategy.organizationId),
+        ),
+      );
+      for (const organizationId of recovered) due.add(organizationId);
     }
-    if (recoveryCandidates.length === 0) return due;
-    const pending = await this.prisma.workflowExecution.findMany({
+    return due;
+  }
+
+  /** Organizations whose given strategies still have accepted pending work. */
+  private async findOrganizationIdsWithPendingRun(
+    strategies: ReadonlyArray<{ id: string; organizationId: string }>,
+  ): Promise<Set<string>> {
+    if (strategies.length === 0) return new Set();
+    const pending = await this.prisma.workflowExecution.groupBy({
+      by: ['organizationId'],
       where: {
-        organizationId: { in: organizationIds },
+        organizationId: {
+          in: [
+            ...new Set(strategies.map((strategy) => strategy.organizationId)),
+          ],
+        },
         isDeleted: false,
         status: PrismaWorkflowExecutionStatus.PENDING,
         idempotencyKey: { startsWith: 'proactive:' },
         source: 'proactive',
-        OR: recoveryCandidates.map((strategy) => ({
+        OR: strategies.map((strategy) => ({
           organizationId: strategy.organizationId,
           strategyId: strategy.id,
         })),
       },
-      select: { organizationId: true },
     });
-    for (const execution of pending) due.add(execution.organizationId);
-    return due;
+    return new Set(pending.map((execution) => execution.organizationId));
   }
 
   /**
