@@ -9,6 +9,7 @@ import {
   warmupReadiness,
   warmupReadinessBatch,
 } from '@api/endpoints/admin/warmup-accounts/warmup-workspace';
+import type { CacheService } from '@api/services/cache/cache.service';
 import { WarmupAccountStatus } from '@genfeedai/prisma';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -127,6 +128,7 @@ describe('AdminWarmupAccountsService', () => {
     warmupAccount: {
       findFirst: ReturnType<typeof vi.fn>;
       create: ReturnType<typeof vi.fn>;
+      findFirstOrThrow?: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
     };
     workflowExecution: {
@@ -140,6 +142,8 @@ describe('AdminWarmupAccountsService', () => {
     revokeInvitation: ReturnType<typeof vi.fn>;
   };
   let logger: MockLogger;
+  let openTransactions: number;
+  let cacheService: { withLock: ReturnType<typeof vi.fn> };
 
   const dto = {
     brandName: 'Acme',
@@ -195,9 +199,17 @@ describe('AdminWarmupAccountsService', () => {
       },
     };
 
+    openTransactions = 0;
     prisma = {
-      $transaction: vi.fn((callback: (client: typeof tx) => Promise<unknown>) =>
-        callback(tx),
+      $transaction: vi.fn(
+        async (callback: (client: typeof tx) => Promise<unknown>) => {
+          openTransactions += 1;
+          try {
+            return await callback(tx);
+          } finally {
+            openTransactions -= 1;
+          }
+        },
       ),
       warmupAccount: {
         count: vi.fn().mockResolvedValue(0),
@@ -227,14 +239,64 @@ describe('AdminWarmupAccountsService', () => {
     };
 
     logger = createMockLogger();
+    cacheService = {
+      withLock: vi.fn((_key: string, operation: () => Promise<unknown>) =>
+        operation(),
+      ),
+    };
+    // Writes made inside a short transaction land on the same account rows.
+    tx.warmupAccount.findFirstOrThrow = prisma.warmupAccount.findFirst;
+    tx.warmupAccount.update = prisma.warmupAccount.update;
 
     prisma.warmupAccount.findFirst.mockResolvedValue(makeWarmupAccount());
     service = new AdminWarmupAccountsService(
       asPrismaService(prisma),
       invitationService as unknown as InvitationService,
       logger,
+      cacheService as unknown as CacheService,
     );
   });
+
+  it.each(['sendInvitation', 'resendInvitation'] as const)(
+    '%s dispatches the email with no database transaction open',
+    async (action) => {
+      prisma.warmupAccount.findFirst.mockResolvedValue(
+        makeWarmupAccount({
+          invitationId: 'invite_1',
+          status: WarmupAccountStatus.INVITED,
+        }),
+      );
+      let transactionsOpenAtDispatch: number | undefined;
+      invitationService.resendInvitation.mockImplementation(async () => {
+        transactionsOpenAtDispatch = openTransactions;
+        return makeInvitationView({ status: 'delivered' });
+      });
+
+      await service[action]('warmup_1', 'operator_1');
+
+      expect(transactionsOpenAtDispatch).toBe(0);
+    },
+  );
+
+  it.each(['sendInvitation', 'resendInvitation', 'revokeInvitation'] as const)(
+    '%s is refused while another invitation action holds the warm-up',
+    async (action) => {
+      prisma.warmupAccount.findFirst.mockResolvedValue(
+        makeWarmupAccount({
+          invitationId: 'invite_1',
+          status: WarmupAccountStatus.INVITED,
+        }),
+      );
+      cacheService.withLock.mockResolvedValue(null);
+
+      await expect(service[action]('warmup_1', 'operator_1')).rejects.toThrow(
+        'Try again in a moment',
+      );
+
+      expect(invitationService.resendInvitation).not.toHaveBeenCalled();
+      expect(invitationService.revokeInvitation).not.toHaveBeenCalled();
+    },
+  );
 
   it('returns an existing active warm-up account for duplicate lead email', async () => {
     tx.warmupAccount.findFirst.mockResolvedValue(

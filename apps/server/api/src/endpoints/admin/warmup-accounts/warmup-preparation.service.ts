@@ -15,6 +15,7 @@ import {
 } from '@api/endpoints/admin/warmup-accounts/warmup-workspace';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
+import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IWarmupPreparation } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
@@ -24,8 +25,15 @@ import {
 } from '@genfeedai/helpers';
 import { Prisma, type WarmupAccount } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+
+/** Extended by the lock while the dispatch runs; bounds a crashed holder. */
+const STARTER_DISPATCH_LOCK_TTL_SECONDS = 120;
 
 @Traced()
 @Injectable()
@@ -39,6 +47,7 @@ export class WarmupPreparationService {
     private readonly scraper: BrandScraperService,
     private readonly brandDataMapper: BrandDataMapper,
     private readonly brandKitAssets: BrandKitAssetsService,
+    private readonly cacheService: CacheService,
   ) {}
 
   async prepare(id: string, actorUserId: string, dto: PrepareWarmupAccountDto) {
@@ -406,21 +415,31 @@ export class WarmupPreparationService {
         'Started private starter preparation.',
       );
     });
-    await this.dispatchStarterContent(account, actorUserId, dto);
+    if (!(await this.dispatchStarterContent(account, actorUserId, dto)))
+      throw new ConflictException(
+        'Starter preparation is updating. Try again in a moment.',
+      );
   }
 
+  /**
+   * Import and enqueue outside any database transaction: the `running` marker is
+   * already committed, so a failure here is recovered by repair with the same
+   * idempotency key. False when another request holds the dispatch.
+   */
   private async dispatchStarterContent(
     account: WarmupAccount,
     actorUserId: string,
     dto: PrepareWarmupAccountDto,
-  ): Promise<void> {
-    await this.prisma.$transaction(
-      async (tx) => {
-        await lockWarmup(tx, `${account.id}:starter-dispatch`);
+  ): Promise<boolean> {
+    const dispatched = await this.cacheService.withLock(
+      `warmup:starter-dispatch:${account.id}`,
+      async () => {
         await this.dispatchStarterContentLocked(account, actorUserId, dto);
+        return true;
       },
-      { timeout: 120000 },
+      STARTER_DISPATCH_LOCK_TTL_SECONDS,
     );
+    return dispatched === true;
   }
 
   private async dispatchStarterContentLocked(
