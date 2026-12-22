@@ -156,13 +156,18 @@ describe('deriveTimeline', () => {
       streamingReasoning: '',
     };
 
-    const result = deriveTimeline([], [], activeStream, '3s');
+    const result = deriveTimeline(
+      [],
+      [],
+      activeStream,
+      '2026-03-23T12:00:00.000Z',
+    );
 
     expect(result).toHaveLength(1);
     expect(result[0].kind).toBe('streaming');
     if (result[0].kind === 'streaming') {
       expect(result[0].streamState.streamingContent).toBe('Thinking...');
-      expect(result[0].runDurationLabel).toBe('3s');
+      expect(result[0].runStartedAt).toBe('2026-03-23T12:00:00.000Z');
     }
   });
 
@@ -218,7 +223,12 @@ describe('deriveTimeline', () => {
       }),
     ];
 
-    const result = deriveTimeline(messages, events, activeStream, '5s');
+    const result = deriveTimeline(
+      messages,
+      events,
+      activeStream,
+      '2026-03-23T12:00:00.000Z',
+    );
 
     // Completed event goes to work-group, running event goes to streaming
     const workGroups = result.filter((e) => e.kind === 'work-group');

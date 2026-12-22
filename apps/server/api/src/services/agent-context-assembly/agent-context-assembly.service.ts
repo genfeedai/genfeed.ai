@@ -62,6 +62,7 @@ import {
 } from './brand-context-fields.util';
 import {
   applyBrandGuidance,
+  hideVoiceSamples,
   withApprovedBrandVoice,
 } from './brand-voice-source.util';
 import { rankByQueryOverlap } from './text-overlap.util';
@@ -248,6 +249,7 @@ export class AgentContextAssemblyService {
       effectiveBrandAgentConfig,
       layers.brandGuidance,
     );
+    await hideVoiceSamples(this.prisma, organizationId, brandId, context);
     // Brand-owned like saved memory: only for an explicit brand scope, never
     // for the member's cosmetic fallback brand.
     if (layers.missingBrandContext && params.brandId) {
@@ -682,7 +684,12 @@ export class AgentContextAssemblyService {
     context: AssembledBrandContext,
   ): Promise<void> {
     const insights = await this.cacheService.getOrSet(
-      this.cacheService.generateKey('brand-mem', organizationId, brandId),
+      this.cacheService.generateKey(
+        'brand-mem',
+        organizationId,
+        brandId,
+        ...(isYoutubeHiddenFrom() ? ['without-youtube'] : []),
+      ),
       async () =>
         this.brandMemoryService.getInsights(organizationId, brandId, 10),
       { ttl: CACHE_TTL_MEMORY },

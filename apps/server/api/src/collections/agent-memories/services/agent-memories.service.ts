@@ -1,4 +1,8 @@
 import {
+  memoryOriginMetadata,
+  visibleMemoryWhere,
+} from '@api/action-origin/youtube-app-only.memories';
+import {
   AGENT_MEMORY_CONTENT_TYPES,
   AGENT_MEMORY_KINDS,
   AGENT_MEMORY_LEGACY_SCOPE_ALIASES,
@@ -104,6 +108,7 @@ export class AgentMemoriesService extends BaseService<
     const { limit = 100 } = options;
     return this.delegate.findMany({
       where: {
+        ...(await visibleMemoryWhere(this.prisma, organizationId)),
         isDeleted: false,
         organizationId,
         userId,
@@ -125,6 +130,7 @@ export class AgentMemoriesService extends BaseService<
     const { limit = 100 } = options;
     return this.delegate.findMany({
       where: {
+        ...(await visibleMemoryWhere(this.prisma, organizationId)),
         isDeleted: false,
         organizationId,
         scope: KnowledgeMemoryScope.PERSONAL,
@@ -156,6 +162,7 @@ export class AgentMemoriesService extends BaseService<
     const { limit = 100 } = options;
     return this.delegate.findMany({
       where: {
+        ...(await visibleMemoryWhere(this.prisma, organizationId)),
         brandId,
         isDeleted: false,
         organizationId,
@@ -226,6 +233,7 @@ export class AgentMemoriesService extends BaseService<
     }
 
     const where = {
+      ...(await visibleMemoryWhere(this.prisma, organizationId)),
       isDeleted: false,
       organizationId,
       scope: {
@@ -291,6 +299,7 @@ export class AgentMemoriesService extends BaseService<
           importance: normalizeScore(payload.importance, 0.5),
           isDeleted: false,
           kind: this.normalizeKind(payload.kind),
+          ...memoryOriginMetadata(),
           organizationId,
           performanceSnapshot: payload.performanceSnapshot as
             | Prisma.InputJsonValue
@@ -337,6 +346,7 @@ export class AgentMemoriesService extends BaseService<
     const validatedCampaignId = this.requireCampaignId(campaignId);
 
     const filter: Prisma.AgentMemoryWhereInput = {
+      ...(await visibleMemoryWhere(this.prisma, organizationId)),
       campaignId: validatedCampaignId,
       isDeleted: false,
       organizationId,
@@ -743,6 +753,7 @@ export class AgentMemoriesService extends BaseService<
 
     return this.delegate.findMany({
       where: {
+        ...(await visibleMemoryWhere(this.prisma, organizationId)),
         isDeleted: false,
         organizationId,
         OR: scopeFilters,

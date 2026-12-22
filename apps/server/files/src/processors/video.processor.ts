@@ -7,6 +7,7 @@ import {
   isFinalAttempt,
   isRawCutJob,
   isYoutubeUrl,
+  releaseRenderFiles,
   toJobProgress,
 } from '@files/processors/video-processor.util';
 import { ChannelVideoJobService } from '@files/services/channel-video/channel-video-job.service';
@@ -237,15 +238,21 @@ export class VideoProcessor extends WorkerHost {
         room,
       );
 
-      await this.ffmpegService.cleanupTempFiles(
-        inputPath,
-        path.join(tempPath, 'captions.srt'),
-        path.join(tempPath, 'captions.filter'),
-      );
+      const released = await releaseRenderFiles(this.ffmpegService, {
+        ingredientId,
+        inputs: [
+          inputPath,
+          path.join(tempPath, 'captions.srt'),
+          path.join(tempPath, 'captions.filter'),
+        ],
+        isPersistedOutputOnly: params.isPersistedOutputOnly,
+        name: 'captions',
+        outputPath,
+      });
       const result = {
+        ...released,
         jobId: String(job.id),
         jobType: JOB_TYPES.ADD_CAPTIONS,
-        outputPath,
         s3Key,
         // Callers record the captioned object's size, not the input's.
         size,
@@ -657,11 +664,17 @@ export class VideoProcessor extends WorkerHost {
         room,
       );
 
-      await this.ffmpegService.removeTempDir('portrait', ingredientId);
+      const released = await releaseRenderFiles(this.ffmpegService, {
+        ingredientId,
+        inputs: [inputPath],
+        isPersistedOutputOnly: params.isPersistedOutputOnly,
+        name: 'portrait',
+        outputPath,
+      });
       const result = {
+        ...released,
         jobId: String(job.id),
         jobType: JOB_TYPES.CONVERT_TO_PORTRAIT,
-        outputPath,
         s3Key,
         success: true,
         url,

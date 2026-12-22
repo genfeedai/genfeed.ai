@@ -164,6 +164,22 @@ describe('SlackBotManager', () => {
         'Slack Bot Manager initialized with 0 bots',
       );
     });
+
+    it('starts the remaining integrations when one cannot connect', async () => {
+      httpService.get.mockReturnValue(
+        of(
+          httpResponse([
+            toApiIntegration({ ...mockIntegration, id: 'slack-broken' }),
+            toApiIntegration(mockIntegration),
+          ]),
+        ),
+      );
+      mockApp.start.mockRejectedValueOnce(new Error('invalid_auth'));
+
+      await service.initialize();
+
+      expect(service.getActiveCount()).toBe(1);
+    });
   });
 
   describe('shutdown', () => {
@@ -455,7 +471,7 @@ describe('SlackBotManager', () => {
       await service['fetchAndAddIntegration']('slack-integration-1');
 
       expect(loggerRef.error).toHaveBeenCalledWith(
-        'Failed to fetch and add integration slack-integration-1',
+        'Failed to fetch and add integration slack-integration-1:',
         expect.objectContaining({ message: 'Fetch failed' }),
       );
       expect(service.getActiveCount()).toBe(0);
@@ -496,7 +512,7 @@ describe('SlackBotManager', () => {
       await service['fetchAndUpdateIntegration']('slack-integration-1');
 
       expect(loggerRef.error).toHaveBeenCalledWith(
-        'Failed to fetch and update integration slack-integration-1',
+        'Failed to fetch and update integration slack-integration-1:',
         expect.objectContaining({ message: 'Fetch failed' }),
       );
     });

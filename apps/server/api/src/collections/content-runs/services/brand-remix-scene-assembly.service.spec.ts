@@ -355,6 +355,7 @@ describe('caption failure settlement recovery', () => {
     expect(queue.processVideo).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'remix-captions-final',
+        params: expect.objectContaining({ isPersistedOutputOnly: true }),
         type: 'add-captions',
       }),
     );

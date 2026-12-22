@@ -88,13 +88,7 @@ export class YoutubeService {
           300,
         );
       }
-      const outputDir = path.join(
-        process.cwd(),
-        'public',
-        'tmp',
-        'youtube',
-        ingredientId,
-      );
+      const outputDir = this.downloadDirectory(ingredientId);
 
       if (!fs.existsSync(outputDir)) {
         fs.mkdirSync(outputDir, { recursive: true });
@@ -149,18 +143,28 @@ export class YoutubeService {
 
       this.logger.log(`Video uploaded to YouTube: ${youtubeVideoId}`);
 
-      // Clean up local file
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-      }
-      if (fs.existsSync(outputDir) && fs.readdirSync(outputDir).length === 0) {
-        fs.rmdirSync(outputDir);
-      }
-
       return youtubeVideoId;
     } catch (error: unknown) {
       this.logger.error(`Failed to upload video to YouTube`, error);
       throw error;
+    } finally {
+      // Only this upload reads the download, so it goes however it ends.
+      this.removeDownload(ingredientId);
+    }
+  }
+
+  private downloadDirectory(ingredientId: string): string {
+    return path.join(process.cwd(), 'public', 'tmp', 'youtube', ingredientId);
+  }
+
+  private removeDownload(ingredientId: string): void {
+    const outputDir = this.downloadDirectory(ingredientId);
+    const filePath = path.join(outputDir, 'video.mp4');
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+    if (fs.existsSync(outputDir) && fs.readdirSync(outputDir).length === 0) {
+      fs.rmdirSync(outputDir);
     }
   }
 

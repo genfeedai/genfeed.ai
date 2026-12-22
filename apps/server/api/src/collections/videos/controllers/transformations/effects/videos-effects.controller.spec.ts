@@ -320,6 +320,9 @@ describe('VideosEffectsController', () => {
       status: IngredientStatus.GENERATED,
       transformations: [TransformationCategory.MIRRORED],
     });
+    expect(harness.uploadSources).toEqual([
+      { discardAfterUpload: true, path: OUTPUT_PATH, type: 'file' },
+    ]);
   });
 
   it('makes a repost variant with every picked change as one linked version', async () => {
@@ -365,6 +368,9 @@ describe('VideosEffectsController', () => {
         TransformationCategory.MIRRORED,
       ],
     });
+    expect(harness.uploadSources).toEqual([
+      { discardAfterUpload: true, path: OUTPUT_PATH, type: 'file' },
+    ]);
   });
 
   it('does not tag a variant as mirrored when only the speed changed', async () => {

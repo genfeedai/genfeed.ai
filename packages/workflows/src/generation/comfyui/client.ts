@@ -4,6 +4,7 @@ import type {
   ComfyUIPrompt,
   ComfyUIQueuePromptResponse,
 } from '@genfeedai/contracts/types';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 
 const PATH_OR_QUERY_DELIMITER_PATTERN = /[/?]/;
 
@@ -109,7 +110,7 @@ export class ComfyUIClient {
         );
       }
 
-      await this.sleep(pollMs);
+      await sleep(pollMs);
     }
 
     throw new Error(
@@ -153,9 +154,5 @@ export class ComfyUIClient {
     if (options?.responseType === 'none') return;
     if (options?.responseType === 'arraybuffer') return response.arrayBuffer();
     return response.json();
-  }
-
-  private sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 }

@@ -1,3 +1,4 @@
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import type { PlatformConfig } from '~platforms/config';
 import { findElement } from '~platforms/twitter-selectors';
 import type {
@@ -91,7 +92,7 @@ export async function activateComposer(
   const deadline = Date.now() + waitMs;
   while (Date.now() < deadline) {
     if (findComposeBox(platform)) return true;
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await sleep(50);
   }
   return findComposeBox(platform) !== null;
 }

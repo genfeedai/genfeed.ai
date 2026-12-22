@@ -69,12 +69,16 @@ function createStore() {
   const tables = {
     brandMemory: new Map<string, Row>(),
     contentPerformance: new Map<string, Row>(),
+    credential: new Map<string, Row>(),
     post: new Map<string, Row>(),
     postAnalytics: new Map<string, Row>(),
+    sourcePost: new Map<string, Row>(),
   };
   const matches = (row: Row, where: Row = {}): boolean =>
     Object.entries(where).every(([key, condition]) => {
       if (condition === undefined) return true;
+      if (key === 'OR')
+        return (condition as Row[]).some((part) => matches(row, part));
       if (key === 'post') {
         const post = tables.post.get(String(row.postId));
         return Boolean(post) && matches(post as Row, condition as Row);
@@ -154,8 +158,10 @@ function createStore() {
     prisma: {
       brandMemory: delegate(tables.brandMemory),
       contentPerformance: delegate(tables.contentPerformance),
+      credential: delegate(tables.credential),
       post: delegate(tables.post),
       postAnalytics: delegate(tables.postAnalytics),
+      sourcePost: delegate(tables.sourcePost),
     },
     tables,
   };

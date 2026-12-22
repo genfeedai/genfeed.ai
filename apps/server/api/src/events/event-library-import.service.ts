@@ -1,4 +1,5 @@
 import { UserSetupService } from '@api/collections/users/services/user-setup.service';
+import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   IngredientCategory,
@@ -90,7 +91,7 @@ export class EventLibraryImportService {
       where: {
         film: null,
         claimedUserId: null,
-        email: { equals: user.email, mode: 'insensitive' },
+        email: equalsIgnoringCase(user.email),
         isDeleted: false,
         readyAt: { gt: new Date(Date.now() - IMPORT_WINDOW_MS) },
         status: 'ready',
@@ -122,7 +123,7 @@ export class EventLibraryImportService {
     const user = await this.prisma.user.findFirst({
       select: { email: true, id: true },
       where: {
-        email: { equals: order.email, mode: 'insensitive' },
+        email: equalsIgnoringCase(order.email),
         emailVerified: true,
       },
     });

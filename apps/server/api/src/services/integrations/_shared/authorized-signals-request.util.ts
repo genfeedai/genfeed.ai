@@ -1,3 +1,5 @@
+import { sleep } from '@genfeedai/helpers/async/sleep';
+
 export type AuthorizedSignalsSettledResult<T> = {
   error?: unknown;
   value?: T;
@@ -9,9 +11,6 @@ type RetryProviderRequestOptions = {
   maxAttempts: number;
   sleep?: (delayMs: number) => Promise<void>;
 };
-
-const sleep = (delayMs: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, delayMs));
 
 /** Shared retry loop for authorized-signal provider reads. */
 export async function retryProviderRequest<T>(

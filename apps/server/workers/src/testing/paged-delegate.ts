@@ -7,8 +7,9 @@ type PageArgs = {
 };
 
 /**
- * A Prisma delegate stand-in that applies `where.<key>.gt` and `take` the way
- * the database does, and records how many rows each query returned.
+ * A Prisma delegate stand-in that applies `where.<key>.gt` / `.lte`, `in` lists
+ * on the fields its rows have, and `take` the way the database does, and records
+ * how many rows each query returned.
  */
 export function pagedDelegate<TRow extends Record<string, unknown>>(
   rows: TRow[],
@@ -16,12 +17,28 @@ export function pagedDelegate<TRow extends Record<string, unknown>>(
 ) {
   const pageSizes: number[] = [];
   const read = (source: TRow[], args: PageArgs) => {
-    const after = (args.where?.[key] as { gt?: string } | undefined)?.gt;
+    const range = args.where?.[key] as
+      | { gt?: string; lte?: string }
+      | undefined;
+    const lists = Object.entries(args.where ?? {}).flatMap(
+      ([field, filter]) => {
+        const values = (filter as { in?: unknown[] } | undefined)?.in;
+        return values ? [{ field, values }] : [];
+      },
+    );
     const page = [...source]
       .sort((left, right) =>
         String(left[key]).localeCompare(String(right[key])),
       )
-      .filter((row) => after === undefined || String(row[key]) > after)
+      .filter(
+        (row) =>
+          (range?.gt === undefined || String(row[key]) > range.gt) &&
+          (range?.lte === undefined || String(row[key]) <= range.lte) &&
+          lists.every(
+            ({ field, values }) =>
+              !(field in row) || values.includes(row[field]),
+          ),
+      )
       .slice(0, args.take);
     pageSizes.push(page.length);
     return Promise.resolve(page);

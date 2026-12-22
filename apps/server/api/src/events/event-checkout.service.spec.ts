@@ -1,9 +1,11 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import type { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
 import { EventCheckoutService } from '@api/events/event-checkout.service';
+import { EventFilmDiscountService } from '@api/events/event-film-discount.service';
 import type { EventOrderLinkService } from '@api/events/event-order-link.service';
 import type { EventUploadsService } from '@api/events/event-uploads.service';
 import { PublicEventsController } from '@api/events/public-events.controller';
+import type { CacheService } from '@api/services/cache/cache.service';
 import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { CHRISTMAS_FILM, EVENT_PAGES } from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
@@ -42,13 +44,37 @@ interface SessionParams {
   allow_promotion_codes?: boolean;
   customer?: string;
   customer_email?: string;
-  discounts?: Array<{ promotion_code: string }>;
+  discounts?: Array<{ coupon?: string; promotion_code?: string }>;
+  metadata?: Record<string, string>;
 }
+
+const FILM_PROMOTION = {
+  expires_at: null,
+  id: 'promo_film',
+  max_redemptions: null,
+  metadata: { filmEvent: 'christmas' },
+  promotion: {
+    coupon: {
+      id: 'coupon_film',
+      max_redemptions: null,
+      redeem_by: null,
+      valid: true,
+    },
+    type: 'coupon',
+  },
+  restrictions: {
+    first_time_transaction: false,
+    minimum_amount: null,
+    minimum_amount_currency: null,
+  },
+  times_redeemed: 0,
+};
 
 describe('EventCheckoutService buyer identity', () => {
   let users: FakeUser[];
   let previousCheckout: Record<string, unknown> | null;
   let openSessionCustomer: string | null;
+  let openSessionPromotion: string | undefined;
 
   const sessionsCreate = vi.fn(async (_params: SessionParams) => ({
     id: 'cs_new',
@@ -70,6 +96,7 @@ describe('EventCheckoutService buyer identity', () => {
           expire: sessionsExpire,
           retrieve: vi.fn(async () => ({
             customer: openSessionCustomer,
+            metadata: { filmPromotion: openSessionPromotion },
             status: 'open',
             url: 'https://checkout.stripe.test/open',
           })),
@@ -83,10 +110,7 @@ describe('EventCheckoutService buyer identity', () => {
       products: { retrieve: vi.fn(async (id: string) => ({ id })) },
       promotionCodes: {
         list: vi.fn(async ({ customer }: { customer: string }) => ({
-          data:
-            customer === ACCOUNT_CUSTOMER
-              ? [{ id: 'promo_film', metadata: { filmEvent: 'christmas' } }]
-              : [],
+          data: customer === ACCOUNT_CUSTOMER ? [FILM_PROMOTION] : [],
         })),
       },
     },
@@ -123,6 +147,9 @@ describe('EventCheckoutService buyer identity', () => {
       update: vi.fn(async () => ({})),
     },
     user: {
+      findMany: vi.fn(async ({ where }: { where: FakeUserWhere }) =>
+        users.filter((user) => user.email === where.email?.equals),
+      ),
       findFirst: vi.fn(async ({ where }: { where: FakeUserWhere }) => {
         const found = users.find(
           (user) =>
@@ -156,6 +183,12 @@ describe('EventCheckoutService buyer identity', () => {
       readSessionUserId: async (headers: IncomingHttpHeaders) =>
         headers.cookie ? `user-${headers.cookie}` : null,
     } as unknown as BetterAuthService,
+    new EventFilmDiscountService(
+      prisma,
+      stripe,
+      {} as CacheService,
+      createMockLogger(),
+    ),
   );
 
   const buyPhotos = (headers: IncomingHttpHeaders) =>
@@ -196,6 +229,7 @@ describe('EventCheckoutService buyer identity', () => {
     vi.clearAllMocks();
     previousCheckout = null;
     openSessionCustomer = null;
+    openSessionPromotion = undefined;
     users = [
       {
         email: BUYER_EMAIL,
@@ -221,7 +255,6 @@ describe('EventCheckoutService buyer identity', () => {
     it.each([
       ['a photo purchase', buyPhotos],
       ['a further pack', addLooks],
-      ['a film purchase', buyFilm],
     ])('opens %s for the address alone', async (_purchase, buy) => {
       await buy(headers);
 
@@ -229,6 +262,17 @@ describe('EventCheckoutService buyer identity', () => {
       expect(lastSession()).not.toHaveProperty('customer');
       expect(lastSession()).not.toHaveProperty('discounts');
       expect(customersSearch).not.toHaveBeenCalled();
+      expect(customersCreate).not.toHaveBeenCalled();
+    });
+
+    it('opens a film purchase as a guest with the discount of the address', async () => {
+      await buyFilm(headers);
+
+      expect(lastSession()).toMatchObject({
+        customer_email: BUYER_EMAIL,
+        discounts: [{ coupon: 'coupon_film' }],
+      });
+      expect(lastSession()).not.toHaveProperty('customer');
       expect(customersCreate).not.toHaveBeenCalled();
     });
   });
@@ -294,6 +338,7 @@ describe('EventCheckoutService buyer identity', () => {
 
     it('replaces a customer checkout when the request is not its signed-in buyer', async () => {
       openSessionCustomer = ACCOUNT_CUSTOMER;
+      openSessionPromotion = 'promo_film';
 
       await expect(buyFilm(ANONYMOUS)).resolves.toEqual({
         url: 'https://checkout.stripe.test/new',
@@ -320,6 +365,7 @@ describe('EventCheckoutService buyer identity', () => {
       ['a customer checkout for its buyer', SIGNED_IN, ACCOUNT_CUSTOMER],
     ])('keeps %s', async (_case, headers, customer) => {
       openSessionCustomer = customer;
+      openSessionPromotion = 'promo_film';
 
       await expect(buyFilm(headers)).resolves.toEqual({
         url: 'https://checkout.stripe.test/open',

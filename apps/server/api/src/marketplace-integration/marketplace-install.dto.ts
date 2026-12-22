@@ -8,7 +8,7 @@ export class MarketplaceInstallDto {
   @IsEntityId()
   @ApiProperty({
     description:
-      'Brand a workflow listing starts with. It must belong to the active organization and be one the caller can access. Other listing types ignore it.',
+      'Brand a workflow listing starts with. Required for workflow listings. It must belong to the active organization and be one the caller can access. Other listing types ignore it.',
     required: false,
   })
   readonly brandId?: string;

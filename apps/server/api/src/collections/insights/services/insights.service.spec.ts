@@ -45,7 +45,19 @@ describe('InsightsService', () => {
     organizationId: 'org-1',
   };
 
+  let youtubeSources: Record<
+    'contentPerformance' | 'credential' | 'post' | 'sourcePost',
+    { findFirst: ReturnType<typeof vi.fn> }
+  >;
+
   beforeEach(() => {
+    const noRow = () => ({ findFirst: vi.fn().mockResolvedValue(null) });
+    youtubeSources = {
+      contentPerformance: noRow(),
+      credential: noRow(),
+      post: noRow(),
+      sourcePost: noRow(),
+    };
     canStartWork = vi.fn().mockResolvedValue(true);
     queueSystemWorkflow = vi.fn();
     delegate = {
@@ -93,6 +105,7 @@ describe('InsightsService', () => {
       asPrismaService({
         forecast: forecastDelegate,
         insight: delegate,
+        ...youtubeSources,
       }),
       logger,
       modelsService as unknown as ModelsService,
@@ -657,6 +670,61 @@ describe('InsightsService', () => {
         expect(result).toHaveLength(1);
       },
     );
+
+    describe('once the organization has YouTube history', () => {
+      const outside = <T>(run: () => Promise<T>) =>
+        runWithActionOrigin(OUTSIDE_CALLERS[0][1], run);
+
+      beforeEach(() => {
+        youtubeSources.credential.findFirst.mockResolvedValue({ id: 'c-1' });
+      });
+
+      it('generates a separate set without YouTube for an outside caller', async () => {
+        await outside(() =>
+          service.enqueueInsightGenerationIfNeeded('org-1', 1),
+        );
+        const [{ inputValues }, jobId] = queueSystemWorkflow.mock.calls[0];
+        expect(jobId).toBe('insight-generate-org-1-no-youtube');
+
+        // The queued job has no caller of its own.
+        const run = (id: string, input: Record<string, unknown>) =>
+          workflowActions.get(id)?.({
+            input,
+            provenance: { executionId: 'run-1' },
+          } as never);
+        const plan = await run(INSIGHT_GENERATION_ACTION_IDS.LOAD, inputValues);
+        const generated = await run(INSIGHT_GENERATION_ACTION_IDS.GENERATE, {
+          plan,
+        });
+        await run(INSIGHT_GENERATION_ACTION_IDS.PERSIST, { generated, plan });
+        const [{ data }] = delegate.createMany.mock.calls[0];
+        expect(data).toEqual([
+          expect.objectContaining({
+            data: expect.objectContaining({ isFromOutsideApp: true }),
+          }),
+        ]);
+      });
+
+      it('leaves the job and the rows of the app as they are', async () => {
+        await runWithActionOrigin(IN_APP_CALLERS[0][1], () =>
+          service.enqueueInsightGenerationIfNeeded('org-1', 1),
+        );
+        expect(queueSystemWorkflow.mock.calls[0][0].inputValues).toEqual({
+          request: { limit: 1, organizationId: 'org-1' },
+        });
+        expect(queueSystemWorkflow.mock.calls[0][1]).toBe(
+          'insight-generate-org-1',
+        );
+      });
+
+      it('refuses an outside caller an insight of unknown sources', async () => {
+        delegate.findFirst.mockResolvedValue(insight('a', 'Views rose 40%'));
+        await expect(
+          outside(() => service.update('a', 'org-1', { isRead: true })),
+        ).rejects.toThrow(YOUTUBE_APP_ONLY_MESSAGE);
+        expect(delegate.update).not.toHaveBeenCalled();
+      });
+    });
 
     it('refuses to change or return a YouTube insight outside the app', async () => {
       delegate.findFirst.mockResolvedValue(

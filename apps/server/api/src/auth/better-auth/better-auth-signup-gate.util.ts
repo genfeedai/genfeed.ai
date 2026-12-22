@@ -1,3 +1,4 @@
+import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { WaitlistStatus } from '@genfeedai/contracts';
 import type { PrismaClient } from '@genfeedai/prisma';
 import { APIError } from 'better-auth';
@@ -74,7 +75,7 @@ export function buildBetterAuthSignupGate({
       const existingUser = await prisma.user.findFirst({
         select: { id: true },
         where: {
-          email: { equals: normalizedEmail, mode: 'insensitive' },
+          email: equalsIgnoringCase(normalizedEmail),
           isDeleted: false,
         },
       });

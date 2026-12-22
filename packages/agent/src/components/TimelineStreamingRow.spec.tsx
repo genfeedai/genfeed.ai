@@ -3,12 +3,18 @@ import {
   AgentWorkEventStatus,
   AgentWorkEventType,
 } from '@genfeedai/agent/models/agent-chat.model';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./ToolCallDetailPanel', () => ({
   ToolCallDetailPanel: () => <div>detail-panel</div>,
 }));
+
+const NOW = new Date('2026-03-23T12:00:00.000Z');
+
+function startedSecondsAgo(seconds: number): string {
+  return new Date(NOW.getTime() - seconds * 1_000).toISOString();
+}
 
 function buildEntry(
   overrides?: Partial<Parameters<typeof TimelineStreamingRow>[0]['entry']>,
@@ -17,7 +23,7 @@ function buildEntry(
     createdAt: '2026-03-23T12:00:00.000Z',
     id: 'streaming-entry',
     kind: 'streaming' as const,
-    runDurationLabel: '4s',
+    runStartedAt: startedSecondsAgo(4),
     streamState: {
       activeToolCalls: [],
       isStreaming: true,
@@ -32,6 +38,7 @@ function buildEntry(
 describe('TimelineStreamingRow', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(NOW);
   });
 
   it('shows productized research progress instead of raw reasoning text', () => {
@@ -175,17 +182,53 @@ describe('TimelineStreamingRow', () => {
     expect(screen.queryByText('Running check_onboarding_status')).toBeNull();
   });
 
-  it('drops the live timer when the turn is stalled', () => {
-    const { rerender } = render(
+  it('counts the elapsed run time up every second', () => {
+    render(
       <TimelineStreamingRow
-        entry={buildEntry({ runDurationLabel: '1m 25s' })}
+        entry={buildEntry({ runStartedAt: startedSecondsAgo(58) })}
       />,
+    );
+    expect(screen.getByText('58s')).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(3_000);
+    });
+
+    expect(screen.getByText('1m 1s')).toBeInTheDocument();
+  });
+
+  it('keeps the running footer counting once text owns the turn', () => {
+    render(
+      <TimelineStreamingRow
+        entry={buildEntry({
+          streamState: {
+            activeToolCalls: [],
+            isStreaming: true,
+            streamingContent: 'Partial answer',
+            streamingReasoning: '',
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText('Working for 4s')).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+
+    expect(screen.getByText('Working for 5s')).toBeInTheDocument();
+  });
+
+  it('drops the live timer when the turn is stalled', () => {
+    const runStartedAt = startedSecondsAgo(85);
+    const { rerender } = render(
+      <TimelineStreamingRow entry={buildEntry({ runStartedAt })} />,
     );
     expect(screen.getByText('1m 25s')).toBeInTheDocument();
 
     rerender(
       <TimelineStreamingRow
-        entry={buildEntry({ isStalled: true, runDurationLabel: '1m 25s' })}
+        entry={buildEntry({ isStalled: true, runStartedAt })}
       />,
     );
     expect(screen.queryByText('1m 25s')).not.toBeInTheDocument();

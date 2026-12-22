@@ -6,6 +6,7 @@ import { EventClaimListener } from '@api/events/event-claim.listener';
 import { EventClaimService } from '@api/events/event-claim.service';
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
 import { EventFilmCheckpointService } from '@api/events/event-film-checkpoint.service';
+import { EventFilmDiscountService } from '@api/events/event-film-discount.service';
 import { EventFilmEmailService } from '@api/events/event-film-email.service';
 import { EventFilmFulfilmentService } from '@api/events/event-film-fulfilment.service';
 import { EventFilmMediaService } from '@api/events/event-film-media.service';
@@ -53,6 +54,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     EventPurchaseQueueService,
+    EventFilmDiscountService,
     EventFilmEmailService,
     EventFilmRemindersService,
     EventFilmFulfilmentService,

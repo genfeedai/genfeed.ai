@@ -1130,6 +1130,11 @@ describe('VideoProcessor', () => {
         handler: 'handleRepostVariant',
         type: JOB_TYPES.REPOST_VARIANT_VIDEO,
       },
+      {
+        encode: 'convertToPortrait',
+        handler: 'handlePortraitConversion',
+        type: JOB_TYPES.CONVERT_TO_PORTRAIT,
+      },
     ] as const;
 
     it.each(handlers)(
