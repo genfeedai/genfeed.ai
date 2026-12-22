@@ -702,4 +702,42 @@ describe('WorkflowNodeClaimService (#2359)', () => {
       }),
     );
   });
+
+  it('reports the earliest lease still held by a worker in the run', async () => {
+    const earliest = new Date('2030-01-01T00:00:00.000Z');
+    const updatedAt = new Date('2029-12-31T00:00:00.000Z');
+    const claims = new WorkflowNodeClaimService(
+      {
+        workflowNodeClaim: {
+          findMany: async () => [
+            {
+              leaseExpiresAt: new Date('2030-01-01T00:05:00.000Z'),
+              nodeId: 'draft',
+              updatedAt,
+            },
+            { leaseExpiresAt: earliest, nodeId: 'publish', updatedAt },
+            // Suspended on a provider callback: its continuation resumes it.
+            {
+              leaseExpiresAt: new Date('2029-01-01T00:00:00.000Z'),
+              nodeId: 'render',
+              updatedAt,
+            },
+          ],
+        },
+        workflowNodeContinuation: {
+          findMany: async () => [{ nodeId: 'render' }],
+        },
+      } as never,
+      logger as never,
+    );
+    const run = { executionId: 'exec-1', organizationId: 'org-1' };
+
+    await expect(claims.findHeldClaimExpiry(run)).resolves.toEqual(earliest);
+    await expect(
+      claims.findHeldClaimExpiry({
+        ...run,
+        liveAt: new Date('2030-01-01T00:05:00.000Z'),
+      }),
+    ).resolves.toBeNull();
+  });
 });
