@@ -1,5 +1,5 @@
 import type { IBrandKitAssetCandidateValidation } from '@api/collections/brands/interfaces/brand-kit-import-candidate.interface';
-import { assertUrlNotPrivate } from '@api/shared/utils/ssrf.util';
+import { assertUrlNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
 import type {
   IBrandKitAssetImportCandidate,
   IBrandKitDiagnostic,

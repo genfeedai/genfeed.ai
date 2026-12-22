@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
+import { assertUrlNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
 import type { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
 import type { MetaLibraryDraftDto } from '@api/services/ads-gateway/dto/meta-library-draft.dto';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { assertUrlNotPrivate } from '@api/shared/utils/ssrf.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   AssetScope,

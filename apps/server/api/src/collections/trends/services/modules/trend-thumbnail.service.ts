@@ -1,7 +1,7 @@
 import type { StoredTrendThumbnail } from '@api/collections/trends/interfaces/trend.interfaces';
 import { trendKey } from '@api/collections/trends/utils/trend-video-persistence.util';
+import { assertUrlNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import { assertUrlNotPrivate } from '@api/shared/utils/ssrf.util';
 import { FileInputType } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';

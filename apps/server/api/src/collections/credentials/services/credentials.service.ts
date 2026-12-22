@@ -43,6 +43,7 @@ import { AccessBootstrapCacheService } from '@api/common/services/access-bootstr
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
+import { assertUrlNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -51,7 +52,6 @@ import {
   type PopulateInput,
 } from '@api/shared/services/base/base.service';
 import { paginatedQueryCacheTag } from '@api/shared/utils/query-cache/query-cache.util';
-import { assertUrlNotPrivate } from '@api/shared/utils/ssrf.util';
 import {
   CredentialPlatform,
   FileInputType,
