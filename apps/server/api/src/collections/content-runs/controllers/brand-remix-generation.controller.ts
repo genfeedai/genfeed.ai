@@ -15,6 +15,7 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
+import { RunCreditsInterceptor } from '@api/helpers/interceptors/run-credits/run-credits.interceptor';
 import {
   RateLimit,
   RateLimitPresets,
@@ -30,6 +31,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 
+@UseInterceptors(RunCreditsInterceptor)
 @Controller()
 @OrganizationModule('playground')
 export class BrandRemixGenerationController {

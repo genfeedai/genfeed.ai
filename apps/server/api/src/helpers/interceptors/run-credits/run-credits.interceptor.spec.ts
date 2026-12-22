@@ -1,5 +1,8 @@
 import { AgentCampaignsController } from '@api/collections/agent-campaigns/controllers/agent-campaigns.controller';
 import { AgentStrategiesController } from '@api/collections/agent-strategies/controllers/agent-strategies.controller';
+import { BrandRemixGenerationController } from '@api/collections/content-runs/controllers/brand-remix-generation.controller';
+import { ContentRunsController } from '@api/collections/content-runs/controllers/content-runs.controller';
+import { VideosExtendController } from '@api/collections/videos/controllers/transformations/extend/videos-extend.controller';
 import { AgentRunCancelController } from '@api/collections/workflow-executions/controllers/agent-run-cancel.controller';
 import { WorkflowExecutionsController } from '@api/collections/workflow-executions/controllers/workflow-executions.controller';
 import { WorkflowBatchController } from '@api/collections/workflows/controllers/workflow-batch.controller';
@@ -123,6 +126,9 @@ describe('run credit fields', () => {
     AgentCampaignsController,
     AgentRunCancelController,
     AgentStrategiesController,
+    BrandRemixGenerationController,
+    ContentRunsController,
+    VideosExtendController,
     WorkflowBatchController,
     WorkflowExecutionController,
     WorkflowExecutionsController,

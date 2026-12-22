@@ -1,20 +1,26 @@
 import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 
 /**
- * What a run, strategy or campaign response says was spent or will be. An API
+ * What a run, strategy, campaign or content run response says was spent or will
+ * be. An API
  * key limited to some brands gets no credit or cost data (#9130).
  */
 const RUN_CREDIT_FIELDS: ReadonlySet<string> = new Set([
   'accounting',
   'actualCredits',
   'costEstimate',
+  'costPerVisit',
   'creditsCharged',
   'creditsSpent',
   'creditsUsed',
   'creditsUsedThisWeek',
   'creditsUsedToday',
   'dailyCreditsUsed',
+  'estimatedCreditCost',
+  'expectedSpendToDate',
+  'generationCredits',
   'monthToDateCreditsUsed',
+  'reserveTrendBudgetRemaining',
   'totalCredits',
 ]);
 
