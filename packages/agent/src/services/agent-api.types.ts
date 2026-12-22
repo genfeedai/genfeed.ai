@@ -145,6 +145,7 @@ export interface PresignedUploadResponse {
     id: string;
     attributes: {
       publicUrl: string;
+      s3Key: string;
       uploadUrl: string;
     };
   };
