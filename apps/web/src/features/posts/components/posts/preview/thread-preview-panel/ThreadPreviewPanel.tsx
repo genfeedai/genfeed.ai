@@ -1,20 +1,20 @@
-import { Platform } from '@genfeedai/contracts';
-import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts';
+'use client';
+
+import { IngredientCategory, Platform } from '@genfeedai/contracts';
 import {
-  isCharacterCountOnly,
-  resolvePlatformCharLimit,
-} from '@ui-constants/platform-char-limit.constant';
-import { X_STANDARD_POST_LIMIT } from '@/components/modals/content/post/post-submit.helper';
-
-('use client');
-
-import { IngredientCategory } from '@genfeedai/contracts';
+  measurePlatformText,
+  X_CAPTION_LIMITS,
+} from '@genfeedai/contracts/api-types/contracts';
 import { stripHtmlTags } from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Badge } from '@ui/primitives/badge';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import {
+  isCharacterCountOnly,
+  resolvePlatformCharLimit,
+} from '@ui-constants/platform-char-limit.constant';
 import { useTranslations } from 'next-intl';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 import type {
@@ -93,7 +93,7 @@ function PostPreviewItem({
   const textContent = getTextContent(content || '');
   const charCount = measurePlatformText(textContent, Platform.TWITTER);
   const limit = isThreadPost
-    ? X_STANDARD_POST_LIMIT
+    ? X_CAPTION_LIMITS.maxLength
     : resolvePlatformCharLimit(Platform.TWITTER);
   const isOverLimit = charCount > limit;
 

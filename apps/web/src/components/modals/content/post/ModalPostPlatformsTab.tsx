@@ -1,7 +1,4 @@
-import { resolveXLongPostSupport } from '@genfeedai/contracts/api-types/contracts';
-import { X_STANDARD_POST_LIMIT } from './post-submit.helper';
-
-('use client');
+'use client';
 
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import {
@@ -11,7 +8,10 @@ import {
   PostVisibility,
   parsePlatform,
 } from '@genfeedai/contracts';
-import { resolveChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts';
+import {
+  resolveChannelTargetSettings,
+  resolveXLongPostSupport,
+} from '@genfeedai/contracts/api-types/contracts';
 import type {
   IIngredient,
   IPostPlatformConfig,
@@ -56,6 +56,7 @@ import {
   PLATFORM_TO_SYSTEM_PROMPT_KEY,
   PLATFORM_TO_TITLE_CATEGORY,
 } from './platform-map.constants';
+import { X_STANDARD_POST_LIMIT } from './post-submit.helper';
 
 /**
  * Right column of the schedule modal. Channels: saved posting sets and one row

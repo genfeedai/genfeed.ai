@@ -1,6 +1,4 @@
-import { isCharacterCountOnly } from '@ui-constants/platform-char-limit.constant';
-
-('use client');
+'use client';
 
 import {
   ButtonSize,
@@ -19,9 +17,9 @@ import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { FormInput } from '@ui/primitives/input.form';
 import { FormSelectField } from '@ui/primitives/select.form';
-
 import { Switch } from '@ui/primitives/switch';
 import { Textarea } from '@ui/primitives/textarea';
+import { isCharacterCountOnly } from '@ui-constants/platform-char-limit.constant';
 import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';

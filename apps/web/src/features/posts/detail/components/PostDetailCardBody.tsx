@@ -1,14 +1,10 @@
-import { Platform } from '@genfeedai/contracts';
-import { resolveXLongPostSupport } from '@genfeedai/contracts/api-types/contracts';
+'use client';
+
+import { Platform, PostStatus } from '@genfeedai/contracts';
 import {
-  isCharacterCountOnly,
-  resolvePlatformCharLimit,
-} from '@ui-constants/platform-char-limit.constant';
-import { X_STANDARD_POST_LIMIT } from '@/components/modals/content/post/post-submit.helper';
-
-('use client');
-
-import { PostStatus } from '@genfeedai/contracts';
+  resolveXLongPostSupport,
+  X_CAPTION_LIMITS,
+} from '@genfeedai/contracts/api-types/contracts';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { calculateTweetLength } from '@helpers/formatting/tweet-length/tweet-length.helper';
@@ -22,6 +18,10 @@ import { Alert } from '@ui/primitives/alert';
 import FormControl from '@ui/primitives/field';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
+import {
+  isCharacterCountOnly,
+  resolvePlatformCharLimit,
+} from '@ui-constants/platform-char-limit.constant';
 import { Eye, Heart, MessageSquare } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { MutableRefObject, ReactNode } from 'react';
@@ -99,12 +99,12 @@ export default function PostDetailCardBody({
   // A thread post keeps the standard length; a stand-alone post is only counted.
   const isThreadPost = isThread || !isParent;
   const tweetLimit = isThreadPost
-    ? X_STANDARD_POST_LIMIT
+    ? X_CAPTION_LIMITS.maxLength
     : resolvePlatformCharLimit(Platform.TWITTER);
   const isTweetOverLimit = tweetLength > tweetLimit;
   const isLongPostLikelyRefused =
     !isThreadPost &&
-    tweetLength > X_STANDARD_POST_LIMIT &&
+    tweetLength > X_CAPTION_LIMITS.maxLength &&
     resolveXLongPostSupport(post.credential?.warmupSignals) === false;
 
   return (
