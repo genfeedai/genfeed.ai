@@ -406,7 +406,7 @@ describe('queued and resumed agent turns preserve API key brand limits', () => {
           scope: harness.scope,
         } as never,
         source: 'chat',
-        state: { totalCreditsUsed: 0 } as never,
+        state: { toolCalls: [], totalCreditsUsed: 0 } as never,
         thinkingModel: 'model-1',
         threadId: 'thread-1',
       } as never,
