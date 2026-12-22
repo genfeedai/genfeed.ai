@@ -8,7 +8,9 @@ import {
   SYSTEM_WORKFLOW_METADATA_KEY,
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@api/collections/workflows/system-workflow.contract';
+import { listInstallableSystemWorkflowCatalog } from '@api/collections/workflows/system-workflow-catalog';
 import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-definition';
+import { listCatalogChildFeeds } from '@api/collections/workflows/utils/catalog-child-feed.util';
 import {
   admitTenantActionsOnly,
   createSystemActionAdmission,
@@ -16,8 +18,10 @@ import {
 import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-execution-retention.contract';
 import { buildWorkflowVersionDefinition } from '@api/collections/workflows/workflow-version-definition';
 import { createGenfeedActionNode } from '@genfeedai/actions';
+import { readRecord, readString } from '@genfeedai/utils/data/extract.util';
 import type { ExecutionContext } from '@genfeedai/workflows/engine';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import type { ModuleRef } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 
 function systemWorkflow(
@@ -75,9 +79,18 @@ function fixture(definition = buildClipperAnalysisWorkflowDefinition()) {
     userId: 'actor',
   };
   const definitions = new Map([[definition.canonicalId, definition]]);
+  const cached = new Map<string, unknown>();
+  const cache = {
+    get: async (key: string) => cached.get(key) ?? null,
+    set: async (key: string, value: unknown) => {
+      cached.set(key, value);
+      return true;
+    },
+  };
   const admit = createSystemActionAdmission(
     asPrismaService(prisma),
     definitions,
+    { get: () => cache } as unknown as ModuleRef,
   );
   const target = {
     actionId: CLIPPER_ANALYSIS_ACTION_IDS.PREPARE_SOURCE as string,
@@ -100,6 +113,7 @@ function fixture(definition = buildClipperAnalysisWorkflowDefinition()) {
     },
   });
   return {
+    cache,
     context,
     definitions,
     prisma,
@@ -289,6 +303,110 @@ describe('system action execution authority', () => {
     const f = systemFixture(sweepAction);
     await expect(admitTenantActionsOnly(f.request())).rejects.toThrow(
       'not available in this workflow',
+    );
+  });
+});
+
+describe('records a child works on', () => {
+  const discover = 'campaign.dispatch.discover';
+  const item = { campaignId: 'campaign-1', organizationId: 'tenant' };
+  const fanOut = {
+    childWorkflowId: 'campaign.reply.process-pending-targets',
+    itemInputKey: 'request',
+    items: [item],
+    mode: 'scheduled',
+  };
+
+  /** One tenant execution: the discovery runs, then `parameters` is admitted. */
+  async function afterDiscovery(
+    parameters: Record<string, unknown>,
+    output: Record<string, unknown> = { replyItems: [item], dmItems: [] },
+  ) {
+    const f = tenantFixture(discover);
+    const observe = await f.run();
+    await observe?.(output);
+    Object.assign(f.target, { actionId: 'workflow.for-each', parameters });
+    return f;
+  }
+
+  it('admits the records the discovery returned, filtered or reordered', async () => {
+    const other = { campaignId: 'campaign-2', organizationId: 'tenant' };
+    const f = await afterDiscovery(fanOut, { replyItems: [other, item] });
+    await expect(f.run()).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['an authored record', { items: [{ campaignId: 'campaign-9' }] }],
+    ['an edited record', { items: [{ ...item, userId: 'someone' }] }],
+    ['another input key', { itemInputKey: 'item' }],
+    [
+      'a padded child id',
+      {
+        childWorkflowId: ` ${fanOut.childWorkflowId} `,
+        items: [{ campaignId: 'campaign-9' }],
+      },
+    ],
+    ['an added base input', { baseInput: { userId: 'someone' } }],
+  ])('refuses %s', async (_case, change) => {
+    const f = await afterDiscovery({ ...fanOut, ...change });
+    await expect(f.run()).rejects.toThrow('with these items');
+  });
+
+  it('admits the records when another process resumes the run', async () => {
+    const f = await afterDiscovery(fanOut);
+    const resumed = createSystemActionAdmission(
+      asPrismaService(f.prisma),
+      f.definitions,
+      { get: () => f.cache } as unknown as ModuleRef,
+    );
+    await expect(resumed(f.request())).resolves.toBeUndefined();
+  });
+
+  it('refuses records another execution discovered', async () => {
+    const f = await afterDiscovery(fanOut);
+    f.context.executionId = 'another-execution';
+    await expect(f.run()).rejects.toThrow('with these items');
+  });
+
+  it('refuses a single run of a child that takes a record', async () => {
+    const f = tenantFixture('workflow.run-child', {
+      childWorkflowId: fanOut.childWorkflowId,
+      request: item,
+    });
+    await expect(f.run()).rejects.toThrow('with these items');
+  });
+
+  it('admits the child the catalog starts with no input', async () => {
+    const childWorkflowId = 'harness.winners.promote';
+    await expect(
+      tenantFixture('workflow.run-child', { childWorkflowId }).run(),
+    ).resolves.toBeUndefined();
+    await expect(
+      tenantFixture('workflow.run-child', {
+        childWorkflowId,
+        brandId: 'brand',
+      }).run(),
+    ).rejects.toThrow('with these items');
+  });
+
+  it('refuses a fan-out with records before system workflows register', async () => {
+    const f = tenantFixture('workflow.for-each', fanOut);
+    await expect(admitTenantActionsOnly(f.request())).rejects.toThrow(
+      'with these items',
+    );
+  });
+
+  it('knows where every child of the installable catalog gets its input', () => {
+    const started = listInstallableSystemWorkflowCatalog().flatMap((graph) =>
+      graph.nodes.flatMap(
+        (node) =>
+          readString(readRecord(node.data.config.parameters).childWorkflowId) ??
+          [],
+      ),
+    );
+    expect(started.length).toBeGreaterThan(0);
+    expect([...listCatalogChildFeeds().keys()]).toEqual(
+      expect.arrayContaining(started),
     );
   });
 });

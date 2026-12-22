@@ -121,7 +121,11 @@ export class SystemWorkflowRunnerService
     // Installed before any executor registers, so none is ever reachable
     // without it.
     this.getEngineAdapter().useActionAdmission(
-      createSystemActionAdmission(this.prisma, this.workflowDefinitions),
+      createSystemActionAdmission(
+        this.prisma,
+        this.workflowDefinitions,
+        this.moduleRef,
+      ),
     );
     this.registerAction(WORKFLOW_FOR_EACH_ACTION_ID, (request) =>
       this.executeForEach(request),
