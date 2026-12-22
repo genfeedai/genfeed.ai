@@ -175,6 +175,53 @@ describe('event page', () => {
     expect(bar('/he/valentines-day')).toBeUndefined();
   });
 
+  it('sells the film on the page of a recipient too', () => {
+    const recipients = {
+      partner: { title: 'Sample partner', prompt: 'A question', image },
+      friends: { title: 'Sample friends', prompt: 'Another question' },
+    };
+    const html = render('/valentines-day/partner', [
+      {
+        ...occasion('valentines-day', ['2027-02-14'], {
+          ...filled,
+          recipients,
+        }),
+        deadline: '2027-02-12T10:00:00+01:00',
+      },
+    ]);
+    for (const text of [
+      'Sample partner',
+      'A question',
+      'Hero highlight',
+      ...FREE_TITLES.slice(2),
+      ...PRICED_TITLES,
+      '$39.99',
+      'role="timer"',
+    ])
+      expect(html).toContain(text);
+    expect(html).not.toContain('href="/valentines-day/start"');
+    expect(html).toContain('href="/valentines-day/start?recipient=partner"');
+    expect(html).toContain('href="/valentines-day/friends"');
+    // The visitor has already chosen who the film is for.
+    expect(html).not.toContain('href="#recipients"');
+  });
+
+  it('opens a recipient page on its own picture, not on the film of the occasion', () => {
+    const hero = (recipient: object) => {
+      const partner = { title: 'P', prompt: 'Q', ...recipient };
+      const copy = { ...filled, clips: undefined, recipients: { partner } };
+      return render('/valentines-day/partner', [
+        occasion('valentines-day', [], copy),
+      ]);
+    };
+    for (const key of ['image', 'ogImage']) {
+      const html = hero({ [key]: '/assets/sample/partner.jpg' });
+      expect(html).toContain('partner.jpg');
+      expect(html).not.toContain(video);
+    }
+    expect(hero({})).toContain(video);
+  });
+
   it('keeps selling after the date and the deadline have passed', () => {
     const past = {
       ...occasion('valentines-day', ['2027-02-14'], filled),

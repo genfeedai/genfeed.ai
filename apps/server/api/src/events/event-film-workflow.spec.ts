@@ -38,6 +38,30 @@ describe('film style', () => {
   });
 });
 
+describe('film cast', () => {
+  it('gives the script writer the looks the buyer described', () => {
+    const { answersJson } = filmInputs({
+      slug: 'valentines-day',
+      locale: 'en',
+      film: {
+        names: ['Anna', 'Tom'],
+        filmType: 'couple',
+        styleKey: 'story-film-style-valentines',
+        recipient: 'partner',
+        tier: 'classic',
+        answers: {
+          answers: ['partner'],
+          descriptions: ['long brown hair', 'black hair'],
+        },
+      },
+    } as unknown as FilmOrder);
+    expect(JSON.parse(answersJson).looks).toEqual([
+      'long brown hair',
+      'black hair',
+    ]);
+  });
+});
+
 describe('pinned story workflows', () => {
   it.each(['en', 'de', 'fr', 'es'])(
     'renders the %s graph through the review gate, including all child flows',
@@ -80,6 +104,17 @@ describe('pinned story workflows', () => {
               text: workflowKey === 'story-film-script' ? scriptJson : 'words',
             };
           case 'imageGen':
+            if (workflowKey === 'story-film-widescreen') {
+              expect(input.prompt).toContain(`snow ${position}`);
+              expect(input.brandId).toBe('event');
+              return {
+                id: 'image',
+                provider: 'replicate',
+                model: input.model,
+                status: 'completed',
+                imageUrl: `wide-${position}`,
+              };
+            }
             expect(input.prompt).toContain('red hair');
             expect(input.prompt).toContain(base.art.style);
             expect(input.brandId).toBe('event');
@@ -116,6 +151,7 @@ describe('pinned story workflows', () => {
             };
           case 'story.compose-film':
             expect(input.clips).toHaveLength(4);
+            expect(input.wideScenes).toHaveLength(12);
             expect(input.narration).toHaveLength(13);
             expect(input.musicUrl).toBe('music');
             return { videoUrl: 'movie', tvVideoUrl: 'tv' };

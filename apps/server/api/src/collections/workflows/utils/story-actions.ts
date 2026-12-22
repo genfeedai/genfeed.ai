@@ -226,6 +226,14 @@ export function registerStoryActions(
               [IngredientCategory.VIDEO],
               7000,
             );
+          // A workflow installed before the widescreen step has no such pictures.
+          const wideScenes = z
+            .array(z.object({ result: z.object({ imageUrl: z.string() }) }))
+            .length(scenes.length)
+            .optional()
+            .parse(input.wideScenes);
+          for (const [i, { result }] of (wideScenes ?? []).entries())
+            await add('wide', i, result.imageUrl, image);
           await add('music', 0, input.musicUrl, audio);
           if (input.songUrl) await add('song', 0, input.songUrl, audio, 30000);
           const render = async (kind: string) => {

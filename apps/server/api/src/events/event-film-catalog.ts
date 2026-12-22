@@ -13,6 +13,10 @@ import * as presets from '@genfeedai/contracts/constants/generated/preset-catalo
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { z } from 'zod';
 
+/** The poster is the first picture drawn, and every scene copies its characters. */
+const POSTER_CAST_RULE =
+  'This picture is the film poster and the model for the characters of every later scene. Show every cast member together, each with the whole face clearly visible from the front or in three-quarter view, and with hair, build and clothing easy to see. Keep the lowest quarter calm, for a title.';
+
 const presetSchema = z.object({
   key: z.string(),
   prompt: z.string(),
@@ -136,6 +140,8 @@ export function filmInputs(order: FilmOrder, referenceImage?: string) {
     sceneCount: filmSceneCount(film.tier),
     answersJson: JSON.stringify({
       ...answers,
+      // Without them the writer invents looks that contradict the pictures.
+      looks: data.descriptions,
       names: film.names,
       recipient: film.recipient,
     }),
@@ -144,7 +150,7 @@ export function filmInputs(order: FilmOrder, referenceImage?: string) {
       PET_SCRIPT_RULE,
     ),
     occasion: seasonal.prompt,
-    imagePrompt: seasonal.prompt,
+    imagePrompt: `${POSTER_CAST_RULE} ${seasonal.prompt}`,
     art: {
       brandId: 'event',
       style: withPetRule(style.prompt, PET_ART_RULE),

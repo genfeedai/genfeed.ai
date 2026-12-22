@@ -6,6 +6,7 @@ import {
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { exportStory } from '@api/collections/workflows/utils/story-export';
 import { eventEmailLocale } from '@api/events/event-email.copy';
+import { classifyEventFailure } from '@api/events/event-failure-kind.util';
 import { filmScore, filmScoreCredit } from '@api/events/event-film-catalog';
 import { filmMotionPrompt } from '@api/events/event-film-pets';
 import { type FilmWithItems, filmEdition } from '@api/events/event-film-render';
@@ -51,6 +52,9 @@ import type { OpenRouterChatCompletionParams } from '@api/services/integrations/
 import { downloadBounded } from '@libs/security/bounded-download';
 
 import { z } from 'zod';
+
+/** Failed runs of a paid film before a widescreen picture is given up; two runs are left to render. */
+const WIDE_RUNS = 4;
 
 type Submitted = (id: string) => Promise<void>;
 export interface FilmResult {
@@ -183,39 +187,76 @@ export class EventFilmMediaService {
     return { content: result.narration, text: result.narration, model };
   }
 
+  /**
+   * What a picture is drawn from. The poster starts from the buyer's photos. A
+   * scene copies the characters of that poster, so the film shows the people the
+   * buyer paid for, and a widescreen frame redraws its own approved scene.
+   */
+  private async sources(order: FilmOrder, kind: string, position: number) {
+    if (kind === 'wide')
+      return [await this.sign(this.approvedScene(order, position))];
+    const photos = await this.reference(order);
+    return [
+      ...(kind === 'still'
+        ? [await this.sign(this.stored(order, 'cover'))]
+        : []),
+      ...(photos ? [photos] : []),
+    ];
+  }
+
   private async illustrate(order: FilmOrder, step: FilmStep) {
     const { film } = order;
     const { input, position } = step;
     const checkpoint = this.checkpoints.run.bind(this.checkpoints, order, step);
     switch (step.action) {
       case 'imageGen': {
+        const isWide = step.workflowKey === 'story-film-widescreen';
         const scene =
           film.phase === 'scenes' ? this.scene(order, position) : null;
+        const kind = isWide ? 'wide' : scene ? 'still' : 'cover';
         const model = z.string().parse(input.model);
-        const raw = await checkpoint(
-          scene ? 'still' : 'cover',
-          async (item, onSubmitted) => {
-            const data = await this.media.generateImage({
-              input: eventImageInput({
-                isPortrait: true,
-                prompt: z.string().min(1).parse(input.prompt),
-                sourceUrl: await this.reference(order),
-              }),
-              model,
-              onSubmitted,
-              requestId: order.id,
-              resumeExternalId: item.predictionId,
-            });
+        const paint: Parameters<typeof checkpoint>[1] = async (
+          item,
+          onSubmitted,
+        ) => {
+          const data = await this.media.generateImage({
+            input: eventImageInput({
+              aspectRatio: isWide ? '16:9' : '9:16',
+              prompt: z.string().min(1).parse(input.prompt),
+              sourceUrls: await this.sources(order, kind, position),
+            }),
+            model,
+            onSubmitted,
+            requestId: order.id,
+            resumeExternalId: item.predictionId,
+          });
+          return {
+            ...scene,
+            costCents:
+              model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO
+                ? 15
+                : EVENT_IMAGE_COST_CENTS,
+            storageKey: await this.store(data, 'images', 'image/jpeg', 'jpg'),
+          };
+        };
+        const raw = await checkpoint(kind, async (item, onSubmitted) => {
+          try {
+            return await paint(item, onSubmitted);
+          } catch (error) {
+            const isRefused =
+              classifyEventFailure(
+                error instanceof Error ? error.message : String(error),
+              ) === 'photo';
+            // The paid film never waits for its TV pictures: this scene then
+            // keeps its approved one, which the TV film shows as it is.
+            if (!isWide || !(isRefused || film.attempts >= WIDE_RUNS))
+              throw error;
             return {
-              ...scene,
-              costCents:
-                model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO
-                  ? 15
-                  : EVENT_IMAGE_COST_CENTS,
-              storageKey: await this.store(data, 'images', 'image/jpeg', 'jpg'),
+              costCents: 0,
+              storageKey: this.approvedScene(order, position),
             };
-          },
-        );
+          }
+        });
         return {
           id: raw.id,
           model,
@@ -462,6 +503,13 @@ export class EventFilmMediaService {
     return storySchema(count).parse(JSON.parse(item?.narration ?? '')).scenes[
       position
     ];
+  }
+  private approvedScene(order: FilmOrder, position: number) {
+    const key = order.film.items.find(
+      (item) => item.kind === 'still' && item.position === position,
+    )?.storageKey;
+    if (!key) throw new Error('Missing approved scene');
+    return key;
   }
   private stored(order: FilmOrder, kind: string) {
     const key = order.film.items.find((i) => i.kind === kind)?.storageKey;

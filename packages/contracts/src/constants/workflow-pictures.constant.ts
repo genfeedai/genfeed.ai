@@ -86,6 +86,7 @@ export const WORKFLOW_PICTURE_SIZES: Readonly<
   'story-film-scenes': [1200, 900],
   'story-film-script': [1122, 1402],
   'story-film-speech': [1200, 1200],
+  'story-film-widescreen': [1200, 675],
   'story-picture-book': [1200, 900],
   'story-radio-play': [1200, 1200],
   'talking-influencer-reel': [941, 1672],

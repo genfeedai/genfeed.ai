@@ -565,7 +565,7 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
         order.sourceKey,
       );
     const data = await this.media.generateImage({
-      input: eventImageInput({ ...generation, sourceUrl }),
+      input: eventImageInput({ ...generation, sourceUrls: [sourceUrl] }),
       model: generation.model,
       onSubmitted,
       requestId: order.id,

@@ -466,14 +466,24 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
             phase: 'scenes',
             nextRunAt: new Date(),
             items: {
-              create: {
-                kind: 'script',
-                narration: JSON.stringify({ scenes }),
-                completedAt: new Date(),
-                workflowKey: 'story-film-script',
-                runId: 'script',
-                nodeId: 'script',
-              },
+              create: [
+                {
+                  kind: 'cover',
+                  storageKey: 'ingredients/images/cover.jpg',
+                  completedAt: new Date(),
+                  workflowKey: 'story-film-poster',
+                  runId: 'poster',
+                  nodeId: 'draw',
+                },
+                {
+                  kind: 'script',
+                  narration: JSON.stringify({ scenes }),
+                  completedAt: new Date(),
+                  workflowKey: 'story-film-script',
+                  runId: 'script',
+                  nodeId: 'script',
+                },
+              ],
             },
           },
         },
@@ -739,6 +749,37 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       });
       const clips = rows.filter((row) => row.kind === 'clip');
       expect(clips).toHaveLength(Math.ceil(count / 3));
+      // Scenes copy the poster's characters; TV frames redraw the approved scene.
+      const keyOf = (kind: string, position = 0) =>
+        rows.find((row) => row.kind === kind && row.position === position)
+          ?.storageKey;
+      const drawings = replicate.state.submissions
+        .filter(
+          ({ model }) => model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+        )
+        .map(({ input }) => input as Record<string, unknown>);
+      const drawn = (ratio: string) =>
+        drawings.filter((input) => input.aspect_ratio === ratio);
+      expect(drawn('9:16')).toHaveLength(count + 1);
+      expect(
+        drawn('9:16')
+          .slice(1)
+          .every((input) =>
+            String((input.image_input as string[])[0]).endsWith(
+              String(keyOf('cover')),
+            ),
+          ),
+      ).toBe(true);
+      expect(
+        drawn('16:9')
+          .map((input) => (input.image_input as string[]).join())
+          .sort(),
+      ).toEqual(
+        Array.from(
+          { length: count },
+          (_, i) => `https://test.invalid/${keyOf('still', i)}`,
+        ).sort(),
+      );
       // Every still and clip came from the shared service; stills one at a time.
       expect(
         replicate.state.submissions.filter(
