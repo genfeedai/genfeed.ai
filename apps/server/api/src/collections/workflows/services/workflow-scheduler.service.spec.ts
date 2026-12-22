@@ -820,6 +820,51 @@ describe('scheduled Automation admission', () => {
     });
   });
 
+  describe('no database connection before dispatch (#14293)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      'timeout exceeded when trying to connect',
+      'Connection terminated due to connection timeout',
+    ])('recovers the same fire and dispatches it once: %s', async (message) => {
+      const { service, prisma, workflowExecutorService } = scheduledFixture();
+      prisma.workflow.findFirst.mockRejectedValueOnce(new Error(message));
+      prisma.workflow.update.mockRejectedValueOnce(new Error(message));
+
+      const fire = service.executeScheduledWorkflow('wf-1', 'job-1');
+      fire.catch(() => undefined);
+      await vi.runAllTimersAsync();
+      await fire;
+
+      expect(
+        workflowExecutorService.executeManualWorkflowDocument,
+      ).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails the fire without dispatching when no connection comes free', async () => {
+      const { service, prisma, workflowExecutorService } = scheduledFixture();
+      prisma.workflow.findFirst.mockRejectedValue(
+        new Error('timeout exceeded when trying to connect'),
+      );
+
+      const fire = expect(
+        service.executeScheduledWorkflow('wf-1', 'job-1'),
+      ).rejects.toThrow('timeout exceeded');
+      await vi.runAllTimersAsync();
+      await fire;
+
+      expect(prisma.workflow.findFirst).toHaveBeenCalledTimes(4);
+      expect(
+        workflowExecutorService.executeManualWorkflowDocument,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
   describe('write conflict before dispatch (#13558)', () => {
     const conflict = () =>
       Object.assign(new Error('write conflict'), { code: 'P2034' });

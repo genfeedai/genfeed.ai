@@ -25,7 +25,7 @@ describe('CronLifecycleEmailsService', () => {
   it('runs once an hour', () => {
     expect(
       PLATFORM_SCHEDULE_CATALOG[PLATFORM_SCHEDULED_TASKS.LIFECYCLE_EMAILS],
-    ).toEqual({ pattern: '0 * * * *', timezone: 'UTC' });
+    ).toEqual({ pattern: '13 * * * *', timezone: 'UTC' });
   });
 
   it('queues the single system email sweep, deduplicated per hour', async () => {

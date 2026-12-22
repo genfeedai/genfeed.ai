@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { PLATFORM_SCHEDULE_CATALOG } from './platform-schedules.constants';
+
+/** Minutes of the hour for tasks that fire every hour or every few hours. */
+function recurringMinutes(pattern: string): number[] {
+  const fields = pattern.split(' ');
+  const [minute, hour, day] = fields.slice(-5);
+  if (day !== '*' || (hour !== '*' && !hour?.startsWith('*/'))) return [];
+  return /^\d+(,\d+)*$/.test(minute ?? '')
+    ? (minute ?? '').split(',').map(Number)
+    : [];
+}
+
+describe('platform schedule spread (#14293)', () => {
+  const minutes = Object.entries(PLATFORM_SCHEDULE_CATALOG).flatMap(
+    ([task, { pattern }]) =>
+      recurringMinutes(pattern).map((minute) => ({ minute, task })),
+  );
+
+  it('keeps hourly tasks off the hour, when customer schedules fire', () => {
+    expect(minutes.length).toBeGreaterThan(0);
+    expect(minutes.filter(({ minute }) => minute === 0)).toEqual([]);
+  });
+
+  it('gives each hourly task a minute of its own', () => {
+    const tasksByMinute = Map.groupBy(minutes, ({ minute }) => minute);
+    expect(
+      [...tasksByMinute.values()].filter((tasks) => tasks.length > 1),
+    ).toEqual([]);
+  });
+});

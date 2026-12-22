@@ -7,6 +7,7 @@ import {
   WorkflowExecutorService,
 } from '@api/collections/workflows/services/workflow-executor.service';
 import { reconcileSeededWorkflowBeforeScheduledRun } from '@api/collections/workflows/services/workflow-platform-seed-reconcile.util';
+import { retryConnectionAcquisition } from '@api/collections/workflows/utils/connection-acquisition-retry.util';
 import {
   computeNextRunAtOrThrow,
   isSchedulableTimezone,
@@ -61,6 +62,13 @@ type ScheduledRunAuthority =
       isHeld: true;
       reason: 'actor-denied' | 'actor-missing' | 'platform-seed-invalid';
     };
+
+type PreparedScheduledRun = {
+  defaultInputValues: Record<string, unknown>;
+  organizationId: string;
+  userId: string;
+  workflowDocument: WorkflowDocument;
+};
 
 type ScheduledRunWorkflow = {
   brandId: string | null;
@@ -234,9 +242,56 @@ export class WorkflowSchedulerService implements OnModuleInit {
     workflowId: string,
     scheduledFireJobId?: string,
   ): Promise<void> {
+    const run = await retryConnectionAcquisition(() =>
+      this.prepareScheduledRun(workflowId),
+    );
+    if (!run) {
+      return;
+    }
+    const { defaultInputValues, organizationId, userId, workflowDocument } =
+      run;
+
+    const executePromise = runWithOrganizationModule(
+      { organizationId, moduleId: 'automation' },
+      () =>
+        this.workflowExecutorService.executeManualWorkflowDocument(
+          workflowDocument,
+          userId,
+          organizationId,
+          defaultInputValues,
+          {
+            scheduledFireJobId,
+            triggeredBy: 'schedule',
+          },
+          WorkflowExecutionTrigger.SCHEDULED,
+        ),
+    );
+
+    executePromise.catch((error) => {
+      this.logger.error(
+        `Scheduled execution failed for workflow ${workflowId}`,
+        error,
+        'WorkflowSchedulerService',
+      );
+    });
+
+    this.logger.log(
+      `Started scheduled execution for workflow ${workflowId}`,
+      'WorkflowSchedulerService',
+    );
+  }
+
+  /**
+   * Everything a fire does before dispatch. Null when it must not run. The
+   * execution count is the last write, so repeating this after a statement that
+   * never got a connection cannot count or start the fire twice.
+   */
+  private async prepareScheduledRun(
+    workflowId: string,
+  ): Promise<PreparedScheduledRun | null> {
     const due = await this.loadDueWorkflow(workflowId);
     if (!due) {
-      return;
+      return null;
     }
 
     const wUserId = due.userId;
@@ -249,7 +304,7 @@ export class WorkflowSchedulerService implements OnModuleInit {
         'WorkflowSchedulerService',
       );
       await this.unscheduleWorkflow(workflowId);
-      return;
+      return null;
     }
 
     try {
@@ -260,7 +315,7 @@ export class WorkflowSchedulerService implements OnModuleInit {
           `Skipped scheduled workflow ${workflowId}: Automation access is disabled or requires a subscription`,
           'WorkflowSchedulerService',
         );
-        return;
+        return null;
       }
       throw error;
     }
@@ -269,7 +324,7 @@ export class WorkflowSchedulerService implements OnModuleInit {
     // it may have been paused, edited or bound to another actor meanwhile.
     const workflow = await this.loadDueWorkflow(workflowId);
     if (!workflow) {
-      return;
+      return null;
     }
 
     await this.markCanonicalSeedBeforeRun(workflow);
@@ -281,7 +336,7 @@ export class WorkflowSchedulerService implements OnModuleInit {
         authority.reason,
         workflow.platformSeedKey,
       );
-      return;
+      return null;
     }
 
     const workflowDocument = toWorkflowDocument(workflow);
@@ -305,7 +360,7 @@ export class WorkflowSchedulerService implements OnModuleInit {
         `Scheduled workflow ${workflowId} disabled because required input defaults are missing: ${missingRequiredInputs.join(', ')}`,
         'WorkflowSchedulerService',
       );
-      return;
+      return null;
     }
 
     // An aborted write rolled back, so repeating it cannot count the fire twice,
@@ -320,34 +375,12 @@ export class WorkflowSchedulerService implements OnModuleInit {
       }),
     );
 
-    const executePromise = runWithOrganizationModule(
-      { organizationId: wOrgId, moduleId: 'automation' },
-      () =>
-        this.workflowExecutorService.executeManualWorkflowDocument(
-          workflowDocument,
-          authority.userId,
-          wOrgId,
-          defaultInputValues,
-          {
-            scheduledFireJobId,
-            triggeredBy: 'schedule',
-          },
-          WorkflowExecutionTrigger.SCHEDULED,
-        ),
-    );
-
-    executePromise.catch((error) => {
-      this.logger.error(
-        `Scheduled execution failed for workflow ${workflowId}`,
-        error,
-        'WorkflowSchedulerService',
-      );
-    });
-
-    this.logger.log(
-      `Started scheduled execution for workflow ${workflowId}`,
-      'WorkflowSchedulerService',
-    );
+    return {
+      defaultInputValues,
+      organizationId: wOrgId,
+      userId: authority.userId,
+      workflowDocument,
+    };
   }
 
   /** The workflow if its schedule is still live; otherwise its cron is dropped. */
