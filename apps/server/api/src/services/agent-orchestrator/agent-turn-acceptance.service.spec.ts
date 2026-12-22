@@ -111,6 +111,24 @@ describe('AgentTurnAcceptanceService', () => {
     });
   });
 
+  it('records on the new thread that another agent started it', async () => {
+    await service.accept(
+      {
+        clientRequestId: 'sub-agent',
+        content: 'A coast',
+        isSubAgent: true,
+        modelChoices: { image: { choiceId: 'hd', modelKey: '' } },
+      },
+      { organizationId: 'org-1', userId: 'user-1' },
+    );
+
+    const [{ create }] = prisma.agentThread.upsert.mock.calls[0];
+    expect(create.config).toMatchObject({ isSubAgent: true });
+    expect(readAgentThreadModelChoices(create.config)).toEqual({
+      image: { choiceId: 'hd', modelKey: '' },
+    });
+  });
+
   it.each([
     ['a turn another agent started', true],
     ['a turn a person sent', undefined],
