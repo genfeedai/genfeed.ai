@@ -404,7 +404,9 @@ test.describe('Routed organization context', () => {
     await authenticatedPage.goto('/alpha/~/workspace', {
       waitUntil: 'domcontentloaded',
     });
-    await otherTab.goto('/alpha/moonrise/playground', {
+    // Library has an organization page. The Playground does not: without a
+    // brand it redirects to a new thread.
+    await otherTab.goto('/alpha/moonrise/library/overview', {
       waitUntil: 'domcontentloaded',
     });
     await expect(scopeSwitcher(otherTab)).toHaveAccessibleName(
@@ -416,13 +418,13 @@ test.describe('Routed organization context', () => {
       window.localStorage.setItem(storageKey, `${Date.now()}:${Math.random()}`);
     }, ROUTED_ORGANIZATION_STORAGE_KEY);
 
-    await expect(otherTab).toHaveURL(/\/bravo\/~\/playground$/);
+    await expect(otherTab).toHaveURL(/\/bravo\/~\/library\/overview$/);
     await expect(scopeSwitcher(otherTab)).toHaveAccessibleName(
       /^Switch brand or organization, .*Bravo Organization$/,
     );
     await expect(
       otherTab.getByText('Organization context changed'),
     ).toHaveCount(0);
-    await assertNoErrorBoundaryFallback(otherTab, '/bravo/~/playground');
+    await assertNoErrorBoundaryFallback(otherTab, '/bravo/~/library/overview');
   });
 });
