@@ -12,6 +12,7 @@ import {
   AgentThreadStatus,
   IngredientCategory,
 } from '@genfeedai/contracts';
+import type { IAgentThreadGeneratedAsset } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
 
@@ -29,7 +30,15 @@ const LIST_THUMB_INGREDIENT_CATEGORIES: IngredientCategory[] = [
   IngredientCategory.IMAGE_EDIT,
 ];
 
-/** Newest pictures per thread that a reply's picture is matched against. */
+const LIST_VIDEO_INGREDIENT_CATEGORIES: IngredientCategory[] = [
+  IngredientCategory.VIDEO,
+  IngredientCategory.VIDEO_EDIT,
+];
+
+/**
+ * Newest pictures per thread that a reply's picture is matched against, and as
+ * many videos. Ranked apart, so a run of videos never hides the last picture.
+ */
 const THREAD_ASSET_CANDIDATE_LIMIT = 10;
 
 function sourceStatusesMeaning(
@@ -43,10 +52,15 @@ function sourceStatusesMeaning(
 const LIVE_SOURCE_STATUSES = sourceStatusesMeaning(AGENT_RUNTIME_ACTIVE_STATES);
 const STOPPED_SOURCE_STATUSES = sourceStatusesMeaning(AGENT_RUN_STOPPED_STATES);
 
-export type ThreadAssetCandidate = {
+type ThreadAssetCandidate = IAgentThreadGeneratedAsset & {
   createdAt: string;
-  thumbnailUrl?: string;
-  url: string;
+};
+
+export type ThreadAssetCandidates = {
+  /** Newest first. */
+  assets: ThreadAssetCandidate[];
+  /** Every picture and video of the thread, however many are in `assets`. */
+  count: number;
 };
 
 export const readThreadListSnapshots = traced(
@@ -128,25 +142,34 @@ export const readLatestThreadExecutions = traced(
   },
 );
 
-/** Each thread's newest generated pictures, newest first. */
+/** Each thread's newest generated pictures and videos, and how many it has. */
 export const readThreadAssetCandidates = traced(
   'readThreadAssetCandidates',
   async (
     prisma: PrismaService,
     organizationId: string,
     threadIds: string[],
-  ): Promise<Map<string, ThreadAssetCandidate[]>> => {
-    // sql-risk-audit: ignore raw-sql-review -- ranks pictures per thread across a join; every value is a bound parameter and both tables are organization-scoped.
+  ): Promise<Map<string, ThreadAssetCandidates>> => {
+    // sql-risk-audit: ignore raw-sql-review -- ranks pictures and videos per thread across a join; every value is a bound parameter and both tables are organization-scoped.
     const ranked = await prisma.$queryRaw<
-      { id: string; threadId: string }[]
+      {
+        count: number;
+        id: string;
+        isVideo: boolean;
+        threadId: string;
+      }[]
     >(Prisma.sql`
-    SELECT "threadId", "id"
+    SELECT "threadId", "id", "isVideo", "count"
     FROM (
-      SELECT execution."threadId", ingredient."id",
+      SELECT generated.*,
         ROW_NUMBER() OVER (
-          PARTITION BY execution."threadId"
-          ORDER BY ingredient."createdAt" DESC, ingredient."id" DESC
-        ) AS "position"
+          PARTITION BY "threadId", "isVideo"
+          ORDER BY "createdAt" DESC, "id" DESC
+        ) AS "position",
+        (COUNT(*) OVER (PARTITION BY "threadId"))::int AS "count"
+      FROM (
+      SELECT execution."threadId", ingredient."id", ingredient."createdAt",
+        ingredient."category"::text IN (${Prisma.join(LIST_VIDEO_INGREDIENT_CATEGORIES)}) AS "isVideo"
       FROM "workflow_executions" AS execution
       JOIN "ingredients" AS ingredient
         ON ingredient."workflowExecutionId" = execution."id"
@@ -156,17 +179,27 @@ export const readThreadAssetCandidates = traced(
         AND ingredient."organizationId" = ${organizationId}
         AND ingredient."isDeleted" = false
         AND ingredient."s3Key" IS NOT NULL
-        AND ingredient."category"::text IN (${Prisma.join(LIST_THUMB_INGREDIENT_CATEGORIES)})
+        AND ingredient."category"::text IN (${Prisma.join([
+          ...LIST_THUMB_INGREDIENT_CATEGORIES,
+          ...LIST_VIDEO_INGREDIENT_CATEGORIES,
+        ])})
+      ) AS generated
     ) AS ranked
     WHERE "position" <= ${THREAD_ASSET_CANDIDATE_LIMIT}
-    ORDER BY "position"`);
+    ORDER BY "createdAt" DESC, "id" DESC`);
     if (ranked.length === 0) {
       return new Map();
     }
 
     // Both URLs are derived from stored keys on read, so the rows come from Prisma.
     const ingredients = await prisma.ingredient.findMany({
-      select: { cdnUrl: true, createdAt: true, id: true, thumbnailUrl: true },
+      select: {
+        cdnUrl: true,
+        createdAt: true,
+        id: true,
+        metadata: { select: { duration: true } },
+        thumbnailUrl: true,
+      },
       where: scopedWhere(organizationId, {
         id: { in: ranked.map((row) => row.id) },
       }),
@@ -175,22 +208,28 @@ export const readThreadAssetCandidates = traced(
       ingredients.map((ingredient) => [ingredient.id, ingredient]),
     );
 
-    const candidatesByThreadId = new Map<string, ThreadAssetCandidate[]>();
-    for (const { id, threadId } of ranked) {
+    const candidatesByThreadId = new Map<string, ThreadAssetCandidates>();
+    for (const { count, id, isVideo, threadId } of ranked) {
       const ingredient = ingredientsById.get(id);
       if (!ingredient?.cdnUrl) {
         continue;
       }
-      candidatesByThreadId.set(threadId, [
-        ...(candidatesByThreadId.get(threadId) ?? []),
-        {
-          createdAt: ingredient.createdAt.toISOString(),
-          ...(ingredient.thumbnailUrl
-            ? { thumbnailUrl: ingredient.thumbnailUrl }
-            : {}),
-          url: ingredient.cdnUrl,
-        },
-      ]);
+      // A video whose length was never read is stored with a duration of zero.
+      const durationSeconds = isVideo ? ingredient.metadata?.duration : 0;
+      const candidates = candidatesByThreadId.get(threadId) ?? {
+        assets: [],
+        count,
+      };
+      candidates.assets.push({
+        createdAt: ingredient.createdAt.toISOString(),
+        ...(durationSeconds ? { durationSeconds } : {}),
+        kind: isVideo ? 'video' : 'image',
+        ...(ingredient.thumbnailUrl && !isVideo
+          ? { thumbnailUrl: ingredient.thumbnailUrl }
+          : {}),
+        url: ingredient.cdnUrl,
+      });
+      candidatesByThreadId.set(threadId, candidates);
     }
     return candidatesByThreadId;
   },

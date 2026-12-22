@@ -827,6 +827,37 @@ describe('agent-chat.store thread picture', () => {
     );
   });
 
+  it('puts a new picture in front of the generated ones, once', () => {
+    const image = (name: string) => ({
+      kind: 'image' as const,
+      url: `https://cdn.test/${name}.png`,
+    });
+    const generatedAssets = {
+      count: 6,
+      latest: ['portrait', 'b', 'c', 'd'].map(image),
+    };
+    useAgentChatStore
+      .getState()
+      .setThreads([{ ...listed, generatedAssets } as never]);
+
+    useAgentChatStore.getState().updateThread('t-1', { title: 'Renamed' });
+    expect(stored()?.generatedAssets).toEqual(generatedAssets);
+
+    const newer = { lastGeneratedAssetUrl: image('newer').url };
+    useAgentChatStore.getState().updateThread('t-1', newer);
+    useAgentChatStore.getState().updateThread('t-1', newer);
+    expect(stored()?.generatedAssets).toEqual({
+      count: 7,
+      latest: ['newer', 'portrait', 'b', 'c'].map(image),
+    });
+
+    // A reply that shows one of them again adds nothing.
+    useAgentChatStore
+      .getState()
+      .updateThread('t-1', { lastGeneratedAssetUrl: image('b').url });
+    expect(stored()?.generatedAssets?.count).toBe(7);
+  });
+
   it('takes the thumbnail a patch brings with its picture', () => {
     useAgentChatStore.getState().setThreads([listed as never]);
 

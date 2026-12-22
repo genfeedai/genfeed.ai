@@ -3,6 +3,7 @@ import type {
   AgentThread,
   AgentThreadShare,
 } from '@genfeedai/agent';
+import type { IAgentThreadGeneratedAsset } from '@genfeedai/contracts/interfaces';
 import type { ThreadListStatus } from '@genfeedai/props/ui/lists/thread-list.props';
 import type { AgentThreadListPaging } from '@/components/workspace-shell/props/agent-thread-directory.props';
 
@@ -125,6 +126,17 @@ export interface AgentThreadPictureProps {
   thread: AgentThread;
   /** The title the row shows; its initials stand in for a missing picture. */
   title: string;
+}
+
+export interface AgentThreadMosaicProps {
+  assets: readonly IAgentThreadGeneratedAsset[];
+  /** Everything the thread made; what the tiles leave out is a "+N". */
+  count: number;
+}
+
+export interface AgentThreadVideoStillProps {
+  durationSeconds?: number;
+  url: string;
 }
 
 export interface AgentThreadTimeProps {
