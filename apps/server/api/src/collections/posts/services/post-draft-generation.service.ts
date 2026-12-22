@@ -471,7 +471,7 @@ export class PostDraftGenerationService {
             dto.platform,
             RECENT_POST_COUNT,
           ),
-        { ttl: RECENT_POSTS_CACHE_TTL_SECONDS },
+        { brandId, ttl: RECENT_POSTS_CACHE_TTL_SECONDS },
       );
       const lines = texts
         .map((text) => text.replace(WHITESPACE_RUNS_PATTERN, ' ').trim())

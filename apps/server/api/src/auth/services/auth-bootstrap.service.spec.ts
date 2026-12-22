@@ -7,6 +7,7 @@ import {
   SubscriptionStatus,
   SubscriptionTier,
 } from '@genfeedai/contracts';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
@@ -277,6 +278,23 @@ describe('AuthBootstrapService', () => {
 
     expect(result).toEqual(cached);
     expect(usersService.findOne).not.toHaveBeenCalled();
+    expect(accessBootstrapCacheService.set).not.toHaveBeenCalled();
+  });
+
+  it('shares no cached bootstrap with a brand-limited execution', async () => {
+    accessBootstrapCacheService.get.mockResolvedValue({
+      currentUser: { id: 'somebody-else' },
+    });
+
+    const result = await runWithBrandLimit(['brand_1'], () =>
+      service.getBootstrap({
+        context: { organizationId: 'org_1', userId: 'user_1' },
+        user: { id: 'authProvider_1', brandId: 'brand_1' },
+      } as never),
+    );
+
+    expect(result.currentUser).not.toEqual({ id: 'somebody-else' });
+    expect(accessBootstrapCacheService.get).not.toHaveBeenCalled();
     expect(accessBootstrapCacheService.set).not.toHaveBeenCalled();
   });
 

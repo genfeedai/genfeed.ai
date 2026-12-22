@@ -10,13 +10,17 @@ import { tagEpochKey } from '@api/services/cache/cache-tag-epoch';
 import { CacheTagsService } from '@api/services/cache/cache-tags.service';
 import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
+import {
+  type CacheBrandScope,
+  mayShareCache,
+} from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import type Redis from 'ioredis';
 
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
 
-export type ServiceCacheOptions = {
+export type ServiceCacheOptions = CacheBrandScope & {
   tags?: string[];
   ttl?: number;
 };
@@ -691,6 +695,9 @@ export class CacheService {
     factory: () => Promise<T>,
     options: ServiceCacheOptions = {},
   ): Promise<T> {
+    if (!mayShareCache(options)) {
+      return await factory();
+    }
     try {
       const cached = await this.get<T>(key);
       if (cached !== null) {
@@ -728,6 +735,9 @@ export class CacheService {
     options: ServiceCacheOptions = {},
     lockTtlSeconds: number = 5,
   ): Promise<T | undefined> {
+    if (!mayShareCache(options)) {
+      return await factory();
+    }
     const cached = await this.get<T>(key);
     if (cached !== null) {
       return cached;

@@ -110,6 +110,7 @@ export class PromptFitService {
       createHash('sha256').update(prompt).digest('hex').slice(0, 32),
     );
     return this.cacheService.getOrSetWithLock<PromptFit>(key, decide, {
+      isBrandNeutral: true,
       ttl: PROMPT_FIT_CACHE_TTL_SECONDS,
     });
   }

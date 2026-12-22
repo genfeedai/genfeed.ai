@@ -36,6 +36,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { TrendRefreshReason } from '@genfeedai/contracts/interfaces';
 import type { Prisma, Trend } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { mayShareCache } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 
 const NON_ALPHANUMERIC_CHARS_PATTERN = /[^a-z0-9\s]/g;
@@ -128,11 +129,16 @@ export class TrendFetchService {
     brandId?: string,
     allowApifyFallback = true,
   ): Promise<TrendData[]> {
-    const cacheKey = this.buildPersonalizedTwitterTrendsCacheKey(
-      organizationId,
+    const cacheKey = mayShareCache({
       brandId,
-      allowApifyFallback,
-    );
+      isBrandNeutral: !organizationId,
+    })
+      ? this.buildPersonalizedTwitterTrendsCacheKey(
+          organizationId,
+          brandId,
+          allowApifyFallback,
+        )
+      : null;
 
     if (cacheKey) {
       const cached = await this.cacheService.get<TrendData[]>(cacheKey);
@@ -713,8 +719,14 @@ export class TrendFetchService {
       brandId,
       allowApifyFallback,
     );
+    const isShared = mayShareCache({
+      brandId,
+      isBrandNeutral: isGlobalRequest,
+    });
 
-    const cached = await this.cacheService.get<TrendData[]>(cacheKey);
+    const cached = isShared
+      ? await this.cacheService.get<TrendData[]>(cacheKey)
+      : null;
     if (cached) {
       this.loggerService.debug(`Cache hit for ${platform} trends`, {
         brandId,
@@ -774,14 +786,19 @@ export class TrendFetchService {
             trends = [];
           }
 
-          await this.cacheService.set(cacheKey, trends, {
-            tags: this.buildPlatformTrendsCacheTags(
-              platform,
-              organizationId,
-              brandId,
-            ),
-            ttl: this.resolvePlatformTrendsTtl(isGlobalRequest, trends.length),
-          });
+          if (isShared) {
+            await this.cacheService.set(cacheKey, trends, {
+              tags: this.buildPlatformTrendsCacheTags(
+                platform,
+                organizationId,
+                brandId,
+              ),
+              ttl: this.resolvePlatformTrendsTtl(
+                isGlobalRequest,
+                trends.length,
+              ),
+            });
+          }
 
           return trends;
         } catch (error: unknown) {

@@ -1,8 +1,10 @@
+import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
+
 const SIGNING_CACHE_TTL_MS = 30_000;
 const SIGNING_CACHE_MAX = 10_000;
 
 export function createTenantTtlCache<T>() {
-  const map = new Map<string, { exp: number; val: T }>();
+  const map = new BrandGuardedMap<string, { exp: number; val: T }>();
   return {
     delete: (org: string, id: string) => map.delete(`${org}:${id}`),
     partition(org: string, ids: readonly string[], now: number) {
