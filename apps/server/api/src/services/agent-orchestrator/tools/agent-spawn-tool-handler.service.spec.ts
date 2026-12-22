@@ -120,6 +120,9 @@ describe('AgentSpawnToolHandler', () => {
           apiKeyContext: apiKeyContext as never,
           creditBudget: 25,
           initiatingPrincipal: initiatingPrincipal as never,
+          isSubAgent: true,
+          subAgentAskCount: 2,
+          runId: 'run-1',
           threadId: 'thread-1',
         }),
       );
@@ -129,7 +132,9 @@ describe('AgentSpawnToolHandler', () => {
         parentLimits: {
           agentMode: 'manual',
           creditBudget: 25,
-          threadId: 'thread-1',
+          isSubAgent: true,
+          subAgentAskCount: 2,
+          runId: 'run-1',
         },
       });
     },

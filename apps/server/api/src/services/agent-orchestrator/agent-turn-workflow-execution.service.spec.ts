@@ -397,6 +397,24 @@ describe('trusted proactive turn limits and memory routing', () => {
     await service.execute(prepared.state);
     expect(stream.runStreamLoop.mock.calls[0][10]).toBe('');
   });
+  it.each([
+    ['a turn another agent started', true],
+    ['a person’s follow-up', undefined],
+  ])('tells the tools of %s who started it', async (_label, isSubAgent) => {
+    const { service, stream } = setup('agent');
+    const prepared = await service.prepare(
+      {
+        content: 'Draft a thread',
+        threadId: 'thread',
+        source: 'agent',
+        ...(isSubAgent ? { isSubAgent } : {}),
+      },
+      workflowContext,
+    );
+    await service.execute(prepared.state);
+
+    expect(stream.runStreamLoop.mock.calls[0][0].isSubAgent).toBe(isSubAgent);
+  });
   it('preserves ordinary interactive routing', async () => {
     const { service, plan, turboRun, recurring, prisma } = setup('api');
     const prepared = await service.prepare(

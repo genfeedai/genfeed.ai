@@ -4,6 +4,12 @@ import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tool
 import { hasBestQualityIntent } from '@api/services/agent-orchestrator/tools/agent-video-priority.util';
 import { hasGenerationHoldIntent } from '@api/services/agent-orchestrator/utils/agent-generation-hold-intent.util';
 
+/** The tools that start another agent. */
+const SUB_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'request_asset',
+  'spawn_content_agent',
+]);
+
 /** What one tool call of a round may know about its turn. */
 export function buildToolExecutionContext(
   params: ExecuteToolRoundParams,
@@ -33,6 +39,10 @@ export function buildToolExecutionContext(
           ),
         }
       : {}),
+    ...(context.isSubAgent ? { isSubAgent: true } : {}),
+    subAgentAskCount: params.state.toolCalls.filter((call) =>
+      SUB_AGENT_TOOL_NAMES.has(call.toolName),
+    ).length,
     brandId: policy.brandId,
     creditGovernance: policy.creditGovernance,
     generationModelOverride: policy.generationModelOverride,
