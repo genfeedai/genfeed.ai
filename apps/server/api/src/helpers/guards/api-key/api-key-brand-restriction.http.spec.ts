@@ -3,7 +3,8 @@
  * probe routes through the real global `CombinedAuthGuard` and the real
  * `ApiKeyAuthGuard`. A key limited to one brand reads that brand and gets 404
  * for a sibling brand of the same organization, wherever the request names
- * it; a key without a limit still reaches every brand.
+ * it; a key without a limit still reaches every brand. The same holds for a
+ * post or an ingredient named by id.
  */
 
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
@@ -48,6 +49,48 @@ const KEY_METADATA: Record<string, Record<string, unknown> | null> = {
   gf_test_restricted: { allowedBrandIds: [OWN_BRAND] },
 };
 
+interface StoredRecord {
+  brandId: string | null;
+  id: string;
+  isDeleted: boolean;
+  organizationId: string;
+}
+
+interface RecordWhere {
+  brandId: { not?: null; notIn: string[] };
+  id: { in: string[] };
+  OR: Array<{ isDeleted: boolean }>;
+  organizationId: string;
+}
+
+function record(
+  label: string,
+  brandId: string | null,
+  isDeleted = false,
+): StoredRecord {
+  return { brandId, id: testId(label), isDeleted, organizationId: 'org-1' };
+}
+
+const OWN_POST = record('ownpost', OWN_BRAND);
+const SIBLING_POST = record('siblingpost', SIBLING_BRAND);
+const SIBLING_INGREDIENT = record('siblingingredient', SIBLING_BRAND);
+const SHARED_INGREDIENT = record('sharedingredient', null);
+const TRASHED_INGREDIENT = record('trashedingredient', SIBLING_BRAND, true);
+
+function table(rows: StoredRecord[]) {
+  return {
+    findFirst: async ({ where }: { where: RecordWhere }) =>
+      rows.find(
+        (row) =>
+          where.id.in.includes(row.id) &&
+          row.organizationId === where.organizationId &&
+          where.OR.some((arm) => arm.isDeleted === row.isDeleted) &&
+          !(row.brandId === null && where.brandId.not === null) &&
+          !where.brandId.notIn.includes(row.brandId ?? ''),
+      ) ?? null,
+  };
+}
+
 function storedKey(metadata: Record<string, unknown> | null): ApiKeyDocument {
   return {
     allowedIps: [],
@@ -66,6 +109,15 @@ function storedKey(metadata: Record<string, unknown> | null): ApiKeyDocument {
 }
 
 const apiKeysService = {
+  findRecordOutsideBrands: ApiKeysService.prototype.findRecordOutsideBrands,
+  prisma: {
+    ingredient: table([
+      SIBLING_INGREDIENT,
+      SHARED_INGREDIENT,
+      TRASHED_INGREDIENT,
+    ]),
+    post: table([OWN_POST, SIBLING_POST]),
+  },
   canSwitchOrganizations: () => false,
   checkRateLimit: async () => ({
     allowed: true,
@@ -117,6 +169,26 @@ class BrandProbeController {
   @Post('images')
   generateImage(@Body() body: { brandId?: string }) {
     return { brandId: body.brandId ?? null };
+  }
+
+  @Get('posts/:postId')
+  readPost(@Param('postId') postId: string) {
+    return { id: postId };
+  }
+
+  @Patch('posts/:id')
+  updatePost(@Param('id') id: string) {
+    return { id };
+  }
+
+  @Patch('posts/batch')
+  updatePosts() {
+    return {};
+  }
+
+  @Get('ingredients/batch')
+  readIngredients() {
+    return {};
   }
 }
 
@@ -233,6 +305,78 @@ describe('API keys limited to some brands', () => {
       allowedBrandIds: null,
       brandId: null,
     });
+  });
+
+  it.each([
+    ['the path', 'get', `/posts/${SIBLING_POST.id}`, undefined, 'Post'],
+    [
+      'a posts/:id path',
+      'patch',
+      `/posts/${SIBLING_POST.id}`,
+      undefined,
+      'Post',
+    ],
+    [
+      'the query',
+      'get',
+      `/ingredients/batch?ids=${SHARED_INGREDIENT.id},${SIBLING_INGREDIENT.id}`,
+      undefined,
+      'Ingredient',
+    ],
+    [
+      'the body',
+      'post',
+      '/images',
+      { references: [SIBLING_INGREDIENT.id] },
+      'Ingredient',
+    ],
+    [
+      'a list in the body',
+      'patch',
+      '/posts/batch',
+      { items: [{ postId: OWN_POST.id }, { postId: SIBLING_POST.id }] },
+      'Post',
+    ],
+    [
+      'a restore list',
+      'post',
+      '/images',
+      { ids: [TRASHED_INGREDIENT.id] },
+      'Ingredient',
+    ],
+  ] as const)(
+    'answers 404 for a sibling brand record named in %s',
+    async (_where, method, path, body, kind) => {
+      const response = await request(app.getHttpServer())
+        [method](path)
+        .set('Authorization', 'Bearer gf_test_restricted')
+        .send(body);
+
+      expect(response.status).toBe(404);
+      expect(response.body.detail).toBe(`${kind} not found`);
+    },
+  );
+
+  it.each([
+    ['its own post', `/posts/${OWN_POST.id}`],
+    [
+      'a record with no brand',
+      `/ingredients/batch?ids=${SHARED_INGREDIENT.id}`,
+    ],
+  ])('lets a restricted key read %s', async (_label, path) => {
+    const response = await request(app.getHttpServer())
+      .get(path)
+      .set('Authorization', 'Bearer gf_test_restricted');
+
+    expect(response.status).toBe(200);
+  });
+
+  it('lets a key without a limit read a record of any brand', async () => {
+    const response = await request(app.getHttpServer())
+      .get(`/posts/${SIBLING_POST.id}`)
+      .set('Authorization', 'Bearer gf_test_open');
+
+    expect(response.status).toBe(200);
   });
 
   it('refuses a key whose every allowed brand was deleted', async () => {

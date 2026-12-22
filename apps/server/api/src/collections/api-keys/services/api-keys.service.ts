@@ -203,6 +203,38 @@ export class ApiKeysService extends BaseService<
   }
 
   /**
+   * The kind of the organization's post or ingredient among `ids` that belongs
+   * to a brand outside `allowedBrandIds`. Records with no brand do not count;
+   * soft-deleted ones do, since restore routes name them.
+   */
+  async findRecordOutsideBrands(
+    organizationId: string,
+    allowedBrandIds: readonly string[],
+    ids: readonly string[],
+  ): Promise<'Ingredient' | 'Post' | null> {
+    const named = {
+      id: { in: [...ids] },
+      OR: [{ isDeleted: false }, { isDeleted: true }],
+      organizationId,
+    };
+    const [post, ingredient] = await Promise.all([
+      this.prisma.post.findFirst({
+        select: { id: true },
+        where: { ...named, brandId: { notIn: [...allowedBrandIds] } },
+      }),
+      this.prisma.ingredient.findFirst({
+        select: { id: true },
+        where: {
+          ...named,
+          brandId: { not: null, notIn: [...allowedBrandIds] },
+        },
+      }),
+    ]);
+    if (post) return 'Post';
+    return ingredient ? 'Ingredient' : null;
+  }
+
+  /**
    * The brands a rotated key keeps (#9130): the old key's allowed brands that
    * still exist, and its default brand when that still exists and stays in
    * the list. A key whose every allowed brand was deleted cannot be rotated.
