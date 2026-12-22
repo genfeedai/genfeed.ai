@@ -6,10 +6,6 @@ import {
   type ScheduledConversationScope,
   ScheduledConversationsService,
 } from '@api/collections/scheduled-conversations/services/scheduled-conversations.service';
-import {
-  toRunNowRequestId,
-  toScheduledFireRequestId,
-} from '@api/collections/scheduled-conversations/utils/scheduled-turn-request-id.util';
 import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { assertScheduledAutomationAccess } from '@api/common/organization-modules/scheduled-module-access.util';
@@ -110,10 +106,7 @@ export class ScheduledConversationRunnerService {
 
     try {
       await this.dispatch(row, {
-        clientRequestId: toScheduledFireRequestId(
-          row.id,
-          fireJobId ?? randomUUID(),
-        ),
+        clientRequestId: `scheduled-conversation:${row.id}:${fireJobId ?? randomUUID()}`,
         principal: authority.principal,
         userId: authority.userId,
       });
@@ -161,7 +154,7 @@ export class ScheduledConversationRunnerService {
     }
     await this.brandAccess.assert(principal, row.brandId);
     return this.dispatch(row, {
-      clientRequestId: toRunNowRequestId(row.id, randomUUID()),
+      clientRequestId: `scheduled-conversation:${row.id}:run-now:${randomUUID()}`,
       principal,
       userId: principal.userId,
     });

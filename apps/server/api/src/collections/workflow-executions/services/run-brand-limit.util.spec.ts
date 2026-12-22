@@ -1,8 +1,4 @@
 import {
-  toRunNowRequestId,
-  toScheduledFireRequestId,
-} from '@api/collections/scheduled-conversations/utils/scheduled-turn-request-id.util';
-import {
   resolveRunBrandLimit,
   runUnderStoredBrandLimit,
 } from '@api/collections/workflow-executions/services/run-brand-limit.util';
@@ -56,7 +52,7 @@ describe('the brand limit of a manual run started by another run', () => {
       outer: {
         inputValues: {
           request: {
-            clientRequestId: toScheduledFireRequestId('schedule-1', 'job-1'),
+            clientRequestId: 'scheduled-conversation:schedule-1:job-1',
           },
         },
         trigger: WorkflowExecutionTrigger.API,
@@ -79,7 +75,7 @@ describe('the brand limit of a manual run started by another run', () => {
       outer: {
         inputValues: {
           request: {
-            clientRequestId: toRunNowRequestId('schedule-1', 'run-1'),
+            clientRequestId: 'scheduled-conversation:schedule-1:run-now:run-1',
           },
         },
         trigger: WorkflowExecutionTrigger.API,
