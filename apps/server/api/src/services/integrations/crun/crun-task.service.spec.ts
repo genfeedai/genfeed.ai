@@ -92,6 +92,7 @@ describe('Crun durable credential and lease boundaries', () => {
       }),
     },
   };
+  const startTransaction = vi.fn();
   const get = vi.fn();
   const createTask = vi.fn();
   const taskInfo = vi.fn();
@@ -104,6 +105,10 @@ describe('Crun durable credential and lease boundaries', () => {
       category: IngredientCategory.IMAGE,
       generationBilling: null,
     });
+    startTransaction.mockImplementation(
+      async (callback: (tx: typeof transaction) => unknown) =>
+        callback(transaction),
+    );
     lookup.mockResolvedValue(undefined);
     retained.mockResolvedValue(undefined);
     findFirst.mockResolvedValue(task());
@@ -114,8 +119,7 @@ describe('Crun durable credential and lease boundaries', () => {
       asPrismaService({
         ...transaction,
         model: { findFirst: modelFind },
-        $transaction: async (callback: (tx: typeof transaction) => unknown) =>
-          callback(transaction),
+        $transaction: startTransaction,
       }),
       {
         lookupApiKey: lookup,
@@ -230,6 +234,48 @@ describe('Crun durable credential and lease boundaries', () => {
       version: 0,
     });
     expect(updateMany.mock.calls[1][0].where.organizationId).toBe('org-2');
+  });
+
+  describe('claim whose transaction does not start (#14197)', () => {
+    const databaseError = (message: string) =>
+      Object.assign(new Error(message), { code: 'P2028' });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('still claims the due task once the pool has a connection', async () => {
+      findMany.mockResolvedValue([task()]);
+      updateMany.mockResolvedValue({ count: 1 });
+      startTransaction.mockRejectedValueOnce(
+        databaseError('Unable to start a transaction in the given time.'),
+      );
+
+      const claim = service.claimDue();
+      claim.catch(() => undefined);
+      await vi.runAllTimersAsync();
+
+      await expect(claim).resolves.toMatchObject([
+        { id: 'task-1', version: 1 },
+      ]);
+    });
+
+    it('does not repeat a claim that expired after it started', async () => {
+      findMany.mockResolvedValue([task()]);
+      updateMany.mockResolvedValue({ count: 1 });
+      startTransaction.mockRejectedValueOnce(
+        databaseError('Transaction already closed: expired transaction.'),
+      );
+
+      const claim = service.claimDue();
+      claim.catch(() => undefined);
+      await vi.runAllTimersAsync();
+
+      await expect(claim).rejects.toThrow('Transaction already closed');
+    });
   });
 
   it('records cancellation intent without pretending to cancel or releasing funding', async () => {
