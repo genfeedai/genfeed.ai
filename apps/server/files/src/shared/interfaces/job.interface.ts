@@ -122,6 +122,10 @@ export interface VideoProcessingParams {
   sourceIds?: string[];
   sourceStorageKeys?: string[];
   normalizeClips?: boolean;
+  /**
+   * The caller reads the stored object by key: the job keeps no local output
+   * and reports no `outputPath`. Merge, captions, portrait and editor renders.
+   */
   isPersistedOutputOnly?: boolean;
   isCaptionsEnabled?: boolean;
   isResizeEnabled?: boolean;

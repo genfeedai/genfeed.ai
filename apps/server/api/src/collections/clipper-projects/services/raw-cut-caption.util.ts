@@ -52,6 +52,8 @@ export function buildRawCutCaptionParams(
           loudnessTruePeakDbtp: captions.audio.truePeakDbtp,
         }
       : {}),
+    // Completion reads the stored copy by key, never the render's local file.
+    isPersistedOutputOnly: true,
     s3Key,
   };
 }
