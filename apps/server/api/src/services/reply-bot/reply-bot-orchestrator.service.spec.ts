@@ -75,6 +75,7 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
   /** Drives the claim action the way the workflow runner would. */
   async function claimContent(
     classification: IReplyIntentClassification,
+    organizationId = 'org-1',
   ): Promise<Record<string, unknown>> {
     replyBotConfigsService.findOneById.mockResolvedValue({
       brandId: 'brand-1',
@@ -89,10 +90,14 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
     const claim = workflowRunner.registerAction.mock.calls.find(
       ([actionId]) => actionId === REPLY_BOT_ACTION_IDS.CLAIM_CONTENT,
     )?.[1] as (request: {
+      context: { organizationId: string };
       input: Record<string, unknown>;
     }) => Promise<Record<string, unknown>>;
 
-    return claim({ input: { request: CONTENT_REQUEST } });
+    return claim({
+      context: { organizationId },
+      input: { request: CONTENT_REQUEST },
+    });
   }
 
   beforeEach(async () => {
@@ -127,6 +132,12 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
     botActivitiesService.findIntentReviewHold.mockResolvedValue(null);
   });
 
+  it('refuses to work for an organization other than the one of its run', async () => {
+    await expect(
+      claimContent({ intent: 'question' } as never, 'org-2'),
+    ).rejects.toThrow('own organization');
+  });
+
   describe('X replies to accounts that never contacted the brand', () => {
     const DRAFTED_STATE = {
       ...CONTENT_REQUEST,
@@ -140,11 +151,14 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
 
     function action(actionId: string) {
       service.onModuleInit();
-      return workflowRunner.registerAction.mock.calls.find(
+      const registered = workflowRunner.registerAction.mock.calls.find(
         ([id]) => id === actionId,
       )?.[1] as (request: {
+        context: { organizationId: string };
         input: Record<string, unknown>;
       }) => Promise<Record<string, unknown>>;
+      return (request: { input: Record<string, unknown> }) =>
+        registered({ context: { organizationId: 'org-1' }, ...request });
     }
 
     beforeEach(() => {

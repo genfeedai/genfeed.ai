@@ -21,6 +21,7 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
+import { holdToRunOrganization } from '@api/collections/workflows/utils/run-organization-action.util';
 import { scopedWhere } from '@api/index';
 import {
   buildCampaignReplyBatchWorkflowDefinition,
@@ -114,42 +115,35 @@ export class CampaignExecutorService implements OnModuleInit {
     this.systemWorkflowRunner.registerWorkflow(
       buildCampaignReplyPreviewWorkflowDefinition(),
     );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.DISCOVER_TARGETS,
-      (request) => this.discoverTargetsAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.CLAIM,
-      (request) => this.claimTargetAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.LOAD_CONTEXT,
-      (request) => this.loadContextAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.GENERATE,
-      (request) => this.generateReplyAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.RESERVE,
-      (request) => this.reserveReplyAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.SEND,
-      (request) => this.sendReplyAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.FINALIZE,
-      (request) => this.finalizeReplyAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.PREVIEW_VALIDATE,
-      (request) => this.validatePreviewAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_REPLY_ACTION_IDS.PREVIEW_GENERATE,
-      (request) => this.generatePreviewAction(request),
-    );
+    const actions = [
+      [
+        CAMPAIGN_REPLY_ACTION_IDS.DISCOVER_TARGETS,
+        this.discoverTargetsAction.bind(this),
+      ],
+      [CAMPAIGN_REPLY_ACTION_IDS.CLAIM, this.claimTargetAction.bind(this)],
+      [
+        CAMPAIGN_REPLY_ACTION_IDS.LOAD_CONTEXT,
+        this.loadContextAction.bind(this),
+      ],
+      [CAMPAIGN_REPLY_ACTION_IDS.GENERATE, this.generateReplyAction.bind(this)],
+      [CAMPAIGN_REPLY_ACTION_IDS.RESERVE, this.reserveReplyAction.bind(this)],
+      [CAMPAIGN_REPLY_ACTION_IDS.SEND, this.sendReplyAction.bind(this)],
+      [CAMPAIGN_REPLY_ACTION_IDS.FINALIZE, this.finalizeReplyAction.bind(this)],
+      [
+        CAMPAIGN_REPLY_ACTION_IDS.PREVIEW_VALIDATE,
+        this.validatePreviewAction.bind(this),
+      ],
+      [
+        CAMPAIGN_REPLY_ACTION_IDS.PREVIEW_GENERATE,
+        this.generatePreviewAction.bind(this),
+      ],
+    ] as const;
+    for (const [actionId, executor] of actions) {
+      this.systemWorkflowRunner.registerAction(
+        actionId,
+        holdToRunOrganization(actionId, executor),
+      );
+    }
   }
 
   /**
