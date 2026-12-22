@@ -64,12 +64,19 @@ describe('BotsLivestreamService', () => {
       }),
     ]);
     prisma.bot.findFirst.mockResolvedValue(botRow('bot-1'));
+    prisma.livestreamBotSession.findFirst.mockResolvedValue(
+      sessionRow('session-1', {
+        botId: 'bot-1',
+        organizationId: 'org-1',
+        status: 'active',
+      }),
+    );
 
     const sessions =
       await service.discoverActiveSessionsForOrganization('org-1');
     const session = sessions[0];
     if (!session) throw new Error('Expected an active session');
-    const result = await service.loadActiveSessionContext('org-1', session);
+    const result = await service.loadActiveSessionContext('org-1', session.id);
 
     expect(prisma.livestreamBotSession.findMany).toHaveBeenCalledWith({
       where: { isDeleted: false, organizationId: 'org-1' },
@@ -95,19 +102,26 @@ describe('BotsLivestreamService', () => {
       }),
     ]);
     prisma.bot.findFirst.mockResolvedValue(null);
+    prisma.livestreamBotSession.findFirst.mockResolvedValue(
+      sessionRow('session-1', {
+        botId: 'missing-bot',
+        organizationId: 'org-1',
+        status: 'active',
+      }),
+    );
 
     const [session] =
       await service.discoverActiveSessionsForOrganization('org-1');
     if (!session) throw new Error('Expected an active session');
-    const result = await service.loadActiveSessionContext('org-1', session);
+    const result = await service.loadActiveSessionContext('org-1', session.id);
 
     expect(result).toMatchObject({ sessionId: 'session-1', status: 'skipped' });
   });
 
-  it('discovers only eligible delivery targets for one loaded session', () => {
+  it('discovers only eligible delivery targets for one loaded session', async () => {
     runtimeService.getDeliveryEligibility.mockReturnValue({ allowed: true });
-    const result = service.discoverActiveSessionTargets({
-      bot: botRow('bot-1', {
+    prisma.bot.findFirst.mockResolvedValue(
+      botRow('bot-1', {
         targets: [
           {
             channelId: 'channel-1',
@@ -121,11 +135,16 @@ describe('BotsLivestreamService', () => {
           },
         ],
       }),
-      session: sessionRow('session-1', {
+    );
+    prisma.livestreamBotSession.findFirst.mockResolvedValue(
+      sessionRow('session-1', {
         botId: 'bot-1',
         organizationId: 'org-1',
         status: 'active',
       }),
+    );
+    const result = await service.discoverActiveSessionTargets('org-1', {
+      sessionId: 'session-1',
       status: 'loaded',
     });
 

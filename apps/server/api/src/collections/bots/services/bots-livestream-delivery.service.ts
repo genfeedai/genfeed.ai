@@ -4,7 +4,7 @@ import type {
   BotTarget,
 } from '@api/collections/bots/schemas/bot.schema';
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
-import { scopedWhere } from '@api/index';
+import { brandScope, scopedWhere } from '@api/index';
 import { createYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
@@ -87,9 +87,11 @@ export class BotsLivestreamDeliveryService {
     const organizationId = bot.organizationId;
 
     const credential = await this.prisma.credential.findFirst({
+      // A brand's bot posts only from that brand's accounts.
       where: scopedWhere(organizationId, {
         id: credentialId,
         isConnected: true,
+        ...brandScope(bot.brandId),
       }),
     });
 

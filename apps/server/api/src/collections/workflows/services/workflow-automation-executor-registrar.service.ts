@@ -671,13 +671,19 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.LIVESTREAM_SESSION_SYNC_RESTREAM,
-      (node, inputs) =>
-        service.syncActiveSessionRestream(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.syncActiveSessionRestream(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.LIVESTREAM_SESSION_DISCOVER_TARGETS,
-      async (node, inputs) =>
-        service.discoverActiveSessionTargets(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.discoverActiveSessionTargets(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.LIVESTREAM_TARGET_DELIVER,
@@ -718,8 +724,11 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.RESTREAM_SYNC,
-      (node, inputs) =>
-        service.syncRestreamChat(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.syncRestreamChat(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.RESTREAM_FINALIZE,
