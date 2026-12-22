@@ -203,15 +203,18 @@ test('an open shell popover closes on route change and stays closed on return', 
   await page.goto(origin);
 
   await openMainMenu(page);
-  const trigger = page.getByTestId('brand-switcher-trigger').first();
+  const trigger = page.getByTestId('scope-switcher-trigger').first();
   await expect(trigger).toBeVisible();
   await trigger.click();
   const menu = page.getByRole('listbox');
   await expect(menu.first()).toBeVisible();
 
-  const analytics = page.getByTestId('app-sidebar-page-analytics');
-  const href = await analytics.getAttribute('href');
-  await analytics.click();
+  // A link the open menu does not cover.
+  const assistant = page
+    .getByTestId('agent-threads-panel-assistant')
+    .getByRole('link');
+  const href = await assistant.getAttribute('href');
+  await assistant.click();
   await page.waitForURL((url) => url.pathname === href);
   await expect(page.getByRole('listbox')).toHaveCount(0);
 

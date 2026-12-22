@@ -11,8 +11,8 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense } from 'react';
 import CloudSyncIndicator from '@/components/cloud-sync-indicator/CloudSyncIndicator';
+import ScopeSwitcher from '@/components/menus/scope-switcher/ScopeSwitcher';
 import GenerationToasts from '@/components/shell/GenerationToasts';
-import ShellScopeSwitchers from '@/components/shell/ShellScopeSwitchers';
 import TopbarAppsMenu from '@/components/shell/TopbarAppsMenu';
 import TopbarPanelHeader from '@/components/shell/TopbarPanelHeader';
 import TopbarPanelToggles from '@/components/shell/TopbarPanelToggles';
@@ -77,7 +77,7 @@ function AppProtectedTopbarContent({
   return (
     <header className="h-full w-full">
       {/* The page's header row, then the side panel's. Phones get one bar with
-          the menu button and the switchers. Every control is h-8. */}
+          the menu button and the brand switcher. Every control is h-8. */}
       <div
         data-testid="app-protected-topbar-inner"
         className={cn(
@@ -111,10 +111,11 @@ function AppProtectedTopbarContent({
             ) : null}
 
             {isBesideMenu ? null : (
-              <ShellScopeSwitchers
+              <ScopeSwitcher
                 brandSlug={brandSlug}
                 isAdminChrome={isAdminChrome}
                 orgSlug={orgSlug}
+                variant="compact"
               />
             )}
           </div>

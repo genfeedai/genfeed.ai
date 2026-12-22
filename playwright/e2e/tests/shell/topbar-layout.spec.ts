@@ -83,7 +83,7 @@ test.describe('Shell — top bar layout', () => {
 
     const menu = page.getByTestId('desktop-sidebar-rail');
     const panel = page.locator('#workspace-context-inspector');
-    const switchers = page.getByTestId('brand-switcher-trigger');
+    const switcher = page.getByTestId('scope-switcher-trigger');
     const boxOf = async (locator: Locator) => {
       const box = await locator.boundingBox();
       if (!box) {
@@ -92,8 +92,8 @@ test.describe('Shell — top bar layout', () => {
       return box;
     };
 
-    // The menu is a full column, and holds the switchers.
-    await expect(menu.getByTestId('brand-switcher-trigger')).toBeVisible({
+    // The menu is a full column, and holds the switcher.
+    await expect(menu.getByTestId('scope-switcher-trigger')).toBeVisible({
       timeout: 15_000,
     });
     expect(await boxOf(menu)).toMatchObject({ height: 800, x: 0, y: 0 });
@@ -115,7 +115,7 @@ test.describe('Shell — top bar layout', () => {
     // Its toggle stays under the pointer.
     expect((await boxOf(chat)).x).toBe(closedChat.x);
 
-    // With the menu closed, its toggle and the switchers move to the page's row.
+    // With the menu closed, its toggle and the switcher move to the page's row.
     await page.getByRole('button', { name: 'Collapse sidebar' }).click();
     await expect(
       page.getByRole('button', { name: 'Expand sidebar' }),
@@ -123,9 +123,9 @@ test.describe('Shell — top bar layout', () => {
     await expect(
       page
         .getByTestId('app-protected-topbar-inner')
-        .getByTestId('brand-switcher-trigger'),
+        .getByTestId('scope-switcher-trigger'),
     ).toBeVisible();
-    await expect(switchers).toHaveCount(1);
+    await expect(switcher).toHaveCount(1);
   });
 
   test('names the Editor page in the top bar, not in the content panel', async ({

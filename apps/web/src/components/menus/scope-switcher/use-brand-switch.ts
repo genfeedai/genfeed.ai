@@ -1,5 +1,6 @@
 'use client';
 
+import { saveLastBrand } from '@genfeedai/contexts/providers/protected-bootstrap/last-brand-save';
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import {
   getBrandEntityId,
@@ -11,43 +12,38 @@ import {
   carryModalParams,
   createOrganizationAppRoute,
 } from '@genfeedai/contracts/constants';
+import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
+import { logger } from '@genfeedai/services/core/logger.service';
+import { UsersService } from '@genfeedai/services/organization/users.service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
-import { useCallback, useRef } from 'react';
-import { isPersonalSettingsPage } from '@/components/layouts/protected/app-protected-layout.settings-scope';
-import MenuBrandSwitcher from '@/components/menus/switchers/MenuBrandSwitcher';
-
+import { useCallback, useRef, useState } from 'react';
 import { resolveShellScope } from '@/components/shell/shell-scope';
 import {
   getBrandSwitchHref,
   getCurrentBrandScopedPath,
   resolveOrganizationScopePath,
 } from '@/lib/navigation/operator-shell';
+import type { ScopeSwitcherProps } from '@/props/ui/scope-switcher.props';
 
 const LOGO_REFRESH_MIN_INTERVAL_MS = 60_000;
 
-type AppProtectedBrandSwitcherProps = {
-  brandSlug?: string;
-  /** Admin chrome has no brand scope to switch. */
-  isAdminChrome?: boolean;
-  orgSlug?: string;
-};
-
 /**
- * The shell's brand switcher, beside the organization switcher (see
- * `ShellScopeSwitchers`).
+ * The organization's brands, the one in scope, and the ways to another or to
+ * none. `brands` is empty where the page has no brand to choose.
  */
-export default function AppProtectedBrandSwitcher({
+export function useBrandSwitch({
   brandSlug,
-  isAdminChrome = false,
   orgSlug,
-}: AppProtectedBrandSwitcherProps) {
+}: Pick<ScopeSwitcherProps, 'brandSlug' | 'orgSlug'>) {
   const pathname = usePathname() ?? '';
   const { push } = useRouter();
   // An open Settings or Connectors modal stays open across the switch.
   const searchString = useSearchParams()?.toString() ?? '';
-  const translate = useTranslations('common.sidebar');
+  const getUsersService = useAuthedService((token: string) =>
+    UsersService.getInstance(token),
+  );
   const {
     brandId,
     brands,
@@ -57,7 +53,7 @@ export default function AppProtectedBrandSwitcher({
     setOrganizationId,
   } = useBrand();
   // The brand list and selection still belong to the previous organization
-  // until the switch settles, so the control is withheld while it is under way.
+  // until the switch settles, so they are withheld while it is under way.
   const { status: organizationStatus } = useRoutedOrganization();
   const lastLogoRefreshAtRef = useRef(0);
   // Route props are authoritative; only fall back to useOrgUrl when the shell
@@ -74,13 +70,22 @@ export default function AppProtectedBrandSwitcher({
       resolvedOrgSlug,
       selectedBrand,
     });
-  const isOrganizationSettingsRoute =
-    Boolean(effectiveOrgSlug) &&
-    isOrganizationScopeRoute &&
-    pathname.startsWith(`/${effectiveOrgSlug}/~/settings`);
+  // The chosen brand shows at once, before the route and the save request
+  // settle. The real brand taking over (or any other change) ends the preview.
+  const [pendingBrandId, setPendingBrandId] = useState<string | null>(null);
+  useResetOnChange([visibleBrandId], () => setPendingBrandId(null));
 
-  const handleBrandChange = useCallback(
+  const [, routeScope, routePage] = pathname.split('/').filter(Boolean);
+  const isBrandless =
+    (routeScope === '~' && routePage === 'apps') ||
+    organizationStatus === 'switching' ||
+    (Boolean(effectiveOrgSlug) &&
+      isOrganizationScopeRoute &&
+      pathname.startsWith(`/${effectiveOrgSlug}/~/settings`));
+
+  const selectBrand = useCallback(
     (nextBrandId: string) => {
+      setPendingBrandId(nextBrandId);
       setBrandId(nextBrandId);
 
       const nextBrand = brands.find(
@@ -108,10 +113,22 @@ export default function AppProtectedBrandSwitcher({
           ),
         );
       }
+
+      // Saving the last brand never holds up the switch, and a failed save
+      // leaves the switch in place.
+      const url = `PATCH /brands/${nextBrandId}`;
+      void saveLastBrand(nextBrandId, async (savedBrandId) => {
+        const service = await getUsersService();
+        return service.patchMeBrand(savedBrandId);
+      }).then(
+        () => logger.info(`${url} success`),
+        (error: unknown) => logger.error(`${url} failed`, error),
+      );
     },
     [
       brands,
       effectiveOrgSlug,
+      getUsersService,
       pathname,
       push,
       searchString,
@@ -120,19 +137,7 @@ export default function AppProtectedBrandSwitcher({
     ],
   );
 
-  // A logo that fails to load is usually an expired signed URL held in the
-  // brand list. Re-fetch the list for fresh URLs, at most once a minute so a
-  // logo that is broken for another reason cannot loop.
-  const handleLogoError = useCallback(() => {
-    const now = Date.now();
-    if (now - lastLogoRefreshAtRef.current < LOGO_REFRESH_MIN_INTERVAL_MS) {
-      return;
-    }
-    lastLogoRefreshAtRef.current = now;
-    void refreshBrands();
-  }, [refreshBrands]);
-
-  const handleClearBrandSelection = useCallback(() => {
+  const clearBrand = useCallback(() => {
     setBrandId('');
 
     if (effectiveOrgSlug) {
@@ -151,37 +156,26 @@ export default function AppProtectedBrandSwitcher({
     }
   }, [effectiveOrgSlug, pathname, push, searchString, setBrandId]);
 
-  // The page itself (never the session-backfilled useOrgUrl slugs) decides
-  // whether this is a personal-account settings page, flat or org-scoped copy,
-  // so no brand switcher appears there even with a brand in session (#4659).
-  if (
-    (pathname.split('/').filter(Boolean)[1] === '~' &&
-      pathname.split('/').filter(Boolean)[2] === 'apps') ||
-    isAdminChrome ||
-    organizationStatus === 'switching' ||
-    brands.length === 0 ||
-    isOrganizationSettingsRoute ||
-    isPersonalSettingsPage(pathname)
-  ) {
-    return null;
-  }
+  // A logo that fails to load is usually an expired signed URL held in the
+  // brand list. Re-fetch the list for fresh URLs, at most once a minute so a
+  // logo that is broken for another reason cannot loop.
+  const refreshLogos = useCallback(() => {
+    const now = Date.now();
+    if (now - lastLogoRefreshAtRef.current < LOGO_REFRESH_MIN_INTERVAL_MS) {
+      return;
+    }
+    lastLogoRefreshAtRef.current = now;
+    void refreshBrands();
+  }, [refreshBrands]);
 
-  return (
-    <MenuBrandSwitcher
-      variant="labeled"
-      compactOnMobile
-      brands={brands}
-      brandId={visibleBrandId}
-      onBrandChange={handleBrandChange}
-      onLogoError={handleLogoError}
-      clearSelectionAction={
-        visibleBrandId
-          ? {
-              ariaLabel: translate('clearBrandSelection'),
-              onSelect: handleClearBrandSelection,
-            }
-          : undefined
-      }
-    />
-  );
+  const shownBrands = isBrandless ? [] : brands;
+  const activeBrandId = pendingBrandId ?? visibleBrandId;
+
+  return {
+    activeBrand: shownBrands.find((brand) => brand.id === activeBrandId),
+    brands: shownBrands,
+    clearBrand,
+    refreshLogos,
+    selectBrand,
+  };
 }

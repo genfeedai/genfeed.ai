@@ -33,7 +33,7 @@ import { useCreateOrganizationModal } from './use-create-organization-modal';
 const CREATE_ORGANIZATION_FORM_ID = 'create-organization-form';
 
 /**
- * The "Create Organization" dialog. OrganizationSwitcher loads it on first
+ * The "Create Organization" dialog. The scope switcher loads it on first
  * open, so its form validation (zod) and form primitives stay out of the
  * protected shell's first-load JavaScript.
  */
@@ -71,11 +71,8 @@ export default function CreateOrganizationDialog({
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       {/*
-          Don't restore focus to the "New Organization" footer button on close —
-          Radix's default focus return leaves a blue :focus-visible ring on that
-          button (#1227). The brand switcher's "New Brand" overlay renders
-          globally and never returns focus to its button, so it has no such ring;
-          this mirrors that behavior.
+          Don't return the focus to the switcher on close: it would show a
+          focus mark nobody asked for (#1227).
         */}
       <DialogContent
         size="sm"
