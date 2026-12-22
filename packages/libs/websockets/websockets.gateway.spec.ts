@@ -504,12 +504,14 @@ describe('WebSocketGateway', () => {
 
     await gateway.handleConnection(socket as Socket);
     gateway.handleDisconnect(socket as Socket);
+    gateway.handleDisconnect(socket as Socket);
 
-    expect(gateway.getConnectionStatus()).toEqual({
-      totalClients: 0,
-      totalUsers: 0,
-      users: [],
-    });
+    expect(
+      mockLoggerService.log.mock.calls.filter(
+        ([message]) =>
+          message === 'Client socket-123 disconnected for user user-a',
+      ),
+    ).toHaveLength(1);
   });
 });
 
@@ -546,19 +548,6 @@ describe('WebSocketGateway redis message dispatch', () => {
   const mockConfigService = {
     get: vi.fn<(key: string) => string | undefined>(),
   };
-
-  const createVerifiedSocket = (id: string): Partial<Socket> => ({
-    disconnect: vi.fn(),
-    emit: vi.fn(),
-    handshake: handshake({
-      auth: { token: 'header.payload.signature' },
-      headers: {},
-      query: {},
-    }),
-    id,
-    join: vi.fn().mockResolvedValue(undefined),
-    leave: vi.fn().mockResolvedValue(undefined),
-  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -935,17 +924,6 @@ describe('WebSocketGateway redis message dispatch', () => {
     );
   });
 
-  it('emits directly to users and organizations when the server is ready', () => {
-    gateway.emitToUser(USER_ID, 'direct-event', { value: 1 });
-    gateway.emitToOrganization('org-1', 'org-event', { value: 2 });
-
-    expect(clusterEmits).toEqual([
-      { event: 'direct-event', payload: { value: 1 }, room: USER_ROOM },
-      { event: 'org-event', payload: { value: 2 }, room: 'org-org-1' },
-    ]);
-    expect(localEmits).toEqual([]);
-  });
-
   it.each([
     ['notification-inbox', { organizationId: 'org-1', userIds: [USER_ID] }],
     ['asset-status', { assetId: 'a1', status: 'ready', userId: USER_ID }],
@@ -965,38 +943,6 @@ describe('WebSocketGateway redis message dispatch', () => {
       expect(clusterEmits).toEqual([]);
     },
   );
-
-  it('tracks connections and cleans up on disconnect', async () => {
-    mockConfigService.get.mockReturnValue('http://localhost:3010');
-    verifyMock.mockResolvedValue({ organizationId: 'org-1', sub: USER_ID });
-
-    const first = createVerifiedSocket('socket-1');
-    const second = createVerifiedSocket('socket-2');
-    await gateway.handleConnection(first as Socket);
-    await gateway.handleConnection(second as Socket);
-
-    expect(gateway.getConnectionStatus()).toEqual({
-      totalClients: 2,
-      totalUsers: 1,
-      users: [{ connections: 2, userId: USER_ID }],
-    });
-
-    gateway.handleDisconnect(first as Socket);
-
-    expect(gateway.getConnectionStatus()).toEqual({
-      totalClients: 1,
-      totalUsers: 1,
-      users: [{ connections: 1, userId: USER_ID }],
-    });
-
-    gateway.handleDisconnect(second as Socket);
-
-    expect(gateway.getConnectionStatus()).toEqual({
-      totalClients: 0,
-      totalUsers: 0,
-      users: [],
-    });
-  });
 });
 
 describe('WebSocketGateway generic event isolation', () => {
@@ -1178,20 +1124,6 @@ describe('WebSocketGateway with an unready server', () => {
 
     expect(mockLoggerService.warn).toHaveBeenCalledWith(
       expect.stringContaining('WebSocket server not initialized'),
-      expect.any(Object),
-    );
-  });
-
-  it('skips direct emits while the server is not ready', () => {
-    gateway.emitToUser('u1', 'event', {});
-    gateway.emitToOrganization('org-1', 'event', {});
-
-    expect(mockLoggerService.warn).toHaveBeenCalledWith(
-      'WebSocket server not ready, skipping emitToUser',
-      expect.any(Object),
-    );
-    expect(mockLoggerService.warn).toHaveBeenCalledWith(
-      'WebSocket server not ready, skipping emitToOrganization',
       expect.any(Object),
     );
   });

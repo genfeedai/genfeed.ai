@@ -21,7 +21,6 @@ import type {
   AssetStatusData,
   BackgroundTaskUpdateData,
   ClientInfo,
-  ConnectionStatus,
   FileProcessingData,
   IngredientStatusData,
   MediaFailedEvent,
@@ -72,7 +71,6 @@ export class WebSocketGateway
 
   private readonly context = { service: WebSocketGateway.name };
   private clients: Map<string, ClientInfo> = new Map();
-  private userToSocket: Map<string, Set<string>> = new Map();
   private isServerReady = false;
   private readonly revokedThreadAccess = new ThreadAccessDenials();
   private readonly connectionGuard = new ConnectionGuard((message, detail) =>
@@ -249,18 +247,6 @@ export class WebSocketGateway
     }
   }
 
-  private unbindClientMaps(client: Socket, clientInfo: ClientInfo): void {
-    const userSockets = this.userToSocket.get(clientInfo.userId);
-    if (userSockets) {
-      userSockets.delete(client.id);
-      if (userSockets.size === 0) {
-        this.userToSocket.delete(clientInfo.userId);
-      }
-    }
-
-    this.clients.delete(client.id);
-  }
-
   private async bindClientIdentity(
     client: Socket,
     userId: string,
@@ -273,11 +259,6 @@ export class WebSocketGateway
     };
 
     this.clients.set(client.id, clientInfo);
-
-    if (!this.userToSocket.has(userId)) {
-      this.userToSocket.set(userId, new Set());
-    }
-    this.userToSocket.get(userId)?.add(client.id);
 
     await client.join(getUserRoomName(userId));
 
@@ -349,7 +330,7 @@ export class WebSocketGateway
     const clientInfo = this.clients.get(client.id);
 
     if (clientInfo) {
-      this.unbindClientMaps(client, clientInfo);
+      this.clients.delete(client.id);
 
       this.logger.log(
         `Client ${client.id} disconnected for user ${clientInfo.userId}`,
@@ -885,49 +866,5 @@ export class WebSocketGateway
       timestamp: new Date().toISOString(),
     });
     this.logger.debug(`Sent generic event to room ${room}: ${path}`);
-  }
-
-  emitToUser(userId: string, event: string, data: unknown): void {
-    if (!this.isServerOperational()) {
-      this.logger.warn('WebSocket server not ready, skipping emitToUser', {
-        ...this.context,
-        event,
-        userId,
-      });
-      return;
-    }
-    this.server.to(getUserRoomName(userId)).emit(event, data);
-  }
-
-  emitToOrganization(
-    organizationId: string,
-    event: string,
-    data: unknown,
-  ): void {
-    if (!this.isServerOperational()) {
-      this.logger.warn(
-        'WebSocket server not ready, skipping emitToOrganization',
-        {
-          ...this.context,
-          event,
-          organizationId,
-        },
-      );
-      return;
-    }
-    this.server.to(getOrganizationRoomName(organizationId)).emit(event, data);
-  }
-
-  getConnectionStatus(): ConnectionStatus {
-    return {
-      totalClients: this.clients.size,
-      totalUsers: this.userToSocket.size,
-      users: Array.from(this.userToSocket.entries()).map(
-        ([userId, sockets]) => ({
-          connections: sockets.size,
-          userId,
-        }),
-      ),
-    };
   }
 }
