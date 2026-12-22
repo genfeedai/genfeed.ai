@@ -91,12 +91,22 @@ describe('PrivacyContent Google user data disclosure', () => {
     ).toBeInTheDocument();
   });
 
+  it('names the AI model providers that can receive YouTube data', () => {
+    render(<PrivacyContent />);
+
+    expect(
+      screen.getByText(
+        /can include OpenRouter, which passes requests to the company that runs the model, Anthropic, OpenAI and Typesafe AI\. Beyond that, Google data goes only to the service providers that host Genfeed/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('states who receives Google data and how long it is kept', () => {
     render(<PrivacyContent />);
 
     expect(
       screen.getByText(
-        /sent to our AI model provider only to classify them and draft replies/,
+        /Genfeed sends the YouTube data the feature needs to the AI model providers that process it for us: the titles and descriptions of your videos, your channel name, your video statistics, and the text of comments with the commenter’s name\./,
       ),
     ).toBeInTheDocument();
     expect(
