@@ -12,7 +12,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
-import OpenAI, { toFile } from 'openai';
+import type OpenAI from 'openai';
 import type {
   ChatCompletionContentPart,
   ChatCompletionMessageParam,
@@ -44,8 +44,10 @@ export class OpenAiLlmService {
     return String(apiKey);
   }
 
-  private createClient(apiKey: string): OpenAI {
-    return new OpenAI({ apiKey });
+  /** The SDK loads on the first call, so an unused provider costs no memory. */
+  private async createClient(apiKey: string): Promise<OpenAI> {
+    const { default: OpenAIClient } = await import('openai');
+    return new OpenAIClient({ apiKey });
   }
 
   private toTextContent(
@@ -147,7 +149,7 @@ export class OpenAiLlmService {
     params: OpenRouterChatCompletionParams,
     apiKeyOverride?: string,
   ): Promise<OpenRouterChatCompletionResponse> {
-    const client = this.createClient(this.resolveApiKey(apiKeyOverride));
+    const client = await this.createClient(this.resolveApiKey(apiKeyOverride));
 
     try {
       // Strip the `openai/` provider prefix from the model name
@@ -268,10 +270,11 @@ export class OpenAiLlmService {
       params.media.video_url.slice(MP4_DATA_URL_PREFIX.length),
       'base64',
     );
-    const client = this.createClient(this.resolveApiKey(apiKeyOverride));
+    const client = await this.createClient(this.resolveApiKey(apiKeyOverride));
     let fileId: string | undefined;
 
     try {
+      const { toFile } = await import('openai');
       const file = await client.files.create({
         expires_after: {
           anchor: 'created_at',
@@ -342,7 +345,7 @@ export class OpenAiLlmService {
     params: OpenRouterChatCompletionParams,
     apiKeyOverride?: string,
   ): Promise<ReadableStream<string>> {
-    const client = this.createClient(this.resolveApiKey(apiKeyOverride));
+    const client = await this.createClient(this.resolveApiKey(apiKeyOverride));
 
     try {
       const model = params.model.replace(OPENAI_MODEL_PREFIX_PATTERN, '');
@@ -399,7 +402,7 @@ export class OpenAiLlmService {
     apiKeyOverride?: string,
     onToken?: OpenRouterStreamTokenHandler,
   ): Promise<OpenRouterChatCompletionResponse> {
-    const client = this.createClient(this.resolveApiKey(apiKeyOverride));
+    const client = await this.createClient(this.resolveApiKey(apiKeyOverride));
 
     try {
       const model = params.model.replace(OPENAI_MODEL_PREFIX_PATTERN, '');

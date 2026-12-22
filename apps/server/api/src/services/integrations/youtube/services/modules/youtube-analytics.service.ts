@@ -3,6 +3,7 @@ import {
   type YoutubeRequestAuth,
 } from '@api/services/integrations/youtube/services/modules/youtube-api-auth.util';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
+import { lazyYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import {
   getYoutubeErrorCode,
   readSafeYoutubeProviderReason,
@@ -13,7 +14,6 @@ import {
   captureLearningMetrics,
   type LearningMetrics,
 } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
-import { youtube, type youtube_v3 } from '@googleapis/youtube';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -26,14 +26,12 @@ const ISO8601_DURATION_PATTERN = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/;
 @Injectable()
 export class YoutubeAnalyticsService {
   private readonly constructorName = this.constructor.name;
-  private readonly youtubeAPI: youtube_v3.Youtube;
+  private readonly youtubeAPI = lazyYoutubeClient({ version: 'v3' });
 
   constructor(
     private readonly authService: YoutubeAuthService,
     private readonly loggerService: LoggerService,
-  ) {
-    this.youtubeAPI = youtube({ version: 'v3' });
-  }
+  ) {}
 
   async getChannelDetails(
     organizationId: string,
@@ -73,7 +71,7 @@ export class YoutubeAnalyticsService {
         );
       }
 
-      const response = await this.youtubeAPI.channels.list({
+      const response = await (await this.youtubeAPI()).channels.list({
         auth,
         maxResults: 50,
         mine: true,
@@ -199,7 +197,7 @@ export class YoutubeAnalyticsService {
         ),
       );
 
-      const videoData = await this.youtubeAPI.videos.list({
+      const videoData = await (await this.youtubeAPI()).videos.list({
         auth,
         id: videoIds,
         part: ['id', 'statistics', 'contentDetails', 'snippet'],

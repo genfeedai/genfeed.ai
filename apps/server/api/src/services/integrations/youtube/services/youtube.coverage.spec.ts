@@ -229,7 +229,7 @@ describe('YoutubeService — extended coverage', () => {
   describe('getTrends — request options', () => {
     it('passes an explicit region code to videos.list', async () => {
       const list = vi
-        .spyOn(service.youtubeDataAPI.videos, 'list')
+        .spyOn((await service.youtubeDataAPI()).videos, 'list')
         .mockResolvedValue({ data: { items: [] } } as never);
 
       await service.getTrends('GB');
@@ -241,7 +241,7 @@ describe('YoutubeService — extended coverage', () => {
 
     it('uses the US region and a 20-item limit by default', async () => {
       const list = vi
-        .spyOn(service.youtubeDataAPI.videos, 'list')
+        .spyOn((await service.youtubeDataAPI()).videos, 'list')
         .mockResolvedValue({ data: { items: [] } } as never);
 
       await service.getTrends();
@@ -253,7 +253,7 @@ describe('YoutubeService — extended coverage', () => {
 
     it('clamps the requested limit to the API maximum', async () => {
       const list = vi
-        .spyOn(service.youtubeDataAPI.videos, 'list')
+        .spyOn((await service.youtubeDataAPI()).videos, 'list')
         .mockResolvedValue({ data: { items: [] } } as never);
 
       await service.getTrends('JP', 100);

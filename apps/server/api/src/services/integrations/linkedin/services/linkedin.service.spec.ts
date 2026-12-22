@@ -645,9 +645,9 @@ describe('LinkedInService', () => {
   });
 
   describe('generateAuthUrl', () => {
-    it('should generate a valid OAuth URL with state', () => {
+    it('should generate a valid OAuth URL with state', async () => {
       const state = 'opaque-oauth-state';
-      const url = service.generateAuthUrl(state);
+      const url = await service.generateAuthUrl(state);
 
       expect(url).toContain('https://www.linkedin.com/oauth/v2/authorization');
       expect(url).toContain('client_id=test-client-id');
@@ -656,8 +656,8 @@ describe('LinkedInService', () => {
       expect(url).toContain('state=');
     });
 
-    it('should call authClient.generateMemberAuthorizationUrl with correct scopes', () => {
-      service.generateAuthUrl('some-state');
+    it('should call authClient.generateMemberAuthorizationUrl with correct scopes', async () => {
+      await service.generateAuthUrl('some-state');
 
       expect(
         mockAuthClientInstance.generateMemberAuthorizationUrl,
@@ -667,8 +667,8 @@ describe('LinkedInService', () => {
       );
     });
 
-    it('adds the member post analytics scope only on request', () => {
-      service.generateAuthUrl('some-state', {
+    it('adds the member post analytics scope only on request', async () => {
+      await service.generateAuthUrl('some-state', {
         isMemberAnalyticsRequested: true,
       });
 
@@ -686,11 +686,11 @@ describe('LinkedInService', () => {
       );
     });
 
-    it('throws 503 when LinkedIn app credentials are missing', () => {
+    it('throws 503 when LinkedIn app credentials are missing', async () => {
       delete mockConfig.LINKEDIN_CLIENT_ID;
 
       try {
-        service.generateAuthUrl('some-state');
+        await service.generateAuthUrl('some-state');
       } catch (error) {
         expect(error).toBeInstanceOf(HttpException);
         expect((error as HttpException).getStatus()).toBe(

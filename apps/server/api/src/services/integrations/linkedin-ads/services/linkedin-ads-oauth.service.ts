@@ -11,7 +11,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { AuthClient } from 'linkedin-api-client';
+import type { AuthClient } from 'linkedin-api-client';
 
 const TRAILING_SLASHES = /\/+$/;
 
@@ -31,11 +31,12 @@ export class LinkedInAdsOAuthService {
   ) {}
 
   requireConfigured(): void {
-    this.createAuthClient();
+    this.readAuthClientConfig();
   }
 
-  generateAuthUrl(state: string): string {
-    return this.createAuthClient().generateMemberAuthorizationUrl(
+  async generateAuthUrl(state: string): Promise<string> {
+    const authClient = await this.createAuthClient();
+    return authClient.generateMemberAuthorizationUrl(
       LINKEDIN_ADS_SCOPES,
       state,
     );
@@ -47,8 +48,8 @@ export class LinkedInAdsOAuthService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const response =
-        await this.createAuthClient().exchangeAuthCodeForAccessToken(code);
+      const authClient = await this.createAuthClient();
+      const response = await authClient.exchangeAuthCodeForAccessToken(code);
 
       return {
         accessToken: response.access_token,
@@ -64,7 +65,14 @@ export class LinkedInAdsOAuthService {
     }
   }
 
-  private createAuthClient(): AuthClient {
+  /** The SDK loads on the first OAuth call, not at boot. */
+  private async createAuthClient(): Promise<AuthClient> {
+    const config = this.readAuthClientConfig();
+    const { AuthClient: AuthClientSdk } = await import('linkedin-api-client');
+    return new AuthClientSdk(config);
+  }
+
+  private readAuthClientConfig(): ConstructorParameters<typeof AuthClient>[0] {
     const clientId = this.configService.get('LINKEDIN_CLIENT_ID');
     const clientSecret = this.configService.get('LINKEDIN_CLIENT_SECRET');
     const organicRedirectUri = this.configService.get('LINKEDIN_REDIRECT_URI');
@@ -82,7 +90,7 @@ export class LinkedInAdsOAuthService {
       );
     }
 
-    return new AuthClient({
+    return {
       clientId,
       clientSecret,
       // `…/oauth/linkedin` answers the organic flow. The ads flow returns to
@@ -91,6 +99,6 @@ export class LinkedInAdsOAuthService {
         'linkedin-ads',
         organicRedirectUri.replace(TRAILING_SLASHES, ''),
       ).toString(),
-    });
+    };
   }
 }

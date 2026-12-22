@@ -6,6 +6,7 @@ import type {
 } from '@api/server.dependencies';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
+import { lazyYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { requireStoredMediaKey } from '@api/services/media-urls/media-delivery-policy.util';
 import { TagResolutionService } from '@api/shared/services/tag-resolution/tag-resolution.service';
@@ -18,7 +19,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { resolveYouTubeUploadVisibility } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { YOUTUBE_AI_GENERATED_SETTING_KEY } from '@genfeedai/contracts/api-types/contracts/youtube-publishing.contract';
-import { youtube, type youtube_v3 } from '@googleapis/youtube';
+import type { youtube_v3 } from '@googleapis/youtube';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -36,7 +37,8 @@ const THUMBNAIL_WIDTH = 1080;
 @Injectable()
 export class YoutubeUploadService implements ServerYoutubeUploader {
   private readonly constructorName = this.constructor.name;
-  private readonly youtubeAPI: youtube_v3.Youtube;
+  // No default auth: each upload passes its own per-request auth.
+  private readonly youtubeAPI = lazyYoutubeClient({ version: 'v3' });
 
   constructor(
     private readonly httpService: HttpService,
@@ -50,11 +52,7 @@ export class YoutubeUploadService implements ServerYoutubeUploader {
     private readonly filesClient?: FilesClientService,
     @Optional()
     private readonly brandCoverStyle?: BrandCoverStyleService,
-  ) {
-    // Create YouTube API client without default auth
-    // Each upload will pass its own per-request auth
-    this.youtubeAPI = youtube({ version: 'v3' });
-  }
+  ) {}
 
   /**
    * @param credentialId - which connected YouTube channel this runs as. A brand
@@ -152,7 +150,7 @@ export class YoutubeUploadService implements ServerYoutubeUploader {
           status: statusConfig,
         },
       };
-      const res = await this.youtubeAPI.videos.insert(insertParams, {
+      const res = await (await this.youtubeAPI()).videos.insert(insertParams, {
         signal: uploadSignal,
       });
 
@@ -310,7 +308,7 @@ export class YoutubeUploadService implements ServerYoutubeUploader {
     if (!thumbnail) return;
 
     try {
-      await this.youtubeAPI.thumbnails.set({
+      await (await this.youtubeAPI()).thumbnails.set({
         auth,
         media: { body: Readable.from(thumbnail), mimeType: 'image/jpeg' },
         videoId: youtubeVideoId,
@@ -338,7 +336,7 @@ export class YoutubeUploadService implements ServerYoutubeUploader {
     logPrefix: string,
   ): Promise<void> {
     try {
-      await this.youtubeAPI.playlistItems.insert({
+      await (await this.youtubeAPI()).playlistItems.insert({
         auth,
         part: ['snippet'],
         requestBody: {
