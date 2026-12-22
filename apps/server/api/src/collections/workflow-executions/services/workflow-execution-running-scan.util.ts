@@ -25,6 +25,7 @@ export const forEachRunningExecution = traced(
     let cursor: RunningExecutionRow | undefined;
 
     do {
+      // tenant-scope-ignore: cross-organization scheduled sweep for review-gate timeouts; each gate is resolved with its row's own organizationId
       const rows = (await prisma.workflowExecution.findMany({
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: {
