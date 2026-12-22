@@ -21,6 +21,7 @@ import type {
   AgentUiAction,
   AnalyticsQueryReference,
   CreativeAppAgentContext,
+  IAgentThreadGeneratedAssets,
   KnowledgeSelection,
   ScopedResearchFindingReference,
   SocialInboxReference,
@@ -273,6 +274,11 @@ export interface AgentThread {
   statusSequence?: number;
   lastActivityAt?: string;
   lastAssistantPreview?: string;
+  /**
+   * The pictures and videos it generated. Absent when it generated none, or
+   * when its last reply shows a picture from elsewhere.
+   */
+  generatedAssets?: IAgentThreadGeneratedAssets | null;
   /** A small copy of that picture; absent for pictures made before 2026-12-05. */
   lastGeneratedAssetThumbnailUrl?: string | null;
   lastGeneratedAssetUrl?: string | null;

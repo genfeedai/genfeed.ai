@@ -12,7 +12,7 @@ import {
   readLatestThreadExecutions,
   readThreadAssetCandidates,
   readThreadListSnapshots,
-  type ThreadAssetCandidate,
+  type ThreadAssetCandidates,
 } from '@api/collections/agent-threads/utils/agent-thread-list-reads.util';
 import {
   AGENT_THREAD_MODEL_CHOICES_CONFIG_KEY,
@@ -55,6 +55,7 @@ import type {
   IAgentExternalTurnInput,
   IAgentRunProjection,
   IAgentThreadExternalRuntime,
+  IAgentThreadGeneratedAssets,
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
 import {
@@ -71,6 +72,7 @@ type AgentThreadSummary = Partial<{
   attentionState: ThreadAttentionState;
   brandLabel: string;
   decisionHref: string;
+  generatedAssets: IAgentThreadGeneratedAssets;
   lastActivityAt: string;
   lastAssistantPreview: string;
   lastGeneratedAssetThumbnailUrl: string;
@@ -85,6 +87,9 @@ type AgentThreadSummary = Partial<{
    */
   statusSequence: number;
 }>;
+
+/** Pictures and videos a list row can show together. */
+const LIST_ROW_ASSET_LIMIT = 4;
 
 /** Candidate threads summarized per round trip while collecting agent runs. */
 const AGENT_RUN_BATCH_SIZE = 50;
@@ -546,7 +551,7 @@ export class AgentThreadsService extends BaseService<
         readLatestThreadExecutions(this.prisma, organizationId, threadIds),
         options.includeGeneratedAssets
           ? readThreadAssetCandidates(this.prisma, organizationId, threadIds)
-          : new Map<string, ThreadAssetCandidate[]>(),
+          : new Map<string, ThreadAssetCandidates>(),
       ]);
     const brandLabelsById = options.includeBrandLabels
       ? await this.findBrandLabelsByIds(
@@ -669,10 +674,13 @@ export class AgentThreadsService extends BaseService<
     threadId: string,
     snapshot?: AgentThreadSnapshotDocument | null,
     latestExecution?: WorkflowExecutionRecord | null,
-    assets: ThreadAssetCandidate[] = [],
+    generated?: ThreadAssetCandidates,
   ): AgentThreadSummary {
+    const pictures = (generated?.assets ?? []).filter(
+      (asset) => asset.kind === 'image',
+    );
     const lastGeneratedAsset = resolveLastGeneratedAsset({
-      ingredient: assets[0],
+      ingredient: pictures[0],
       metadata: snapshot
         ? readRecordOrUndefined(snapshot.lastAssistantMessage)?.metadata
         : undefined,
@@ -686,11 +694,26 @@ export class AgentThreadsService extends BaseService<
 
     // Only a generated image has a thumbnail; the reply may name its original
     // or the thumbnail itself.
-    const lastGeneratedAssetThumbnailUrl = assets.find(
+    const lastPicture = pictures.find(
       (asset) =>
         asset.url === lastGeneratedAsset?.url ||
         asset.thumbnailUrl === lastGeneratedAsset?.url,
-    )?.thumbnailUrl;
+    );
+    const lastGeneratedAssetThumbnailUrl = lastPicture?.thumbnailUrl;
+
+    // A reply can show a picture this thread did not generate. That one is the
+    // row's picture then, so the generated ones step aside.
+    const isReplyPictureElsewhere =
+      lastGeneratedAsset?.kind === 'image' && !lastPicture;
+    const generatedAssets =
+      generated && !isReplyPictureElsewhere
+        ? {
+            count: generated.count,
+            latest: generated.assets
+              .slice(0, LIST_ROW_ASSET_LIMIT)
+              .map(({ createdAt: _createdAt, ...asset }) => asset),
+          }
+        : undefined;
 
     const {
       activeRun,
@@ -707,6 +730,7 @@ export class AgentThreadsService extends BaseService<
         attentionState:
           runtimeState === AgentRuntimeState.RUNNING ? 'running' : null,
         decisionHref: `${APP_ROUTES.AGENT.ROOT}/${threadId}`,
+        generatedAssets,
         lastActivityAt: latestExecution?.createdAt?.toISOString(),
         lastGeneratedAssetThumbnailUrl,
         lastGeneratedAssetUrl: lastGeneratedAsset?.url,
@@ -760,6 +784,7 @@ export class AgentThreadsService extends BaseService<
             ? 'running'
             : null,
       decisionHref,
+      generatedAssets,
       lastActivityAt: !isLatestRun
         ? (latestExecution?.createdAt?.toISOString() ?? lastActivityAt)
         : lastActivityAt,
