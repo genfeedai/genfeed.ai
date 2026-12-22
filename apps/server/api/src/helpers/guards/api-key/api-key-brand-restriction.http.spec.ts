@@ -47,6 +47,7 @@ const DELETED_BRAND = testId('deletedbrand');
 const LIVE_BRANDS: ReadonlySet<string> = new Set([OWN_BRAND, SIBLING_BRAND]);
 
 const KEY_METADATA: Record<string, Record<string, unknown> | null> = {
+  gf_test_defaulted: { allowedBrandIds: [OWN_BRAND, SIBLING_BRAND] },
   gf_test_gone: { allowedBrandIds: [DELETED_BRAND] },
   gf_test_open: null,
   gf_test_restricted: { allowedBrandIds: [OWN_BRAND] },
@@ -94,11 +95,19 @@ function table(rows: StoredRecord[]) {
   };
 }
 
-function storedKey(metadata: Record<string, unknown> | null): ApiKeyDocument {
+/** The default brand a key was minted with; the others have none. */
+const KEY_DEFAULT_BRANDS: Record<string, string> = {
+  gf_test_defaulted: SIBLING_BRAND,
+};
+
+function storedKey(
+  metadata: Record<string, unknown> | null,
+  defaultBrandId: string | null = null,
+): ApiKeyDocument {
   return {
     allowedIps: [],
     category: ApiKeyCategory.GENFEEDAI,
-    defaultBrandId: null,
+    defaultBrandId,
     expiresAt: null,
     id: 'key-1',
     isRevoked: false,
@@ -151,7 +160,9 @@ const apiKeysService = {
     retryAfterSeconds: 0,
   }),
   findByKey: async (plainKey: string) =>
-    plainKey in KEY_METADATA ? storedKey(KEY_METADATA[plainKey]) : null,
+    plainKey in KEY_METADATA
+      ? storedKey(KEY_METADATA[plainKey], KEY_DEFAULT_BRANDS[plainKey])
+      : null,
   hasScope: ApiKeysService.prototype.hasScope,
   isActiveMember: async () => true,
   isIpAllowed: () => true,
@@ -164,7 +175,10 @@ const apiKeysService = {
     _organizationId: string,
     brandIds: readonly string[],
   ) => brandIds.filter((brandId) => LIVE_BRANDS.has(brandId)),
-  resolveValidDefaultBrandId: async () => undefined,
+  resolveValidDefaultBrandId: async (
+    _organizationId: string,
+    defaultBrandId: string | null,
+  ) => defaultBrandId ?? undefined,
   updateLastUsed: async () => undefined,
 };
 
@@ -209,6 +223,7 @@ class BrandProbeController {
       actingBrandId: user.brandId,
       allowedBrandIds: user.allowedBrandIds ?? null,
       brandId: brandId ?? null,
+      defaultBrandId: user.defaultBrandId ?? null,
     };
   }
 
@@ -331,6 +346,18 @@ describe('API keys limited to some brands', () => {
       actingBrandId: OWN_BRAND,
       allowedBrandIds: [OWN_BRAND],
       brandId: null,
+      defaultBrandId: null,
+    });
+  });
+
+  it('tells a key default apart from the brand it acts on', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/images')
+      .set('Authorization', 'Bearer gf_test_defaulted');
+
+    expect(response.body).toMatchObject({
+      actingBrandId: SIBLING_BRAND,
+      defaultBrandId: SIBLING_BRAND,
     });
   });
 
@@ -355,6 +382,7 @@ describe('API keys limited to some brands', () => {
       actingBrandId: SIBLING_BRAND,
       allowedBrandIds: null,
       brandId: null,
+      defaultBrandId: null,
     });
   });
 

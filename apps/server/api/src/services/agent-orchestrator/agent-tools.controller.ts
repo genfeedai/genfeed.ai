@@ -27,6 +27,10 @@ import {
   AgentToolExecutorService,
   type ToolExecutionContext,
 } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import {
+  keyDefaultBrandId,
+  leavesKeyBrandOpen,
+} from '@api/services/agent-orchestrator/tools/agent-tool-key-brand.util';
 import { buildAgentInitiatingPrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import type { CuratedActionName } from '@genfeedai/actions';
 import {
@@ -199,6 +203,19 @@ export class AgentToolsController {
           // The executor authorizes this brand like any caller-supplied one.
           parameters = { ...parameters, brandId: brands[0].id };
         }
+      }
+
+      // A brand-limited key's call that names no brand acts in the key's own,
+      // so no tool reads across brands.
+      if (
+        user.allowedBrandIds &&
+        leavesKeyBrandOpen(tool, brandId, parameters)
+      ) {
+        const keyBrandId = keyDefaultBrandId(user);
+        if (!keyBrandId) {
+          return await this.brandRequiredResult(name, context);
+        }
+        parameters = { ...parameters, brandId: keyBrandId };
       }
 
       const result = await this.executor.executeTool(name, parameters, context);
