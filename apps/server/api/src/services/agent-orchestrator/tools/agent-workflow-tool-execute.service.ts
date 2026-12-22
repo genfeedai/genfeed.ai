@@ -14,6 +14,7 @@ import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflo
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { actingBrandWhere } from '@api/services/agent-orchestrator/tools/agent-tool-key-brand.util';
 import {
   readOptionalNumber,
   readOptionalString,
@@ -62,6 +63,7 @@ export class AgentWorkflowToolExecuteService {
         where: {
           isDeleted: false,
           organizationId: ctx.organizationId,
+          ...actingBrandWhere(ctx),
         },
         orderBy: { updatedAt: -1 },
       },
@@ -286,6 +288,9 @@ export class AgentWorkflowToolExecuteService {
     if (workflowId) where.workflowId = workflowId;
     if (status) where.status = status;
     if (trigger) where.trigger = trigger;
+    const brandWhere = actingBrandWhere(ctx);
+    // A run belongs to its workflow's brand.
+    if (brandWhere.AND) where.workflow = brandWhere;
 
     const result = await this.workflowExecutionsService.findAll(
       { orderBy: { createdAt: -1 }, where },

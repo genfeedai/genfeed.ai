@@ -17,6 +17,7 @@ import {
 import type { ClipperWorkflowSummary } from '@api/services/agent-orchestrator/interfaces/agent-prepare-clipper-workflow.interface';
 import { codeRenderedMotionVideoError } from '@api/services/agent-orchestrator/tools/agent-code-rendered-motion-guard.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { actingBrandWhere } from '@api/services/agent-orchestrator/tools/agent-tool-key-brand.util';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import { resolveAgentVideoPriority } from '@api/services/agent-orchestrator/tools/agent-video-priority.util';
 import {
@@ -270,6 +271,7 @@ export class AgentPrepareToolHandler {
         where: {
           isDeleted: false,
           organizationId: ctx.organizationId,
+          ...actingBrandWhere(ctx),
         },
         orderBy: { updatedAt: -1 },
       },
@@ -522,7 +524,7 @@ export class AgentPrepareToolHandler {
 
     const workflowSelection = await this.resolveClipperWorkflowSelection(
       requestedWorkflowId,
-      ctx.organizationId,
+      ctx,
     );
     if ('error' in workflowSelection) {
       return {
@@ -607,7 +609,7 @@ export class AgentPrepareToolHandler {
 
   private async resolveClipperWorkflowSelection(
     requestedWorkflowId: string | undefined,
-    organizationId: string,
+    ctx: ToolExecutionContext,
   ): Promise<
     | { error: string }
     | {
@@ -615,11 +617,13 @@ export class AgentPrepareToolHandler {
         workflowList: ClipperWorkflowSummary[];
       }
   > {
+    const { organizationId } = ctx;
     const workflows = await this.workflowsService.findAll(
       {
         where: {
           isDeleted: false,
           organizationId,
+          ...actingBrandWhere(ctx),
         },
         orderBy: { updatedAt: -1 },
       },
@@ -643,6 +647,7 @@ export class AgentPrepareToolHandler {
       const workflow = await this.workflowsService.findOne({
         id: selectedWorkflow,
         organizationId,
+        ...actingBrandWhere(ctx),
       });
 
       if (!workflow) {

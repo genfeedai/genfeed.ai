@@ -138,16 +138,14 @@ export class ApiKeyAuthGuard implements CanActivate {
 
     const apiKeyId = apiKey.id;
 
-    const { allowedBrandIds, brandId } = await this.resolveBrandReach(
-      apiKey,
-      organizationId,
-      request,
-    );
+    const { allowedBrandIds, brandId, defaultBrandId } =
+      await this.resolveBrandReach(apiKey, organizationId, request);
 
     // Attach user info to request for downstream use
     request.user = {
       actionOrigin: this.apiKeysService.resolveActionOrigin(apiKey),
       ...(allowedBrandIds ? { allowedBrandIds } : {}),
+      ...(defaultBrandId ? { defaultBrandId } : {}),
       apiKeyId,
       canSwitchOrganizations:
         this.apiKeysService.canSwitchOrganizations(apiKey),
@@ -190,7 +188,11 @@ export class ApiKeyAuthGuard implements CanActivate {
     apiKey: ApiKeyDocument,
     organizationId: string,
     request: BrandNamingRequest,
-  ): Promise<{ allowedBrandIds: string[] | undefined; brandId: string }> {
+  ): Promise<{
+    allowedBrandIds: string[] | undefined;
+    brandId: string;
+    defaultBrandId: string | undefined;
+  }> {
     const keyAllowedBrandIds = readApiKeyAllowedBrandIds(apiKey.metadata);
     const [allowedBrandIds, defaultBrandId] = await Promise.all([
       keyAllowedBrandIds
@@ -217,14 +219,20 @@ export class ApiKeyAuthGuard implements CanActivate {
       );
     }
 
-    const brandId = allowedBrandIds
-      ? defaultBrandId && allowedBrandIds.includes(defaultBrandId)
+    const keyDefaultBrandId =
+      defaultBrandId && allowedBrandIds?.includes(defaultBrandId)
         ? defaultBrandId
-        : allowedBrandIds[0]
+        : undefined;
+    const brandId = allowedBrandIds
+      ? (keyDefaultBrandId ?? allowedBrandIds[0])
       : (defaultBrandId ??
         (await this.apiKeysService.resolveAnyBrandId(organizationId)));
 
-    return { allowedBrandIds, brandId: brandId ?? '' };
+    return {
+      allowedBrandIds,
+      brandId: brandId ?? '',
+      defaultBrandId: keyDefaultBrandId,
+    };
   }
 
   /**
