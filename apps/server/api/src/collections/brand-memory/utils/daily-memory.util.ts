@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
 
 /**
  * The entries, insights and metrics of one brand and day. `brand_memories` has
@@ -33,12 +34,6 @@ const ANALYTICS_INSIGHT_SOURCES = [
   'campaign-winner-extraction',
   'memory_distiller_30d',
 ];
-
-function readRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
 
 export function readDailyBody(value: unknown): DailyMemoryBody {
   const { entries, insights, metrics } = readRecord(value);
