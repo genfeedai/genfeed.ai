@@ -439,13 +439,11 @@ export class SocialInboxActionService implements OnModuleInit {
         conversation.organizationId,
         buildAnsweredCommenterFilter(
           conversation,
-          conversation.credentialId
-            ? await findSameAccountWhere(
-                this.prisma,
-                conversation.organizationId,
-                conversation.credentialId,
-              )
-            : { credentialId: null },
+          await findSameAccountWhere(
+            this.prisma,
+            conversation.organizationId,
+            conversation.credentialId,
+          ),
         ),
       ),
     });
@@ -660,8 +658,6 @@ export class SocialInboxActionService implements OnModuleInit {
       { organizationId: input.organizationId },
       input.conversationId,
     );
-    if (!conversation.credentialId) return conversation;
-
     return {
       ...conversation,
       credentialId: await resolveCurrentCredentialId(

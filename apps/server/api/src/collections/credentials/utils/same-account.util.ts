@@ -8,7 +8,7 @@ export type AccountIdentity = Pick<
 >;
 
 export type SameAccountWhere =
-  | { credentialId: string }
+  | { credentialId: string | null }
   | {
       credential: Pick<
         Credential,
@@ -56,9 +56,11 @@ function findCredential(
 export async function findSameAccountWhere(
   prisma: CredentialReader,
   organizationId: string,
-  credentialId: string,
+  credentialId: string | null,
 ): Promise<SameAccountWhere> {
-  const credential = await findCredential(prisma, organizationId, credentialId);
+  const credential =
+    credentialId &&
+    (await findCredential(prisma, organizationId, credentialId));
   return credential ? sameAccountWhere(credential) : { credentialId };
 }
 
@@ -71,8 +73,9 @@ export async function findSameAccountWhere(
 export async function resolveCurrentCredentialId(
   prisma: CredentialReader,
   organizationId: string,
-  credentialId: string,
-): Promise<string> {
+  credentialId: string | null,
+): Promise<string | null> {
+  if (!credentialId) return null;
   const saved = await findCredential(prisma, organizationId, credentialId);
   if (!saved?.isDeleted || !saved.brandId || !saved.externalId) {
     return credentialId;

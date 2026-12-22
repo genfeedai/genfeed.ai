@@ -30,7 +30,7 @@ export function readWorkflowDraftReason(
  */
 export function buildAnsweredCommenterFilter(
   conversation: SocialConversationDocument,
-  accountWhere: SameAccountWhere | { credentialId: null },
+  accountWhere: SameAccountWhere,
 ): Prisma.SocialMessageWhereInput {
   const commenterThreads: Prisma.SocialMessageWhereInput =
     conversation.participantExternalId && conversation.sourceContentId

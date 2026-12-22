@@ -207,13 +207,11 @@ export class SocialInboxReadStateService {
         scope.organizationId,
         conversation.brandId,
         conversation.participantExternalId,
-        conversation.credentialId
-          ? await resolveCurrentCredentialId(
-              this.prisma,
-              scope.organizationId,
-              conversation.credentialId,
-            )
-          : undefined,
+        (await resolveCurrentCredentialId(
+          this.prisma,
+          scope.organizationId,
+          conversation.credentialId,
+        )) ?? undefined,
       );
     } catch (error: unknown) {
       this.logger.warn('Failed to propagate mark_seen to Instagram DM', {
