@@ -5,6 +5,7 @@ import type { ConfigService } from '@libs/config/config.service';
 import { assertMediaUrlSigningConfig } from '@libs/media/media-url.util';
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { createBrandLimitExtension } from './brand-limit.extension';
 import {
   billingAccountModelNamesFromMetadata,
   tenantModelsFromMetadata,
@@ -65,6 +66,8 @@ function readConfigString(
  *
  * In CLOUD mode the constructed client is `$extends` with a tenant-isolation
  * query guard. LOCAL/self-hosted is pass-through.
+ *
+ * On every deployment a brand-limited execution is also held to its brands.
  */
 export class PrismaService
   extends PrismaClient
@@ -127,13 +130,16 @@ export class PrismaService
     const isCloud = isCloudTenantGuardEnabled((key) =>
       readConfigString(configService, key),
     );
+    // The guard goes first, so it judges the query as the caller wrote it.
     const extended = this.$extends(
       createTenantGuardExtension({
         billingAccountModelNames,
         isCloud,
         tenantModelNames,
       }),
-    ).$extends(createMediaUrlExtension(mediaUrlConfig));
+    )
+      .$extends(createBrandLimitExtension())
+      .$extends(createMediaUrlExtension(mediaUrlConfig));
 
     Object.defineProperty(extended, 'isCloudTenantGuard', {
       configurable: true,

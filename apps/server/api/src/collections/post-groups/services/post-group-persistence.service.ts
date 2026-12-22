@@ -55,6 +55,7 @@ import type {
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -475,8 +476,10 @@ export class PostGroupPersistenceService {
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_RELEASE_LIST_PAGE_SIZE;
     // sql-risk-audit: ignore raw-sql-review -- Every read is bound to organizationId and isDeleted = false; the rollup is served by posts_group_target_execution_idx and the statement returns one page of ids, never the release history.
-    const rows = await this.prisma.$queryRaw<ReleaseListPageRow[]>(
-      buildReleaseListPageSql(query, { limit, offset: (page - 1) * limit }),
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<ReleaseListPageRow[]>(
+        buildReleaseListPageSql(query, { limit, offset: (page - 1) * limit }),
+      ),
     );
     const totalDocs = await this.resolveReleaseListTotal(query, page, rows);
     const pageEntries = rows.map((row) => ({
@@ -520,9 +523,11 @@ export class PostGroupPersistenceService {
       return 0;
     }
     // sql-risk-audit: ignore raw-sql-review -- Same tenant-bound statement as the page query, reduced to a count for out-of-range pages.
-    const [counted] = await this.prisma.$queryRaw<
-      Pick<ReleaseListPageRow, 'totalDocs'>[]
-    >(buildReleaseListCountSql(query));
+    const [counted] = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<Pick<ReleaseListPageRow, 'totalDocs'>[]>(
+        buildReleaseListCountSql(query),
+      ),
+    );
     return Number(counted?.totalDocs ?? 0);
   }
 
@@ -827,7 +832,8 @@ export class PostGroupPersistenceService {
 
     let rows: SchedulerPostAnalytics[];
     try {
-      rows = await client.$queryRaw<SchedulerPostAnalytics[]>(Prisma.sql`
+      rows = await runHandledRawSql('checked-records', () =>
+        client.$queryRaw<SchedulerPostAnalytics[]>(Prisma.sql`
         SELECT DISTINCT ON ("postId")
           "brandId",
           "date",
@@ -848,7 +854,8 @@ export class PostGroupPersistenceService {
           AND "postId" IN (${Prisma.join(targetIds)})
           AND "platform"::text IN (${Prisma.join(platforms)})
         ORDER BY "postId", "date" DESC, "updatedAt" DESC, "id"
-      `);
+      `),
+      );
     } catch {
       return new Map();
     }

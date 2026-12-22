@@ -22,6 +22,7 @@ import { scopedWhere } from '@api/tenancy/scoped-where';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { X_MENTIONS_FEATURE_FLAG } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runAcrossBrands } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { HttpException, Injectable, OnModuleInit } from '@nestjs/common';
 
@@ -129,15 +130,18 @@ export class XMentionAgentService implements OnModuleInit {
     });
     if (started) return false;
 
-    const startedToday = await this.prisma.workflowExecution.count({
-      where: scopedWhere(owner.organizationId, {
-        createdAt: { gte: new Date(now.getTime() - DAY_MS) },
-        idempotencyKey: {
-          startsWith: this.idempotencyKey(owner, CLIENT_REQUEST_PREFIX),
-        },
-        userId: owner.userId,
+    // A per-account daily cap, whichever brand each run was for.
+    const startedToday = await runAcrossBrands(() =>
+      this.prisma.workflowExecution.count({
+        where: scopedWhere(owner.organizationId, {
+          createdAt: { gte: new Date(now.getTime() - DAY_MS) },
+          idempotencyKey: {
+            startsWith: this.idempotencyKey(owner, CLIENT_REQUEST_PREFIX),
+          },
+          userId: owner.userId,
+        }),
       }),
-    });
+    );
     if (startedToday < X_MENTION_DAILY_ACCOUNT_LIMIT) return true;
     this.logger.warn('X mention is over the daily limit of its account', {
       context: this.context,

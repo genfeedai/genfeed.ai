@@ -8,6 +8,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory } from '@genfeedai/contracts';
 import type { IEvaluation } from '@genfeedai/contracts/interfaces';
 import { normalizePersuasionScores } from '@genfeedai/harness/contracts';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -90,8 +91,10 @@ export class ContentEvaluationProjectionService {
       if (target) targets.set(targetKey(target), target);
     }
     const rows = targets.size
-      ? await this.prisma.$queryRaw<IEvaluation[]>(
-          latestDisplayableEvaluationsQuery([...targets.values()]),
+      ? await runHandledRawSql('checked-records', () =>
+          this.prisma.$queryRaw<IEvaluation[]>(
+            latestDisplayableEvaluationsQuery([...targets.values()]),
+          ),
         )
       : [];
     const evaluations = new Map<string, IEvaluation>();

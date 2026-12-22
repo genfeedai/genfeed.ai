@@ -6,7 +6,10 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
-import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
+import {
+  BrandGuardedMap,
+  runHandledRawSql,
+} from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -105,7 +108,8 @@ export class ModelOutcomeFeedbackService {
     // Platform-wide counts per model, no tenant content: they rate the models.
     // sql-risk-audit: ignore raw-sql-review -- One grouped scan bounded by the createdAt window (ingredients_deleted_category_created_at_idx); one row per model.
     // tenant-scope-ignore: platform-wide per-model outcome counts; no organization data leaves the query
-    const rows = await this.prisma.$queryRaw<TallyRow[]>(Prisma.sql`
+    const rows = await runHandledRawSql('organization-wide', () =>
+      this.prisma.$queryRaw<TallyRow[]>(Prisma.sql`
       SELECT "modelUsed" AS model,
         count(*) FILTER (WHERE status::text IN ('GENERATED', 'VALIDATED', 'REJECTED', 'FAILED'))::int AS settled,
         count(*) FILTER (WHERE status::text = 'FAILED')::int AS failed,
@@ -119,7 +123,8 @@ export class ModelOutcomeFeedbackService {
         AND "createdAt" >= ${since}
         AND "createdAt" < ${until}
       GROUP BY "modelUsed"
-    `);
+    `),
+    );
 
     const tallies = new Map<string, ModelOutcomeTally>(
       rows.map((row) => [

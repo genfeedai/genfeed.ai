@@ -12,6 +12,7 @@ import {
 } from '@api/collections/contexts/utils/context-similarity-query.util';
 import type { MockSql } from '@api/shared/testing/prisma-mock';
 import { CONTEXT_EMBEDDING_DIMENSION } from '@genfeedai/contracts/constants';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 
 describe('context similarity query', () => {
   it('maps minimum similarity to cosine distance', () => {
@@ -146,5 +147,22 @@ describe('context similarity query', () => {
 
     expect(query.sql).not.toContain('s."brandId" = ?');
     expect(query.sql).not.toContain('e."knowledgeSourceId" IS NOT NULL');
+  });
+
+  it('narrows the search to the brands of a brand-limited key', () => {
+    const embedding = new Array(CONTEXT_EMBEDDING_DIMENSION).fill(0.1);
+    const build = () =>
+      buildContextSimilarityQuery(
+        'org-1',
+        ['context-1'],
+        embedding,
+        5,
+        0.7,
+      ) as unknown as MockSql;
+
+    expect(runWithBrandLimit(['brand-a'], build).values).toContainEqual([
+      'brand-a',
+    ]);
+    expect(build().values).not.toContainEqual(['brand-a']);
   });
 });

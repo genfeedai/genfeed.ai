@@ -26,6 +26,7 @@ import {
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 
@@ -432,7 +433,9 @@ export class ClipperContinuityWorkflowService implements OnModuleInit {
     ]);
     const continuityQaStatus =
       report.status === 'skipped' ? 'skipped' : 'completed';
-    const updatedProject = await this.prisma.$executeRaw`
+    const updatedProject = await runHandledRawSql(
+      'checked-records',
+      () => this.prisma.$executeRaw`
       UPDATE "clip_projects"
       SET
         "config" = jsonb_set(
@@ -446,7 +449,8 @@ export class ClipperContinuityWorkflowService implements OnModuleInit {
       WHERE "id" = ${projectId}
         AND "organizationId" = ${organizationId}
         AND "isDeleted" = false
-    `;
+    `,
+    );
     if (updatedProject !== 1) {
       throw new Error(`Clip project ${projectId} no longer exists`);
     }

@@ -36,6 +36,8 @@ import {
   toPrismaJson,
 } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { stableStringify } from '@libs/utils/canonical-hash.util';
 import {
@@ -400,10 +402,13 @@ export class ContextEmbeddingWriteService {
     organizationId: string,
     added: number,
   ): Promise<void> {
-    await tx.$executeRaw(Prisma.sql`
+    // The base was read through Prisma by `lockBase`.
+    await runHandledRawSql('checked-records', () =>
+      tx.$executeRaw(Prisma.sql`
         UPDATE "context_bases" SET "data" = jsonb_set(COALESCE("data", '{}'::jsonb), ARRAY['entryCount'], to_jsonb(GREATEST(0, COALESCE("data"->>'entryCount', '0')::int + ${added}::int)))
         WHERE "id" = ${contextBaseId} AND "organizationId" = ${organizationId} AND "isDeleted" = false
-      `);
+      `),
+    );
   }
 
   async backfill(
@@ -749,17 +754,20 @@ export class ContextEmbeddingWriteService {
     await tx.$queryRaw(
       Prisma.sql`SELECT m."id" FROM "agent_memories" m WHERE m."id" = ${sourceMemoryId} AND m."organizationId" = ${organizationId} AND m."isDeleted" = false FOR UPDATE`,
     );
-    const rows = await tx.$queryRaw<
-      Array<{
-        id: string;
-        hash: string;
-        content: string | null;
-        currentRevisionId: string | null;
-      }>
-    >(Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      tx.$queryRaw<
+        Array<{
+          id: string;
+          hash: string;
+          content: string | null;
+          currentRevisionId: string | null;
+        }>
+      >(Prisma.sql`
       SELECT m."id", m."content", m."currentRevisionId", ${buildMemorySourceSnapshotHashQuery()} AS "hash"
       FROM "agent_memories" m WHERE m."id" = ${sourceMemoryId} AND m."organizationId" = ${organizationId} AND m."isDeleted" = false
-    `);
+      ${brandLimitSql('m."brandId"')}
+    `),
+    );
     const source = rows[0];
     if (!source || source.content !== content)
       throw new ForbiddenException('Context source identity changed');

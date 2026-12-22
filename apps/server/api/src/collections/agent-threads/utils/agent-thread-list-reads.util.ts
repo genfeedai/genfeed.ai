@@ -14,6 +14,8 @@ import {
 } from '@genfeedai/contracts';
 import type { IAgentThreadGeneratedAsset } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { traced } from '@libs/tracing/traced';
 
 /**
@@ -73,9 +75,10 @@ export const readThreadListSnapshots = traced(
     // The timeline is only the preview fallback: its newest assistant entry is
     // read for threads whose last reply has no text.
     // sql-risk-audit: ignore raw-sql-review -- projects snapshot JSON keys Prisma cannot select; organization and thread ids are bound parameters.
-    const rows = await prisma.$queryRaw<
-      (Record<string, unknown> & { threadId: string })[]
-    >(Prisma.sql`
+    const rows = await runHandledRawSql('checked-records', () =>
+      prisma.$queryRaw<
+        (Record<string, unknown> & { threadId: string })[]
+      >(Prisma.sql`
     SELECT "threadId",
       "data" -> 'activeRun' AS "activeRun",
       "data" -> 'lastAssistantMessage' AS "lastAssistantMessage",
@@ -101,7 +104,8 @@ export const readThreadListSnapshots = traced(
     FROM "agent_thread_snapshots"
     WHERE "organizationId" = ${organizationId}
       AND "isDeleted" = false
-      AND "threadId" IN (${Prisma.join(threadIds)})`);
+      AND "threadId" IN (${Prisma.join(threadIds)})`),
+    );
 
     return new Map(
       rows.map(({ previewEntry, threadId, ...keys }) => [
@@ -128,15 +132,17 @@ export const readLatestThreadExecutions = traced(
   ): Promise<Map<string, WorkflowExecutionRecord>> => {
     // Served by `workflow_executions_thread_created_idx`; no `result` blob is read.
     // sql-risk-audit: ignore raw-sql-review -- DISTINCT ON keeps one row per thread; organization and thread ids are bound parameters.
-    const rows = await prisma.$queryRaw<
-      (Required<WorkflowExecutionRecord> & { threadId: string })[]
-    >(Prisma.sql`
+    const rows = await runHandledRawSql('checked-records', () =>
+      prisma.$queryRaw<
+        (Required<WorkflowExecutionRecord> & { threadId: string })[]
+      >(Prisma.sql`
     SELECT DISTINCT ON ("threadId") "threadId", "id", "status", "createdAt"
     FROM "workflow_executions"
     WHERE "organizationId" = ${organizationId}
       AND "isDeleted" = false
       AND "threadId" IN (${Prisma.join(threadIds)})
-    ORDER BY "threadId", "createdAt" DESC, "id" DESC`);
+    ORDER BY "threadId", "createdAt" DESC, "id" DESC`),
+    );
 
     return new Map(rows.map(({ threadId, ...row }) => [threadId, row]));
   },
@@ -151,14 +157,15 @@ export const readThreadAssetCandidates = traced(
     threadIds: string[],
   ): Promise<Map<string, ThreadAssetCandidates>> => {
     // sql-risk-audit: ignore raw-sql-review -- ranks pictures and videos per thread across a join; every value is a bound parameter and both tables are organization-scoped.
-    const ranked = await prisma.$queryRaw<
-      {
-        count: number;
-        id: string;
-        isVideo: boolean;
-        threadId: string;
-      }[]
-    >(Prisma.sql`
+    const ranked = await runHandledRawSql('brand-filtered', () =>
+      prisma.$queryRaw<
+        {
+          count: number;
+          id: string;
+          isVideo: boolean;
+          threadId: string;
+        }[]
+      >(Prisma.sql`
     SELECT "threadId", "id", "isVideo", "count"
     FROM (
       SELECT generated.*,
@@ -179,6 +186,7 @@ export const readThreadAssetCandidates = traced(
         AND ingredient."organizationId" = ${organizationId}
         AND ingredient."isDeleted" = false
         AND ingredient."s3Key" IS NOT NULL
+        ${brandLimitSql('ingredient."brandId"')}
         AND ingredient."category"::text IN (${Prisma.join([
           ...LIST_THUMB_INGREDIENT_CATEGORIES,
           ...LIST_VIDEO_INGREDIENT_CATEGORIES,
@@ -186,7 +194,8 @@ export const readThreadAssetCandidates = traced(
       ) AS generated
     ) AS ranked
     WHERE "position" <= ${THREAD_ASSET_CANDIDATE_LIMIT}
-    ORDER BY "createdAt" DESC, "id" DESC`);
+    ORDER BY "createdAt" DESC, "id" DESC`),
+    );
     if (ranked.length === 0) {
       return new Map();
     }
@@ -257,7 +266,8 @@ export const readAgentRunCandidateThreadIds = traced(
     },
   ): Promise<string[]> => {
     // sql-risk-audit: ignore raw-sql-review -- filters on snapshot JSON keys and each thread's newest execution; every value is a bound parameter and all three tables are organization-scoped.
-    const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
     SELECT thread."id"
     FROM "agent_threads" AS thread
     LEFT JOIN "agent_thread_snapshots" AS snapshot
@@ -278,6 +288,7 @@ export const readAgentRunCandidateThreadIds = traced(
       AND thread."userId" = ${userId}
       AND thread."status" = ${AgentThreadStatus.ACTIVE}
       ${brandId ? Prisma.sql`AND thread."brandId" = ${brandId}` : Prisma.empty}
+      ${brandLimitSql('thread."brandId"')}
       AND (
         execution."status" IN (${Prisma.join(LIVE_SOURCE_STATUSES)})
         OR snapshot."data" #>> '{activeRun,status}' IN (${Prisma.join(LIVE_SOURCE_STATUSES)})
@@ -295,7 +306,8 @@ export const readAgentRunCandidateThreadIds = traced(
           )
         )
       )
-    ORDER BY thread."updatedAt" DESC, thread."id" DESC`);
+    ORDER BY thread."updatedAt" DESC, thread."id" DESC`),
+    );
 
     return rows.map((row) => row.id);
   },

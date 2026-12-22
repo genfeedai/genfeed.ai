@@ -53,6 +53,8 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import type {
@@ -67,6 +69,11 @@ import type {
   PostCountRow,
   ResolvedBrandDisplay,
 } from './analytics.types';
+import {
+  DEFAULT_ANALYTICS,
+  DEFAULT_BRAND_ANALYTICS,
+  SORT_FIELD_MAP,
+} from './entity-leaderboard.constants';
 import { EMPTY_ENTITY_TOTALS, sumEntityTotals } from './entity-totals';
 
 type EntityType = 'organization' | 'brand';
@@ -77,35 +84,6 @@ interface EntityTotalsFilters {
   search?: string;
   type?: OrganizationCategory;
 }
-
-/** Default analytics stats for entities with no data */
-const DEFAULT_ANALYTICS: IEntityAnalyticsStats = {
-  avgEngagementRate: 0,
-  totalEngagement: 0,
-  totalPosts: 0,
-  totalViews: 0,
-};
-
-/** Default brand analytics stats including platforms */
-const DEFAULT_BRAND_ANALYTICS: IEntityAnalyticsStats = {
-  ...DEFAULT_ANALYTICS,
-  activePlatforms: [] as string[],
-};
-
-/** The numeric stat keys a leaderboard can be ranked by */
-type SortableMetric =
-  | 'totalEngagement'
-  | 'totalGenerations'
-  | 'totalPosts'
-  | 'totalViews';
-
-/** Map sort enum to field name */
-const SORT_FIELD_MAP: Record<LeaderboardSort, SortableMetric> = {
-  [LeaderboardSort.VIEWS]: 'totalViews',
-  [LeaderboardSort.POSTS]: 'totalPosts',
-  [LeaderboardSort.ENGAGEMENT]: 'totalEngagement',
-  [LeaderboardSort.GENERATIONS]: 'totalGenerations',
-};
 
 @Traced()
 @Injectable()
@@ -147,14 +125,16 @@ export class EntityLeaderboardService {
 
     const column = this.entityColumn(entityField);
 
-    const results = await this.prisma.$queryRaw<AnalyticsAggRow[]>(
-      analyticsEntityCurrentSql({
-        column,
-        endDate,
-        entityIds,
-        includePlatforms,
-        startDate,
-      }),
+    const results = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<AnalyticsAggRow[]>(
+        analyticsEntityCurrentSql({
+          column,
+          endDate,
+          entityIds,
+          includePlatforms,
+          startDate,
+        }),
+      ),
     );
 
     const analyticsMap = new Map<string, IEntityAnalyticsStats>();
@@ -194,13 +174,15 @@ export class EntityLeaderboardService {
 
     const column = this.entityColumn(entityField);
 
-    const results = await this.prisma.$queryRaw<EngagementAggRow[]>(
-      analyticsEntityPreviousEngagementSql({
-        column,
-        endDate,
-        entityIds,
-        startDate,
-      }),
+    const results = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<EngagementAggRow[]>(
+        analyticsEntityPreviousEngagementSql({
+          column,
+          endDate,
+          entityIds,
+          startDate,
+        }),
+      ),
     );
 
     const engagementMap = new Map<string, number>();
@@ -229,13 +211,16 @@ export class EntityLeaderboardService {
 
     const column = this.entityColumn(entityField);
 
-    const results = await this.prisma.$queryRaw<PostCountRow[]>`
+    const results = await runHandledRawSql(
+      'brand-filtered',
+      () => this.prisma.$queryRaw<PostCountRow[]>`
       SELECT ${column} AS entity_id, COUNT(*) AS total_posts
       FROM "posts"
       WHERE ${column} = ANY(${entityIds}::text[])
         AND ${publishedPostsSql(startDate, endDate)}
       GROUP BY ${column}
-    `;
+    `,
+    );
 
     return new Map(
       results.map((row) => [row.entity_id, Number(row.total_posts)]),
@@ -274,6 +259,7 @@ export class EntityLeaderboardService {
           AND "origin" = 'GENERATED'::"IngredientOrigin"
           AND "createdAt" >= ${range.startDate}
           AND "createdAt" <= ${range.endDate}
+          ${brandLimitSql('"brandId"')}
           ${organizationFilter}`;
     }
 
@@ -287,6 +273,7 @@ export class EntityLeaderboardService {
         WHERE "isDeleted" = false
           AND "date" >= ${range.startDate}
           AND "date" <= ${range.endDate}
+          ${brandLimitSql('"brandId"')}
           ${hiddenYoutubeSql('"platform"')}
           ${organizationFilter}`;
   }
@@ -353,7 +340,9 @@ export class EntityLeaderboardService {
         ? Prisma.sql`AND e."id" = ${filters.brandId}`
         : Prisma.empty;
 
-    const rows = await this.prisma.$queryRaw<EntityRankRow[]>`
+    const rows = await runHandledRawSql(
+      'brand-filtered',
+      () => this.prisma.$queryRaw<EntityRankRow[]>`
       SELECT e."id" AS entity_id
       FROM ${entityTable} e
       LEFT JOIN (
@@ -367,9 +356,11 @@ export class EntityLeaderboardService {
         ${organizationIdFilter}
         ${organizationFilters}
         ${searchFilter}
+        ${isOrganization ? Prisma.empty : brandLimitSql('e."id"')}
       ORDER BY COALESCE(m.metric, 0) ${direction}, e."createdAt" DESC, e."id" DESC
       LIMIT ${window.limit} OFFSET ${window.offset}
-    `;
+    `,
+    );
 
     return rows.map((row) => row.entity_id);
   }
