@@ -51,12 +51,6 @@
     {
       "category": "broad-include",
       "count": 1,
-      "file": "apps/server/api/src/collections/workflow-executions/services/workflow-accounting.ts",
-      "target": "-"
-    },
-    {
-      "category": "broad-include",
-      "count": 1,
       "file": "apps/server/api/src/collections/workflows/services/featured-workflows.service.ts",
       "target": "-"
     },

@@ -39,6 +39,30 @@ function fixture() {
     workflowNodeContinuation: { findMany: vi.fn().mockResolvedValue([]) },
   };
 }
+type Projection = {
+  include?: Record<string, unknown>;
+  select?: Record<string, unknown>;
+};
+
+/** Applies a Prisma `include`/`select` to a stored row, as the database would. */
+function project(
+  row: Record<string, unknown>,
+  args: Projection,
+): Record<string, unknown> {
+  if (!args.select) return row;
+  return Object.fromEntries(
+    Object.entries(args.select).map(([key, value]) => {
+      const stored = row[key];
+      return [
+        key,
+        Array.isArray(stored) && typeof value === 'object' && value
+          ? stored.map((child) => project(child, value as Projection))
+          : stored,
+      ];
+    }),
+  );
+}
+
 const scope = {
   organizationId: 'org',
   workflowExecutionId: 'run',
@@ -122,6 +146,52 @@ describe('workflow accounting', () => {
       where: { id: 'run', organizationId: 'org', isDeleted: false },
       select: { id: true },
     });
+  });
+  it('reads retry evidence without loading node input or output', async () => {
+    const db = fixture();
+    const stored = {
+      id: 'run',
+      status: 'COMPLETED',
+      costEstimate: null,
+      result: { marker: 'run-payload' },
+      nodeResults: [
+        {
+          nodeId: 'node',
+          retryCount: 1,
+          input: { marker: 'node-input-payload' },
+          output: { marker: 'node-output-payload' },
+        },
+      ],
+    };
+    let loaded = '';
+    db.workflowExecution.findMany.mockImplementation(
+      async (args: Projection) => {
+        const rows = [project(stored, args)];
+        loaded = JSON.stringify(rows);
+        return rows;
+      },
+    );
+    db.llmVendorCost.findMany.mockResolvedValue([
+      {
+        workflowExecutionId: 'run',
+        workflowNodeId: 'node',
+        vendorCostMicros: 0,
+        costEvidence: 'pending',
+        model: 'model',
+        provider: 'replicate',
+      },
+    ]);
+
+    const accounting = await readWorkflowAccounting(
+      asPrismaService(db),
+      'org',
+      'run',
+    );
+
+    expect(accounting?.nodes[0]?.unresolvedReasons).toContain(
+      'retry_reconciliation_required',
+    );
+    expect(loaded).not.toContain('payload');
   });
   it('keeps a refund without its debit indeterminate until debit evidence arrives', async () => {
     const db = fixture();

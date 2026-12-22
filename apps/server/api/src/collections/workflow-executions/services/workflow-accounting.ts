@@ -62,7 +62,13 @@ export async function readWorkflowAccountings(
 ): Promise<Map<string, WorkflowAccounting>> {
   const executions = await prisma.workflowExecution.findMany({
     where: { id: { in: executionIds }, organizationId, isDeleted: false },
-    include: { nodeResults: true },
+    // Cost reports read up to 100 runs at once: never load run or node payloads.
+    select: {
+      id: true,
+      status: true,
+      costEstimate: true,
+      nodeResults: { select: { nodeId: true, retryCount: true } },
+    },
   });
   const results = new Map<string, WorkflowAccounting>();
   if (!executions.length) return results;
