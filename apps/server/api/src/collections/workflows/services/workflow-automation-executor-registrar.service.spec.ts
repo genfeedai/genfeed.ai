@@ -1,5 +1,6 @@
 import { AUTOMATION_ACTION_IDS } from '@api/collections/workflows/services/automation-action-ids';
 import { ContentLearningWorkflowService } from '@api/collections/workflows/services/content-learning-workflow.service';
+import { TrendNotificationWorkflowService } from '@api/collections/workflows/services/trend-notification-workflow.service';
 import { WorkflowAutomationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-automation-executor-registrar.service';
 import { CONTENT_LEARNING_ACTION_IDS } from '@api/collections/workflows/templates/content-learning-workflows.template';
 import type { NodeExecutor } from '@genfeedai/workflows/engine';
@@ -126,6 +127,58 @@ describe('WorkflowAutomationExecutorRegistrarService', () => {
       { platforms: ['twitter'] },
       context,
     );
+  });
+  it('runs the trend summary steps as the run, whatever the step is handed', async () => {
+    const executors = new Map<string, NodeExecutor>();
+    const step = async (...args: unknown[]) => args;
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        WorkflowAutomationExecutorRegistrarService,
+        {
+          provide: TrendNotificationWorkflowService,
+          useValue: {
+            deliverTrendSummaryChannel: step,
+            readTrendSummaryVideos: step,
+            renderTrendSummaryNotifications: step,
+          },
+        },
+      ],
+    }).compile();
+    try {
+      moduleRef.get(WorkflowAutomationExecutorRegistrarService).register({
+        registerExecutor: (id: string, executor: NodeExecutor) =>
+          executors.set(id, executor),
+      } as never);
+      const context = { executionId: 'run', organizationId: 'authenticated' };
+      const state = { organizationId: 'named-by-the-step' };
+      const run = (actionId: string) =>
+        executors.get(actionId)?.(
+          { config: {} } as never,
+          new Map([['state', state]]),
+          context as never,
+        );
+
+      await expect(
+        run(AUTOMATION_ACTION_IDS.TRENDS_READ_VIDEOS),
+      ).resolves.toEqual(['authenticated', { state }]);
+      await expect(run(AUTOMATION_ACTION_IDS.TRENDS_RENDER)).resolves.toEqual([
+        context,
+        { state },
+      ]);
+      for (const [actionId, channel] of [
+        [AUTOMATION_ACTION_IDS.TRENDS_DELIVER_TELEGRAM, 'telegram'],
+        [AUTOMATION_ACTION_IDS.TRENDS_DELIVER_EMAIL, 'email'],
+        [AUTOMATION_ACTION_IDS.TRENDS_DELIVER_IN_APP, 'inApp'],
+      ]) {
+        await expect(run(actionId)).resolves.toEqual([
+          channel,
+          context,
+          { state },
+        ]);
+      }
+    } finally {
+      await moduleRef.close();
+    }
   });
   it('registers every automation action exactly once', () => {
     const registered: string[] = [];

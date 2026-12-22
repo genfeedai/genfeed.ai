@@ -58,7 +58,7 @@ type DeliveryChannels = {
   telegram: boolean;
 };
 
-type TrendSummaryRun = { executionId: string; organizationId: string };
+type TrendSummaryRun = { executionId?: string; organizationId: string };
 
 /** Who gets the summary of one organization and cadence, as of now. */
 type SummaryTarget = {
@@ -520,7 +520,7 @@ export class TrendNotificationWorkflowService {
     return this.cacheService.generateKey(
       'trends:summary-rendered',
       run.organizationId,
-      run.executionId,
+      this.requiredString(run.executionId, 'executionId'),
       cadence,
     );
   }
