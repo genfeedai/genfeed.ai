@@ -196,7 +196,12 @@ export class PostRepeatSchedulerService implements OnModuleInit {
       const newPostId = newPost.id.toString();
 
       await this.publishApprovalsService.createForCurrentPost({
-        actorUserId,
+        // The repeat runs on the schedule its approver saved.
+        actorUserId:
+          (await this.publishApprovalsService.readApproverId(
+            organizationId,
+            sourcePostId,
+          )) ?? actorUserId,
         mode: 'scheduled',
         organizationId,
         postId: newPostId,

@@ -473,7 +473,13 @@ export class ReleaseRecurrenceMaterializerService {
       await this.cloneChild(tx, sourceChild, target.id, occurrenceId, context);
     }
     await this.publishApprovalsService.createForCurrentPost({
-      actorUserId: context.group.ownerId,
+      // The occurrence runs on the schedule its approver saved.
+      actorUserId:
+        (await this.publishApprovalsService.readApproverId(
+          context.group.organizationId,
+          sourceTarget.id,
+          tx,
+        )) ?? context.group.ownerId,
       mode: 'scheduled',
       organizationId: context.group.organizationId,
       postId: target.id,
