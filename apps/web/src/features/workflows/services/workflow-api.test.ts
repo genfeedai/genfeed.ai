@@ -492,7 +492,7 @@ describe('WorkflowApiService', () => {
       1,
       'https://api.test/v1/workflow-executions',
       {
-        params: { workflowId: 'workflow-1' },
+        params: { view: 'list', workflowId: 'workflow-1' },
       },
     );
     expect(mocks.get).toHaveBeenNthCalledWith(

@@ -25,6 +25,8 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import {
+  ActionOrigin,
+  type ActionOriginContext,
   AgentFailureReason,
   WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
@@ -144,6 +146,37 @@ describe('WorkflowExecutionsController', () => {
       );
       expect(result).toEqual([{ id: 'exec-1' }]);
     });
+
+    const listInclude = async (
+      query: Record<string, unknown>,
+      context: ActionOriginContext = { origin: ActionOrigin.UI },
+    ) => {
+      mockService.findCustomerPage.mockResolvedValue({ docs: [], total: 0 });
+      await runWithActionOrigin(context, () =>
+        controller.findAll(mockRequest, mockUser, query as never),
+      );
+      return mockService.findCustomerPage.mock.calls.at(-1)?.[1].include;
+    };
+
+    it('leaves node inputs and outputs out of the list view', async () => {
+      await expect(listInclude({ view: 'list' })).resolves.toEqual({
+        nodeResults: { omit: { input: true, output: true } },
+        workflow: { select: { description: true, id: true, label: true } },
+      });
+    });
+
+    it('loads whole node results when no view is asked for', async () => {
+      await expect(listInclude({})).resolves.not.toHaveProperty('nodeResults');
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'loads whole node results for %s, so YouTube data is still found',
+      async (_name, context) => {
+        await expect(
+          listInclude({ view: 'list' }, context),
+        ).resolves.not.toHaveProperty('nodeResults');
+      },
+    );
 
     it.each([
       ['durationMs: 1', { createdAt: -1, durationMs: 1, id: -1 }],

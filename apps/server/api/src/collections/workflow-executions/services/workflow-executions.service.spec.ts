@@ -289,6 +289,35 @@ describe('WorkflowExecutionsService', () => {
     expect(page.totalDocs).toBe(2);
   });
 
+  it.each([
+    [undefined, true],
+    [
+      { omit: { input: true, output: true } },
+      { omit: { input: true, output: true } },
+    ],
+  ])(
+    'reads each listed run with its node results as asked: %j',
+    async (asked, read) => {
+      const { prisma, service } = makeService();
+      Object.assign(prisma.workflowExecution, {
+        count: vi.fn().mockResolvedValue(0),
+      });
+
+      await service.findAll(
+        {
+          include: asked ? { nodeResults: asked } : {},
+          where: { isDeleted: false, organizationId: 'org-1' },
+        },
+        {},
+        false,
+      );
+
+      expect(prisma.workflowExecution.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ include: { nodeResults: read } }),
+      );
+    },
+  );
+
   it('writes Prisma workflow execution statuses with database enum casing', async () => {
     const { prisma, service } = makeService();
 

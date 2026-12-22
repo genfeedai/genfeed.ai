@@ -1,9 +1,12 @@
+import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
 import type { WorkflowExecutionQueryDto } from '@api/collections/workflow-executions/dto/create-workflow-execution.dto';
 import { AGENT_CONVERSATION_WORKFLOW_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { BATCH_WORKFLOW_EXECUTION_ID } from '@api/collections/workflows/services/batch-workflow-execution.definition';
 import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
 import { EXCLUDE_SYSTEM_WORKFLOW } from '@api/collections/workflows/utils/workflow-list-where.util';
+import { handleStableAllowedQuerySort } from '@api/helpers/utils/sort/sort.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import type { PrismaFindAllInput } from '@api/shared/services/base/base.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { Prisma } from '@genfeedai/prisma';
@@ -20,6 +23,43 @@ type CustomerExecutionQuery = Pick<
   | 'trigger'
   | 'workflowId'
 >;
+
+/**
+ * Columns the run history can be ordered by. A run's name and credits are
+ * derived from its workflow and its accounting, which the list cannot order by.
+ */
+const WORKFLOW_EXECUTION_SORT_FIELDS: readonly string[] = [
+  'completedAt',
+  'createdAt',
+  'durationMs',
+  'startedAt',
+  'status',
+];
+
+/** The customer run list: its order and the relations each row carries. */
+export function buildExecutionListQuery(
+  query: Pick<WorkflowExecutionQueryDto, 'sort' | 'view'>,
+  where: PrismaFindAllInput['where'],
+): PrismaFindAllInput {
+  // Node inputs and outputs are most of a run's size. A caller who may not
+  // see YouTube data still loads them: the check for that data reads them.
+  const omitsStepData = query.view === 'list' && !isYoutubeHiddenFrom();
+
+  return {
+    include: {
+      ...(omitsStepData && {
+        nodeResults: { omit: { input: true, output: true } },
+      }),
+      workflow: { select: { description: true, id: true, label: true } },
+    },
+    orderBy: handleStableAllowedQuerySort(
+      query.sort,
+      WORKFLOW_EXECUTION_SORT_FIELDS,
+      { createdAt: -1 },
+    ),
+    where,
+  };
+}
 
 /** The half-open `[createdFrom, createdTo)` window a calendar asks for. */
 function createdAtWindow({
