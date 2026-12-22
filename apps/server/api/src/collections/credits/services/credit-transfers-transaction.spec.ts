@@ -43,9 +43,11 @@ describe('CreditTransfersService connection use', () => {
       } as unknown as CreditBalanceService,
       {
         createTransactionEntry: async () => ({}),
-        // Queries on the ledger service's own connection.
-        getLatestPaidGrantCredits: async () => {
-          refuseSecondConnection();
+        getLatestPaidGrantCredits: async (
+          _organizationId: string,
+          client?: unknown,
+        ) => {
+          refuseSecondConnection(client);
           return 100;
         },
       } as unknown as CreditTransactionsService,
@@ -127,5 +129,78 @@ describe('CreditTransfersService connection use', () => {
         payerUserId: 'user-reader',
       }),
     ).resolves.toMatchObject({ transferId: 'transfer-1', wasApplied: false });
+  });
+
+  it('refuses a payer whose wallet lost its paid grant before a retried debit', async () => {
+    vi.spyOn(deployment, 'usesMeteredCredits').mockReturnValue(true);
+    let walletPaidGrant: number | null = 100;
+    let attempts = 0;
+    const debits: number[] = [];
+    const tx = {
+      creditTransaction: { findFirst: async () => null },
+      member: { findFirst: async () => null },
+      organization: { findFirst: async () => null },
+    } as unknown as PrismaTransactionClient;
+    const service = new CreditTransfersService(
+      {
+        resolveForOrganization: async (organizationId: string) => ({
+          id: `billing-${organizationId}`,
+        }),
+      } as unknown as BillingAccountsService,
+      {
+        applyDelta: async (
+          _organizationId: string,
+          delta: { balanceDelta: number },
+        ) => {
+          debits.push(delta.balanceDelta);
+          return { available: 400 };
+        },
+        getOrCreateBalance: async () => ({}),
+        toSnapshot: () => ({ available: 500, billingAccountId: 'ba_1' }),
+      } as unknown as CreditBalanceService,
+      {
+        createTransactionEntry: async () => ({}),
+        getLatestPaidGrantCredits: async () => walletPaidGrant,
+      } as unknown as CreditTransactionsService,
+      {
+        // The first attempt loses its commit, and the payer moves to a wallet
+        // nobody paid into before the retry.
+        runInTransaction: async (
+          work: (client: PrismaTransactionClient) => Promise<unknown>,
+        ) => {
+          attempts += 1;
+          const outcome = await work(tx);
+          if (attempts === 1) {
+            debits.length = 0;
+            walletPaidGrant = null;
+            throw Object.assign(new Error('Serialization failure'), {
+              code: 'P2034',
+            });
+          }
+          return outcome;
+        },
+      } as unknown as TransactionUtil,
+      {
+        emit: async () => undefined,
+      } as unknown as NotificationsPublisherService,
+      {
+        invalidateForOrganization: async () => undefined,
+      } as unknown as AccessBootstrapCacheService,
+      createMockLogger(),
+    );
+
+    await expect(
+      service.transfer({
+        amount: 100,
+        idempotencyKey: 'tip-1',
+        kind: CreditTransferKind.TIP,
+        payeeOrganizationId: 'org-creator',
+        payerOrganizationId: 'org-reader',
+        payerUserId: 'user-reader',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CREDIT_TRANSFER_REQUIRES_PURCHASE' },
+    });
+    expect(debits).toEqual([]);
   });
 });

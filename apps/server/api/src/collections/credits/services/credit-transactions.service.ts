@@ -643,30 +643,39 @@ export class CreditTransactionsService extends BaseService<
    * the wallet this organization spends from, or null when nothing was ever
    * paid. A shared billing account pays for every organization linked to it,
    * so its grants count wherever they were recorded, the same way the trial
-   * exemption counts them. Sizes the paid low-credit alert.
+   * exemption counts them. Pass the open transaction client to decide on the
+   * wallet that transaction debits.
    */
   async getLatestPaidGrantCredits(
     organizationId: string,
+    client: PrismaTransactionClient = this.prisma,
   ): Promise<number | null> {
     const scope = await resolveWalletBillingAccountScope(
-      this.prisma,
+      client,
       organizationId,
     );
-    const latest = await this.delegate.findFirst({
+    const latestFirst = {
       orderBy: { createdAt: 'desc' },
-      select: { amount: true },
-      where: {
-        AND: [
-          paidCreditGrantWhere(),
-          {
-            OR: [
-              scopedWhere(organizationId),
-              ...(scope ? [billingAccountScopedWhere(scope)] : []),
-            ],
-          },
-        ],
-      },
+      select: { amount: true, createdAt: true },
+    } as const;
+    // One read per scope, one after the other: a transaction client has a
+    // single connection.
+    const ownGrant = await client.creditTransaction.findFirst({
+      ...latestFirst,
+      where: scopedWhere(organizationId, paidCreditGrantWhere()),
     });
+    const accountGrant = scope
+      ? await client.creditTransaction.findFirst({
+          ...latestFirst,
+          where: billingAccountScopedWhere(scope, paidCreditGrantWhere()),
+        })
+      : null;
+    const latest =
+      ownGrant && accountGrant
+        ? ownGrant.createdAt > accountGrant.createdAt
+          ? ownGrant
+          : accountGrant
+        : (ownGrant ?? accountGrant);
     return latest && Number.isFinite(latest.amount) ? latest.amount : null;
   }
 
