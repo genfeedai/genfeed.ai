@@ -1889,18 +1889,11 @@
     "key": "Clave",
     "lowercaseWithHyphens": "minusculas-con-guiones",
     "uniqueIdentifierLowercaseAlphanumericWith": "Identificador único (minúsculas, alfanumérico con guiones)",
-    "type": "Tipo",
-    "selectAType": "Elige un tipo",
-    "video": "Vídeo",
-    "image": "Imagen",
-    "textVoice": "Texto/Voz",
-    "music": "Música",
     "description": "Descripción",
     "enterDescriptionOptional": "Introduce una descripción (opcional)",
     "automaticallySelectThisSound": "Seleccionar automáticamente este sonido",
     "whenEnabledThisSoundWill": "Si se activa, este sonido estará preseleccionado en la barra de prompt",
-    "cancel": "Cancelar",
-    "modelTypeThisSoundApplies": "Tipo de modelo al que se aplica este sonido"
+    "cancel": "Cancelar"
   },
   "modalTraining": {
     "label": "Etiqueta",

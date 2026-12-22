@@ -1889,18 +1889,11 @@
     "key": "Key",
     "lowercaseWithHyphens": "lowercase-with-hyphens",
     "uniqueIdentifierLowercaseAlphanumericWith": "Unique identifier (lowercase, alphanumeric with hyphens)",
-    "type": "Type",
-    "selectAType": "Select a type",
-    "video": "Video",
-    "image": "Image",
-    "textVoice": "Text/Voice",
-    "music": "Music",
     "description": "Description",
     "enterDescriptionOptional": "Enter description (optional)",
     "automaticallySelectThisSound": "Automatically select this sound",
     "whenEnabledThisSoundWill": "When enabled, this sound will be pre-selected in the prompt bar",
-    "cancel": "Cancel",
-    "modelTypeThisSoundApplies": "Model type this sound applies to"
+    "cancel": "Cancel"
   },
   "modalTraining": {
     "label": "Label",

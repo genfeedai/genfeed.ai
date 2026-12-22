@@ -124,4 +124,10 @@ describe('ModalSound', () => {
 
     expect(screen.getByTestId('input-sortOrder')).toBeInTheDocument();
   });
+
+  it('asks for no type, since a sound does not store one', () => {
+    render(<ModalSound {...defaultProps} />);
+
+    expect(screen.queryByTestId('select-type')).not.toBeInTheDocument();
+  });
 });
