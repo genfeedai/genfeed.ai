@@ -8,6 +8,7 @@ import {
   resolveEffectiveMutationPolicy,
 } from './agent-action-class';
 import { getDeclaredMutationPolicy } from './mutation-policy';
+import { getToolByName } from './tool-registry';
 
 describe('getAgentActionClass', () => {
   it('classifies URL prefill as a brand-context write with mode-aware approval', () => {
@@ -351,6 +352,28 @@ describe('outbound tools that can also turn something off', () => {
       expect(resolve(mode, 'pause_session')).toBe('direct');
       expect(resolve(mode, 'stop_session')).toBe('direct');
     }
+  });
+
+  it('classifies every operation the tool accepts', () => {
+    const schema = getToolByName('manage_livestream_bot')?.parameters as {
+      properties: { action: { enum: string[] } };
+    };
+
+    expect(
+      Object.fromEntries(
+        schema.properties.action.enum.map((action) => [
+          action,
+          resolve('auto', action),
+        ]),
+      ),
+    ).toEqual({
+      pause_session: 'direct',
+      resume_session: 'approval-required',
+      send_now: 'approval-required',
+      set_override: 'approval-required',
+      start_session: 'approval-required',
+      stop_session: 'direct',
+    });
   });
 
   it('asks when the action argument is missing or unknown', () => {
