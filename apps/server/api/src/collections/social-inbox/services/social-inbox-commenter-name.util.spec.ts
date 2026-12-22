@@ -6,6 +6,23 @@ import {
 import { describe, expect, it } from 'vitest';
 
 describe('fillCommenterName', () => {
+  it('stays fast on a long run of spaces', () => {
+    const text = `Hi${' '.repeat(100_000)}there {{name}}`;
+
+    const startedAt = performance.now();
+    const filled = fillCommenterName(text);
+    const elapsedMs = performance.now() - startedAt;
+
+    // Linear work takes a few milliseconds here; backtracking over the run
+    // takes several seconds, so the bound holds on a slow or busy machine.
+    expect(elapsedMs).toBeLessThan(1_000);
+    expect(filled).toBe(`Hi${' '.repeat(100_000)}there`);
+  }, 120_000);
+
+  it('drops every run of spaces before a placeholder', () => {
+    expect(fillCommenterName('Done   {{name}}  \t{{name}}!')).toBe('Done!');
+  });
+
   it('puts the name in every placeholder, any spacing or case', () => {
     expect(
       fillCommenterName('Hey {{name}}! {{ Name }}, here it is', 'Ana'),

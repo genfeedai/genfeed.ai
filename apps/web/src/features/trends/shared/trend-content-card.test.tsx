@@ -108,7 +108,9 @@ describe('TrendContentCard', () => {
     'localizes the %s source badge',
     (sourcePreviewState) => {
       mocks.isPseudo = true;
-      const translate = translateFromPseudoCatalog('common.trends.card');
+      const translate = translateFromPseudoCatalog(
+        'pages.discoveryTrends.card',
+      );
       render(
         <TrendContentCard
           item={{
@@ -134,7 +136,9 @@ describe('TrendContentCard', () => {
         mocks.copyToClipboard.mockRejectedValue(
           new Error('clipboard unavailable'),
         );
-      const translate = translateFromPseudoCatalog('common.trends.card');
+      const translate = translateFromPseudoCatalog(
+        'pages.discoveryTrends.card',
+      );
       render(<TrendContentCard item={item} />);
       openOverflow();
       fireEvent.click(
@@ -161,7 +165,9 @@ describe('TrendContentCard', () => {
           new Error('brief unavailable'),
         );
       if (outcome === 'missing-brand') mocks.brandId = null;
-      const translate = translateFromPseudoCatalog('common.trends.card');
+      const translate = translateFromPseudoCatalog(
+        'pages.discoveryTrends.card',
+      );
       render(<TrendContentCard item={item} />);
       openOverflow();
       fireEvent.click(

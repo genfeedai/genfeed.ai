@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockGet = vi.fn();
+const mockGetPage = vi.fn();
 const mockPatch = vi.fn();
 const mockPost = vi.fn();
 const mockFlattenCollection = vi.fn();
@@ -8,6 +9,7 @@ const mockFlattenSingle = vi.fn();
 
 vi.mock('../../src/api/client', () => ({
   get: (...args: unknown[]) => mockGet(...args),
+  getPage: (...args: unknown[]) => mockGetPage(...args),
   patch: (...args: unknown[]) => mockPatch(...args),
   post: (...args: unknown[]) => mockPost(...args),
 }));
@@ -143,33 +145,36 @@ describe('api/threads', () => {
   });
 
   it('gets thread events without afterSequence when it is zero', async () => {
-    mockGet.mockResolvedValue([]);
+    mockGetPage.mockResolvedValue({ data: [], hasMore: false });
 
     const { getThreadEvents } = await import('../../src/api/threads');
     await getThreadEvents('thread-1', 0);
 
-    expect(mockGet).toHaveBeenCalledWith('/agent/threads/thread-1/events');
+    expect(mockGetPage).toHaveBeenCalledWith('/agent/threads/thread-1/events?limit=500');
   });
 
   it('gets thread events after a positive sequence', async () => {
-    mockGet.mockResolvedValue([]);
+    mockGetPage.mockResolvedValue({ data: [], hasMore: false });
 
     const { getThreadEvents } = await import('../../src/api/threads');
     await getThreadEvents('thread-1', 7);
 
-    expect(mockGet).toHaveBeenCalledWith('/agent/threads/thread-1/events?afterSequence=7');
+    expect(mockGetPage).toHaveBeenCalledWith(
+      '/agent/threads/thread-1/events?limit=500&afterSequence=7'
+    );
   });
 
   it('forwards an abort signal while getting thread events', async () => {
     const controller = new AbortController();
-    mockGet.mockResolvedValue([]);
+    mockGetPage.mockResolvedValue({ data: [], hasMore: false });
 
     const { getThreadEvents } = await import('../../src/api/threads');
     await getThreadEvents('thread-1', 7, controller.signal);
 
-    expect(mockGet).toHaveBeenCalledWith('/agent/threads/thread-1/events?afterSequence=7', {
-      signal: controller.signal,
-    });
+    expect(mockGetPage).toHaveBeenCalledWith(
+      '/agent/threads/thread-1/events?limit=500&afterSequence=7',
+      { signal: controller.signal }
+    );
   });
 
   it('responds to an input request with scope', async () => {

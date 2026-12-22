@@ -1,5 +1,5 @@
 import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
-import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
+import { refreshWithPolicy } from '@api/collections/credentials/utils/credential-refresh-policy.util';
 import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import {
   SERVER_TOKENS,
@@ -15,6 +15,7 @@ import {
   failedFacebookAnalytics,
   parseFacebookAnalytics,
 } from '@api/services/integrations/facebook/utils/facebook-analytics.util';
+import { isInstagramAuthorizationError } from '@api/services/integrations/instagram/utils/instagram-error.util';
 import type { ProviderVerificationPage } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import { isUnconfiguredSecret } from '@genfeedai/config';
 import { CredentialPlatform, OAuthGrantType } from '@genfeedai/contracts';
@@ -224,73 +225,65 @@ export class FacebookService {
       throw new Error('Facebook credential not found');
     }
 
-    try {
-      // Facebook uses long-lived tokens that last ~60 days
-      // Exchange short-lived token for long-lived token if needed
-      if (credentials.accessToken) {
-        // Decrypt the access token before use
-        const decryptedAccessToken = EncryptionUtil.decrypt(
-          credentials.accessToken,
-        );
+    return refreshWithPolicy({
+      brandId,
+      credential: credentials,
+      isRefused: isInstagramAuthorizationError,
+      organizationId,
+      platform: CredentialPlatform.FACEBOOK,
+      refresh: async () => {
+        // Facebook uses long-lived tokens that last ~60 days
+        // Exchange short-lived token for long-lived token if needed
+        if (credentials.accessToken) {
+          // Decrypt the access token before use
+          const decryptedAccessToken = EncryptionUtil.decrypt(
+            credentials.accessToken,
+          );
 
-        const response = await firstValueFrom(
-          this.httpService.get(
-            `${this.graphUrl}/${this.apiVersion}/oauth/access_token`,
-            {
-              params: {
-                client_id: this.configService.get('FACEBOOK_APP_ID'),
-                client_secret: this.configService.get('FACEBOOK_APP_SECRET'),
-                fb_exchange_token: decryptedAccessToken,
-                grant_type: OAuthGrantType.FB_EXCHANGE_TOKEN,
+          const response = await firstValueFrom(
+            this.httpService.get(
+              `${this.graphUrl}/${this.apiVersion}/oauth/access_token`,
+              {
+                params: {
+                  client_id: this.configService.get('FACEBOOK_APP_ID'),
+                  client_secret: this.configService.get('FACEBOOK_APP_SECRET'),
+                  fb_exchange_token: decryptedAccessToken,
+                  grant_type: OAuthGrantType.FB_EXCHANGE_TOKEN,
+                },
               },
-            },
-          ),
-        );
+            ),
+          );
 
-        const { access_token, expires_in } = response.data;
+          const { access_token, expires_in } = response.data;
 
-        const responseScope = readOAuthTokenScopeField(response.data);
-        let grantedScopes = responseScope;
-        if (responseScope === undefined || responseScope === null) {
-          try {
-            grantedScopes = await this.getGrantedPermissions(access_token);
-          } catch (permissionError: unknown) {
-            this.loggerService.warn(
-              'Facebook permission capture failed after token refresh',
-              permissionError,
-            );
+          const responseScope = readOAuthTokenScopeField(response.data);
+          let grantedScopes = responseScope;
+          if (responseScope === undefined || responseScope === null) {
+            try {
+              grantedScopes = await this.getGrantedPermissions(access_token);
+            } catch (permissionError: unknown) {
+              this.loggerService.warn(
+                'Facebook permission capture failed after token refresh',
+                permissionError,
+              );
+            }
           }
+
+          return await this.credentialsService.patch(credentials.id, {
+            accessToken: access_token,
+            accessTokenExpiry: expires_in
+              ? new Date(Date.now() + expires_in * 1000)
+              : undefined,
+            isConnected: true,
+            isDeleted: false,
+            ...buildGrantedScopesCredentialPatch(grantedScopes),
+          });
         }
 
-        return await this.credentialsService.patch(credentials.id, {
-          accessToken: access_token,
-          accessTokenExpiry: expires_in
-            ? new Date(Date.now() + expires_in * 1000)
-            : undefined,
-          isConnected: true,
-          isDeleted: false,
-          ...buildGrantedScopesCredentialPatch(grantedScopes),
-        });
-      }
-
-      return credentials;
-    } catch (error: unknown) {
-      this.loggerService.error('Refresh token failed', error);
-      // Mark credential as disconnected if refresh fails, unless a peer stored
-      // a fresh token in the meantime.
-      const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer({
-        brandId,
-        credentialId: credentials.id,
-        organizationId,
-        platform: CredentialPlatform.FACEBOOK,
-        store: this.credentialsService,
-        usedAccessToken: credentials.accessToken,
-      });
-      if (refreshed) {
-        return refreshed;
-      }
-      throw error;
-    }
+        return credentials;
+      },
+      store: this.credentialsService,
+    });
   }
 
   /**

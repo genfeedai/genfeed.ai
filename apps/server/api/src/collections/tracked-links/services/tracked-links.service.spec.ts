@@ -404,7 +404,7 @@ describe('TrackedLinksService', () => {
     expect(prisma.trackedLink.create).not.toHaveBeenCalled();
   });
 
-  // SSRF / open-redirect: isBlockedRedirectHost must catch IPv6 forms that map
+  // SSRF / open-redirect: the host check must catch IPv6 forms that map
   // to or expand into loopback / link-local / unique-local ranges.
   it.each([
     'https://[::ffff:127.0.0.1]/callback', // IPv4-mapped IPv6 loopback (dotted)
@@ -412,7 +412,10 @@ describe('TrackedLinksService', () => {
     'https://[0:0:0:0:0:0:0:1]/callback', // fully expanded loopback
     'https://[fe80::1]/callback', // link-local
     'https://[fc00::1]/callback', // unique-local
-  ])('rejects internal-network IPv6 redirect target %s', async (url) => {
+    'https://[ff02::1]/callback', // multicast
+    'https://224.0.0.1/callback', // multicast
+    'https://service.internal/callback',
+  ])('rejects internal-network redirect target %s', async (url) => {
     const { prisma, service } = makeService();
     prisma.trackedLink.findFirst.mockResolvedValue(null);
 

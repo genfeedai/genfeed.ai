@@ -24,7 +24,7 @@ interface YoutubeCommentsServiceInternals {
     error: ReturnType<typeof vi.fn>;
     warn: ReturnType<typeof vi.fn>;
   };
-  youtubeAPI: YoutubeApiMock;
+  youtubeAPI: () => Promise<YoutubeApiMock>;
 }
 
 describe('YoutubeCommentsService', () => {
@@ -65,7 +65,7 @@ describe('YoutubeCommentsService', () => {
         list: vi.fn(),
       },
     };
-    serviceInternals.youtubeAPI = mockYoutubeAPI;
+    serviceInternals.youtubeAPI = async () => mockYoutubeAPI;
   });
 
   it('should be defined', () => {

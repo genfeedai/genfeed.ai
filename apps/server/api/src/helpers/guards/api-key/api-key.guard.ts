@@ -106,6 +106,14 @@ export class ApiKeyAuthGuard implements CanActivate {
           : undefined,
       );
 
+    if (
+      !(await this.apiKeysService.isActiveMember(apiKey.userId, organizationId))
+    ) {
+      throw new UnauthorizedException(
+        'The owner of this API key is no longer a member of its organization',
+      );
+    }
+
     const effectiveKey =
       organizationId === apiKey.organizationId
         ? apiKey

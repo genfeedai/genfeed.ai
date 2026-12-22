@@ -146,8 +146,9 @@ test.describe('Personal Settings', () => {
       await expect(
         authenticatedPage
           .getByTestId('app-rail-account')
-          .getByRole('button', { name: 'Open account menu' }),
-      ).toHaveText('TU');
+          .getByRole('button', { name: 'Open account menu' })
+          .getByText('TU', { exact: true }),
+      ).toBeVisible();
     });
   });
 

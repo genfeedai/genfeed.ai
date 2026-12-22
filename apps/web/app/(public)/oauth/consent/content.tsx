@@ -132,11 +132,11 @@ function getClientLogo(clientName: string, url: URL | null): string | null {
 }
 
 export default function OAuthConsentContent() {
-  const translate = useTranslations('common.oauth.consent');
+  const translate = useTranslations('pages.oauth.consent');
   const translateOrganization = useTranslations(
-    'common.oauth.consent.organization',
+    'pages.oauth.consent.organization',
   );
-  const translateBrand = useTranslations('common.oauth.consent.brand');
+  const translateBrand = useTranslations('pages.oauth.consent.brand');
   const searchParams = useSearchParams();
   const { getToken, isLoaded, isSignedIn } = useAuthIdentity();
   const controllerRef = useRef<AbortController | null>(null);

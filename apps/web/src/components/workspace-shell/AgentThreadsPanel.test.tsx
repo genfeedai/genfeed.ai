@@ -508,6 +508,35 @@ describe('AgentThreadsPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('loads the thumbnail of a generated picture, not the original', () => {
+    // jsdom loads no pictures, and the avatar draws one only once it has.
+    vi.stubGlobal(
+      'Image',
+      class {
+        complete = true;
+        naturalWidth = 1;
+        src = '';
+        addEventListener() {}
+        removeEventListener() {}
+      },
+    );
+    renderPanel({
+      threads: [
+        makeThread('portrait', 'Founder portrait', {
+          lastGeneratedAssetThumbnailUrl:
+            'https://cdn.example.com/portrait.webp',
+          lastGeneratedAssetUrl: 'https://cdn.example.com/portrait.png',
+          runStatus: 'running',
+        }),
+      ],
+    });
+
+    expect(
+      row('portrait').getByTestId('agent-thread-picture').querySelector('img'),
+    ).toHaveAttribute('src', 'https://cdn.example.com/portrait.webp');
+    vi.unstubAllGlobals();
+  });
+
   it('shows an icon for a thread whose latest work is sound', () => {
     renderPanel({
       threads: [

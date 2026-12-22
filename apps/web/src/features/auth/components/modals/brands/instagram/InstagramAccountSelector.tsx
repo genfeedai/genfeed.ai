@@ -41,7 +41,7 @@ export default function InstagramAccountSelector({
   onError,
 }: InstagramAccountSelectorProps) {
   const translate = useTranslations(
-    'common.oauth.platformCallback.selectAccount',
+    'pages.oauth.platformCallback.selectAccount',
   );
   const getServicesService = useAuthedService(
     (token: string) => new ServicesService('instagram', token),

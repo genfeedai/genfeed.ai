@@ -384,6 +384,7 @@ export class AgentThreadEngineService {
     organizationId: string,
     afterSequence?: number,
     userId?: string,
+    take?: number,
   ): Promise<AgentThreadEventDocument[]> {
     await this.ensureThreadAccess(threadId, organizationId, userId);
 
@@ -395,6 +396,7 @@ export class AgentThreadEngineService {
           : {}),
       }),
       orderBy: { sequence: 'asc' },
+      take,
     });
 
     return rows.map((row) =>

@@ -60,24 +60,27 @@ describe('LinkedInAdsOAuthService', () => {
   it.each([
     'https://app.example.com/oauth/linkedin',
     'https://app.example.com/oauth/linkedin/',
-  ])('sends the member to the ads callback next to %s', (organicRedirect) => {
-    const url = new URL(
-      createService({
-        ...CONFIG,
-        LINKEDIN_REDIRECT_URI: organicRedirect,
-      }).generateAuthUrl('opaque-state'),
-    );
+  ])(
+    'sends the member to the ads callback next to %s',
+    async (organicRedirect) => {
+      const url = new URL(
+        await createService({
+          ...CONFIG,
+          LINKEDIN_REDIRECT_URI: organicRedirect,
+        }).generateAuthUrl('opaque-state'),
+      );
 
-    expect(url.searchParams.get('redirect_uri')).toBe(
-      'https://app.example.com/oauth/linkedin-ads',
-    );
-    expect(url.searchParams.get('state')).toBe('opaque-state');
-    expect(url.searchParams.get('scope')?.split(' ').sort()).toEqual([
-      'r_ads',
-      'r_ads_reporting',
-      'rw_ads',
-    ]);
-  });
+      expect(url.searchParams.get('redirect_uri')).toBe(
+        'https://app.example.com/oauth/linkedin-ads',
+      );
+      expect(url.searchParams.get('state')).toBe('opaque-state');
+      expect(url.searchParams.get('scope')?.split(' ').sort()).toEqual([
+        'r_ads',
+        'r_ads_reporting',
+        'rw_ads',
+      ]);
+    },
+  );
 
   it.each(Object.keys(CONFIG))('is unavailable without %s', (missing) => {
     const service = createService({ ...CONFIG, [missing]: '' });

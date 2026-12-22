@@ -58,7 +58,7 @@ function SourceRow({
   onSync: (id: string) => Promise<void>;
   source: ISocialSource;
 }) {
-  const translateDesk = useTranslations('common.trends.desk');
+  const translateDesk = useTranslations('pages.discoveryTrends.desk');
   const isImportContainer = source.sourceType === SocialSourceType.POST;
   const isList = source.sourceType === SocialSourceType.LIST;
   const isSearch = source.sourceType === SocialSourceType.SEARCH;
@@ -185,7 +185,7 @@ export default function DeskSourcesMenu({
       source.sourceType !== SocialSourceType.TIMELINE &&
       source.sourceType !== SocialSourceType.OWN_ACCOUNT,
   );
-  const translateDesk = useTranslations('common.trends.desk');
+  const translateDesk = useTranslations('pages.discoveryTrends.desk');
   const notifications = useMemo(() => NotificationsService.getInstance(), []);
   const [isFollowOpen, setIsFollowOpen] = useState(false);
   const [isStreamerOpen, setStreamerOpen] = useState(false);

@@ -195,6 +195,45 @@ describe('background user action routing', () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
+  it('walks every stored event page without waiting between them', async () => {
+    mocks.fetch.mockImplementation(async (input: string) => {
+      if (input.endsWith('/turns'))
+        return { ok: true, json: async () => ({ executionId: 'run-1' }) };
+      const isFirstPage =
+        new URL(input).searchParams.get('afterSequence') === '0';
+      const event = isFirstPage
+        ? { runId: 'run-1', sequence: 1, type: 'work.started', payload: {} }
+        : {
+            runId: 'run-1',
+            sequence: 2,
+            type: 'assistant.finalized',
+            payload: { content: 'Done', messageId: 'message-1' },
+          };
+      return {
+        ok: true,
+        headers: new Headers({ 'x-has-more': String(isFirstPage) }),
+        json: async () => [event],
+      };
+    });
+
+    // `dispatch` gives up well before the poll interval would elapse.
+    const response = await dispatch({
+      event: 'chatSendMessage',
+      payload: { content: 'Hello', threadId: 'thread-1' },
+    });
+
+    expect(response).toMatchObject({
+      success: true,
+      message: { content: 'Done', id: 'message-1' },
+    });
+    const pageRequests = mocks.fetch.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes('/events?'));
+    expect(
+      pageRequests.map((url) => new URL(url).searchParams.get('limit')),
+    ).toEqual(['500', '500']);
+  });
+
   it('no longer answers the removed improvePost event', () => {
     const respond = vi.fn();
     expect(

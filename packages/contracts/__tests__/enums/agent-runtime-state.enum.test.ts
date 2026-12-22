@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AGENT_RUNTIME_SOURCE_STATES,
   AGENT_RUNTIME_STATE_LABELS,
   AgentRuntimeState,
   formatAgentRuntimeStateLabel,
@@ -109,6 +110,22 @@ describe('resolveAgentRuntimeState', () => {
         snapshotStatus: 'running',
       }),
     ).toBe(AgentRuntimeState.RESTORING);
+  });
+});
+
+describe('AGENT_RUNTIME_SOURCE_STATES', () => {
+  it('lists every stored spelling that means a run is still going', () => {
+    const running = [...AGENT_RUNTIME_SOURCE_STATES]
+      .filter(([, state]) => state === AgentRuntimeState.RUNNING)
+      .map(([status]) => status);
+
+    expect(running).toEqual([
+      'running',
+      'queued',
+      'PENDING',
+      'RUNNING',
+      'cancelling',
+    ]);
   });
 });
 

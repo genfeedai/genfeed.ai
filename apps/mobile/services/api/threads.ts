@@ -11,6 +11,7 @@ interface ThreadAttributes {
   attentionState?: string | null;
   lastActivityAt?: string | null;
   lastAssistantPreview?: string | null;
+  lastGeneratedAssetThumbnailUrl?: string | null;
   lastGeneratedAssetUrl?: string | null;
   pendingInputCount?: number | null;
   runStatus?: string | null;

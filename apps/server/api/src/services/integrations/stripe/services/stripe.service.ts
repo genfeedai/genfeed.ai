@@ -38,7 +38,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import StripeConstructor from 'stripe';
+import type StripeConstructor from 'stripe';
 import {
   isStripePriceId,
   OPTIONAL_TIER_PRICE_KEYS,
@@ -103,26 +103,28 @@ function resolveStripeApiVersion(
 @Injectable()
 export class StripeService {
   private readonly constructorName: string = String(this.constructor.name);
-  // Eager initialization - create client in constructor to avoid race conditions
-  // NestJS creates singleton services, so this runs once at startup
-  public readonly stripe: StripeClient;
+  private readonly isSelfHosted: boolean = isSelfHostedDeployment();
+  private client: StripeClient | undefined;
   private readonly validatedSubscriptionPrices = new Set<string>();
 
   constructor(
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
-  ) {
-    if (isSelfHostedDeployment()) {
-      // Noop — Stripe is not available in self-hosted mode
-      this.stripe = null as unknown as StripeClient;
-      return;
-    }
+  ) {}
 
-    // Eager initialization - create Stripe client in constructor
-    this.stripe = createStripeClient(
+  /**
+   * One client per service, built on first use. Self-hosted deployments have no
+   * Stripe and get null.
+   */
+  get stripe(): StripeClient {
+    if (this.isSelfHosted) {
+      return null as unknown as StripeClient;
+    }
+    this.client ??= createStripeClient(
       this.configService.get('STRIPE_SECRET_KEY') ?? '',
       resolveStripeApiVersion(this.configService.get('STRIPE_API_VERSION')),
     );
+    return this.client;
   }
 
   async onApplicationBootstrap(): Promise<void> {

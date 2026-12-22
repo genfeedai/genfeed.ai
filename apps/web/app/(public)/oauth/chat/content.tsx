@@ -40,7 +40,7 @@ function confirmErrorKey(status: number | null | undefined) {
  * code in `code`.
  */
 export default function ChatAccountLinkPage() {
-  const translate = useTranslations('common.oauth.chat');
+  const translate = useTranslations('pages.oauth.chat');
   const router = useRouter();
   const params = useSearchParams();
   const approvalState = params.get('state') ?? '';

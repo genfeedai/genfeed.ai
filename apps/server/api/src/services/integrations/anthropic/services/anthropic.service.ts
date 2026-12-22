@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
 import type {
   Message,
   MessageParam,
@@ -51,8 +51,10 @@ export class AnthropicService {
     return String(apiKey);
   }
 
-  private createClient(apiKey: string): Anthropic {
-    return new Anthropic({ apiKey });
+  /** The SDK loads on the first call, so an unused provider costs no memory. */
+  private async createClient(apiKey: string): Promise<Anthropic> {
+    const { default: AnthropicClient } = await import('@anthropic-ai/sdk');
+    return new AnthropicClient({ apiKey });
   }
 
   /**
@@ -423,7 +425,7 @@ export class AnthropicService {
     apiKeyOverride?: string,
   ): Promise<OpenRouterChatCompletionResponse> {
     const apiKey = this.resolveApiKey(apiKeyOverride);
-    const client = this.createClient(apiKey);
+    const client = await this.createClient(apiKey);
 
     try {
       const requestParams = this.buildRequestParams(params);
@@ -447,7 +449,7 @@ export class AnthropicService {
     apiKeyOverride?: string,
   ): Promise<ReadableStream<string>> {
     const apiKey = this.resolveApiKey(apiKeyOverride);
-    const client = this.createClient(apiKey);
+    const client = await this.createClient(apiKey);
 
     try {
       const stream = client.messages.stream(this.buildRequestParams(params));
@@ -495,7 +497,7 @@ export class AnthropicService {
     onToken?: OpenRouterStreamTokenHandler,
   ): Promise<OpenRouterChatCompletionResponse> {
     const apiKey = this.resolveApiKey(apiKeyOverride);
-    const client = this.createClient(apiKey);
+    const client = await this.createClient(apiKey);
 
     try {
       const stream = client.messages.stream(this.buildRequestParams(params));
