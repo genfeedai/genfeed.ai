@@ -2,6 +2,7 @@ import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
 import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
 import {
   ApiKeyScope,
@@ -299,6 +300,62 @@ describe('PostingCadencesService', () => {
       validationService,
     );
   });
+
+  it.each([
+    ['an account of another organization', { credentialId: 'cforeign00001' }],
+    ['a brand the account does not belong to', { brandId: 'cbrand0000002' }],
+  ])(
+    'refuses a cadence or slot booking that names %s',
+    async (_name, foreign) => {
+      const owned = {
+        brandId: BRAND_ID,
+        id: CREDENTIAL_ID,
+        organizationId: ORG_ID,
+      };
+      prisma.credential.findFirst.mockImplementation(
+        async ({ where }: { where: Partial<typeof owned> }) =>
+          Object.entries(owned).every(
+            ([key, value]) =>
+              (where[key as keyof typeof owned] ?? value) === value,
+          )
+            ? { id: CREDENTIAL_ID, platform: 'INSTAGRAM' }
+            : null,
+      );
+      installStatefulReservations();
+      findFirst.mockResolvedValue(cadenceRow());
+      const ids = {
+        brandId: BRAND_ID,
+        credentialId: CREDENTIAL_ID,
+        ...foreign,
+      };
+
+      await expect(
+        service.book(ORG_ID, {
+          ...ids,
+          format: PostCategory.REEL,
+          instant: INSTANT,
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        service.create(ORG_ID, USER_ID, {
+          ...ids,
+          format: PostCategory.REEL,
+          intervalMinutes: 120,
+          maxOccurrences: 1,
+          startsAt: '2026-08-20T00:00:00.000Z',
+          windowEndMinute: 22 * 60,
+          windowStartMinute: 8 * 60,
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        service.update(ORG_ID, CADENCE_ID, foreign),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(slotReservation.upsert).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+      expect(cadenceUpdate).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects a cadence with neither end date nor max occurrences', async () => {
     await expect(

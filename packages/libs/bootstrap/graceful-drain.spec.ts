@@ -1,4 +1,5 @@
-import type { Server } from 'node:http';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drainHttpApplication, registerGracefulDrain } from './graceful-drain';
 
@@ -6,9 +7,11 @@ interface MockHttpServer {
   close: ReturnType<typeof vi.fn>;
 }
 
-/** The drain only calls close(callback); the stub implements just that. */
-function asHttpServer(server: MockHttpServer): Pick<Server, 'close'> {
-  return server as unknown as Pick<Server, 'close'>;
+/** An unbounded drain only calls close(callback); the stub implements that. */
+function asHttpServer(
+  server: MockHttpServer,
+): Pick<Server, 'close' | 'closeAllConnections'> {
+  return server as unknown as Pick<Server, 'close' | 'closeAllConnections'>;
 }
 
 function buildLogger() {
@@ -88,6 +91,41 @@ describe('drainHttpApplication', () => {
 
     expect(app.close).toHaveBeenCalledOnce();
     expect(exitSpy).toHaveBeenCalledWith(0);
+  });
+
+  it('drops a response that never ends once the drain bound passes', async () => {
+    const httpServer = createServer((_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      response.write('data: open\n\n');
+    });
+    await new Promise<void>((resolve) => httpServer.listen(0, resolve));
+    const { port } = httpServer.address() as AddressInfo;
+    const response = await fetch(`http://127.0.0.1:${port}/`);
+    const streamed = response.text().then(
+      () => 'ended',
+      () => 'dropped',
+    );
+    const events: string[] = [];
+    exitSpy.mockImplementation((...[code]: unknown[]) => {
+      events.push(`exit ${code}`);
+      return undefined as never;
+    });
+
+    await drainHttpApplication({
+      app: {
+        close: async () => {
+          events.push('app closed');
+        },
+      },
+      httpDrainTimeoutMs: 50,
+      httpServer,
+      logger: buildLogger(),
+      serviceName: 'mcp',
+      signal: 'SIGTERM',
+    });
+
+    expect(events).toEqual(['app closed', 'exit 0']);
+    await expect(streamed).resolves.toBe('dropped');
   });
 
   it('treats an already-closed HTTP server as drained and still closes the app', async () => {

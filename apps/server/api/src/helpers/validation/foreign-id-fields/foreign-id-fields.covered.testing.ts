@@ -20,6 +20,20 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'collections/mcp-approvals/services/mcp-approval-card-sessions.service.spec.ts',
     },
     {
+      // The account is looked up inside the caller's organization and the named
+      // brand: a brand or account of another organization is refused and no
+      // cadence or slot is stored.
+      fields: [
+        'BookCalendarSlotDto.brandId',
+        'BookCalendarSlotDto.credentialId',
+        'CreatePostingCadenceDto.brandId',
+        'CreatePostingCadenceDto.credentialId',
+        'UpdatePostingCadenceDto.brandId',
+        'UpdatePostingCadenceDto.credentialId',
+      ],
+      spec: 'collections/posting-cadences/services/posting-cadences.service.spec.ts',
+    },
+    {
       // The source post and the account that posts the follow-up are looked up
       // inside the caller's organization and brand: one from another
       // organization is refused and no follow-up is stored.

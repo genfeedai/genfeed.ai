@@ -1,8 +1,13 @@
 import { betterAuth } from 'better-auth';
 import { type MemoryDB, memoryAdapter } from 'better-auth/adapters/memory';
+import { admin } from 'better-auth/plugins';
 import { describe, expect, it } from 'vitest';
 import { BETTER_AUTH_BASE_PATH } from './better-auth.constants';
-import { buildBetterAuthAdvancedOptions } from './better-auth.factory';
+import {
+  type BetterAuthInstance,
+  buildBetterAuthAdvancedOptions,
+} from './better-auth.factory';
+import { BetterAuthService } from './better-auth.service';
 
 const AUTH_SECRET =
   'better-auth-session-contract-secret-with-sufficient-entropy';
@@ -58,12 +63,14 @@ function createSessionContractHarness(mode: SessionContractMode) {
     baseURL: mode.baseURL,
     database: memoryAdapter(database),
     emailAndPassword: { enabled: true },
+    plugins: [admin()],
     rateLimit: { enabled: false },
     secret: AUTH_SECRET,
   });
 
   return {
     database,
+    service: new BetterAuthService(auth as unknown as BetterAuthInstance),
     request(path: string, init?: RequestInit): Promise<Response> {
       return auth.handler(
         new Request(`${mode.baseURL}${BETTER_AUTH_BASE_PATH}${path}`, init),
@@ -133,4 +140,45 @@ describe('Better Auth session reload deployment contract', () => {
       await expect(anonymousResponse.json()).resolves.toBeNull();
     },
   );
+});
+
+describe('Better Auth session read for public routes', () => {
+  async function signUp(
+    harness: ReturnType<typeof createSessionContractHarness>,
+  ) {
+    const response = await harness.request('/sign-up/email', {
+      body: JSON.stringify({
+        email: 'public-route@example.com',
+        name: 'Public Route',
+        password: TEST_PASSWORD,
+      }),
+      headers: { 'content-type': 'application/json' },
+      method: 'POST',
+    });
+    return getSessionCookie(response).cookie;
+  }
+
+  it('names the signed-in user from the request cookie, and nobody without one', async () => {
+    const harness = createSessionContractHarness(SESSION_CONTRACT_MODES[1]);
+    const cookie = await signUp(harness);
+
+    await expect(harness.service.readSessionUserId({ cookie })).resolves.toBe(
+      harness.database.session?.[0]?.userId,
+    );
+    await expect(harness.service.readSessionUserId({})).resolves.toBeNull();
+    await expect(
+      harness.service.readSessionUserId({ cookie: `${cookie}x` }),
+    ).resolves.toBeNull();
+  });
+
+  it('reads an impersonated session as signed out', async () => {
+    const harness = createSessionContractHarness(SESSION_CONTRACT_MODES[1]);
+    const cookie = await signUp(harness);
+    const [session] = harness.database.session ?? [];
+    session.impersonatedBy = 'platform-admin';
+
+    await expect(
+      harness.service.readSessionUserId({ cookie }),
+    ).resolves.toBeNull();
+  });
 });

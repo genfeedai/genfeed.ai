@@ -8,7 +8,8 @@ import './instrument';
 import {
   bootstrap,
   configureLoadBalancerKeepAlive,
-  setupGracefulShutdown,
+  HTTP_DRAIN_TIMEOUT_MS,
+  registerGracefulDrain,
 } from '@libs/bootstrap';
 
 bootstrap({ app: 'api' });
@@ -205,7 +206,13 @@ async function main() {
         return typeof value === 'string' ? value : undefined;
       }),
     );
-    app.enableShutdownHooks();
+    registerGracefulDrain({
+      app,
+      httpDrainTimeoutMs: HTTP_DRAIN_TIMEOUT_MS,
+      httpServer: app.getHttpServer(),
+      logger,
+      serviceName: 'api',
+    });
 
     // Lets a slow request's wide event say whether the process was blocked,
     // and logs every full collection with its marking time and live heap.
@@ -549,4 +556,3 @@ async function main() {
 }
 
 void main();
-setupGracefulShutdown();

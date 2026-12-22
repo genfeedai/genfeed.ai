@@ -270,8 +270,9 @@ export class PostingCadencesService {
     organizationId: string,
     dto: BookCalendarSlotDto,
   ): Promise<ICalendarSlot> {
-    await this.validationService.assertChannelAvailable(
+    await this.validationService.assertCredential(
       organizationId,
+      dto.brandId,
       dto.credentialId,
     );
     const identityKey = buildSlotIdentityKey({

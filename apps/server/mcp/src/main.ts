@@ -1,7 +1,8 @@
 import {
   bootstrap,
   configureLoadBalancerKeepAlive,
-  setupGracefulShutdown,
+  HTTP_DRAIN_TIMEOUT_MS,
+  registerGracefulDrain,
   setupServiceShell,
 } from '@libs/bootstrap';
 import '@mcp/instrument';
@@ -86,6 +87,13 @@ async function main(): Promise<void> {
 
   const port = configService.get('PORT');
 
+  registerGracefulDrain({
+    app,
+    httpDrainTimeoutMs: HTTP_DRAIN_TIMEOUT_MS,
+    httpServer: app.getHttpServer(),
+    logger,
+    serviceName: 'mcp',
+  });
   setupServiceShell(app, { wideEventSink: logger });
 
   app.enableCors({
@@ -249,4 +257,3 @@ void main().catch((error: unknown) => {
   }
   process.exit(1);
 });
-setupGracefulShutdown();

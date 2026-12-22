@@ -31,7 +31,10 @@ import { WorkersQueuesModule } from '@workers/queues/queues.module';
 import { ScheduledPostWorkflowService } from '@workers/services/scheduled-post-workflow.service';
 import { Queue } from 'bullmq';
 
-vi.mock('@libs/bootstrap', () => ({ bootstrap: vi.fn() }));
+vi.mock('@libs/bootstrap', () => ({
+  bootstrap: vi.fn(),
+  registerGracefulDrain: vi.fn(),
+}));
 vi.mock('@workers/instrument', () => ({}));
 vi.mock('@workers/app.module', () => ({ AppModule: class AppModule {} }));
 vi.mock('express', () => ({
@@ -215,8 +218,6 @@ describe.skipIf(!redisAvailable)(
 
     it('starts the waiting job exactly once from main after definitions, handlers and validation', async () => {
       const fixture = await createStartupFixture();
-      const previousTerm = process.listeners('SIGTERM');
-      const previousInt = process.listeners('SIGINT');
       const register = vi.spyOn(fixture.registrar, 'register');
       vi.spyOn(NestFactory, 'createApplicationContext').mockImplementation(
         async () => {
@@ -243,14 +244,6 @@ describe.skipIf(!redisAvailable)(
         ]);
         expect(register).toHaveBeenCalledTimes(1);
       } finally {
-        for (const listener of process.listeners('SIGTERM')) {
-          if (!previousTerm.includes(listener))
-            process.removeListener('SIGTERM', listener);
-        }
-        for (const listener of process.listeners('SIGINT')) {
-          if (!previousInt.includes(listener))
-            process.removeListener('SIGINT', listener);
-        }
         await fixture.module.close();
         await fixture.queue.obliterate({ force: true });
         await fixture.queue.close();
