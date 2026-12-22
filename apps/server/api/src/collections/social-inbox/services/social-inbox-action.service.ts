@@ -334,6 +334,7 @@ export class SocialInboxActionService implements OnModuleInit {
       'social-inbox:workflow-reply',
       conversation.organizationId,
       conversation.platform,
+      conversation.brandId ?? 'none',
       conversation.accountExternalId ?? conversation.credentialId ?? 'none',
       conversation.sourceContentId ?? 'none',
       conversation.participantExternalId ?? `conversation-${conversation.id}`,

@@ -28,7 +28,7 @@ type CredentialReader = {
  * creates a new one, so earlier posts and conversations keep the removed
  * credential's id. Both rows carry the provider's account id. The match stays
  * inside one organization, brand and platform, and a credential without an
- * account id matches only its own rows.
+ * account id or a brand matches only its own rows.
  */
 export function sameAccountWhere(
   credential: AccountIdentity,

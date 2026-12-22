@@ -4704,6 +4704,45 @@ describe('SocialInboxService', () => {
         context.cacheService.acquireOwnedClaim.mock.calls.map(([key]) => key);
       expect(second).toBe(first);
     });
+
+    it('keeps the reply claims of two brands on the same account apart', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.YOUTUBE);
+      addCredential(context, 'second-brand', CredentialPlatform.YOUTUBE, {
+        brandId: 'brand-2',
+      });
+      const inbounds = [
+        await ingest(context.service, Platform.YOUTUBE, {
+          credentialId: 'current',
+        }),
+        await ingest(context.service, Platform.YOUTUBE, {
+          brandId: 'brand-2',
+          credentialId: 'second-brand',
+          externalConversationId: 'thread-2',
+          externalMessageId: 'comment-2',
+        }),
+      ];
+
+      for (const [index, inbound] of inbounds.entries()) {
+        await runWithActionOrigin({ origin: ActionOrigin.WORKFLOW }, () =>
+          context.service.postWorkflowReply(
+            { ...scope, brandId: `brand-${index + 1}` },
+            inbound.conversationId,
+            {
+              hasMemberConsent: true,
+              idempotencyKey: `workflow:run-${index}:reply`,
+              isAutoSendEnabled: true,
+              text: 'Here is the guide',
+              workflowRunId: `run-${index}`,
+            },
+          ),
+        );
+      }
+
+      const [first, second] =
+        context.cacheService.acquireOwnedClaim.mock.calls.map(([key]) => key);
+      expect(second).not.toBe(first);
+    });
   });
 
   describe('workflow comment replies', () => {
