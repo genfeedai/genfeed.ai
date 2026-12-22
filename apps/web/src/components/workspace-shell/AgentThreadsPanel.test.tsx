@@ -85,6 +85,24 @@ const threads: AgentThread[] = [
   }),
 ];
 
+/** jsdom lays nothing out, so every observed row counts as in view. */
+function stubRowsInView() {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private readonly notify: IntersectionObserverCallback) {}
+      disconnect() {}
+      observe(target: Element) {
+        this.notify(
+          [{ isIntersecting: true, target } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+      }
+      unobserve() {}
+    },
+  );
+}
+
 const apiService = {
   createAgentHandoff: vi.fn(),
   createThreadShare: vi.fn(),
@@ -516,14 +534,19 @@ describe('AgentThreadsPanel', () => {
     });
   });
 
-  it('shows what a thread made as its picture', () => {
+  it('shows what a thread made as its picture', async () => {
+    stubRowsInView();
     renderPanel();
 
     const picture = (id: string) => row(id).getByTestId('agent-thread-picture');
-    expect(picture('child').querySelector('video')).toHaveAttribute(
-      'src',
-      'https://cdn.example.com/trailer.mp4#t=0.001',
-    );
+    // The player loads with the first video.
+    await waitFor(() => {
+      expect(picture('child').querySelector('video')).toHaveAttribute(
+        'src',
+        'https://cdn.example.com/trailer.mp4#t=0.001',
+      );
+    });
+    vi.unstubAllGlobals();
     // Nothing made yet: the initials of the title, kept out of the link's name.
     expect(picture('needs')).toHaveTextContent(/^PH$/);
     expect(picture('ready')).toHaveTextContent(/^SC$/);
@@ -552,13 +575,114 @@ describe('AgentThreadsPanel', () => {
           lastGeneratedAssetUrl: 'https://cdn.example.com/portrait.png',
           runStatus: 'running',
         }),
+        makeThread('newer', 'Newer portrait', {
+          generatedAssets: {
+            count: 1,
+            latest: [
+              { kind: 'image', url: 'https://cdn.example.com/newer.png' },
+            ],
+          },
+          lastGeneratedAssetThumbnailUrl:
+            'https://cdn.example.com/portrait.webp',
+          lastGeneratedAssetUrl: 'https://cdn.example.com/portrait.png',
+        }),
       ],
     });
 
     expect(
       row('portrait').getByTestId('agent-thread-picture').querySelector('img'),
     ).toHaveAttribute('src', 'https://cdn.example.com/portrait.webp');
+    // The thumbnail on the thread is of the picture its reply showed.
+    expect(
+      row('newer').getByTestId('agent-thread-picture').querySelector('img'),
+    ).toHaveAttribute('src', 'https://cdn.example.com/newer.png');
     vi.unstubAllGlobals();
+  });
+
+  it('shows the first frame and length of a video that is the newest thing', async () => {
+    stubRowsInView();
+    const reel = {
+      generatedAssets: {
+        count: 2,
+        latest: [
+          // Stored files carry no extension: the kind says what it is.
+          {
+            durationSeconds: 24,
+            kind: 'video' as const,
+            url: 'https://cdn.example.com/ingredients/videos/reel',
+          },
+          { kind: 'image' as const, url: 'https://cdn.example.com/cover' },
+        ],
+      },
+      lastGeneratedAssetUrl: 'https://cdn.example.com/cover',
+    };
+    renderPanel({
+      threads: [
+        makeThread('reel', 'Spring reel', reel),
+        makeThread('cutting', 'Cut again', { ...reel, runStatus: 'running' }),
+      ],
+    });
+
+    await waitFor(() => {
+      expect(
+        row('reel').getByTestId('agent-thread-picture').querySelector('video'),
+      ).toHaveAttribute(
+        'src',
+        'https://cdn.example.com/ingredients/videos/reel#t=0.001',
+      );
+    });
+    expect(
+      row('reel').getByTestId('agent-thread-picture-length'),
+    ).toHaveTextContent('0:24');
+    // The spinner covers the picture while the thread works.
+    expect(
+      row('cutting').queryByTestId('agent-thread-picture-length'),
+    ).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens a video only once its row nears the view', () => {
+    renderPanel();
+
+    expect(
+      row('child').getByTestId('agent-thread-picture').querySelector('video'),
+    ).toBeNull();
+  });
+
+  it('shares the frame between the newest pictures and counts the rest', () => {
+    const image = (name: string) => ({
+      kind: 'image' as const,
+      thumbnailUrl: `https://cdn.example.com/${name}.webp`,
+      url: `https://cdn.example.com/${name}.png`,
+    });
+    const names = ['a', 'b', 'c', 'd'];
+    renderPanel({
+      threads: [
+        makeThread('carousel', 'Holiday carousel', {
+          generatedAssets: { count: 7, latest: names.map(image) },
+        }),
+        makeThread('pair', 'Two covers', {
+          generatedAssets: { count: 2, latest: ['a', 'b'].map(image) },
+        }),
+        makeThread('single', 'One cover', {
+          generatedAssets: { count: 1, latest: [image('a')] },
+        }),
+      ],
+    });
+    const mosaic = (id: string) =>
+      row(id).queryByTestId('agent-thread-picture-mosaic');
+
+    const sources = [
+      ...(mosaic('carousel')?.querySelectorAll('img') ?? []),
+    ].map((img) => decodeURIComponent(img.getAttribute('src') ?? ''));
+    expect(sources).toHaveLength(4);
+    names.forEach((name, index) => {
+      expect(sources[index]).toContain(`${name}.webp`);
+    });
+    expect(mosaic('carousel')).toHaveTextContent(/^\+3$/);
+    expect(mosaic('pair')?.querySelectorAll('img')).toHaveLength(2);
+    expect(mosaic('pair')).toHaveTextContent('');
+    expect(mosaic('single')).toBeNull();
   });
 
   it('shows the logo of the brand for a thread that made words only', () => {

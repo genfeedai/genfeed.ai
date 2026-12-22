@@ -3,31 +3,18 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Avatar } from '@ui/primitives/avatar';
 import Spinner from '@ui/primitives/spinner';
 import { AudioLines } from 'lucide-react';
-import dynamic from 'next/dynamic';
 import type { AgentThreadPictureProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
+import AgentThreadMosaic from './AgentThreadMosaic';
+import AgentThreadVideoStill from './AgentThreadVideoStill';
 import { collectThreadAssets } from './agent-thread-assets.util';
-
-// Thread pictures are on every page, so the player loads with the first video.
-const LazyVideoPlayer = dynamic(
-  () => import('@ui/display/video-player/VideoPlayer'),
-  { ssr: false },
-);
-
-const STILL_VIDEO_CONFIG = {
-  autoPlay: false,
-  controls: false,
-  loop: false,
-  muted: true,
-  playsInline: true,
-  preload: 'metadata',
-} as const;
 
 /**
  * A thread's picture: the latest thing it made. A video shows its first frame
- * and sound an icon. A thread that wrote words only shows its brand's logo, and
- * one with neither the initials of its title. A spinner covers it while the
- * thread works; a dot marks one that needs the person or failed. Title and
- * status are written beside it, so it stays out of the accessibility tree.
+ * and its length, several pictures share the frame, and sound is an icon. A
+ * thread that wrote words only shows its brand's logo, and one with neither the
+ * initials of its title. A spinner covers it while the thread works; a dot
+ * marks one that needs the person or failed. Title and status are written
+ * beside it, so it stays out of the accessibility tree.
  */
 export default function AgentThreadPicture({
   brand,
@@ -35,7 +22,16 @@ export default function AgentThreadPicture({
   thread,
   title,
 }: AgentThreadPictureProps) {
-  const asset = collectThreadAssets(thread, [])[0];
+  const generated = thread.generatedAssets;
+  const latest = generated?.latest[0];
+  const asset = latest ?? collectThreadAssets(thread, [])[0];
+  const pictures =
+    latest?.kind === 'image'
+      ? (generated?.latest.filter(({ kind }) => kind === 'image') ?? [])
+      : [];
+  const thumbnailUrl = latest
+    ? latest.thumbnailUrl
+    : thread.lastGeneratedAssetThumbnailUrl;
   const brandLogo =
     !asset && thread.lastAssistantPreview ? brand?.logoUrl : undefined;
 
@@ -51,21 +47,18 @@ export default function AgentThreadPicture({
         name={title}
         shape="square"
         size="xl"
-        src={
-          asset?.kind === 'image'
-            ? (thread.lastGeneratedAssetThumbnailUrl ?? asset.url)
-            : brandLogo
-        }
+        src={asset?.kind === 'image' ? (thumbnailUrl ?? asset.url) : brandLogo}
       >
         {asset?.kind === 'video' ? (
-          <span className="absolute inset-0 block overflow-hidden">
-            <LazyVideoPlayer
-              config={STILL_VIDEO_CONFIG}
-              mediaClassName="object-cover"
-              mediaProps={{ tabIndex: -1 }}
-              src={`${asset.url.split('#')[0]}#t=0.001`}
-            />
-          </span>
+          <AgentThreadVideoStill
+            durationSeconds={
+              status === 'running' ? undefined : latest?.durationSeconds
+            }
+            url={asset.url}
+          />
+        ) : null}
+        {generated && pictures.length > 1 ? (
+          <AgentThreadMosaic assets={pictures} count={generated.count} />
         ) : null}
         {status === 'running' ? (
           <span
