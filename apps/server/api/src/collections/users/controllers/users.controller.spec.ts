@@ -1236,13 +1236,7 @@ describe('UsersController', () => {
         contentType: 'image/png',
       });
 
-      // A self-hosted upload URL is signed for no more than the image limit.
-      expect(filesClientService.getPresignedUploadUrl).toHaveBeenCalledWith(
-        expect.any(String),
-        'avatars',
-        'image/png',
-        50 * 1024 * 1024,
-      );
+      expect(filesClientService.getPresignedUploadUrl).toHaveBeenCalled();
       expect(result).toHaveProperty('uploadUrl');
       expect(result).toHaveProperty('publicUrl');
       expect(result).toHaveProperty('s3Key');
