@@ -5,7 +5,9 @@ import type {
 } from '@services/organization/members.service';
 
 export type MemberBrandAccessProps = {
-  member: Pick<IMember, 'brands' | 'role' | 'roleKey'>;
+  member: IMember;
+  viewerRole: string | null | undefined;
+  onAssignBrands: (member: IMember) => void;
 };
 
 export interface MemberDetailsProps {
@@ -18,6 +20,7 @@ export interface MemberDetailsProps {
   rolesError: string | null;
   onLoadRoles: () => void;
   onUpdated: (member: IMember) => void;
+  onAssignBrands: (member: IMember) => void;
 }
 
 export type SeatRetentionPanelProps = {

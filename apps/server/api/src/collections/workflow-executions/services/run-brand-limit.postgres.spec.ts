@@ -174,12 +174,18 @@ describe.skipIf(!connectionString)(
       ]);
     });
 
-    it('holds every run of a version a limited key saved', async () => {
+    it('holds the triggered runs of a version a limited key saved', async () => {
       const workflow = await saveWorkflow([brandA]);
 
-      const execution = await startRun(workflow, { trigger: 'api' });
+      const triggered = await startRun(workflow, { trigger: 'api' });
+      const manual = await startRun(workflow, { trigger: 'manual' });
+      const byKey = await runWithBrandLimit([brandA], () =>
+        startRun(workflow, { trigger: 'manual' }),
+      );
 
-      await expect(brandsSeenBy(execution.id)).resolves.toEqual([brandA]);
+      await expect(brandsSeenBy(triggered.id)).resolves.toEqual([brandA]);
+      await expect(brandsSeenBy(manual.id)).resolves.toEqual([brandA, brandB]);
+      await expect(brandsSeenBy(byKey.id)).resolves.toEqual([brandA]);
     });
 
     it('releases the workflow when someone else saves a new version', async () => {

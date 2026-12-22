@@ -1,4 +1,5 @@
 import {
+  canStartPublishingSchedule,
   getToolByName,
   isMcpAgentConfirmedTool,
   isMcpApprovalSkippable,
@@ -6,6 +7,9 @@ import {
 } from '@genfeedai/actions';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { ClientService } from '@mcp/services/client.service';
+
+/** The argument the API reads an approved workflow fingerprint from. */
+const WORKFLOW_FINGERPRINT_ARGUMENT = 'workflowFingerprint';
 
 /**
  * Whether a tool call is approval-gated by its declaration alone. Only posting, media
@@ -90,4 +94,41 @@ export async function requiresMcpToolApproval(
   if (isMcpAgentConfirmedTool(name)) return false;
   if (!isMcpApprovalGated(name, args)) return false;
   return !isMcpApprovalSkippable(name) || (await client.isApprovalRequired());
+}
+
+/**
+ * A call that would put publishing on a schedule waits for Approve, like the
+ * agent's own approval card. The queued arguments carry the workflow as it is
+ * now; a fingerprint the caller sent is never used.
+ */
+export async function readMcpScheduleApproval(
+  client: Pick<ClientService, 'readScheduleApproval'>,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{
+  args: Record<string, unknown>;
+  isRequired: boolean;
+}> {
+  if (!canStartPublishingSchedule(name)) return { args, isRequired: false };
+  const { [WORKFLOW_FINGERPRINT_ARGUMENT]: _sent, ...sent } = args;
+  const { requiresApproval, workflowFingerprint } =
+    await client.readScheduleApproval(name, sent);
+  return {
+    args: workflowFingerprint
+      ? { ...sent, [WORKFLOW_FINGERPRINT_ARGUMENT]: workflowFingerprint }
+      : sent,
+    isRequired: requiresApproval,
+  };
+}
+
+/** Whether an approved schedule's workflow differs from what was approved. */
+export async function hasScheduledWorkflowChanged(
+  client: Pick<ClientService, 'readScheduleApproval'>,
+  name: string,
+  approvedArgs: Record<string, unknown>,
+): Promise<boolean> {
+  const approved = approvedArgs[WORKFLOW_FINGERPRINT_ARGUMENT];
+  if (typeof approved !== 'string') return false;
+  const current = await readMcpScheduleApproval(client, name, approvedArgs);
+  return current.args[WORKFLOW_FINGERPRINT_ARGUMENT] !== approved;
 }

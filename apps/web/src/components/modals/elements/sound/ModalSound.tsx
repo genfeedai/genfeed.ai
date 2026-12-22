@@ -4,7 +4,7 @@ import {
   type SoundElementSchema,
   soundElementSchema,
 } from '@genfeedai/client/schemas';
-import { ButtonVariant, ModalEnum, ModelCategory } from '@genfeedai/contracts';
+import { ButtonVariant, ModalEnum } from '@genfeedai/contracts';
 import type { ISound } from '@genfeedai/contracts/interfaces';
 import type { ModalSoundProps } from '@genfeedai/props/modals/modal.props';
 import { SoundsService } from '@genfeedai/services/elements/sounds.service';
@@ -16,7 +16,6 @@ import { FormCheckbox } from '@ui/primitives/checkbox.form';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { FormInput } from '@ui/primitives/input.form';
-import { FormSelectField } from '@ui/primitives/select.form';
 
 import { useTranslations } from 'next-intl';
 import type { ChangeEvent } from 'react';
@@ -46,7 +45,7 @@ export default function ModalSound({ onConfirm }: ModalSoundProps) {
   });
 
   const updateModalSound = (
-    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
 
@@ -89,25 +88,6 @@ export default function ModalSound({ onConfirm }: ModalSoundProps) {
             isRequired={true}
             isDisabled={isSubmitting}
           />
-        </FormControl>
-
-        <FormControl
-          label={translate('type')}
-          helpText={translate('modelTypeThisSoundApplies')}
-        >
-          <FormSelectField
-            name="type"
-            control={form.control}
-            onChange={updateModalSound}
-            isDisabled={isSubmitting}
-            isRequired={true}
-            placeholder={translate('selectAType')}
-          >
-            <option value={ModelCategory.VIDEO}>{translate('video')}</option>
-            <option value={ModelCategory.IMAGE}>{translate('image')}</option>
-            <option value={ModelCategory.TEXT}>{translate('textVoice')}</option>
-            <option value={ModelCategory.MUSIC}>{translate('music')}</option>
-          </FormSelectField>
         </FormControl>
 
         <FormControl label={translate('description')}>

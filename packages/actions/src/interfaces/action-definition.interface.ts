@@ -25,6 +25,12 @@ export interface GenfeedActionDefinition {
   id: string;
   idempotency: ActionIdempotencyPolicy;
   inputSchema: ActionJsonSchema;
+  /**
+   * The action's outbound class: whether running it posts or sends outside the
+   * workspace. Absent when that cannot be told from the action alone, which
+   * scheduling treats as sending.
+   */
+  isOutbound?: boolean;
   label: string;
   outputSchema: ActionJsonSchema;
   visibility: ActionVisibility;

@@ -1,3 +1,4 @@
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { DistributionsService } from '@api/collections/distributions/services/distributions.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
@@ -67,6 +68,8 @@ interface TelegramDeliveryContext {
   organizationId: string;
   skipped?: boolean;
   text?: string;
+  /** Who scheduled the send. */
+  userId?: string;
 }
 
 @Traced()
@@ -81,6 +84,7 @@ export class TelegramDistributionService implements OnModuleInit {
     private readonly workflowRunner: SystemWorkflowRunnerService,
     private readonly telegramBotApi: TelegramBotApiService,
     private readonly loggerService: LoggerService,
+    private readonly brandAccess: BrandAccessService,
   ) {}
 
   onModuleInit(): void {
@@ -280,6 +284,7 @@ export class TelegramDistributionService implements OnModuleInit {
       ...(distribution.text === undefined || distribution.text === null
         ? {}
         : { text: distribution.text }),
+      userId: distribution.userId,
     };
   }
 
@@ -367,7 +372,10 @@ export class TelegramDistributionService implements OnModuleInit {
     return this.resolveTarget(options);
   }
 
-  /** The send only goes to the chat it was scheduled for. */
+  /**
+   * The send only goes to the chat it was scheduled for, and only while whoever
+   * scheduled it may still publish to that brand.
+   */
   private async resolveScheduledTarget(
     delivery: TelegramDeliveryContext,
   ): Promise<TelegramTarget> {
@@ -377,6 +385,13 @@ export class TelegramDistributionService implements OnModuleInit {
         'The scheduled Telegram chat is no longer connected',
       );
     }
+    await this.brandAccess.assertDistribution(
+      {
+        organizationId: delivery.organizationId,
+        userId: delivery.userId ?? '',
+      },
+      target.brandId ?? '',
+    );
     return target;
   }
 

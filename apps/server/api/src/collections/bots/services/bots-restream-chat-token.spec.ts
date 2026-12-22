@@ -65,10 +65,12 @@ describe('BotsRestreamChatService.resolveRestreamAccessToken', () => {
         id: string;
         isDeleted: boolean;
         organizationId: string;
+        platform?: string;
       }) =>
         credentials.find(
           (row) =>
             row.id === where.id &&
+            (where.platform === undefined || row.platform === where.platform) &&
             (where.brandId === undefined || row.brandId === where.brandId) &&
             row.isDeleted === where.isDeleted &&
             row.organizationId === where.organizationId,
@@ -129,6 +131,22 @@ describe('BotsRestreamChatService.resolveRestreamAccessToken', () => {
       access_token: 'rotated-access',
       expires_in: 3600,
     };
+  });
+
+  it('does not use an account of another platform as the Restream account', async () => {
+    credentials = [
+      credential('cred-twitch', {
+        accessTokenExpiry: new Date(Date.now() - HOUR),
+        platform: 'twitch',
+      }),
+    ];
+
+    const token = await makeService({
+      hasBotsService: false,
+    }).resolveRestreamAccessToken(bot({ restreamCredentialId: 'cred-twitch' }));
+
+    expect(token).toBeNull();
+    expect(refreshedWith).toEqual([]);
   });
 
   it('returns a fresh access token without refreshing it', async () => {

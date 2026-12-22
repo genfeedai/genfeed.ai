@@ -5,7 +5,10 @@ import type {
 } from '@api/collections/workflows/dto/create-workflow.dto';
 import { WorkflowGenerationService } from '@api/collections/workflows/services/workflow-generation.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
+import { getSystemWorkflowCatalogEntry } from '@api/collections/workflows/system-workflow-catalog';
+import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { computeNextRunAtOrThrow } from '@api/collections/workflows/utils/cron-schedule.util';
+import type { PublishingGraph } from '@api/collections/workflows/utils/workflow-publishing.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import { resolveWorkflowBrand } from '@api/services/agent-orchestrator/tools/agent-workflow-tool.helpers';
@@ -21,6 +24,7 @@ import { createGenfeedActionNode } from '@genfeedai/actions';
 import { WorkflowTrigger } from '@genfeedai/contracts';
 import { APP_ROUTES, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
 
 import { formatRecurringSchedule } from '@helpers/formatting/recurring-schedule/recurring-schedule.helper';
 import { Traced } from '@libs/tracing/traced';
@@ -140,6 +144,50 @@ export class AgentWorkflowToolCreateService {
     }
 
     return this.persistRecurringScaffoldWorkflow(parsed, brand, params, ctx);
+  }
+
+  /**
+   * The graph `createWorkflow` would put on a schedule for this call, following
+   * the same routing: null when it schedules nothing, `unknown` when the graph
+   * is generated only once the call runs.
+   */
+  describeScheduledGraph(
+    params: Record<string, unknown>,
+  ): PublishingGraph | 'unknown' | null {
+    const schedule = readOptionalString(params.schedule);
+    if (readOptionalString(params.prompt) && schedule) {
+      const parsed = this.parseRecurringScaffoldParams(params);
+      return 'error' in parsed
+        ? null
+        : { nodes: this.buildRecurringScaffoldNodes(parsed, params, '', '') };
+    }
+
+    const templateId = readOptionalString(params.templateId) ?? '';
+    // A catalog install keeps the entry's own graph and schedule.
+    if (readRecord(params.metadata).sourceType === 'system-catalog') {
+      const entry = getSystemWorkflowCatalogEntry(templateId);
+      return entry?.isScheduleEnabled && entry.schedule ? entry : null;
+    }
+
+    const isEnabled =
+      typeof params.isScheduleEnabled === 'boolean'
+        ? params.isScheduleEnabled
+        : Boolean(schedule);
+    const template = WORKFLOW_TEMPLATES[templateId];
+    if (!isEnabled || !(schedule || template?.schedule)) return null;
+
+    const nodes = asWorkflowDtoArray<unknown>(params.nodes);
+    const edges = asWorkflowDtoArray<unknown>(params.edges);
+    if (!nodes && !edges && readOptionalString(params.description)) {
+      return 'unknown';
+    }
+    return {
+      edges: edges?.length ? edges : template?.edges,
+      inputVariables:
+        asWorkflowDtoArray<unknown>(params.inputVariables) ??
+        template?.inputVariables,
+      nodes: nodes?.length ? nodes : template?.nodes,
+    };
   }
 
   private async resolveCreatedWorkflowGraph(

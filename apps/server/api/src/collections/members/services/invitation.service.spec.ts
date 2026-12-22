@@ -347,6 +347,120 @@ describe('InvitationService', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  describe('invitations without a brand', () => {
+    function buildHosted(invitation: Partial<InvitationRow> = {}) {
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+      const built = buildService();
+      const { prisma } = built;
+      prisma.organization.findFirst.mockResolvedValue({
+        id: orgId,
+        label: 'Acme',
+      });
+      prisma.user.findFirst.mockResolvedValue(null);
+      prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
+      prisma.invitation.findFirst.mockResolvedValue(makeInvitation(invitation));
+      prisma.invitation.create.mockImplementation((args: unknown) =>
+        Promise.resolve(
+          makeInvitation((args as { data: Partial<InvitationRow> }).data),
+        ),
+      );
+      return built;
+    }
+
+    const create = (service: InvitationService, brandIds?: string[]) =>
+      service.createInvitation({
+        brandIds,
+        email: 'new@example.com',
+        invitedByUserId: userId,
+        organizationId: orgId,
+      });
+
+    const resend = (service: InvitationService, brandIds?: string[]) =>
+      service.resendInvitation({
+        brandIds,
+        invitationId: 'inv_123',
+        invitedByUserId: userId,
+        organizationId: orgId,
+      });
+
+    it.each(['member', 'user', 'creator', 'analytics'])(
+      'is refused for the %s role',
+      async (key) => {
+        const { notificationsService, prisma, service } = buildHosted();
+        prisma.role.findFirst.mockResolvedValue({ id: roleId, key });
+
+        await expect(create(service)).rejects.toMatchObject({
+          response: { detail: 'Pick at least one brand for this role' },
+          status: 400,
+        });
+        expect(prisma.invitation.create).not.toHaveBeenCalled();
+        expect(notificationsService.sendEmail).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['owner', 'admin'])(
+      'is sent for the %s role, which reaches every brand',
+      async (key) => {
+        const { prisma, service } = buildHosted();
+        prisma.role.findFirst.mockResolvedValue({ id: roleId, key });
+
+        await expect(create(service)).resolves.toMatchObject({ roleKey: key });
+      },
+    );
+
+    it('is sent while the organization has no brand to give', async () => {
+      const { prisma, service } = buildHosted();
+      prisma.role.findFirst.mockResolvedValue({ id: roleId, key: 'user' });
+      prisma.brand.findFirst.mockResolvedValue(null);
+
+      await expect(create(service)).resolves.toMatchObject({ brandIds: [] });
+    });
+
+    it('is sent when self-hosted, where assignments are ignored', async () => {
+      const { prisma, service } = buildHosted();
+      vi.stubEnv('GENFEED_CLOUD', 'false');
+      prisma.role.findFirst.mockResolvedValue({ id: roleId, key: 'user' });
+
+      await expect(create(service)).resolves.toMatchObject({ brandIds: [] });
+    });
+
+    it('is not delivered again, and keeps its link', async () => {
+      const { notificationsService, prisma, service } = buildHosted();
+
+      await expect(resend(service)).rejects.toMatchObject({
+        response: {
+          detail:
+            'This invitation has no brand. Invite this person again and pick at least one.',
+        },
+        status: 400,
+      });
+      expect(prisma.invitation.updateMany).not.toHaveBeenCalled();
+      expect(notificationsService.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('takes the brands the caller supplies when resent', async () => {
+      const { prisma, service } = buildHosted();
+
+      await expect(resend(service, ['brand_a'])).resolves.toMatchObject({
+        brandIds: ['brand_a'],
+      });
+      expect(prisma.invitation.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ brandIds: ['brand_a'] }),
+        }),
+      );
+    });
+
+    it('keeps the brands it already grants when resent', async () => {
+      const { service } = buildHosted({ brandIds: ['brand_b'] });
+
+      await expect(resend(service, ['brand_a'])).resolves.toMatchObject({
+        brandIds: ['brand_b'],
+      });
+    });
   });
 
   describe('createInvitation', () => {

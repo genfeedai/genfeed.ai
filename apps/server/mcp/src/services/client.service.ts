@@ -288,6 +288,10 @@ export class ClientService {
     return this.agent.executeAgentTool(name, parameters, context, timeoutMs);
   }
 
+  readScheduleApproval(name: string, parameters: Record<string, unknown>) {
+    return this.agent.readScheduleApproval(name, parameters);
+  }
+
   createApproval(
     ...args: Parameters<AgentClient['createApproval']>
   ): Promise<McpApprovalResource> {

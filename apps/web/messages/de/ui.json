@@ -1889,18 +1889,11 @@
     "key": "Schlüssel",
     "lowercaseWithHyphens": "kleinbuchstaben-mit-bindestrichen",
     "uniqueIdentifierLowercaseAlphanumericWith": "Eindeutige Kennung (Kleinbuchstaben, alphanumerisch mit Bindestrichen)",
-    "type": "Typ",
-    "selectAType": "Typ auswählen",
-    "video": "Video",
-    "image": "Bild",
-    "textVoice": "Text/Stimme",
-    "music": "Musik",
     "description": "Beschreibung",
     "enterDescriptionOptional": "Beschreibung eingeben (optional)",
     "automaticallySelectThisSound": "Diesen Sound automatisch auswählen",
     "whenEnabledThisSoundWill": "Wenn aktiviert, wird dieser Sound in der Prompt-Leiste vorausgewählt",
-    "cancel": "Abbrechen",
-    "modelTypeThisSoundApplies": "Modelltyp, für den dieser Sound gilt"
+    "cancel": "Abbrechen"
   },
   "modalTraining": {
     "label": "Bezeichnung",
@@ -1946,7 +1939,12 @@
     "editMemberBrands": "Marken des Mitglieds bearbeiten",
     "brands": "Marken",
     "save": "Speichern",
-    "assignAccountsTo": "Weisen Sie <strong>{name}</strong> Konten zu"
+    "assignAccountsTo": "<strong>{name}</strong> Marken zuweisen",
+    "allBrands": "Alle Marken",
+    "newBrandsHint": "Später hinzugefügte Marken sind nicht enthalten. Weisen Sie sie dem Mitglied danach zu.",
+    "pickBrand": "Wählen Sie mindestens eine Marke aus.",
+    "adminBrandsHint": "Inhaber und Admins haben Zugriff auf alle Marken.",
+    "selfHostedBrandsHint": "In dieser Installation hat jedes Mitglied Zugriff auf alle Marken."
   },
   "modalPostFields": {
     "connectAccountToEnable": "Konto verbinden, um zu aktivieren",

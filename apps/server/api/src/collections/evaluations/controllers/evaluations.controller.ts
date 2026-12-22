@@ -10,6 +10,7 @@ import type { EvaluationDocument } from '@api/collections/evaluations/schemas/ev
 import { EvaluationsService } from '@api/collections/evaluations/services/evaluations.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -242,6 +243,7 @@ export class EvaluationsController extends BaseCRUDController<
    * Get evaluation trends and analytics
    */
   @TenantReadPolicy('selected')
+  @AssignedBrandsOnly()
   @Get('analytics/trends')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTrends(

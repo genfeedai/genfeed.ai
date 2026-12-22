@@ -27,6 +27,7 @@ describe('PostRepeatSchedulerService', () => {
   };
   let publishApprovalsService: {
     createForCurrentPost: ReturnType<typeof vi.fn>;
+    readApproverId: ReturnType<typeof vi.fn>;
   };
   let releaseRecurrenceMaterializerService: {
     materializeNext: ReturnType<typeof vi.fn>;
@@ -68,6 +69,7 @@ describe('PostRepeatSchedulerService', () => {
         id: 'approval-2',
         operationId: 'operation-2',
       }),
+      readApproverId: vi.fn().mockResolvedValue(undefined),
     };
     releaseRecurrenceMaterializerService = {
       materializeNext: vi.fn().mockResolvedValue({
@@ -197,6 +199,16 @@ describe('PostRepeatSchedulerService', () => {
       );
     },
   );
+
+  it('approves a repeat in the name of whoever approved its source', async () => {
+    publishApprovalsService.readApproverId.mockResolvedValue('approver-1');
+
+    await service.scheduleNextRepeat(basePost as never, 'TikTok finalization');
+
+    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith(
+      expect.objectContaining({ actorUserId: 'approver-1' }),
+    );
+  });
 
   it('keeps campaign membership on a standalone repeat and its children', async () => {
     await service.scheduleNextRepeat(

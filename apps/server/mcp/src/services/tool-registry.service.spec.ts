@@ -236,6 +236,7 @@ describe('ToolRegistryService', () => {
     inspectWorkflowTemplate: ReturnType<typeof vi.fn>;
     duplicateWorkflow: ReturnType<typeof vi.fn>;
     setWorkflowSchedule: ReturnType<typeof vi.fn>;
+    readScheduleApproval: ReturnType<typeof vi.fn>;
     listWorkflowRuns: ReturnType<typeof vi.fn>;
     getWorkflowRun: ReturnType<typeof vi.fn>;
     getOrganizationAnalytics: ReturnType<typeof vi.fn>;
@@ -318,6 +319,9 @@ describe('ToolRegistryService', () => {
               name: 'System Flow (Copy)',
               status: 'draft',
             }),
+            readScheduleApproval: vi
+              .fn()
+              .mockResolvedValue({ requiresApproval: false }),
             setWorkflowSchedule: vi.fn().mockResolvedValue({
               enabled: true,
               id: 'wf-copy-1',
@@ -1168,6 +1172,25 @@ describe('ToolRegistryService', () => {
     expect(
       (result as { content: { text: string }[] }).content[0].text,
     ).not.toContain('wf-copy-1');
+  });
+
+  it('checks a schedule asked for through manage_workflow', async () => {
+    await service.handleToolCall({
+      arguments: {
+        action: 'schedule',
+        input: {
+          enabled: true,
+          schedule: '0 9 * * *',
+          workflowId: 'wf-copy-1',
+        },
+      },
+      name: 'manage_workflow',
+    });
+
+    expect(clientService.readScheduleApproval).toHaveBeenCalledWith(
+      'set_workflow_schedule',
+      expect.objectContaining({ workflowId: 'wf-copy-1' }),
+    );
   });
 
   it('handleToolCall set_workflow_schedule forwards schedule enablement', async () => {

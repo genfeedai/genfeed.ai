@@ -3,7 +3,6 @@
  * Handles organization relationship routes:
  * - Get organization analytics (aggregates — no flat dual)
  * - Get organization ingredients (no flat mixed list)
- *
  * Prefer flat lists for relationship duals:
  * - GET /brands?organization=
  * - GET /posts?organization=
@@ -28,6 +27,7 @@ import { AnalyticsAggregationService } from '@api/collections/posts/services/ana
 import { throwAnalyticsTenantForbidden } from '@api/endpoints/analytics/analytics-tenant-scope';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -185,6 +185,7 @@ export class OrganizationsRelationshipsController {
     return Boolean(isOwner || member || getIsSuperAdmin(user, request));
   }
 
+  @AssignedBrandsOnly()
   @Get(':organizationId/analytics')
   @SetMetadata('roles', [
     'superadmin',
@@ -235,6 +236,7 @@ export class OrganizationsRelationshipsController {
     });
   }
 
+  @AssignedBrandsOnly()
   @Get(':organizationId/analytics/timeseries')
   @SetMetadata('roles', [
     'superadmin',
@@ -279,6 +281,7 @@ export class OrganizationsRelationshipsController {
     });
   }
 
+  @AssignedBrandsOnly()
   @Get(':organizationId/analytics/platforms')
   @SetMetadata('roles', [
     'superadmin',
@@ -321,6 +324,7 @@ export class OrganizationsRelationshipsController {
     });
   }
 
+  @AssignedBrandsOnly()
   @Get(':organizationId/platforms/:platform/analytics')
   @SetMetadata('roles', [
     'superadmin',
@@ -364,6 +368,7 @@ export class OrganizationsRelationshipsController {
     });
   }
 
+  @AssignedBrandsOnly()
   @Get(':organizationId/analytics/top-content')
   @SetMetadata('roles', [
     'superadmin',

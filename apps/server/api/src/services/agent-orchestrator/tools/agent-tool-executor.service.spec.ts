@@ -1275,6 +1275,11 @@ describe('AgentToolExecutorService', () => {
           findOne: vi.fn().mockResolvedValue({ mode: threadMode }),
           findOneSelect: delegateFindOneSelect(),
         } as never,
+        undefined,
+        undefined,
+        undefined,
+        // No schedule here publishes; the schedule approval specs own that.
+        { resolve: vi.fn().mockResolvedValue(null) } as never,
       );
     const service = new AgentToolExecutorService(
       loggerService,

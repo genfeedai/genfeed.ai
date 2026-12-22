@@ -47,11 +47,14 @@ const props = {
   rolesError: null,
   onLoadRoles: vi.fn(),
   onUpdated: vi.fn(),
+  onAssignBrands: vi.fn(),
 };
 
 describe('MemberDetails', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Brand assignments apply on the hosted product.
+    vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'true');
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -78,6 +81,24 @@ describe('MemberDetails', () => {
     expect(
       screen.queryByRole('button', { name: 'Edit member' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('offers to assign brands to a member who has none', () => {
+    const brandless = new Member({ ...member, brands: [] });
+    render(<MemberDetails {...props} member={brandless} />);
+
+    expect(screen.getByText('No brands')).toBeInTheDocument();
+    expect(screen.queryByText('All brands')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Assign brands' }));
+    expect(props.onAssignBrands).toHaveBeenCalledWith(brandless);
+  });
+
+  it('shows all brands for any member when self-hosted', () => {
+    vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'false');
+    render(<MemberDetails {...props} />);
+
+    expect(screen.getByText('All brands')).toBeInTheDocument();
+    expect(screen.queryByText('Brand One')).not.toBeInTheDocument();
   });
 
   it('cancels membership edits without writing', () => {

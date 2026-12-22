@@ -553,7 +553,7 @@ export function renderAgentConnectMarkdown(input: {
   lines.push('## Connect an agent');
   lines.push('');
   lines.push(
-    'Genfeed is the content studio you run from your own agent. Agents connect over MCP, draft and generate with review gates, and publish to connected channels.',
+    'Genfeed is the content studio you run from your own agent. Agents connect over MCP, draft and generate with review gates, and publish to connected channels. YouTube is available only in the Genfeed app.',
   );
   lines.push('');
   lines.push(`- MCP URL: ${GENFEED_PUBLIC_MCP_URL}`);

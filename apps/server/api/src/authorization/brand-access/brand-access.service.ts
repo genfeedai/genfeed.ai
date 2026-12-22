@@ -47,6 +47,7 @@ export class BrandAccessService {
         brandKitGrantBrandId: undefined,
         hasBrandKitGrantAllBrands: false,
         brandIds: undefined,
+        distributionBrandIds: undefined,
       };
     }
     if (
@@ -64,6 +65,7 @@ export class BrandAccessService {
         brandKitGrantBrandId: undefined,
         hasBrandKitGrantAllBrands: false,
         brandIds: keyBrandIds,
+        distributionBrandIds: keyBrandIds,
       };
     }
     // A key limited to some brands (#9130) reaches only those, whatever its
@@ -168,7 +170,35 @@ export class BrandAccessService {
       brandKitGrantBrandId,
       hasBrandKitGrantAllBrands,
       brandIds,
+      // Membership decides here, not the role a key's scopes are capped to.
+      distributionBrandIds:
+        !isCloudDeployment() || isMembershipPrivileged ? keyBrandIds : brandIds,
     };
+  }
+
+  /**
+   * The brands an actor may publish to and see analytics for; undefined means
+   * every brand. Hosted only: owners and admins reach every brand, other
+   * members the brands assigned to them, none when unassigned. An API key keeps
+   * its own brand limit on top. Self-hosted ignores assignments.
+   */
+  async distributionBrandIds(
+    actor: BrandAccessActor,
+    tx: Prisma.TransactionClient = this.prisma,
+  ): Promise<string[] | undefined> {
+    return (await this.resolve(actor, tx)).distributionBrandIds;
+  }
+
+  /** Refuses publishing to a brand outside {@link distributionBrandIds}. */
+  async assertDistribution(
+    actor: BrandAccessActor,
+    brandId: string,
+    tx: Prisma.TransactionClient = this.prisma,
+  ): Promise<void> {
+    const allowed = await this.distributionBrandIds(actor, tx);
+    if (allowed && !allowed.includes(brandId)) {
+      throw new ForbiddenException('Brand access denied');
+    }
   }
 
   /** Self-hosted keys skip the membership read but keep their brand limit. */

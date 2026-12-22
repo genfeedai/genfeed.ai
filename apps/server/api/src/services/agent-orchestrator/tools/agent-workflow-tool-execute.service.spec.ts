@@ -2,6 +2,7 @@ import { YOUTUBE_LONG_FORM_WORKFLOW_ID } from '@api/collections/workflows/servic
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentWorkflowToolExecuteService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-execute.service';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -1012,6 +1013,26 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
       data: { run: { id: 'run-1', status: 'COMPLETED' } },
       success: true,
     });
+  });
+
+  it('gives a brand-limited execution runs without their credits', async () => {
+    workflowExecutionsService.findAll.mockResolvedValue({
+      docs: [{ creditsUsed: 7, id: 'run-1' }],
+    });
+    workflowExecutionsService.findOne.mockResolvedValue({
+      creditsUsed: 7,
+      id: 'run-1',
+    });
+
+    const listed = await runWithBrandLimit(['brand-1'], () =>
+      handler.listWorkflowRuns({}, ctx),
+    );
+    const read = await runWithBrandLimit(['brand-1'], () =>
+      handler.getWorkflowRun({ runId: 'run-1' }, ctx),
+    );
+
+    expect(listed.data?.runs).toEqual([{ id: 'run-1' }]);
+    expect(read.data?.run).toEqual({ id: 'run-1' });
   });
 
   it('requires a runId', async () => {

@@ -676,3 +676,47 @@ describe('system brand principal', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 });
+
+describe('the brands a member may publish to and see analytics for', () => {
+  const keyActor = {
+    ...actor,
+    isApiKey: true,
+    apiKeyId: 'key-a',
+    scopes: ['read', 'write'],
+  };
+
+  beforeEach(() => {
+    runtime.cloud = true;
+  });
+
+  it('keeps an owner on every brand through a key whose scopes cap the role', async () => {
+    const f = fixture();
+    f.member.role.key = MemberRole.OWNER;
+    f.member.brands = [];
+    expect((await f.service.resolve(keyActor)).role).toBe(MemberRole.USER);
+    expect(await f.service.distributionBrandIds(keyActor)).toBeUndefined();
+    await f.service.assertDistribution(keyActor, 'brand-b');
+  });
+
+  it("keeps a limited key to its own brands within its owner's reach", async () => {
+    const f = fixture();
+    f.member.role.key = MemberRole.OWNER;
+    f.findKey.mockResolvedValue({
+      metadata: { allowedBrandIds: ['brand-a'] },
+      scopes: ['read', 'write'],
+    });
+    expect(await f.service.distributionBrandIds(keyActor)).toEqual(['brand-a']);
+    await expect(
+      f.service.assertDistribution(keyActor, 'brand-b'),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('ignores assignments when self-hosted', async () => {
+    runtime.cloud = false;
+    const f = fixture();
+    f.member.brands = [];
+    expect(await f.service.distributionBrandIds(actor)).toBeUndefined();
+    await f.service.assertDistribution(actor, 'brand-b');
+    expect(f.findMember).not.toHaveBeenCalled();
+  });
+});
