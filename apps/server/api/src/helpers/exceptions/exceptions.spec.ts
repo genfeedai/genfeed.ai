@@ -23,8 +23,6 @@ import {
   RateLimitError,
   ResourceConflictError,
 } from '@api/helpers/exceptions/api/api-error.exception';
-import type { ExceptionMeta } from '@api/helpers/exceptions/base/base.exception';
-import { BaseException } from '@api/helpers/exceptions/base/base.exception';
 import {
   AIServiceException,
   ExternalServiceException,
@@ -41,7 +39,7 @@ type ExceptionResponse = {
   code?: string;
   status?: number;
   timestamp?: string;
-  meta?: ExceptionMeta;
+  meta?: Record<string, unknown>;
   source?: { pointer: string; parameter?: unknown };
   service?: string;
 };
@@ -80,54 +78,6 @@ describe('Custom Exceptions Test Suite', () => {
     if (global.gc) {
       global.gc();
     }
-  });
-
-  describe('BaseException', () => {
-    class TestException extends BaseException {
-      constructor(detail: string, meta?: ExceptionMeta) {
-        super('Test Error', detail, HttpStatus.BAD_REQUEST, 'TEST_ERROR', meta);
-      }
-    }
-
-    it('should create an exception with all required fields', () => {
-      const exception = new TestException('Test detail');
-      const response = getResponsePayload(exception);
-
-      expect(response.title).toBe('Test Error');
-      expect(response.detail).toBe('Test detail');
-      expect(response.code).toBe('TEST_ERROR');
-      expect(response.status).toBe(HttpStatus.BAD_REQUEST);
-      expect(response.timestamp).toBeDefined();
-    });
-
-    it('should include meta data when provided', () => {
-      const meta = { action: 'test', userId: '123' };
-      const exception = new TestException('Test detail', meta);
-      const response = getResponsePayload(exception);
-
-      expect(response.meta).toEqual(meta);
-    });
-
-    it('should not include meta when not provided', () => {
-      const exception = new TestException('Test detail');
-      const response = getResponsePayload(exception);
-
-      expect(response.meta).toBeUndefined();
-    });
-
-    it('should have correct HTTP status', () => {
-      const exception = new TestException('Test detail');
-      expect(exception.getStatus()).toBe(HttpStatus.BAD_REQUEST);
-    });
-
-    it('should generate ISO timestamp', () => {
-      const exception = new TestException('Test detail');
-      const response = getResponsePayload(exception);
-      const timestamp = new Date(String(response.timestamp));
-
-      expect(timestamp.toISOString()).toBe(response.timestamp);
-      expect(timestamp.getTime()).toBeLessThanOrEqual(Date.now());
-    });
   });
 
   describe('APIError', () => {

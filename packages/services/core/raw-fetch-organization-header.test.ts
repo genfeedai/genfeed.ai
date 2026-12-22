@@ -7,9 +7,7 @@ import {
 } from '@services/__mocks__/http.mock';
 import { ContextsService } from '@services/ai/contexts.service';
 import { OptimizersService } from '@services/ai/optimizers.service';
-import { ProfilesService } from '@services/ai/profiles.service';
 import { SubscriptionAttributionService } from '@services/analytics/subscription-attribution.service';
-import { SmartSchedulerService } from '@services/automation/schedules.service';
 import { WorkflowExecutionsService } from '@services/automation/workflow-executions.service';
 import {
   clearRequestOrganizationId,
@@ -49,17 +47,6 @@ const rawFetchClients: Array<{
         content: 'Draft',
         type: 'post',
       }),
-  },
-  {
-    name: 'ProfilesService',
-    payload: collectionDocument([{ id: 'tone_1', name: 'Warm' }]),
-    send: () => ProfilesService.getInstance(token).getToneProfiles(),
-  },
-  {
-    name: 'SmartSchedulerService',
-    payload: resourceDocument({ status: 'running' }, { id: 'exec_1' }),
-    send: () =>
-      SmartSchedulerService.getInstance(token).getExecutionStatus('exec_1'),
   },
   {
     name: 'SubscriptionAttributionService',

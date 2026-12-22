@@ -191,7 +191,6 @@ export const DELEGATE_FILE_GROWTH: Readonly<Record<string, TableGrowth>> = {
   'apps/server/api/src/collections/newsletters/services/newsletters.service.ts':
     'growing',
   'apps/server/api/src/collections/tasks/services/tasks.service.ts': 'growing',
-  'apps/server/api/src/shared/factories/service/service.factory.ts': 'growing',
   'apps/server/api/src/shared/services/base/base.service.ts': 'growing',
 };
 

@@ -2702,13 +2702,6 @@
     },
     {
       "category": "unbounded-read",
-      "count": 1,
-      "file": "apps/server/api/src/shared/factories/service/service.factory.ts",
-      "growth": "growing",
-      "target": "delegate"
-    },
-    {
-      "category": "unbounded-read",
       "count": 3,
       "file": "apps/server/api/src/shared/services/base/base.service.ts",
       "growth": "growing",
