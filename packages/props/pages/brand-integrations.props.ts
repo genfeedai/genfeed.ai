@@ -38,7 +38,8 @@ export interface AccountSettingsPageProps extends AccountSettingsSectionsProps {
   isReconnectDisabled: boolean;
   onCancelDisconnect: () => void;
   onConfirmDisconnect: () => void;
-  onRequestDisconnect: () => void;
+  /** Omitted for roles that may not disconnect, which hides the button. */
+  onRequestDisconnect?: () => void;
 }
 
 export interface AccountHistoryImportPanelProps {
@@ -51,7 +52,8 @@ export interface AccountsTableProps {
   accountHealth: AccountHealthSummary[];
   connections: BrandDetailSocialConnection[];
   onConnectAccount: () => void;
-  onDisconnect: (connection: BrandDetailSocialConnection) => void;
+  /** Omitted for roles that may not disconnect, which hides the action. */
+  onDisconnect?: (connection: BrandDetailSocialConnection) => void;
   onGoLive: (connection: BrandDetailSocialConnection) => void;
   onOpenSettings: (connection: BrandDetailSocialConnection) => void;
   onReconnect: (connection: BrandDetailSocialConnection) => void;

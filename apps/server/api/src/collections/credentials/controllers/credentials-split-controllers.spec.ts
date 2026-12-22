@@ -122,7 +122,7 @@ describe('Credentials split controllers', () => {
     ]);
   });
 
-  it('reduces the legacy controller from 18 to 3 constructor dependencies', () => {
+  it('reduces the legacy controller from 18 to 5 constructor dependencies', () => {
     // 12 -> 11: `findAllInstagramPages` no longer looks up the credential's
     // brand at all — it reads accounts straight from the credential's own
     // token via `listAuthorizedInstagramAccounts`, the same source of truth
@@ -131,9 +131,11 @@ describe('Credentials split controllers', () => {
     // commit 2550287b4).
     // 11 -> 3: the refresh services moved into `CredentialRefresherRegistry`,
     // which the scheduled refresh shares.
+    // 3 -> 5: managing a connected account checks the caller's role and brand
+    // access (`RolesGuard`, `BrandsService`).
     expect(
       Reflect.getMetadata('design:paramtypes', CredentialsController),
-    ).toHaveLength(3);
+    ).toHaveLength(5);
   });
 
   it.each([

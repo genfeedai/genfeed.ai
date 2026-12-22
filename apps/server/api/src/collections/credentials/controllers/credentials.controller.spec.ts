@@ -12,10 +12,24 @@ import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
 } from '@api/action-origin/youtube-app-only.testing';
+
+/** Brands the signed-in caller can see; anything else reads as not found. */
+const brandAccess = vi.hoisted(() => ({ visible: new Set<string>() }));
+vi.mock('@api/collections/brands/controllers/brand-access.helpers', () => ({
+  verifyBrandAccess: async (_brands: unknown, brandId: string) => {
+    if (!brandAccess.visible.has(brandId)) {
+      throw new HttpException('Brand not found', HttpStatus.NOT_FOUND);
+    }
+    return { id: brandId };
+  },
+}));
+
+import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsController } from '@api/collections/credentials/controllers/credentials.controller';
 import { CredentialRefreshRejectedException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import { CredentialRefresherRegistry } from '@api/collections/credentials/services/credential-refresher.registry';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import type { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { FanvueService } from '@api/services/integrations/fanvue/services/fanvue.service';
 import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
@@ -30,9 +44,9 @@ import { ThreadsService } from '@api/services/integrations/threads/services/thre
 import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
-import { CredentialPlatform } from '@genfeedai/contracts';
+import { CredentialPlatform, MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
 
 describe('CredentialsController', () => {
   let controller: CredentialsController;
@@ -56,6 +70,17 @@ describe('CredentialsController', () => {
     path: '/credentials',
     protocol: 'https',
   } as never;
+
+  /** The caller's live membership role, as the roles guard would read it. */
+  let memberRole: MemberRole;
+  const roles = {
+    assertRoles: async (_request: unknown, required: string[]) => {
+      if (!required.includes(memberRole)) {
+        throw new ForbiddenException();
+      }
+      return true;
+    },
+  } as unknown as RolesGuard;
 
   const createMockPlatformService = () => ({
     refreshToken: vi.fn().mockResolvedValue({}),
@@ -85,6 +110,8 @@ describe('CredentialsController', () => {
     );
 
   beforeEach(() => {
+    memberRole = MemberRole.OWNER;
+    brandAccess.visible = new Set([brandEntityId]);
     const findOne = vi.fn();
     credentialsService = {
       create: vi.fn(),
@@ -111,6 +138,8 @@ describe('CredentialsController', () => {
       credentialsService as unknown as CredentialsService,
       instagramService as unknown as InstagramService,
       buildRefresherRegistry(),
+      {} as BrandsService,
+      roles,
     );
   });
 
@@ -355,6 +384,8 @@ describe('CredentialsController', () => {
         credentialsService as unknown as CredentialsService,
         instagramService as unknown as InstagramService,
         buildRefresherRegistry({ refreshToken }),
+        {} as BrandsService,
+        roles,
       );
 
     const storedTwitterCredential = {
@@ -521,6 +552,7 @@ describe('CredentialsController', () => {
 
   describe('createCredentialTag', () => {
     it('creates and attaches a tag inside the authenticated organization', async () => {
+      credentialsService.findOne.mockResolvedValue({ id: credId });
       credentialsService.createAndAttachTag.mockResolvedValue({
         id: credId,
         tags: [{ id: 'tag-1', label: 'Creator' }],
@@ -539,6 +571,85 @@ describe('CredentialsController', () => {
         userId,
         { label: 'Creator' },
       );
+    });
+  });
+
+  describe.each([
+    ['disconnecting', () => controller.remove(credId, mockUser, mockRequest)],
+    [
+      'editing',
+      () =>
+        controller.update(
+          mockRequest,
+          credId,
+          { label: 'Renamed' } as never,
+          mockUser,
+        ),
+    ],
+    [
+      'refreshing',
+      () => controller.refreshCredentialToken(mockRequest, credId, mockUser),
+    ],
+    [
+      'tagging',
+      () =>
+        controller.createCredentialTag(
+          mockRequest,
+          credId,
+          { label: 'Creator' } as never,
+          mockUser,
+        ),
+    ],
+  ])('%s a connected account', (_action, act) => {
+    const changes = () => [
+      ...credentialsService.remove.mock.calls,
+      ...credentialsService.patch.mock.calls,
+      ...credentialsService.createAndAttachTag.mock.calls,
+    ];
+
+    beforeEach(() => {
+      const stored = {
+        brandId: brandEntityId,
+        id: credId,
+        isConnected: true,
+        organizationId: orgId,
+        platform: CredentialPlatform.TWITTER,
+      };
+      credentialsService.findOne.mockResolvedValue(stored);
+      credentialsService.patch.mockResolvedValue(stored);
+      credentialsService.remove.mockResolvedValue(stored);
+      credentialsService.createAndAttachTag.mockResolvedValue(stored);
+    });
+
+    it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+      'is allowed for the %s role',
+      async (role) => {
+        memberRole = role;
+
+        await expect(act()).resolves.toBeDefined();
+      },
+    );
+
+    it.each(
+      Object.values(MemberRole).filter(
+        (role) => role !== MemberRole.OWNER && role !== MemberRole.ADMIN,
+      ),
+    )('is refused for the %s role', async (role) => {
+      memberRole = role;
+
+      await expect(act()).rejects.toMatchObject({
+        status: HttpStatus.FORBIDDEN,
+      });
+      expect(changes()).toEqual([]);
+    });
+
+    it('is refused for an account of a brand the caller cannot see', async () => {
+      brandAccess.visible = new Set();
+
+      await expect(act()).rejects.toMatchObject({
+        status: HttpStatus.NOT_FOUND,
+      });
+      expect(changes()).toEqual([]);
     });
   });
 });
