@@ -119,7 +119,7 @@ function Fixture() {
           kind: 'streaming',
           id: 'stream',
           createdAt: '',
-          runDurationLabel: null,
+          runStartedAt: null,
           streamState: state.stream,
           workEvents: state.workEvents,
         }}
