@@ -784,12 +784,21 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
       : {}),
   };
 
+  const organizationPlugin = organization(
+    buildBetterAuthOrganizationOptions(prisma),
+  );
+
   return betterAuth({
     appName: 'Genfeed.ai',
     baseURL,
     basePath: BETTER_AUTH_BASE_PATH,
     secret,
     trustedOrigins,
+    // Organizations and members are read and changed through Genfeed's own API
+    // only, so the organization plugin serves no HTTP routes.
+    disabledPaths: Object.values(organizationPlugin.endpoints).flatMap(
+      (endpoint) => (endpoint.path ? [endpoint.path] : []),
+    ),
     database: prismaAdapter(prisma, { provider: 'postgresql' }),
     ...(errorURL ? { onAPIError: { errorURL } } : {}),
     account: {
@@ -884,7 +893,7 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
             process.env.NODE_ENV === 'development' ? 'plain' : 'hashed',
         }),
       ),
-      organization(buildBetterAuthOrganizationOptions(prisma)),
+      organizationPlugin,
       jwt({
         jwt: {
           issuer: baseURL,
