@@ -4,9 +4,10 @@ import {
   type ServerYoutubeUploader,
   type YoutubeUploadPostInput,
 } from '@api/server.dependencies';
+import { lazyYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import { YoutubeOAuth2Util } from '@api/shared/utils/youtube-oauth/youtube-oauth.util';
 import type { ChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts';
-import { youtube, type youtube_v3 } from '@googleapis/youtube';
+import type { youtube_v3 } from '@googleapis/youtube';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
@@ -41,10 +42,7 @@ export interface YoutubeTrend {
 @Traced()
 @Injectable()
 export class YoutubeService {
-  // youtubeAPI is used with per-request auth passed via the auth parameter
-  // This is safe because each API call passes its own OAuth client
-  public readonly youtubeAPI: youtube_v3.Youtube;
-  public readonly youtubeDataAPI: youtube_v3.Youtube;
+  public readonly youtubeDataAPI: () => Promise<youtube_v3.Youtube>;
   private readonly youtubeDataApiConfigured: boolean;
 
   constructor(
@@ -56,13 +54,6 @@ export class YoutubeService {
     private readonly analyticsService: YoutubeAnalyticsService,
     private readonly commentsService: YoutubeCommentsService,
   ) {
-    // Create YouTube API client without default auth
-    // Each API call will pass its own per-request auth to avoid race conditions
-    this.youtubeAPI = youtube({
-      version: 'v3',
-      // No default auth - per-request auth will be passed to each API call
-    });
-
     // Public data API can use API key for quota efficiency
     const apiKey = this.configService.get<string>('YOUTUBE_API_KEY');
     const auth =
@@ -70,7 +61,7 @@ export class YoutubeService {
         ? apiKey
         : undefined;
     this.youtubeDataApiConfigured = auth !== undefined;
-    this.youtubeDataAPI = youtube({
+    this.youtubeDataAPI = lazyYoutubeClient({
       auth,
       version: 'v3',
     });
@@ -97,7 +88,7 @@ export class YoutubeService {
     const maxResults = Math.max(1, Math.min(50, limit));
     let ids: string[] | undefined;
     if (query?.trim()) {
-      const search = await this.youtubeDataAPI.search.list({
+      const search = await (await this.youtubeDataAPI()).search.list({
         maxResults,
         order: 'viewCount',
         part: ['snippet'],
@@ -114,7 +105,7 @@ export class YoutubeService {
       );
       if (!ids.length) return [];
     }
-    const response = await this.youtubeDataAPI.videos.list({
+    const response = await (await this.youtubeDataAPI()).videos.list({
       ...(ids ? { id: ids } : { chart: 'mostPopular', regionCode }),
       maxResults,
       part: ['id', 'snippet', 'statistics'],

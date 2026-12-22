@@ -35,6 +35,15 @@ it('lists the brand threads with picture and status, Assistant first', async () 
         },
       },
       { id: 'clips', attributes: { title: 'Clips', runStatus: 'running' } },
+      {
+        id: 'portrait',
+        attributes: {
+          title: 'Portrait',
+          lastGeneratedAssetThumbnailUrl:
+            'https://cdn.genfeed.ai/portrait-thumb.webp',
+          lastGeneratedAssetUrl: 'https://cdn.genfeed.ai/portrait.png',
+        },
+      },
       { id: 'plain', attributes: { lastAssistantPreview: 'All set.' } },
     ],
   });
@@ -50,11 +59,17 @@ it('lists the brand threads with picture and status, Assistant first', async () 
     'New thread',
     'Padel reelNeeds you',
     'ClipsWorking',
+    'Portrait',
     'Untitled threadAll set.',
   ]);
-  expect(container.querySelector('img')?.getAttribute('src')).toBe(
+  expect(
+    Array.from(container.querySelectorAll('img'), (image) =>
+      image.getAttribute('src'),
+    ),
+  ).toEqual([
     'https://cdn.genfeed.ai/reel.webp',
-  );
+    'https://cdn.genfeed.ai/portrait-thumb.webp',
+  ]);
   fireEvent.click(screen.getByText('Padel reel'));
   expect(dismissTo).toHaveBeenCalledWith({
     pathname: '/agent',

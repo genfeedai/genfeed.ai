@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import {
   assertPlatformAvailable,
-  hiddenYoutubeNullableWhere,
+  hiddenYoutubeLinkWhere,
   isYoutubeHiddenFrom,
 } from '@api/action-origin/youtube-app-only.policy';
+import { assertPostAvailable } from '@api/action-origin/youtube-app-only.records';
 import { CreateTrackedLinkDto } from '@api/collections/tracked-links/dto/create-tracked-link.dto';
 import { TrackClickDto } from '@api/collections/tracked-links/dto/track-click.dto';
 import { isBlockedRedirectHost } from '@api/collections/tracked-links/utils/redirect-host.util';
@@ -133,6 +134,7 @@ export class TrackedLinksService {
       'Post',
       postId,
     );
+    await assertPostAvailable(this.prisma, organizationId, post.id);
 
     return post.id;
   }
@@ -144,6 +146,7 @@ export class TrackedLinksService {
     dto: CreateTrackedLinkDto,
     organizationId: string,
   ): Promise<TrackedLink> {
+    assertPlatformAvailable(dto.platform);
     const brandId = await this.assertBrandAccess(dto.brandId, organizationId);
     const contentId = await this.assertContentAccess(
       dto.contentId,
@@ -350,6 +353,7 @@ export class TrackedLinksService {
       linkId,
     );
     assertPlatformAvailable(link.platform);
+    await assertPostAvailable(this.prisma, organizationId, link.postId);
 
     return link;
   }
@@ -380,7 +384,7 @@ export class TrackedLinksService {
       take: CONTENT_STATS_LINK_LIMIT,
       where: scopedWhere(organizationId, {
         contentId,
-        ...hiddenYoutubeNullableWhere('youtube'),
+        ...hiddenYoutubeLinkWhere(),
       }),
     });
   }
@@ -433,7 +437,7 @@ export class TrackedLinksService {
   ): Promise<AggregatePaginateResult<TrackedLink>> {
     const where = scopedWhere(organizationId, {
       ...filters,
-      ...hiddenYoutubeNullableWhere('youtube'),
+      ...hiddenYoutubeLinkWhere(),
     });
     const [docs, totalDocs] = await Promise.all([
       this.prisma.trackedLink.findMany({
@@ -838,6 +842,7 @@ export class TrackedLinksService {
       });
       // Thrown inside the transaction, so a refused update is rolled back.
       assertPlatformAvailable(updated?.platform);
+      await assertPostAvailable(tx, organizationId, updated?.postId);
       return updated;
     });
 

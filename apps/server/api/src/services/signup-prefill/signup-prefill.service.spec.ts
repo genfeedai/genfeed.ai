@@ -27,7 +27,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@api/collections/credits/services/never-paid-state.util', () => ({
   readIsNeverPaid: vi.fn().mockResolvedValue(false),
 }));
-vi.mock('@libs/security/destination-guard', () => ({
+vi.mock('@libs/security/destination-guard', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@libs/security/destination-guard')
+  >()),
   resolveSafeDestination: vi.fn().mockResolvedValue({}),
 }));
 afterEach(() => {

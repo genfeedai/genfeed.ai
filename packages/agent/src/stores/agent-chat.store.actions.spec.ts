@@ -787,6 +787,61 @@ describe('agent-chat.store threads', () => {
   });
 });
 
+describe('agent-chat.store thread picture', () => {
+  const listed = {
+    ...makeThread('t-1'),
+    lastGeneratedAssetThumbnailUrl: 'https://cdn.test/portrait.webp',
+    lastGeneratedAssetUrl: 'https://cdn.test/portrait.png',
+  };
+  const stored = () => useAgentChatStore.getState().threads[0];
+
+  it.each(['updateThread', 'upsertThread'] as const)(
+    '%s drops the thumbnail of a picture that was replaced',
+    (writer) => {
+      useAgentChatStore.getState().setThreads([listed as never]);
+      const patch = { lastGeneratedAssetUrl: 'https://cdn.test/newer.png' };
+
+      if (writer === 'updateThread') {
+        useAgentChatStore.getState().updateThread('t-1', patch);
+      } else {
+        useAgentChatStore
+          .getState()
+          .upsertThread({ ...makeThread('t-1'), ...patch } as never);
+      }
+
+      expect(stored()).toMatchObject(patch);
+      expect(stored()?.lastGeneratedAssetThumbnailUrl).toBeNull();
+    },
+  );
+
+  it('keeps the thumbnail while the picture stays the same', () => {
+    useAgentChatStore.getState().setThreads([listed as never]);
+
+    useAgentChatStore.getState().updateThread('t-1', {
+      lastGeneratedAssetUrl: listed.lastGeneratedAssetUrl,
+    });
+    useAgentChatStore.getState().updateThread('t-1', { title: 'Renamed' });
+
+    expect(stored()?.lastGeneratedAssetThumbnailUrl).toBe(
+      listed.lastGeneratedAssetThumbnailUrl,
+    );
+  });
+
+  it('takes the thumbnail a patch brings with its picture', () => {
+    useAgentChatStore.getState().setThreads([listed as never]);
+
+    useAgentChatStore.getState().upsertThread({
+      ...makeThread('t-1'),
+      lastGeneratedAssetThumbnailUrl: 'https://cdn.test/newer.webp',
+      lastGeneratedAssetUrl: 'https://cdn.test/newer.png',
+    } as never);
+
+    expect(stored()?.lastGeneratedAssetThumbnailUrl).toBe(
+      'https://cdn.test/newer.webp',
+    );
+  });
+});
+
 describe('agent-chat.store memory entries', () => {
   it('set, add, and remove memory entries', () => {
     useAgentChatStore.getState().setMemoryEntries([makeMemoryEntry('mem-1')]);

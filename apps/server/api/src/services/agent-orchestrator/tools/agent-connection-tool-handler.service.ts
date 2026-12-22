@@ -102,6 +102,7 @@ export class AgentConnectionToolHandler {
     const platform = String(params.platform || '')
       .trim()
       .toLowerCase();
+    assertPlatformAvailable(platform);
     const returnTo = APP_ROUTES.AGENT.ROOT;
 
     if (platform && this.connectionRequests) {

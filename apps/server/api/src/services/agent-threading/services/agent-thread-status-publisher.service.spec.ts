@@ -5,6 +5,33 @@ const metrics = vi.hoisted(() => ({ count: vi.fn() }));
 vi.mock('@libs/websockets/agent-thread-status.metrics', () => ({
   countAgentThreadStatus: metrics.count,
 }));
+// The list reads are SQL, proved in agent-threads.list.postgres.spec.ts. Here
+// they answer from the same in-memory tables the engine writes.
+vi.mock(
+  '@api/collections/agent-threads/utils/agent-thread-list-reads.util',
+  () => ({
+    readLatestThreadExecutions: async () => new Map(),
+    readThreadAssetCandidates: async () => new Map(),
+    readThreadListSnapshots: async (
+      prisma: {
+        agentThreadSnapshot: {
+          findMany: (
+            args: unknown,
+          ) => Promise<{ data: Record<string, unknown>; threadId: string }[]>;
+        };
+      },
+      _organizationId: string,
+      threadIds: string[],
+    ) => {
+      const rows = await prisma.agentThreadSnapshot.findMany({
+        where: { threadId: { in: threadIds } },
+      });
+      return new Map(
+        rows.map(({ data, threadId }) => [threadId, { ...data, threadId }]),
+      );
+    },
+  }),
+);
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
     '@api/shared/testing/prisma-mock'
@@ -98,7 +125,6 @@ function createDatabase() {
       run(client),
     agentThread: { count: vi.fn().mockResolvedValue(1), findMany: vi.fn() },
     brand: { findMany: vi.fn().mockResolvedValue([]) },
-    ingredient: { findMany: vi.fn().mockResolvedValue([]) },
   };
 }
 

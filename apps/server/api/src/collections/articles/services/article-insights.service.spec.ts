@@ -75,6 +75,30 @@ describe('ArticleInsightsService', () => {
       return { replicateService, service };
     }
 
+    it('reads an analysis wrapped in a code fence', async () => {
+      const { service, replicateService } = buildService();
+      replicateService.generateTextCompletionSync.mockResolvedValue(
+        `\`\`\`json\n${validAiResponse}\n\`\`\``,
+      );
+      const patchArticle = vi.fn().mockResolvedValue(undefined);
+
+      const result = await service.analyzeVirality(
+        'article_1',
+        'user_1',
+        'org_1',
+        vi.fn().mockResolvedValue({
+          category: 'blog',
+          content: 'content',
+          id: 'article_1',
+          label: 'Title',
+          summary: 'summary',
+        }),
+        patchArticle,
+      );
+
+      expect(result.analysis.score).toBe(80);
+    });
+
     it('forwards a resolved BYOK key to the completion call', async () => {
       const { service, replicateService } = buildService();
       const findArticle = vi.fn().mockResolvedValue({

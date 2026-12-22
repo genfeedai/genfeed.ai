@@ -1,0 +1,305 @@
+{
+  "card": {
+    "actions": {
+      "copyPrompt": "Copier le prompt",
+      "disclosureOnly": "Publicité à titre informatif uniquement — remix impossible",
+      "inspectAd": "Inspecter {title}",
+      "openSource": "Ouvrir la source",
+      "remix": "Remixer",
+      "remixUnavailable": "Remix indisponible",
+      "saveAd": "Enregistrer la publicité",
+      "saveBrief": "Enregistrer le brief",
+      "savingBrief": "Enregistrement du brief…",
+      "selectedAsContext": "Sélectionné comme contexte",
+      "sendToAgent": "Demander à l'agent",
+      "unsaveAd": "Retirer la publicité enregistrée",
+      "useAsContext": "Utiliser comme contexte"
+    },
+    "notifications": {
+      "briefSaved": "Brief enregistré dans Exécutions de contenu",
+      "copyPromptFailed": "Échec de la copie du prompt",
+      "promptCopied": "Prompt copié",
+      "saveBriefFailed": "Échec de l'enregistrement du brief",
+      "selectBrand": "Sélectionnez une marque avant d'enregistrer un brief"
+    },
+    "select": "Sélectionner {title}",
+    "sourceStatus": {
+      "fallback": "Repli enregistré",
+      "live": "Source en direct"
+    },
+    "untitled": "Sans titre",
+    "metrics": {
+      "comments": "commentaires",
+      "likes": "mentions J’aime",
+      "mentions": "{count} mentions",
+      "shares": "partages",
+      "views": "vues"
+    },
+    "rank": "Rang n° {rank}",
+    "velocityPerHour": "{value}/h",
+    "paidBadge": "Payant",
+    "provenBadge": "Éprouvé",
+    "readOn": "Lu le",
+    "versions": "{count} versions",
+    "videoBadge": "Vidéo",
+    "reelBadge": "Reel",
+    "carousel": "Images de {title}",
+    "previousSlide": "Image précédente",
+    "nextSlide": "Image suivante",
+    "followingReason": "Source que vous suivez",
+    "savedReason": "Référence enregistrée",
+    "topicReason": "Sujet de marque : {topic}",
+    "brandReason": "Recherche liée à la marque",
+    "published": "Publié",
+    "observed": "Observé"
+  },
+  "desk": {
+    "filters": {
+      "origin": "Payant / Organique",
+      "origins": {
+        "all": "Tous",
+        "organic": "Organique",
+        "paid": "Payant"
+      },
+      "proven": "Éprouvé",
+      "provenOptions": {
+        "all": "Tous",
+        "proven": "Éprouvé ({days}j+ ou {versions}+ versions)"
+      },
+      "source": "Source",
+      "menu": "Filtres",
+      "clear": "Effacer les filtres",
+      "all": "Tous",
+      "activeCount": "{count, plural, one {# filtre actif} other {# filtres actifs}}",
+      "platforms": "Plateformes",
+      "contentType": "Type de contenu",
+      "sort": "Trier",
+      "types": {
+        "all": "Tous les types",
+        "video": "Vidéo",
+        "image": "Image",
+        "post": "Publication"
+      },
+      "sortOptions": {
+        "velocity": "Vélocité",
+        "virality": "Viralité",
+        "recency": "Récence",
+        "engagement": "Engagement",
+        "days_running": "Jours de diffusion"
+      }
+    },
+    "title": "Découverte",
+    "searchPlaceholder": "Rechercher dans le Desk",
+    "signalsLoading": "Chargement",
+    "signalsCount": "{count} signaux",
+    "viewToggle": {
+      "desk": "Desk",
+      "lightTable": "Table lumineuse"
+    },
+    "errors": {
+      "loadTitle": "Une source de découverte est indisponible",
+      "loadDescription": "Les signaux disponibles restent visibles. Réessayez pour lire les derniers résultats.",
+      "retry": "Réessayer",
+      "remixUnavailable": "Le remix n'est pas disponible pour cet élément."
+    },
+    "loading": "Chargement du Desk…",
+    "emptyState": {
+      "connectAccounts": "Connecter des comptes",
+      "followCreators": "Suivre des créateurs",
+      "checkSourceHealth": "Vérifier l'état des sources",
+      "filteredTitle": "Aucun signal correspondant",
+      "filteredDescription": "Aucun signal chargé ne correspond à ces filtres. Effacez-les pour retrouver le flux collecté.",
+      "clearFilters": "Effacer les filtres",
+      "collectedTitle": "Aucun signal de marque collecté",
+      "setupTitle": "Personnalisez votre flux de découverte",
+      "collectedDescription": "Aucune observation correspondante dans les sources configurées. Vérifiez leur état et la dernière synchronisation avant une nouvelle analyse.",
+      "setupDescription": "Suivez une source ou définissez des sujets de marque. Actualiser lit les résultats existants sans lancer d’analyse."
+    },
+    "selectionBar": {
+      "count": "{count} sélectionné(s)",
+      "remix": "Remixer {count}",
+      "clear": "Effacer",
+      "skippedRemix": "{count} éléments ignorés : le remix n'est pas disponible pour eux.",
+      "hints": {
+        "keyJ": "J",
+        "keyK": "K",
+        "moveLabel": "déplacer",
+        "keyX": "X",
+        "selectLabel": "sélectionner",
+        "keyR": "R",
+        "remixLabel": "remixer",
+        "keyEsc": "Échap",
+        "clearLabel": "effacer"
+      }
+    },
+    "streamers": {
+      "title": "Suivre des streamers",
+      "description": "Consultez quatre chaînes YouTube chaque heure. Comparez les vidéos des dernières 72 heures aux précédentes de la même chaîne.",
+      "follow": "Suivre et synchroniser les chaînes",
+      "loading": "Chargement des vidéos récentes…",
+      "failed": "Certaines chaînes n’ont pas été actualisées. Vérifiez les sources.",
+      "empty": "Aucune vidéo avec des vues ces dernières 72 heures.",
+      "views": "{count, number} vues",
+      "median": "{ratio}× la médiane",
+      "review": "Examiner",
+      "start": "Début (secondes)",
+      "end": "Fin (secondes)",
+      "search": "Trouver des publications récentes sur X",
+      "quote": "URL ou identifiant X (facultatif)",
+      "local": "Ajoutez la vidéo en local et vérifiez les droits audio avant publication. Seul le brief sera téléchargé.",
+      "approve": "Approuver et télécharger le brief Blender",
+      "range": "Vérifiez la plage horaire et le lien X éventuel."
+    },
+    "sourcesMenu": {
+      "imported": "Importée",
+      "followSource": "Suivre la source",
+      "manageSources": "Gérer les sources",
+      "syncAll": "Tout synchroniser",
+      "watchCompetitors": "Suivre des concurrents",
+      "manageSourcesDescription": "{count, plural, one {# source suivie pour cette marque.} other {# sources suivies pour cette marque.}}",
+      "noSourcesFollowed": "Aucune source suivie pour l'instant.",
+      "list": "Liste",
+      "search": "Recherche"
+    },
+    "tableHeaders": {
+      "select": "Sélectionner",
+      "author": "Auteur",
+      "content": "Contenu",
+      "source": "Source",
+      "velocity": "Vélocité",
+      "virality": "Viralité",
+      "engagement": "Engagement",
+      "published": "Publié",
+      "actions": "Actions"
+    },
+    "following": {
+      "title": "Abonnements",
+      "subtitle": "Une colonne par plateforme : toutes les publications des créateurs que vous suivez, des plus récentes aux plus anciennes",
+      "emptyTitle": "Suivez des créateurs pour construire votre deck",
+      "emptyDescription": "Chaque plateforme que vous suivez devient sa propre colonne, comme un TweetDeck pour chaque réseau social.",
+      "openSource": "Ouvrir l'original",
+      "remix": "Remixer",
+      "imported": "Importée",
+      "video": "Vidéo"
+    },
+    "sourcesLabel": "Sources de découverte",
+    "sourceTabs": {
+      "all": "Tout",
+      "trends": "Tendances publiques",
+      "imported": "Importées",
+      "ads": "Publicités concurrentes",
+      "outliers": "Outliers"
+    },
+    "forYou": "Pour vous",
+    "overviewDescription": "Sujets de marque, sources suivies et références enregistrées. Classement selon les compteurs disponibles depuis la publication, sans mesure de croissance.",
+    "browseMarket": "Voir les tendances du marché",
+    "editContext": "Modifier le contexte de marque",
+    "sourceFailureTitle": "{count, plural, one {# source suivie n’a pas pu se synchroniser} other {# sources suivies n’ont pas pu se synchroniser}}",
+    "sourceFailureDescription": "{sources}. Leurs publications précédentes restent dans le fil ; reconnectez-les depuis Sources.",
+    "readiness": {
+      "coverage": "Couverture des sources",
+      "locked": "Sources verrouillées",
+      "state": "État du flux",
+      "ready": "Prêt",
+      "waiting": "En attente"
+    },
+    "refresh": "Actualiser"
+  },
+  "hookRemix": {
+    "brand": "Marque",
+    "cancel": "Annuler",
+    "create": "Créer le remix",
+    "createFailed": "Impossible de créer le remix de hook",
+    "ctaClip": "Clip CTA",
+    "description": "Extrayez le hook viral de cette vidéo et combinez-le avec votre clip CTA pour créer un nouveau remix.",
+    "hookDuration": "Durée du hook : {seconds}s",
+    "loadingClips": "Chargement des clips...",
+    "seconds": "{seconds}s",
+    "selectBrand": "Sélectionnez une marque",
+    "selectBrandFirst": "Sélectionnez d’abord une marque",
+    "selectCtaClip": "Sélectionnez un clip CTA",
+    "source": "Source",
+    "sourceValue": "{title} par @{handle}",
+    "title": "Remix de hook",
+    "untitled": "Sans titre",
+    "views": "Vues"
+  },
+  "outliers": {
+    "empty": "Aucun outlier ne correspond à ces filtres",
+    "filters": {
+      "group": "Regrouper par",
+      "niche": "Niche",
+      "platform": "Plateforme",
+      "size": "Taille du compte",
+      "tier": "Ampleur du succès",
+      "type": "Type"
+    },
+    "footnote": "Le multiple correspond aux vues d'une publication divisées par la publication typique de son créateur : la médiane de ses 20 dernières publications datant de plus de 48 heures (le nombre entre parenthèses). Genfeed le calcule à partir des compteurs publics de la plateforme. YouTube s'ajoutera une fois son étape de conformité terminée.",
+    "groups": {
+      "creator": "Créateur",
+      "none": "Aucun regroupement"
+    },
+    "intro": "Publications récentes qui dépassent la publication typique de leur créateur. Cliquez sur une ligne pour l'ouvrir.",
+    "loadError": "Impossible de charger la liste des outliers",
+    "openOriginal": "Ouvrir l'original",
+    "platforms": {
+      "instagram": "Instagram",
+      "tiktok": "TikTok",
+      "youtube": "YouTube",
+      "twitter": "X"
+    },
+    "player": {
+      "summary": "{multiple} leur niveau habituel : {views} vues contre {median} en temps normal",
+      "terms": "Lue dans le lecteur propre à {platform}, avec sa marque et le nom du créateur. Genfeed conserve le lien et les chiffres, jamais le fichier vidéo. Chiffres relevés le {date}.",
+      "textTerms": "Les publications {platform} s'ouvrent sur {platform}, au nom du créateur. Genfeed conserve le lien, le début du texte et les chiffres. Chiffres relevés le {date}."
+    },
+    "columns": {
+      "multiple": "Multiple",
+      "niche": "Niche",
+      "platform": "Plateforme",
+      "posted": "Publié",
+      "tier": "Palier",
+      "typical": "Publication typique",
+      "post": "Publication",
+      "views": "Vues"
+    },
+    "remix": "Remixer pour ma marque",
+    "searchLabel": "Rechercher des outliers",
+    "searchPlaceholder": "Rechercher des outliers",
+    "tableLabel": "Publications outliers",
+    "tiers": {
+      "breakout": "Breakout, 10x ou plus",
+      "outlier": "Outlier, 3x ou plus"
+    },
+    "postBy": "Publication de {handle}",
+    "niches": {
+      "ai": "IA",
+      "beauty": "Beauté",
+      "business": "Business",
+      "education": "Éducation",
+      "entertainment": "Divertissement",
+      "fashion": "Mode",
+      "finance": "Finance",
+      "fitness": "Fitness",
+      "food": "Cuisine",
+      "gaming": "Jeux vidéo",
+      "health": "Santé",
+      "home": "Maison",
+      "lifestyle": "Lifestyle",
+      "parenting": "Parentalité",
+      "pets": "Animaux",
+      "travel": "Voyage"
+    },
+    "types": {
+      "post": "Publication",
+      "reel": "Reel",
+      "video": "Vidéo"
+    },
+    "sizes": {
+      "macro": "1 M d’abonnés ou plus",
+      "micro": "De 10 k à 100 k abonnés",
+      "mid": "De 100 k à 1 M d’abonnés",
+      "nano": "Moins de 10 k abonnés"
+    }
+  }
+}

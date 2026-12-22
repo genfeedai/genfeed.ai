@@ -45,7 +45,7 @@ function Review({
   video: StreamerVideo;
   posts: ISourcePost[];
 }) {
-  const t = useTranslations('common.trends.desk.streamers');
+  const t = useTranslations('pages.discoveryTrends.desk.streamers');
   const [start, setStart] = useState('0');
   const [end, setEnd] = useState('');
   const [quote, setQuote] = useState('');
@@ -131,7 +131,7 @@ export function StreamerWatchDialog({
   onSourcesChanged: () => Promise<void>;
   close: () => void;
 }) {
-  const t = useTranslations('common.trends.desk.streamers');
+  const t = useTranslations('pages.discoveryTrends.desk.streamers');
   const getService = useAuthedService((token: string) =>
     SocialSourcesService.getInstance(token),
   );

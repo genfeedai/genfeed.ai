@@ -4,10 +4,21 @@ import { Agent as HttpAgent, request as httpRequest } from 'node:http';
 import { Agent as HttpsAgent, request as httpsRequest } from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { Readable } from 'node:stream';
+import { domainToASCII } from 'node:url';
 
 const DEFAULT_MAX_REDIRECTS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const RESPONSE_WITHOUT_BODY_STATUSES = new Set([204, 205, 304]);
+
+const LOCAL_HOST_NAMES = new Set([
+  'instance-data',
+  'localhost',
+  'metadata.google',
+]);
+const LOCAL_HOST_SUFFIXES = ['.internal', '.local', '.localhost'];
+const EDGE_BRACKETS_PATTERN = /^\[|\]$/g;
+// The lookbehind makes a run of dots match from its first dot only.
+const TRAILING_DOTS_PATTERN = /(?<!\.)\.+$/;
 
 // Keep IPv4 and IPv6 ranges in separate lists. Node's BlockList internally
 // represents IPv4 as mapped IPv6, so combining them with ::ffff:0:0/96 would
@@ -201,6 +212,45 @@ export function isBlockedDestinationAddress(address: string): boolean {
     return BLOCKED_IPV6_DESTINATIONS.check(address, 'ipv6');
   }
   return true;
+}
+
+function canonicalizeLiteralHost(hostname: string): string {
+  const bare = hostname.replace(EDGE_BRACKETS_PATTERN, '').split('%')[0];
+  // domainToASCII applies the URL parser's host rules, so decimal, octal, hex,
+  // short and full-width spellings are classified as the address they name. It
+  // returns an empty string for a bare IPv6 literal.
+  return (domainToASCII(bare) || bare.toLowerCase()).replace(
+    TRAILING_DOTS_PATTERN,
+    '',
+  );
+}
+
+/**
+ * Spelling check only: true for a local or metadata name and for a literal
+ * address in a private or reserved range. It does not resolve DNS, so a public
+ * name passes and anything that fetches must still go through `safeFetch` or
+ * `resolveSafeDestination`.
+ */
+export function isBlockedLiteralHost(hostname: string): boolean {
+  const host = canonicalizeLiteralHost(hostname);
+  if (
+    LOCAL_HOST_NAMES.has(host) ||
+    LOCAL_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))
+  ) {
+    return true;
+  }
+
+  const family = isIP(host);
+  if (family === 0) {
+    return false;
+  }
+
+  // A URL that spells out any 169/8 address is refused. DNS answers are held
+  // only to the reserved link-local /16, because public CDNs use the rest.
+  return (
+    (family === 4 && host.startsWith('169.')) ||
+    isBlockedDestinationAddress(host)
+  );
 }
 
 function unwrapHostname(hostname: string): string {

@@ -1,6 +1,9 @@
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
-import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { TrackedLinksService } from '@api/collections/tracked-links/services/tracked-links.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -19,6 +22,9 @@ describe('TrackedLinksService', () => {
         create: vi.fn(),
         findFirst: vi.fn(),
       },
+      post: {
+        findFirst: vi.fn(),
+      },
       trackedLink: {
         findFirst: vi.fn(),
         update: vi.fn(),
@@ -31,6 +37,9 @@ describe('TrackedLinksService', () => {
         findFirst: vi.fn(),
       },
       ingredient: {
+        findFirst: vi.fn(),
+      },
+      post: {
         findFirst: vi.fn(),
       },
       trackedLink: {
@@ -395,7 +404,7 @@ describe('TrackedLinksService', () => {
     expect(prisma.trackedLink.create).not.toHaveBeenCalled();
   });
 
-  // SSRF / open-redirect: isBlockedRedirectHost must catch IPv6 forms that map
+  // SSRF / open-redirect: the host check must catch IPv6 forms that map
   // to or expand into loopback / link-local / unique-local ranges.
   it.each([
     'https://[::ffff:127.0.0.1]/callback', // IPv4-mapped IPv6 loopback (dotted)
@@ -403,7 +412,10 @@ describe('TrackedLinksService', () => {
     'https://[0:0:0:0:0:0:0:1]/callback', // fully expanded loopback
     'https://[fe80::1]/callback', // link-local
     'https://[fc00::1]/callback', // unique-local
-  ])('rejects internal-network IPv6 redirect target %s', async (url) => {
+    'https://[ff02::1]/callback', // multicast
+    'https://224.0.0.1/callback', // multicast
+    'https://service.internal/callback',
+  ])('rejects internal-network redirect target %s', async (url) => {
     const { prisma, service } = makeService();
     prisma.trackedLink.findFirst.mockResolvedValue(null);
 
@@ -629,13 +641,59 @@ describe('TrackedLinksService', () => {
     });
   });
 
-  describe.each(OUTSIDE_CALLERS)('for %s', (_name, caller) => {
-    const links = [
-      { id: 'yt', platform: 'youtube' },
-      { id: 'x', platform: 'twitter' },
-      { id: 'bio', platform: null },
-    ];
+  const youtubeChannelPost = {
+    credential: { platform: 'YOUTUBE' },
+    credentialId: 'cred-yt',
+    platform: null,
+  };
+  const links = [
+    { id: 'yt', platform: 'youtube' },
+    { id: 'x', platform: 'twitter' },
+    { id: 'bio', platform: null },
+    {
+      id: 'yt-post',
+      platform: null,
+      post: { credentialId: null, platform: 'youtube' },
+      postId: 'post-1',
+    },
+    {
+      id: 'yt-channel',
+      platform: null,
+      post: youtubeChannelPost,
+      postId: 'post-2',
+    },
+    {
+      id: 'x-post',
+      platform: null,
+      post: {
+        credential: { platform: 'TWITTER' },
+        credentialId: 'cred-x',
+        platform: 'twitter',
+      },
+      postId: 'post-3',
+    },
+  ];
 
+  it.each(IN_APP_CALLERS)(
+    'keeps YouTube links for %s',
+    async (_name, caller) => {
+      const { prisma, service } = makeService();
+      prisma.trackedLink.findMany.mockImplementation(async ({ where }) =>
+        rowsMatchingPlatformWhere(links, where),
+      );
+      prisma.trackedLink.findFirst.mockResolvedValue(links[4]);
+      prisma.post.findFirst.mockResolvedValue(youtubeChannelPost);
+
+      await runWithActionOrigin(caller, async () => {
+        expect(await service.getContentLinks('content-1', 'org-1')).toEqual(
+          links,
+        );
+        expect(await service.getById('yt-channel', 'org-1')).toEqual(links[4]);
+      });
+    },
+  );
+
+  describe.each(OUTSIDE_CALLERS)('for %s', (_name, caller) => {
     it('lists every link but the YouTube ones', async () => {
       const { prisma, service } = makeService();
       prisma.trackedLink.findMany.mockImplementation(async ({ where }) =>
@@ -651,10 +709,10 @@ describe('TrackedLinksService', () => {
           {},
           { limit: 10, page: 1 },
         );
-        expect(page.docs.map(({ id }) => id)).toEqual(['x', 'bio']);
-        expect(page.totalDocs).toBe(2);
+        expect(page.docs.map(({ id }) => id)).toEqual(['x', 'bio', 'x-post']);
+        expect(page.totalDocs).toBe(3);
         const content = await service.getContentLinks('content-1', 'org-1');
-        expect(content.map(({ id }) => id)).toEqual(['x', 'bio']);
+        expect(content.map(({ id }) => id)).toEqual(['x', 'bio', 'x-post']);
       });
     });
 
@@ -678,6 +736,59 @@ describe('TrackedLinksService', () => {
         runWithActionOrigin(caller, () => service.delete('yt', 'org-1')),
       ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
       expect(prisma.trackedLink.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses a link whose post is on a YouTube channel', async () => {
+      const { prisma, service, transaction } = makeService();
+      prisma.trackedLink.findFirst.mockResolvedValue(links[4]);
+      prisma.post.findFirst.mockResolvedValue(youtubeChannelPost);
+      transaction.trackedLink.updateMany.mockResolvedValue({ count: 1 });
+      transaction.trackedLink.findFirst.mockResolvedValue(links[4]);
+      transaction.post.findFirst.mockResolvedValue(youtubeChannelPost);
+
+      const attempts: Array<() => Promise<unknown>> = [
+        () => service.getById('yt-channel', 'org-1'),
+        () => service.update('yt-channel', 'org-1', { title: 'New' }),
+        () => service.delete('yt-channel', 'org-1'),
+      ];
+      for (const attempt of attempts) {
+        await expect(
+          runWithActionOrigin(caller, attempt),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      }
+      expect(prisma.trackedLink.updateMany).not.toHaveBeenCalled();
+      expect(prisma.post.findFirst.mock.calls[0]?.[0]?.where).toEqual({
+        id: 'post-2',
+        organizationId: 'org-1',
+      });
+    });
+
+    it('creates no link for YouTube', async () => {
+      const { prisma, service } = makeService();
+      prisma.brand.findFirst.mockResolvedValue({ id: 'brand-1' });
+      prisma.post.findFirst.mockResolvedValue({
+        ...youtubeChannelPost,
+        id: 'post-2',
+      });
+      const create = (target: { platform?: string; postId?: string }) =>
+        runWithActionOrigin(caller, () =>
+          service.generateTrackingLink(
+            {
+              brandId: 'brand-1',
+              url: 'https://example.com',
+              ...target,
+            } as Parameters<typeof service.generateTrackingLink>[0],
+            'org-1',
+          ),
+        );
+
+      await expect(create({ platform: 'youtube' })).rejects.toBeInstanceOf(
+        YoutubeAppOnlyException,
+      );
+      await expect(create({ postId: 'post-2' })).rejects.toBeInstanceOf(
+        YoutubeAppOnlyException,
+      );
+      expect(prisma.trackedLink.create).not.toHaveBeenCalled();
     });
 
     it('still deletes a link for another network', async () => {

@@ -27,6 +27,7 @@ import {
   CACHE_TAGS,
 } from '@api/common/constants/cache-patterns.constants';
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
+import { MembershipAccessCacheService } from '@api/common/services/membership-access-cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   BaseService,
@@ -111,6 +112,7 @@ export class ApiKeysService extends BaseService<
     private readonly configService: ConfigService,
     private readonly redisService: RedisService,
     private readonly cacheInvalidationService: CacheInvalidationService,
+    private readonly membershipAccessCacheService: MembershipAccessCacheService,
   ) {
     super(prisma, 'apiKey', logger);
   }
@@ -738,6 +740,19 @@ export class ApiKeysService extends BaseService<
     return (await this.hasActiveMembership(apiKey.userId, active))
       ? active
       : apiKey.organizationId;
+  }
+
+  /**
+   * Whether a key's owner may still act in the organization. A key grants
+   * nothing on its own, so both API authentication and OAuth refresh ask this.
+   * Cached; `UserAccessCacheService.invalidateAll` drops the answer.
+   */
+  isActiveMember(userId: string, organizationId: string): Promise<boolean> {
+    return this.membershipAccessCacheService.isActiveMember(
+      userId,
+      organizationId,
+      () => this.hasActiveMembership(userId, organizationId),
+    );
   }
 
   // Organization is a root model, so this relation-filtered read does not

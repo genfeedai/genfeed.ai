@@ -1,8 +1,11 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { BrandRemixRunPlanningService } from '@api/collections/content-runs/services/brand-remix-run-planning.service';
 import type { StoryboardRunCapabilitiesService } from '@api/collections/content-runs/services/storyboard-run-capabilities.service';
 import { StoryboardRunStoreService } from '@api/collections/content-runs/services/storyboard-run-store.service';
 import { StoryboardRunsService } from '@api/collections/content-runs/services/storyboard-runs.service';
 import { StoryboardSourceService } from '@api/collections/content-runs/services/storyboard-source.service';
+import { visibleContentRunWhere } from '@api/collections/content-runs/utils/youtube-content-run.util';
 import type { StoryboardRunConfig } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
@@ -171,6 +174,26 @@ describe('Durable storyboard creation', () => {
     ).rejects.toThrow('different storyboard');
     expect(create).toHaveBeenCalledTimes(1);
   });
+  it.each(OUTSIDE_CALLERS)(
+    'does not replay a YouTube storyboard to %s',
+    async (_caller, origin) => {
+      const { service, findFirst } = setup();
+      await service.create('org-1', 'brand-1', 'user-1', input);
+      const saved = await findFirst();
+      Object.assign(saved?.config.sourceSnapshot ?? {}, {
+        platform: 'youtube',
+      });
+
+      await expect(
+        runWithActionOrigin(origin, () =>
+          service.create('org-1', 'brand-1', 'user-1', input),
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'youtube_app_only' },
+        status: 403,
+      });
+    },
+  );
   it('scopes lookup to org, brand, canonical user ID, live record and request UUID', async () => {
     const { service, findFirst } = setup();
     await service.create('org-1', 'brand-1', 'user-1', input);
@@ -321,4 +344,36 @@ describe('Storyboard run list', () => {
       }),
     );
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves YouTube storyboards out of the list for %s',
+    (_caller, origin) =>
+      runWithActionOrigin(origin, async () => {
+        const findMany = vi.fn().mockResolvedValue([]);
+        const service = new StoryboardRunsService(
+          { contentRun: { findMany } } as never,
+          {} as never,
+          {} as never,
+          {} as never,
+          {} as never,
+          { warn: vi.fn() } as never,
+          {} as never,
+        );
+
+        await service.list('org-1', 'brand-1', {});
+
+        expect(findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: {
+              ...visibleContentRunWhere({
+                brandId: 'brand-1',
+                contract: 'storyboard-run',
+              }),
+              isDeleted: false,
+              organizationId: 'org-1',
+            },
+          }),
+        );
+      }),
+  );
 });

@@ -128,7 +128,8 @@ for (const viewport of VIEWPORTS) {
 }
 
 for (const viewport of VIEWPORTS) {
-  test(`the three starter cards stay in one row (${viewport.name})`, async ({
+  const stacked = viewport.name === 'phone';
+  test(`the three starter cards stay in one ${stacked ? 'column' : 'row'} (${viewport.name})`, async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize(viewport);
@@ -144,6 +145,12 @@ for (const viewport of VIEWPORTS) {
         return { x, y };
       }),
     );
+    if (stacked) {
+      expect(new Set(boxes.map((box) => Math.round(box.x))).size).toBe(1);
+      expect(boxes[0].y).toBeLessThan(boxes[1].y);
+      expect(boxes[1].y).toBeLessThan(boxes[2].y);
+      return;
+    }
     expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
     expect(boxes[0].x).toBeLessThan(boxes[1].x);
     expect(boxes[1].x).toBeLessThan(boxes[2].x);

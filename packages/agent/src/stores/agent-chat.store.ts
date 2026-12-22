@@ -47,6 +47,7 @@ import {
   buildAgentGenerationSetupScope,
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
 import { create } from 'zustand';
+import { mergeThreadPatch } from './agent-chat.store.thread-picture';
 import {
   resolveActiveThreadPatch,
   resolveSnoozePatch,
@@ -1514,8 +1515,7 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
           state.threads.map((thread) =>
             thread.id === threadId
               ? {
-                  ...thread,
-                  ...update,
+                  ...mergeThreadPatch(thread, update),
                   updatedAt:
                     update.updatedAt ??
                     update.lastActivityAt ??
@@ -1540,7 +1540,7 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
           existingIndex === -1
             ? [thread, ...state.threads]
             : state.threads.map((item, index) =>
-                index === existingIndex ? { ...item, ...thread } : item,
+                index === existingIndex ? mergeThreadPatch(item, thread) : item,
               );
 
         return { threads: sortThreads(next) };

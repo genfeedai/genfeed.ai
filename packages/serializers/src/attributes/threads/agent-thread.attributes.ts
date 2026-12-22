@@ -9,6 +9,7 @@ export const agentThreadAttributes = createEntityAttributes([
   'contextVersion',
   'lastActivityAt',
   'lastAssistantPreview',
+  'lastGeneratedAssetThumbnailUrl',
   'lastGeneratedAssetUrl',
   'organizationId',
   'pendingInputCount',

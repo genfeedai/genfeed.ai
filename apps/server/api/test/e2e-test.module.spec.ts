@@ -61,6 +61,7 @@ import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tok
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { BetterAuthIdentityCacheService } from '@api/common/services/better-auth-identity-cache.service';
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
+import { MembershipAccessCacheService } from '@api/common/services/membership-access-cache.service';
 import { RequestContextCacheService } from '@api/common/services/request-context-cache.service';
 import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
@@ -135,6 +136,7 @@ describe('E2E fixture contracts', () => {
       RequestContextCacheService,
       AccessBootstrapCacheService,
       BetterAuthIdentityCacheService,
+      MembershipAccessCacheService,
       UserAccessCacheService,
     ];
     const configuredBrandTokens =

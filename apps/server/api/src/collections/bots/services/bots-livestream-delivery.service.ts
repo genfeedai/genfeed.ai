@@ -5,9 +5,9 @@ import type {
 } from '@api/collections/bots/schemas/bot.schema';
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { scopedWhere } from '@api/index';
+import { createYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
-import { youtube as createYoutubeClient } from '@googleapis/youtube';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -130,7 +130,7 @@ export class BotsLivestreamDeliveryService {
       refresh_token: credential.refreshToken || undefined,
     });
 
-    const youtube = createYoutubeClient({
+    const youtube = await createYoutubeClient({
       auth,
       version: 'v3',
     });

@@ -21,6 +21,7 @@ import type {
   WebsiteScrapingResult,
   WebsiteStylesheetEvidence,
 } from '@api/services/brand-scraper/interfaces/brand-scraper.interfaces';
+import { loadMarkup } from '@api/shared/utils/load-markup/load-markup.util';
 import type {
   IBrandKitDiagnostic,
   IBrandKitSourceEvidence,
@@ -29,7 +30,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { isBrandKitGuidanceNoise } from '@genfeedai/helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import * as cheerio from 'cheerio';
+import type * as cheerio from 'cheerio';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const HEX_COLORS_PATTERN = /#(?:[0-9a-fA-F]{3}){1,2}\b/g;
@@ -80,7 +81,7 @@ export class BrandWebsiteParserService {
     sourceUrl: string,
     stylesheets: WebsiteStylesheetEvidence[] = [],
   ): WebsiteScrapingResult {
-    return this.extractFromDom(cheerio.load(html), sourceUrl, stylesheets);
+    return this.extractFromDom(loadMarkup(html), sourceUrl, stylesheets);
   }
 
   /**
@@ -404,7 +405,7 @@ export class BrandWebsiteParserService {
   }
 
   extractStylesheetUrls(html: string, sourceUrl: string): string[] {
-    const $ = cheerio.load(html);
+    const $ = loadMarkup(html);
     const urls: string[] = [];
     $('link[rel][href]').each((_i, el) => {
       if (

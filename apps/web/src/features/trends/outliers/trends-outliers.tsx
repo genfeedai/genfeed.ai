@@ -77,8 +77,8 @@ function onlyOne<Value extends string>(
 export default function TrendsOutliers({
   onSourceChange,
 }: TrendsOutliersProps) {
-  const translate = useTranslations('common.trends.outliers');
-  const translateDesk = useTranslations('common.trends.desk');
+  const translate = useTranslations('pages.discoveryTrends.outliers');
+  const translateDesk = useTranslations('pages.discoveryTrends.desk');
   const translateTotal = useTranslations('ui.listTotals');
 
   const remix = useOptionalDiscoveryRemix();

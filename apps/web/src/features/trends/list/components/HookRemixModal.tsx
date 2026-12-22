@@ -55,7 +55,7 @@ export default function HookRemixModal({
   onSubmit,
   onClose,
 }: ModalHookRemixProps) {
-  const translate = useTranslations('common.trends.hookRemix');
+  const translate = useTranslations('pages.discoveryTrends.hookRemix');
   const { brands, brandId: contextBrandId } = useBrand();
 
   const [selectedBrandId, setSelectedBrandId] = useState(contextBrandId);

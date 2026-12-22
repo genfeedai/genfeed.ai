@@ -1,4 +1,5 @@
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import { unwrapFencedJson } from '@genfeedai/helpers';
 /**
  * Articles Content Service
  * Handles AI-powered content generation:
@@ -421,7 +422,9 @@ export class ArticlesContentService {
     parseFailureLabel: string,
   ): ArticleGenerationResponse {
     try {
-      return JSON.parse(responseText) as ArticleGenerationResponse;
+      return JSON.parse(
+        unwrapFencedJson(responseText),
+      ) as ArticleGenerationResponse;
     } catch (parseError) {
       this.logger.error(parseFailureLabel, {
         parseError,

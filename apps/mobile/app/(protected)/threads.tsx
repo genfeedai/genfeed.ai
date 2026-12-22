@@ -223,7 +223,14 @@ export default function Threads() {
             key={thread.id}
             name={name}
             onPress={() => open(thread.id, name)}
-            picture={<ThreadPicture uri={thread.lastGeneratedAssetUrl} />}
+            picture={
+              <ThreadPicture
+                uri={
+                  thread.lastGeneratedAssetThumbnailUrl ??
+                  thread.lastGeneratedAssetUrl
+                }
+              />
+            }
             status={threadStatus(thread)}
           />
         );

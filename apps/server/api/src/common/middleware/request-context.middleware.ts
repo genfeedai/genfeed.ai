@@ -3,11 +3,13 @@ import { OrganizationSettingsService } from '@api/collections/organization-setti
 import {
   buildRcKey,
   buildRcKeysSetKey,
+  buildRcOrganizationKeysSetKey,
   RC_KEYS_SET_TTL,
   RC_PREFIX,
   RC_TTL,
 } from '@api/common/constants/request-context-cache.constants';
 import { IRequestContext } from '@api/common/interfaces/request-context.interface';
+import { storeRedisSnapshot } from '@api/common/services/redis-cache-snapshot.helper';
 import { isAdminIpAllowed } from '@api/helpers/utils/admin-ip-allowlist/admin-ip-allowlist.util';
 import { isLocalIdentityPeer } from '@api/helpers/utils/local-identity/local-identity-peer.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -180,13 +182,18 @@ export class RequestContextMiddleware implements NestMiddleware {
       req.context = requestContext;
 
       if (publisher) {
-        const keysSetKey = buildRcKeysSetKey(userId);
         try {
-          await Promise.all([
-            publisher.setex(cacheKey, RC_TTL, JSON.stringify(requestContext)),
-            publisher.sadd(keysSetKey, cacheKey),
-            publisher.expire(keysSetKey, RC_KEYS_SET_TTL),
-          ]);
+          await storeRedisSnapshot(
+            publisher,
+            cacheKey,
+            [
+              buildRcKeysSetKey(userId),
+              buildRcOrganizationKeysSetKey(organizationId),
+            ],
+            RC_TTL,
+            RC_KEYS_SET_TTL,
+            requestContext,
+          );
         } catch (error: unknown) {
           this.logger.error(
             'RequestContextMiddleware cache write failed',

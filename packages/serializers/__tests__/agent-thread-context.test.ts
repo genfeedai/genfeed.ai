@@ -8,6 +8,7 @@ describe('agent thread context serialization', () => {
         'brandId',
         'brandLabel',
         'contextVersion',
+        'lastGeneratedAssetThumbnailUrl',
         'lastGeneratedAssetUrl',
         'organizationId',
       ]),
