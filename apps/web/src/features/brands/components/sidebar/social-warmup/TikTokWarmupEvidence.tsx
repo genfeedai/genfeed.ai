@@ -1,11 +1,13 @@
 'use client';
 
+import { CardGap, CardPadding } from '@genfeedai/contracts';
 import {
   tiktokProfileValueSchema,
   tiktokPublicVideosValueSchema,
   tiktokStatisticsValueSchema,
 } from '@genfeedai/contracts/api-types/contracts/tiktok-authorized-signals.contract';
 import type { SocialWarmupCheckItemProps } from '@props/social/social-warmup-program.props';
+import Card from '@ui/card/Card';
 import { useLocale, useTranslations } from 'next-intl';
 import { z } from 'zod';
 
@@ -100,10 +102,12 @@ export default function TikTokWarmupEvidence({
       video.videoDescription ||
       translate('video', { id: video.id });
     return (
-      <section
+      <Card
         aria-label={title}
-        className="space-y-2 rounded-md border border-border p-3"
+        as="section"
+        gap={CardGap.SM}
         key={video.id}
+        padding={CardPadding.SM}
       >
         <h5 className="break-words font-medium text-foreground">
           {video.shareUrl ? (
@@ -125,7 +129,7 @@ export default function TikTokWarmupEvidence({
           ['comments', count(video.commentCount)],
           ['shares', count(video.shareCount)],
         ])}
-      </section>
+      </Card>
     );
   });
 }

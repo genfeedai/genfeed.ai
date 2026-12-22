@@ -309,6 +309,48 @@ describe('SocialWarmupProgram', () => {
     });
   });
 
+  it('shows the counts TikTok returned inside the opened check', () => {
+    hookState.data = createEnrollment({
+      signals: [
+        {
+          brandId: 'brand-1',
+          createdAt: '2026-08-14T11:00:00.000Z',
+          enrollmentId: 'enrollment-1',
+          evidence: { value: { followerCount: 1234, videoCount: 7 } },
+          id: 'signal-statistics',
+          isDeleted: false,
+          key: 'profile-statistics-snapshot',
+          observedAt: '2026-08-14T11:00:00.000Z',
+          organizationId: 'org-1',
+          source: SocialWarmupSignalSource.PLATFORM,
+          status: SocialWarmupSignalStatus.AVAILABLE,
+          updatedAt: '2026-08-14T11:00:00.000Z',
+        },
+      ],
+    });
+
+    render(
+      <SocialWarmupProgram
+        connection={{
+          credentialId: 'credential-1',
+          platform: CredentialPlatform.TIKTOK,
+        }}
+        health={health}
+      />,
+    );
+    openFullBlueprint();
+
+    const check = within(
+      screen.getByRole('article', { name: 'Snapshot profile statistics' }),
+    );
+    fireEvent.click(check.getByRole('button'));
+
+    expect(check.getByText('Followers').nextElementSibling).toHaveTextContent(
+      '1,234',
+    );
+    expect(check.getByText('Videos').nextElementSibling).toHaveTextContent('7');
+  });
+
   it('offers one Reconnect when the connection limits what Genfeed can detect', () => {
     hookState.data = createEnrollment({
       signals: [
