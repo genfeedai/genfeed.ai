@@ -151,9 +151,12 @@
       "loadRolesFailed": "Impossible de charger les rôles. Veuillez réessayer.",
       "allBrands": "Toutes les marques",
       "allBrandsHint": "Les propriétaires et les administrateurs ont accès à toutes les marques. Les affectations sont conservées pour les futurs changements de rôle.",
-      "brandSelectionHint": "Aucune sélection donne accès à toutes les marques.",
+      "brandSelectionHint": "Sans marque sélectionnée, ce membre ne peut en ouvrir aucune.",
       "membersTitle": "Membres",
-      "inviteMember": "Inviter un membre"
+      "inviteMember": "Inviter un membre",
+      "noBrands": "Aucune marque",
+      "assignBrands": "Attribuer des marques",
+      "selfHostedBrandsHint": "Sur cette installation, chaque membre a accès à toutes les marques."
     },
     "search": "Rechercher des membres"
   },

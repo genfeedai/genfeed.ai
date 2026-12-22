@@ -1946,7 +1946,12 @@
     "editMemberBrands": "Edit Member Brands",
     "brands": "Brands",
     "save": "Save",
-    "assignAccountsTo": "Assign accounts to <strong>{name}</strong>"
+    "assignAccountsTo": "Assign brands to <strong>{name}</strong>",
+    "allBrands": "All brands",
+    "newBrandsHint": "Brands you add later are not included. Assign them to the member afterwards.",
+    "pickBrand": "Pick at least one brand.",
+    "adminBrandsHint": "Owners and admins can access all brands.",
+    "selfHostedBrandsHint": "Every member can access all brands on this installation."
   },
   "modalPostFields": {
     "connectAccountToEnable": "Connect account to enable",

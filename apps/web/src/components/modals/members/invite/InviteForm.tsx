@@ -1,7 +1,9 @@
 'use client';
 
 import type { InviteMemberSchema } from '@genfeedai/client/schemas';
+import { isSelfHostedDeployment } from '@genfeedai/config/deployment';
 import { ButtonVariant } from '@genfeedai/contracts';
+import { hasAllBrandAccess } from '@genfeedai/contracts/constants';
 import type { IBrand, IRole } from '@genfeedai/contracts/interfaces';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
@@ -9,6 +11,7 @@ import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
 import { Form, FormRow } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { FormInput } from '@ui/primitives/input.form';
 import { FormSelectField } from '@ui/primitives/select.form';
 
@@ -24,11 +27,13 @@ export type InviteFormProps = {
   roles: IRole[];
   brands: IBrand[];
   selectedBrandIds: string[];
+  invitedRoleKey: string | undefined;
   isLoadingRoles: boolean;
   isSubmitting: boolean;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   onSetRole: (value: string) => void;
   onToggleBrand: (brandId: string, isChecked: boolean) => void;
+  onToggleAllBrands: (isChecked: boolean) => void;
   onCancel: () => void;
 };
 
@@ -39,14 +44,30 @@ export default function InviteForm({
   roles,
   brands,
   selectedBrandIds,
+  invitedRoleKey,
   isLoadingRoles,
   isSubmitting,
   onSubmit,
   onSetRole,
   onToggleBrand,
+  onToggleAllBrands,
   onCancel,
 }: InviteFormProps) {
   const translate = useTranslations('ui.modalInvite');
+  const isSelfHosted = isSelfHostedDeployment();
+  const roleHasAllBrands = hasAllBrandAccess(invitedRoleKey);
+  // A hosted member outside owner and admin reaches only the brands picked
+  // here; an organization with no brand yet has none to pick.
+  const isBrandChoiceMissing =
+    !isSelfHosted &&
+    !roleHasAllBrands &&
+    brands.length > 0 &&
+    selectedBrandIds.length === 0;
+  const brandsHint = isSelfHosted
+    ? translate('selfHostedBrandsHint')
+    : roleHasAllBrands
+      ? translate('adminBrandsHint')
+      : translate('newBrandsHint');
 
   return (
     <Form ref={formRef} onSubmit={onSubmit}>
@@ -99,6 +120,16 @@ export default function InviteForm({
 
       {brands.length > 0 && (
         <FormControl label={translate('brands')}>
+          {!isSelfHosted ? (
+            <Checkbox
+              name="invite-all-brands"
+              label={translate('allBrands')}
+              isChecked={brands.every((brand) =>
+                selectedBrandIds.includes(brand.id),
+              )}
+              onChange={(e) => onToggleAllBrands(e.target.checked)}
+            />
+          ) : null}
           <div className="max-h-48 space-y-1 overflow-y-auto">
             {brands.map((brand) => (
               <Checkbox
@@ -110,6 +141,10 @@ export default function InviteForm({
               />
             ))}
           </div>
+          <InlineMessage tone="muted">{brandsHint}</InlineMessage>
+          {isBrandChoiceMissing ? (
+            <InlineMessage tone="muted">{translate('pickBrand')}</InlineMessage>
+          ) : null}
         </FormControl>
       )}
 
@@ -129,7 +164,9 @@ export default function InviteForm({
           }
           variant={ButtonVariant.DEFAULT}
           isLoading={isSubmitting}
-          isDisabled={!formState.isValid || isLoadingRoles}
+          isDisabled={
+            !formState.isValid || isLoadingRoles || isBrandChoiceMissing
+          }
         />
       </ModalActions>
     </Form>

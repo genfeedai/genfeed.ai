@@ -1946,7 +1946,12 @@
     "editMemberBrands": "Marken des Mitglieds bearbeiten",
     "brands": "Marken",
     "save": "Speichern",
-    "assignAccountsTo": "Weisen Sie <strong>{name}</strong> Konten zu"
+    "assignAccountsTo": "<strong>{name}</strong> Marken zuweisen",
+    "allBrands": "Alle Marken",
+    "newBrandsHint": "Später hinzugefügte Marken sind nicht enthalten. Weisen Sie sie dem Mitglied danach zu.",
+    "pickBrand": "Wählen Sie mindestens eine Marke aus.",
+    "adminBrandsHint": "Inhaber und Admins haben Zugriff auf alle Marken.",
+    "selfHostedBrandsHint": "In dieser Installation hat jedes Mitglied Zugriff auf alle Marken."
   },
   "modalPostFields": {
     "connectAccountToEnable": "Konto verbinden, um zu aktivieren",

@@ -23,9 +23,12 @@
       "loadRolesFailed": "Could not load roles. Please try again.",
       "allBrands": "All brands",
       "allBrandsHint": "Owners and admins can access all brands. Assignments are kept for future role changes.",
-      "brandSelectionHint": "No selection gives access to all brands.",
+      "brandSelectionHint": "With no brand selected, this member cannot open any.",
       "membersTitle": "Members",
-      "inviteMember": "Invite Member"
+      "inviteMember": "Invite Member",
+      "noBrands": "No brands",
+      "assignBrands": "Assign brands",
+      "selfHostedBrandsHint": "Every member can access all brands on this installation."
     },
     "search": "Search members"
   },

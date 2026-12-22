@@ -151,9 +151,12 @@
       "loadRolesFailed": "Rollen konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
       "allBrands": "Alle Marken",
       "allBrandsHint": "Inhaber und Admins haben Zugriff auf alle Marken. Zuweisungen bleiben für künftige Rollenänderungen erhalten.",
-      "brandSelectionHint": "Ohne Auswahl besteht Zugriff auf alle Marken.",
+      "brandSelectionHint": "Ohne ausgewählte Marke kann dieses Mitglied keine öffnen.",
       "membersTitle": "Mitglieder",
-      "inviteMember": "Mitglied einladen"
+      "inviteMember": "Mitglied einladen",
+      "noBrands": "Keine Marken",
+      "assignBrands": "Marken zuweisen",
+      "selfHostedBrandsHint": "In dieser Installation hat jedes Mitglied Zugriff auf alle Marken."
     },
     "search": "Mitglieder durchsuchen"
   },

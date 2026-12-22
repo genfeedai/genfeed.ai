@@ -1946,7 +1946,12 @@
     "editMemberBrands": "Modifier les marques du membre",
     "brands": "Marques",
     "save": "Enregistrer",
-    "assignAccountsTo": "Attribuez des comptes à <strong>{name}</strong>"
+    "assignAccountsTo": "Attribuer des marques à <strong>{name}</strong>",
+    "allBrands": "Toutes les marques",
+    "newBrandsHint": "Les marques ajoutées plus tard ne sont pas incluses. Attribuez-les ensuite au membre.",
+    "pickBrand": "Choisissez au moins une marque.",
+    "adminBrandsHint": "Les propriétaires et les administrateurs ont accès à toutes les marques.",
+    "selfHostedBrandsHint": "Sur cette installation, chaque membre a accès à toutes les marques."
   },
   "modalPostFields": {
     "connectAccountToEnable": "Connectez le compte pour l’activer",
