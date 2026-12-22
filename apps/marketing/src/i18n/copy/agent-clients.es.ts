@@ -196,7 +196,7 @@ export const AGENT_CLIENTS_COPY_ES: AgentClientsCopy = {
     othersDescription: 'Conecta tu agente a tu espacio de trabajo de Genfeed.',
     othersTitle: 'Usa Genfeed con otros agentes de IA',
     platformsDescription: (name) =>
-      `${name} redacta y programa para cada canal que conectes en Genfeed, y publica con tu visto bueno.`,
+      `${name} redacta y programa para los canales que conectes en Genfeed, y publica con tu visto bueno. YouTube está disponible solo en la aplicación de Genfeed.`,
     platformsTitle: (name) => `¿En qué plataformas puede publicar ${name}?`,
     signUp: 'Empieza a crear',
     title: (name) => `Genfeed para ${name}`,
@@ -337,7 +337,7 @@ export const AGENT_CLIENTS_COPY_ES: AgentClientsCopy = {
       'Redacta tres publicaciones de LinkedIn a partir de mi último artículo del blog y déjalas en revisión.',
       'Genera un vídeo de producto vertical para TikTok y prográmalo para el viernes a las 9.',
       'Muestra las publicaciones con mejor rendimiento de la semana pasada en mis canales conectados.',
-      'Convierte la transcripción de este pódcast en un hilo de X y un guion de YouTube Shorts.',
+      'Convierte la transcripción de este pódcast en un hilo de X y un guion de TikTok.',
     ],
     faq: {
       apiKey: (name) =>
@@ -352,7 +352,7 @@ export const AGENT_CLIENTS_COPY_ES: AgentClientsCopy = {
         'Puedes crear una cuenta y configurar tu marca sin coste. Generar y publicar empieza con tu primer pago: 5 $ por 10 $ en créditos, o una tarifa mensual; consulta https://genfeed.ai/es/pricing.',
       publish: (name) => `¿Puede ${name} publicar sin mi aprobación?`,
       publishAnswer: (name) =>
-        `Por defecto, los borradores esperan tu revisión en Genfeed. Para programar o publicar, ${name} tiene que confirmarlo antes contigo en el chat. Genfeed no puede comprobar que lo haya hecho, salvo en YouTube y los boletines, que siempre necesitan tu aprobación en Genfeed. Para exigirlo en todos los canales, activa en la marca que una persona apruebe cada publicación, o conéctate con una clave de API que solo permita borradores.`,
+        `Por defecto, los borradores esperan tu revisión en Genfeed. Para programar o publicar, ${name} tiene que confirmarlo antes contigo en el chat. Genfeed no puede comprobar que lo haya hecho, salvo en los boletines, que siempre necesitan tu aprobación en Genfeed. Para exigirlo en todos los canales, activa en la marca que una persona apruebe cada publicación, o conéctate con una clave de API que solo permita borradores.`,
       source: '¿Dónde está el código fuente y la guía de configuración?',
       sourceAnswer: (repository, docs) =>
         `El repositorio del agente es ${repository}. La conexión, OAuth, las claves de API y los alcances están documentados en ${docs}.`,

@@ -38,7 +38,7 @@ async function waitForAuthorization(
 
 export const connectCommand = new Command('connect')
   .description('Connect a social publishing account from the terminal')
-  .argument('<platform>', 'Platform: twitter, instagram, youtube, tiktok, linkedin, facebook')
+  .argument('<platform>', 'Platform: twitter, instagram, tiktok, linkedin, facebook')
   .option('-b, --brand <id>', 'Brand ID (overrides active brand)')
   .option('--no-wait', 'Print the authorization URL and exit')
   .option('--json', 'Output as JSON')

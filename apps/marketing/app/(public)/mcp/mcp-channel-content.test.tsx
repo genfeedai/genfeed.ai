@@ -56,12 +56,15 @@ describe('McpChannelContent', () => {
     );
   });
 
-  it('links to the other five channel pages and not to itself', () => {
+  it('links to the other channel pages and not to itself', () => {
     render(<McpChannelContent page={buildMcpChannelPage('linkedin')} />);
 
     expect(
-      screen.getByRole('link', { name: 'YouTube MCP server' }),
-    ).toHaveAttribute('href', '/mcp/youtube');
+      screen.getByRole('link', { name: 'TikTok MCP server' }),
+    ).toHaveAttribute('href', '/mcp/tiktok');
+    expect(
+      screen.queryByRole('link', { name: 'YouTube MCP server' }),
+    ).toBeNull();
     expect(
       screen.queryByRole('link', { name: 'LinkedIn MCP server' }),
     ).toBeNull();

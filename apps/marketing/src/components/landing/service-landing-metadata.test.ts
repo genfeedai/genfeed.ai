@@ -10,7 +10,6 @@ describe('service landing share images', () => {
     'linkedin',
     'instagram',
     'tiktok',
-    'youtube',
     'threads',
     'facebook',
     'pinterest',
