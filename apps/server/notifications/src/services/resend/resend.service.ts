@@ -73,8 +73,9 @@ const RESEND_RETRYABILITY_OVERRIDES: Partial<
 const RETRYABLE_RESEND_STATUS_CODES = new Set([408, 425, 429]);
 
 /**
- * The SDK sets no deadline of its own. Kept under the 10s the API waits for a
- * delivery, so a stalled provider is answered as unconfirmed before that.
+ * The SDK sets no deadline of its own. One delivery, settings lookup included,
+ * stays under the 10s the API waits for it, so a stalled provider is answered
+ * as unconfirmed before that.
  */
 const RESEND_REQUEST_TIMEOUT_MS = 8_000;
 
@@ -191,13 +192,14 @@ export class ResendService {
       return { results: messages.map(() => unavailable) };
     try {
       const resend = new Resend(this.configService.get('RESEND_API_KEY') || '');
+      const signal = AbortSignal.timeout(RESEND_REQUEST_TIMEOUT_MS);
       const settings = await this.runtimeSettings.get();
       const { data, error } = await resend.batch.send(
         messages.map((message) => this.emailOptions(message, settings)),
         {
           batchValidation: 'permissive',
           idempotencyKey,
-          signal: AbortSignal.timeout(RESEND_REQUEST_TIMEOUT_MS),
+          signal,
         },
       );
       if (error) throw ResendEmailDeliveryError.fromResponse(error);
@@ -265,16 +267,16 @@ export class ResendService {
 
     try {
       const resend = new Resend(this.configService.get('RESEND_API_KEY') || '');
-      const email = this.emailOptions(
-        payload,
-        await this.runtimeSettings.get(),
+      const signal = AbortSignal.timeout(RESEND_REQUEST_TIMEOUT_MS);
+      const response = await resend.emails.send(
+        this.emailOptions(payload, await this.runtimeSettings.get()),
+        {
+          ...(payload.idempotencyKey
+            ? { idempotencyKey: payload.idempotencyKey }
+            : {}),
+          signal,
+        },
       );
-      const response = await resend.emails.send(email, {
-        ...(payload.idempotencyKey
-          ? { idempotencyKey: payload.idempotencyKey }
-          : {}),
-        signal: AbortSignal.timeout(RESEND_REQUEST_TIMEOUT_MS),
-      });
 
       if (response.error) {
         throw ResendEmailDeliveryError.fromResponse(response.error);

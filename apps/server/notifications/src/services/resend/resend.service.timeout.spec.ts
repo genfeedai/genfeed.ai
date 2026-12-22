@@ -1,4 +1,5 @@
 import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constants';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@notifications/config/config.service';
@@ -20,6 +21,7 @@ describe('ResendService with a provider that stops answering', () => {
         );
       }),
   );
+  const getSettings = vi.fn();
   let requestedTimeouts: number[];
   let service: ResendService;
 
@@ -32,6 +34,9 @@ describe('ResendService with a provider that stops answering', () => {
   beforeEach(async () => {
     requestedTimeouts = [];
     fetchMock.mockClear();
+    getSettings
+      .mockReset()
+      .mockResolvedValue(DEFAULT_PLATFORM_FEATURE_SETTINGS);
     vi.stubGlobal('fetch', fetchMock);
     // Records the wait the service asks for, then cuts it short.
     vi.spyOn(AbortSignal, 'timeout').mockImplementation((milliseconds) => {
@@ -52,7 +57,7 @@ describe('ResendService with a provider that stops answering', () => {
         },
         {
           provide: NotificationRuntimeSettingsService,
-          useValue: { get: async () => DEFAULT_PLATFORM_FEATURE_SETTINGS },
+          useValue: { get: getSettings },
         },
         {
           provide: LoggerService,
@@ -64,6 +69,7 @@ describe('ResendService with a provider that stops answering', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -87,6 +93,42 @@ describe('ResendService with a provider that stops answering', () => {
       statusCode: null,
     });
   }, 2000);
+
+  it.each([
+    ['a single send', () => service.sendEmail(message)],
+    [
+      'a batch',
+      () =>
+        service.sendEmailBatch({
+          idempotencyKey: 'batch-1',
+          messages: [message],
+        }),
+    ],
+  ])(
+    'counts a slow settings lookup against the deadline of %s',
+    async (_name, send) => {
+      vi.useFakeTimers();
+      vi.mocked(AbortSignal.timeout).mockImplementation((milliseconds) => {
+        const controller = new AbortController();
+        void sleep(milliseconds).then(() =>
+          controller.abort(new DOMException('Timed out', 'TimeoutError')),
+        );
+        return controller.signal;
+      });
+      // Slow, but inside the lookup's own 3s limit.
+      getSettings.mockImplementation(async () => {
+        await sleep(2_500);
+        return DEFAULT_PLATFORM_FEATURE_SETTINGS;
+      });
+      const gaveUp = vi.fn();
+      void send().catch(gaveUp);
+
+      await vi.advanceTimersByTimeAsync(CALLER_WAIT_MS - 1);
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(gaveUp).toHaveBeenCalledOnce();
+    },
+  );
 
   it('reports a batch as unconfirmed so its key is replayed', async () => {
     await expect(
