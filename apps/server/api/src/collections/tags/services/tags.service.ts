@@ -1,6 +1,7 @@
 import { CreateTagDto } from '@api/collections/tags/dto/create-tag.dto';
 import { UpdateTagDto } from '@api/collections/tags/dto/update-tag.dto';
 import type { TagDocument } from '@api/collections/tags/schemas/tag.schema';
+import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { resolveTagScope, type TagCategory } from '@genfeedai/contracts';
@@ -116,7 +117,7 @@ export class TagsService extends BaseService<
       where: {
         brandId,
         isDeleted: false,
-        label: { equals: label, mode: 'insensitive' },
+        label: equalsIgnoringCase(label),
         organizationId,
       },
     });

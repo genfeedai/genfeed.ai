@@ -1,4 +1,5 @@
 import { outlierBlockKey } from '@api/collections/outlier-library/outlier-creator-block.util';
+import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
 import {
@@ -300,7 +301,7 @@ export class OutlierLibraryService {
         where: {
           OR: [
             { externalId: handle.toLowerCase() },
-            { handle: { equals: handle, mode: 'insensitive' } },
+            { handle: equalsIgnoringCase(handle) },
           ],
           platform: input.platform,
         },
@@ -811,7 +812,7 @@ export class OutlierLibraryService {
         lastReadAt: { not: null },
         medianViews: { not: null },
         OR: wanted.map((handle) => ({
-          handle: { equals: handle, mode: 'insensitive' as const },
+          handle: equalsIgnoringCase(handle),
         })),
         platform,
         sampleSize: { gte: OUTLIER_BASELINE_MIN_SAMPLE },

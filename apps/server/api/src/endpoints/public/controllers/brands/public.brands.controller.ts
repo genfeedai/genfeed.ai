@@ -12,6 +12,7 @@ import { PublicViewsService } from '@api/endpoints/public/services/public-views.
 import { publicBrandListing } from '@api/endpoints/public/utils/public-brand-listing.util';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
+import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import {
   serializeCollection,
@@ -163,7 +164,7 @@ export class PublicBrandsController {
     // post-fetch string comparison never matches. BaseService normalizes the
     // filter value for us — the same way the list endpoint above filters.
     const data = await this.brandsService.findOneBySlug({
-      slug: { equals: slug, mode: 'insensitive' },
+      slug: equalsIgnoringCase(slug),
       isDeleted: false,
       scope: AssetScope.PUBLIC,
     });

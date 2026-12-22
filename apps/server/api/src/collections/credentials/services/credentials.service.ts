@@ -45,6 +45,7 @@ import { AccessBootstrapCacheService } from '@api/common/services/access-bootstr
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
+import { escapeLikeWildcards } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { assertUrlNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -407,7 +408,10 @@ export class CredentialsService
 
     return this.findOne(
       scopedWhere(organizationId, {
-        externalHandle: { contains: normalizedHandle, mode: 'insensitive' },
+        externalHandle: {
+          contains: escapeLikeWildcards(normalizedHandle),
+          mode: 'insensitive',
+        },
         isConnected: true,
       }),
     );

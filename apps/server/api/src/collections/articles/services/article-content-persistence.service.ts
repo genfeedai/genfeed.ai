@@ -3,6 +3,7 @@ import type { PersistGeneratedArticleParams } from '@api/collections/articles/se
 import { assertArticleSections } from '@api/collections/articles/utils/article-reader-copy.util';
 import type { CreateTagDto } from '@api/collections/tags/dto/create-tag.dto';
 import { TagsService } from '@api/collections/tags/services/tags.service';
+import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { ArticleStatus, TagCategory } from '@genfeedai/contracts';
 import type { ArticleCreatePayload } from '@genfeedai/contracts/interfaces/content/article.interface';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -45,7 +46,7 @@ export class ArticleContentPersistenceService {
         const existing = await this.tagsService.findOneSelect(
           {
             isDeleted: false,
-            label: { equals: label, mode: 'insensitive' },
+            label: equalsIgnoringCase(label),
             organizationId: params.organizationId,
           },
           { id: true },

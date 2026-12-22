@@ -4,6 +4,7 @@ import { MetadataEntity } from '@api/collections/metadata/entities/metadata.enti
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
 import type { WorkflowStepChargeService } from '@api/collections/workflows/services/workflow-step-charge.service';
+import { escapeLikeWildcards } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { scopedWhere } from '@api/index';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { isReplicateSubmissionRejected } from '@api/services/integrations/replicate/errors/replicate-provider.error';
@@ -625,7 +626,7 @@ export class WorkflowEngineExecutorHelperService {
           OR: [
             { id },
             ...(id.length >= STORAGE_KEY_ID_MIN_LENGTH
-              ? [{ s3Key: { endsWith: `/${id}` } }]
+              ? [{ s3Key: { endsWith: `/${escapeLikeWildcards(id)}` } }]
               : []),
           ],
         }),
